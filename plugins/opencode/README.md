@@ -42,8 +42,12 @@ Click **Lux** to collapse or expand the sidebar. When disabled, choose
 and load this conversation’s scenes. This requests `ping` and `scene_ls`
 permissions. Running it again keeps a healthy connection and refreshes the list.
 
-The sidebar tracks scene changes made through this conversation. It uses
-the scene ID when a title is unavailable. Click the wake row to change
+The sidebar lists this conversation's scenes. Closing a frame in Display
+removes its scenes from the list without starting a turn or reading input.
+The Hub sends the owner each scene's local ID and title over the negotiated
+`lux.mcp-inbox.scenes` socket. With an older Hub, run `/lux/connect` after
+closing a frame to refresh the list. The sidebar uses the scene ID when a
+title is unavailable. Click the wake row to change
 delivery. The collapsed summary shows the scene count or **idle**, plus
 **wake** when enabled. Rendering the sidebar never requests Hub permissions.
 

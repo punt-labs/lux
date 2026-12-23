@@ -49,12 +49,11 @@ from punt_lux.hub.root_removal_router import RootRemovalRouter
 from punt_lux.hub.scene_eviction import SceneEviction
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.scene_snapshot import SceneReader
+from punt_lux.hub.scene_updates import SceneUpdates
 from punt_lux.hub.subtree_installer import SubtreeInstaller
 from punt_lux.hub.subtree_remover import SubtreeRemover
 from punt_lux.hub.write_seam import WriteSeam
 from punt_lux.kernel.tracing import trace
-from punt_lux.wire.model import ConnectionId, ElementId, SceneId
-from punt_lux.wire.model.element import Element as WireElement
 from punt_lux.wire.model.update import AddElement, RemoveElement, SetProperty
 
 if TYPE_CHECKING:
@@ -66,6 +65,8 @@ if TYPE_CHECKING:
     from punt_lux.hub.owner_tracker import OwnerTracker
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.hub.store_lock import StoreGuard, StoreLock
+    from punt_lux.wire.model import ConnectionId, ElementId, SceneId
+    from punt_lux.wire.model.element import Element as WireElement
     from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
@@ -110,6 +111,7 @@ class HubDisplay:
     _quarantine: QuarantineRegistry
     _quarantine_cleared_observers: list[QuarantineClearedObserver]
     _eviction: SceneEviction
+    _updates: SceneUpdates
     _lifecycle: ClientLifecycle
 
     def __new__(
@@ -141,6 +143,8 @@ class HubDisplay:
         # the owner-driven paths do, so the observer cascade (tally reset,
         # etc.) fires uniformly on every clear.
         self._eviction = SceneEviction(self._remover, self._lift_quarantine)
+        contents = IndexedSceneContents(self._index, self._owners)
+        self._updates = SceneUpdates(clients, self._eviction, contents)
         root_removal = RootRemovalRouter(self._owners, self.apply)
         self._installer = SubtreeInstaller(
             self._index,
@@ -153,11 +157,11 @@ class HubDisplay:
         self._lifecycle = lifecycle
         self._frame_lifecycle = FrameLifecycle(
             self._frames,
-            self._eviction,
+            self._updates,
             clock,
             grace,
             self._lock,
-            IndexedSceneContents(self._index, self._owners),
+            contents,
             lambda owner: (
                 (session := self._clients.session_of(owner)) is not None
                 and session.listener is not None
@@ -394,8 +398,9 @@ class HubDisplay:
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
             if not admitted:
                 return generation
-            self.replace_scene(scope, scene_id, roots)
-            self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)
+            with self._updates.replacing(scene_id, presentation.title or ""):
+                self.replace_scene(scope, scene_id, roots)
+                self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)
             return generation
 
         with self._lock.write():
@@ -448,3 +453,4 @@ class HubDisplay:
                         # so the observer cascade (tally reset, etc.) fires
                         # exactly as on any other quarantine-clear path.
                         self._lift_quarantine(sid)
+                        self._updates.removed(sid)

@@ -38,9 +38,9 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from punt_lux.hub.inbox_notice import InboxNotice
 from punt_lux.hub.inbox_registry import registry
 from punt_lux.hub.outbound_frames import OutboundFrames
+from punt_lux.hub.scene_outbox import SceneOutbox
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.peer_text import PeerText
-from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.model.messages.end_notices import AckEndFrame
 from punt_lux.wire.model.messages.listen import (
@@ -63,7 +63,9 @@ if TYPE_CHECKING:
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.hub import Hub
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.messages.observer import ObserverMessage
+    from punt_lux.wire.model.messages.scene_notice import SceneNotice, SceneRemoved
 
 logger = logging.getLogger(__name__)
 
@@ -87,13 +89,15 @@ class HubListenSession:
 
     INBOX: ClassVar[str] = "lux.mcp-inbox"
     NOTIFY: ClassVar[str] = "lux.mcp-inbox.notify"
+    SCENES: ClassVar[str] = "lux.mcp-inbox.scenes"
     _notice: InboxNotice | None
+    _scenes: SceneOutbox
     _ws: WebSocket
     # Where the socket came from, read once at accept: the connection never moves.
     _client_host: ClientHost
     _conn: ConnectionId
     _identity: ClientIdentity
-    _inbox: bool
+    _protocol: str | None  # Ordinary applet sockets have no MCP subprotocol.
     _hub: Hub
     _lifecycle: ClientLifecycle
     _router: CallbackRouter
@@ -107,12 +111,13 @@ class HubListenSession:
         "_conn",
         "_hub",
         "_identity",
-        "_inbox",
         "_lifecycle",
         "_loop",
         "_notice",
         "_outbound",
+        "_protocol",
         "_router",
+        "_scenes",
         "_ticket",
         "_ws",
     )
@@ -126,8 +131,6 @@ class HubListenSession:
         lifecycle: ClientLifecycle,
         router: CallbackRouter,
         calls: ClientCalls,
-        *,
-        inbox: bool = False,
     ) -> Self:
         """Bind the listen session to its registry and connection state."""
         self = super().__new__(cls)
@@ -135,7 +138,7 @@ class HubListenSession:
         self._client_host = ClientHost.of_connection(ws)
         self._conn = conn
         self._identity = identity
-        self._inbox = inbox
+        self._protocol = None
         self._hub = hub
         self._lifecycle = lifecycle
         self._router = router
@@ -143,8 +146,24 @@ class HubListenSession:
         self._ticket = calls.open_session()
         self._outbound = asyncio.Queue()
         self._notice = None
+        self._scenes = SceneOutbox()
         self._loop = asyncio.get_running_loop()
         return self
+
+    async def _accept(self) -> None:
+        """Negotiate scene and inbox delivery before attaching the listener."""
+        if self._identity.kind == "mcp-session":
+            offered = self._ws.scope.get("subprotocols", ())
+            self._protocol = next(
+                (p for p in (self.SCENES, self.NOTIFY, self.INBOX) if p in offered),
+                None,
+            )
+        if self._protocol in (self.NOTIFY, self.SCENES):
+            self._notice = InboxNotice(self._outbound)
+        if self._protocol:
+            await self._ws.accept(subprotocol=self._protocol)
+        else:
+            await self._ws.accept()
 
     async def run(self) -> None:
         """Accept the connection, wire its bridges, and pump until it disconnects.
@@ -166,13 +185,7 @@ class HubListenSession:
         discover the fault, not repair it), and when an agent attaches: it is
         listed with no entries.
         """
-        if self._inbox and self.NOTIFY in self._ws.scope.get("subprotocols", ()):
-            self._notice = InboxNotice(self._outbound)
-            await self._ws.accept(subprotocol=self.NOTIFY)
-        elif self._inbox:
-            await self._ws.accept(subprotocol=self.INBOX)
-        else:
-            await self._ws.accept()
+        await self._accept()
         self._loop = asyncio.get_running_loop()
         try:
             self._attach_and_register_writer()
@@ -194,7 +207,7 @@ class HubListenSession:
             self._lifecycle.attach(self._conn, self._identity, self, self._client_host)
             # Paired MCP callers subscribe via topic_subscribe. Its inbox owns
             # the writer; the socket supplies the live leg for owned frames.
-            if not self._inbox:
+            if not self._protocol:
                 self._hub.register_writer(self._conn, self.deliver_event)
             if self._notice is not None:
                 registry.watch(self._conn, self._notice)
@@ -216,6 +229,14 @@ class HubListenSession:
             for task in (writer, reader):
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
+
+    def scene_changed(self, notice: SceneNotice | SceneRemoved) -> None:
+        """Serialize store transitions independently of inbox revisions and wake."""
+        if self._protocol == self.SCENES and self._scenes.offer(notice):
+            try:
+                self._loop.call_soon_threadsafe(self._outbound.put_nowait, notice)
+            except RuntimeError:
+                logger.debug("Scene listener loop already closed")
 
     def wake(self) -> None:
         """CallbackListener: a click was routed to this session — schedule a drain."""
@@ -278,7 +299,7 @@ class HubListenSession:
             # listener must never renew a retired MCP inbox. Ordinary SDK
             # listeners keep their established revival behavior.
             with self._lifecycle.exclusive():
-                if self._inbox and self._ticket.ended:
+                if self._protocol and self._ticket.ended:
                     break
                 self._lifecycle.identify(self._conn, self._identity, self._client_host)
             if not await self._consume(raw):
@@ -303,7 +324,7 @@ class HubListenSession:
             return False
         if isinstance(frame, RenewFrame):
             return await self._renew(frame)
-        if self._inbox and isinstance(frame, SubscribeFrame):
+        if self._protocol and isinstance(frame, SubscribeFrame):
             await self._ws.close(code=_PROTOCOL_ERROR)
             return False
         self._apply(frame, size)
@@ -363,9 +384,19 @@ class HubListenSession:
             if frame is None:
                 continue
             try:
-                await self._ws.send_text(frame.model_dump_json())
+                if frame.kind in ("scene", "scene_removed"):
+                    await self._write_scenes()
+                else:
+                    await self._ws.send_text(frame.model_dump_json())
             except (WebSocketDisconnect, RuntimeError):
                 return
+
+    async def _write_scenes(self) -> None:
+        """Send the latest batch only while this socket still owns the session."""
+        for notice in self._scenes.take():
+            if self._ticket.ended:
+                return
+            await self._ws.send_text(notice.model_dump_json())
 
     def _drain_callbacks(self) -> None:
         """Take this session's held invocations and enqueue one frame each.

@@ -30,6 +30,7 @@ from punt_lux.wire.model.messages.relay_frames import (
     ReplyFrame,
     RequestFrame,
 )
+from punt_lux.wire.model.messages.scene_notice import SceneNotice, SceneRemoved
 
 __all__ = [
     "CallbackFrame",
@@ -121,6 +122,8 @@ class CallbackFrame(BaseModel):
 # What a persistent client receives from the Hub, parsed to one shape by ``kind``.
 ServerFrame = Annotated[
     ReadyFrame
+    | SceneNotice
+    | SceneRemoved
     | EventFrame
     | CallbackFrame
     | RequestFrame
@@ -130,6 +133,8 @@ ServerFrame = Annotated[
 ]
 ServerFrames: TypeAdapter[
     ReadyFrame
+    | SceneNotice
+    | SceneRemoved
     | EventFrame
     | CallbackFrame
     | RequestFrame

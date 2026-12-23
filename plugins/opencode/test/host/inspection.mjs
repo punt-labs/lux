@@ -4,7 +4,7 @@ import { z } from 'zod'
 /**
  * Synchronous demo-stack commands used by the visual probes. Each click must
  * complete before checking the resulting session state.
- * @typedef {(...args: ['click', number, number] | ['click', number, number, '--expect-event'] | ['screenshot', string]) => void} Demo
+ * @typedef {(...args: ['click', number, number] | ['click', number, number, '--expect-event'] | ['screenshot', string] | ['key',string]) => void} Demo
  */
 
 const bounds = z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() })

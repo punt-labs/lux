@@ -5,8 +5,9 @@
 ### Added
 
 - OpenCode's Lux sidebar shows connection status, wake and this conversation's
-  scenes. Click the heading to collapse it. Use `/lux/connect` to connect or
-  refresh the scene list. `/lux/wake` toggles automatic model turns for new
+  scenes. Closing a frame in Display removes its scenes from the owner's
+  sidebar. Click the heading to collapse it. Use `/lux/connect` to connect
+  or refresh the list on older Hubs. `/lux/wake` toggles automatic model turns for new
   input. Wake defaults to off. Notifications carry no answers and leave input
   queued for `topic_recv`. Older Hubs retain manual receive.
 

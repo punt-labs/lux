@@ -1,8 +1,13 @@
-/** Derive sidebar titles from authorized tool replies so passive reads need no Hub access. */
+/** Keep sidebar reads local. New Hubs order shows and removals on the same socket. */
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Args } from './hub.ts'
 import { z } from 'zod'
 import { payload } from './payload.ts'
+
+const change = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('scene'), scene_id: z.string().min(1), title: z.string() }),
+  z.strictObject({ kind: z.literal('scene_removed'), scene_id: z.string().min(1) }),
+])
 
 const listing = z.object({
   scenes: z.array(
@@ -27,6 +32,39 @@ export class SceneIndex {
   /** Copy titles in cache order, using local scene IDs for unnamed scenes. */
   get titles() {
     return [...this.#entries.values()].map((s) => s.title)
+  }
+
+  #changed?: () => void
+  /** Subscribe before dispatch and detach when the owning session retires. */
+  onChange(changed: () => void, signal?: AbortSignal) {
+    this.#changed = changed
+    signal?.addEventListener(
+      'abort',
+      () => {
+        this.#changed = undefined
+      },
+      { once: true },
+    )
+  }
+
+  /** Advance even on a duplicate so a late roster cannot resurrect a removed scene. */
+  accept(raw: unknown) {
+    const notice = change.parse(raw)
+    const id = notice.scene_id
+    this.#version++
+    if (notice.kind === 'scene_removed') {
+      if (!this.#entries.delete(id)) {
+        return
+      }
+    } else {
+      const title = notice.title.trim() ? notice.title : id
+      if (this.#entries.get(id)?.title === title) {
+        return
+      }
+      // The Hub handles frame expiry on this protocol. Only legacy replies need timers.
+      this.#entries.set(id, { title, frame: id })
+    }
+    this.#changed?.()
   }
 
   /** Cancel frame timers and discard all cached scenes. */

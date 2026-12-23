@@ -55,12 +55,14 @@ from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.ids import SceneId, Topic
 from punt_lux.wire.model.menu_models import Menu, MenuAction
-from punt_lux.wire.model.messages.listen import CallbackFrame
+from punt_lux.wire.model.messages.listen import CallbackFrame, ServerFrames
 from punt_lux.wire.model.messages.observer import ObserverMessage
 from punt_lux.wire.model.messages.relay_frames import ReplyFrame
+from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.session_callback import CallbackInvocation, SessionCallback
 
@@ -219,6 +221,80 @@ def test_inbox_listener_keeps_topic_delivery_on_mcp() -> None:
 
 
 _NOTICES = ["lux.mcp-inbox.notify", "lux.mcp-inbox"]
+
+
+def test_scene_listener_orders_close_and_reshow_without_waking() -> None:
+    """The socket carries the owner's titles, never the peer's or a stale close."""
+    wired = _wired()
+    protocols = ["lux.mcp-inbox.scenes", *_NOTICES]
+    with wired.client.websocket_connect(
+        "/ws", headers=dict(_AGENT_HEADERS), subprotocols=protocols
+    ) as ws:
+        assert str(ws.accepted_subprotocol) == protocols[0]
+        assert ws.receive_json()["connection_id"] == str(_AGENT_CONN)
+        scene = SceneId(ConnectionScopedId.compose(_AGENT_CONN, "report"))
+        frame = ConnectionScopedId.compose(_AGENT_CONN, "review")
+        wired.display.show_scene(
+            Scope.in_process(_CONN),
+            SceneId(ConnectionScopedId.compose(_CONN, "report")),
+            [TextElement(id="note", content="peer")],
+            ScenePresentation(ConnectionScopedId.compose(_CONN, "review"), "Peer"),
+        )
+        old = wired.display.show_scene(
+            Scope.in_process(_AGENT_CONN),
+            scene,
+            [TextElement(id="note", content="old")],
+            ScenePresentation(frame, "Old"),
+        )
+        assert ws.receive_json() == {
+            "kind": "scene",
+            "scene_id": "report",
+            "title": "Old",
+        }
+        wired.display.frames.end_frame(frame, scene, old)
+        assert ws.receive_json() == {"kind": "scene_removed", "scene_id": "report"}
+        wired.display.show_scene(
+            Scope.in_process(_AGENT_CONN),
+            scene,
+            [TextElement(id="note", content="new")],
+            ScenePresentation(frame, "New"),
+        )
+        wired.display.frames.end_frame(frame, scene, old)
+        ws.send_json({"kind": "renew", "checkpoint": 1})
+        notice = ServerFrames.validate_json(ws.receive_text())
+        assert notice.model_dump() == {
+            "kind": "scene",
+            "scene_id": "report",
+            "title": "New",
+        }
+        assert ws.receive_json() == {"kind": "checkpoint", "id": 1, "revision": 0}
+
+
+def test_scene_listener_sees_removal_after_detached_owner_returns() -> None:
+    """A retained frame may have unowned roots when its old connection returns."""
+    wired = _wired()
+    protocols = ["lux.mcp-inbox.scenes"]
+    scene = SceneId(ConnectionScopedId.compose(_AGENT_CONN, "report"))
+    frame = ConnectionScopedId.compose(_AGENT_CONN, "review")
+    with wired.client.websocket_connect(
+        "/ws", headers=dict(_AGENT_HEADERS), subprotocols=protocols
+    ) as ws:
+        ws.receive_json()
+        wired.display.show_scene(
+            Scope.in_process(_AGENT_CONN),
+            scene,
+            [TextElement(id="n", content="x")],
+            ScenePresentation(frame),
+        )
+        assert ws.receive_json()["title"] == ""
+    wired.lifecycle.depart(_AGENT_CONN)
+    with wired.client.websocket_connect(
+        "/ws", headers=dict(_AGENT_HEADERS), subprotocols=protocols
+    ) as ws:
+        ws.receive_json()
+        wired.display.frames.remove_frame(frame)
+        ws.send_json({"kind": "renew", "checkpoint": 1})
+        assert ws.receive_json() == {"kind": "scene_removed", "scene_id": "report"}
 
 
 def test_notice_is_scoped_coalesced_and_never_consumes_an_event() -> None:

@@ -2,6 +2,7 @@
 import WebSocket from 'ws'
 import { z } from 'zod'
 import { Notices } from './notices.ts'
+import { SceneIndex } from './scene-index.ts'
 
 /** Client declaration sent in WebSocket headers and repeated during MCP identification. */
 export type Identity = {
@@ -38,12 +39,16 @@ export async function listen(endpoint: URL, identity: Identity) {
     ]),
   )
   const protocol = 'lux.mcp-inbox.notify'
-  const socket = new WebSocket(url, [protocol, 'lux.mcp-inbox'], {
+  const sceneProtocol = 'lux.mcp-inbox.scenes'
+  const protocols = [sceneProtocol, protocol, 'lux.mcp-inbox']
+  const socket = new WebSocket(url, protocols, {
     headers,
     handshakeTimeout: 8000,
     maxPayload: 1048576,
   })
   const notices = new Notices()
+  const scenes = new SceneIndex()
+  const notifying = () => socket.protocol === protocol || socket.protocol === sceneProtocol
   const lost = new AbortController()
   let sequence = 0
   let waiting: { id: number; resolve: (revision: number) => void } | undefined
@@ -81,14 +86,19 @@ export async function listen(endpoint: URL, identity: Identity) {
     try {
       const raw = z.looseObject({ kind: z.string() }).parse(JSON.parse(data.toString()))
       if (!identified) {
-        if (![protocol, 'lux.mcp-inbox'].includes(socket.protocol)) {
+        if (!protocols.includes(socket.protocol)) {
           throw Error('Unsupported Lux listener')
         }
         opened.resolve(ready.parse(raw).connection_id)
         identified = true
-      } else if (socket.protocol === protocol && raw.kind === 'inbox') {
+      } else if (
+        socket.protocol === sceneProtocol &&
+        (raw.kind === 'scene' || raw.kind === 'scene_removed')
+      ) {
+        scenes.accept(raw)
+      } else if (notifying() && raw.kind === 'inbox') {
         notices.accept(raw)
-      } else if (socket.protocol === protocol && raw.kind === 'checkpoint') {
+      } else if (notifying() && raw.kind === 'checkpoint') {
         const mark = boundary.parse(raw)
         if (waiting?.id === mark.id) {
           waiting.resolve(mark.revision)
@@ -131,7 +141,8 @@ export async function listen(endpoint: URL, identity: Identity) {
     return {
       mcp,
       checkpoint,
-      notices: socket.protocol === protocol ? notices : undefined,
+      notices: notifying() ? notices : undefined,
+      scenes: socket.protocol === sceneProtocol ? scenes : undefined,
       lost: lost.signal,
       close: () => socket.terminate(),
     }

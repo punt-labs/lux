@@ -142,7 +142,41 @@ export async function readiness({ client, session, location, expectWake }, demo,
   await check('submit', /submit/, true)
   await check('doc', /docs\/check.md/, true)
   await check('menu', /lux.menu:.*accept/, true)
+  /** @param {ProbeSession} s */
+  const sidebar = (s) => rpc.sidebar({ sessionID: s.id }, { location })
+  assert.deepEqual((await sidebar(a)).scenes, [scene_id])
+  const sameName = {
+    scene_id,
+    frame_lifetime: 'owned',
+    elements: [{ kind: 'text', id: 'note', content: 'Review' }],
+  }
+  assert.equal(await b.call('scene_show', { ...sameName, title: 'Peer review' }), 'shown:notices')
+  assert.deepEqual((await sidebar(b)).scenes, ['Peer review'])
+  // Select the original frame explicitly in the isolated Display before closing it.
+  const target = rectangle(await waitForPaint(), 'approved')
+  demo('click', Math.round(target.x + 7), Math.round(target.y + 8), '--expect-event')
+  const beforeClose = (await client.message.list({ sessionID: a.id })).data.length
+  demo('key', 'ctrl+shift+w')
+  demo('screenshot', join(artifacts, 'sidebar-after-close.png'))
+  const deadline = AbortSignal.timeout(5000)
+  while ((await sidebar(a)).scenes.length && !deadline.aborted) {
+    await delay(50)
+  }
+  assert.deepEqual(
+    await sidebar(a),
+    { status: 'connected', wake: true, scenes: [] },
+    'Display close must clear the sidebar without a tool call',
+  )
+  assert.equal((await client.message.list({ sessionID: a.id })).data.length, beforeClose)
+  assert.equal(await pending(a), false)
+  assert.equal(await pending(b), false)
+  assert.deepEqual((await sidebar(b)).scenes, ['Peer review'])
+  assert.equal(await a.call('scene_show', { ...sameName, title: 'Reopened' }), 'shown:notices')
+  assert.deepEqual((await sidebar(a)).scenes, ['Reopened'])
+  assert.deepEqual((await sidebar(b)).scenes, ['Peer review'])
+  console.log('Display close cleared the sidebar without a model turn and preserved wake consent')
   assert.equal((await rpc.wake({ sessionID: a.id, enabled: false }, { location })).enabled, false)
   await a.call('scene_clear', { scene_id })
+  await b.call('scene_clear', { scene_id })
   await a.call('menu_set', { menus: [] })
 }

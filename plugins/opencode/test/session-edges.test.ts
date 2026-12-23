@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import type { Args, Hub } from '../src/hub.ts'
 import { Notices } from '../src/notices.ts'
+import { SceneIndex } from '../src/scene-index.ts'
 import { Refusal, Sessions, type Host } from '../src/sessions.ts'
 
 const id = 'ses_edges'
@@ -50,6 +51,90 @@ function fixture(t: TestContext) {
   const call = (name: string, args: Args = {}) => sessions.call(id, name, args, signal)
   return { sessions, call, calls, permissions, watches, closed, state, host, hub }
 }
+
+test('only the owner refreshes after a close, even with a late tool response and a same-name peer', async (t) => {
+  const { hub, sessions, calls, permissions } = fixture(t)
+  const first = new SceneIndex()
+  const peer = new SceneIndex()
+  hub.scenes = first
+  const sent = Promise.withResolvers<void>()
+  const response = Promise.withResolvers<void>()
+  const original = hub.call
+  hub.call = async (name, args, cancel) => {
+    if (name !== 'scene_show') {
+      return original(name, args, cancel)
+    }
+    sent.resolve()
+    await response.promise
+    return { content: [{ type: 'text', text: 'shown:demo' }] }
+  }
+  const showing = sessions.call(id, 'scene_show', { scene_id: 'demo', title: 'Old' }, signal)
+  await sent.promise
+  hub.scenes = peer
+  await sessions.call('ses_peer', 'ping', {}, signal)
+  const updates: string[] = []
+  sessions.onUpdate(async (key) => {
+    updates.push(key)
+  })
+  const scene = { kind: 'scene', scene_id: 'demo' }
+  peer.accept({ ...scene, title: 'Peer' })
+  first.accept({ ...scene, title: 'Old' })
+  updates.length = 0
+  const counts = [calls.length, permissions.length]
+  first.accept({ kind: 'scene_removed', scene_id: scene.scene_id })
+  first.accept({ kind: 'scene_removed', scene_id: scene.scene_id })
+  assert.deepEqual(updates, [id])
+  assert.deepEqual((await sessions.sidebar(id)).scenes, [])
+  assert.deepEqual((await sessions.sidebar('ses_peer')).scenes, ['Peer'])
+  first.accept({ ...scene, title: 'Reopened' })
+  first.accept({ ...scene, title: 'Reopened' })
+  response.resolve()
+  await showing
+  assert.deepEqual((await sessions.sidebar(id)).scenes, ['Reopened'])
+  assert.deepEqual([calls.length, permissions.length], counts)
+  await sessions.remove(id)
+  updates.length = 0
+  first.accept({ kind: 'scene_removed', scene_id: scene.scene_id })
+  assert.deepEqual(updates, [])
+  peer.accept({ ...scene, title: ' ' })
+  assert.deepEqual((await sessions.sidebar('ses_peer')).scenes, ['demo'])
+})
+
+test('authorized listing restores existing scenes and a late listing cannot undo a close', async (t) => {
+  const { hub, call, sessions } = fixture(t)
+  const feed = (hub.scenes = new SceneIndex())
+  const original = hub.call
+  const sent = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let requests = 0
+  hub.call = async (name, args, cancel) => {
+    if (name !== 'scene_ls') {
+      return original(name, args, cancel)
+    }
+    if (++requests === 2) {
+      sent.resolve()
+      await release.promise
+    }
+    return {
+      content: [],
+      structuredContent: {
+        scenes: ['1', '2'].map((connection_id) => ({
+          local_id: 'scene' + connection_id,
+          frame_id: 'frame',
+          owners: [{ connection_id }],
+        })),
+      },
+    }
+  }
+  await call('scene_ls')
+  assert.deepEqual((await sessions.sidebar(id)).scenes, ['scene1'])
+  const pending = call('scene_ls')
+  await sent.promise
+  feed.accept({ kind: 'scene_removed', scene_id: 'scene1' })
+  release.resolve()
+  await pending
+  assert.deepEqual((await sessions.sidebar(id)).scenes, [])
+})
 
 test('invalid sessions, activation options and applet operations never prompt or connect', async (t) => {
   const { sessions, call, permissions, state } = fixture(t)
