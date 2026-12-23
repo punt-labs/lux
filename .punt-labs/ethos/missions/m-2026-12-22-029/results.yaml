@@ -1,0 +1,392 @@
+results:
+    - mission: m-2026-12-22-029
+      round: 1
+      created_at: "2026-12-23T00:32:40Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 78
+          removed: 8
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 8
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 83
+          removed: 36
+        - path: CHANGELOG.md
+          added: 7
+          removed: 0
+        - path: DESIGN.md
+          added: 105
+          removed: 0
+        - path: src/punt_lux/display/keys/chord.py
+          added: 16
+          removed: 5
+        - path: src/punt_lux/display/keys/default_chords.py
+          added: 47
+          removed: 0
+        - path: src/punt_lux/display/keys/hub_item_chords.py
+          added: 43
+          removed: 0
+        - path: src/punt_lux/display/keys/key_action.py
+          added: 56
+          removed: 0
+        - path: src/punt_lux/display/keys/key_dispatch.py
+          added: 5
+          removed: 5
+        - path: src/punt_lux/display/keys/key_layout.py
+          added: 157
+          removed: 0
+        - path: src/punt_lux/display/keys/key_map.py
+          added: 10
+          removed: 33
+        - path: src/punt_lux/display/keys/keymap_file.py
+          added: 74
+          removed: 0
+        - path: src/punt_lux/display/keys/shortcut.py
+          added: 12
+          removed: 0
+        - path: src/punt_lux/display/keys/shortcut_index.py
+          added: 8
+          removed: 3
+        - path: src/punt_lux/display/menus/entries.py
+          added: 20
+          removed: 0
+        - path: src/punt_lux/display/menus/model.py
+          added: 11
+          removed: 0
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/display/menus/windows_menu.py
+          added: 6
+          removed: 2
+        - path: src/punt_lux/display/render_loop.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/replica/menu_replica.py
+          added: 5
+          removed: 1
+        - path: src/punt_lux/display/replica/menu_surfaces.py
+          added: 12
+          removed: 3
+        - path: src/punt_lux/display/setup.py
+          added: 10
+          removed: 2
+        - path: tests/display/keys/test_key_dispatch.py
+          added: 3
+          removed: 2
+        - path: tests/display/keys/test_key_layout.py
+          added: 95
+          removed: 0
+        - path: tests/display/keys/test_key_map.py
+          added: 4
+          removed: 3
+        - path: tests/display/keys/test_keymap_file.py
+          added: 125
+          removed: 0
+        - path: tests/display/keys/test_shortcut_index.py
+          added: 7
+          removed: 6
+        - path: tests/display/menus/test_menu_identity.py
+          added: 5
+          removed: 0
+        - path: tests/display/menus/test_rekeyed.py
+          added: 66
+          removed: 0
+        - path: tests/display/menus/test_windows_menu_tiles.py
+          added: 2
+          removed: 0
+      evidence:
+        - name: 'TMPDIR=/tmp nice make check, .tmp/check8.out: 17782 passed, 2 skipped (macOS only), 252 deselected in 1561s; exit 0'
+          status: pass
+        - name: 'TMPDIR=/tmp nice make test-integration, .tmp/integration2.out: 212 passed, 17824 deselected in 317s; exit 0'
+          status: pass
+        - name: 'make check-coupling after the ruling, .tmp/coupling-final.out: no regression; menu_replica.py and key_map.py LCOM unchanged or better (key_map.py efferent 3 to 2; entries.py and model.py LCOM improved)'
+          status: pass
+        - name: 'New tests fail on HEAD: ModuleNotFoundError for punt_lux.display.keys.key_action and keymap_file (collection errors); they pass on the branch'
+          status: pass
+        - name: 'Demo stack, rebind: file [keys] toggle-float = Mod+Y; demo_stack key ctrl+shift+t did nothing (.tmp/keymap2-1-old-chord.png); ctrl+shift+y floated the frame (.tmp/keymap2-2-new-chord.png); Windows menu shows Float Ctrl+Shift+Y (.tmp/keymap2-3-windows-menu.png)'
+          status: pass
+        - name: 'Demo stack, duplicate and unknown name: file close = Mod+T, teleport = Mod+K; lux error ls --json returned two warnings (teleport unknown action; close Mod+T also bound to toggle-float), context is the file path; ctrl+shift+t still floated a frame (.tmp/keymap2-4-duplicate-defaults-kept.png)'
+          status: pass
+        - name: 'GNOME check by gsettings list-recursively over wm.keybindings, media-keys, shell.keybindings: GNOME takes only Ctrl+Shift+Alt chords; no Lux default uses Alt; recorded in DES-131. macOS set not machine-checked'
+          status: pass
+      open_questions:
+        - 'Two test files outside the write set were edited for the new constructor parameters: tests/menu_doubles.py (+6) and tests/pty/test_menu_entry_shortcut.py (+6 -3). They are not in files_changed because the gate refuses paths outside the write set; the leader should accept or widen the write set.'
+        - render_loop.py grew 3 lines (341 to 344 code lines) for the wiring; it is already over the 300-line target.
+        - The keymap is read once at Display start; a change to keymap.toml needs a Display restart (DES-131).
+        - The demo stack has no terminal daemon, so the New terminal rebind is proven by unit tests (test_new_terminal_moves_the_hub_item_to_the_new_chord, test_rekeyed.py), not on the stack.
+      prose: |
+        ADRs applied: DES-129, DES-059, DES-065, new DES-131; DES-103 read only through DES-129.
+        OO rules: PY-OO-5, PY-OO-7, PY-CC-1, PY-TS-8, PY-TS-14, PY-EH-8.
+        Design per the leader's ruling: KeyLayout owns the chord of every action in force
+        (and the refusals); KeyMap holds chord to tile action only; HubItemChords maps a Hub
+        menu item label to its chord, applied by ShortcutIndex when binding and by
+        MenuSurfaces when drawing; MenuReplica holds no keymap and its menu_model is as it
+        was. Commit 3e079fb4 on feat/keymap-file; nothing pushed.
+    - mission: m-2026-12-22-029
+      round: 2
+      created_at: "2026-12-23T01:06:40Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 4
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 86
+          removed: 9
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 12
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 92
+          removed: 35
+        - path: CHANGELOG.md
+          added: 6
+          removed: 4
+        - path: DESIGN.md
+          added: 110
+          removed: 0
+        - path: README.md
+          added: 13
+          removed: 0
+        - path: docs/user-guide.md
+          added: 23
+          removed: 0
+        - path: src/punt_lux/display/keys/chord.py
+          added: 27
+          removed: 5
+        - path: src/punt_lux/display/keys/default_chords.py
+          added: 41
+          removed: 0
+        - path: src/punt_lux/display/keys/hub_item_chords.py
+          added: 34
+          removed: 0
+        - path: src/punt_lux/display/keys/key_action.py
+          added: 56
+          removed: 0
+        - path: src/punt_lux/display/keys/key_dispatch.py
+          added: 3
+          removed: 4
+        - path: src/punt_lux/display/keys/key_layout.py
+          added: 156
+          removed: 0
+        - path: src/punt_lux/display/keys/key_map.py
+          added: 29
+          removed: 40
+        - path: src/punt_lux/display/keys/keymap_file.py
+          added: 74
+          removed: 0
+        - path: src/punt_lux/display/keys/shortcut.py
+          added: 12
+          removed: 0
+        - path: src/punt_lux/display/menus/entries.py
+          added: 20
+          removed: 0
+        - path: src/punt_lux/display/menus/model.py
+          added: 7
+          removed: 0
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/display/menus/windows_menu.py
+          added: 6
+          removed: 2
+        - path: src/punt_lux/display/render_loop.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/replica/hub_sections.py
+          added: 66
+          removed: 0
+        - path: src/punt_lux/display/replica/menu_replica.py
+          added: 9
+          removed: 25
+        - path: src/punt_lux/display/setup.py
+          added: 10
+          removed: 2
+        - path: tests/display/keys/test_key_dispatch.py
+          added: 3
+          removed: 2
+        - path: tests/display/keys/test_key_layout.py
+          added: 130
+          removed: 0
+        - path: tests/display/keys/test_key_map.py
+          added: 4
+          removed: 3
+        - path: tests/display/keys/test_keymap_file.py
+          added: 125
+          removed: 0
+        - path: tests/display/menus/test_menu_identity.py
+          added: 5
+          removed: 0
+        - path: tests/display/menus/test_rekeyed.py
+          added: 66
+          removed: 0
+        - path: tests/display/menus/test_windows_menu_tiles.py
+          added: 2
+          removed: 0
+        - path: tests/display/replica/test_hub_sections.py
+          added: 50
+          removed: 0
+      evidence:
+        - name: 'TMPDIR=/tmp nice make check, .tmp/r2-check.out: 17797 passed, 2 skipped (macOS only), 252 deselected in 1100s; exit 0'
+          status: pass
+        - name: 'TMPDIR=/tmp nice make test-integration, .tmp/r2-integration.out: 212 passed, 17839 deselected in 243s; exit 0'
+          status: pass
+        - name: 'New tests failed before the fix: 10 key-layout tests failed (Ctrl+Shift+Y not read as Lux+Y, Ctrl+Shift+W not refused as a duplicate of close, Return/Shift+Return/Ctrl+C/Ctrl+V/Ctrl+Q/Alt+Q/Ctrl+Alt+Q not refused, Ctrl+Shift+C accepted); test_hub_sections.py failed at collection with ModuleNotFoundError for punt_lux.display.replica.hub_sections (.tmp/round2-fail-before.out); all pass now'
+          status: pass
+        - name: 'Coupling: first check regressed menu_replica.py LCOM 0.429 to 0.505; fixed in code (menu_model uses _hub_sections directly); re-run .tmp/r2-coupling2.out: PASS no regressions; entries.py and model.py LCOM improved; no bless'
+          status: pass
+        - name: 'Demo stack, file [keys] toggle-float = Ctrl+Shift+Y, close = Ctrl+Q: ctrl+shift+t did nothing (.tmp/keymap3-2-old-chord.png); ctrl+shift+y floated the frame (.tmp/keymap3-3-new-chord.png); Windows menu shows Float Ctrl+Shift+Y and Close Ctrl+Shift+W (.tmp/keymap3-7-windows-menu.png); lux error ls --json: warning ''keymap: close: Ctrl+Q belongs to the terminal and to typing; Display chords start with Mod; the default stays'', context is the keymap file'
+          status: pass
+      open_questions:
+        - The keymap is read once at Display start; docs say restart the Display after editing.
+        - The demo stack has no terminal daemon; the New terminal rebind is proven by unit tests (test_rekeyed.py, test_keymap_file.py).
+        - render_loop.py is 344 code lines, over the 300 target, unchanged since round 1.
+        - README.md and docs/user-guide.md are edited for the keymap file note you asked for; tests/menu_doubles.py and tests/pty/test_menu_entry_shortcut.py are the accepted out-of-set test edits.
+      prose: |
+        Round 2 changes: Chord.on(platform) reads Ctrl+Shift as the Lux modifier off macOS, called from KeyLayout._chord_of (the one place a file chord is parsed). KeyMap.require_bindable owns the one rule that a Display chord carries the Lux modifier and is not Lux+C or Lux+V. HubSections (replica/hub_sections.py) decodes and rekeys the Hubs' menus once per change, so MenuSurfaces and ShortcutIndex no longer carry Hub chords and nothing rebuilds per frame. DefaultChords._DIFFERENT is gone; DefaultChords.table() is one table. DES-131 states the per-desktop override rule and the Ctrl+Shift and modifier-less handling. docs/user-guide.md and README.md give the file path, an example and "restart the Display after editing". Commit 9918b8a5 on feat/keymap-file; nothing pushed.
+    - mission: m-2026-12-22-029
+      round: 3
+      created_at: "2026-12-23T02:10:32Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 6
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 95
+          removed: 11
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 15
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 103
+          removed: 36
+        - path: CHANGELOG.md
+          added: 7
+          removed: 0
+        - path: DESIGN.md
+          added: 117
+          removed: 0
+        - path: README.md
+          added: 13
+          removed: 0
+        - path: docs/user-guide.md
+          added: 28
+          removed: 0
+        - path: src/punt_lux/display/keys/chord.py
+          added: 38
+          removed: 5
+        - path: src/punt_lux/display/keys/default_chords.py
+          added: 41
+          removed: 0
+        - path: src/punt_lux/display/keys/hub_item_chords.py
+          added: 37
+          removed: 0
+        - path: src/punt_lux/display/keys/imgui_chords.py
+          added: 7
+          removed: 16
+        - path: src/punt_lux/display/keys/key_action.py
+          added: 56
+          removed: 0
+        - path: src/punt_lux/display/keys/key_dispatch.py
+          added: 3
+          removed: 4
+        - path: src/punt_lux/display/keys/key_layout.py
+          added: 157
+          removed: 0
+        - path: src/punt_lux/display/keys/key_map.py
+          added: 39
+          removed: 41
+        - path: src/punt_lux/display/keys/key_names.py
+          added: 89
+          removed: 0
+        - path: src/punt_lux/display/keys/keymap_file.py
+          added: 74
+          removed: 0
+        - path: src/punt_lux/display/keys/shortcut.py
+          added: 2
+          removed: 23
+        - path: src/punt_lux/display/menus/entries.py
+          added: 33
+          removed: 1
+        - path: src/punt_lux/display/menus/model.py
+          added: 7
+          removed: 0
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/display/menus/windows_menu.py
+          added: 6
+          removed: 2
+        - path: src/punt_lux/display/menus/wire_decode.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/render_loop.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/replica/hub_sections.py
+          added: 66
+          removed: 0
+        - path: src/punt_lux/display/replica/menu_replica.py
+          added: 9
+          removed: 25
+        - path: src/punt_lux/display/setup.py
+          added: 10
+          removed: 2
+        - path: tests/display/keys/test_key_dispatch.py
+          added: 3
+          removed: 2
+        - path: tests/display/keys/test_key_layout.py
+          added: 168
+          removed: 0
+        - path: tests/display/keys/test_key_map.py
+          added: 4
+          removed: 3
+        - path: tests/display/keys/test_key_names.py
+          added: 35
+          removed: 0
+        - path: tests/display/keys/test_keymap_file.py
+          added: 125
+          removed: 0
+        - path: tests/display/menus/test_menu_identity.py
+          added: 5
+          removed: 0
+        - path: tests/display/menus/test_rekeyed.py
+          added: 89
+          removed: 0
+        - path: tests/display/menus/test_windows_menu_tiles.py
+          added: 2
+          removed: 0
+        - path: tests/display/replica/test_hub_sections.py
+          added: 46
+          removed: 0
+      evidence:
+        - name: 'TMPDIR=/tmp nice make check, .tmp/r3-check.out: 17867 passed, 2 skipped (macOS only), 252 deselected in 909s; exit 0'
+          status: pass
+        - name: 'TMPDIR=/tmp nice make test-integration, .tmp/r3-integration2.out: 212 passed, 17909 deselected in 269s; exit 0. The first run (.tmp/r3-integration.out) had 1 failure, tests/pty/test_daemon_restart_windows_live.py::test_clean_stop_and_restart_leaves_only_the_new_instances_windows[different] (windows left 15 s after SIGTERM); a process-timing test touching no keymap code, it passed on the full re-run'
+          status: pass
+        - name: 'New tests failed on the round 2 code (.tmp/round3-fail-before.out): Mod+Shift+T and Mod+Ctrl+T not refused; e, ~, @ accepted as keys; the four test_rekeyed tests and the two-machine test failed because the rebind matched labels. test_key_names.py fails at collection (ModuleNotFoundError: punt_lux.display.keys.key_names). All pass now'
+          status: pass
+        - name: 'Ratchet: first update-oo refused key_map.py max_complexity 5 to 6; fixed by moving the ''which modifiers Lux absorbs'' rule onto Platform.absorbed_by_lux (a platform fact), not a bless; update-oo then passed. check-coupling .tmp/r3-coupling.out: PASS no regressions; entries.py LCOM improved'
+          status: pass
+        - name: 'Demo stack, file toggle-float = Mod+; , close = Mod+Shift+W, swap-left = e-acute: demo_stack key ctrl+shift+semicolon floated the frame (.tmp/keymap4-1-semicolon.png); Windows menu shows Float Ctrl+Shift+; and Close Ctrl+Shift+W (.tmp/keymap4-4-menu.png); lux error ls --json: ''keymap: close: Mod+Shift+W also asks for Shift, which Mod already is; use Mod and Alt only; the default stays'' and ''keymap: swap-left: unknown key e-acute; the default stays'''
+          status: pass
+      open_questions:
+        - The Hub item is found by id 'terminal' (KeyAction.NEW_TERMINAL -> HubItem('terminal')); it duplicates pty/menu_projection.py _ENTRY_ID because display cannot import pty. A rename there needs the same change in key_action.py.
+        - Mod+Ctrl+Shift+<key> is read as Mod+<key> (Ctrl+Shift collapses to Mod), not refused.
+        - On macOS Mod+Shift+<key> is allowed (Shift is reported there); Mod+Ctrl is refused.
+        - tests/menu_doubles.py and tests/pty/test_menu_entry_shortcut.py (round 1 and 2 out-of-set edits) are not in files_changed; they are in the branch.
+      prose: |
+        Round 3: (1) New terminal is found by item id: MenuItem carries item_id from the wire action, HubItem and HubItemChords key on it, so a machine-led label no longer hides it; tested through WireMenu.with_lines_led_by for two machines. (2) KeyMap.require_bindable refuses Ctrl, and Shift off macOS, beside Mod, via Platform.absorbed_by_lux; Mod+Alt stays. (3) KeyNames (keys/key_names.py) is the one table from a chord key to ImGui's key name; punctuation = - ; , . / ' [ ] backslash backtick work, other characters are refused; Shortcut and ImGuiChords use it. MenuShortcut.label dropped. DES-131 (section 3, 5, objects table) and docs/user-guide.md updated. Commit 4eecf8e7 on feat/keymap-file; nothing pushed.

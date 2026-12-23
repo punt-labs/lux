@@ -1,0 +1,141 @@
+mission_id: m-2026-12-22-029
+status: closed
+type: implement
+created_at: "2026-12-22T23:26:35Z"
+updated_at: "2026-12-23T02:56:41Z"
+closed_at: "2026-12-23T02:56:41Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-22T23:26:35Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2420
+    references:
+        - DESIGN.md
+        - docs/architecture/target/target.md
+        - docs/WORKFLOW.md
+        - src/punt_lux/display/keys/key_map.py
+        - src/punt_lux/display/keys/chord.py
+        - src/punt_lux/display/keys/shortcut.py
+write_set:
+    - src/punt_lux/display/
+    - tests/display/
+    - tests/test_per_frame_tracing.py
+    - DESIGN.md
+    - CHANGELOG.md
+    - README.md
+    - docs/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - A keymap file rebinding new-terminal makes the new chord work and the old chord stop, shown on the demo stack with the commands and output recorded
+    - A file with a duplicate chord or an unknown name is reported in the Display error list and the defaults stay in force, covered by a test
+    - Menu shortcut labels are read from the same KeyMap, covered by a test
+    - Defaults differ per operating system and each Linux default is checked against GNOME, recorded in a new ADR appended to DESIGN.md
+    - A test that fails on the code before the change and passes after
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output saved under .tmp/
+    - No wire or protocol change; nothing on the per-frame render path logs
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: 8299c9839fdaa9f9983e2b5f448d7192
+          round: 1
+          created_at: "2026-12-23T00:34:33Z"
+          author: claude
+          recommendation: continue
+        - id: 2bd957c9583ec83691da6dbe08d32ce5
+          round: 2
+          created_at: "2026-12-23T01:32:27Z"
+          author: claude
+          recommendation: continue
+context: |
+    WORKTREE. Work only in <repo>/.claude/worktrees/keymap
+    (branch feat/keymap-file). Never touch <repo> itself.
+    Never prefix a command with bash; one command per Bash call (no &&, ;, |, $());
+    use absolute paths or git -C. Run every gate as TMPDIR=/tmp nice make ... .
+    Time box: 180 minutes, first commit within 30 minutes.
+
+    PROBLEM (Linear PL-2420, "Keymap file: every Display shortcut can be changed, with
+    defaults per operating system"). The Display's shortcuts are fixed in code: Ctrl+Shift
+    plus a key, Cmd on macOS. A chord the desktop already takes cannot be moved.
+
+    REQUIRED BEHAVIOUR (settled by the operator on 22 December 2026; design to it, do not
+    re-open it):
+    - One keymap, held by the Display, maps each Display action (new terminal, close, move
+      focus, swap, toggle split, full screen, float toggle and the rest) to a chord.
+    - A keymap file overrides any entry. An action left out keeps its default.
+    - Defaults differ by operating system: Cmd on macOS, Ctrl+Shift on Linux, and a
+      different chord wherever that desktop already takes the usual one (GNOME takes
+      Ctrl+Shift+Alt+arrows). Windows uses the Linux set.
+    - Keyboard layouts: the file names keys; a user on another layout edits the file.
+      Lux ships no per-layout sets.
+    - Any key shown in a menu, and the future keys panel, read the same map, so they
+      always show the keys that work.
+    - A chord bound to two actions, or a name the file does not recognise, is reported
+      where the user sees it (the Display's error list that lux error ls reads), and the
+      default stays in force for that action.
+    - The keymap is a Display feature. The Hub does not hold it. No wire change, no
+      PROTOCOL_VERSION change.
+    - The file's location and format are yours to fix. Follow how Lux already stores
+      per-user files under ~/.punt-labs/lux/ and read punt-kit/standards for config files.
+
+    GOVERNING ADRS (read each in full before designing; cite them in your result):
+    DES-129 (tiling and keys; it defines Chord, Shortcut, KeyMap, KeyClaims, ImGuiChords
+    and the reserved bindings), DES-059 (one menu, two projections), DES-103 (navigation),
+    DES-065. Append a new ADR at the end of DESIGN.md recording the file's location,
+    format, the per-OS default sets and the conflict rule. Do not reorganise older ADRs.
+
+    OO RULES IN SCOPE (.claude/rules/python-*.md; cite IDs in your result):
+    PY-OO-5 classes own data and behaviour; PY-OO-7 no helper functions beside a class;
+    PY-CC-1 __new__ not __init__; PY-TS-8 Literal, never str with a comment listing
+    values; PY-TS-14 justify every | None; PY-EH-8 raise, do not return None.
+    BEFORE: def load_keymap(path) -> dict[str, str] | None, plus module functions that
+    read the dict. AFTER: a KeymapFile class that parses the file into typed bindings and
+    reports each refused entry as a value, and KeyMap built from defaults plus that file.
+
+    PROOF. A test that fails on today's code first. On the demo stack started from this
+    worktree (uv run --extra display python -m tools.demo_stack start): a keymap file that
+    rebinds new-terminal to another chord makes the new chord work (demo_stack key) and
+    the old one stop; a file with a duplicate chord is reported and the defaults still
+    work. Record the commands and their output in your result. Record in the ADR the
+    check of every default chord against GNOME on Linux (gsettings) and the macOS set.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities — a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first — is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all — it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... — they touch the operator's live
+    display.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send — realistic data, no hand-set frame_size — and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.
