@@ -1,0 +1,3984 @@
+schema_version: 1
+branch_head: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+base: 2f1ebfd0b6047cad0239fceaa15f8ec2003bd05b
+missions:
+    - m-2026-12-23-011
+associations:
+    - mission: m-2026-12-23-011
+      delegation: d-2026-12-23-019
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-23-011/contract.yaml
+      sha256: bf77c793c23d06f73160953b4f8b30e316589f8efbcb42ba22d493ebd10fdfed
+    - path: .punt-labs/ethos/missions/m-2026-12-23-011/corrections.yaml
+      sha256: b65508c283103df8b1c965900d455b18853515e9dc8520fb52036ac461331eaf
+    - path: .punt-labs/ethos/missions/m-2026-12-23-011/delegations/d-2026-12-23-019/record.yaml
+      sha256: 4b10d53b97a98933b958a401167ae90732b68eb33cc310c702811788239f3854
+    - path: .punt-labs/ethos/missions/m-2026-12-23-011/results.yaml
+      sha256: 39ed8991458084873dea197610b494c27e71acf424e1d4ad8e56b93c272245fd
+summaries:
+    - mission: m-2026-12-23-011
+      sha256: 417c3dc5761aa4f4a88c6ca2990b6d4be6125c5c34eaa6f1e2f2f89de19fc4af
+sources:
+    - path: CHANGELOG.md
+      blob: 0e714f9156af94b7b0ae037f04a34d0edaac9465
+      ranges:
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: CHANGELOG.md
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/architecture/terminal-lifecycle.md
+      blob: 605fd90d0e50f40dc2fbf85013bda20cb1f21a4b
+      ranges:
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: docs/architecture/terminal-lifecycle.md
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: docs/architecture/terminal-lifecycle.md
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: docs/architecture/terminal-lifecycle.md
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: docs/architecture/terminal-lifecycle.md
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: docs/architecture/terminal-lifecycle.md
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: docs/architecture/terminal-lifecycle.md
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: docs/architecture/terminal-lifecycle.md
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: docs/architecture/terminal-lifecycle.md
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/pty/menu_listener.py
+      blob: e1ec967d9e509db1c9f1b8866a46a98633c22455
+      ranges:
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/menu_listener.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/menu_listener.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/menu_listener.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/menu_listener.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/menu_listener.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/pty/terminal_ends.py
+      blob: 4cf65aab8e957fc750c1572d6be0cf6ce2336ea8
+      ranges:
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_ends.py
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/pty/terminal_windows.py
+      blob: 25946b886fadb897ed9ed3a46091d61d0f902924
+      ranges:
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 139
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 144
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 151
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 152
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/terminal_windows.py
+            line: 154
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/pty/window_remover.py
+      blob: cece63745ed74f6ab98ff4795ad9d517cc1186e7
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: src/punt_lux/pty/window_remover.py
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/identity_shim/sitecustomize.py
+      blob: 7c53025193ae8bac934a60d55d21fd3f2cf2e1f7
+      ranges:
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/identity_shim/sitecustomize.py
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/orphan_rig_runner.py
+      blob: 68a5814648e795a01f982c44ae0c36dcfff0aa40
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/orphan_rig_runner.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/restart_rig.py
+      blob: 1e5c70d351b7884f9e0de6e3623e7c9d11f34ac4
+      ranges:
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 289
+          end: 289
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 289
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 290
+          end: 290
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 290
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 291
+          end: 291
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 291
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 292
+          end: 292
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 292
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 293
+          end: 293
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 293
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 312
+          end: 312
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 312
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 313
+          end: 313
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 313
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 314
+          end: 314
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 314
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 358
+          end: 358
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 358
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 360
+          end: 360
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 360
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 361
+          end: 361
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 361
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 364
+          end: 364
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 364
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 365
+          end: 365
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 365
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 366
+          end: 366
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 366
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 367
+          end: 367
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 367
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 368
+          end: 368
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 368
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 369
+          end: 369
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 369
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 370
+          end: 370
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 370
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 371
+          end: 371
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 371
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 372
+          end: 372
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 372
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 373
+          end: 373
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 373
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 374
+          end: 374
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 374
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 375
+          end: 375
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 375
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 376
+          end: 376
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 376
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 377
+          end: 377
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 377
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 378
+          end: 378
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 378
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 379
+          end: 379
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 379
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 380
+          end: 380
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 380
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 381
+          end: 381
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 381
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 382
+          end: 382
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 382
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 383
+          end: 383
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 383
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 384
+          end: 384
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 384
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 385
+          end: 385
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 385
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 386
+          end: 386
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 386
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 387
+          end: 387
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 387
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 388
+          end: 388
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 388
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 389
+          end: 389
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 389
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 390
+          end: 390
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 390
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 391
+          end: 391
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 391
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 392
+          end: 392
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 392
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 393
+          end: 393
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 393
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 394
+          end: 394
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 394
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 395
+          end: 395
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 395
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 396
+          end: 396
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 396
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 397
+          end: 397
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 397
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 398
+          end: 398
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 398
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 399
+          end: 399
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 399
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 669
+          end: 669
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 669
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 670
+          end: 670
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 670
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 671
+          end: 671
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 671
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 672
+          end: 672
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 672
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 673
+          end: 673
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 673
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 674
+          end: 674
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 674
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 675
+          end: 675
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 675
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 676
+          end: 676
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 676
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 679
+          end: 679
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 679
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 680
+          end: 680
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 680
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 689
+          end: 689
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 689
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 708
+          end: 708
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 708
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 709
+          end: 709
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 709
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 710
+          end: 710
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 710
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 711
+          end: 711
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 711
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 712
+          end: 712
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 712
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 891
+          end: 891
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 891
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 892
+          end: 892
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 892
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 893
+          end: 893
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 893
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 894
+          end: 894
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 894
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 895
+          end: 895
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 895
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 896
+          end: 896
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 896
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 897
+          end: 897
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 897
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 898
+          end: 898
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 898
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 899
+          end: 899
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 899
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 900
+          end: 900
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 900
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 901
+          end: 901
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 901
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 902
+          end: 902
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 902
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 903
+          end: 903
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 903
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 904
+          end: 904
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 904
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 905
+          end: 905
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/restart_rig.py
+            line: 905
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/rig_watchdog.py
+      blob: d83a8e7049b4bb8133b06077ba301086ed122046
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/rig_watchdog.py
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/stub_hub.py
+      blob: fd8b9f7b9c0a2bc38d3945ea4ee1a8ac5069766a
+      ranges:
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 164
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 165
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 166
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 167
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 168
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 169
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 170
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 221
+          end: 221
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 221
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 222
+          end: 222
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 222
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 223
+          end: 223
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/stub_hub.py
+            line: 223
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/test_daemon_restart_windows_live.py
+      blob: 7d32064a0760e2a598bc9d49f4986500e875d2d1
+      ranges:
+        - start: 335
+          end: 335
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 335
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 336
+          end: 336
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 336
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 337
+          end: 337
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 337
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 338
+          end: 338
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 338
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 339
+          end: 339
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 339
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 340
+          end: 340
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 340
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 341
+          end: 341
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 341
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 342
+          end: 342
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 342
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 343
+          end: 343
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 343
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 344
+          end: 344
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 344
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 345
+          end: 345
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 345
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 346
+          end: 346
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 346
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 347
+          end: 347
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 347
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 348
+          end: 348
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 348
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 349
+          end: 349
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 349
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 350
+          end: 350
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 350
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 351
+          end: 351
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 351
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 352
+          end: 352
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 352
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 353
+          end: 353
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 353
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 354
+          end: 354
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 354
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 355
+          end: 355
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 355
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 356
+          end: 356
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 356
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 357
+          end: 357
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 357
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 358
+          end: 358
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 358
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 359
+          end: 359
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 359
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 360
+          end: 360
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 360
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 361
+          end: 361
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 361
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 362
+          end: 362
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 362
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 363
+          end: 363
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 363
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 364
+          end: 364
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 364
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 365
+          end: 365
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 365
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 366
+          end: 366
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 366
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 367
+          end: 367
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 367
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 368
+          end: 368
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 368
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 369
+          end: 369
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 369
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 370
+          end: 370
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_daemon_restart_windows_live.py
+            line: 370
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/test_owned_windows.py
+      blob: b4885df2bb011174d47703677028494a7ed10b84
+      ranges:
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_owned_windows.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_owned_windows.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/test_rig_orphans.py
+      blob: 834f29d9f8a5373f6769f6e6e1123574b2d43fcc
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_rig_orphans.py
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/test_terminal_clients.py
+      blob: ac725beba7d88f4d232f8f26c74decd5d671df83
+      ranges:
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_clients.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_clients.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_clients.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_clients.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/test_terminal_ends.py
+      blob: 8723fdf569091497827566b5bee08992364312d4
+      ranges:
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_ends.py
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/test_terminal_keeper.py
+      blob: 6fc139e3c0c73e349a94cce07aa5fedc81b22b64
+      ranges:
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: fb167c25e22043dc2c9ee77e0d8b3ac832bd743f
+            path: tests/pty/test_terminal_keeper.py
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple

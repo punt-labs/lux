@@ -17,6 +17,7 @@ from punt_lux.pty.daemon_exchange import DaemonExchange
 from punt_lux.pty.menu_listener import TerminalMenu
 from punt_lux.pty.session_listing import SessionListing
 from punt_lux.pty.terminal_ends import TerminalEnds
+from punt_lux.pty.window_remover import WindowRemover
 from punt_lux.wire.stream.session_requests import ListRequest
 from tests.pty.launchers import Launch
 from tests.pty.stub_hub import StubHub
@@ -33,7 +34,7 @@ async def _until(check: Callable[[], bool]) -> None:
 
 def _hub(daemon: Path) -> StubHub:
     """A Hub whose owner is a helper that ends shells on this daemon."""
-    return StubHub(EndServer(TerminalEnds(DaemonExchange(daemon)).end))
+    return StubHub(EndServer(TerminalEnds(DaemonExchange(daemon), WindowRemover()).end))
 
 
 def _running(daemon: Path) -> set[str]:

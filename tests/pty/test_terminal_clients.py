@@ -16,6 +16,7 @@ from punt_lux.pty.listed_session import ListedSession
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.terminal_ends import TerminalEnds
 from punt_lux.pty.terminal_scenes import TerminalScenes
+from punt_lux.pty.window_remover import WindowRemover
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.operations import RenderRequest, SceneShown, Scope
 
@@ -41,7 +42,9 @@ def _window() -> object:
 
 
 def _server() -> EndServer:
-    return EndServer(TerminalEnds(cast("DaemonExchange", object())).end)
+    return EndServer(
+        TerminalEnds(cast("DaemonExchange", object()), WindowRemover()).end
+    )
 
 
 def test_a_client_of_the_helper_shows_an_owner_ended_window() -> None:

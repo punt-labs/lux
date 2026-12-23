@@ -1,0 +1,80 @@
+results:
+    - mission: m-2026-12-23-011
+      round: 1
+      created_at: "2026-12-23T19:34:00Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.7
+      files_changed:
+        - path: src/punt_lux/pty/terminal_windows.py
+          added: 16
+          removed: 4
+        - path: docs/architecture/terminal-lifecycle.md
+          added: 8
+          removed: 0
+      evidence:
+        - name: 'failing test before fix: pytest tests/pty/test_terminal_keeper.py -k lapsed -> AssertionError: assert [''terminal-t0.1'', ''terminal-t0.2'', ''terminal-tcf70be1b.1''] == [''terminal-tcf70be1b.1'']'
+          status: pass
+        - name: 'same test after fix: pytest tests/pty/test_terminal_keeper.py tests/pty/test_terminal_windows.py -> 34 passed'
+          status: pass
+        - name: 'existing live restart tests (real luxd-hub + luxd-pty, clean stop and kill, same and different identity): 5 passed before and unchanged by the change'
+          status: pass
+        - name: 'make check, .tmp/check.log in the worktree: 17953 passed, 2 skipped, exit 0'
+          status: pass
+        - name: 'make test-integration, .tmp/integration.log in the worktree: 213 passed, exit 0'
+          status: pass
+        - name: 'demo stack: runs Hub, Display and Xvfb only, no terminal daemon; no screenshot taken'
+          status: fail
+      open_questions:
+        - 'Out-of-set files edited with the leader''s approval: tests/pty/stub_hub.py, tests/pty/test_terminal_keeper.py, CHANGELOG.md, .punt-labs/oo-ratchet/oo-baseline.json and oo-audit.jsonl (via make update-oo; max_complexity of terminal_windows.py 8 to 6, avg_params 0.9 to 1.0 passed as PASS, no bless needed).'
+        - 'Root cause is inferred, not reproduced on a real Hub plus real lapse: the Hub releases a lapsed owner''s records and keeps the scenes (tests/hub/test_lease_lapse_restart.py), and the helper''s refresh ignored ownerless scenes. The stub Hub test models that; a real-process lapse test needs a 45 s wait and was not written.'
+        - Requirement 2 (new terminal never takes a title still on screen) is met only through removal of the dead frames; no separate title guard was added.
+        - No Z model covers the lapse ordering; terminal_lifecycle.tex models one daemon without a lease lapse. Not extended inside the time box.
+        - 'ADRs built on: DES-056, DES-106, DES-109 and the owned-frame grace; no new ADR appended. OO rules applied: PY-OO-5, PY-OO-7 (static method on the owning class), PY-EH-8, PY-TS-14, PY-CC-1.'
+      prose: |
+        TerminalWindows.refresh counted a terminal scene as the helper's window only when it had at least one owner and every owner was the helper. After a lease lapse the Hub keeps the scenes and releases their owner records, so the restarted helper never saw them and never closed them. A scene with no owner now counts as the helper's window (TerminalWindows._is_mine); a scene with a foreign owner is untouched. Sessions the daemon still holds are unaffected: the existing reconcile only closes windows for sessions the daemon does not list.
+    - mission: m-2026-12-23-011
+      round: 2
+      created_at: "2026-12-23T20:32:07Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/pty/terminal_windows.py
+          added: 13
+          removed: 6
+        - path: src/punt_lux/pty/terminal_ends.py
+          added: 15
+          removed: 8
+        - path: src/punt_lux/pty/window_remover.py
+          added: 47
+          removed: 0
+        - path: src/punt_lux/pty/menu_listener.py
+          added: 5
+          removed: 1
+        - path: docs/architecture/terminal-lifecycle.md
+          added: 3
+          removed: 1
+      evidence:
+        - name: 'real-process test, before the fix (luxd-hub + two real luxd-pty; unnamed daemon killed, named daemon started): pytest tests/pty/test_daemon_restart_windows_live.py -k friendly -> AssertionError: the Hub holds [''t1d4b584e.1'', ''t1d4b584e.2'', ''t8b562b37.1''], expected only t8b562b37.1 (run with the round 1 commit 28b300a0 in place, so round 1 did not fix the operator''s case)'
+          status: pass
+        - name: 'same test after the fix: passes; it waits 35 s past the 30 s lease and asserts no dead window returns and no two frames share a title'
+          status: pass
+        - name: 'stray daemon test, before the fix: tests/pty/test_rig_orphans.py -> AssertionError: the killed run left [2328610, 2328637, 2328631] running; after: passes; pgrep -af lux-rst finds nothing'
+          status: pass
+        - name: 'tests/pty/test_terminal_ends.py: x on a dead session''s tile clears the window; failed (no bind, coroutine expected) before the change, 8 passed after'
+          status: pass
+        - name: 'make check, .tmp/check7.log in the worktree: 17957 passed, 2 skipped, exit 0 (OO and coupling ratchets pass, no bless needed)'
+          status: pass
+        - name: 'make test-integration, .tmp/integration7.log in the worktree: 215 passed, exit 0'
+          status: pass
+      open_questions:
+        - 'Cause, proven with real processes: the friendly name is no part of the connection id (kernel/connection_identity.py seed fields kind, name, host, repo, agent), so the new helper is the same Hub client as the older release''s daemon, but TerminalWindows.refresh compared whole identity declarations, so the old windows were never its own and the owner''s return cancelled their grace removal. Matches the operator''s facts: same client-id prefix, tiles there 40 minutes later, older daemon without friendly name.'
+        - 'Reconcile timing: the helper reconciles at every watch connect and on resync (Hub reconnect), not on a timer; it does not run again at the lease lapse. Both are covered by the live test, which opens the new terminal after the reconcile and checks again 35 s later.'
+        - 'Session with no frame: by DES-109 decisions 2 and 3 and docs/architecture/terminal-lifecycle.md, closing a tile ends the shell. Covered against a real daemon by tests/pty/test_owned_windows.py (closing one window ends that shell and leaves the others; an owed end delivered on reconnect ends the shell). I could not reproduce a live session whose frame vanished; the operator''s log has no owner-ended line for t7a260d73.1. One related defect found and fixed: x on a tile whose shell the daemon no longer holds answered end accepted but left the tile (the log shows three presses on t24cdc639.6). Not reproduced: how t7a260d73.1''s frame went.'
+        - 'Out-of-set files edited with the leader''s approval: tests/pty/* (restart_rig.py, identity_shim/sitecustomize.py, test_daemon_restart_windows_live.py, test_rig_orphans.py, orphan_rig_runner.py, test_terminal_ends.py, test_owned_windows.py, test_terminal_clients.py), CHANGELOG.md, .punt-labs/oo-ratchet/*.json and *.jsonl via make update-oo and make update-coupling.'
+        - 'Commits: 28b300a0 (round 1) and 82cd04e6 (round 2). Demo stack runs no terminal daemon, so the real-process live test stands in for the screenshot.'
+        - 'Left on disk: /tmp/lux-rst-_f0uqsr2, the sandbox the failing live test kept as evidence (no process runs from it).'
+      prose: |
+        TerminalWindows._is_mine now counts a window as the helper's when every owner is the same Hub client (equal connection id) or the window has no owner. WindowRemover (new) clears a terminal's scene when the daemon no longer holds its shell; TerminalEnds asks it on not_found. The restart rig's children die with the run that started them (PR_SET_PDEATHSIG).
+        OO rules: PY-OO-5 and PY-OO-7 (behaviour on the class that owns it, no helper functions), PY-CC-1, PY-EH-8, PY-TS-14 (the one bound-later Optional is justified in a comment), PY-IC-6 (clearing a window is its own class). ADRs built on: DES-056, DES-106, DES-109, DES-086.
