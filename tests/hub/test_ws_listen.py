@@ -231,6 +231,8 @@ def test_notice_is_scoped_coalesced_and_never_consumes_an_event() -> None:
         ) as ws:
             assert str(ws.accepted_subprotocol) == _NOTICES[0]
             assert ws.receive_json()["kind"] == "ready"
+            ws.send_json({"kind": "renew", "checkpoint": 1})
+            assert ws.receive_json() == {"kind": "checkpoint", "id": 1, "revision": 0}
             with pytest.raises(InboxClosedError):
                 bind_inbox(_AGENT_CONN)
             inbox = inbox_for(_AGENT_CONN)
@@ -242,6 +244,9 @@ def test_notice_is_scoped_coalesced_and_never_consumes_an_event() -> None:
             }
             for topic in ("menu.choose", "tree.selected", "markdown.link"):
                 inbox.put(ObserverMessage(topic=topic, payload={"text": "private"}))
+            assert inbox.depth() == 4
+            ws.send_json({"kind": "renew", "checkpoint": 2})
+            assert ws.receive_json() == {"kind": "checkpoint", "id": 2, "revision": 1}
             assert inbox.depth() == 4
             assert asyncio.run(inbox.take(0)) == private
             assert len(inbox.drain()) == 3

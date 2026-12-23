@@ -62,6 +62,17 @@ class InboxRegistry:
                 if inbox := self.lookup(key):
                     inbox.watch(None)
 
+    def checkpoint(self, key: ConnectionId, notice: InboxNotice, request: int) -> None:
+        """Acknowledge only the current socket, without allocating an inbox."""
+        with self._lock:
+            if self._watches.get(key) is not notice:
+                return
+            inbox = self.lookup(key)
+            if inbox is None:
+                notice.checkpoint(request)
+            else:
+                inbox.checkpoint(notice, request)
+
     def sample(self, key: ConnectionId, notice: InboxNotice) -> InboxFrame | None:
         """Check currency again at send time, including after a takeover."""
         with self._lock:

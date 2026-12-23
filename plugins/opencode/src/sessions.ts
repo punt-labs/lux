@@ -30,6 +30,7 @@ class Owner {
   connectionID?: string
   notices?: Notices
   wake?: AbortController
+  boundary = 0
   requesting?: AbortController
   lost?: AbortSignal
   notifying = false
@@ -109,7 +110,8 @@ export class Sessions {
   grant(id: string) {
     const owner = this.#owners.get(id)
     if (!owner?.wake || owner.wake.signal.aborted || owner.lost?.aborted || !owner.established) return
-    return { signal: owner.wake.signal, revision: owner.notices?.pending ? owner.notices.revision : 0 }
+    const revision = owner.notices?.pending ? owner.notices.revision : 0
+    return { signal: owner.wake.signal, revision: revision > owner.boundary ? revision : 0 }
   }
 
   async wake(id: string, enabled: boolean | 'toggle' | undefined, signal: AbortSignal) {
@@ -150,11 +152,17 @@ export class Sessions {
         throw new Refusal('Lux disconnected. Use /lux/connect.')
       }
       if (!hub.notices) throw new Refusal('The running Lux Hub does not support wake. Use /lux/topic-recv.')
+      if (!hub.checkpoint) throw new Refusal('The Hub cannot confirm new input. Use /lux/topic-recv.')
+      const boundary = await hub.checkpoint(cancel)
+      cancel.throwIfAborted()
+      if (hub.lost?.aborted || this.#changing.has(root)) throw new Refusal('Lux session changed.')
+      owner.boundary = boundary
       owner.wake = consent
       owner.lost = hub.lost
       const revoke = () => { consent.abort(); void this.#changed(id, owner) }
       hub.lost?.addEventListener('abort', revoke, {once:true, signal:consent.signal})
       owner.stop.signal.addEventListener('abort', () => consent.abort(), {once:true, signal:consent.signal})
+      if (this.grant(id)?.revision) this.#deliver?.(id)
       return true
     } catch (error) { consent.abort(); throw error }
     finally {

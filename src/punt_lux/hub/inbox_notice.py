@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.wire.model.messages.inbox_checkpoint import InboxCheckpoint
 from punt_lux.wire.model.messages.inbox_frame import InboxFrame
 
 if TYPE_CHECKING:
@@ -38,6 +39,10 @@ class InboxNotice:
         self._announced = self._pending = self._queued = False
         self._revision = 0
         return self
+
+    def checkpoint(self, request: int) -> None:
+        """Return the current revision without advancing or sampling the writer."""
+        self._outbound.put_nowait(InboxCheckpoint(id=request, revision=self._revision))
 
     def observe(self, depth: int) -> None:
         """Schedule at most one writer token; never call the socket from a producer."""

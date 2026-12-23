@@ -302,11 +302,21 @@ class HubListenSession:
             await self._ws.close(code=_PROTOCOL_ERROR)
             return False
         if isinstance(frame, RenewFrame):
-            return True  # Receipt already renewed the lease.
+            return await self._renew(frame)
         if self._inbox and isinstance(frame, SubscribeFrame):
             await self._ws.close(code=_PROTOCOL_ERROR)
             return False
         self._apply(frame, size)
+        return True
+
+    async def _renew(self, frame: RenewFrame) -> bool:
+        """Receipt renewed the lease. Only notice clients can request a reply."""
+        if self._notice is None or frame.checkpoint is None:
+            return True
+        if self._outbound.qsize() >= 32:
+            await self._ws.close(code=1008, reason="Lux writer busy")
+            return False
+        registry.checkpoint(self._conn, self._notice, frame.checkpoint)
         return True
 
     @staticmethod

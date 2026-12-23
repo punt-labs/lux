@@ -6,6 +6,7 @@ export type Identity = { kind: 'mcp-session', name: string, host: string, repo: 
 
 const ready = z.object({ kind: z.literal('ready'), connection_id: z.string().regex(/^[0-9a-f]{16}$/) })
 const request = z.object({ kind: z.literal('request'), request_id: z.string() })
+const boundary = z.strictObject({kind:z.literal('checkpoint'),id:z.int().positive(),revision:z.int().nonnegative()})
 
 // The Hub supplies the same ownership key it uses for an SDK listener.
 // Never accept a session_key supplied by the model or by a configuration URL.
@@ -18,6 +19,24 @@ export async function listen(endpoint: URL, identity: Identity) {
   const socket = new WebSocket(url, [protocol, 'lux.mcp-inbox'], { headers, handshakeTimeout: 8000, maxPayload: 1048576 })
   const notices = new Notices()
   const lost = new AbortController()
+  let sequence = 0
+  let waiting: {id:number, resolve:(revision:number)=>void} | undefined
+  async function checkpoint(cancel:AbortSignal) {
+    const signal = AbortSignal.any([cancel,lost.signal,AbortSignal.timeout(5000)])
+    signal.throwIfAborted()
+    const id = ++sequence
+    const reply = Promise.withResolvers<number>()
+    const abort = () => reply.reject(signal.reason)
+    waiting = {id,resolve:reply.resolve}
+    signal.addEventListener('abort',abort,{once:true})
+    try {
+      socket.send(JSON.stringify({kind:'renew',checkpoint:id}))
+      return await reply.promise
+    } finally {
+      signal.removeEventListener('abort',abort)
+      if (waiting?.id === id) waiting = undefined
+    }
+  }
   const opened = Promise.withResolvers<string>()
   const expired = setTimeout(() => socket.terminate(), 10000)
   socket.on('error', () => socket.terminate())
@@ -38,6 +57,9 @@ export async function listen(endpoint: URL, identity: Identity) {
         identified = true
       } else if (socket.protocol === protocol && raw.kind === 'inbox') {
         notices.accept(raw)
+      } else if (socket.protocol === protocol && raw.kind === 'checkpoint') {
+        const mark = boundary.parse(raw)
+        if (waiting?.id === mark.id) waiting.resolve(mark.revision)
       } else {
         // An agent is not an applet. Refuse arbitrary service requests.
         const frame = request.parse(raw)
@@ -58,7 +80,7 @@ export async function listen(endpoint: URL, identity: Identity) {
     }, 15000)
     renewal.unref()
     socket.once('close', () => clearInterval(renewal))
-    return { mcp, notices: socket.protocol === protocol ? notices : undefined, lost: lost.signal, close: () => socket.terminate() }
+    return { mcp, checkpoint, notices: socket.protocol === protocol ? notices : undefined, lost: lost.signal, close: () => socket.terminate() }
   } catch (error) {
     socket.terminate()
     throw error

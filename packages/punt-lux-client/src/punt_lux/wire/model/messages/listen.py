@@ -22,6 +22,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from punt_lux.wire.model.messages.end_notices import AckEndFrame, OwedEnd
+from punt_lux.wire.model.messages.inbox_checkpoint import InboxCheckpoint
 from punt_lux.wire.model.messages.inbox_frame import InboxFrame
 from punt_lux.wire.model.messages.kept_frame import KeptFrame
 from punt_lux.wire.model.messages.relay_frames import (
@@ -53,11 +54,18 @@ class SubscribeFrame(BaseModel):
 
 
 class RenewFrame(BaseModel):
-    """A keepalive: any frame renews the lease, and this one carries nothing else."""
+    """Keep the lease alive, optionally requesting a notice revision boundary."""
 
     model_config = ConfigDict(frozen=True)
 
     kind: Literal["renew"] = "renew"
+    checkpoint: int | None = Field(
+        default=None,
+        strict=True,
+        ge=1,
+        le=9007199254740991,
+        exclude_if=lambda value: value is None,
+    )
 
 
 # What the Hub receives from a persistent client, parsed to one shape by ``kind``.
@@ -112,9 +120,19 @@ class CallbackFrame(BaseModel):
 
 # What a persistent client receives from the Hub, parsed to one shape by ``kind``.
 ServerFrame = Annotated[
-    ReadyFrame | EventFrame | CallbackFrame | RequestFrame | InboxFrame,
+    ReadyFrame
+    | EventFrame
+    | CallbackFrame
+    | RequestFrame
+    | InboxFrame
+    | InboxCheckpoint,
     Field(discriminator="kind"),
 ]
 ServerFrames: TypeAdapter[
-    ReadyFrame | EventFrame | CallbackFrame | RequestFrame | InboxFrame
+    ReadyFrame
+    | EventFrame
+    | CallbackFrame
+    | RequestFrame
+    | InboxFrame
+    | InboxCheckpoint
 ] = TypeAdapter(ServerFrame)

@@ -58,7 +58,7 @@ test('a pending wake request cannot survive checkout disable and re-enable', asy
   const {sessions,invoke,cancel} = fixture({
     active:async () => active,
     authorize:async (_,name) => { if (name === 'wake') { started.resolve(); await release.promise } },
-    connect:async () => ({notices:new Notices(),async close(){},async call(name,args){
+    connect:async () => ({notices:new Notices(),checkpoint:async () => 0,async close(){},async call(name,args){
       if (name === 'enablement') active = args.action === 'enable'
       return {content:[{type:'text',text:`Lux repo integration: ${active ? 'enabled' : 'off'}`}]}
     }}),
@@ -74,9 +74,27 @@ test('a pending wake request cannot survive checkout disable and re-enable', asy
   } finally { await sessions.close() }
 })
 
+test('a notice held on the socket before consent cannot wake after consent', async () => {
+  const notices = new Notices()
+  const {sessions,invoke,cancel} = fixture({connect:async () => ({notices,checkpoint:async () => 1,
+    async close(){},async call(){return {content:[]}}})})
+  const revisions:number[] = []
+  sessions.onDelivery(id => { const revision = sessions.grant(id)?.revision; if (revision) revisions.push(revision) })
+  try {
+    await invoke('ses_A','topic_subscribe')
+    await sessions.wake('ses_A',true,cancel.signal)
+    notices.accept({kind:'inbox',revision:1,pending:true})
+    assert.deepEqual(revisions,[])
+    assert.equal(await sessions.pending('ses_A'),true)
+    notices.accept({kind:'inbox',revision:2,pending:false})
+    notices.accept({kind:'inbox',revision:3,pending:true})
+    assert.deepEqual(revisions,[3])
+  } finally { await sessions.close() }
+})
+
 test('a stalled sidebar cannot postpone delivery or apply consent retroactively',async () => {
   const notices = new Notices(), gate = Promise.withResolvers<void>()
-  const {sessions,invoke,cancel} = fixture({connect:async () => ({notices,async close(){},async call(){return {content:[]}}})})
+  const {sessions,invoke,cancel} = fixture({connect:async () => ({notices,checkpoint:async () => notices.revision,async close(){},async call(){return {content:[]}}})})
   const revisions:number[] = []
   sessions.onDelivery(id => { revisions.push(sessions.grant(id)!.revision) })
   sessions.onInbox(() => gate.promise)
@@ -127,7 +145,7 @@ test('legacy Hub reports missing wake support without asking for permissions', a
 test('toggling an established owner never requests a session listing', async () => {
   const requests:string[] = []
   const {sessions,invoke,cancel} = fixture({authorize:async (_,name)=>{requests.push(name)},
-    connect:async () => ({notices:new Notices(),async close(){},async call(){return {content:[]}}})})
+    connect:async () => ({notices:new Notices(),checkpoint:async () => 0,async close(){},async call(){return {content:[]}}})})
   try {
     await invoke()
     assert.equal(await sessions.wake('ses_A','toggle',cancel.signal),true)

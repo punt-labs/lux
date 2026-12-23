@@ -77,6 +77,12 @@ class BoundedInbox:
             self._notice = notice
             self._changed()
 
+    def checkpoint(self, notice: InboxNotice, request: int) -> None:
+        """Serialize a consent boundary against puts, drains and replacement."""
+        with self._lock:
+            if self._notice is notice:
+                notice.checkpoint(request)
+
     def sample(self, notice: InboxNotice) -> InboxFrame | None:
         """Only the current socket can read the latest pending flag."""
         with self._lock:

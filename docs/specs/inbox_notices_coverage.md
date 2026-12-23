@@ -17,6 +17,13 @@ can put the event back and signal readiness. Draining the queue clears the
 flag. A burst uses one queued writer token per socket; revisions can skip.
 The sequence starts over with a new socket. Drop older or duplicate revisions.
 Within the same live lease, a replacement connection samples the backlog.
+When the user enables wake, the listener sends a `renew` with a positive
+`checkpoint` request number. Only the negotiated notice socket replies
+with `kind: checkpoint`, the matching `id`, and the current `revision`.
+The Hub samples that revision under the queue lock without consuming an
+event. Only higher revisions may start a turn. Input already waiting at
+this boundary remains available through manual receive. A timeout leaves
+wake off. An ordinary `renew` still has no reply.
 After expiry, re-subscribe and recreate menus. A new OpenCode generation
 starts with a new identity and cannot recover an earlier generation's input.
 

@@ -7,6 +7,7 @@ import type { Notices } from './notices.ts'
 
 export type Args = Record<string, unknown>
 export interface Hub {
+  checkpoint?(signal:AbortSignal):Promise<number>
   readonly lost?: AbortSignal
   readonly notices?: Notices
   readonly connectionID?: string
@@ -50,6 +51,7 @@ export async function connect(url: URL, identity?: Identity): Promise<Hub & { ca
   }
   return {
     notices: listener?.notices,
+    checkpoint: listener?.checkpoint,
     lost: listener?.lost,
     connectionID: listener?.mcp.searchParams.get('session_key') ?? undefined,
     async catalog() {
