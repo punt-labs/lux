@@ -78,6 +78,15 @@ def test_new_frame_splits_the_selected_tile() -> None:
     assert layout.selected == C
 
 
+def test_a_frame_floated_by_the_toggle_asks_for_window_focus_to_come_to_the_front() -> (
+    None
+):
+    layout = layout_of(A, B)
+    layout.take_focus_request()
+    layout.apply(TileAction.TOGGLE_FLOAT)
+    assert layout.take_focus_request() == B
+
+
 def test_a_focus_request_is_spent_once() -> None:
     layout = layout_of(A)
     layout.take_focus_request()
