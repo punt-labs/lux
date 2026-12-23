@@ -5,6 +5,9 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
+import pytest
+
+from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.geometry import Rect
@@ -103,3 +106,18 @@ def test_a_frame_placed_free_for_the_first_time_is_left_to_imgui() -> None:
     placement.keep_fitted(_content_fit_frame(), cast("Any", imgui))
     assert ("size", (0.0, 0.0), _FIRST_USE_EVER) in imgui.calls
     assert vars(imgui.window) == {}
+
+
+@pytest.mark.parametrize("mode", [Mode.TILED, Mode.FREE, Mode.FITTED])
+def test_a_frame_that_is_not_freed_again_is_not_measured_each_pass(
+    mode: Mode, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    measured: list[Frame] = []
+
+    def initial_size(frame: Frame, imgui: object) -> tuple[float, float]:
+        measured.append(frame)
+        return (0.0, 0.0)
+
+    monkeypatch.setattr(FramePresentation, "initial_size", initial_size)
+    _placement(mode).keep_fitted(_content_fit_frame(), cast("Any", _Imgui()))
+    assert measured == []

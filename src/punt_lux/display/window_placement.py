@@ -309,9 +309,9 @@ class WindowPlacement:
 
     def _is_refitting(self, frame: Frame, imgui: Any) -> bool:
         """Return whether ``frame`` is freed again and sized by its content."""
-        mode = self.of(frame).mode
-        size = FramePresentation.initial_size(frame, imgui)
-        return mode is Mode.FREE_AGAIN and size == (0.0, 0.0)
+        if self.of(frame).mode is not Mode.FREE_AGAIN:
+            return False
+        return FramePresentation.initial_size(frame, imgui) == (0.0, 0.0)
 
     def _place_free(
         self, frame: Frame, imgui: Any, title: str, *, is_again: bool
