@@ -14,6 +14,7 @@ import type { Notices } from './notices.ts'
 export type Args = Record<string, unknown>
 /** One MCP session, optionally bound to a Hub-assigned listener identity. */
 export interface Hub {
+  readonly scenes?: import('./scene-index.ts').SceneIndex
   /** Read the Hub's inbox revision at consent time. Allow only one outstanding request. */
   checkpoint?(signal: AbortSignal): Promise<number>
   readonly lost?: AbortSignal
@@ -100,6 +101,7 @@ export async function connect(
   }
   return {
     notices: listener?.notices,
+    scenes: listener?.scenes,
     checkpoint: listener?.checkpoint,
     lost: listener?.lost,
     connectionID: listener?.mcp.searchParams.get('session_key') ?? undefined,

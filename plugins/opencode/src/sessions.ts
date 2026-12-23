@@ -28,7 +28,7 @@ class ActivationPending extends Refusal {}
 
 /** Resources for one generation of a conversation, retired together on loss of ownership. */
 class Owner {
-  readonly scenes = new SceneIndex()
+  scenes = new SceneIndex()
   offline = false
   readonly stop = new AbortController()
   readonly generation = randomUUID()
@@ -583,6 +583,10 @@ export class Sessions {
       signal.throwIfAborted()
       const fresh = !owner.established
       if (fresh) {
+        if (hub.scenes) {
+          owner.scenes = hub.scenes
+          owner.scenes.onChange(() => this.#publish(id), owner.stop.signal)
+        }
         owner.lost = hub.lost
         hub.lost?.addEventListener('abort', () => this.#publish(id), {
           once: true,
@@ -615,6 +619,7 @@ export class Sessions {
           !result.content.some((c) => c.type === 'text' && c.text.startsWith('pong'))
       }
       const updated =
+        (!hub.scenes || name === 'scene_ls') &&
         owner.connectionID &&
         owner.scenes.apply(name, args, result, owner.connectionID, before, () => this.#publish(id))
       if (fresh || updated || name === 'ping') {

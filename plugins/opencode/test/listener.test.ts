@@ -12,7 +12,7 @@ const identity = {
   host: 'localhost',
   agent: 'opencode',
 } as const
-for (const negotiated of ['lux.mcp-inbox.notify', 'lux.mcp-inbox']) {
+for (const negotiated of ['lux.mcp-inbox.scenes', 'lux.mcp-inbox.notify', 'lux.mcp-inbox']) {
   test(
     `listener negotiates ${negotiated}, rejects service calls and retires stale state`,
     { timeout: 6000 },
@@ -37,7 +37,29 @@ for (const negotiated of ['lux.mcp-inbox.notify', 'lux.mcp-inbox']) {
       socket.send(JSON.stringify({ kind: 'ready', connection_id: '0123456789abcdef' }))
       const listener = await opening
       assert.equal(listener.mcp.searchParams.get('session_key'), '0123456789abcdef')
-      if (negotiated.endsWith('.notify')) {
+      if (negotiated.endsWith('.scenes')) {
+        assert.ok(listener.scenes)
+        const observed: string[][] = []
+        const scenes = listener.scenes
+        scenes.onChange(() => observed.push(scenes.titles))
+        for (const title of ['First', null, 'Reopened']) {
+          socket.send(
+            JSON.stringify(
+              title === null
+                ? { kind: 'scene_removed', scene_id: 'demo' }
+                : { kind: 'scene', scene_id: 'demo', title },
+            ),
+          )
+        }
+        const barrier = once(socket, 'message')
+        socket.send(JSON.stringify({ kind: 'request', request_id: 'barrier' }))
+        await barrier
+        assert.deepEqual(observed, [['First'], [], ['Reopened']])
+        assert.equal(listener.notices?.revision, 0)
+      } else {
+        assert.equal(listener.scenes, undefined)
+      }
+      if (negotiated !== 'lux.mcp-inbox') {
         const signal = Promise.withResolvers<void>()
         listener.notices?.arm(signal.resolve)
         socket.send(JSON.stringify({ kind: 'inbox', pending: true, revision: 1 }))
@@ -57,7 +79,11 @@ for (const negotiated of ['lux.mcp-inbox.notify', 'lux.mcp-inbox']) {
       const [reply] = (await refused) as [Buffer]
       assert.match(reply.toString(), /"kind":"refusal"/)
       const lost = once(listener.lost, 'abort')
-      socket.send('not valid json')
+      socket.send(
+        listener.scenes
+          ? JSON.stringify({ kind: 'scene_removed', scene_id: 42 })
+          : 'not valid json',
+      )
       await lost
       assert.ok(!listener.notices?.pending)
       listener.close()
