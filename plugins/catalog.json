@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "product": "punt-lux",
+  "version_source": "pyproject.toml#project.version",
+  "harnesses": {
+    "claude": {
+      "target_tier": 2,
+      "verified_tier": null,
+      "dependencies": ["punt-lux", "bash"],
+      "delivery": "manual",
+      "source": "plugin",
+      "published_root": "plugin",
+      "install": "git-subdir",
+      "transport": "streamable-http",
+      "host_minimum": ["plugins", "http-mcp", "hooks"],
+      "inputs": [
+        "plugin/.claude-plugin/plugin.json",
+        "plugin/commands",
+        "plugin/skills",
+        "plugin/hooks"
+      ],
+      "features": ["commands", "skills", "manual-receive"],
+      "checks": ["scripts/check-plugin-surface.sh", "plugins/opencode/test/host/claude.mjs"]
+    },
+    "opencode": {
+      "target_tier": 3,
+      "verified_tier": null,
+      "dependencies": ["punt-lux", "node", "lux.mcp-inbox"],
+      "delivery": "manual-or-opt-in-wake",
+      "source": "plugins/opencode",
+      "published_root": "opencode.zip",
+      "install": "wheel",
+      "transport": "native-mcp",
+      "host_minimum": ["session-metadata", "rpc", "terminal-slots"],
+      "host_target": "2.6.4",
+      "node_minimum": "22.23",
+      "inputs": [
+        "plugins/opencode/package.json",
+        "plugins/opencode/package-lock.json",
+        "plugins/opencode/src",
+        "plugin/commands",
+        "plugin/skills",
+        "tools/opencode_release.py"
+      ],
+      "helpers": ["src/punt_lux/service/opencode_probe.mjs"],
+      "features": ["commands", "skills", "sidebar", "manual-receive", "opt-in-wake"],
+      "checks": [
+        "plugins/opencode/test/installed.mjs",
+        "plugins/opencode/test/native.mjs",
+        "plugins/opencode/test/recovery.mjs",
+        "plugins/opencode/test/policy.mjs",
+        "plugins/test/probe.test.mjs"
+      ]
+    },
+    "pi": {
+      "target_tier": 1,
+      "verified_tier": null,
+      "dependencies": ["punt-lux"],
+      "delivery": "manual",
+      "source": "plugins/skills",
+      "published_root": "pi.zip",
+      "install": "wheel",
+      "transport": "native-cli",
+      "host_minimum": ["skills"],
+      "inputs": ["plugins/skills/lux/SKILL.md", "tools/opencode_release.py"],
+      "features": ["cli-guidance"],
+      "checks": ["plugins/test/bundle.test.mjs", "plugins/test/install.test.mjs"]
+    },
+    "devin": {
+      "target_tier": 2,
+      "verified_tier": null,
+      "dependencies": ["punt-lux"],
+      "delivery": "manual",
+      "source": "plugins/devin",
+      "published_root": "devin.zip",
+      "install": "wheel",
+      "transport": "streamable-http",
+      "host_minimum": ["local-plugins", "http-mcp"],
+      "inputs": [
+        "plugins/devin/mcp.json",
+        "plugins/skills/lux/SKILL.md",
+        "tools/opencode_release.py"
+      ],
+      "features": ["cli-guidance", "mcp-tools"],
+      "checks": ["plugins/test/bundle.test.mjs", "plugins/test/install.test.mjs"]
+    }
+  }
+}

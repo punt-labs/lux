@@ -3,38 +3,92 @@ import assert from 'node:assert/strict'
 import { options, pick, rows } from '../src/controls.ts'
 import widthOf from 'string-width'
 
-const state = {status:'connected' as const, wake:true, scenes:['Release checklist','Deployment settings','Test results']}
-const text = (items:ReturnType<typeof rows>) => items.map(r => r.parts.map(p => p.text).join(''))
+const state = {
+  status: 'connected' as const,
+  wake: true,
+  scenes: ['Release checklist', 'Deployment settings', 'Test results'],
+}
+const text = (items: ReturnType<typeof rows>) =>
+  items.map((r) => r.parts.map((p) => p.text).join(''))
 
 test('expanded and collapsed summaries show just the owner’s controls and titles', () => {
-  assert.deepEqual(text(rows(30,false,state)),['▼ Lux','• Connected','  Wake on            /lux/wake','  3 scenes',...state.scenes.map(s => `    ${s}`)])
-  assert.deepEqual(text(rows(30,true,state)),['▶ Lux (3 scenes · wake)'])
-  assert.deepEqual(text(rows(30,true,{...state,wake:false,scenes:[]})),['▶ Lux (idle)'])
-  for (const status of ['disconnected','disabled'] as const) {
-    const output = rows(30,false,{...state,status})
-    assert.equal(output.length,2)
-    assert.equal(output[1]?.action,status === 'disabled' ? 'enable' : 'connect')
+  assert.deepEqual(text(rows(30, false, state)), [
+    '▼ Lux',
+    '• Connected',
+    '  Wake on            /lux/wake',
+    '  3 scenes',
+    ...state.scenes.map((s) => `    ${s}`),
+  ])
+  assert.deepEqual(text(rows(30, true, state)), ['▶ Lux (3 scenes · wake)'])
+  assert.deepEqual(text(rows(30, true, { ...state, wake: false, scenes: [] })), ['▶ Lux (idle)'])
+  for (const status of ['disconnected', 'disabled'] as const) {
+    const output = rows(30, false, { ...state, status })
+    assert.equal(output.length, 2)
+    assert.equal(output[1]?.action, status === 'disabled' ? 'enable' : 'connect')
   }
 })
 
+test('empty, unavailable and narrow summaries preserve the right recovery action', () => {
+  assert.deepEqual(text(rows(30, false)), ['▼ Lux'])
+  assert.deepEqual(text(rows(30, true, undefined, false)), ['Lux (…)'])
+  assert.deepEqual(text(rows(30, true, { ...state, status: 'offline' })), [
+    '▶ Lux (display offline)',
+  ])
+  assert.equal(rows(30, false, { ...state, status: 'offline' })[1]?.action, 'connect')
+  assert.deepEqual(text(rows(9, true, { ...state, status: 'disconnected' })), ['▶ Lux !'])
+  assert.deepEqual(text(rows(4, true, state, false)), ['Lux'])
+  assert.deepEqual(text(rows(30, false, { ...state, scenes: ['  '] })).slice(-2), [
+    '  1 scene',
+    '    Untitled',
+  ])
+})
+
 test('picker offers actions, not model prompts, and cancel or a switch stops dispatch', async () => {
-  const values: string[] = options.map(option => option.value)
+  const values: string[] = options.map((option) => option.value)
   assert.equal(values.length, new Set(values).size)
-  assert.ok(options.every(item => `${item.title} ${item.description}`.length <= 49))
-  for (const verb of ['status', 'scene-show', 'scene-ls', 'frame-ls', 'display-screenshot', 'topic-recv']) {
+  assert.ok(options.every((item) => `${item.title} ${item.description}`.length <= 49))
+  for (const verb of [
+    'status',
+    'scene-show',
+    'scene-ls',
+    'frame-ls',
+    'display-screenshot',
+    'topic-recv',
+  ]) {
     assert.ok(values.includes(verb))
   }
   let id = 'first'
-  assert.equal(await pick(() => id, async () => undefined), undefined)
-  assert.equal(await pick(() => id, async () => 'ping'), 'ping')
-  assert.equal(await pick(() => id, async () => { id = 'second'; return 'scene-clear' }), undefined)
+  assert.equal(
+    await pick(
+      () => id,
+      async () => undefined,
+    ),
+    undefined,
+  )
+  assert.equal(
+    await pick(
+      () => id,
+      async () => 'ping',
+    ),
+    'ping',
+  )
+  assert.equal(
+    await pick(
+      () => id,
+      async () => {
+        id = 'second'
+        return 'scene-clear'
+      },
+    ),
+    undefined,
+  )
 })
 
 test('long titles wrap safely; command rows fit terminal columns', () => {
   const title = '試験'.repeat(15)
-  for (const width of [8,14,22,32,44,58,120]) {
-    const lines = text(rows(width,false,{...state,scenes:[title+'\n\x1b']}))
-    assert.ok(lines.every(line => widthOf(line)<=width && !/[\n\x1b]/.test(line)))
-    assert.equal(lines.slice(4).join('').replaceAll(' ',''), title)
+  for (const width of [8, 14, 22, 32, 44, 58, 120]) {
+    const lines = text(rows(width, false, { ...state, scenes: [title + '\n\x1b'] }))
+    assert.ok(lines.every((line) => widthOf(line) <= width && !/\p{Cc}/u.test(line)))
+    assert.equal(lines.slice(4).join('').replaceAll(' ', ''), title)
   }
 })

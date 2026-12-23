@@ -68,7 +68,17 @@ DESIGN_BASE ?= origin/main
 design-shadow: ## Report advisory design changes; never part of check
 	uv run --extra display oo-ratchet design diff $(LUX_SOURCES) --base-ref "$(DESIGN_BASE)"
 
-check: check-oo check-coupling check-suppressions check-layers lint type test ## Run all quality gates; model checks run separately (make check-models)
+.PHONY: check-plugins format-plugins
+check-plugins: ## Verify the native package, scripts, types, lint, formatting and coverage
+	npm --prefix plugins/opencode ci --ignore-scripts --no-audit --no-fund --prefer-offline
+	npm --prefix plugins/opencode run check
+	npm --prefix plugins/opencode run coverage
+	node --test plugins/test/probe.test.mjs
+
+format-plugins: ## Apply the pinned formatter to hand-written TypeScript and JavaScript
+	npm --prefix plugins/opencode run format
+
+check: check-oo check-coupling check-suppressions check-layers lint type check-plugins test ## Run all quality gates; model checks run separately (make check-models)
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants

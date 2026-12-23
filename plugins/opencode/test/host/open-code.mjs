@@ -1,3 +1,4 @@
+import { executable } from '../../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -6,116 +7,311 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { OpenCode } from '@opencode/client'
+import { z } from 'zod'
+import { providerURL, requestBody, toolOutput } from './provider.mjs'
 
-// Only the provider is scripted. A turn ends when OpenCode sends the tool
-// result back to the model. Ignore title generation and earlier turns.
+/** @import { Args } from '../../src/hub.ts' */
+/** @typedef {ReturnType<typeof OpenCode.make>} Client */
+
+/**
+ * An isolated conversation. Calls return the tool transcript unless the supplied
+ * callback waits for an in-flight operation to interrupt. Removal ends ownership.
+ * @typedef {object} ProbeSession
+ * @property {string} id
+ * @property {{
+ *   (tool: string, args?: Args, interrupt?: undefined, skill?: string): Promise<string>
+ *   (tool: string, args: Args, interrupt: () => Promise<void>, skill?: string): Promise<void>
+ * }} call
+ * @property {() => ReturnType<Client['session']['remove']>} remove
+ */
+
+/**
+ * The private server runs for the duration of withHost's callback.
+ * crash simulates abrupt server loss; expectWake arms one automatic
+ * receive and exposes the results as the provider sees them.
+ * @typedef {object} OpenCodeHost
+ * @property {Client} client
+ * @property {{directory: string}} location
+ * @property {string} cwd
+ * @property {string} markers
+ * @property {string} version
+ * @property {(title: string, effect?: 'allow'|'ask'|'deny') => Promise<ProbeSession>} session
+ * @property {() => Promise<void>} crash
+ * @property {(topic: string, scene_id: string) => WakeTurn} expectWake
+ */
+
+/**
+ * @typedef {object} Turn
+ * @property {string} name
+ * @property {Args} args
+ * @property {string} [skill]
+ * @property {boolean} [attached]
+ * @property {boolean} [sent]
+ * @property {string[]} [names]
+ * @property {unknown} [output] Validated as text after the session goes idle.
+ */
+/** @typedef {Turn & {topic: string, scene_id: string, results: string[]}} WakeTurn */
+/** @typedef {Map<string, Turn | WakeTurn>} Turns */
+
+const completion = z.object({
+  model: z.string(),
+  // Keep the entire message: the skill header can appear outside content.
+  messages: z.array(z.looseObject({ role: z.string(), content: z.json().optional() })),
+  tools: z.array(z.object({ function: z.object({ name: z.string() }) })).nullish(),
+})
+
+/**
+ * Only the provider is scripted. A turn ends when OpenCode sends the tool
+ * result back to the model. Ignore title generation and earlier turns.
+ * @param {z.infer<typeof completion>} body
+ * @param {import('node:http').ServerResponse} response
+ * @param {Turns} turns
+ */
 function reply(body, response, turns) {
-  const i = body.messages.findLastIndex(m => m.role === 'user')
+  const i = body.messages.findLastIndex((m) => m.role === 'user')
   const prompt = JSON.stringify(body.messages[i] ?? '')
-  const auto = prompt.includes('Lux input is waiting') && turns.get('wake')
-  const results = body.messages.slice(i + 1).filter(m => m.role === 'tool')
+  const wake = turns.get('wake')
+  const auto =
+    prompt.includes('Lux input is waiting') && wake && 'results' in wake ? wake : undefined
+  const results = body.messages.slice(i + 1).filter((m) => m.role === 'tool')
   if (auto && body.tools?.length) {
-    auto.results = results.map(m => JSON.stringify(m.content))
-    if (results.length === 1 && auto.results[0].includes(`event:${auto.topic}:`)) {
-      turns.set('inspect', {name:'lux_scene_inspect', args:{scene_id:auto.scene_id}})
+    auto.results = results.map((m) => {
+      assert.notEqual(m.content, undefined, 'Missing wake result')
+      return JSON.stringify(m.content)
+    })
+    if (results.length === 1 && auto.results[0]?.includes(`event:${auto.topic}:`)) {
+      turns.set('inspect', { name: 'lux_scene_inspect', args: { scene_id: auto.scene_id } })
     }
   }
   const key = auto ? (results.length ? 'inspect' : 'wake') : prompt.match(/lux-turn-\d+/)?.[0]
-  const turn = body.tools?.length && turns.get(key)
+  const turn = body.tools?.length && key ? turns.get(key) : undefined
   const result = results[auto ? 1 : 0]
+  /** @type {{role:'assistant', content?:'complete', tool_calls?: {index:0, type:'function', id:string, function:{name:string, arguments:string}}[]}} */
   const delta = { role: 'assistant' }
-  if (turn && !result && !turn.sent) {
-    if (turn.skill) turn.attached = JSON.stringify(body.messages).includes(`# /${turn.skill} `)
+  if (turn && body.tools && !result && !turn.sent) {
+    if (turn.skill) {
+      turn.attached = JSON.stringify(body.messages).includes(`# /${turn.skill} `)
+    }
     turn.sent = true
-    turn.names = body.tools.map(t => t.function.name)
-    delta.tool_calls = [{ index: 0, type: 'function', id: `call_${key}`,
-      function: { name: turn.name, arguments: JSON.stringify(turn.args) } }]
+    turn.names = body.tools.map((t) => t.function.name)
+    delta.tool_calls = [
+      {
+        index: 0,
+        type: 'function',
+        id: `call_${key}`,
+        function: { name: turn.name, arguments: JSON.stringify(turn.args) },
+      },
+    ]
   } else {
-    if (turn && result) turn.output = result.content
+    if (turn && result) {
+      turn.output = result.content
+    }
     delta.content = 'complete'
   }
   response.writeHead(200, { 'Content-Type': 'text/event-stream' })
-  for (const choice of [{ delta, finish_reason: null },
-    { delta: {}, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }]) {
-    const chunk = { id: `response_${key}`, object: 'chat.completion.chunk', created: 1,
-      model: body.model, choices: [{ index: 0, ...choice }] }
+  for (const choice of [
+    { delta, finish_reason: null },
+    { delta: {}, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' },
+  ]) {
+    const chunk = {
+      id: `response_${key}`,
+      object: 'chat.completion.chunk',
+      created: 1,
+      model: body.model,
+      choices: [{ index: 0, ...choice }],
+    }
     response.write(`data: ${JSON.stringify(chunk)}\n\n`)
   }
   response.end('data: [DONE]\n\n')
 }
 
+/**
+ * Start a private checkout and loopback model, then wait for MCP discovery.
+ * Omit plugin for the raw transport control. Direct mode bypasses Code Mode.
+ * The caller owns root; this fixture stops the provider and server on return.
+ * @param {{root: string, url: string, plugin?: string, direct: boolean}} options
+ * @param {(host: OpenCodeHost) => Promise<void>} run
+ */
 export async function withHost({ root, url, plugin, direct }, run) {
   const cwd = join(root, 'checkout')
   const markers = join(cwd, '.punt-labs/local/lux')
   mkdirSync(markers, { recursive: true })
   writeFileSync(join(markers, 'enabled'), '')
-  const env = { PATH: process.env.PATH, HOME: root, OPENCODE_DISABLE_MODELS_FETCH: '1',
-    PROBE_API_KEY: 'fake', LUX_OPENCODE_URL: url }
-  if (direct) env.LUX_OPENCODE_DIRECT = '1'
+  /** @type {NodeJS.ProcessEnv} */
+  const env = {
+    PATH: process.env.PATH,
+    HOME: root,
+    OPENCODE_DISABLE_MODELS_FETCH: '1',
+    PROBE_API_KEY: 'fake',
+    LUX_OPENCODE_URL: url,
+  }
+  if (direct) {
+    env.LUX_OPENCODE_DIRECT = '1'
+  }
   const options = { cwd, env }
-  execFileSync('git', ['init', '-q'], options)
-  execFileSync('git', ['-c', 'user.name=Probe', '-c', 'user.email=probe@example.invalid',
-    'commit', '-qm', 'Initial', '--allow-empty'], options)
-  const version = execFileSync('opencode', ['--version'], options).toString().trim()
+  execFileSync(executable('git'), ['init', '-q'], options)
+  execFileSync(
+    executable('git'),
+    [
+      '-c',
+      'user.name=Probe',
+      '-c',
+      'user.email=probe@example.invalid',
+      'commit',
+      '-qm',
+      'Initial',
+      '--allow-empty',
+    ],
+    options,
+  )
+  const version = execFileSync(executable('opencode'), ['--version'], options).toString().trim()
   assert.match(version, /\bv?2\.6\.4\b/)
+  /** @type {Turns} */
   const turns = new Map()
-  const provider = createServer(async (req, res) => {
-    if (req.url !== '/v1/chat/completions') return res.writeHead(404).end()
-    let data = ''
-    for await (const chunk of req) data += chunk
-    reply(JSON.parse(data), res, turns)
+  const provider = createServer((req, res) => {
+    if (req.url !== '/v1/chat/completions') {
+      return res.writeHead(404).end()
+    }
+    requestBody(req)
+      .then((body) => reply(completion.parse(body), res, turns))
+      .catch((/** @type {unknown} */ error) => {
+        if (!res.headersSent) {
+          res.writeHead(500)
+        }
+        res.end(String(error))
+      })
   })
   provider.listen(0, '127.0.0.1')
   await once(provider, 'listening')
+  /** @type {import('node:child_process').ChildProcess | undefined} */
   let child
   try {
-    const baseURL = `http://127.0.0.1:${provider.address().port}/v1`
+    const baseURL = `${providerURL(provider)}/v1`
     const wheel = plugin && process.env.LUX_TEST_CLI
     if (wheel) {
-      execFileSync(wheel, ['install', '--plugins', 'opencode', '--non-interactive'], { ...options, timeout: 90000 })
+      execFileSync(wheel, ['install', '--plugins', 'opencode', '--non-interactive'], {
+        ...options,
+        timeout: 90000,
+      })
     }
-    const config = wheel ? {} : plugin ? { plugins: [plugin] } : { mcp: { servers: {
-      lux: { type: 'remote', url, oauth: false, protocol: 'legacy', codemode: !direct },
-    } } }
-    writeFileSync(join(cwd, 'opencode.json'), JSON.stringify({ ...config, model: 'probe/test',
-      providers: { probe: { name: 'Probe', package: '@opencode/ai/providers/openai-compatible',
-        env: ['PROBE_API_KEY'], settings: { baseURL }, models: { test: { name: 'Test' } } } } }))
-    child = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], options)
+    const config = wheel
+      ? {}
+      : plugin
+        ? { plugins: [plugin] }
+        : {
+            mcp: {
+              servers: {
+                lux: { type: 'remote', url, oauth: false, protocol: 'legacy', codemode: !direct },
+              },
+            },
+          }
+    writeFileSync(
+      join(cwd, 'opencode.json'),
+      JSON.stringify({
+        ...config,
+        model: 'probe/test',
+        providers: {
+          probe: {
+            name: 'Probe',
+            package: '@opencode/ai/providers/openai-compatible',
+            env: ['PROBE_API_KEY'],
+            settings: { baseURL },
+            models: { test: { name: 'Test' } },
+          },
+        },
+      }),
+    )
+    const server = spawn(
+      executable('opencode'),
+      ['serve', '--hostname', '127.0.0.1', '--port', '0'],
+      options,
+    )
+    child = server
     let output = ''
-    for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { output += chunk })
-    const startup = AbortSignal.timeout(90000)
-    while (!output.match(/server password \S+/) || !output.match(/http:\/\/127\.0\.0\.1:\d+/)) {
-      assert.equal(child.exitCode, null, 'private server exited during startup')
-      await delay(50, undefined, { signal: startup })
+    for (const stream of [server.stdout, server.stderr]) {
+      stream.setEncoding('utf8').on('data', (/** @type {string} */ chunk) => {
+        output += chunk
+      })
     }
-    const baseUrl = output.match(/http:\/\/127\.0\.0\.1:\d+/)[0]
-    const password = output.match(/server password (\S+)/)[1]
-    const client = OpenCode.make({ baseUrl, headers: {
-      Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
-    } })
+    const startup = AbortSignal.timeout(90000)
+    async function waitForServer() {
+      for (;;) {
+        const password = output.match(/server password (\S+)/)?.[1]
+        const baseUrl = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
+        if (password && baseUrl) {
+          return { password, baseUrl }
+        }
+        assert.equal(server.exitCode, null, 'private server exited during startup')
+        await delay(50, undefined, { signal: startup })
+      }
+    }
+    const { password, baseUrl } = await waitForServer()
+    const client = OpenCode.make({
+      baseUrl,
+      headers: {
+        Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
+      },
+    })
     const location = { directory: cwd }
     for (;;) {
       const plugins = (await client.plugin.list({ location }, { signal: startup })).data
-      const active = !plugin || plugins.some(p => p.id === 'lux' && p.state.status === 'active')
-      const lux = (await client.mcp.list({ location }, { signal: startup })).data.find(s => s.name === 'lux')
-      if (active && lux?.status.status === 'connected') break
+      const active = !plugin || plugins.some((p) => p.id === 'lux' && p.state.status === 'active')
+      const lux = (await client.mcp.list({ location }, { signal: startup })).data.find(
+        (s) => s.name === 'lux',
+      )
+      if (active && lux?.status.status === 'connected') {
+        break
+      }
       await delay(100, undefined, { signal: startup })
     }
-    async function session(title, effect = 'allow') {
+    /** @type {OpenCodeHost['session']} */
+    const session = async (title, effect = 'allow') => {
       const permissions = [{ action: plugin ? 'lux' : '*', resource: '*', effect }]
-      const { id } = await client.session.create({ title, location, permissions }, { signal: AbortSignal.timeout(90000) })
+      const { id } = await client.session.create(
+        { title, location, permissions },
+        { signal: AbortSignal.timeout(90000) },
+      )
+      /**
+       * @overload
+       * @param {string} tool
+       * @param {Args} [args]
+       * @param {undefined} [interrupt]
+       * @param {string} [skill]
+       * @returns {Promise<string>}
+       */
+      /**
+       * @overload
+       * @param {string} tool
+       * @param {Args} args
+       * @param {() => Promise<void>} interrupt
+       * @param {string} [skill]
+       * @returns {Promise<void>}
+       */
+      /**
+       * @param {string} tool
+       * @param {Args} [args]
+       * @param {() => Promise<void>} [interrupt]
+       * @param {string} [skill]
+       */
       async function call(tool, args = {}, interrupt, skill) {
         // The deliberate idle-lease wait and provider startup must not
         // consume the next turn's tool execution deadline.
         const signal = AbortSignal.timeout(90000)
         const text = `lux-turn-${turns.size}`
-        const turn = direct ? { name: `lux_${tool}`, args } : {
-          name: 'execute', args: { code: `return await tools.lux.${tool}(${JSON.stringify(args)})` },
-        }
+        /** @type {Turn} */
+        const turn = direct
+          ? { name: `lux_${tool}`, args }
+          : {
+              name: 'execute',
+              args: { code: `return await tools.lux.${tool}(${JSON.stringify(args)})` },
+            }
         turn.skill = skill
         turns.set(text, turn)
-        if (skill) await client.session.command({ sessionID: id, name: skill, text }, { signal })
-        else await client.session.prompt({ sessionID: id, text }, { signal })
+        if (skill) {
+          await client.session.command({ sessionID: id, name: skill, text }, { signal })
+        } else {
+          await client.session.prompt({ sessionID: id, text }, { signal })
+        }
         if (interrupt) {
           await interrupt()
           await client.session.interrupt({ sessionID: id }, { signal })
@@ -124,23 +320,34 @@ export async function withHost({ root, url, plugin, direct }, run) {
         }
         await client.experimental.session.wait({ sessionID: id }, { signal })
         assert.ok(turn.names?.includes(turn.name), `${turn.name} missing from ${turn.names}`)
-        if (skill) assert.ok(turn.attached, `Provider did not see /${skill}`)
-        assert.equal(typeof turn.output, 'string', `No ${tool} result in ${title}'s transcript`)
-        if (!direct && turn.output.startsWith('{')) {
-          const { result } = JSON.parse(turn.output)
-          if (result !== undefined) return typeof result === 'string' ? result : JSON.stringify(result)
+        if (skill) {
+          assert.ok(turn.attached, `Provider did not see /${skill}`)
         }
-        return turn.output
+        assert.ok(typeof turn.output === 'string', `No ${tool} result in ${title}'s transcript`)
+        return direct ? turn.output : toolOutput(turn.output)
       }
-      return { id, call, remove: () => client.session.remove({ sessionID: id }, { signal: AbortSignal.timeout(90000) }) }
+      return {
+        id,
+        call,
+        remove: () =>
+          client.session.remove({ sessionID: id }, { signal: AbortSignal.timeout(90000) }),
+      }
     }
     async function crash() {
-      const exit = once(child, 'exit')
-      child.kill('SIGKILL')
+      const exit = once(server, 'exit')
+      server.kill('SIGKILL')
       await exit
     }
-    function expectWake(topic, scene_id) {
-      const turn = {topic, scene_id, name:'lux_topic_recv', args:{timeout_seconds:0}, results:[]}
+    /** @type {OpenCodeHost['expectWake']} */
+    const expectWake = (topic, scene_id) => {
+      /** @type {WakeTurn} */
+      const turn = {
+        topic,
+        scene_id,
+        name: 'lux_topic_recv',
+        args: { timeout_seconds: 0 },
+        results: [],
+      }
       turns.delete('inspect')
       turns.set('wake', turn)
       return turn
@@ -152,8 +359,12 @@ export async function withHost({ root, url, plugin, direct }, run) {
     if (child?.pid && child.exitCode === null && !child.signalCode) {
       const exit = once(child, 'exit')
       child.kill()
-      setTimeout(() => child.kill('SIGKILL'), 3000).unref()
-      await exit
+      const terminate = setTimeout(() => child?.kill('SIGKILL'), 3000).unref()
+      try {
+        await exit
+      } finally {
+        clearTimeout(terminate)
+      }
     }
   }
 }

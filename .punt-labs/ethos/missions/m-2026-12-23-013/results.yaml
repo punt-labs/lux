@@ -1,0 +1,14 @@
+results:
+    - mission: m-2026-12-23-013
+      round: 1
+      created_at: "2026-12-23T20:34:42Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.98
+      files_changed:
+        - path: tools/opencode_release.py
+          added: 3
+          removed: 0
+      evidence:
+        - name: 'Archive tests: two passed after excluding optional development peers. Installed wheel passed setup tests on Linux and macOS CI.'
+          status: pass

@@ -1,0 +1,275 @@
+results:
+    - mission: m-2026-12-23-012
+      round: 1
+      created_at: "2026-12-23T20:34:41Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.98
+      files_changed:
+        - path: .github/workflows/opencode.yml
+          added: 4
+          removed: 4
+        - path: Makefile
+          added: 11
+          removed: 1
+        - path: plugins/catalog.json
+          added: 88
+          removed: 0
+        - path: plugins/opencode/.prettierrc.json
+          added: 6
+          removed: 0
+        - path: plugins/opencode/README.md
+          added: 51
+          removed: 2
+        - path: plugins/opencode/coverage-baseline.json
+          added: 6
+          removed: 0
+        - path: plugins/opencode/eslint.config.mjs
+          added: 78
+          removed: 0
+        - path: plugins/opencode/package-lock.json
+          added: 3146
+          removed: 248
+        - path: plugins/opencode/package.json
+          added: 19
+          removed: 2
+        - path: plugins/opencode/scripts/commands.mjs
+          added: 44
+          removed: 10
+        - path: plugins/opencode/scripts/coverage.ts
+          added: 60
+          removed: 0
+        - path: plugins/opencode/scripts/executable.ts
+          added: 35
+          removed: 0
+        - path: plugins/opencode/scripts/format.ts
+          added: 26
+          removed: 0
+        - path: plugins/opencode/scripts/inventory.ts
+          added: 137
+          removed: 0
+        - path: plugins/opencode/scripts/lint.mjs
+          added: 15
+          removed: 0
+        - path: plugins/opencode/scripts/quality.ts
+          added: 71
+          removed: 0
+        - path: plugins/opencode/scripts/skills.mjs
+          added: 32
+          removed: 8
+        - path: plugins/opencode/scripts/sources.ts
+          added: 23
+          removed: 0
+        - path: plugins/opencode/src/arguments.ts
+          added: 157
+          removed: 48
+        - path: plugins/opencode/src/bridge.ts
+          added: 83
+          removed: 32
+        - path: plugins/opencode/src/checkout.ts
+          added: 69
+          removed: 23
+        - path: plugins/opencode/src/controls.ts
+          added: 114
+          removed: 42
+        - path: plugins/opencode/src/hub.ts
+          added: 73
+          removed: 17
+        - path: plugins/opencode/src/index.ts
+          added: 51
+          removed: 16
+        - path: plugins/opencode/src/listener.ts
+          added: 83
+          removed: 27
+        - path: plugins/opencode/src/manager.ts
+          added: 150
+          removed: 48
+        - path: plugins/opencode/src/notices.ts
+          added: 30
+          removed: 9
+        - path: plugins/opencode/src/opentui.d.ts
+          added: 0
+          removed: 9
+        - path: plugins/opencode/src/panel.ts
+          added: 136
+          removed: 57
+        - path: plugins/opencode/src/payload.ts
+          added: 16
+          removed: 0
+        - path: plugins/opencode/src/permission.ts
+          added: 33
+          removed: 8
+        - path: plugins/opencode/src/presentation.ts
+          added: 79
+          removed: 23
+        - path: plugins/opencode/src/preview.ts
+          added: 93
+          removed: 38
+        - path: plugins/opencode/src/results.ts
+          added: 165
+          removed: 52
+        - path: plugins/opencode/src/rpc.ts
+          added: 75
+          removed: 26
+        - path: plugins/opencode/src/scene-index.ts
+          added: 121
+          removed: 40
+        - path: plugins/opencode/src/sessions.ts
+          added: 335
+          removed: 94
+        - path: plugins/opencode/src/skills.ts
+          added: 49
+          removed: 20
+        - path: plugins/opencode/src/stdio.mjs
+          added: 45
+          removed: 12
+        - path: plugins/opencode/src/tui.ts
+          added: 324
+          removed: 113
+        - path: plugins/opencode/src/version.ts
+          added: 6
+          removed: 1
+        - path: plugins/opencode/src/wake.ts
+          added: 80
+          removed: 31
+        - path: plugins/opencode/test/boundaries.test.ts
+          added: 371
+          removed: 0
+        - path: plugins/opencode/test/checkout.test.ts
+          added: 29
+          removed: 8
+        - path: plugins/opencode/test/commands.test.ts
+          added: 86
+          removed: 28
+        - path: plugins/opencode/test/controls.test.ts
+          added: 73
+          removed: 19
+        - path: plugins/opencode/test/executable.test.ts
+          added: 13
+          removed: 0
+        - path: plugins/opencode/test/host/claude.mjs
+          added: 177
+          removed: 47
+        - path: plugins/opencode/test/host/control.mjs
+          added: 38
+          removed: 10
+        - path: plugins/opencode/test/host/inspection.mjs
+          added: 40
+          removed: 0
+        - path: plugins/opencode/test/host/open-code.mjs
+          added: 283
+          removed: 72
+        - path: plugins/opencode/test/host/provider.mjs
+          added: 42
+          removed: 0
+        - path: plugins/opencode/test/host/readiness.mjs
+          added: 113
+          removed: 50
+        - path: plugins/opencode/test/host/visual-skills.mjs
+          added: 86
+          removed: 19
+        - path: plugins/opencode/test/installed.mjs
+          added: 234
+          removed: 74
+        - path: plugins/opencode/test/listener.test.ts
+          added: 66
+          removed: 0
+        - path: plugins/opencode/test/native.mjs
+          added: 197
+          removed: 115
+        - path: plugins/opencode/test/notices.test.ts
+          added: 11
+          removed: 6
+        - path: plugins/opencode/test/ownership.mjs
+          added: 30
+          removed: 6
+        - path: plugins/opencode/test/panel.test.ts
+          added: 188
+          removed: 32
+        - path: plugins/opencode/test/payload.test.ts
+          added: 14
+          removed: 0
+        - path: plugins/opencode/test/permission.mjs
+          added: 34
+          removed: 10
+        - path: plugins/opencode/test/permission.test.ts
+          added: 71
+          removed: 23
+        - path: plugins/opencode/test/policy.mjs
+          added: 277
+          removed: 78
+        - path: plugins/opencode/test/preview.test.ts
+          added: 72
+          removed: 27
+        - path: plugins/opencode/test/probe-data.mjs
+          added: 26
+          removed: 0
+        - path: plugins/opencode/test/quality.test.ts
+          added: 31
+          removed: 0
+        - path: plugins/opencode/test/recovery.mjs
+          added: 83
+          removed: 24
+        - path: plugins/opencode/test/results.test.ts
+          added: 73
+          removed: 24
+        - path: plugins/opencode/test/scene-index.test.ts
+          added: 73
+          removed: 32
+        - path: plugins/opencode/test/server.test.ts
+          added: 247
+          removed: 0
+        - path: plugins/opencode/test/session-edges.test.ts
+          added: 300
+          removed: 0
+        - path: plugins/opencode/test/sessions.test.ts
+          added: 409
+          removed: 165
+        - path: plugins/opencode/test/skills.mjs
+          added: 188
+          removed: 51
+        - path: plugins/opencode/test/skills.test.ts
+          added: 73
+          removed: 19
+        - path: plugins/opencode/test/stdio.test.ts
+          added: 43
+          removed: 13
+        - path: plugins/opencode/test/transport.test.ts
+          added: 136
+          removed: 0
+        - path: plugins/opencode/test/tui.test.ts
+          added: 337
+          removed: 0
+        - path: plugins/opencode/test/wake-edges.test.ts
+          added: 208
+          removed: 0
+        - path: plugins/opencode/test/wake.test.ts
+          added: 101
+          removed: 37
+        - path: plugins/opencode/tsconfig.json
+          added: 20
+          removed: 4
+        - path: plugins/opencode/tsconfig.sdk.json
+          added: 6
+          removed: 0
+        - path: plugins/test/bootstrap.test.mjs
+          added: 55
+          removed: 37
+        - path: plugins/test/bundle.test.mjs
+          added: 57
+          removed: 7
+        - path: plugins/test/install.test.mjs
+          added: 195
+          removed: 129
+        - path: plugins/test/probe-fetch.mjs
+          added: 52
+          removed: 0
+        - path: plugins/test/probe.test.mjs
+          added: 88
+          removed: 0
+        - path: src/punt_lux/service/opencode_probe.mjs
+          added: 233
+          removed: 57
+      evidence:
+        - name: 'make check-plugins: 79 sources, 141 tests, 3 probes, 98.26% lines. Installed OpenCode terminal and 12 skills passed.'
+          status: pass

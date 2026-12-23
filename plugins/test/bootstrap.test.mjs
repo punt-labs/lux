@@ -7,11 +7,19 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 const script = fileURLToPath(new URL('../../install.sh', import.meta.url))
-const run = (args, env = {}) => spawnSync('/bin/sh', [script, '--dry-run', ...args], {
-  env: { PATH: '/nonexistent', ...env }, encoding: 'utf8', timeout: 5000,
-})
+/** Run only with a synthetic PATH. A timeout must never count as an expected rejection.
+ * @param {string[]} args @param {NodeJS.ProcessEnv} env
+ */
+function shell(args, env) {
+  const result = spawnSync('/bin/sh', [script, ...args], { env, encoding: 'utf8', timeout: 5000 })
+  assert.ifError(result.error)
+  assert.equal(result.signal, null)
+  return result
+}
+/** @param {string[]} args @param {NodeJS.ProcessEnv} [env] */
+const run = (args, env = {}) => shell(['--dry-run', ...args], { PATH: '/nonexistent', ...env })
 
-test('bootstrap can preview any host or a CLI-only install before installing prerequisites', () => {
+await test('bootstrap can preview any host or a CLI-only install before installing prerequisites', () => {
   for (const selection of ['none', 'pi', 'opencode', 'claude,pi,opencode,devin']) {
     const r = run(['--plugins', selection, '--non-interactive'], { LUX_PLUGINS: 'claude' })
     assert.equal(r.status, 0, r.stdout + r.stderr)
@@ -21,46 +29,56 @@ test('bootstrap can preview any host or a CLI-only install before installing pre
   assert.match(run([], { LUX_PLUGINS: 'opencode' }).stdout, /plugins: opencode/)
 })
 
-test('invalid or conflicting selections fail before side effects', () => {
+await test('invalid or conflicting selections fail before side effects', () => {
   for (const value of ['', 'pi,pi', 'none,opencode', 'claude,', 'unknown', 'pi,,devin']) {
     assert.equal(run(['--plugins', value]).status, 2)
   }
   assert.equal(run(['--no-plugin', '--plugins=pi']).status, 2)
-  assert.equal(run([], {LUX_NO_PLUGIN:'yes'}).status, 2)
+  assert.equal(run([], { LUX_NO_PLUGIN: 'yes' }).status, 2)
 })
 
-test('old wheel keeps automatic Claude setup but rejects explicit unsupported hosts', t => {
-  const dir=mkdtempSync(join(tmpdir(),'lux-legacy-'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const stub=(name,body)=>writeFileSync(join(dir,name),'#!/bin/sh\n'+body+'\n',{mode:0o755})
-  stub('uv','if [ "$1 $2" = "tool dir" ]; then echo "$HOME"; fi')
-  stub('lux','echo "$@" >> "$HOME/calls"')
-  for(const cmd of ['curl','opencode','claude','pi','grep']) stub(cmd,'exit 0')
-  stub('pgrep','exit 1')
-  stub('python3','echo 13')
-  const invoke=(...args)=>spawnSync('/bin/sh',[script,...args],{encoding:'utf8',env:{HOME:dir,PATH:dir},timeout:5000})
-  const auto=invoke()
-  assert.equal(auto.status,0,auto.stdout+auto.stderr)
-  assert.match(readFileSync(join(dir,'calls'),'utf8'),/^install$/m)
-  assert.notEqual(invoke('--plugins','opencode').status,0)
+/** Give each installer a disposable home containing only stub executables.
+ * @param {import('node:test').TestContext} t
+ */
+function bootstrap(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'lux-bootstrap-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  /** @param {string} name @param {string} body */
+  const stub = (name, body) =>
+    writeFileSync(join(dir, name), '#!/bin/sh\n' + body + '\n', { mode: 0o755 })
+  stub('uv', 'if [ "$1 $2" = "tool dir" ]; then echo "$HOME"; fi')
+  stub('pgrep', 'exit 1')
+  stub('python3', 'echo 13')
+  /** @param {...string} args */
+  const invoke = (...args) => shell(args, { HOME: dir, PATH: dir })
+  return { dir, stub, invoke }
+}
+
+await test('old wheel keeps automatic Claude setup but rejects explicit unsupported hosts', (t) => {
+  const { dir, stub, invoke } = bootstrap(t)
+  stub('lux', 'echo "$@" >> "$HOME/calls"')
+  for (const cmd of ['curl', 'opencode', 'claude', 'pi', 'grep']) {
+    stub(cmd, 'exit 0')
+  }
+  const auto = invoke()
+  assert.equal(auto.status, 0, auto.stdout + auto.stderr)
+  assert.match(readFileSync(join(dir, 'calls'), 'utf8'), /^install$/m)
+  assert.notEqual(invoke('--plugins', 'opencode').status, 0)
 })
 
-test('bootstrap forwards selection to the wheel and leaves CLI-only hosts headless', t => {
-  const dir = mkdtempSync(join(tmpdir(),'lux-bootstrap-'))
-  t.after(() => rmSync(dir,{recursive:true,force:true}))
-  const stub = (name,body) => writeFileSync(join(dir,name),'#!/bin/sh\n'+body+'\n',{mode:0o755})
-  stub('uv','if [ "$1 $2" = "tool dir" ]; then echo "$HOME"; fi')
-  stub('lux','echo "$@" >> "$HOME/calls"\necho --plugins')
-  for (const cmd of ['curl','opencode','git']) stub(cmd,'exit 0')
-  stub('pgrep','exit 1')
-  stub('python3','echo 13')
-  for (const host of ['none','opencode']) {
-    writeFileSync(join(dir,'calls'),'')
-    const r=spawnSync('/bin/sh',[script,'--plugins',host],{encoding:'utf8',env:{HOME:dir,PATH:dir},timeout:5000})
-    assert.equal(r.status,0,r.stderr+r.stdout)
-    const calls=readFileSync(join(dir,'calls'),'utf8')
-    assert.match(calls,new RegExp(`install --plugins ${host}`))
-    assert.match(calls,new RegExp(`doctor --host ${host}`))
-    assert.equal(calls.includes('display install'),host !== 'none')
+await test('bootstrap forwards selection to the wheel and leaves CLI-only hosts headless', (t) => {
+  const { dir, stub, invoke } = bootstrap(t)
+  stub('lux', 'echo "$@" >> "$HOME/calls"\necho --plugins')
+  for (const cmd of ['curl', 'opencode', 'git']) {
+    stub(cmd, 'exit 0')
+  }
+  for (const host of ['none', 'opencode']) {
+    writeFileSync(join(dir, 'calls'), '')
+    const r = invoke('--plugins', host)
+    assert.equal(r.status, 0, r.stderr + r.stdout)
+    const calls = readFileSync(join(dir, 'calls'), 'utf8')
+    assert.match(calls, new RegExp(`install --plugins ${host}`))
+    assert.match(calls, new RegExp(`doctor --host ${host}`))
+    assert.equal(calls.includes('display install'), host !== 'none')
   }
 })

@@ -1,13 +1,28 @@
+import { executable } from '../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { z } from 'zod'
+import { listing, packed, roster } from './probe-data.mjs'
 import { withControl } from './host/control.mjs'
+import { inspectScene, rectangle } from './host/inspection.mjs'
 import { withClaude } from './host/claude.mjs'
 import { withHost } from './host/open-code.mjs'
 import { visualSkills } from './host/visual-skills.mjs'
 import { readiness } from './host/readiness.mjs'
+
+/** @import { OpenCodeHost } from './host/open-code.mjs' */
+/** @import { Control } from './host/control.mjs' */
+/** @typedef {'raw' | 'direct' | 'code' | 'terminal' | 'skills'} Mode */
+
+const stack = z.object({
+  root: z.string().min(1),
+  display: z.string().min(1),
+  hub_port: z.int().positive().max(65535),
+})
+/** @typedef {Awaited<ReturnType<typeof inspect>>} PaintedForm */
 
 const repo = resolve(import.meta.dirname, '../../..')
 const artifacts = join(repo, '.tmp/opencode')
@@ -16,144 +31,269 @@ const home = mkdtempSync(join(artifacts, 'private-'))
 const state = join(home, 'stack.json')
 function install() {
   const source = resolve(process.env.LUX_PLUGIN_SOURCE ?? join(import.meta.dirname, '..'))
-  const npm = (...args) => execFileSync('npm', args, {
-    cwd: home, env: { HOME: home, PATH: process.env.PATH, npm_config_cache: join(artifacts, 'cache') },
-    encoding: 'utf8', timeout: 180000,
-  })
-  const [{ filename, name, version }] = JSON.parse(npm('pack', source, '--json', '--ignore-scripts'))
-  assert.equal(name, '@punt-labs/lux-opencode')
-  npm('install', '--prefix', home, '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund', join(home, filename))
+  /** @param {...string} args */
+  const npm = (...args) =>
+    execFileSync(executable('npm'), args, {
+      cwd: home,
+      env: { HOME: home, PATH: process.env.PATH, npm_config_cache: join(artifacts, 'cache') },
+      encoding: 'utf8',
+      timeout: 180000,
+    })
+  const { filename, name, version } = packed(npm('pack', source, '--json', '--ignore-scripts'))
+  npm(
+    'install',
+    '--prefix',
+    home,
+    '--prefer-offline',
+    '--ignore-scripts',
+    '--no-audit',
+    '--no-fund',
+    join(home, filename),
+  )
   console.log(`Installed ${name}@${version} under Node ${process.version}`)
   return join(home, 'node_modules', name)
 }
+/** @param {...(string | number)} args */
 function demo(...args) {
-  return execFileSync(join(repo, '.venv/bin/python'), ['-m', 'tools.demo_stack', '--state', state, ...args],
-    { cwd: repo, env: { HOME: home, PATH: process.env.PATH, DEMO_OWNED_FRAME_GRACE_SECONDS: '1' },
-      encoding: 'utf8', timeout: args[0] === 'start' ? 180000 : 45000 })
+  return execFileSync(
+    join(repo, '.venv/bin/python'),
+    ['-m', 'tools.demo_stack', '--state', state, ...args.map(String)],
+    {
+      cwd: repo,
+      env: { HOME: home, PATH: process.env.PATH, DEMO_OWNED_FRAME_GRACE_SECONDS: '1' },
+      encoding: 'utf8',
+      timeout: args[0] === 'start' ? 180000 : 45000,
+    },
+  )
 }
 
 const scene = { scene_id: 'report' }
 const topic = 'form.submit.probe'
+/** @param {string} owner */
 function form(owner) {
-  return { ...scene, frame_id: 'review', frame_title: `${owner} review`,
+  return {
+    ...scene,
+    frame_id: 'review',
+    frame_title: `${owner} review`,
     elements: [
       { kind: 'text', id: 'status', content: `${owner} pending` },
       { kind: 'checkbox', id: 'approved', label: 'Approve' },
-      { kind: 'button', id: 'submit', label: `Submit ${owner}`,
-        publish: { topic, payload: { owner } } },
-    ] }
+      {
+        kind: 'button',
+        id: 'submit',
+        label: `Submit ${owner}`,
+        publish: { topic, payload: { owner } },
+      },
+    ],
+  }
 }
 
+/** Demonstrate the cross-session event theft possible with one shared transport.
+ * @param {OpenCodeHost} host
+ */
 async function raw({ session, version }) {
-  const [a, b] = await Promise.all(['Alpha', 'Beta'].map(name => session(name)))
+  const [a, b] = await Promise.all([session('Alpha'), session('Beta')])
   assert.notEqual(a.id, b.id)
-  await Promise.all([a, b].map(async s => assert.match(await s.call('topic_subscribe', { topic }), /subscribed:/)))
+  await Promise.all(
+    [a, b].map(async (s) =>
+      assert.match(await s.call('topic_subscribe', { topic }), /subscribed:/),
+    ),
+  )
   assert.match(await a.call('scene_show', form('Alpha')), /shown:report/)
   assert.match(await b.call('scene_show', form('Beta')), /shown:report/)
   const tree = await inspect(a, 'Beta', 'pending')
   demo('screenshot', join(artifacts, 'raw.png'))
   click(tree)
-  assert.match(await a.call('topic_recv', { timeout_seconds: 2 }), /^event:form\.submit\.probe:.*Beta/)
+  assert.match(
+    await a.call('topic_recv', { timeout_seconds: 2 }),
+    /^event:form\.submit\.probe:.*Beta/,
+  )
   assert.equal(await b.call('topic_recv'), 'none')
-  console.log(`${version} raw HTTP: Alpha inspected Beta's form and took Beta's click; Beta received none`)
+  console.log(
+    `${version} raw HTTP: Alpha inspected Beta's form and took Beta's click; Beta received none`,
+  )
 }
 
+/** @param {PaintedForm} tree @param {'submit' | 'approved'} [id] */
 function click(tree, id = 'submit') {
-  const { rect } = tree.geometry.elements[id]
-  demo('click', Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2), '--expect-event')
+  const rect = rectangle(tree.targets, id)
+  demo(
+    'click',
+    Math.round(rect.x + rect.width / 2),
+    Math.round(rect.y + rect.height / 2),
+    '--expect-event',
+  )
 }
 
 // Lux cascades new windows. Drag each exposed title bar clear of its peers
 // before capturing pixels or clicking controls. Use only the private X server.
+/** @param {PaintedForm[]} trees */
 function arrange(trees) {
-  const { display } = JSON.parse(readFileSync(state, 'utf8'))
-  const x = (...args) => execFileSync('xdotool', args, {
-    env: { HOME: home, PATH: process.env.PATH, DISPLAY: display }, encoding: 'utf8', timeout: 5000,
-  }).trim()
+  const { display } = stack.parse(JSON.parse(readFileSync(state, 'utf8')))
+  /** @param {...(string | number)} args */
+  const x = (...args) =>
+    execFileSync(executable('xdotool'), args.map(String), {
+      env: { HOME: home, PATH: process.env.PATH, DISPLAY: display },
+      encoding: 'utf8',
+      timeout: 5000,
+    }).trim()
   const window = x('search', '--onlyvisible', '--name', 'Lux')
   assert.match(window, /^\d+$/)
   for (const [i, tree] of trees.entries()) {
-    const { rect } = tree.geometry.elements.status
-    x('mousemove', '--window', window, Math.round(rect.x + 56), Math.round(rect.y - 18),
-      'sleep', '0.15', 'mousedown', '1', 'sleep', '0.15', 'mousemove', '--window', window,
-      130 + i * 350, 290, 'sleep', '0.15', 'mouseup', '1', 'sleep', '0.15')
+    const rect = rectangle(tree.targets, 'status')
+    x(
+      'mousemove',
+      '--window',
+      window,
+      Math.round(rect.x + 56),
+      Math.round(rect.y - 18),
+      'sleep',
+      '0.15',
+      'mousedown',
+      '1',
+      'sleep',
+      '0.15',
+      'mousemove',
+      '--window',
+      window,
+      130 + i * 350,
+      290,
+      'sleep',
+      '0.15',
+      'mouseup',
+      '1',
+      'sleep',
+      '0.15',
+    )
   }
 }
 
+/** The Hub can report the form before the Display has painted its controls.
+ * @param {Control} s @param {string} owner @param {'pending' | 'ready'} [state]
+ */
 async function inspect(s, owner, state = 'ready') {
   const deadline = Date.now() + 8000
   do {
     const text = await s.call('scene_inspect', { ...scene, want_geometry: true })
     assert.ok(text.includes(`${owner} ${state}`), `Expected ${owner}'s ${state} form`)
-    const tree = JSON.parse(text)
-    if (tree.geometry.elements?.submit && tree.geometry.elements.approved) return tree
+    const { elements, geometry } = inspectScene(text)
+    const targets = geometry?.elements
+    if (targets?.submit && targets.approved) {
+      return { elements, targets }
+    }
     await delay(100)
   } while (Date.now() < deadline)
   assert.fail(`No painted geometry for ${owner}`)
 }
 
+/** Check ownership with two plugin sessions and an independent MCP control.
+ * @param {OpenCodeHost} host @param {string} url @param {Mode} mode @param {string} root
+ */
 async function native({ session, markers, cwd, version }, url, mode, root) {
   const control = process.argv.includes('--claude') ? withClaude : withControl
-  await control(url, cwd, async c => {
-    const [a, b] = await Promise.all(['Alpha', 'Beta'].map(name => session(name)))
+  await control(url, cwd, async (c) => {
+    const [a, b] = await Promise.all([session('Alpha'), session('Beta')])
     assert.notEqual(a.id, b.id)
-    const participants = [[a, 'Alpha'], [b, 'Beta'], [c, 'Claude']]
-    await Promise.all(participants.map(async ([s, owner]) => {
-      const menus = [{ label: owner, items: [{ label: 'Run', id: 'run' }] }]
-      assert.equal(await s.call('menu_set', { menus }), 'ok')
-      assert.match(await s.call('topic_subscribe', { topic }), /subscribed:form.submit.probe/)
-      const lifetime = s === c ? 'detached' : 'owned'
-      assert.match(await s.call('scene_show', { ...form(owner), frame_lifetime: lifetime }), /shown:report/)
-      const patches = [{ id: 'status', set: { content: `${owner} ready` } }]
-      assert.match(await s.call('scene_update', { ...scene, patches }), /shown:report/)
-    }))
-    const frames = async () => JSON.parse(await c.call('scene_ls')).frames.map(f => f.title).sort()
+    /** @type {[Control, string][]} */
+    const participants = [
+      [a, 'Alpha'],
+      [b, 'Beta'],
+      [c, 'Claude'],
+    ]
+    await Promise.all(
+      participants.map(async ([s, owner]) => {
+        const menus = [{ label: owner, items: [{ label: 'Run', id: 'run' }] }]
+        assert.equal(await s.call('menu_set', { menus }), 'ok')
+        assert.match(await s.call('topic_subscribe', { topic }), /subscribed:form.submit.probe/)
+        const lifetime = s === c ? 'detached' : 'owned'
+        assert.match(
+          await s.call('scene_show', { ...form(owner), frame_lifetime: lifetime }),
+          /shown:report/,
+        )
+        const patches = [{ id: 'status', set: { content: `${owner} ready` } }]
+        assert.match(await s.call('scene_update', { ...scene, patches }), /shown:report/)
+      }),
+    )
+    const scenesForControl = async () => listing.parse(JSON.parse(await c.call('scene_ls')))
+    const frames = async () => (await scenesForControl()).frames.map((f) => f.title).sort()
     assert.deepEqual(await frames(), ['Alpha review', 'Beta review', 'Claude review'])
     const menus = await c.call('menu_ls')
-    for (const [, name] of participants) assert.ok(menus.includes(name), `Missing menu for ${name}: ${menus}`)
+    for (const [, name] of participants) {
+      assert.ok(menus.includes(name), `Missing menu for ${name}: ${menus}`)
+    }
+    /** @type {PaintedForm[]} */
     const trees = []
-    for (const [s, owner] of participants) trees.push(await inspect(s, owner))
+    for (const [s, owner] of participants) {
+      trees.push(await inspect(s, owner))
+    }
     arrange(trees)
     const alpha = await inspect(a, 'Alpha')
     const path = await a.call('display_screenshot')
-    assert.ok(path.startsWith(join(root, 'run/screenshots/lux-screenshot-')), 'Expected private Display capture')
+    assert.ok(
+      path.startsWith(join(root, 'run/screenshots/lux-screenshot-')),
+      'Expected private Display capture',
+    )
     const png = readFileSync(path)
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
     writeFileSync(join(artifacts, `${mode}.png`), png)
     click(alpha, 'approved')
     click(alpha)
     // A competing reader polls first, just as in the negative control.
-    for (const s of [b, c]) assert.equal(await s.call('topic_recv', { timeout_seconds: 0.2 }), 'none')
-    assert.match(await a.call('topic_recv', { timeout_seconds: 2 }), /^event:form\.submit\.probe:.*Alpha/)
+    for (const s of [b, c]) {
+      assert.equal(await s.call('topic_recv', { timeout_seconds: 0.2 }), 'none')
+    }
+    assert.match(
+      await a.call('topic_recv', { timeout_seconds: 2 }),
+      /^event:form\.submit\.probe:.*Alpha/,
+    )
     assert.equal(await a.call('topic_recv'), 'none')
     for (const [s, owner] of participants) {
       const tree = await inspect(s, owner)
-      assert.equal(tree.elements.find(e => e.id === 'approved').resolved_props.value, s === a)
+      assert.equal(tree.elements.find((e) => e.id === 'approved')?.resolved_props?.value, s === a)
     }
     demo('screenshot', join(artifacts, `${mode}-submitted.png`))
     // Leave Alpha's owned frame on screen. Closing the conversation must
     // remove it without an explicit scene_clear, preserving both siblings.
-    const roster = async () => JSON.parse(await c.call('session_ls')).clients
-    const subscribed = clients => clients.filter(client => client.subscribed_topics.includes(topic))
-      .map(client => client.connection_id)
-    const before = subscribed(await roster())
+    const clientsForControl = async () =>
+      roster.parse(JSON.parse(await c.call('session_ls'))).clients
+    /** @param {z.infer<typeof roster>['clients']} clients */
+    const subscribed = (clients) =>
+      clients
+        .filter((client) => client.subscribed_topics.includes(topic))
+        .map((client) => client.connection_id)
+    const before = subscribed(await clientsForControl())
     assert.equal(new Set(before).size, 3)
-    const { frames: allFrames, scenes } = JSON.parse(await c.call('scene_ls'))
-    const [key] = allFrames.find(f => f.title === 'Alpha review').scene_ids
-    const [owner] = scenes.find(s => s.scene_id === key).owners
+    const { frames: allFrames, scenes } = await scenesForControl()
+    const key = allFrames.find((f) => f.title === 'Alpha review')?.scene_ids[0]
+    assert.ok(key, 'Alpha review has no scene')
+    const owner = scenes.find((s) => s.scene_id === key)?.owners[0]
+    assert.ok(owner, 'Alpha review has no owner')
     assert.ok(before.includes(owner.connection_id))
     await a.remove()
-    const connected = clients => clients.some(client => client.connection_id === owner.connection_id)
-    for (let n = 0; n < 40 && connected(await roster()); n++) await delay(100)
-    const remaining = await roster()
+    /** @param {z.infer<typeof roster>['clients']} clients */
+    const connected = (clients) =>
+      clients.some((client) => client.connection_id === owner.connection_id)
+    for (let n = 0; n < 40 && connected(await clientsForControl()); n++) {
+      await delay(100)
+    }
+    const remaining = await clientsForControl()
     assert.ok(!connected(remaining), 'Deleted session still connected')
     const after = subscribed(remaining)
     assert.equal(after.length, 2)
-    assert.ok(before.every(id => after.includes(id) === (id !== owner.connection_id)), 'Wrong session removed')
-    for (let n = 0; n < 60 && (await frames()).includes('Alpha review'); n++) await delay(100)
+    assert.ok(
+      before.every((id) => after.includes(id) === (id !== owner.connection_id)),
+      'Wrong session removed',
+    )
+    for (let n = 0; n < 60 && (await frames()).includes('Alpha review'); n++) {
+      await delay(100)
+    }
     assert.deepEqual(await frames(), ['Beta review', 'Claude review'])
     const survivingMenus = await c.call('menu_ls')
-    assert.ok(!survivingMenus.includes('Alpha') && survivingMenus.includes('Beta') && survivingMenus.includes('Claude'))
+    assert.ok(
+      !survivingMenus.includes('Alpha') &&
+        survivingMenus.includes('Beta') &&
+        survivingMenus.includes('Claude'),
+    )
     await inspect(b, 'Beta')
     await inspect(c, 'Claude')
     demo('screenshot', join(artifacts, `${mode}-after-delete.png`))
@@ -167,42 +307,62 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     assert.match(await b.call('scene_show', form('Disabled')), /Lux is off/i)
     rmSync(join(markers, 'disabled'))
     assert.ok(!(await frames()).includes('Disabled review'))
-    console.log(`${version} ${mode}: 3 distinct owners used report/review/run and ${topic}. Alpha alone received Submit; deletion retired Alpha’s menu and owned frame. Beta clear-all preserved Claude. Deny and disable refused.`)
+    console.log(
+      `${version} ${mode}: 3 distinct owners used report/review/run and ${topic}. Alpha alone received Submit; deletion retired Alpha’s menu and owned frame. Beta clear-all preserved Claude. Deny and disable refused.`,
+    )
   })
 }
 
+/** @param {Mode} mode @param {string} [plugin] */
 async function exercise(mode, plugin) {
   demo('start')
   try {
-    const { hub_port, root } = JSON.parse(readFileSync(state, 'utf8'))
+    const { hub_port, root } = stack.parse(JSON.parse(readFileSync(state, 'utf8')))
     const url = `http://127.0.0.1:${hub_port}/mcp`
     if (mode === 'terminal') {
       execFileSync(process.execPath, ['--experimental-strip-types', 'test/policy.mjs', '--tui'], {
-        cwd: join(repo, 'plugins/opencode'), stdio: 'inherit', timeout: 240000,
-        env: { HOME: home, PATH: process.env.PATH, LUX_TEST_PLUGIN: plugin,
-          LUX_OPENCODE_URL: url, LUX_TEST_SOCKET: join(root, 'run/display.sock') },
+        cwd: join(repo, 'plugins/opencode'),
+        stdio: 'inherit',
+        timeout: 240000,
+        env: {
+          HOME: home,
+          PATH: process.env.PATH,
+          LUX_TEST_PLUGIN: plugin,
+          LUX_OPENCODE_URL: url,
+          LUX_TEST_SOCKET: join(root, 'run/display.sock'),
+        },
       })
       return
     }
     // OpenCode discovers config up to the filesystem root. Keep the project
     // outside the developer checkout in the demo stack's private directory.
-    await withHost({ root: join(root, mode), url, plugin, direct: mode !== 'code' },
-      mode === 'skills' ? async host => {
-        await visualSkills(host, demo, artifacts)
-        await readiness(host, demo, artifacts)
-      } : plugin ? host => native(host, url, mode, root) : raw)
+    await withHost(
+      { root: join(root, mode), url, plugin, direct: mode !== 'code' },
+      mode === 'skills'
+        ? async (host) => {
+            await visualSkills(host, demo, artifacts)
+            await readiness(host, demo, artifacts)
+          }
+        : plugin
+          ? (host) => native(host, url, mode, root)
+          : raw,
+    )
   } finally {
     demo('stop')
   }
 }
 
 try {
-  if (!process.argv.includes('--visual-only')) await exercise('raw')
+  if (!process.argv.includes('--visual-only')) {
+    await exercise('raw')
+  }
   const plugin = install()
   if (!process.argv.includes('--visual-only')) {
     await exercise('direct', plugin)
     await exercise('code', plugin)
-    if (process.argv.includes('--tui')) await exercise('terminal', plugin)
+    if (process.argv.includes('--tui')) {
+      await exercise('terminal', plugin)
+    }
   }
   await exercise('skills', plugin)
 } finally {

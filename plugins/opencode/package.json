@@ -22,7 +22,14 @@
   "scripts": {
     "commands": "node scripts/commands.mjs",
     "skills": "node scripts/skills.mjs",
-    "check": "node scripts/commands.mjs --check && node scripts/skills.mjs --check && tsc --noEmit",
+    "check": "npm run generated && npm run format:check && npm run typecheck && npm run lint && npm run inventory",
+    "generated": "node scripts/commands.mjs --check && node scripts/skills.mjs --check",
+    "format:check": "node --experimental-strip-types scripts/format.ts --check",
+    "format": "node --experimental-strip-types scripts/format.ts --write",
+    "typecheck": "tsc -p tsconfig.sdk.json && tsc -p tsconfig.json",
+    "lint": "node --experimental-strip-types scripts/lint.mjs",
+    "inventory": "node --experimental-strip-types scripts/inventory.ts",
+    "coverage": "node --experimental-strip-types scripts/coverage.ts",
     "test:skills": "node --experimental-strip-types test/skills.mjs --tui",
     "test:native": "node --experimental-strip-types test/native.mjs",
     "test": "node --experimental-strip-types --test test/*.test.ts",
@@ -50,10 +57,20 @@
     }
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@opencode/client": "2.6.4",
+    "@opencode/theme": "2.6.4",
+    "@opentui/core": "0.9.18",
+    "@opentui/solid": "0.9.18",
+    "@types/json-schema": "7.0.15",
     "@types/node": "^22",
     "@types/ws": "8.18.2",
+    "c8": "10.1.3",
+    "eslint": "10.17.0",
+    "eslint-plugin-jsdoc": "65.9.3",
+    "prettier": "3.8.3",
     "solid-js": "1.9.21",
-    "typescript": "^5.9.3"
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
   }
 }

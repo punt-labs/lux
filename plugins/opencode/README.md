@@ -8,7 +8,7 @@ subprotocol cannot host the plugin's owned frames.
 
 ## Load from source
 
-Run `npm ci` in `plugins/opencode`. Add the absolute path to this directory
+Run `npm ci --ignore-scripts` in `plugins/opencode`. Add the absolute path to this directory
 to the `plugins` list in `~/.config/opencode/opencode.json` or the project's
 `opencode.json`. Keep any other entries. For example:
 
@@ -113,7 +113,56 @@ the original submission is uncertain. An abrupt crash can leave a lease
 until the Hub expires it. A conversation ID is a routing value; the plugin
 assumes a trusted local OpenCode service and Hub.
 
-## Verify
+## How the plugin fits together
+
+OpenCode runs the server plugin and the terminal plugin in different processes.
+The server owns connections. The terminal renders the current conversation's
+state and sends commands through the typed RPC interface.
+
+| Starting point | Responsibility |
+| --- | --- |
+| `src/index.ts`, `src/bridge.ts`, `src/stdio.mjs` | Bind host services, carry MCP requests over a private socket and cancel abandoned calls. |
+| `src/sessions.ts`, `src/checkout.ts`, `src/permission.ts` | Verify the project, check permission and retire the correct owner when the checkout or conversation changes. |
+| `src/hub.ts`, `src/listener.ts`, `src/notices.ts` | Pair the HTTP session with the WebSocket. Separate readiness from event consumption. |
+| `src/wake.ts` | Check consent, the Hub revision, pending input and the host's idle state before admitting a turn. |
+| `src/rpc.ts`, `src/manager.ts` | Validate terminal commands, filter shared results and record a summary without repeating the command. |
+| `src/tui.ts`, `src/panel.ts`, `src/controls.ts` | Render the visible owner's controls. Ignore late replies after a conversation switch. |
+
+For a new operation, start with the Hub contract. Keep host-specific parsing
+in `arguments.ts`. Add a success case and a refusal case, then exercise the
+installed command. Use `npm run commands` or `npm run skills` for generated
+source. The [host catalog](../catalog.json) records the separate published
+roots, inputs and test paths. Nothing in the installed plugin imports a
+sibling checkout.
+
+## Local quality checks
+
+Run `make check-plugins` from the repository root. It reinstalls locked
+development dependencies, checks the generators, runs Prettier in check mode,
+compiles against the actual SDK declarations, runs typed ESLint, verifies the
+tarball and runs unit tests under coverage. The same target runs in `make
+check` and GitHub's required `lint` job. It needs Node, npm, Git and tar;
+it uses no live model, mailbox or Lux Display.
+
+Use `make format-plugins` to format hand-written TypeScript and JavaScript.
+Document exported contracts with JSDoc, including ownership, cancellation and
+failure behavior where relevant. Inside this package, run `npm run typecheck`,
+`npm run lint`, `npm test` or `npm run coverage` to focus on a single check.
+
+The compiler includes the host fixtures, installer tests and the standalone
+doctor probe. OpenTUI is a development dependency for its declarations. Its
+native Node engine requirement can produce a warning on Node 22; the renderer
+runs inside OpenCode. The wheel omits optional peers and development tools.
+
+`coverage-baseline.json` records minimum package-wide percentages. The V8
+report includes every hand-written runtime module in `src/`, including the
+stdio child. Only the two byte-checked generated files are excluded. An
+unexercised module, missing file, empty suite or drop in any measured metric
+fails the gate. Inspect the uncovered lines and add behavior tests. Raise
+the baseline with a demonstrated improvement; do not lower it to pass CI.
+The standalone doctor is exercised by separate process tests.
+
+## Verify in installed hosts
 
 From the repository root run `uv sync --locked --extra display`. In this
 directory run `npm run check`, `npm test`, `npm run test:skills` and

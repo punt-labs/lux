@@ -61,12 +61,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb xdotool imagemagick tmux
           uv sync --locked --extra display
-          npm install -g @opencode/cli@2.6.4
+          npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts @opencode/cli@2.6.4
+          platform=$(node -p 'process.platform + "-" + process.arch')
+          install -d -m 700 "$RUNNER_TEMP/lux-bin"
+          install -m 755 "$RUNNER_TEMP/host/node_modules/@opencode/cli-$platform/bin/opencode" "$RUNNER_TEMP/lux-bin/opencode"
+          echo "$RUNNER_TEMP/lux-bin" >> "$GITHUB_PATH"
       - working-directory: plugins/opencode
         run: |
-          npm ci
-          npm run check
-          npm test
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run test:installed
           python3 ../../tools/opencode_release.py
           LUX_TEST_CLI="$GITHUB_WORKSPACE/.venv/bin/lux" npm run test:installed
@@ -76,7 +78,9 @@ jobs:
           uv run --extra display python -m tools.demo_stack start
           trap 'uv run --extra display python -m tools.demo_stack stop' EXIT
           port=$(node -p "require('./.tmp/demo-stack.json').hub_port")
-          LUX_OPENCODE_URL="http://127.0.0.1:$port/mcp" npm --prefix plugins/opencode run test:policy
+          export LUX_OPENCODE_URL="http://127.0.0.1:$port/mcp"
+          npm --prefix plugins/opencode run test:native
+          npm --prefix plugins/opencode run test:policy
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
