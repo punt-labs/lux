@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, Self, final
 
+from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.imgui_chords import ImGuiChords
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.key_map import KeyMap, MenuFire
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
     from punt_lux.display.keys.chord import Chord
     from punt_lux.display.keys.key_map import MenuShortcut
 
-__all__ = ["ChordSource", "KeyDispatch", "MenuShortcuts", "TileSink"]
+__all__ = ["ChordSource", "CommandSink", "KeyDispatch", "MenuShortcuts", "TileSink"]
 
 
 class ChordSource(Protocol):
@@ -32,6 +33,14 @@ class TileSink(Protocol):
 
     def apply(self, action: TileAction) -> None:
         """Do what ``action`` asks."""
+        ...
+
+
+class CommandSink(Protocol):
+    """What carries out a Display command."""
+
+    def run(self, command: DisplayCommand) -> None:
+        """Do what ``command`` asks."""
         ...
 
 
@@ -58,11 +67,21 @@ class KeyDispatch:
     _chords: ChordSource
     _claims: KeyClaims
     _tiles: TileSink
+    _commands: CommandSink
     _menu: MenuShortcuts
     _base: KeyMap
     _map: KeyMap
     _seen: Sequence[MenuShortcut]
-    __slots__ = ("_base", "_chords", "_claims", "_map", "_menu", "_seen", "_tiles")
+    __slots__ = (
+        "_base",
+        "_chords",
+        "_claims",
+        "_commands",
+        "_map",
+        "_menu",
+        "_seen",
+        "_tiles",
+    )
 
     def __new__(
         cls,
@@ -71,12 +90,14 @@ class KeyDispatch:
         chords: ChordSource,
         claims: KeyClaims,
         tiles: TileSink,
+        commands: CommandSink,
         menu: MenuShortcuts,
     ) -> Self:
         self = super().__new__(cls)
         self._chords = chords
         self._claims = claims
         self._tiles = tiles
+        self._commands = commands
         self._menu = menu
         self._base = base
         self._map = base
@@ -84,13 +105,16 @@ class KeyDispatch:
         return self
 
     @classmethod
-    def standard(cls, *, keys: KeyMap, tiles: TileSink, menus: HubMenus) -> Self:
+    def standard(
+        cls, *, keys: KeyMap, tiles: TileSink, commands: CommandSink, menus: HubMenus
+    ) -> Self:
         """Return the Display's dispatch: ``keys``, ImGui's keys, shared claims."""
         return cls(
             base=keys,
             chords=ImGuiChords(),
             claims=KeyClaims.shared(),
             tiles=tiles,
+            commands=commands,
             menu=ShortcutIndex(menus),
         )
 
@@ -111,6 +135,8 @@ class KeyDispatch:
         bound = self._map.resolve(chord)
         if isinstance(bound, TileAction):
             self._tiles.apply(bound)
+        elif isinstance(bound, DisplayCommand):
+            self._commands.run(bound)
         elif isinstance(bound, MenuFire):
             self._menu.fire(bound.item_key)
         else:

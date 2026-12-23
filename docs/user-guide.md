@@ -92,7 +92,14 @@ A floating frame keeps its title bar and has no border name.
 Move the pointer over a tile and a small chip appears at its top right with
 three buttons: **i** opens the frame's info popup, **–** minimizes the frame,
 and **×** ends its content (only where the owner offers it). Full screen and
-float stay on their shortcuts and in the Windows menu.
+float stay on their shortcuts and in the Windows menu. Every shortcut is
+listed in the **Keys panel**: press Ctrl+Shift+K (Cmd+K on macOS) or choose
+**Help ▸ Keys**. The panel floats above the tiles. Close it with its × button,
+by pressing the same shortcut again (from anywhere), or, while it has keyboard
+focus (click its title bar), with Escape or Close (Ctrl+Shift+W). Close then
+shuts the panel and leaves the selected tile alone; when the panel is open but
+another frame has focus, Close and Escape act on that frame as usual.
+Ctrl+Shift+N (Cmd+N) shows or hides the frame names.
 
 **Lux ▸ Settings** holds Theme, **Tile Frames**, **Frame Names**, Always on
 Top, Borderless and Opacity. Tile Frames turns tiling on or off. Frame Names
@@ -236,12 +243,12 @@ Every Lux shortcut can be moved. Put the ones you want in
 
 ```toml
 [keys]
-new-terminal = "Mod+K"
+new-terminal = "Mod+Y"
 toggle-float = "Mod+Alt+T"
 ```
 
 `Mod` is Ctrl+Shift on Linux and Windows and Cmd on macOS, and
-`Ctrl+Shift+K` means the same as `Mod+K` off macOS. Every Lux shortcut starts
+`Ctrl+Shift+Y` means the same as `Mod+Y` off macOS. Every Lux shortcut starts
 with `Mod`; a plain Ctrl, Shift or Alt chord is refused because the terminal
 and your typing use those. Add Alt if you need a second modifier: `Mod+Shift+T`
 and `Mod+Ctrl+T` are refused, because Lux reads Ctrl and Shift as part of `Mod`
@@ -250,8 +257,10 @@ and could never see them pressed. A key is a letter, a digit, one of
 `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`,
 `Backspace`, `Delete`, `Insert` or `F1` to `F12`. The actions are `new-terminal`, `close`,
 `focus-left`, `focus-up`, `focus-right`, `focus-down`, `swap-left`,
-`swap-right`, `swap-up`, `swap-down`, `toggle-split`, `toggle-fullscreen` and
-`toggle-float`. The Windows menu shows the shortcuts in force.
+`swap-right`, `swap-up`, `swap-down`, `toggle-split`, `toggle-fullscreen`,
+`toggle-float`, `toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names`
+(Frame Names, `Mod+N`). The Keys panel (**Help ▸ Keys**) lists the shortcuts in
+force, so an override you make shows there.
 
 **Restart the Display after editing the file** (`lux display restart`). An
 entry Lux cannot use, such as an unknown action or a chord another action

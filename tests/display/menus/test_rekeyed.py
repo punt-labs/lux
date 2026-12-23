@@ -32,7 +32,7 @@ def _projects() -> Submenu:
             MenuItem(
                 "Notes##hub",
                 ignore,
-                shortcut="Mod+N",
+                shortcut="Mod+U",
                 item_id=callback_leaf_id("notes"),
             ),
         ],
@@ -40,7 +40,7 @@ def _projects() -> Submenu:
 
 
 def _rebound() -> KeyLayout:
-    return KeyLayout.requested(Platform.OTHER, {"new-terminal": "Mod+K"})
+    return KeyLayout.requested(Platform.OTHER, {"new-terminal": "Mod+Y"})
 
 
 def _bound(chords: HubItemChords, layout: KeyLayout) -> KeyMap:
@@ -51,14 +51,14 @@ def _bound(chords: HubItemChords, layout: KeyLayout) -> KeyMap:
 def test_a_named_item_shows_the_keymap_chord_not_the_one_the_hub_declared() -> None:
     chords = _rebound().hub_chords()
     shown = [b.shortcut.shortcut for b in _projects().rekeyed(chords).bindings()]
-    assert shown == ["Mod+K", "Mod+N"]
+    assert shown == ["Mod+Y", "Mod+U"]
 
 
 def test_a_named_item_binds_the_keymap_chord() -> None:
     layout = _rebound()
     bound = _bound(layout.hub_chords(), layout)
-    assert bound.resolve(Chord.lux("K")) == MenuFire("New terminal##hub")
-    assert bound.resolve(Chord.lux("N")) == MenuFire("Notes##hub")
+    assert bound.resolve(Chord.lux("Y")) == MenuFire("New terminal##hub")
+    assert bound.resolve(Chord.lux("U")) == MenuFire("Notes##hub")
 
 
 def test_the_old_chord_of_a_named_item_fires_nothing() -> None:
@@ -70,7 +70,7 @@ def test_the_old_chord_of_a_named_item_fires_nothing() -> None:
 def test_an_item_the_keymap_does_not_name_keeps_its_declared_shortcut() -> None:
     chords = KeyLayout.defaults(Platform.OTHER).hub_chords()
     shown = [b.shortcut.shortcut for b in _projects().rekeyed(chords).bindings()]
-    assert shown == ["Mod+Return", "Mod+N"]
+    assert shown == ["Mod+Return", "Mod+U"]
 
 
 def _two_machines() -> Submenu:
@@ -103,4 +103,4 @@ def _two_machines() -> Submenu:
 def test_the_rebind_applies_to_every_hosts_new_terminal() -> None:
     chords = _rebound().hub_chords()
     shown = [b.shortcut.shortcut for b in _two_machines().rekeyed(chords).bindings()]
-    assert shown == ["Mod+K", "Mod+K"]
+    assert shown == ["Mod+Y", "Mod+Y"]

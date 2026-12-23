@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Self
 
+from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.tiling.tile_action import TileAction
 from punt_lux.wire.model.session_callback import MenuLeaf
 
@@ -31,8 +32,9 @@ class HubItem:
 class KeyAction(Enum):
     """One bindable action, named as a keymap file spells it.
 
-    Every tile action is one, spelled with hyphens (``toggle-split``). The one
-    other is the Hub's New terminal menu item.
+    Every tile action is one, spelled with hyphens (``toggle-split``). The Hub's
+    New terminal menu item is one, and so are the two Display commands: the Keys
+    panel and Frame Names.
     """
 
     NEW_TERMINAL = "new-terminal"
@@ -48,6 +50,8 @@ class KeyAction(Enum):
     TOGGLE_SPLIT = "toggle-split"
     TOGGLE_FULLSCREEN = "toggle-fullscreen"
     TOGGLE_FLOAT = "toggle-float"
+    TOGGLE_KEYS = "toggle-keys"
+    TOGGLE_NAMES = "toggle-names"
 
     @classmethod
     def named(cls, name: str) -> Self:
@@ -59,8 +63,12 @@ class KeyAction(Enum):
             raise ValueError(msg) from None
 
     @property
-    def target(self) -> TileAction | HubItem:
+    def target(self) -> TileAction | DisplayCommand | HubItem:
         """Return what pressing this action's chord runs."""
         if self is KeyAction.NEW_TERMINAL:
             return HubItem("terminal")
+        if self is KeyAction.TOGGLE_KEYS:
+            return DisplayCommand.SHOW_KEYS
+        if self is KeyAction.TOGGLE_NAMES:
+            return DisplayCommand.TOGGLE_NAMES
         return TileAction(self.value.replace("-", "_"))

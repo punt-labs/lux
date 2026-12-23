@@ -239,11 +239,13 @@ details.
 
 ## Keyboard Shortcuts
 
-Every shortcut can be changed in `~/.punt-labs/lux/keymap.toml`:
+Press Ctrl+Shift+K (Cmd+K on macOS) or choose **Help ▸ Keys** to see every
+shortcut in a floating Keys panel. Every shortcut can be changed in
+`~/.punt-labs/lux/keymap.toml`, and the panel shows the ones in force:
 
 ```toml
 [keys]
-new-terminal = "Mod+K"
+new-terminal = "Mod+Y"
 ```
 
 Restart the Display after editing it. The

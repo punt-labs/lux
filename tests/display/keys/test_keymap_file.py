@@ -108,18 +108,18 @@ def test_keys_that_is_not_a_table_is_reported(tmp_path: Path, log: DisplayLog) -
 def test_new_terminal_moves_the_hub_item_to_the_new_chord(
     tmp_path: Path, log: DisplayLog
 ) -> None:
-    layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+K"\n', log)
+    layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+Y"\n', log)
     sent = callback_leaf_id("terminal")
     shown = layout.hub_chords().shortcut_for(sent, "Mod+Return")
     bound = layout.keymap().with_menu([MenuShortcut(NEW_TERMINAL_ITEM, shown)])
-    assert bound.resolve(Chord.lux("K")) == MenuFire(NEW_TERMINAL_ITEM)
+    assert bound.resolve(Chord.lux("Y")) == MenuFire(NEW_TERMINAL_ITEM)
     assert bound.resolve(Chord.lux("Return")) is Unbound.NOTHING
 
 
 def test_another_hub_item_keeps_the_shortcut_it_declared(
     tmp_path: Path, log: DisplayLog
 ) -> None:
-    layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+K"\n', log)
+    layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+Y"\n', log)
     sent = callback_leaf_id("notes")
     assert layout.hub_chords().shortcut_for(sent, "Mod+N") == "Mod+N"
 
@@ -127,12 +127,16 @@ def test_another_hub_item_keeps_the_shortcut_it_declared(
 def test_an_agent_menu_item_called_terminal_keeps_its_shortcut(
     tmp_path: Path, log: DisplayLog
 ) -> None:
-    layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+K"\n', log)
+    layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+Y"\n', log)
     sent = MenuLeaf("menu", ConnectionId("agent"), "terminal").wire_id
     assert layout.hub_chords().shortcut_for(sent, "Mod+L") == "Mod+L"
 
 
-def test_the_menu_shows_the_chord_that_works(tmp_path: Path, log: DisplayLog) -> None:
+def test_the_keys_panel_lists_the_chord_that_works(
+    tmp_path: Path, log: DisplayLog
+) -> None:
     layout = _layout(tmp_path, '[keys]\nclose = "Mod+Q"\n', log)
-    assert layout.shortcut_text(TileAction.CLOSE) == "Mod+Q"
-    assert layout.shortcut_text(TileAction.TOGGLE_FLOAT) == "Mod+T"
+    shown = {e.label: e.chord for g in layout.listing() for e in g.entries}
+    assert shown["Close"] == "Ctrl+Shift+Q"
+    assert shown["Float"] == "Ctrl+Shift+T"
+    assert layout.keymap().resolve(Chord.lux("Q")) is TileAction.CLOSE

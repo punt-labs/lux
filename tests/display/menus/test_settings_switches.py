@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
-from punt_lux.display.keys.chord import Platform
-from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.menus.own_menus import OwnMenus
 from punt_lux.display.replica.address_rendering import AddressRendering
 from tests.menu_doubles import FakeChrome, FakeImGui, FakeSettings, ignore
@@ -22,7 +20,9 @@ def _own(
     on_toggle_names: Callable[[], None] = ignore,
 ) -> OwnMenus:
     return OwnMenus(
-        settings=FakeSettings(),
+        settings=FakeSettings(
+            get_names_shown=lambda: names, on_names_toggled=on_toggle_names
+        ),
         get_frames=dict,
         get_docked=list,
         addressing=AddressRendering(),
@@ -30,13 +30,11 @@ def _own(
         on_fit_all=ignore,
         is_tiling=lambda: tiling,
         on_toggle_tiling=on_toggle_tiling,
-        names_shown=lambda: names,
-        on_toggle_names=on_toggle_names,
         on_tile_action=ignore,
         on_raise_frame=ignore,
+        on_open_keys=ignore,
         on_open_performance=ignore,
         chrome=FakeChrome(),
-        layout=KeyLayout.defaults(Platform.OTHER),
     )
 
 

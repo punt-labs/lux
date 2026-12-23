@@ -12,10 +12,10 @@
 
 - Keymap file. Every Display shortcut (new terminal, close, move focus, swap,
   toggle split, full screen, float) can be changed in
-  `~/.punt-labs/lux/keymap.toml`, for example `new-terminal = "Mod+K"` under
+  `~/.punt-labs/lux/keymap.toml`, for example `new-terminal = "Mod+Y"` under
   `[keys]`. `Mod` is Ctrl+Shift, or Cmd on macOS. An action left out keeps its
   default. A chord given to two actions, or an unknown name, shows in
-  `lux error ls` and the default stays. Menus show the keys that work.
+  `lux error ls` and the default stays. The Keys panel shows the keys that work.
 
 - `/lux/` opens a searchable OpenCode command picker. Use `/lux/refresh`
   to see the current owner's pending count and Display response without
@@ -29,6 +29,15 @@
 
 ### Changed
 
+- A floating Keys panel lists every Display shortcut, grouped, as you press it
+  on your system. Open it with Ctrl+Shift+K (Cmd+K on macOS) or Help > Keys;
+  press the shortcut again or Escape to close it. It reads the same key map as
+  the keys themselves, so a `keymap.toml` override shows there. The Windows
+  menu no longer shows a key beside its items. A new shortcut, Ctrl+Shift+N
+  (Cmd+N), shows or hides the frame names; both new actions are named
+  `toggle-keys` and `toggle-names` in `keymap.toml`. A `keymap.toml` that moves
+  New terminal to Mod+K or another action to Mod+K or Mod+N now clashes with
+  these defaults and is refused until you pick another chord.
 - The Services menu lists one submenu per host, then one per daemon by the
   friendly name it declares. Terminals is no longer a top-level menu: New
   terminal is at Services, your host, Terminals. A daemon that declares no

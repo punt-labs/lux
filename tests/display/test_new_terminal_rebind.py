@@ -34,8 +34,8 @@ def _terminal_daemon() -> ClientSession:
 
 
 def _shown(menus: ReplicatedMenus) -> list[str]:
-    """Return the shortcut each Hub item shows once new-terminal is Mod+K."""
-    layout = KeyLayout.requested(Platform.OTHER, {"new-terminal": "Mod+K"})
+    """Return the shortcut each Hub item shows once new-terminal is Mod+Y."""
+    layout = KeyLayout.requested(Platform.OTHER, {"new-terminal": "Mod+Y"})
     sections = HubSections(ignore, ignore, layout.hub_chords())
     return [b.shortcut.shortcut for s in sections.of(menus) for b in s.bindings()]
 
@@ -45,7 +45,7 @@ def test_the_rebind_reaches_new_terminal_as_the_hub_sends_it() -> None:
     menus = ReplicatedMenus()
     menus.replace_callback_menus(sent, HubId.stub())
 
-    assert _shown(menus) == ["Mod+K"]
+    assert _shown(menus) == ["Mod+Y"]
 
 
 def test_an_agent_menu_item_called_terminal_keeps_its_own_shortcut() -> None:

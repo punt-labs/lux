@@ -9,30 +9,42 @@ from tests.menu_doubles import SEPARATOR, FakeImGui, make_menu_replica
 
 class TestTheHelpMenu:
     def test_it_is_named_help(self) -> None:
-        assert HelpMenu(lambda: None).section().label == "Help"
+        assert HelpMenu(lambda: None, lambda: None).section().label == "Help"
 
-    def test_performance_leads_then_a_rule_then_the_version(self) -> None:
+    def test_keys_and_performance_lead_then_a_rule_then_the_version(self) -> None:
         imgui = FakeImGui(())
 
-        MenuModel([HelpMenu(lambda: None).section()]).render(imgui)
+        MenuModel([HelpMenu(lambda: None, lambda: None).section()]).render(imgui)
 
         labels = imgui.labels_under("Help")
-        assert labels[:2] == ("Performance…", SEPARATOR)
-        assert labels[2].startswith("Lux v")
+        assert labels[:3] == ("Keys…", "Performance…", SEPARATOR)
+        assert labels[3].startswith("Lux v")
 
     def test_clicking_performance_runs_the_open_action(self) -> None:
         opened: list[str] = []
         imgui = FakeImGui(("Performance…",))
 
-        HelpMenu(lambda: opened.append("open")).section().render(imgui)
+        HelpMenu(lambda: None, lambda: opened.append("open")).section().render(imgui)
 
         assert opened == ["open"]
+
+    def test_clicking_keys_runs_the_keys_action_only(self) -> None:
+        opened: list[str] = []
+        imgui = FakeImGui(("Keys…",))
+
+        HelpMenu(
+            lambda: opened.append("keys"), lambda: opened.append("perf")
+        ).section().render(imgui)
+
+        assert opened == ["keys"]
 
     def test_the_version_line_cannot_be_clicked(self) -> None:
         opened: list[str] = []
         imgui = FakeImGui(())
 
-        HelpMenu(lambda: opened.append("open")).section().render(imgui)
+        HelpMenu(
+            lambda: opened.append("keys"), lambda: opened.append("open")
+        ).section().render(imgui)
 
         assert opened == []
 

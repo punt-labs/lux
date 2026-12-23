@@ -1,4 +1,4 @@
-"""The Help menu: the Performance window, and the version the display runs."""
+"""The Help menu: the Keys and Performance windows, and the display's version."""
 
 from __future__ import annotations
 
@@ -16,23 +16,28 @@ __all__ = ["HelpMenu"]
 
 @final
 class HelpMenu:
-    """Build the Help menu from the command that opens the Performance window."""
+    """Build the Help menu from the commands that open its two windows."""
 
     _VERSION: ClassVar[str] = version("punt-lux")
 
+    _on_open_keys: Callable[[], None]
     _on_open_performance: Callable[[], None]
-    __slots__ = ("_on_open_performance",)
+    __slots__ = ("_on_open_keys", "_on_open_performance")
 
-    def __new__(cls, on_open_performance: Callable[[], None]) -> Self:
+    def __new__(
+        cls, on_open_keys: Callable[[], None], on_open_performance: Callable[[], None]
+    ) -> Self:
         self = super().__new__(cls)
+        self._on_open_keys = on_open_keys
         self._on_open_performance = on_open_performance
         return self
 
     def section(self) -> Submenu:
-        """Return Help: Performance above a rule and the running version."""
+        """Return Help: Keys and Performance above a rule and the running version."""
         return Submenu(
             "Help",
             [
+                MenuItem("Keys…", self._on_open_keys),
                 MenuItem("Performance…", self._on_open_performance),
                 MenuSeparator(),
                 MenuItem.caption(f"Lux v{self._VERSION}"),

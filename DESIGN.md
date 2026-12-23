@@ -11343,3 +11343,85 @@ names are shown, none when off, a floating frame none), `test_settings_switches.
 `test_tiling_real_imgui.py` (info click opens the popup). Screenshots from the
 demo stack: names on, names off, the open Lux > Settings menu, the hover chip and
 the info popup.
+
+## DES-135: The Keys Panel Lists Every Shortcut; Keys Leave the Windows Menu
+
+**Status.** ACCEPTED by operator ruling of 2026-12-22 (PL-2417). Builds on
+DES-129 (tiling and keys: `Chord`, `KeyMap`, the Lux modifier), DES-131 (the
+keymap file, `KeyLayout`, `Mod`, per-OS defaults), DES-115 (one popup arbiter:
+the panel is a plain window, not a popup, so the arbiter is not involved),
+DES-130 and DES-132 (floats sit above tiles and are sized by their content),
+DES-134 (Frame Names, `WindowSettings`) and DES-059 (one menu, two projections).
+Amends DES-131 decision 7: the Windows menu no longer shows keys.
+
+**Problem.** The tile shortcuts appeared only beside items in the Windows menu,
+which is the wrong place for a reference: a person looking for a key had to guess
+which menu held its command, and a key with no menu item (Frame Names) had no
+place to be listed at all.
+
+**Decision.**
+
+1. *One panel, two doors.* A Display-owned floating window, **Keys**, lists every
+   Display shortcut. It opens with `Mod+K` (Ctrl+Shift+K, Cmd+K on macOS) and
+   from **Help > Keys**. Four things shut it: the chord again (from anywhere),
+   its close button, Escape while it has keyboard focus, and the Close action
+   (Ctrl+Shift+W) while it has keyboard focus. A panel without focus takes neither
+   Escape nor Close: Escape goes to the tile that has focus (a terminal running vim
+   keeps it), and Close shuts the selected tile with the panel left open. With the
+   panel focused, Close shuts the panel and the tile behind it stays.
+   `KeysPanel` owns the window's life (open, toggle, close, centring, focus, Escape,
+   and `take_close()`, which answers "do you take this Close?"); `KeysTable` paints
+   the rows; `PanelTiles`, the tile sink the key dispatch uses, offers a Close to
+   the panel before the tiles.
+2. *Built from the key layout, never a second list.* `KeyLayout.listing()` answers
+   "your actions, grouped, each with its chord as the user presses it here" as
+   typed values (`KeyGroupRows` of `KeyEntry`). The panel is built from that and
+   nothing else, so a `keymap.toml` override shows in it and it cannot list a key
+   that does not work. `KeyCatalogue` owns each action's label and `KeyGroup`
+   (Terminals, Focus, Tiles, Display); `KeyAction` only names the action.
+3. *Two new actions.* `toggle-keys` (the panel, default `Mod+K`) and
+   `toggle-names` (Frame Names, default `Mod+N`) are `KeyAction`s like the others
+   and can be changed in the keymap file. Neither chord was in the key map; no
+   Hub item in this repository declares either. They run a `DisplayCommand`
+   (`SHOW_KEYS`, `TOGGLE_NAMES`) through `DisplayCommands`, a sink beside
+   `TileSink`; `KeyMap` resolves a chord to a `TileAction`, a `DisplayCommand`, a
+   Hub `MenuFire` or nothing.
+4. *The Windows menu shows no key.* Its items stay; `TileCommands` and
+   `WindowsMenu` no longer take a `KeyLayout`, and `KeyLayout.shortcut_text` is
+   gone.
+5. *It floats and takes no tile.* The panel is drawn after the tiles, so it is
+   above them (DES-130), at the size its rows need (`always_auto_resize`,
+   DES-132), raised to the front and centred in the Display window each time it
+   opens. ImGui centres by the size a window had last frame, which a window that
+   has just appeared does not have, so the request is repeated for its first three
+   frames. Groups are separated by half a line, and the chord column starts two
+   character widths after the longest label. It does not touch which tile is
+   selected. It keeps its place in front when a tile is clicked, as the frame chip
+does, without taking focus. `DisplayKeys` builds the panel and the key dispatch
+from one layout.
+6. *Not persisted.* Whether the panel is open is not kept across a restart
+   (PL-2431 owns persistence). The Windows menu is not renamed here (PL-2434).
+
+**Consequence.** `Mod+K` and `Mod+N` are now defaults, so DES-131's example
+`new-terminal = "Mod+K"` clashes and is refused; the docs and tests use `Mod+Y`.
+
+**Alternatives rejected.**
+
+- *Keys beside the Windows menu items (the existing arrangement).* A reference
+  does not belong in a command menu: it lists only the tile actions, leaves the
+  keys with no menu item out, and is read by opening menus one at a time.
+- *A second table of rows for the panel.* It would drift from the keys that work;
+  the layout already owns the chord of each action.
+- *A popup under the arbiter (DES-115).* A popup is dismissed by an outside click
+  and shares the one open slot; a reference the user reads while working should
+  stay open.
+- *A Hub scene or a tile.* The keys are a Display feature (DES-131), and a tile
+  would take space from the content.
+
+**Verification.** Tests: `test_keys_listing.py` (defaults, every action once under
+a group, chords per platform, an override listed and the default not),
+`test_keys_panel.py` (open, toggle, Escape, close button, rows from the layout),
+`test_key_dispatch.py` (a Display-command chord runs and is claimed),
+`test_windows_menu_tiles.py` (no item shows a key), `test_help_menu.py`. Demo
+stack screenshots: chord opens the panel, Escape closes it, Help > Keys opens it,
+the Windows menu has no keys, Ctrl+Shift+N hides the frame names.

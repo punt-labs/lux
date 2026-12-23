@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.keys.chord import Chord, Platform
 from punt_lux.display.keys.default_chords import DefaultChords
+from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.hub_item_chords import HubItemChords
 from punt_lux.display.keys.key_action import HubItem, KeyAction
+from punt_lux.display.keys.key_listing import KeyCatalogue, KeyGroupRows
 from punt_lux.display.keys.key_map import KeyMap
 from punt_lux.display.keys.key_names import KeyNames
 from punt_lux.display.keys.shortcut import Shortcut
@@ -89,15 +91,23 @@ class KeyLayout:
         return dict(self._chords)
 
     def keymap(self) -> KeyMap:
-        """Return the map from chord to tile action, one binding per tile action."""
+        """Return the map from chord to the Display's tile and command actions."""
         return KeyMap(
             self._platform,
             {
                 c: target
                 for a, c in self._chords.items()
-                if isinstance(target := a.target, TileAction)
+                if isinstance(target := a.target, TileAction | DisplayCommand)
             },
         )
+
+    def listing(self) -> tuple[KeyGroupRows, ...]:
+        """Return every action under its group, each with the chord it has now.
+
+        The Keys panel reads this and nothing else, so a keymap file's override
+        shows there and the panel cannot list a key that does not work.
+        """
+        return KeyCatalogue.listing(lambda a: self._chords[a].label(self._platform))
 
     def hub_chords(self) -> HubItemChords:
         """Return the chord of each Hub command the layout names."""
@@ -108,11 +118,6 @@ class KeyLayout:
                 if isinstance(target := a.target, HubItem)
             }
         )
-
-    def shortcut_text(self, action: TileAction) -> str:
-        """Return the chord of ``action`` as a menu item spells a shortcut."""
-        chord = next(c for a, c in self._chords.items() if a.target is action)
-        return chord.spelling()
 
     @property
     def refusals(self) -> tuple[Refusal, ...]:
