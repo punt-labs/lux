@@ -54,6 +54,20 @@ async function terminal(id) {
   tmux('new-session', '-d', '-x', '150', '-y', '40', 'opencode', '--standalone', '--session', id)
   try {
     await until(() => screen().includes('ctrl+p') && screen().includes('Connected'), 'terminal and MCP')
+    async function picker() {
+      tmux('send-keys', '/lux')
+      await until(() => screen().includes('Show or change Lux'), 'Lux command completion')
+      tmux('send-keys', '/')
+      await until(() => screen().includes('/lux/'), 'picker completion')
+      tmux('send-keys', 'Enter')
+      await until(() => screen().includes('Lux controls') && screen().includes('Search Lux'), 'native picker')
+    }
+    await picker()
+    tmux('send-keys', 'Down', 'Escape')
+    await until(() => !screen().includes('Search Lux'), 'dismiss picker')
+    assert.equal((await owners()).length, 0)
+    assert.ok(!screen().includes('Manager ·'))
+    console.log('Native /lux/ picker opens and cancels without a command or owner')
     async function submit(name, args) {
       tmux('send-keys', '/lux')
       await until(() => screen().includes('Show or change Lux'), 'Lux completion')
@@ -75,6 +89,39 @@ async function terminal(id) {
       console.log(`Native /lux/${name}:`, screen().split('\n').find(line => line.includes(expected)).trim())
     }
     const scenes = async () => JSON.parse((await hub.call('scene_ls', {}, AbortSignal.timeout(15000))).content[0].text).scenes
+    await picker()
+    tmux('send-keys', 'Enter')
+    await until(() => screen().includes('Display ready') && screen().includes('0 pending'), 'authorized refresh')
+    await picker()
+    tmux('send-keys', 'Down', 'Enter')
+    await until(() => screen().includes('Wait up to 30 seconds'), 'delivery options')
+    tmux('send-keys', 'Down', 'Enter')
+    await until(() => screen().includes('Wait 10s'), 'delivery preference')
+    async function switchTo(title) {
+      tmux('send-keys', 'C-x', 'l')
+      await until(() => screen().includes('Switch session') || screen().includes('Search sessions'), 'session selector')
+      tmux('send-keys', '-l', title)
+      await until(() => screen().split('\n').some(line => line.trimStart().startsWith('┃') && line.includes(title)), 'filtered session')
+      tmux('send-keys', 'Enter')
+      await until(() => !screen().includes('Switch session') && screen().split('\n').slice(1,5).some(line => line.includes(title)), 'session switch')
+    }
+    await switchTo('PeerControls')
+    await until(() => screen().includes('Not checked') && screen().includes('Poll ·'), 'fresh peer')
+    assert.ok(!screen().includes('Wait 10s'))
+    await switchTo('MainControls')
+    await until(() => screen().includes('Wait 10s') && screen().includes('Not checked'), 'expired snapshot on return')
+    await picker()
+    tmux('send-keys', 'Enter')
+    await until(() => screen().includes('0 pending'), 'fresh check on return')
+    console.log('Session switch cleared snapshots and kept delivery preferences separate')
+    await picker()
+    tmux('send-keys', 'Down', 'Down', 'Enter')
+    await until(() => screen().includes('0 pending') && !screen().includes('Display ready'), 'collapsed sidebar')
+    tmux('resize-window', '-x', '74')
+    await until(() => screen().includes('0 pending') && screen().includes('Display ready') && !screen().includes('Connected'), 'narrow composer')
+    tmux('resize-window', '-x', '150')
+    await until(() => screen().includes('Connected'), 'sidebar restored')
+    console.log('Picker refreshed pending count, set delivery, collapsed and resized')
     const ownScene = async () => (await scenes()).find(scene => scene.local_id === 'native-test' &&
       scene.owners.some(o => o.identity?.repo === repo))
     await submit('scene-show', 'native-test [{"kind":"text", "id":"note", "content":"First message"}] frame_lifetime=owned')
@@ -178,7 +225,8 @@ async function exercise(client) {
   await until(async () => !(await owners()).length, 'disable cleanup')
   assert.equal(await readFile(join(repo, '.claude/settings.local.json'), 'utf8'), '{}')
   console.log('Delete and disable removed all owned sessions. Claude settings unchanged.')
-  return (await client.session.create({ location, permissions })).id
+  await client.session.create({ location, permissions, title: 'PeerControls' })
+  return (await client.session.create({ location, permissions, title: 'MainControls' })).id
 }
 
 let child

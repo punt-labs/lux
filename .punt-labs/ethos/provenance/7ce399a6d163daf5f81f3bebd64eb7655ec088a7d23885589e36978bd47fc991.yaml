@@ -1,0 +1,2990 @@
+schema_version: 1
+branch_head: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+base: 9b67d0a43a4e7e2b251b70e63ce766ea6bd3f89f
+missions:
+    - m-2026-12-22-030
+associations: []
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-22-030/contract.yaml
+      sha256: c0006f47e668307034e8ad379e5b8b55ad5ba60005cee4e601ec52c967e13985
+    - path: .punt-labs/ethos/missions/m-2026-12-22-030/corrections.yaml
+      sha256: 1fa83733b94c97619f2109c56e031f856f0855126f097fdfb68049e29d15c366
+    - path: .punt-labs/ethos/missions/m-2026-12-22-030/results.yaml
+      sha256: 5d58e16fa206147cb592bbdfb614d974eca47136cc98a8dfbf7bb5d7b3c5cff2
+summaries:
+    - mission: m-2026-12-22-030
+      sha256: fbd72aa3c23d9a94c7d7c6cfbf128fe6e1d8af0ae1f2eb69cdbdced86793eea5
+sources:
+    - path: CHANGELOG.md
+      blob: 3bd20355ef18c09a5b63efbd50f3bcab456f4b5e
+      ranges:
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: CHANGELOG.md
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: CHANGELOG.md
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: CHANGELOG.md
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: CHANGELOG.md
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: CHANGELOG.md
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/README.md
+      blob: 0b0cb24e02d79aa05802f36d5528fcf741cd0378
+      ranges:
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/README.md
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/package-lock.json
+      blob: a48d885c18947224d32aaf07fa289f3a79bbcb4f
+      ranges:
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package-lock.json
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1688
+          end: 1688
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 1676
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1689
+          end: 1689
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 1677
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1690
+          end: 1690
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 1678
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1691
+          end: 1691
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 1679
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1692
+          end: 1692
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 1680
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1693
+          end: 1693
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 1681
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 1694
+          end: 1694
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 1682
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3454
+          end: 3454
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3442
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3455
+          end: 3455
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3443
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3456
+          end: 3456
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3444
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3457
+          end: 3457
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3445
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3458
+          end: 3458
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3446
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3459
+          end: 3459
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3447
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3460
+          end: 3460
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3448
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3461
+          end: 3461
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3449
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3462
+          end: 3462
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3450
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3463
+          end: 3463
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3451
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3464
+          end: 3464
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3452
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3465
+          end: 3465
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3453
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3466
+          end: 3466
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3454
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3467
+          end: 3467
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3455
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3468
+          end: 3468
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3456
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3469
+          end: 3469
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3457
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3470
+          end: 3470
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3458
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3471
+          end: 3471
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3459
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3472
+          end: 3472
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3460
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3473
+          end: 3473
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3461
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3474
+          end: 3474
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3462
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3475
+          end: 3475
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3463
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3476
+          end: 3476
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3464
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3662
+          end: 3662
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3650
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3663
+          end: 3663
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3651
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3664
+          end: 3664
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3652
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3665
+          end: 3665
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3653
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3666
+          end: 3666
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3654
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3667
+          end: 3667
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3655
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3668
+          end: 3668
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3656
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3669
+          end: 3669
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3657
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3670
+          end: 3670
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3658
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3671
+          end: 3671
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3659
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3672
+          end: 3672
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3660
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3673
+          end: 3673
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package-lock.json
+            line: 3661
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/package.json
+      blob: c889b70acc4dbbdc72e797e09cc2ad09ccc5c748
+      ranges:
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/package.json
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/package.json
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/src/controls.ts
+      blob: 37114460358664d3431808ab0262fbbc8dea0de1
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/controls.ts
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/controls.ts
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/src/hub.ts
+      blob: 96ccafcac29474b6a534d152c8be292d56ca9391
+      ranges:
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/hub.ts
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/hub.ts
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/src/manager.ts
+      blob: 96c617641071058e5a647e07f57da5ca067505a9
+      ranges:
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/manager.ts
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/src/opentui.d.ts
+      blob: 4e6bbbd5c1ed03681deb231a8c0cef82357609c0
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/opentui.d.ts
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/opentui.d.ts
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/opentui.d.ts
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/opentui.d.ts
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/opentui.d.ts
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/opentui.d.ts
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/opentui.d.ts
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/opentui.d.ts
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/src/panel.ts
+      blob: 7481b9141bf5324d1d5f376631e1abd2c015d36a
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/panel.ts
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/src/rpc.ts
+      blob: 43fb58bc2370841624b50a018a7e3dcad10e976f
+      ranges:
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/rpc.ts
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/rpc.ts
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/rpc.ts
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/rpc.ts
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/rpc.ts
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/src/sessions.ts
+      blob: 1ecf657b0ccbb18a824bc31a056183f990a38310
+      ranges:
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/sessions.ts
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/sessions.ts
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/sessions.ts
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/sessions.ts
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/sessions.ts
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 227
+          end: 227
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/sessions.ts
+            line: 227
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/src/tui.ts
+      blob: 91d7454b8662ee30dda24da9a67869b565ca9345
+      ranges:
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/tui.ts
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/tui.ts
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/tui.ts
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/tui.ts
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 129
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 132
+          end: 132
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 132
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 134
+          end: 134
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 134
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/tui.ts
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/src/tui.ts
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/src/tui.ts
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/test/controls.test.ts
+      blob: 5a52a4a2f5eab79da120952f368aa3d4ed4ca8eb
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/controls.test.ts
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/controls.test.ts
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/test/native.mjs
+      blob: 31b704c6ff31cfaae11fefc77b27285c43041540
+      ranges:
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/native.mjs
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: plugins/opencode/test/policy.mjs
+      blob: 46cdb8fb9a01abeaeaaf33f949c940c601fbcb27
+      ranges:
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: 88cc5ac47618836e10e83aedba4f5734bd8aa5a0
+            path: plugins/opencode/test/policy.mjs
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: c8e7e2fe1a49292f58c6721e5164ac797c279a97
+            path: plugins/opencode/test/policy.mjs
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 228
+          end: 228
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 228
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 229
+          end: 229
+          candidates: []
+          evidence:
+            commit: 4dfc3ff4aa597232d52d429ac120936da7f0ecb7
+            path: plugins/opencode/test/policy.mjs
+            line: 229
+          unknown: branch trailers do not establish one selected mission/delegation tuple

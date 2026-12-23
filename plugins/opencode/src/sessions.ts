@@ -22,6 +22,7 @@ class Owner {
   approvals = 0
   waiting = 0
   established = false
+  connectionID?: string
   unwatch?: () => void
   get active() { return this.approvals > 0 || this.opening !== undefined }
   // A single in-flight handshake per owner; never serialize a publish behind recv.
@@ -49,6 +50,10 @@ export class Sessions {
   #watch?: ReturnType<typeof setTimeout>
 
   constructor(host: Host) { this.#host = host }
+
+  connection(id: string): string | undefined {
+    return this.#owners.get(id)?.connectionID
+  }
 
   label(id: string): string | undefined {
     const owner = this.#owners.get(id)
@@ -219,6 +224,7 @@ export class Sessions {
       if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
       signal.throwIfAborted()
       owner.established = true
+      owner.connectionID = hub.connectionID
       const result = await hub.call(name, args, signal)
       signal.throwIfAborted()
       return result

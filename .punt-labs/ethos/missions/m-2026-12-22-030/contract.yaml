@@ -1,0 +1,33 @@
+mission_id: m-2026-12-22-030
+status: closed
+type: implement
+created_at: "2026-12-22T23:45:46Z"
+updated_at: "2026-12-23T00:19:27Z"
+closed_at: "2026-12-23T00:19:27Z"
+leader: claude
+worker: opencode
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-22T23:45:46Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2397
+write_set:
+    - plugins/opencode/
+    - plugins/test/
+    - tools/opencode_release.py
+success_criteria:
+    - Show a native conversation-specific Lux command picker, passive state and delivery controls. Verify keyboard cancellation and responsive layout in a private terminal.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries:
+        - id: e99b736aa9f53063750f32b5c4a2aa53
+          round: 1
+          created_at: "2026-12-23T00:19:20Z"
+          author: opencode
+          recommendation: stop
+context: 'budget.minutes: 180. First commit within 30 minutes. TypeScript implementation, Node test tooling, no changes to the shared terminal daemon.'
