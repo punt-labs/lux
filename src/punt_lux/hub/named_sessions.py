@@ -90,14 +90,17 @@ class NamedSession:
     def project(self) -> str:
         """What this client is called before any number tells it from another.
 
-        A checkout names its project. A client with none keeps the roster's base
-        name for its session, without the number the roster added across machines:
-        every applet of that session shares it, it does not change when one of them
-        leaves, and the per-machine numbering is left to number it.
+        A checkout names its project. A client with none is listed under the name
+        it declares for Services, else the roster's base name for its session,
+        without the number the roster added across machines: every applet of that
+        session shares it, it does not change when one of them leaves, and the
+        per-machine numbering is left to number it.
         """
         identity = self._session.identity
-        if identity is None or identity.checkout is None:
+        if identity is None:
             return self._name.base
+        if identity.checkout is None:
+            return identity.listed_as(self._name.base)
         return identity.project_name
 
     @property

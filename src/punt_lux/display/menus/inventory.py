@@ -6,7 +6,7 @@ trusted for the other: a session that reached the Hub and not the display shows
 up as a leaf the Hub has and the display does not.
 
 A leaf carries the menus it sits under, outermost first — ``["Projects", "lux"]``
-for a repository's entry, ``["Services", "voxd"]`` for a daemon's, ``["File"]``
+for a repository's entry, ``["Services", "mac", "voxd"]`` for a daemon's, ``["File"]``
 for an agent bar's — because with the menu nested, the label alone no longer
 says which menu a line belongs to.
 

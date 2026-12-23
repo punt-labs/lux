@@ -1,10 +1,11 @@
 """ClientSubmenu — one client group's place in the callback menu.
 
 A group is listed under one top-level menu (:class:`TopMenu`): ``Projects`` for a
-repository, ``Services`` for a machine-wide daemon, ``Terminals`` for the terminal
-daemon. A submenu is one group's name over its members' callbacks, plus one entry for
-each member that registered none, which the Hub answers itself. Two entries that
-would read the same are numbered, ``Notes`` and ``Notes (2)`` (DES-103).
+repository, ``Services`` for a machine-wide daemon, the terminal daemon included,
+which sits in its host's submenu. A submenu is one group's name over its members'
+callbacks, plus one entry for each member that registered none, which the Hub
+answers itself. Two entries that would read the same are numbered, ``Notes`` and
+``Notes (2)`` (DES-103).
 """
 
 from __future__ import annotations

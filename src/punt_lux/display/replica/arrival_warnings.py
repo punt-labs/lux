@@ -38,7 +38,7 @@ class ArrivalWarnings:
         project, so they share a title; that is warned about on every arrival
         that has it, never per frame.
         """
-        subs = [s for top in menus for s in top.entries if isinstance(s, WireMenu)]
+        subs = self._projects_under(menus)
         if hub not in self._warned and not all(sub.host for sub in subs):
             self._warned.add(hub)
             logger.warning(
@@ -47,6 +47,16 @@ class ArrivalWarnings:
                 hub,
             )
         self._warn_shared(hub, subs)
+
+    @staticmethod
+    def _projects_under(menus: Iterable[WireMenu]) -> list[WireMenu]:
+        """Return the submenus that are projects: a host is titled by its machine."""
+        return [
+            sub
+            for top in menus
+            for sub in top.entries
+            if isinstance(sub, WireMenu) and not sub.is_host
+        ]
 
     @staticmethod
     def _warn_shared(hub: HubId, subs: list[WireMenu]) -> None:

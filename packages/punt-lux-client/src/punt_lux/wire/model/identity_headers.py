@@ -56,6 +56,7 @@ class ClientHeaders:
         IdentityHeaderField("repo", "X-Lux-Client-Repo"),
         IdentityHeaderField("agent", "X-Lux-Client-Agent"),
         IdentityHeaderField("lease_ttl", "X-Lux-Client-Lease-Ttl", is_encoded=False),
+        IdentityHeaderField("friendly", "X-Lux-Client-Friendly"),
     )
     __slots__ = ()
 

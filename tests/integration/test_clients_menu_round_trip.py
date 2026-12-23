@@ -37,6 +37,7 @@ from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.kernel.local_host import LocalHost
 from punt_lux.operations.client_details import ClientDetailsOperations
 from punt_lux.operations.client_details_port import ClientDetailsPort
 from punt_lux.operations.client_listing import ClientListing
@@ -56,6 +57,7 @@ pytestmark = pytest.mark.integration
 
 _NOTES = ConnectionId("notes-session")
 _VOXD = ConnectionId("voxd")
+HOST = LocalHost.name()
 _ZSPEC = ConnectionId("zspec-session")
 _ETHOS = ConnectionId("ethos-session")
 
@@ -238,15 +240,16 @@ def test_the_display_draws_what_the_hub_composed() -> None:
     assert imgui.labels_under() == ("Projects", "Services")
     assert imgui.labels_under("Projects") == ("lux",)
     assert imgui.labels_under("Projects", "lux") == ("Notes",)
-    assert imgui.labels_under("Services") == ("voxd",)
-    assert imgui.labels_under("Services", "voxd") == ("Music",)
+    assert imgui.labels_under("Services") == (HOST,)
+    assert imgui.labels_under("Services", HOST) == ("voxd",)
+    assert imgui.labels_under("Services", HOST, "voxd") == ("Music",)
 
 
 def test_a_client_with_commands_gets_no_details_entry() -> None:
     imgui = _wired_with_two_clients().draw()
 
     assert imgui.labels_under("Projects", "lux") == ("Notes",)
-    assert imgui.labels_under("Services", "voxd") == ("Music",)
+    assert imgui.labels_under("Services", HOST, "voxd") == ("Music",)
 
 
 def test_a_client_without_commands_is_one_entry_named_by_its_program() -> None:

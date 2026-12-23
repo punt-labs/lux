@@ -93,6 +93,16 @@ def _labels_under(menu: Menu) -> list[str]:
     return [entry.label for entry in menu.items if not isinstance(entry, MenuSeparator)]
 
 
+def _service_names(menus: list[Menu]) -> list[str]:
+    """Return the names listed under every host of the ``Services`` menu."""
+    return [
+        name
+        for host in _top_menu(menus, "Services").items
+        if isinstance(host, Menu)
+        for name in _labels_under(host)
+    ]
+
+
 def _submenu(menus: list[Menu], label: str, top: str = "Projects") -> Menu:
     """Return one client's submenu from under the top-level menu *top*."""
     found = [
@@ -199,8 +209,12 @@ class TestEveryKindIsAClient:
         menus = _menus(("vox", voxd))
 
         assert [menu.label for menu in menus] == ["Services"]
-        assert _labels_under(_top_menu(menus, "Services")) == ["voxd"]
-        assert _labels_under(_submenu(menus, "voxd", "Services")) == ["Music"]
+        assert _service_names(menus) == ["voxd"]
+        (host,) = _top_menu(menus, "Services").items
+        assert isinstance(host, Menu)
+        (voxd_menu,) = host.items
+        assert isinstance(voxd_menu, Menu)
+        assert _labels_under(voxd_menu) == ["Music"]
 
     def test_a_daemon_and_a_session_are_listed_under_their_own_menus(self) -> None:
         """A repository is a project; a machine-wide daemon is a service."""
@@ -220,7 +234,7 @@ class TestEveryKindIsAClient:
 
         assert [menu.label for menu in menus] == ["Projects", "Services"]
         assert _labels_under(_clients_menu(menus)) == ["lux"]
-        assert _labels_under(_top_menu(menus, "Services")) == ["voxd"]
+        assert _service_names(menus) == ["voxd"]
 
 
 class TestWhatANameIs:
@@ -247,7 +261,7 @@ class TestWhatANameIs:
 
         menus = _menus(("cli", session))
 
-        assert _labels_under(_top_menu(menus, "Services")) == ["lux-cli"]
+        assert _service_names(menus) == ["lux-cli"]
 
     def test_a_client_working_at_the_root_is_the_project_slash(self) -> None:
         """``/`` is absolute, so it is an accepted repo — and it has no basename.

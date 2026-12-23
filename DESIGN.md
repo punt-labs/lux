@@ -11203,3 +11203,65 @@ because ImGui keeps a window by its name at the rectangle it last had.
 only*: a per-kind rule for what one content-fit rule already answers. *Clear
 ImGui's stored window by name when a frame leaves*: reaches into ImGui's
 settings store for what a placement decision expresses.
+
+## DES-133: Services Lists Each Host, Then Each Daemon Under the Name It Declares; Terminals Moves Under It
+
+**Status:** ACCEPTED (operator ruling 2026-12-22, Linear PL-1250). Amends
+DES-117 decisions 2, 3 and 4 and DES-103 decision 3. Builds on DES-058, DES-059,
+DES-064, DES-067, DES-089, DES-100, DES-116 and DES-122.
+
+**Problem.** DES-117 gave the terminal daemon a top-level menu, **Terminals**,
+holding one command, and listed every other repository-less connection under
+**Services** by its program name (`voxd`). The bar read
+`Lux  Projects  Terminals  Services  Windows  Help`. Terminals held one line.
+Services named a daemon by the name it connects as, not by what a person calls
+it, and said nothing of the machine it runs on. While two machines were listed,
+Terminals disambiguated by leading each command with its machine
+(`mac :: New terminal`, DES-116), a rule that exists only for a menu with no
+submenu to carry the machine.
+
+**Decision.**
+
+1. The bar reads **Lux, Projects, Services, Windows, Help**. `TopMenu` declares
+   `PROJECTS` and `SERVICES`; `TERMINALS` is gone. `TopMenu.of(identity)` is a
+   repository, else Services, for every client including the terminal daemon.
+2. **Services has one submenu per host, always**, including with one host
+   connected, so a second machine adds a line and moves nothing. The path of a
+   daemon's command is `["Services", <host>, <daemon name>, <command>]`. The host
+   submenu is composed by `TopMenu.menu_of` from each submenu's declared `host`.
+3. **The daemon states its own friendly name.** `ClientIdentity` gains an
+   optional `friendly` field, carried in the `X-Lux-Client-Friendly` header.
+   `ClientIdentity.listed_as(fallback)` is the one place that answers what
+   Services lists a client as: its friendly name, else the name the Hub holds for
+   it, which is the name it connects as. Lux holds
+   no table of other tools' names. A daemon that declares none keeps its program
+   name, so `voxd` is listed as `voxd` until the vox repository declares
+   `Vox Player`. `luxd-pty` declares `Terminals`.
+4. **Services > host > Terminals holds New terminal.** The terminal daemon is a
+   Services client like any other, so its command sits one level below its host,
+   with no special case. The rule of DES-117 decision 3 that its commands sit
+   directly under a top-level menu is withdrawn, and with it the machine lead on
+   flat commands (`MachineLead`, `WireMenu.with_lines_led_by`): a command's host
+   is now the submenu it sits under.
+5. A host submenu carries the identity `host\x1f<host>` as its `project`, and
+   the Display treats that tag like a checkout's: it is the same submenu
+   whichever Hub on the machine sent it, so two Hubs on one machine list one
+   host. Daemon submenus below it merge by title as nested submenus already do.
+6. Repository connections stay under Projects, unchanged. Frame titles are
+   unchanged (DES-100): a frame is still titled by the roster name, not the
+   friendly name. The menu bar and the World menu draw the one composed tree
+   (DES-059), and `menu_ls` and the Display inventory report the same paths.
+7. A top-level menu with no entries is not sent (DES-117 decision 4). The Lux
+   Hub and Lux Display panels and the launcher list are not part of this entry.
+
+**Wire.** The identity gains one optional field and one optional header. A client
+that does not send it is read as before, and an older Hub ignores the header.
+The Hub-to-Display menu payload is unchanged: a host submenu is a `Menu` with the
+existing `project` and `base` fields. `PROTOCOL_VERSION` stays `0.10`.
+
+**Consequences.** Tests that listed `Terminals` or `voxd` directly under a
+top-level menu assert the host level; the machine-lead tests are replaced by
+tests that two machines are two host submenus and two Hubs on one machine are
+one. A host that shares its name with a project is numbered apart from it,
+because the Display numbers every direct submenu of every top-level menu
+(DES-117 decision 7).

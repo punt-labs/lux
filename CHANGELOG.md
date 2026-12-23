@@ -27,6 +27,13 @@
   registrations with `lux uninstall --plugins`. Use `lux doctor --host opencode`
   to check the current checkout independently of Claude Code.
 
+### Changed
+
+- The Services menu lists one submenu per host, then one per daemon by the
+  friendly name it declares. Terminals is no longer a top-level menu: New
+  terminal is at Services, your host, Terminals. A daemon that declares no
+  friendly name shows its program name.
+
 ### Fixed
 
 - A frame that was tiled, then removed, and later shown again as a floating

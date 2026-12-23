@@ -55,3 +55,16 @@ def test_distinct_projects_on_one_machine_are_not_a_shared_title_beside_a_dup(
         ArrivalWarnings().arrived(HubId("h", 1), [_top(a, b, pc, pc_again)])
 
     assert len(_shared(caplog)) == 1
+
+
+def test_a_host_submenu_is_titled_by_its_machine_and_needs_no_host(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    host = wire_menu("mac", [], project="host\x1fmac", base="mac")
+
+    with caplog.at_level(logging.WARNING):
+        ArrivalWarnings().arrived(
+            HubId("h", 1), [checked_menu(wire_menu("Services", [host]))]
+        )
+
+    assert caplog.records == []
