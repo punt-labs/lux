@@ -1,0 +1,116 @@
+results:
+    - mission: m-2026-12-23-005
+      round: 1
+      created_at: "2026-12-23T03:31:12Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 35
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 4
+          removed: 4
+        - path: CHANGELOG.md
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/float_geometry.py
+          added: 17
+          removed: 14
+        - path: src/punt_lux/display/window_placement.py
+          added: 17
+          removed: 1
+        - path: tests/display/test_float_geometry.py
+          added: 27
+          removed: 0
+        - path: tests/display/test_free_again_placement.py
+          added: 105
+          removed: 0
+      evidence:
+        - name: 'moved tests: .tmp/test-moved.txt 24 passed exit 0; make lint .tmp/lint.txt exit 0'
+          status: pass
+        - name: 'failing before the fix: .tmp/test-before.txt (2 failed) and .tmp/test2-before.txt (2 failed)'
+          status: pass
+        - name: 'make check, .tmp/check4.txt: 17738 passed, exit 0'
+          status: pass
+        - name: 'make test-integration, .tmp/integration.txt: 212 passed, exit 0'
+          status: pass
+        - name: 'demo stack, tiled then removed then floating: about 292 px, .tmp/after4.png'
+          status: pass
+      open_questions:
+        - The docked-frame keep in TiledFrames._forget_departed has no test of its own.
+      prose: |
+        Commits e154e265 and 96085878 on fix/float-forgets-tile-size, local only. ImGui keeps a window by name at its last rect. FloatGeometry forgot a removed frame, so it floated with a first-use-only condition ImGui ignored, and stretching widgets held the old width. FloatGeometry now keeps one displaced set; a freed-again content-fit frame opens at a 1x1 seed and is refitted after begin. Builds on DES-129 and DES-130 sections 2-4. Tests proving behaviour that must not change: toggle-floated keeps its rect (test_a_frame_returns_to_its_rect_once_after_it_painted_as_a_tile, test_the_last_painted_rect_is_the_one_restored, test_a_frame_that_never_left_keeps_the_size_the_user_gave_it); dock-bar keep is TiledFrames._forget_departed, unchanged and without a test of its own. A re-sent open tiled frame stays tiled by DES-130 section 2.
+    - mission: m-2026-12-23-005
+      round: 2
+      created_at: "2026-12-23T03:56:57Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 4
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 38
+          removed: 3
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 5
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 7
+          removed: 7
+        - path: CHANGELOG.md
+          added: 10
+          removed: 0
+        - path: src/punt_lux/display/float_geometry.py
+          added: 17
+          removed: 14
+        - path: src/punt_lux/display/tiling/frame_modes.py
+          added: 10
+          removed: 41
+        - path: src/punt_lux/display/window_placement.py
+          added: 19
+          removed: 1
+        - path: tests/display/test_float_geometry.py
+          added: 27
+          removed: 0
+        - path: tests/display/test_free_again_placement.py
+          added: 105
+          removed: 0
+        - path: tests/display/test_terminal_frame_size.py
+          added: 35
+          removed: 0
+        - path: tests/display/test_tiled_frames.py
+          added: 33
+          removed: 0
+        - path: tests/display/tiling/test_frame_modes.py
+          added: 4
+          removed: 5
+        - path: tests/display/tiling/test_tile_layout.py
+          added: 1
+          removed: 7
+      evidence:
+        - name: 'make check .tmp/check6.txt: 17740 passed, exit 0'
+          status: pass
+        - name: 'make test-integration .tmp/integration2.txt: 212 passed, exit 0'
+          status: pass
+        - name: make lint .tmp/lint2.txt exit 0
+          status: pass
+        - name: 'failing before: .tmp/test-before.txt, .tmp/test2-before.txt, .tmp/test3-before.txt'
+          status: pass
+        - name: 'screenshots: after4.png (removed then floating 292 px), toggle-ref.png and toggle-after2.png (both 308 px), md-toggle.png (markdown 660x700)'
+          status: pass
+      open_questions:
+        - Mode.FLOATING is no longer produced by the layout; removing it touches tests/test_window_placement.py, outside the write_set.
+        - DES-129 section 3 (floating first use centred at 60 percent) is superseded; DESIGN.md is outside the write_set.
+        - The docked-frame keep in TiledFrames._forget_departed has no test of its own.
+      prose: |
+        Commits e154e265, 96085878, abcb0cd4. Defect 1: removed-then-reshown floats kept the old tile size because ImGui keeps a window by name; FloatGeometry now keeps one displaced set and a freed-again content-fit frame is seeded 1x1 and given one fitting pass. Defect 2: a toggled tile floated at the 60 percent seed rect of DES-129 section 3 (deliberate default, 700 px); every floated frame is now free and fits its content. Terminal keeps its 132x40 (TerminalFrameSize, test_a_terminal_tile_floated_by_the_toggle_opens_at_132_by_40); markdown opens about 660x700 and scrolls. User-sized float returns to its rect: test_a_float_the_user_sized_returns_to_that_rect_after_a_tile, test_a_frame_returns_to_its_rect_once_after_it_painted_as_a_tile. Builds on DES-129 and DES-130 sections 2-4.

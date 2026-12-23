@@ -1,0 +1,2558 @@
+schema_version: 1
+branch_head: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+base: 8b245555c3778c8e8d4826e50e882f95a398fc01
+missions:
+    - m-2026-12-23-005
+associations:
+    - mission: m-2026-12-23-005
+      delegation: d-2026-12-23-005
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-23-005/contract.yaml
+      sha256: d70c69d4ff709696cb04126b13b37f34dd8c4e1d9ecd94874f451a08cf9b7807
+    - path: .punt-labs/ethos/missions/m-2026-12-23-005/corrections.yaml
+      sha256: 3d4fc4eff5cdddce3e373d81143dfa02ee7863d7da3507c9b3157bd436be8dfd
+    - path: .punt-labs/ethos/missions/m-2026-12-23-005/delegations/d-2026-12-23-005/record.yaml
+      sha256: 79790689a2b62b4429725180b6f63d66a23271e74f54c2438b0c408057d4b6f0
+    - path: .punt-labs/ethos/missions/m-2026-12-23-005/results.yaml
+      sha256: 8de4f8486e8739c1ce4933d03aeb5466ceebdc70666e0cead5250308e0b256e5
+summaries:
+    - mission: m-2026-12-23-005
+      sha256: af21907fb1caeba05d01d24413aa84ac72f638b11e72a25064b11a06954a3564
+sources:
+    - path: CHANGELOG.md
+      blob: 0ea01fb171c944a5e6d36c4c439b1258e5cb72ac
+      ranges:
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: CHANGELOG.md
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: DESIGN.md
+      blob: 3af0e05acef7a8123286c1f91b9ea34a76c10022
+      ranges:
+        - start: 11172
+          end: 11172
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11172
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11173
+          end: 11173
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11174
+          end: 11174
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11174
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11175
+          end: 11175
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11175
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11176
+          end: 11176
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11176
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11177
+          end: 11177
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11177
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11178
+          end: 11178
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11178
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11179
+          end: 11179
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11179
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11180
+          end: 11180
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11180
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11181
+          end: 11181
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11181
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11182
+          end: 11182
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11182
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11183
+          end: 11183
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11183
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11184
+          end: 11184
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11184
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11185
+          end: 11185
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11185
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11186
+          end: 11186
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11186
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11187
+          end: 11187
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11187
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11188
+          end: 11188
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11189
+          end: 11189
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11190
+          end: 11190
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11190
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11191
+          end: 11191
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11191
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11192
+          end: 11192
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11192
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11193
+          end: 11193
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11194
+          end: 11194
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11195
+          end: 11195
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11195
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11196
+          end: 11196
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11196
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11197
+          end: 11197
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11197
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11198
+          end: 11198
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11199
+          end: 11199
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11200
+          end: 11200
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11200
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11201
+          end: 11201
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11202
+          end: 11202
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11203
+          end: 11203
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11204
+          end: 11204
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11204
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11205
+          end: 11205
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: DESIGN.md
+            line: 11205
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/display/float_geometry.py
+      blob: 6017db173aa12b0be553f0ed2395e2603611070b
+      ranges:
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/float_geometry.py
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/display/tiling/frame_modes.py
+      blob: 37477a59ee0abec2d1907f05cc641c88268911b7
+      ranges:
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/tiling/frame_modes.py
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/display/window_placement.py
+      blob: 9482a6273906ff7ce4ca1dcd14b1229c5aa06918
+      ranges:
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 293
+          end: 293
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 293
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 294
+          end: 294
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 294
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 295
+          end: 295
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 295
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 297
+          end: 297
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 297
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 298
+          end: 298
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 298
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 299
+          end: 299
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 299
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 300
+          end: 300
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 300
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 310
+          end: 310
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 310
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 311
+          end: 311
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 311
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 312
+          end: 312
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: src/punt_lux/display/window_placement.py
+            line: 312
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 313
+          end: 313
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: src/punt_lux/display/window_placement.py
+            line: 313
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 314
+          end: 314
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: src/punt_lux/display/window_placement.py
+            line: 314
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 315
+          end: 315
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 315
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 328
+          end: 328
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 328
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 329
+          end: 329
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: src/punt_lux/display/window_placement.py
+            line: 329
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/display/test_float_geometry.py
+      blob: 551f2830bde412f764e0f1ee94927a7ddf6222d5
+      ranges:
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_float_geometry.py
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/display/test_free_again_placement.py
+      blob: 731eaa9da287d41021299de8664f1173950d6ae3
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_free_again_placement.py
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: 2fd74cb4347bad8a66986e212bdca4e0e889f9f6
+            path: tests/display/test_free_again_placement.py
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/display/test_terminal_frame_size.py
+      blob: 046e30789f439bfcc0e17ad69a59413358a35f17
+      ranges:
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 180
+          end: 180
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 180
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 181
+          end: 181
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 181
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 182
+          end: 182
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 182
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 183
+          end: 183
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 183
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 184
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 185
+          end: 185
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 185
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 186
+          end: 186
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 186
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 187
+          end: 187
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 187
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 190
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 191
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 192
+          end: 192
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 192
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 193
+          end: 193
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 194
+          end: 194
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 195
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 196
+          end: 196
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 196
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 197
+          end: 197
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 197
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 199
+          end: 199
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 200
+          end: 200
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 200
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 201
+          end: 201
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 202
+          end: 202
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 204
+          end: 204
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 204
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 205
+          end: 205
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 205
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 206
+          end: 206
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 206
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 207
+          end: 207
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 207
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 208
+          end: 208
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 208
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 209
+          end: 209
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 209
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 210
+          end: 210
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 210
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 211
+          end: 211
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_terminal_frame_size.py
+            line: 211
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/display/test_tiled_frames.py
+      blob: 4bd2ecb3a13562018f4a3b970d2bf3b2c40611c8
+      ranges:
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 135
+          end: 135
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 135
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 138
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 139
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 144
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 151
+          end: 151
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 151
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 152
+          end: 152
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 152
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 153
+          end: 153
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 153
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 154
+          end: 154
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 154
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 156
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 159
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 160
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 161
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 162
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 163
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 164
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 165
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/test_tiled_frames.py
+            line: 166
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/display/tiling/test_frame_modes.py
+      blob: 8b585285fe1b2906298c08cb055e02ac1ef8414d
+      ranges:
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/tiling/test_frame_modes.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/tiling/test_frame_modes.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/tiling/test_frame_modes.py
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/tiling/test_frame_modes.py
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/display/tiling/test_tile_layout.py
+      blob: 442360c84a974cb3cb6f9afdd2829119d2ada1ab
+      ranges:
+        - start: 239
+          end: 239
+          candidates: []
+          evidence:
+            commit: a8e703e8001fd999293c2136d16796742e84efee
+            path: tests/display/tiling/test_tile_layout.py
+            line: 239
+          unknown: branch trailers do not establish one selected mission/delegation tuple
