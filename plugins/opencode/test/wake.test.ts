@@ -8,10 +8,11 @@ import { delivery } from '../src/wake.ts'
 function rig() {
   const consent = new AbortController()
   const state = { revision:1, depth:1, allowed:true, busy:false, forms:0, prompts:0,
-    interrupted:false, submitted:0, reads:0, lostReply:false, prompt:'' }
+    interrupted:false, submitted:0, reads:0, lostReply:false, prompt:'', moved:false }
   const ctx = {
-    location:{directory:'/repo'}, permission:{list:async () => Array(state.prompts)},
+    location:{directory:'/repo',project:{id:'first'}}, permission:{list:async () => Array(state.prompts)},
     session:{form:{list:async () => Array(state.forms)}, get:async () => ({id:'ses_A',
+      projectID:state.moved && state.reads ? 'second' : 'first',
       location:{directory:'/repo'}, time:{busy:state.busy ? 3 : 1,idle:2},
       outcome:state.interrupted ? 'interrupted' : 'succeeded'}),
     synthetic:async ({text}:{text:string}) => {
@@ -33,10 +34,11 @@ function rig() {
   return {state, consent, notify:() => notify('ses_A')}
 }
 
-for (const condition of ['busy','forms','prompts','interrupted','denied','empty','revoked','drained']) {
+for (const condition of ['busy','forms','prompts','interrupted','denied','empty','revoked','drained','moved']) {
   test(`no wake while ${condition}`, async () => {
     const {state, consent, notify} = rig()
     if (condition === 'busy') state.busy = true
+    if (condition === 'moved') state.moved = true
     if (condition === 'forms') state.forms = 1
     if (condition === 'prompts') state.prompts = 1
     if (condition === 'interrupted') state.interrupted = true
@@ -48,7 +50,7 @@ for (const condition of ['busy','forms','prompts','interrupted','denied','empty'
     await delay(180)
     consent.abort()
     assert.equal(state.submitted,0)
-    assert.equal(state.reads,condition === 'empty' ? 1 : 0)
+    assert.equal(state.reads,condition === 'empty' || condition === 'moved' ? 1 : 0)
   })
 }
 

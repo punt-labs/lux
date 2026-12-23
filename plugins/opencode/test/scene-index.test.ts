@@ -2,6 +2,22 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SceneIndex } from '../src/scene-index.ts'
 
+test('a quarantined scene does not appear as live', () => {
+  const index = new SceneIndex()
+  const scene = {owners:[{connection_id:'owner'}],frame_id:'frame',local_id:'broken',status:'quarantined'}
+  index.apply('scene_ls',{},{content:[],structuredContent:{scenes:[scene]}},'owner',0)
+  assert.deepEqual(index.titles,[])
+})
+
+test('a frame stays listed until removal is confirmed', () => {
+  const index = new SceneIndex()
+  index.apply('scene_show',{scene_id:'demo'},{content:[{type:'text',text:'shown:demo'}]},'owner',0)
+  for (const outcome of ['owner_asked','removed']) {
+    index.apply('frame_end',{frame_id:'demo'},{content:[],structuredContent:{result:{kind:'ok',outcome}}},'owner',index.version)
+    assert.deepEqual(index.titles,outcome === 'removed' ? [] : ['demo'])
+  }
+})
+
 test('a table uses its own title and nested frame identifier', () => {
   const index = new SceneIndex()
   index.apply('scene_table',{scene_id:'jobs',title:'Results',frame:{frame_id:'tasks'}},

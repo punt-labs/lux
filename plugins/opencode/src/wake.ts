@@ -12,6 +12,7 @@ async function boundary(ctx: Plugin.Context, sessionID: string, signal: AbortSig
   ])
   const session = await ctx.session.get({sessionID}, {signal})
   const {busy, idle, archived} = session.time
+  if (session.projectID !== ctx.location.project.id || ctx.location.workspaceID != null) return 'stop'
   if (session.id !== sessionID || session.parentID || archived != null || session.location.directory !== ctx.location.directory ||
       session.outcome === 'interrupted' || session.outcome === 'failed') return 'stop'
   if (permissions.length || forms.length) return 'wait'

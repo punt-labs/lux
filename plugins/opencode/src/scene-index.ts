@@ -3,7 +3,7 @@ import type { Args } from './hub.ts'
 import { z } from 'zod'
 
 const listing = z.object({scenes:z.array(z.object({local_id:z.string(), frame_id:z.string(),
-  owners:z.array(z.object({connection_id:z.string()}))}))})
+  status:z.string().default('live'), owners:z.array(z.object({connection_id:z.string()}))}))})
 
 // Only authorized calls populate this connection's cache. Reading the sidebar
 // never lists shared scenes or inspects a scene's contents.
@@ -55,7 +55,7 @@ export class SceneIndex {
       if (!data.success) return false
       const next = new Map<string, {title:string, frame:string}>()
       for (const row of data.data.scenes) {
-        if (!row.owners.some(o => o.connection_id === key)) continue
+        if (row.status !== 'live' || !row.owners.some(o => o.connection_id === key)) continue
         next.set(row.local_id, {title:this.#entries.get(row.local_id)?.title ?? row.local_id,
           frame:row.frame_id.replace(`${key}\x1f`, '')})
       }
@@ -72,6 +72,7 @@ export class SceneIndex {
       let data = result.structuredContent
       if (!data && text.startsWith('{')) { try { data = JSON.parse(text) } catch { return false } }
       if (z.object({kind:z.literal('error')}).safeParse(data?.result ?? data).success) return false
+      if (name === 'frame_end' && !z.object({outcome:z.literal('removed')}).safeParse(data?.result ?? data).success) return false
       this.#remove(args.frame_id)
     } else return false
     if (this.#expiry.size) {
