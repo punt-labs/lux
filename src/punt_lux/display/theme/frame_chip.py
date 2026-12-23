@@ -1,8 +1,8 @@
-"""FrameChip -- the hover chip a tile shows in place of a title bar."""
+"""FrameChip -- the hover chip a tile shows in place of a title bar's buttons."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Self, final
+from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 if TYPE_CHECKING:
     from punt_lux.display.frame_presentation import Gesture
@@ -13,21 +13,26 @@ __all__ = ["FrameChip"]
 
 @final
 class FrameChip:
-    """A small chip over a tile's top-right corner: title, dock and end buttons.
+    """A small chip over a tile's top-right corner: info, dock and end buttons.
 
     It shows only while the pointer is in the tile's top strip, a band the height
     of the chip along the tile's top edge, and the window under the pointer is the
     tile or the chip, so it covers content only when the user reaches for it and
     never over a menu or a floating frame. It is its own small undecorated ImGui
     window above the tile, so what lies under it, a table header or a scroll area,
-    gets neither hover nor click. Its title is elided so the chip never grows wider
-    than the tile.
+    gets neither hover nor click. It holds no name: the tile's name is set into its
+    border (:class:`TileBorder`).
     """
 
     _NAME = "##frame_chip"
+    _INFO = "i##chip_info"
     _DOCK = "\u2013##chip_dock"
     _END = "\u00d7##chip_end"
-    _ELLIPSIS = "\u2026"
+    _GESTURES: ClassVar[dict[str, Gesture]] = {
+        _INFO: "info",
+        _DOCK: "minimized",
+        _END: "ended",
+    }
     _PAD_Y = 2.0
     _EDGE = 1.0
 
@@ -42,16 +47,18 @@ class FrameChip:
         self._theme = theme
         return self
 
-    def paint(self, title: str, *, offers_end: bool) -> Gesture:
+    def paint(self, *, offers_end: bool) -> Gesture:
         """Show the chip over the current window if the pointer is in its strip.
 
-        Returns ``ended`` or ``minimized`` when a button was pressed.
+        Returns ``info``, ``minimized`` or ``ended`` when a button was pressed.
         """
         imgui = self._imgui
         style = imgui.get_style()
         pad = style.frame_padding.x
         spacing = style.item_spacing.x
-        labels = (self._DOCK, self._END) if offers_end else (self._DOCK,)
+        labels: tuple[str, ...] = (self._INFO, self._DOCK)
+        if offers_end:
+            labels = (*labels, self._END)
         buttons = sum(self._button_width(label) for label in labels)
         buttons += spacing * len(labels)
         height = imgui.get_font_size() + 2.0 * (self._PAD_Y + self._EDGE)
@@ -62,14 +69,13 @@ class FrameChip:
         if not self._is_wanted(imgui.ImVec2(origin.x, origin.y), strip_high):
             return "none"
         frame = 2.0 * (pad + self._EDGE)
-        shown = self._elided(title, tile_width - 2.0 * inset - frame - buttons)
-        width = frame + imgui.calc_text_size(shown).x + buttons
+        width = min(frame + buttons, tile_width - 2.0 * inset)
         imgui.set_next_window_pos(
             imgui.ImVec2(origin.x + tile_width - width - inset, origin.y + inset)
         )
         imgui.set_next_window_size(imgui.ImVec2(width, height))
         tile_name = str(imgui.internal.get_current_window().name)
-        return self._window(shown, labels, pad, tile_name)
+        return self._window(labels, pad, tile_name)
 
     def _is_wanted(self, low: Any, high: Any) -> bool:
         """Return whether the pointer is in the strip ``low``..``high`` on our window.
@@ -89,9 +95,7 @@ class FrameChip:
             hovered.name == self._NAME or hovered.root_window == tile.root_window
         )
 
-    def _window(
-        self, title: str, labels: tuple[str, ...], pad: float, tile_name: str
-    ) -> Gesture:
+    def _window(self, labels: tuple[str, ...], pad: float, tile_name: str) -> Gesture:
         imgui = self._imgui
         theme = self._theme
         flags = imgui.WindowFlags_
@@ -119,12 +123,12 @@ class FrameChip:
         imgui.internal.bring_window_to_display_front(
             imgui.internal.get_current_window()
         )
-        imgui.text(title)
         gesture: Gesture = "none"
-        for label in labels:
-            imgui.same_line()
+        for index, label in enumerate(labels):
+            if index:
+                imgui.same_line()
             if imgui.small_button(label):
-                gesture = "ended" if label == self._END else "minimized"
+                gesture = self._GESTURES[label]
         self._hand_focus_back(tile_name)
         imgui.end()
         imgui.pop_style_color(3)
@@ -148,13 +152,3 @@ class FrameChip:
         return float(
             imgui.calc_text_size(shown).x + 2.0 * imgui.get_style().frame_padding.x
         )
-
-    def _elided(self, title: str, room: float) -> str:
-        """Return ``title``, cut with an ellipsis to fit ``room`` pixels."""
-        imgui = self._imgui
-        if imgui.calc_text_size(title).x <= room:
-            return title
-        cut = title
-        while cut and imgui.calc_text_size(cut + self._ELLIPSIS).x > room:
-            cut = cut[:-1]
-        return cut + self._ELLIPSIS

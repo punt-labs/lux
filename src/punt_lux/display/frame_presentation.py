@@ -8,7 +8,7 @@ from punt_lux.display.replica import Frame
 from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
 
-type Gesture = Literal["none", "minimized", "ended"]
+type Gesture = Literal["none", "info", "minimized", "ended"]
 
 
 class FramePresentation:

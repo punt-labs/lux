@@ -81,6 +81,24 @@ To configure a session by hand and check the connection, see
   in the window. When an agent asks you something in Lux, your answer reaches
   it this way.
 
+## Tiles and Their Names
+
+By default Lux lays its frames out as **tiles** that fill the window. Each
+tile shows its name set into its top border, with no pointer over it and
+without taking a row from its content. The selected tile's name takes the
+border colour; the others are grey. A name too long for its tile ends in "…".
+A floating frame keeps its title bar and has no border name.
+
+Move the pointer over a tile and a small chip appears at its top right with
+three buttons: **i** opens the frame's info popup, **–** minimizes the frame,
+and **×** ends its content (only where the owner offers it). Full screen and
+float stay on their shortcuts and in the Windows menu.
+
+**Lux ▸ Settings** holds Theme, **Tile Frames**, **Frame Names**, Always on
+Top, Borderless and Opacity. Tile Frames turns tiling on or off. Frame Names
+shows or hides the names in the tile borders; both are on by default. Neither
+setting is kept when the window restarts.
+
 ## Sessions, Applets, and the Projects Menu
 
 The **Projects** menu has one submenu per repository checkout. Every Claude

@@ -157,7 +157,7 @@ def test_the_chip_is_absent_while_the_pointer_is_in_the_tile_body(
     assert "frame_chip" not in _hovered_window_name()
 
 
-def test_a_click_on_the_chip_title_leaves_typing_with_the_tile(
+def test_a_click_on_the_chip_body_leaves_typing_with_the_tile(
     display: RealImguiPopups,
 ) -> None:
     display.show_input("fa")
@@ -169,7 +169,7 @@ def test_a_click_on_the_chip_title_leaves_typing_with_the_tile(
     chip = next(w for w in LiveContext().windows if "frame_chip" in w.name)
     assert display.focused_window_name().endswith("\x1ffa")
 
-    io.add_mouse_pos_event(chip.pos.x + 8, chip.pos.y + chip.size.y / 2)
+    io.add_mouse_pos_event(chip.pos.x + 1, chip.pos.y + chip.size.y / 2)
     display.frames(2)
     io.add_mouse_button_event(0, True)
     display.frames(2)
@@ -177,3 +177,54 @@ def test_a_click_on_the_chip_title_leaves_typing_with_the_tile(
     display.frames(4)
 
     assert display.focused_window_name().endswith("\x1ffa")
+
+
+def test_clicking_info_on_the_chip_opens_the_frame_info_popup(
+    display: RealImguiPopups,
+) -> None:
+    display.show_input("fa")
+    display.frames(3)
+    tile = display.frame_window("fa")
+    io = imgui.get_io()
+    io.add_mouse_pos_event(tile.pos.x + tile.size.x - 6, tile.pos.y + 6)
+    display.frames(4)
+    chip = next(w for w in LiveContext().windows if "frame_chip" in w.name)
+    popup = display.info_popup
+
+    # The info button is the chip's first: its centre is a pad and half a glyph in.
+    io.add_mouse_pos_event(chip.pos.x + 10, chip.pos.y + chip.size.y / 2)
+    display.frames(2)
+    io.add_mouse_button_event(0, True)
+    display.frames(2)
+    io.add_mouse_button_event(0, False)
+    display.frames(4)
+
+    assert popup.is_open
+
+
+def test_clicking_info_on_the_chip_a_second_time_closes_the_popup(
+    display: RealImguiPopups,
+) -> None:
+    display.show_input("fa")
+    display.frames(3)
+    tile = display.frame_window("fa")
+    io = imgui.get_io()
+    io.add_mouse_pos_event(tile.pos.x + tile.size.x - 6, tile.pos.y + 6)
+    display.frames(4)
+    chip = next(w for w in LiveContext().windows if "frame_chip" in w.name)
+    popup = display.info_popup
+
+    def click_info() -> None:
+        io.add_mouse_pos_event(chip.pos.x + 10, chip.pos.y + chip.size.y / 2)
+        display.frames(2)
+        io.add_mouse_button_event(0, True)
+        display.frames(2)
+        io.add_mouse_button_event(0, False)
+        display.frames(4)
+
+    click_info()
+    assert popup.is_open
+
+    click_info()
+
+    assert not popup.is_open

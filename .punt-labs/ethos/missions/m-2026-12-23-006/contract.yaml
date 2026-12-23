@@ -1,0 +1,136 @@
+mission_id: m-2026-12-23-006
+status: closed
+type: implement
+created_at: "2026-12-23T15:16:52Z"
+updated_at: "2026-12-23T18:02:53Z"
+closed_at: "2026-12-23T18:02:53Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-23T15:16:52Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2410
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - src/punt_lux/display/theme/frame_chip.py
+        - src/punt_lux/display/theme/tile_border.py
+write_set:
+    - src/punt_lux/display/theme/
+    - src/punt_lux/display/tiling/
+    - src/punt_lux/display/menus/
+    - src/punt_lux/display/tiled_frames.py
+    - src/punt_lux/display/frame_window.py
+    - tests/display/theme/
+    - tests/display/tiling/
+    - tests/display/menus/
+    - tests/display/test_tiled_frames.py
+    - tests/display/test_tiling_real_imgui.py
+    - tests/display/test_frame_info_button.py
+    - tests/display/test_frame_info_popup.py
+    - tests/display/test_frame_info_popup_real_imgui.py
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+extract_into:
+    - src/punt_lux/display/theme/
+    - tests/display/theme/
+success_criteria:
+    - A test that fails on the code before the change and passes after, both outputs recorded
+    - On the demo stack, three tiles each show their name set into the top border line with no pointer over them; the selected tile name takes the border colour and the others are grey; before and after screenshots, absolute paths reported
+    - Hovering a tile shows a chip holding info, minimize and close in that order, and no name; clicking info opens the same info popup a floating frame shows, proven by demo_stack click plus a screenshot
+    - The name takes no row from the content and no text is clipped at realistic terminal and table widths
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output saved under .tmp/
+    - No wire or protocol change; nothing on the per-frame render path logs
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 5642718e23c2d6d4aefb790c2495758b
+          round: 1
+          created_at: "2026-12-23T17:29:17Z"
+          author: claude
+          recommendation: continue
+context: |
+    WORKTREE. Work only in <repo>/.claude/worktrees/tile-title (branch
+    feat/tile-border-title). Never touch <repo> itself. Never prefix a command with bash;
+    one command per Bash call (no &&, ;, |, $()); use absolute paths or git -C. Run every
+    gate as TMPDIR=/tmp nice make ... . Time box: 90 minutes, first commit within 30.
+
+    PROBLEM (Linear PL-2410, "A tile shows its name in its border, and its hover chip has
+    an info button"). Operator decisions, 2026-12-22. Today a tiled frame has no title
+    bar. Its name appears only in a chip while the pointer is over the tile, so a screen
+    of tiles is unlabelled until the user hovers each one.
+
+    REQUIRED BEHAVIOUR.
+    1. Every tile shows its name set into its top border line, always visible, taking no
+       row from the content (the border line breaks around the text, as a fieldset
+       legend does).
+    2. The name is the frame's existing title (DES-100, DES-116): it reads
+       host :: label, and the host part is dropped while only one host is connected.
+       Use the title the Display already composes; do not compose a second one.
+    3. The selected tile's name takes the border colour; the others stay grey.
+    4. The hover chip holds three buttons in this order: info, minimize, close. It no
+       longer carries the name. Close stays conditional as today (DES-109).
+    5. Clicking info on a tile opens the same info popup a floating frame shows.
+    DES-129 gave the chip more buttons (full screen, float) and the title; this ruling
+    replaces that list. Full screen and float stay reachable by key and the Windows menu.
+
+    DO NOT add logic that hides, suppresses or rearranges any other existing feature
+    (operator ruling: no needless complexity). Floating frames are unchanged.
+
+    ADRS TO READ IN FULL AND CITE: DES-129 (tiling, TileBorder, FrameChip, the theme
+    values), DES-100 and DES-116 (frame titles and the machine lead), DES-109 (end
+    button), DES-130 and DES-132 (floats). grep '^## DES-' DESIGN.md for others.
+    The leader appends the ADR for this change; do not edit DESIGN.md.
+
+    OO RULES IN SCOPE (.claude/rules/python-*.md; cite IDs in your result): PY-OO-5
+    classes own data and behaviour; PY-OO-7 no helper functions beside a class; PY-CC-1
+    __new__ not __init__; PY-TS-14 justify every | None; no str with a comment listing
+    values (use Literal). BEFORE: a module function border_label(tile, title, selected)
+    called from the paint loop. AFTER: the class that paints a tile's border owns
+    painting its name, and takes the title and the selected flag as values.
+
+    PROOF. The failing test first. Then on the demo stack from this worktree: three
+    tiles with realistic content (two terminals or tables and one markdown document),
+    screenshot with no pointer over them, screenshot while hovering one, screenshot
+    after clicking info. Read every PNG yourself and judge it as a user.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities — a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first — is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all — it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... — they touch the operator's live
+    display.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send — realistic data, no hand-set frame_size — and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.

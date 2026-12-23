@@ -44,6 +44,7 @@ class WindowPlacement:
     fits: ContentFits
     frames: Sequence[Frame]
     is_tiling: bool = False
+    shows_names: bool = True
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.minimal)
@@ -69,6 +70,7 @@ class WindowPlacement:
         frames: Sequence[Frame],
         fits: ContentFits,
         is_tiling: bool = False,
+        shows_names: bool = True,
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
     ) -> Self:
@@ -86,6 +88,7 @@ class WindowPlacement:
             fits=fits,
             frames=frames,
             is_tiling=is_tiling,
+            shows_names=shows_names,
             focus_target=focus_target,
             selected=selected,
         )
@@ -261,7 +264,17 @@ class WindowPlacement:
     def _is_tile(self, frame: Frame) -> bool:
         return self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN)
 
-    def paint_chip(self, frame: Frame, imgui: Any, title: str) -> Gesture:
+    def paint_name(self, frame: Frame, imgui: Any, title: str) -> None:
+        """Set a tile's name into its top border; a floating frame has its title bar.
+
+        Call inside the tile's window.
+        """
+        if not self._is_tile(frame) or not self.shows_names:
+            return
+        is_selected = HubScopedKey(frame.hub, frame.frame_id) == self.selected
+        TileBorder(imgui, self.theme, is_selected=is_selected).paint_name(title)
+
+    def paint_chip(self, frame: Frame, imgui: Any) -> Gesture:
         """Paint the tile's chip if the pointer is in its strip; return its gesture.
 
         Call inside the tile's window, after its content. A floating frame keeps
@@ -269,9 +282,7 @@ class WindowPlacement:
         """
         if not self._is_tile(frame):
             return "none"
-        return FrameChip(imgui, self.theme).paint(
-            title, offers_end=frame.end_button.offered
-        )
+        return FrameChip(imgui, self.theme).paint(offers_end=frame.end_button.offered)
 
     def item_width(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
         """Fix the width of inputs and combos in a content-fit frame.

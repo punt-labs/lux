@@ -31,6 +31,7 @@ class TestDefaults:
         assert settings.opacity == 1.0
         assert settings.font_scale == 1.0
         assert settings.current_theme == "imgui_colors_dark"
+        assert settings.tile_names_shown is True
         assert settings.themes == []
 
 
@@ -60,6 +61,26 @@ class TestEachSettingReachesTheWindow:
 
         assert settings.font_scale == 1.5
         window.assert_not_called()
+
+
+class TestTileNames:
+    def test_toggling_hides_the_names_and_toggling_again_shows_them(self) -> None:
+        settings = WindowSettings()
+
+        settings.toggle_tile_names()
+        assert settings.tile_names_shown is False
+
+        settings.toggle_tile_names()
+        assert settings.tile_names_shown is True
+
+    def test_toggling_names_leaves_the_other_preferences_alone(self) -> None:
+        settings = WindowSettings()
+
+        settings.toggle_tile_names()
+
+        assert settings.decorated is True
+        assert settings.opacity == 1.0
+        assert settings.font_scale == 1.0
 
 
 class TestThemes:

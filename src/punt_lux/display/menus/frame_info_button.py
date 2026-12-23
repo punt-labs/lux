@@ -55,6 +55,10 @@ class FrameInfoButton:
         """The popup this glyph opens; exposed so tests can inspect it."""
         return self._popup
 
+    def open(self, frame: Frame, anchor: tuple[float, float]) -> None:
+        """Open the popup for ``frame`` at ``anchor``: a tile's chip has no glyph."""
+        self._toggle.open(frame, anchor)
+
     def render(self, frame: Frame, imgui: Any) -> None:
         """Draw the glyph for ``frame``; a click opens or toggles its popup."""
         self._toggle.render(frame, imgui)

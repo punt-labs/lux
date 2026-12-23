@@ -103,8 +103,13 @@ class TiledFrames:
         """Select ``frame``, which a menu or the Hub brought forward."""
         self._layout.select(frame)
 
-    def begin_pass(self, frames: Sequence[Frame], imgui: Any) -> WindowPlacement:
-        """Reconcile the layout with ``frames`` and place each of them for this pass."""
+    def begin_pass(
+        self, frames: Sequence[Frame], imgui: Any, *, shows_names: bool = True
+    ) -> WindowPlacement:
+        """Reconcile the layout with ``frames`` and place each of them for this pass.
+
+        ``shows_names`` says whether each tile paints its name into its border.
+        """
         region = imgui.get_content_region_avail()
         bounds = self._bounds(
             imgui.get_cursor_screen_pos(),
@@ -125,6 +130,7 @@ class TiledFrames:
             frames=self._shown(frames, placements),
             fits=self._fits,
             is_tiling=self._layout.is_tiling,
+            shows_names=shows_names,
             focus_target=self._driver.focus_for(imgui),
             selected=self._layout.selected,
         )

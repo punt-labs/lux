@@ -10,6 +10,7 @@ from punt_lux.display.theme.lux_theme import LuxTheme
 
 Point = tuple[float, float]
 
+_INFO = "i##chip_info"
 _DASH = "\u2013##chip_dock"
 _CROSS = "\u00d7##chip_end"
 
@@ -160,7 +161,6 @@ class _Imgui:
 def _paint(
     pointer: Point,
     *,
-    title: str = "Build log",
     offers_end: bool = True,
     tile_width: float = 400.0,
     pressed: str = "",
@@ -175,7 +175,7 @@ def _paint(
         released=released,
     )
     chip = FrameChip(cast("Any", imgui), LuxTheme.minimal())
-    return chip.paint(title, offers_end=offers_end), imgui
+    return chip.paint(offers_end=offers_end), imgui
 
 
 _STRIP: Point = (300.0, 60.0)
@@ -191,8 +191,8 @@ def test_the_pointer_in_the_tile_body_shows_no_chip() -> None:
 def test_the_pointer_in_the_top_strip_shows_the_chip() -> None:
     gesture, imgui = _paint(_STRIP)
     assert gesture == "none"
-    assert imgui.texts == ["Build log"]
-    assert imgui.buttons == [_DASH, _CROSS]
+    assert imgui.texts == []
+    assert imgui.buttons == [_INFO, _DASH, _CROSS]
 
 
 def test_pressing_the_cross_ends_the_frame() -> None:
@@ -205,7 +205,7 @@ def test_pressing_the_dash_docks_the_frame() -> None:
 
 def test_a_frame_that_cannot_be_ended_has_no_cross() -> None:
     _, imgui = _paint(_STRIP, offers_end=False)
-    assert imgui.buttons == [_DASH]
+    assert imgui.buttons == [_INFO, _DASH]
 
 
 def test_every_style_pushed_is_popped() -> None:
@@ -221,18 +221,14 @@ def test_the_chip_sits_at_the_tiles_top_right_inside_its_border() -> None:
     assert imgui.pos[1] == 50.0 + 2.0
 
 
-def test_a_long_title_is_elided_so_the_chip_never_outgrows_a_narrow_tile() -> None:
-    title = "pl-2402-keys :: Open issues for the whole release"
-    gesture, imgui = _paint((150.0, 60.0), title=title, tile_width=120.0)
-    assert gesture == "none"
+def test_pressing_the_info_button_asks_for_the_info_popup() -> None:
+    assert _paint(_STRIP, pressed=_INFO)[0] == "info"
+
+
+def test_the_chip_never_outgrows_a_narrow_tile() -> None:
+    _, imgui = _paint((150.0, 60.0), tile_width=60.0)
     assert imgui.size is not None
-    assert imgui.size[0] <= 120.0
-    assert imgui.texts[0].endswith("\u2026")
-    assert title.startswith(imgui.texts[0].removesuffix("\u2026"))
-
-
-def test_a_title_that_fits_is_not_elided() -> None:
-    assert _paint(_STRIP, title="Build")[1].texts == ["Build"]
+    assert imgui.size[0] <= 60.0
 
 
 def test_the_chip_is_one_text_line_tall_with_a_little_padding() -> None:
@@ -256,11 +252,11 @@ def test_nothing_hovered_keeps_the_chip_hidden() -> None:
 
 
 def test_the_pointer_on_the_chip_itself_keeps_the_chip_shown() -> None:
-    assert _paint(_STRIP, hovered=_CHIP)[1].buttons == [_DASH, _CROSS]
+    assert _paint(_STRIP, hovered=_CHIP)[1].buttons == [_INFO, _DASH, _CROSS]
 
 
 def test_a_child_window_of_the_tile_under_the_pointer_shows_the_chip() -> None:
-    assert _paint(_STRIP, hovered=_TILE_CHILD)[1].buttons == [_DASH, _CROSS]
+    assert _paint(_STRIP, hovered=_TILE_CHILD)[1].buttons == [_INFO, _DASH, _CROSS]
 
 
 def test_releasing_the_button_on_the_chip_gives_focus_back_to_its_tile() -> None:

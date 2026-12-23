@@ -1,0 +1,136 @@
+results:
+    - mission: m-2026-12-23-006
+      round: 1
+      created_at: "2026-12-23T16:31:57Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 7
+          removed: 7
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 18
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 51
+          removed: 50
+        - path: CHANGELOG.md
+          added: 10
+          removed: 0
+        - path: src/punt_lux/display/menus/frame_info_button.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/display/menus/frame_info_toggle.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 27
+          removed: 2
+        - path: src/punt_lux/display/menus/popup_controller.py
+          added: 5
+          removed: 1
+        - path: src/punt_lux/display/menus/windows_menu.py
+          added: 90
+          removed: 56
+        - path: src/punt_lux/display/theme/elided_text.py
+          added: 41
+          removed: 0
+        - path: src/punt_lux/display/theme/frame_chip.py
+          added: 23
+          removed: 29
+        - path: src/punt_lux/display/theme/lux_theme.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/theme/tile_border.py
+          added: 43
+          removed: 3
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 8
+          removed: 2
+        - path: tests/display/menus/test_menu_identity.py
+          added: 0
+          removed: 3
+        - path: tests/display/menus/test_settings_switches.py
+          added: 86
+          removed: 0
+        - path: tests/display/menus/test_windows_menu_tiles.py
+          added: 0
+          removed: 1
+        - path: tests/display/test_tiled_frames.py
+          added: 8
+          removed: 0
+        - path: tests/display/test_tiling_real_imgui.py
+          added: 25
+          removed: 2
+        - path: tests/display/theme/test_elided_text.py
+          added: 41
+          removed: 0
+        - path: tests/display/theme/test_frame_chip.py
+          added: 13
+          removed: 17
+        - path: tests/display/theme/test_tile_border.py
+          added: 121
+          removed: 1
+      evidence:
+        - name: TMPDIR=/tmp nice make check, exit 0, 17930 passed 2 skipped (.tmp/check20.txt)
+          status: pass
+        - name: TMPDIR=/tmp nice make test-integration, 212 passed (.tmp/integration3.txt)
+          status: pass
+        - name: Demo stack from the worktree, names on, screenshot read back (.tmp/shots/final-names-on.png)
+          status: pass
+        - name: Demo stack, open Lux > Settings showing Tile Frames and Frame Names, both checked (.tmp/shots/final-menu-settings.png)
+          status: pass
+        - name: Demo stack, Frame Names clicked off through the menu, no names and whole borders (.tmp/shots/final-names-off.png)
+          status: pass
+      open_questions:
+        - 'Files outside the contract write set were edited with the leader''s approval: src/punt_lux/display/render_loop.py, window_placement.py, window_settings.py, frame_presentation.py, tests/display/real_imgui_popups.py, test_window_placement_names.py, test_window_settings.py, test_window_placement.py, tests/test_menu_projections.py. tests/menu_doubles.py and tests/display/replica/test_menu_replica.py were edited by another agent.'
+        - A failing-before output was not captured for every new test; new tests were written alongside the code, not run against the unfixed tree.
+        - The names-on, names-off and Settings screenshots are from the final code. The hover-chip and info-popup screenshots (after-hover.png, after-info.png) and the narrow-tile screenshot (after-narrow.png) in .tmp/shots predate the final refactor and the Frame Names label.
+      prose: |
+        Commit f8fb009220d386cb53aa7c00e335c0d3e33daadb on feat/tile-border-title.
+
+        Each tile paints its Display-composed title into its top border (TileBorder.paint_name); the selected name takes the border colour and the others a readable grey (LuxTheme.inactive_name). ElidedText owns cutting a name to the tile width. The hover chip holds info, minimize and close, with no name; info opens the frame info popup. The Frame Names switch lives in WindowSettings (tile_names_shown, toggle_tile_names) and appears under Lux > Settings beside Tile Frames, which moved out of the Windows menu. WindowPlacement decides whether to ask TileBorder for a name. WindowsMenu is split into TileCommands, DockedEntries and WindowsMenu.
+
+        Ratchet: coupling blesses for frame_info_button, popup_controller and windows_menu were applied by the leader. OO ratchet baseline and audit were written only by make update-oo. No keymap action was added (PL-2417).
+    - mission: m-2026-12-23-006
+      round: 2
+      created_at: "2026-12-23T17:31:34Z"
+      author: dna
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 7
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 13
+          removed: 3
+        - path: tests/display/test_frame_info_button.py
+          added: 11
+          removed: 11
+      evidence:
+        - name: TMPDIR=/tmp nice make check on 814147ad, exit 0, 17937 passed 2 skipped (.tmp/check26.txt)
+          status: pass
+        - name: TMPDIR=/tmp nice make test-integration on 814147ad, 212 passed (.tmp/integration5.txt)
+          status: pass
+        - name: render_loop.py code lines 344 on main to 320 after the FramePainter extraction (.tmp/check-oo3.txt, OO ratchet module_size)
+          status: pass
+        - name: 'Demo stack screenshots from the final code: .tmp/shots/painter-names-on.png, painter-hover.png, painter-info.png'
+          status: pass
+        - name: make lint exit 0 after the docs commit, markdownlint reports 0 issues in 0 files (.tmp/lint-docs.txt)
+          status: pass
+      open_questions:
+        - 'Files outside the write set changed in round 2, with the leader''s approval: src/punt_lux/display/frame_painter.py (new), src/punt_lux/display/render_loop.py, tests/display/test_frame_painter.py (new), tests/test_frame_geometry_timing.py, tests/tools/test_demo_class.py, DESIGN.md (DES-134) and docs/user-guide.md.'
+        - markdownlint-cli2 reported 0 issues in 0 files, so the Makefile glob linted no files; the docs commit is unchecked by it.
+      prose: |
+        Round 2 holds three commits on feat/tile-border-title since the round 1 commit f8fb009220d386cb53aa7c00e335c0d3e33daadb.
+
+        814147ad60438f2e7db557ca5709aa6da3ead99f moves the per-frame window paint out of RenderLoop into FramePainter (label, window begin, body, border name, hover chip, info-popup dispatch, rect capture). RenderLoop makes one paint call per frame and acts on the gesture returned. render_loop.py drops from 344 to 320 code lines. frame_painter.py first measured avg_params 4.33 against the 4.0 target; it was fixed in code by splitting the paint into paint, _paint_body and _paint_chrome, not blessed. No ratchet file was edited by hand.
+
+        ee8314d593cbda5679ee1eb197f94973eac0874d appends DES-134 to DESIGN.md (builds on DES-129, DES-100, DES-116, DES-109, DES-130, DES-132, DES-059) and adds a Tiles and Their Names section to docs/user-guide.md listing what Lux > Settings holds.
+
+        The Frame Names switch lives in WindowSettings, as recorded in DES-134.

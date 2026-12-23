@@ -35,6 +35,7 @@ class LuxTheme:
     inactive_border: Rgba
     chip_background: Rgba
     chip_text: Rgba
+    inactive_name: Rgba
 
     @classmethod
     def minimal(cls) -> Self:
@@ -47,8 +48,13 @@ class LuxTheme:
             inactive_border=Rgba(0.35, 0.35, 0.35, 0.67),
             chip_background=Rgba(0.08, 0.09, 0.11, 1.0),
             chip_text=Rgba(0.85, 0.87, 0.9, 1.0),
+            inactive_name=Rgba(0.62, 0.64, 0.68, 1.0),
         )
 
     def border_for(self, *, is_selected: bool) -> Rgba:
         """Return the border colour of a selected or an unselected tile."""
         return self.active_border if is_selected else self.inactive_border
+
+    def name_for(self, *, is_selected: bool) -> Rgba:
+        """Return the colour of a tile's name: the border's when selected, else grey."""
+        return self.active_border if is_selected else self.inactive_name

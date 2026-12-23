@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Self, final
 from punt_lux.display.menus.glyph_canvas import GlyphCanvas
 from punt_lux.display.menus.glyph_reading import GlyphReading
 from punt_lux.display.menus.glyph_set import GlyphSet
+from punt_lux.display.menus.open_popup import OpenFrame
 from punt_lux.display.menus.owner_rows import OwnerRows
 from punt_lux.display.menus.popup_controller import PopupController
 
@@ -44,6 +45,10 @@ class FrameInfoToggle:
         self._controller.observe(
             self._glyphs.for_frame(frame).render(canvas), canvas.frame
         )
+
+    def open(self, frame: Frame, anchor: tuple[float, float]) -> None:
+        """Open the popup for ``frame`` at ``anchor``, as the glyph's click does."""
+        self._controller.open(OpenFrame(frame.frame_id, frame.hub), anchor)
 
     def end_frame(self, imgui: Any) -> None:
         """Close out the frame: a release anywhere ends the press in flight."""

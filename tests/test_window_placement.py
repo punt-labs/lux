@@ -254,7 +254,7 @@ def test_a_floating_frame_has_no_chip_and_keeps_its_title_bar() -> None:
     floating = _placement({_key(): Placement(Mode.FLOATING, Rect(0, 0, 1, 1))})
     frame = _offering(_frame())
     assert floating.has_title_bar(frame)
-    assert floating.paint_chip(frame, cast("Any", _Chip()), "t") == "none"
+    assert floating.paint_chip(frame, cast("Any", _Chip())) == "none"
 
 
 def test_a_tile_has_no_title_bar() -> None:
