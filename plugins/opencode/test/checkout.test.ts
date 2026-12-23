@@ -1,3 +1,4 @@
+import { executable } from '../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
@@ -13,7 +14,10 @@ test('linked checkout does not inherit another worktree’s activation', async (
   const main = join(root, 'main')
   const linked = join(root, 'linked')
   const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: root, env: { PATH: process.env.PATH, HOME: root } })
+    execFileSync(executable('git'), args, {
+      cwd: root,
+      env: { PATH: process.env.PATH, HOME: root },
+    })
   git('init', '-q', main)
   git(
     '-C',

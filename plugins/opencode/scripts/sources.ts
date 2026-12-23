@@ -1,3 +1,4 @@
+import { executable } from './executable.ts'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { relative, resolve } from 'node:path'
@@ -5,7 +6,7 @@ import { relative, resolve } from 'node:path'
 /** Use the checkout, independent of tsconfig, npm files and test discovery. */
 export const root = fileURLToPath(new URL('../../../', import.meta.url))
 export const sources = execFileSync(
-  'git',
+  executable('git'),
   ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
   { cwd: root, encoding: 'utf8' },
 )

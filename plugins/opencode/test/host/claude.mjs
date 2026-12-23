@@ -1,5 +1,6 @@
 // Optional cross-host proof. A loopback provider scripts Claude Code's tool
 // calls. The CLI owns the real MCP handshake, tool requests and results.
+import { executable } from '../../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -148,7 +149,7 @@ export async function withClaude(url, cwd, run) {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const child = spawn(
-    'claude',
+    executable('claude'),
     [
       '--bare',
       '--print',

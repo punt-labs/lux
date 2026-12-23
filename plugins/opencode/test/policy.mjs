@@ -1,4 +1,5 @@
 // Use an isolated demo Hub and private OpenCode home, including for the CLI.
+import { executable } from '../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -35,7 +36,7 @@ if (process.env.LUX_TEST_SOCKET) {
   env.LUX_SOCKET = process.env.LUX_TEST_SOCKET
 }
 /** @param {...string} args */
-const git = (...args) => execFileSync('git', args, { env, cwd: root })
+const git = (...args) => execFileSync(executable('git'), args, { env, cwd: root })
 const hub = await connect(url)
 
 /** Keep the first successful observation so callers need not sample a changing screen twice.
@@ -78,7 +79,7 @@ async function terminal(id) {
   const socket = `lux-${randomUUID()}`
   /** @param {...string} args */
   const tmux = (...args) =>
-    execFileSync('tmux', ['-L', socket, '-f', '/dev/null', ...args], {
+    execFileSync(executable('tmux'), ['-L', socket, '-f', '/dev/null', ...args], {
       env: { ...env, TERM: 'xterm-256color' },
       cwd: location.directory,
       encoding: 'utf8',
@@ -469,7 +470,7 @@ try {
     'test',
   )
   git('-C', repo, 'worktree', 'add', '-q', '--detach', other)
-  child = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], {
+  child = spawn(executable('opencode'), ['serve', '--hostname', '127.0.0.1', '--port', '0'], {
     cwd: location.directory,
     env,
   })

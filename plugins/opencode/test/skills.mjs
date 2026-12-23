@@ -1,4 +1,5 @@
 // Run against a packed installation with a loopback provider and no live Hub.
+import { executable } from '../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -28,10 +29,10 @@ const options = { env, cwd: home, encoding: 'utf8', timeout: 180000 }
 function install() {
   const source = resolve(process.env.LUX_PLUGIN_SOURCE ?? join(import.meta.dirname, '..'))
   const { filename, name } = packed(
-    execFileSync('npm', ['pack', source, '--ignore-scripts', '--json'], options),
+    execFileSync(executable('npm'), ['pack', source, '--ignore-scripts', '--json'], options),
   )
   execFileSync(
-    'npm',
+    executable('npm'),
     [
       'install',
       '--prefix',
@@ -113,7 +114,7 @@ async function terminal(cwd, id) {
   const socket = `lux-${randomUUID()}`
   /** @param {...string} args */
   const tmux = (...args) =>
-    execFileSync('tmux', ['-L', socket, '-f', '/dev/null', ...args], {
+    execFileSync(executable('tmux'), ['-L', socket, '-f', '/dev/null', ...args], {
       env: { ...env, TERM: 'xterm-256color' },
       cwd,
       encoding: 'utf8',
@@ -217,9 +218,9 @@ try {
   )
   const main = join(home, 'main')
   const linked = join(home, 'linked')
-  execFileSync('git', ['init', '-q', main], options)
+  execFileSync(executable('git'), ['init', '-q', main], options)
   execFileSync(
-    'git',
+    executable('git'),
     [
       '-C',
       main,
@@ -234,13 +235,20 @@ try {
     ],
     options,
   )
-  execFileSync('git', ['-C', main, 'worktree', 'add', '-q', '--detach', linked], options)
+  execFileSync(
+    executable('git'),
+    ['-C', main, 'worktree', 'add', '-q', '--detach', linked],
+    options,
+  )
   for (const dir of [main, linked]) {
     const markers = join(dir, '.punt-labs/local/lux')
     mkdirSync(markers, { recursive: true })
     writeFileSync(join(markers, 'enabled'), '')
   }
-  child = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], { env, cwd: main })
+  child = spawn(executable('opencode'), ['serve', '--hostname', '127.0.0.1', '--port', '0'], {
+    env,
+    cwd: main,
+  })
   let output = ''
   for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding('utf8').on(

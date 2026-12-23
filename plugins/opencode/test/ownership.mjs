@@ -1,4 +1,5 @@
 // Point this only at a disposable Hub. Exercise the real stateful HTTP endpoint.
+import { executable } from '../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -38,7 +39,9 @@ async function native() {
   const { Sessions } = await import('../src/sessions.ts')
   const { connect } = await import('../src/hub.ts')
   const { execFileSync } = await import('node:child_process')
-  const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+  const repo = execFileSync(executable('git'), ['rev-parse', '--show-toplevel'], {
+    encoding: 'utf8',
+  }).trim()
   return new Sessions({
     verify: async () => repo,
     authorize: async () => {},

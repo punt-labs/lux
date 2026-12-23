@@ -1,3 +1,4 @@
+import { executable } from '../../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -148,9 +149,9 @@ export async function withHost({ root, url, plugin, direct }, run) {
     env.LUX_OPENCODE_DIRECT = '1'
   }
   const options = { cwd, env }
-  execFileSync('git', ['init', '-q'], options)
+  execFileSync(executable('git'), ['init', '-q'], options)
   execFileSync(
-    'git',
+    executable('git'),
     [
       '-c',
       'user.name=Probe',
@@ -163,7 +164,7 @@ export async function withHost({ root, url, plugin, direct }, run) {
     ],
     options,
   )
-  const version = execFileSync('opencode', ['--version'], options).toString().trim()
+  const version = execFileSync(executable('opencode'), ['--version'], options).toString().trim()
   assert.match(version, /\bv?2\.6\.4\b/)
   /** @type {Turns} */
   const turns = new Map()
@@ -220,7 +221,11 @@ export async function withHost({ root, url, plugin, direct }, run) {
         },
       }),
     )
-    const server = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], options)
+    const server = spawn(
+      executable('opencode'),
+      ['serve', '--hostname', '127.0.0.1', '--port', '0'],
+      options,
+    )
     child = server
     let output = ''
     for (const stream of [server.stdout, server.stderr]) {

@@ -1,4 +1,5 @@
 /** Verify the compiler inputs and the contents of a clean, offline npm pack. */
+import { executable } from './executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -110,14 +111,14 @@ assert.equal(lock.packages[''].version, pkg.version)
 const scratch = mkdtempSync(join(tmpdir(), 'lux-pack-'))
 try {
   const output = execFileSync(
-    'npm',
+    executable('npm'),
     ['pack', '--offline', '--ignore-scripts', '--json', '--pack-destination', scratch],
     { cwd: packageRoot, encoding: 'utf8' },
   )
   const [archive] = z
     .tuple([z.object({ filename: z.string().regex(/^[\w.-]+\.tgz$/) })])
     .parse(JSON.parse(output))
-  const contents = execFileSync('tar', ['-tzf', resolve(scratch, archive.filename)], {
+  const contents = execFileSync(executable('tar'), ['-tzf', resolve(scratch, archive.filename)], {
     encoding: 'utf8',
   })
     .trim()

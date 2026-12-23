@@ -1,4 +1,5 @@
 /** Exercise server setup with an isolated bridge and the SDK's actual plugin entry. */
+import { executable } from '../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
@@ -53,7 +54,7 @@ function server(existing?: object, directory = process.cwd()) {
 test('the real server rejects a moved session before activation or transport', async (t) => {
   const root = await mkdtemp('/tmp/lux-server-')
   t.after(() => rm(root, { recursive: true, force: true }))
-  execFileSync('git', ['init', '-q'], { cwd: root })
+  execFileSync(executable('git'), ['init', '-q'], { cwd: root })
   const { ctx, session, invoke, events } = server(undefined, root)
   const close = await plugin.setup(ctx)
   try {

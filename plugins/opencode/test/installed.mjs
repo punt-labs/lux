@@ -1,3 +1,4 @@
+import { executable } from '../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -32,7 +33,7 @@ function install() {
   const source = resolve(process.env.LUX_PLUGIN_SOURCE ?? join(import.meta.dirname, '..'))
   /** @param {...string} args */
   const npm = (...args) =>
-    execFileSync('npm', args, {
+    execFileSync(executable('npm'), args, {
       cwd: home,
       env: { HOME: home, PATH: process.env.PATH, npm_config_cache: join(artifacts, 'cache') },
       encoding: 'utf8',
@@ -131,7 +132,7 @@ function arrange(trees) {
   const { display } = stack.parse(JSON.parse(readFileSync(state, 'utf8')))
   /** @param {...(string | number)} args */
   const x = (...args) =>
-    execFileSync('xdotool', args.map(String), {
+    execFileSync(executable('xdotool'), args.map(String), {
       env: { HOME: home, PATH: process.env.PATH, DISPLAY: display },
       encoding: 'utf8',
       timeout: 5000,
