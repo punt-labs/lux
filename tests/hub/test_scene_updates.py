@@ -84,7 +84,7 @@ def test_failed_replacement_clears_the_evicted_title_and_allows_recovery() -> No
     assert not factory.display.scene_roots(scene)
     assert listener.changes[-1] == SceneRemoved(scene_id="demo")
     show("Recovered")
-    assert listener.changes[-1] == SceneNotice(scene_id="demo", title="Recovered")
+    assert listener.changes[2:] == [SceneNotice(scene_id="demo", title="Recovered")]
 
 
 def test_unscoped_and_departed_scenes_have_no_listener() -> None:

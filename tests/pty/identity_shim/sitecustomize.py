@@ -5,6 +5,9 @@ A Hub client declares ``(kind, name, host, repo)``. Setting
 it spawns declare that host, which is what an instance id in the identity does:
 the new instance is a different Hub client from the one it replaces.
 
+Setting ``LUX_TEST_NO_FRIENDLY`` makes the terminal daemon declare no friendly
+name, as the releases before that field did.
+
 Setting ``LUX_TEST_SHELL`` makes the account's login shell, as the daemon reads
 it from the password database, that program, so a terminal the daemon opens runs
 no startup file of the user's. Its home directory is the process's own
@@ -22,6 +25,7 @@ import socket
 _HOSTNAME = os.environ.get("LUX_TEST_HOSTNAME", "")
 _SHELL = os.environ.get("LUX_TEST_SHELL", "")
 _HOME = os.environ.get("HOME", "")
+_UNNAMED = bool(os.environ.get("LUX_TEST_NO_FRIENDLY", ""))
 if _HOSTNAME:
     socket.gethostname = lambda: _HOSTNAME
 if _SHELL:
@@ -42,3 +46,10 @@ if _SHELL:
         )
 
     pwd.getpwuid = _getpwuid
+
+if _UNNAMED:
+    # The terminal daemon of a release that declared no friendly name.
+    from punt_lux.wire.model import client_identity
+
+    _constant = "_TERMINAL_DAEMON_FRIENDLY"  # a str constant there; None clears it
+    setattr(client_identity, _constant, None)

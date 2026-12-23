@@ -84,6 +84,30 @@ def test_a_stranded_window_is_removed_and_a_missing_one_added(
     asyncio.run(scenario())
 
 
+def test_windows_without_an_owner_or_of_another_client_are_left_alone(
+    daemon: Path, launch: Launch
+) -> None:
+    """Another terminal daemon may still hold the shell of a window not mine."""
+    running = launch.session(SLEEP)
+    hub = StubHub()
+    hub.add_foreign("terminal-t7.1")
+
+    async def scenario() -> list[str]:
+        await hub.show(
+            TerminalScenes().for_session(ListedSession("t0.1", "Terminal 1", "x"))
+        )
+        hub.lapse_owners()
+        task = asyncio.create_task(_keeper(daemon, hub).serve())
+        try:
+            await _until(lambda: f"terminal-{running}" in hub.scenes)
+            await asyncio.sleep(0.5)
+            return sorted(hub.scenes)
+        finally:
+            task.cancel()
+
+    assert asyncio.run(scenario()) == sorted(["terminal-t0.1", f"terminal-{running}"])
+
+
 def test_a_hub_restart_brings_every_window_back(daemon: Path, launch: Launch) -> None:
     ids = [launch.session(SLEEP) for _ in range(2)]
     hub = StubHub()

@@ -53,6 +53,16 @@
 
 ### Fixed
 
+- After the terminal daemon restarts, the windows of its old terminals no
+  longer stay on screen as failed tiles ("unknown session"), and a new terminal
+  no longer shares a title with one of them. The new terminal helper now closes
+  every terminal window it owns for a session the daemon does not, including
+  windows written by an older release's daemon (which declared no friendly name).
+- Closing the × of a terminal window whose shell the daemon no longer holds now
+  removes the window. It used to answer "end accepted" and leave the tile on
+  screen.
+- A killed test run no longer leaves a terminal daemon, its shells and its menu
+  helper running: the restart rig's processes die with the run that started them.
 - A frame that was tiled, then removed, and later shown again as a floating
   frame now opens fitted to its content, as on its first appearance, instead of
   at the old tile's width and place.

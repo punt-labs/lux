@@ -70,6 +70,7 @@ class StubHub:
     _refusal: str
     _refused: dict[str, str]
     _quarantined: set[str]
+    _lapsed: bool
     _shows: list[str]
     _ends: EndServer | None
 
@@ -78,6 +79,7 @@ class StubHub:
         self = super().__new__(cls)
         self._scenes, self._menu, self._foreign = {}, {}, set()
         self._refused, self._quarantined, self._shows = {}, set(), []
+        self._lapsed = False
         self._identity = ClientIdentity(kind="app", name="luxd-pty", lease_ttl=30)
         self._down, self._refusal = False, ""
         self._ends = ends
@@ -159,6 +161,13 @@ class StubHub:
         """Install a scene owned by some other connection."""
         self._foreign.add(scene_id)
 
+    def lapse_owners(self) -> None:
+        """Release every scene's owner record, as the Hub's lease sweep does.
+
+        The scenes stay; no connection owns them until the helper returns.
+        """
+        self._lapsed = True
+
     def go_down(self) -> None:
         self._down = True
 
@@ -209,7 +218,9 @@ class StubHub:
                 local_id=name,
                 element_count=1,
                 frame_id=name,
-                owners=mine if name in self._scenes else theirs,
+                owners=([] if self._lapsed else mine)
+                if name in self._scenes
+                else theirs,
                 status="quarantined" if name in self._quarantined else "live",
                 quarantine=held if name in self._quarantined else None,
             )

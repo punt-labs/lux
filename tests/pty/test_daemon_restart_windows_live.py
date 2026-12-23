@@ -332,3 +332,39 @@ def test_a_new_helper_with_the_same_identity_adopts_and_removes_the_dead_windows
         _kill_and_expect_windows_to_outlive_it(hub, _PRODUCTION_GRACE_NOMINAL_S),
         Clearing(_ADOPTED_AFTER_READY_S, since_ready=True),
     )
+
+
+_LAPSE_S = 35.0  # the helper's 30 s lease, and a little more
+
+
+def test_a_helper_with_a_friendly_name_removes_the_windows_of_one_without(
+    sandbox: Sandbox, hubs: _Hubs
+) -> None:
+    """The operator's restart: an older release's daemon is replaced at once.
+
+    Both helpers are the same Hub client (the friendly name is no part of the
+    connection id), so the Hub hands the dead windows' owner back to the new
+    helper, but each window still records the owner's declaration without the
+    name. No dead window may remain once the new helper has reconciled, and past
+    the old lease none may return; the new terminal's title is no frame's twin.
+    """
+    hub = hubs.production()
+    daemons: list[DaemonProcess] = []
+    try:
+        old = DaemonProcess(sandbox, hostname=None, label="old", unnamed=True)
+        daemons.append(old)
+        before = _two_terminals(old, hub)
+        old.kill_with_helper()
+        assert hub.sessions() == before, "the windows must outlive the killed daemon"
+        new = DaemonProcess(sandbox, hostname=None, label="new")
+        daemons.append(new)
+        fresh = new.open_terminal()
+        assert wait_until(lambda: hub.sessions() == {fresh}, _WINDOWS_SHOWN_S), (
+            f"the Hub holds {sorted(hub.sessions())}, expected only {fresh}"
+        )
+        time.sleep(_LAPSE_S)
+        assert hub.sessions() == {fresh}, f"windows came back: {sorted(hub.sessions())}"
+        titles = hub.titles()
+        assert len(titles) == len(set(titles)), f"two windows share a title: {titles}"
+    finally:
+        reap_all(daemons)

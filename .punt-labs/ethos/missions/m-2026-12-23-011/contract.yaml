@@ -1,0 +1,147 @@
+mission_id: m-2026-12-23-011
+status: closed
+type: implement
+created_at: "2026-12-23T19:09:28Z"
+updated_at: "2026-12-23T22:41:08Z"
+closed_at: "2026-12-23T22:41:08Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-23T19:09:28Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2439
+    references:
+        - docs/adr/0006-terminal-element-and-sessions.md
+        - docs/adr/0007-independent-terminal-owner-and-replicas.md
+        - docs/adr/0008-machine-enabled-terminal-menu-launcher.md
+        - docs/architecture/terminal-lifecycle.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/pty/
+    - src/punt_lux/hub/
+    - src/punt_lux/operations/
+    - packages/punt-lux-client/src/punt_lux/
+    - docs/adr/
+    - docs/architecture/
+extract_into:
+    - src/punt_lux/pty/
+success_criteria:
+    - A test that fails on the code before the change and passes after, both outputs recorded
+    - After the terminal daemon restarts, no frame remains for a terminal session the daemon does not hold; proven by a test at the tier that exercises the real restart path, not a stubbed one
+    - A terminal opened after a restart never takes the title of a frame still on screen
+    - On the demo stack from the worktree, open two terminals, restart the stack's own terminal daemon, and show by frame listing and screenshot that the two frames are gone and a new terminal opens alone; screenshots read back, absolute paths reported; if the demo stack cannot run a terminal daemon, say so and name the test that stands in
+    - Terminals that the daemon still holds across a Display or Hub restart are untouched
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output saved under .tmp/
+    - If the fix needs a wire or protocol change, stop and report the design to the leader before writing it
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 6fd21ebeb98298801e3a711528dc0746
+          round: 1
+          created_at: "2026-12-23T19:34:39Z"
+          author: claude
+          recommendation: continue
+        - id: 64a931d09a1bf1525432784561c3620e
+          round: 2
+          created_at: "2026-12-23T22:10:04Z"
+          author: claude
+          recommendation: continue
+context: |
+    WORKTREE. Work only in <repo>/.claude/worktrees/dead-terminals
+    (branch fix/dead-terminal-frames). Never touch <repo> itself.
+    Never prefix a command with bash; one command per Bash call (no &&, ;, |, $()); use
+    absolute paths or git -C. Run every gate as TMPDIR=/tmp nice make ... . Time box: 90
+    minutes, first commit within 30. Another open mission holds tests/, CHANGELOG.md, DESIGN.md and
+    .punt-labs/oo-ratchet/ in a different worktree, so they could not be listed here. The
+    leader approves, in advance, your edits in this worktree to tests/ (any test file),
+    CHANGELOG.md, DESIGN.md and the ratchet files via make update-oo / make
+    update-coupling; list every out-of-set file under open_questions in your result.
+
+    PROBLEM (Linear PL-2439, "After the terminal daemon restarts, its old terminal frames
+    stay on screen as failed tiles"). Seen on the operator's display on 2026-12-23 after
+    `lux terminal restart`. The restart ended three terminal sessions. Their three frames
+    stayed on screen as tiles, each showing
+    "Terminal t24cdc639.6: failed: unknown session t24cdc639.6" (and .7, .8). The one new
+    terminal was titled "Terminal 1" while a dead "Terminal 1" was still listed. frame_ls
+    showed frames terminal-t24cdc639.6/.7/.8 beside terminal-t7a260d73.1, all owned by the
+    same terminal-daemon client id. The operator had to open a shell and reattach tmux by
+    hand, with three quarters of the screen held by dead tiles.
+
+    REQUIRED BEHAVIOUR.
+    1. When the terminal daemon starts, frames (and their scenes) for terminal sessions it
+       does not hold are removed from the Hub and the Display. The user is left no failed
+       tile to close.
+    2. A new terminal is never given the title of a frame still on screen.
+    3. Sessions the daemon still holds (Display restart, Hub restart, reconnect) keep their
+       frames exactly as today.
+
+    Decide by responsibility which object owns "these frames are mine and still alive":
+    read the terminal ADRs first. Do not fix this in the Display by hiding failed tiles;
+    the Hub's stored scenes are the truth and must not keep dead terminals.
+
+    ADRS TO READ IN FULL AND CITE: docs/adr/0006, 0007, 0008;
+    docs/architecture/terminal-lifecycle.md; in DESIGN.md grep '^## DES-' and read every
+    entry on terminal frames, frame ownership, connection-scoped store keys (DES-086), dead
+    connection reaping and leases, and frame ending (DES-109). Append an ADR (in docs/adr/
+    if it is a terminal decision, else DES-136 at the end of DESIGN.md) only if the fix
+    makes a design decision; say which ADRs it builds on.
+
+    FORMAL CHECK. This is a lifecycle change. If the repository has a Z model of the
+    terminal or frame lifecycle that covers daemon restart, update it and re-run its model
+    check; if none covers it, say so in the result and name the tests that cover each
+    restart ordering (daemon up before Hub, Hub up before daemon, Display attached or not).
+    Do not open a new model inside this time box.
+
+    OO RULES IN SCOPE (.claude/rules/python-*.md; cite IDs in your result): PY-OO-5 classes
+    own data and behaviour; PY-OO-7 no helper functions beside a class; PY-CC-1 __new__ not
+    __init__; PY-EH-8 raise, do not return None; PY-TS-14 justify every | None. BEFORE: a
+    module function prune_dead_frames(hub, session_ids) called at daemon start. AFTER: the
+    object that already owns the daemon's set of live sessions answers which of its frames
+    are dead and asks for their removal through the existing operation, as a method.
+
+    RATCHET (operator ruling 2026-12-23). A regression that stays inside the metric's target
+    on new behaviour is the leader's to bless: report the file, metric and numbers to the
+    leader and keep working. A metric over its target and rising needs real restructuring
+    by responsibility. Never extract a class only to move a number.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities — a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first — is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all — it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... — they touch the operator's live
+    display. Also forbidden here: lux terminal restart and any command against the
+    operator's installed luxd-pty; use only the demo stack's own daemons.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send — realistic data, no hand-set frame_size — and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.
