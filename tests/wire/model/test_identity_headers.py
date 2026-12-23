@@ -112,6 +112,22 @@ def test_a_declared_lease_ttl_crosses_both_directions() -> None:
     assert ClientIdentity.model_validate(declaration) == identity
 
 
+def test_a_declared_friendly_name_crosses_both_directions() -> None:
+    identity = ClientIdentity(kind="app", name="voxd", friendly="Vox Player")
+    wire = ClientHeaders.to_wire(identity)
+    assert wire["X-Lux-Client-Friendly"] == "Vox%20Player" or (
+        wire["X-Lux-Client-Friendly"] == "Vox Player"
+    )
+    declaration = ClientHeaders.declaration_from(HeaderedPeer(wire))
+    assert ClientIdentity.model_validate(declaration) == identity
+
+
+def test_an_absent_friendly_name_sends_no_header() -> None:
+    assert "X-Lux-Client-Friendly" not in ClientHeaders.to_wire(
+        ClientIdentity(kind="app", name="voxd")
+    )
+
+
 def test_an_absent_lease_ttl_sends_no_header() -> None:
     # An undeclared TTL is omitted, not sent blank — the read side reads the kind
     # default, and luxd's built-ins stay permanent.

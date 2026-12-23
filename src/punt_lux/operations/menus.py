@@ -6,7 +6,7 @@ inbox armed), records that session as the bar's owner — so two sessions never
 clobber and a click routes back to the one that set it — and hands the whole
 composed bar to the replicator, the same mark-and-replicate path a scene change
 takes. ``list_menus`` reads the live bar with no reach-around, then appends the
-callback menus (``Projects``, ``Terminals``, ``Services``).
+callback menus (``Projects``, ``Services``).
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class CallbackMenuSource(Protocol):
     """The read the menu surface composes into its bar — the callback menus."""
 
     def callback_menus(self) -> list[Menu]:
-        """Return the ``Projects``, ``Terminals`` and ``Services`` menus, as built."""
+        """Return the ``Projects`` and ``Services`` menus, as built."""
         ...
 
 

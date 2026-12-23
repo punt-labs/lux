@@ -149,7 +149,8 @@ Ask your agent to show you something: "show me the open pull requests as a
 table I can filter", or "chart how long each test took, using Lux". The agent
 decides how to lay it out, and you can ask for changes the same way. Programs
 that add their own windows are in the Lux window's menus: vox's music player
-under **Services**, a new terminal under **Terminals**.
+under **Services**, a new terminal under **Services**, your computer,
+**Terminals**.
 
 ### Select local hosts
 
@@ -232,7 +233,7 @@ everything an agent can ask Lux to do.
 ## Terminals
 
 Run `lux terminal install` once on a computer. After that, **New terminal** in
-the Terminals menu opens a shell in its own Lux frame. Shells keep running if the
+Services, your computer, Terminals opens a shell in its own Lux frame. Shells keep running if the
 window restarts. The [user guide](docs/user-guide.md#terminals) has the
 details.
 

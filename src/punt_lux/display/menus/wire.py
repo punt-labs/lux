@@ -136,17 +136,6 @@ class WireAction:
             hub=self._hub,
         )
 
-    def led_by(self, machine: str) -> Self:
-        """Return this line reading ``machine :: label``, so two machines differ."""
-        return type(self)(
-            f"{machine} :: {self._label}",
-            self._item_id,
-            shortcut=self._shortcut,
-            enabled=self._enabled,
-            frame_id=self._frame_id,
-            hub=self._hub,
-        )
-
     def owned_by(self, hub: HubId) -> Self:
         """Return this line routing its clicks to *hub*."""
         return type(self)(
@@ -378,6 +367,11 @@ class WireMenu:
         return self._host
 
     @property
+    def is_host(self) -> bool:
+        """Return whether this submenu is a host, titled by the machine itself."""
+        return self._project.is_host
+
+    @property
     def label(self) -> str:
         """Return the title this menu shows."""
         return self._label
@@ -433,15 +427,6 @@ class WireMenu:
             self._host,
             self._project,
             hub,
-        )
-
-    def with_lines_led_by(self, machine: str) -> Self:
-        """Return this menu with each direct command led by *machine*."""
-        return self.joined_with(
-            [
-                entry.led_by(machine) if isinstance(entry, WireAction) else entry
-                for entry in self._entries
-            ]
         )
 
     def titled(self, title: Callable[[WireMenu], str]) -> Self:

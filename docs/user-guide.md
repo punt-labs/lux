@@ -25,8 +25,8 @@ failing rows red", "add a column for the author".
 with Claude Code sessions, and the entries they and their programs added,
 such as **Z-Spec Tutorial** from z-spec.
 Programs that run on the machine rather than in a repository are under
-**Services**, such as **Music** from vox, and **New terminal** is under
-**Terminals**. Clicking an entry opens its frame.
+**Services**, in a submenu for each computer, such as **Music** from vox, and
+**New terminal** is under **Services**, your computer, **Terminals**. Clicking an entry opens its frame.
 
 ## How Lux Fits Together
 
@@ -89,10 +89,11 @@ submenu, and entries that read the same are numbered (**Z-Spec Tutorial**, **Z-S
 Two checkouts that share a directory name, such as `~/work/lux` and
 `~/forks/lux`, are separate submenus numbered `lux` and `lux (2)`. A program
 with no repository is not a project. A machine-wide program such as vox's
-daemon is listed under the **Services** menu, in a submenu named for itself, and
-the terminal service under **Terminals**. A menu with nothing in it is not
-shown, so the bar reads Lux, Projects, Terminals, Services, Windows, Help only as
-far as each has entries. Which session a window belongs to stays in the window's title and its **i**
+daemon is listed under the **Services** menu, in a submenu for its computer and
+then one named for itself, which is the friendly name the program declares or
+else its own name. The terminal service is there as **Terminals**. A menu with
+nothing in it is not shown, so the bar reads Lux, Projects, Services, Windows,
+Help only as far as each has entries. Which session a window belongs to stays in the window's title and its **i**
 popup.
 
 A session's MCP connection answers only when the agent calls a tool; it cannot
@@ -199,8 +200,8 @@ removed.
 ## Terminals
 
 Run `lux terminal install` once on each machine whose shells you want in Lux.
-It starts the terminal service, which adds **New terminal** to the Terminals
-menu. Each click opens one more shell in its own frame, titled `Terminal N`
+It starts the terminal service, which adds **New terminal** under Services,
+your computer, Terminals. Each click opens one more shell in its own frame, titled `Terminal N`
 with the lowest number no running terminal holds. A frame closes when its
 shell exits, and its close button (×) ends the shell.
 

@@ -3,7 +3,8 @@
 A client of Lux carries a *connection*, not an identity, until it declares one.
 :class:`ClientIdentity` is that declaration: what kind of client it is, the name
 the Hub shows for it, the repository it works in, and — for an agent — its
-persona handle. Under the same-user-localhost trust model the Hub records the
+persona handle. A daemon may also declare the friendly name Services lists it
+under. Under the same-user-localhost trust model the Hub records the
 declaration and verifies nothing; identity here is for attribution, not access
 control.
 
@@ -44,6 +45,8 @@ ClientKind = Literal["mcp-session", "cli", "applet", "app"]
 
 # What the terminal daemon calls itself on the wire.
 _TERMINAL_DAEMON_NAME = "luxd-pty"
+# What the terminal daemon asks Services to list it as.
+_TERMINAL_DAEMON_FRIENDLY = "Terminals"
 
 # A real, displayable label: whitespace is stripped and the result must be
 # non-empty, so a blank or whitespace-only name is rejected declaratively rather
@@ -108,6 +111,9 @@ class ClientIdentity(BaseModel):
     # Absent is not a give-up: it is the documented "use my kind's default" state,
     # which keeps luxd's built-ins permanent. A present value is bounded.
     lease_ttl: _LeaseTtl | None = None
+    # The name the daemon asks to be listed under in Services. Absence is the
+    # documented contract: a daemon that declares none is listed under its own name.
+    friendly: _Label | None = None
 
     @field_validator("repo")
     @classmethod
@@ -150,7 +156,7 @@ class ClientIdentity(BaseModel):
             raise ValueError(msg)
         return value
 
-    @field_validator("name", "repo", "agent")
+    @field_validator("name", "repo", "agent", "friendly")
     @classmethod
     def _reject_nul(cls, value: str | None) -> str | None:
         """Reject a NUL in any field, wherever the declaration came from.
@@ -194,12 +200,22 @@ class ClientIdentity(BaseModel):
     @classmethod
     def terminal_daemon(cls, lease_ttl: float) -> Self:
         """Return the identity ``luxd-pty`` declares to the Hub."""
-        return cls(kind="app", name=_TERMINAL_DAEMON_NAME, lease_ttl=lease_ttl)
+        return cls(
+            kind="app",
+            name=_TERMINAL_DAEMON_NAME,
+            lease_ttl=lease_ttl,
+            friendly=_TERMINAL_DAEMON_FRIENDLY,
+        )
 
-    @property
-    def is_terminal_daemon(self) -> bool:
-        """True for the terminal daemon, which the menu lists under Terminals."""
-        return self.kind == "app" and self.name == _TERMINAL_DAEMON_NAME
+    def listed_as(self, fallback: str) -> str:
+        """Return the name Services lists this client under.
+
+        That is its friendly name, else *fallback*. A daemon states its own friendly
+        name; Lux holds no table of other tools' names, so one that declares none is
+        listed under the name its caller holds for it, which is the name it connects
+        as.
+        """
+        return self.friendly or fallback
 
     @property
     def is_agent(self) -> bool:

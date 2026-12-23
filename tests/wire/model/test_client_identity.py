@@ -265,3 +265,21 @@ def test_a_root_checkout_is_named_by_its_path() -> None:
     identity = ClientIdentity(kind="mcp-session", name="claude", repo="/")
 
     assert identity.project_name == "/"
+
+
+def test_a_friendly_name_with_a_nul_is_rejected() -> None:
+    with pytest.raises(ValidationError) as exc:
+        ClientIdentity(kind="app", name="voxd", friendly="Vox\x00Player")
+    assert "NUL" in str(exc.value)
+
+
+def test_a_blank_friendly_name_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        ClientIdentity(kind="app", name="voxd", friendly="   ")
+
+
+def test_a_friendly_name_does_not_change_the_connection_id() -> None:
+    plain = ClientIdentity(kind="app", name="voxd", host="mac")
+    named = ClientIdentity(kind="app", name="voxd", host="mac", friendly="Vox Player")
+
+    assert plain.connection_id == named.connection_id

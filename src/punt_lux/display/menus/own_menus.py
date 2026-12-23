@@ -109,7 +109,7 @@ class OwnMenus:
         """Return Windows and Help — the display owns the two rightmost sections.
 
         The bar composer places agent-supplied and callback (``Projects``,
-        ``Terminals``, ``Services``) sections between :meth:`lux_section` and
+        ``Services``) sections between :meth:`lux_section` and
         these, so ``Projects`` reads second-from-left and window-chrome menus
         stay pinned to the right.
         """

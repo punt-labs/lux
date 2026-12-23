@@ -1,9 +1,10 @@
-"""The Display shows the top-level menus a Hub lists, in one bar order (DES-117)."""
+"""The Display shows the top-level menus a Hub lists, in one bar order (DES-133)."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from punt_lux.kernel.local_host import LocalHost
 from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.menu_models import Menu, MenuAction
 from tests.display.replica.test_projects_tree import _bar, _item
@@ -16,6 +17,9 @@ if TYPE_CHECKING:
 
     from punt_lux.display.replica.menu_replica import MenuReplica
     from punt_lux.wire.model.menu_models import MenuEntry
+
+
+HOST = LocalHost.name()
 
 
 def _hub_leaves(
@@ -51,13 +55,12 @@ def _send_to_display(menus: list[Menu], hub: HubId) -> MenuReplica:
     return manager
 
 
-def test_the_bar_reads_lux_projects_terminals_services_windows_help() -> None:
+def test_the_bar_reads_lux_projects_services_windows_help() -> None:
     manager = _send_to_display(_live_hub_menus(), HubId("h", 1))
 
     assert [s.label for s in manager.menu_model().sections] == [
         "Lux",
         "Projects",
-        "Terminals",
         "Services",
         "Windows",
         "Help",
@@ -75,19 +78,23 @@ def test_the_display_lists_what_the_hub_lists() -> None:
 def test_a_services_command_is_under_services_then_its_service() -> None:
     manager = _send_to_display(_live_hub_menus(), HubId("h", 1))
 
-    assert ((("Services", "voxd")), "Music") in _display_leaves(manager)
+    assert (("Services", HOST, "voxd"), "Music") in _display_leaves(manager)
 
 
 def test_the_bar_draws_the_services_submenu() -> None:
     manager = _send_to_display(_live_hub_menus(), HubId("h", 1))
 
-    assert _bar(manager).labels_under("Services", "voxd") == ("Music",)
+    assert _bar(manager).labels_under("Services") == (HOST,)
+    assert _bar(manager).labels_under("Services", HOST) == ("Terminals", "voxd")
+    assert _bar(manager).labels_under("Services", HOST, "voxd") == ("Music",)
 
 
-def test_terminals_holds_new_terminal_with_no_submenu_between() -> None:
+def test_new_terminal_is_under_services_then_the_host_then_terminals() -> None:
     manager = _send_to_display(_live_hub_menus(), HubId("h", 1))
 
-    assert _bar(manager).labels_under("Terminals") == ("New terminal",)
+    assert _bar(manager).labels_under("Services", HOST, "Terminals") == (
+        "New terminal",
+    )
 
 
 def test_hubs_that_send_different_menus_still_give_one_bar_order() -> None:
@@ -107,37 +114,41 @@ def test_hubs_that_send_different_menus_still_give_one_bar_order() -> None:
 
 
 def _terminal_hub(host: str, pid: int) -> tuple[HubId, list[dict[str, object]]]:
-    return HubId(host, pid), [wire_menu("Terminals", [_item("New terminal")])]
-
-
-def _terminal_lines(manager: MenuReplica) -> list[str]:
-    return sorted(
-        label for path, label in _display_leaves(manager) if path == ("Terminals",)
+    """One machine's Hub, sending its terminal daemon under its host."""
+    terminals = wire_menu("Terminals", [_item("New terminal")], host=host)
+    services = wire_menu(
+        "Services",
+        [wire_menu(host, [terminals], project=f"host\x1f{host}", base=host)],
     )
+    return HubId(host, pid), [services]
 
 
-def test_one_machine_keeps_the_bare_new_terminal() -> None:
-    manager = make_menu_replica()
-    hub, menus = _terminal_hub("mac", 1)
-    manager.replace_callback_menus(menus, hub=hub)
-
-    assert _terminal_lines(manager) == ["New terminal"]
-
-
-def test_two_machines_each_name_theirs() -> None:
+def test_two_machines_are_two_host_submenus_each_with_its_terminals() -> None:
     manager = make_menu_replica()
     for host, pid in (("mac", 1), ("pc", 2)):
         hub, menus = _terminal_hub(host, pid)
         manager.replace_callback_menus(menus, hub=hub)
 
-    assert _terminal_lines(manager) == ["mac :: New terminal", "pc :: New terminal"]
+    assert _bar(manager).labels_under("Services") == ("mac", "pc")
+    assert _bar(manager).labels_under("Services", "pc", "Terminals") == (
+        "New terminal",
+    )
 
 
-def test_a_machine_leaving_returns_the_other_to_the_bare_label() -> None:
+def test_two_hubs_on_one_machine_are_one_host_submenu() -> None:
+    manager = make_menu_replica()
+    for pid in (1, 2):
+        _hub, menus = _terminal_hub("mac", pid)
+        manager.replace_callback_menus(menus, hub=HubId("mac", pid))
+
+    assert _bar(manager).labels_under("Services") == ("mac",)
+
+
+def test_a_machine_leaving_removes_its_host_submenu() -> None:
     manager = make_menu_replica()
     for host, pid in (("mac", 1), ("pc", 2)):
         hub, menus = _terminal_hub(host, pid)
         manager.replace_callback_menus(menus, hub=hub)
     manager.forget_hub(HubId("pc", 2))
 
-    assert _terminal_lines(manager) == ["New terminal"]
+    assert _bar(manager).labels_under("Services") == ("mac",)

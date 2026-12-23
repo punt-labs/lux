@@ -55,3 +55,55 @@ def test_distinct_projects_on_one_machine_are_not_a_shared_title_beside_a_dup(
         ArrivalWarnings().arrived(HubId("h", 1), [_top(a, b, pc, pc_again)])
 
     assert len(_shared(caplog)) == 1
+
+
+def test_a_host_submenu_is_titled_by_its_machine_and_needs_no_host(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    host = wire_menu("mac", [], project="host\x1fmac", base="mac")
+
+    with caplog.at_level(logging.WARNING):
+        ArrivalWarnings().arrived(
+            HubId("h", 1), [checked_menu(wire_menu("Services", [host]))]
+        )
+
+    assert caplog.records == []
+
+
+def _services(*daemons: dict[str, object]) -> WireMenu:
+    host = wire_menu("mac", list(daemons), project="host\x1fmac", base="mac")
+    return checked_menu(wire_menu("Services", [host]))
+
+
+def test_a_services_daemon_that_names_no_host_is_warned_about(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    daemon = wire_menu("Terminals", [], host="")
+
+    with caplog.at_level(logging.WARNING):
+        ArrivalWarnings().arrived(HubId("h", 1), [_services(daemon)])
+
+    assert "without a host" in caplog.text
+
+
+def test_two_daemons_under_one_host_sharing_a_title_are_warned_about(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    first = wire_menu("Terminals", [], host="mac")
+    second = wire_menu("Terminals", [], host="mac")
+
+    with caplog.at_level(logging.WARNING):
+        ArrivalWarnings().arrived(HubId("h", 1), [_services(first, second)])
+
+    assert len(_shared(caplog)) == 1
+
+
+def test_a_daemon_that_names_its_host_is_not_warned_about(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    daemon = wire_menu("Terminals", [], host="mac")
+
+    with caplog.at_level(logging.WARNING):
+        ArrivalWarnings().arrived(HubId("h", 1), [_services(daemon)])
+
+    assert caplog.records == []

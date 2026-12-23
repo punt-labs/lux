@@ -66,6 +66,15 @@ def _titled(menus: list[Menu], top: str = "Projects") -> list[tuple[str, str | N
     return [(e.label, e.host) for e in _top(menus, top).items if isinstance(e, Menu)]
 
 
+def _hosts(menus: list[Menu]) -> list[tuple[str, list[str]]]:
+    """Each host submenu under Services, with the names listed under it."""
+    return [
+        (host.label, [e.label for e in host.items if isinstance(e, Menu)])
+        for host in _top(menus, "Services").items
+        if isinstance(host, Menu)
+    ]
+
+
 def test_the_top_level_menu_is_named_projects() -> None:
     menus = _menus(("a", _session("claude", "/w/lux", "Alerts")))
 
@@ -115,7 +124,7 @@ def test_a_program_with_no_repository_is_a_service_named_for_itself() -> None:
     )
 
     assert _submenus(menus) == {"lux": ["Alerts"]}
-    assert _submenus(menus, "Services") == {"voxd": ["Music"]}
+    assert _hosts(menus) == [("mac", ["voxd"])]
 
 
 def test_items_sort_by_label_and_equal_labels_number_in_connection_order() -> None:
@@ -149,7 +158,7 @@ def test_every_submenu_carries_the_host_its_clients_declared() -> None:
     )
 
     assert sorted(_titled(menus)) == [("lux", "okinos"), ("lux", "pembroke")]
-    assert _titled(menus, "Services") == [("voxd", "okinos")]
+    assert _hosts(menus) == [("okinos", ["voxd"])]
 
 
 def test_one_checkout_is_one_submenu_with_two_frame_labels() -> None:
@@ -256,7 +265,7 @@ def test_a_headless_app_on_two_machines_is_numbered_within_each() -> None:
         ("b", _session("voxd", None, "Music", host="linux")),
     )
 
-    assert _titled(menus, "Services") == [("voxd", "mac"), ("voxd", "linux")]
+    assert _hosts(menus) == [("linux", ["voxd"]), ("mac", ["voxd"])]
 
 
 def test_a_headless_app_keeps_its_title_when_another_machines_app_leaves() -> None:
@@ -271,7 +280,7 @@ def test_a_headless_app_keeps_its_title_when_another_machines_app_leaves() -> No
 
     read = menu.read(NamedSessions.over(live, roster))
 
-    assert _titled(read, "Services") == [("voxd", "linux")]
+    assert _hosts(read) == [("linux", ["voxd"])]
 
 
 def _project_menus(menus: list[Menu], top: str = "Projects") -> list[Menu]:
@@ -295,7 +304,9 @@ def test_a_checkout_submenu_declares_its_project_and_unnumbered_base() -> None:
 def test_a_headless_submenu_declares_its_session_key() -> None:
     menus = _menus(("a", _session("voxd", None, "Music", host="mac")))
 
-    (menu,) = _project_menus(menus, "Services")
+    (host,) = _project_menus(menus, "Services")
+    (menu,) = host.items
+    assert isinstance(menu, Menu)
 
     assert (menu.base, (menu.project or "").startswith("session\x1f")) == (
         "voxd",
@@ -317,3 +328,11 @@ def test_sessions_at_the_root_share_one_submenu_whatever_they_are_called() -> No
     )
 
     assert _submenus(menus) == {"/": ["Alerts", "Build"]}
+
+
+def test_a_host_submenu_declares_its_host_as_project_and_base() -> None:
+    menus = _menus(("a", _session("voxd", None, "Music", kind="app", host="mac")))
+
+    (host,) = _project_menus(menus, "Services")
+
+    assert (host.label, host.project, host.base) == ("mac", "host\x1fmac", "mac")

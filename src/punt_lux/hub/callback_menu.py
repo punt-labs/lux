@@ -3,11 +3,12 @@
 The menu nests one way: ``<top menu> ▸ <submenu> ▸ <command>``. A client that
 declares a repository is listed under ``Projects``, one submenu per checkout; every
 session in one checkout on one host shares a submenu (DES-103). A client with no
-repository is a machine-wide service, listed under ``Services`` in a submenu named
-for itself (voxd). The terminal daemon is listed under ``Terminals`` with its one
-command directly under the menu (DES-117). DES-064's collision-numbering tells two
-different checkouts of one directory name apart (``lux``, ``lux (2)``), and entries
-that read the same within one submenu are numbered too (``Notes``, ``Notes (2)``).
+repository is a machine-wide service, listed under ``Services``, in a submenu for
+its host and then one named for itself: the name it declares, else its program
+(``Services ▸ mac ▸ Terminals ▸ New terminal``, DES-133). DES-064's
+collision-numbering tells two different checkouts of one directory name apart
+(``lux``, ``lux (2)``), and entries that read the same within one submenu are
+numbered too (``Notes``, ``Notes (2)``).
 
 The menu is the live roster made visible. A submenu exists exactly while at
 least one of its members holds a lease — presence of those who registered,

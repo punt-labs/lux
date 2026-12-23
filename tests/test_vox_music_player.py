@@ -159,11 +159,13 @@ def test_the_music_build_shows_one_voxd_submenu_with_a_music_leaf() -> None:
 
     menus = CallbackMenu().read(clients.named_sessions())
 
-    # voxd works in no repository, so it is a service: one submenu under
-    # Services, named for itself, with the Music leaf whose id round-trips a
+    # voxd works in no repository, so it is a service: one submenu under its host
+    # under Services, named for itself, with the Music leaf whose id round-trips a
     # click back to voxd's connection.
     assert [menu.label for menu in menus] == ["Services"]
-    voxd = menus[0].items[0]
+    host = menus[0].items[0]
+    assert isinstance(host, Menu)
+    voxd = host.items[0]
     assert isinstance(voxd, Menu)
     assert voxd.label == "voxd"
     leaf = voxd.items[0]

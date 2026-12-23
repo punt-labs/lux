@@ -16,7 +16,7 @@ from punt_lux.wire.model.top_menu import TopMenu, TopMenuListing
         (ClientIdentity(kind="cli", name="lux-cli", repo="/w/lux"), TopMenu.PROJECTS),
         (ClientIdentity(kind="app", name="voxd"), TopMenu.SERVICES),
         (ClientIdentity(kind="cli", name="lux-cli"), TopMenu.SERVICES),
-        (ClientIdentity.terminal_daemon(lease_ttl=30), TopMenu.TERMINALS),
+        (ClientIdentity.terminal_daemon(lease_ttl=30), TopMenu.SERVICES),
     ],
 )
 def test_an_identity_is_listed_under_one_menu(
@@ -30,18 +30,14 @@ def test_an_app_that_merely_resembles_the_daemon_is_a_service() -> None:
 
 
 def test_the_menus_are_in_bar_order() -> None:
-    assert [menu.label for menu in TopMenu] == ["Projects", "Terminals", "Services"]
+    assert [menu.label for menu in TopMenu] == ["Projects", "Services"]
 
 
 def test_rank_follows_the_bar_and_puts_an_unknown_menu_last() -> None:
-    ranks = [TopMenu.rank(label) for label in ("Projects", "Terminals", "Services")]
+    ranks = [TopMenu.rank(label) for label in ("Projects", "Services")]
 
-    assert ranks == [0, 1, 2]
-    assert TopMenu.rank("Elsewhere") == 3
-
-
-def test_only_terminals_holds_commands_without_a_submenu() -> None:
-    assert [menu for menu in TopMenu if not menu.nests_clients] == [TopMenu.TERMINALS]
+    assert ranks == [0, 1]
+    assert TopMenu.rank("Elsewhere") == 2
 
 
 def _in_services(name: str) -> TopMenuListing:
@@ -61,11 +57,35 @@ def test_a_nesting_menu_holds_each_listing_as_a_submenu() -> None:
     assert (menu.label, [type(i) for i in menu.items]) == ("Projects", [Menu])
 
 
-def test_terminals_holds_its_listings_commands_directly() -> None:
-    menu = TopMenu.TERMINALS.menu_of([_in_services("pty")])
+def test_services_holds_each_listing_under_its_host() -> None:
+    listing = TopMenuListing(
+        TopMenu.SERVICES,
+        Menu(label="Vox Player", items=[MenuAction(id="m", label="Go")], host="mac"),
+    )
+
+    menu = TopMenu.SERVICES.menu_of([listing])
 
     assert menu is not None
-    assert (menu.label, [type(i) for i in menu.items]) == ("Terminals", [MenuAction])
+    (host,) = menu.items
+    assert isinstance(host, Menu)
+    assert (host.label, [getattr(i, "label", "") for i in host.items]) == (
+        "mac",
+        ["Vox Player"],
+    )
+
+
+def test_two_hosts_are_two_submenus_in_host_order() -> None:
+    def on(host: str, name: str) -> TopMenuListing:
+        return TopMenuListing(TopMenu.SERVICES, Menu(label=name, items=[], host=host))
+
+    menu = TopMenu.SERVICES.menu_of([on("mac", "a"), on("linux", "b"), on("mac", "c")])
+
+    assert menu is not None
+    assert [
+        (h.label, [getattr(i, "label", "") for i in h.items])
+        for h in menu.items
+        if isinstance(h, Menu)
+    ] == [("linux", ["b"]), ("mac", ["a", "c"])]
 
 
 def test_menus_over_groups_by_menu_in_bar_order_and_sorts_by_label() -> None:
@@ -79,5 +99,21 @@ def test_menus_over_groups_by_menu_in_bar_order_and_sorts_by_label() -> None:
 
     assert [(m.label, [getattr(i, "label", "") for i in m.items]) for m in menus] == [
         ("Projects", ["a", "b"]),
-        ("Services", ["vox"]),
+        ("Services", [getattr(menus[1].items[0], "label", "")]),
     ]
+
+
+def test_a_declared_friendly_name_is_what_services_lists() -> None:
+    identity = ClientIdentity(kind="app", name="voxd", friendly="Vox Player")
+
+    assert identity.listed_as("voxd") == "Vox Player"
+
+
+def test_without_a_friendly_name_the_daemon_keeps_the_name_it_is_given() -> None:
+    assert ClientIdentity(kind="app", name="voxd").listed_as("voxd") == "voxd"
+
+
+def test_the_terminal_daemon_declares_terminals() -> None:
+    identity = ClientIdentity.terminal_daemon(lease_ttl=30)
+
+    assert identity.listed_as(identity.name) == "Terminals"

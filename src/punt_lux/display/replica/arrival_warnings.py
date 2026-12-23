@@ -38,15 +38,33 @@ class ArrivalWarnings:
         project, so they share a title; that is warned about on every arrival
         that has it, never per frame.
         """
-        subs = [s for top in menus for s in top.entries if isinstance(s, WireMenu)]
+        subs = self._projects_under(menus)
         if hub not in self._warned and not all(sub.host for sub in subs):
             self._warned.add(hub)
             logger.warning(
-                "Hub %r sent a Projects submenu without a host; its projects"
+                "Hub %r sent a submenu without a host; its entries"
                 " cannot be told from another machine's",
                 hub,
             )
         self._warn_shared(hub, subs)
+
+    @staticmethod
+    def _projects_under(menus: Iterable[WireMenu]) -> list[WireMenu]:
+        """Return the submenus that name a project or a service.
+
+        A host is titled by its machine, so it is not one itself; the daemons
+        inside it are.
+        """
+        found: list[WireMenu] = []
+        for top in menus:
+            for sub in ArrivalWarnings._submenus(top):
+                found.extend(ArrivalWarnings._submenus(sub) if sub.is_host else [sub])
+        return found
+
+    @staticmethod
+    def _submenus(menu: WireMenu) -> list[WireMenu]:
+        """Return the menus directly under *menu*, leaving out its commands."""
+        return [e for e in menu.entries if isinstance(e, WireMenu)]
 
     @staticmethod
     def _warn_shared(hub: HubId, subs: list[WireMenu]) -> None:
@@ -57,7 +75,7 @@ class ArrivalWarnings:
         for (label, host), shared in sorted(titled.items()):
             if shared > projects[(label, host)]:
                 logger.warning(
-                    "Hub %r sent %d Projects submenus titled %r on host %r;"
+                    "Hub %r sent %d submenus titled %r on host %r;"
                     " they share one title",
                     hub,
                     shared,
