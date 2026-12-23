@@ -53,6 +53,17 @@ class Chord:
         """Return ``key`` under the Lux modifier alone."""
         return cls(key, frozenset({Modifier.LUX}))
 
+    def on(self, platform: Platform) -> Chord:
+        """Return this chord with Ctrl+Shift spelled as the Lux modifier it means.
+
+        Off macOS the Lux modifier is Ctrl+Shift, and a press reports as Lux, so a
+        chord written with both is the Lux chord. On macOS they stay as written.
+        """
+        pair = {Modifier.CTRL, Modifier.SHIFT}
+        if platform is Platform.MAC or not pair <= self.modifiers:
+            return self
+        return Chord(self.key, (self.modifiers - pair) | {Modifier.LUX})
+
     def label(self, platform: Platform) -> str:
         """Return the chord as a menu shows it: ``Ctrl+Shift+W``, ``Cmd+W``."""
         return self._joined(lambda m: self._modifier_label(m, platform))

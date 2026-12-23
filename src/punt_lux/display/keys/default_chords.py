@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar, final
 
-from punt_lux.display.keys.chord import Chord, Platform
+from punt_lux.display.keys.chord import Chord
 from punt_lux.display.keys.key_action import KeyAction
 
 __all__ = ["DefaultChords"]
@@ -12,11 +12,10 @@ __all__ = ["DefaultChords"]
 
 @final
 class DefaultChords:
-    """Own the default chords, one set per platform.
+    """Own the default chords: the Lux modifier plus a key, for every action.
 
-    Every action is the Lux modifier plus a key: Ctrl+Shift on Linux and
-    Windows, Cmd on macOS. A platform lists here only the chords that differ
-    from that, for a desktop that already takes the usual one.
+    The platform decides only what the Lux modifier is: Ctrl+Shift on Linux and
+    Windows, Cmd on macOS. A chord a desktop takes is moved in this table.
     """
 
     _KEYS: ClassVar[dict[KeyAction, str]] = {
@@ -34,14 +33,9 @@ class DefaultChords:
         KeyAction.TOGGLE_FULLSCREEN: "F",
         KeyAction.TOGGLE_FLOAT: "T",
     }
-    _DIFFERENT: ClassVar[dict[Platform, dict[KeyAction, Chord]]] = {
-        Platform.MAC: {},
-        Platform.OTHER: {},
-    }
     __slots__ = ()
 
     @classmethod
-    def for_platform(cls, platform: Platform) -> dict[KeyAction, Chord]:
-        """Return the default chord of every action on ``platform``."""
-        chords = {action: Chord.lux(key) for action, key in cls._KEYS.items()}
-        return chords | cls._DIFFERENT[platform]
+    def table(cls) -> dict[KeyAction, Chord]:
+        """Return the default chord of every action."""
+        return {action: Chord.lux(key) for action, key in cls._KEYS.items()}

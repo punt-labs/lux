@@ -31,8 +31,8 @@ def _rebound() -> KeyLayout:
 
 
 def _bound(chords: HubItemChords, layout: KeyLayout) -> KeyMap:
-    declared = [b.shortcut for b in _projects().bindings()]
-    return layout.keymap().with_menu(chords.applied(declared))
+    shown = [b.shortcut for b in _projects().rekeyed(chords).bindings()]
+    return layout.keymap().with_menu(shown)
 
 
 def test_a_named_item_shows_the_keymap_chord_not_the_one_the_hub_declared() -> None:

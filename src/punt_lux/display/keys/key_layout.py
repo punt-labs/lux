@@ -6,7 +6,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.keys.chord import Chord, Modifier, Platform
+from punt_lux.display.keys.chord import Chord, Platform
 from punt_lux.display.keys.default_chords import DefaultChords
 from punt_lux.display.keys.hub_item_chords import HubItemChords
 from punt_lux.display.keys.key_action import HubItem, KeyAction
@@ -61,12 +61,12 @@ class KeyLayout:
     @classmethod
     def defaults(cls, platform: Platform) -> Self:
         """Return the layout a user who wrote no file has on ``platform``."""
-        return cls(platform, DefaultChords.for_platform(platform))
+        return cls(platform, DefaultChords.table())
 
     @classmethod
     def requested(cls, platform: Platform, entries: Mapping[str, object]) -> Self:
         """Return the defaults with ``entries``, action name to chord, laid over."""
-        defaults = DefaultChords.for_platform(platform)
+        defaults = DefaultChords.table()
         asked: dict[KeyAction, Chord] = {}
         refusals: list[Refusal] = []
         for name, text in entries.items():
@@ -132,12 +132,11 @@ class KeyLayout:
         if not shortcut.binds_on(platform):
             msg = f"{text!r} binds on the other platform; write Mod for this one"
             raise ValueError(msg)
-        chord = shortcut.chord
+        chord = shortcut.chord.on(platform)
         if not Shortcut.is_key(chord.key):
             msg = f"unknown key {chord.key!r}"
             raise ValueError(msg)
-        if Modifier.LUX in chord.modifiers:
-            KeyMap.require_bindable(chord)
+        KeyMap.require_bindable(chord)
         return chord
 
     @staticmethod

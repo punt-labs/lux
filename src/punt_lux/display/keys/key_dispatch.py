@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
     from punt_lux.display.keys.chord import Chord
-    from punt_lux.display.keys.key_layout import KeyLayout
     from punt_lux.display.keys.key_map import MenuShortcut
 
 __all__ = ["ChordSource", "KeyDispatch", "MenuShortcuts", "TileSink"]
@@ -85,14 +84,14 @@ class KeyDispatch:
         return self
 
     @classmethod
-    def standard(cls, *, layout: KeyLayout, tiles: TileSink, menus: HubMenus) -> Self:
-        """Return the Display's dispatch: ``layout``'s chords, ImGui's keys, claims."""
+    def standard(cls, *, keys: KeyMap, tiles: TileSink, menus: HubMenus) -> Self:
+        """Return the Display's dispatch: ``keys``, ImGui's keys, shared claims."""
         return cls(
-            base=layout.keymap(),
+            base=keys,
             chords=ImGuiChords(),
             claims=KeyClaims.shared(),
             tiles=tiles,
-            menu=ShortcutIndex(menus, layout.hub_chords()),
+            menu=ShortcutIndex(menus),
         )
 
     def run(self) -> None:

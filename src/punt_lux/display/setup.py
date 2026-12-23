@@ -62,7 +62,7 @@ class DisplaySetup:
     @staticmethod
     def keys(layout: KeyLayout, tiles: TileSink, menus: HubMenus) -> KeyDispatch:
         """Return the Display's key dispatch, binding chords to tiles and Hub menus."""
-        return KeyDispatch.standard(layout=layout, tiles=tiles, menus=menus)
+        return KeyDispatch.standard(keys=layout.keymap(), tiles=tiles, menus=menus)
 
     @staticmethod
     def parameters() -> Any:

@@ -106,8 +106,8 @@ def test_new_terminal_moves_the_hub_item_to_the_new_chord(
     tmp_path: Path, log: DisplayLog
 ) -> None:
     layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+K"\n', log)
-    declared = [MenuShortcut(NEW_TERMINAL_ITEM, "Mod+Return")]
-    bound = layout.keymap().with_menu(layout.hub_chords().applied(declared))
+    shown = layout.hub_chords().shortcut_for("New terminal", "Mod+Return")
+    bound = layout.keymap().with_menu([MenuShortcut(NEW_TERMINAL_ITEM, shown)])
     assert bound.resolve(Chord.lux("K")) == MenuFire(NEW_TERMINAL_ITEM)
     assert bound.resolve(Chord.lux("Return")) is Unbound.NOTHING
 

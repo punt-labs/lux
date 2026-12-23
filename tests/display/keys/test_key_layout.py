@@ -93,3 +93,38 @@ def test_a_literal_cmd_chord_binds_on_macos() -> None:
     layout = KeyLayout.requested(Platform.MAC, {"close": "Cmd+Q"})
     assert layout.chords[KeyAction.CLOSE] == Chord.lux("Q")
     assert layout.refusals == ()
+
+
+def test_ctrl_shift_is_the_lux_modifier_off_macos() -> None:
+    layout = KeyLayout.requested(Platform.OTHER, {"toggle-float": "Ctrl+Shift+Y"})
+    assert layout.chords[KeyAction.TOGGLE_FLOAT] == Chord.lux("Y")
+    assert layout.refusals == ()
+
+
+def test_ctrl_shift_taken_by_a_default_is_refused_as_that_chord() -> None:
+    layout = KeyLayout.requested(Platform.OTHER, {"toggle-float": "Ctrl+Shift+W"})
+    assert layout.chords[KeyAction.TOGGLE_FLOAT] == Chord.lux("T")
+    assert [r.entry for r in layout.refusals] == ["toggle-float"]
+    assert "close" in layout.refusals[0].reason
+
+
+def test_ctrl_shift_is_no_chord_of_the_display_on_macos() -> None:
+    layout = KeyLayout.requested(Platform.MAC, {"close": "Ctrl+Shift+Q"})
+    assert [r.entry for r in layout.refusals] == ["close"]
+    assert layout.chords[KeyAction.CLOSE] == Chord.lux("W")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Return", "Shift+Return", "Ctrl+C", "Ctrl+V", "Ctrl+Q", "Alt+Q", "Ctrl+Alt+Q"],
+)
+def test_a_chord_without_the_lux_modifier_is_refused(text: str) -> None:
+    layout = KeyLayout.requested(Platform.OTHER, {"close": text})
+    assert [r.entry for r in layout.refusals] == ["close"]
+    assert layout.chords[KeyAction.CLOSE] == Chord.lux("W")
+    assert "terminal" in layout.refusals[0].reason
+
+
+def test_ctrl_shift_c_is_the_terminals_copy() -> None:
+    layout = KeyLayout.requested(Platform.OTHER, {"close": "Ctrl+Shift+C"})
+    assert [r.entry for r in layout.refusals] == ["close"]

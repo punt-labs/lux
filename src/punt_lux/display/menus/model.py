@@ -122,10 +122,6 @@ class MenuModel:
         """Return the top-level menus, in display order."""
         return self._sections
 
-    def rekeyed(self, chords: HubItemChords) -> Self:
-        """Return this model with every item showing the chord ``chords`` gives it."""
-        return type(self)([section.rekeyed(chords) for section in self._sections])
-
     def render(self, imgui: Any, id_suffix: str = "") -> bool:
         """Render every menu, returning whether any item was activated."""
         fired = False

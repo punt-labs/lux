@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Mapping
 
     from punt_lux.display.keys.chord import Chord
-    from punt_lux.display.keys.key_map import MenuShortcut
 
 __all__ = ["HubItemChords"]
 
@@ -34,10 +32,3 @@ class HubItemChords:
         """Return the shortcut the item ``label`` shows and binds."""
         chord = self._chords.get(label)
         return declared if chord is None else chord.spelling()
-
-    def applied(self, items: Iterable[MenuShortcut]) -> tuple[MenuShortcut, ...]:
-        """Return ``items`` with each shortcut the one :meth:`shortcut_for` gives."""
-        return tuple(
-            replace(item, shortcut=self.shortcut_for(item.label, item.shortcut))
-            for item in items
-        )

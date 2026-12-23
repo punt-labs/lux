@@ -9,9 +9,8 @@ from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.menus import MenuModel
 from punt_lux.display.menus.own_menus import OwnMenus as OwnMenus  # reexport
-from punt_lux.display.replica.hub_menu_decoder import HubMenuDecoder
+from punt_lux.display.replica.hub_sections import HubSections
 from punt_lux.display.replica.menu_surfaces import MenuSurfaces
-from punt_lux.display.replica.projects_bar import ProjectsBar
 from punt_lux.display.replica.replicated_menus import ReplicatedMenus
 from punt_lux.wire.model.identity import HubId
 
@@ -35,20 +34,11 @@ _NO_HUB = HubId.stub()
 class MenuReplica:
     """Bind the replicated menu state to both rendering surfaces."""
 
-    _emit_event: Callable[[RemoteEventHandlerInvocation], None]
-    _on_raise_frame: Callable[[str, HubId], None]
     _own: OwnMenus
     _menus: ReplicatedMenus
-    _projects_bar: ProjectsBar
+    _hub_sections: HubSections
     _surfaces: MenuSurfaces
-    __slots__ = (
-        "_emit_event",
-        "_menus",
-        "_on_raise_frame",
-        "_own",
-        "_projects_bar",
-        "_surfaces",
-    )
+    __slots__ = ("_hub_sections", "_menus", "_own", "_surfaces")
 
     def __new__(
         cls,
@@ -61,14 +51,10 @@ class MenuReplica:
     ) -> Self:
         """Compose a replica around an already-built :class:`OwnMenus`."""
         self = super().__new__(cls)
-        self._emit_event = emit_event
-        self._on_raise_frame = on_raise_frame
         self._own = own
         self._menus = ReplicatedMenus()
-        self._projects_bar = ProjectsBar(emit_event, on_raise_frame)
-        self._surfaces = MenuSurfaces(
-            menu_model=self.menu_model, get_frames=get_frames, hub_chords=hub_chords
-        )
+        self._hub_sections = HubSections(emit_event, on_raise_frame, hub_chords)
+        self._surfaces = MenuSurfaces(menu_model=self.menu_model, get_frames=get_frames)
         return self
 
     @property
@@ -106,23 +92,17 @@ class MenuReplica:
 
     def menu_model(self) -> MenuModel:
         """Compose the menu model for this frame with handlers scoped to their Hub."""
-        decoder = HubMenuDecoder(self._emit_event, self._on_raise_frame)
         return MenuModel(
             [
                 self._own.lux_section(),
-                *self._projects_bar.sections(self._menus.callback_menus),
-                *decoder.agent(self._menus.agent_by_hub()),
+                *self._hub_sections.of(self._menus),
                 *self._own.chrome_sections(),
             ]
         )
 
-    def hub_sections(self) -> list[Submenu]:
+    def hub_sections(self) -> tuple[Submenu, ...]:
         """Return the menus the Hubs sent, decoded for their clicks."""
-        decoder = HubMenuDecoder(self._emit_event, self._on_raise_frame)
-        return [
-            *self._projects_bar.sections(self._menus.callback_menus),
-            *decoder.agent(self._menus.agent_by_hub()),
-        ]
+        return self._hub_sections.of(self._menus)
 
     def show_menus(self) -> None:
         """Render the menu bar; the ImGui runner's per-frame callback."""

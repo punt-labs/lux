@@ -111,17 +111,29 @@ class KeyMap:
         except ValueError:
             return None
         chord = shortcut.chord
-        if not shortcut.binds_on(self._platform):
-            return None
-        if self.LUX_MODIFIER not in chord.modifiers:
-            return None
-        if chord.key in self.RESERVED_KEYS:
+        if not shortcut.binds_on(self._platform) or not self.is_bindable(chord):
             return None
         return chord
 
     @classmethod
+    def is_bindable(cls, chord: Chord) -> bool:
+        """Return whether ``chord`` may be a Display binding.
+
+        It must carry the Lux modifier, and Lux+C and Lux+V are the terminal's.
+        """
+        return (
+            cls.LUX_MODIFIER in chord.modifiers and chord.key not in cls.RESERVED_KEYS
+        )
+
+    @classmethod
     def require_bindable(cls, chord: Chord) -> None:
-        """Raise ``ValueError`` for a chord the terminal keeps: Lux+C and Lux+V."""
-        if chord.key in cls.RESERVED_KEYS and cls.LUX_MODIFIER in chord.modifiers:
-            msg = f"{chord.key} under the Lux modifier is the terminal's: {chord}"
+        """Raise ``ValueError`` for a chord no Display binding may use."""
+        if cls.LUX_MODIFIER not in chord.modifiers:
+            msg = (
+                f"{chord.spelling()} belongs to the terminal and to typing; "
+                "Display chords start with Mod"
+            )
+            raise ValueError(msg)
+        if chord.key in cls.RESERVED_KEYS:
+            msg = f"{chord.spelling()} is the terminal's copy or paste"
             raise ValueError(msg)

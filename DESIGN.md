@@ -11100,29 +11100,32 @@ takes a chord, the user cannot move it.
    macOS). A literal `Cmd` binds on macOS only and a literal `Ctrl` elsewhere
    only, as a menu item's shortcut already does. The file is read once, when the
    Display starts; a change takes effect on the next `lux display restart`.
-4. *Defaults per platform.* `DefaultChords.for_platform` owns one set per
-   platform: the Lux modifier plus Return, W, the four arrows, Home, End, PageUp,
-   PageDown, J, F and T. A platform lists only the chords that differ from that
-   shared set, for a desktop that takes the usual one; Windows uses the Linux
-   (non-macOS) set. Checked 2026-12-22 on the development machine, GNOME,
-   with `gsettings list-recursively` over `org.gnome.desktop.wm.keybindings`,
+4. *Defaults.* `DefaultChords` is one table: the Lux modifier plus Return, W,
+   the four arrows, Home, End, PageUp, PageDown, J, F and T. The platform decides
+   only what the Lux modifier is (Ctrl+Shift on Linux and Windows, Cmd on macOS).
+   A per-desktop override is added to that table when a clash is found; there is
+   no empty per-platform mechanism waiting for one. Checked 2026-12-22 on the
+   development machine, GNOME, with `gsettings list-recursively` over
+   `org.gnome.desktop.wm.keybindings`,
    `org.gnome.settings-daemon.plugins.media-keys` and
    `org.gnome.shell.keybindings`: GNOME binds Ctrl+Shift only together with Alt
    (`move-to-workspace-*` on Home, End, PageUp, PageDown and the arrows,
    `move-to-monitor-*`, screen recording on R). None of the thirteen Lux defaults
-   uses Alt, so none collides and no Linux default differs from the shared set.
-   macOS was not checked on a Mac, which this machine is not: its system
-   shortcuts use Cmd with Ctrl, Option or Shift, and Cmd+W, T, F, J, Return and
-   Cmd with the arrows, Home, End, PageUp and PageDown are delivered to the
-   frontmost application, so the macOS set is the shared set too. The first
-   report from a Mac or another desktop that takes a default is a one-line change
-   in `DefaultChords`.
-5. *Conflict rule.* The file is laid over the defaults, then checked as a
-   whole. An entry is refused, and the action keeps its default, when its action
-   name is unknown, its chord cannot be read or names an unknown key, its chord
-   is one the terminal keeps (Lux+C and Lux+V, DES-129 section 6), a literal
-   `Cmd` or `Ctrl` spelling binds on the other platform, or its chord would belong
-   to two actions. A chord claimed by two file entries, or by one entry and the
+   uses Alt, so none collides. macOS was not checked on a Mac, which this machine
+   is not: its system shortcuts use Cmd with Ctrl, Option or Shift, and Cmd+W, T,
+   F, J, Return and Cmd with the arrows, Home, End, PageUp and PageDown are
+   delivered to the frontmost application.
+5. *Conflict rule.* A file chord is read in one place, `KeyLayout`. Off macOS
+   `Ctrl+Shift+<key>` is the Lux chord, as the menus spell it, so it means the
+   same as `Mod+<key>` and clashes with it; on macOS it is no Display chord.
+   Every Display chord must then carry the Lux modifier (`KeyMap.require_bindable`
+   owns that rule): a chord with no modifier, only Shift, or plain Ctrl or Alt
+   belongs to the terminal and to typing and is refused, and so are Lux+C and
+   Lux+V (DES-129 section 6). The file is laid over the defaults, then checked as
+   a whole. An entry is refused, and the action keeps its default, when its
+   action name is unknown, its chord cannot be read or names an unknown key, its
+   chord breaks the rules above, a literal `Cmd` or `Ctrl` spelling binds on the
+   other platform, or its chord would belong to two actions. A chord claimed by two file entries, or by one entry and the
    default of an action the file leaves alone, refuses every file entry in the
    clash. Two actions that swap chords clash with nothing. A file that is not
    TOML, a section other than `[keys]`, and a `keys` that is not a table are
@@ -11131,22 +11134,24 @@ takes a chord, the user cannot move it.
    refusal, the file's path as its context: `lux error ls` and the
    `get_display_state` errors read it. Nothing logs per frame.
 7. *One source for every key shown.* The Windows menu's tile items read
-   `KeyLayout.shortcut_text`. A Hub item's shown and bound shortcut comes from
+   `KeyLayout.shortcut_text`. A Hub item's shortcut comes from
    `HubItemChords.shortcut_for`, the table from a Hub item's label to the chord
-   the layout gave it: `ShortcutIndex` applies it before `KeyMap.with_menu` binds
-   the item, and `MenuSurfaces` applies it (`MenuModel.rekeyed`) to what the
-   menu bar and the World panel (DES-059) draw. `MenuReplica` stays the replica
-   of the menus the Hubs sent and holds no keymap.
+   the layout gave it. `HubSections` applies it once when a Hub replaces its
+   menus (the way `ShortcutIndex` keeps its signature), so the menu bar and the
+   World panel (DES-059) show the key that `KeyMap.with_menu` binds, and a
+   painted frame rebuilds nothing. `MenuReplica` composes the menus; it holds no
+   keymap.
 
 **Objects.**
 
 | Object | One responsibility | Home |
 |---|---|---|
 | `KeyAction` | Names every bindable action and what it runs | `display/keys/key_action.py` |
-| `DefaultChords` | The chord of each action, per platform | `display/keys/default_chords.py` |
+| `DefaultChords` | The default chord of each action | `display/keys/default_chords.py` |
 | `KeyLayout` | The chord of each action once a file is laid over the defaults; the refusals; the map, the Hub chords and the menu text built from them | `display/keys/key_layout.py` |
 | `KeymapFile` | Where the file is, reading it, reporting refusals | `display/keys/keymap_file.py` |
 | `HubItemChords` | The chord the layout gave each Hub menu item, by label | `display/keys/hub_item_chords.py` |
+| `HubSections` | The Hubs' menus as clickable sections, keyed once per change | `display/replica/hub_sections.py` |
 | `KeyMap` | Chord to tile action; built by `KeyLayout.keymap()` | `display/keys/key_map.py` |
 
 **Alternatives rejected.**

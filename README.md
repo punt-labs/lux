@@ -236,6 +236,19 @@ the Terminals menu opens a shell in its own Lux frame. Shells keep running if th
 window restarts. The [user guide](docs/user-guide.md#terminals) has the
 details.
 
+## Keyboard Shortcuts
+
+Every shortcut can be changed in `~/.punt-labs/lux/keymap.toml`:
+
+```toml
+[keys]
+new-terminal = "Mod+K"
+```
+
+Restart the Display after editing it. The
+[user guide](docs/user-guide.md#changing-the-keyboard-shortcuts) lists the
+actions and the rules.
+
 ## Using Lux From Your Own Program
 
 Python programs can draw in Lux too. The
