@@ -97,6 +97,23 @@ async function terminal(id) {
     await until(() => screen().includes('Wait up to 30 seconds'), 'delivery options')
     tmux('send-keys', 'Down', 'Enter')
     await until(() => screen().includes('Wait 10s'), 'delivery preference')
+    async function switchTo(title) {
+      tmux('send-keys', 'C-x', 'l')
+      await until(() => screen().includes('Switch session') || screen().includes('Search sessions'), 'session selector')
+      tmux('send-keys', '-l', title)
+      await until(() => screen().split('\n').some(line => line.trimStart().startsWith('┃') && line.includes(title)), 'filtered session')
+      tmux('send-keys', 'Enter')
+      await until(() => !screen().includes('Switch session') && screen().split('\n').slice(1,5).some(line => line.includes(title)), 'session switch')
+    }
+    await switchTo('PeerControls')
+    await until(() => screen().includes('Not checked') && screen().includes('Poll ·'), 'fresh peer')
+    assert.ok(!screen().includes('Wait 10s'))
+    await switchTo('MainControls')
+    await until(() => screen().includes('Wait 10s') && screen().includes('Not checked'), 'expired snapshot on return')
+    await picker()
+    tmux('send-keys', 'Enter')
+    await until(() => screen().includes('0 pending'), 'fresh check on return')
+    console.log('Session switch cleared snapshots and kept delivery preferences separate')
     await picker()
     tmux('send-keys', 'Down', 'Down', 'Enter')
     await until(() => screen().includes('0 pending') && !screen().includes('Display ready'), 'collapsed sidebar')
@@ -208,7 +225,8 @@ async function exercise(client) {
   await until(async () => !(await owners()).length, 'disable cleanup')
   assert.equal(await readFile(join(repo, '.claude/settings.local.json'), 'utf8'), '{}')
   console.log('Delete and disable removed all owned sessions. Claude settings unchanged.')
-  return (await client.session.create({ location, permissions })).id
+  await client.session.create({ location, permissions, title: 'PeerControls' })
+  return (await client.session.create({ location, permissions, title: 'MainControls' })).id
 }
 
 let child

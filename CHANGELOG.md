@@ -4,6 +4,11 @@
 
 ### Added
 
+- `/lux/` opens a searchable OpenCode command picker. Use `/lux/refresh`
+  to see the current owner's pending count and Display response without
+  consuming an event. Set a per-conversation wait for `/lux/topic-recv`
+  or collapse the sidebar to one line.
+
 - Select local Claude Code, Pi, OpenCode and Devin integrations with
   `lux install --plugins`, preview with `--dry-run`, and remove selected
   registrations with `lux uninstall --plugins`. Use `lux doctor --host opencode`
