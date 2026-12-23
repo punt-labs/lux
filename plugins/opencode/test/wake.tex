@@ -1,0 +1,60 @@
+\documentclass{article}
+\usepackage{fuzz}
+\begin{document}
+\section{Consent and submission}
+One socket, two readiness intervals, a peer, and a delayed preflight.
+Only the owner grants consent. Blocked includes a busy conversation,
+compaction, open forms and unanswered permissions. Expiry or interruption
+discards the pending job. Submission includes an uncertain reply: once
+attempted the same interval cannot be retried. The inbox model checks
+the independent non-consuming writer and its socket replacement.
+\begin{zed}
+OWNER ::= client | peer \\
+REV ::= early | later \\
+MODE ::= disabled | blocked | idle | ended
+\end{zed}
+\begin{schema}{Wake}
+mode:MODE \\ fresh, queue, job, sent : \power REV \\
+targets, bad : \power OWNER
+\end{schema}
+\begin{schema}{Init}
+Wake'
+\where
+mode'=disabled \\ fresh'=\{early,later\} \\ queue'=\emptyset \\
+job'=\emptyset \\ sent'=\emptyset \\ targets'=\emptyset \\ bad'=\emptyset
+\end{schema}
+\begin{schema}{Consent}
+\Delta Wake \\ m?:MODE
+\where
+mode \neq ended \\ mode'=m? \\
+job'=\IF m? \in \{disabled,ended\} \THEN \emptyset \ELSE job \\
+fresh'=fresh \\ queue'=queue \\ sent'=sent \\ targets'=targets \\ bad'=bad
+\end{schema}
+\begin{schema}{Ready}
+\Delta Wake \\ r?:REV
+\where
+mode \neq ended \\ r? \in fresh \\ fresh'=fresh \setminus \{r?\} \\
+queue'=\{r?\} \\ job'=\IF mode=disabled \THEN \emptyset \ELSE \{r?\} \\
+mode'=mode \\ sent'=sent \\ targets'=targets \\ bad'=bad
+\end{schema}
+\begin{schema}{Drain}
+\Delta Wake
+\where
+queue'=\emptyset \\ job'=job \\ fresh'=fresh \\ mode'=mode \\
+sent'=sent \\ targets'=targets \\ bad'=bad
+\end{schema}
+\begin{schema}{Timeout}
+\Delta Wake
+\where
+job'=\emptyset \\ queue'=queue \\ fresh'=fresh \\ mode'=mode \\
+sent'=sent \\ targets'=targets \\ bad'=bad
+\end{schema}
+\begin{schema}{Submit}
+\Delta Wake \\ who?:OWNER
+\where
+mode=idle \\ who?=client \\ job \neq \emptyset \\ job=queue \\
+sent'=sent \cup job \\ targets'=targets \cup \{who?\} \\
+bad'=\IF mode=idle \land job=queue \land job \cap sent=\emptyset \THEN bad \ELSE \{who?\} \\
+job'=\emptyset \\ queue'=queue \\ fresh'=fresh \\ mode'=blocked
+\end{schema}
+\end{document}

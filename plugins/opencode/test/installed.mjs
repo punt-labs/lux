@@ -7,6 +7,7 @@ import { withControl } from './host/control.mjs'
 import { withClaude } from './host/claude.mjs'
 import { withHost } from './host/open-code.mjs'
 import { visualSkills } from './host/visual-skills.mjs'
+import { readiness } from './host/readiness.mjs'
 
 const repo = resolve(import.meta.dirname, '../../..')
 const artifacts = join(repo, '.tmp/opencode')
@@ -186,7 +187,10 @@ async function exercise(mode, plugin) {
     // OpenCode discovers config up to the filesystem root. Keep the project
     // outside the developer checkout in the demo stack's private directory.
     await withHost({ root: join(root, mode), url, plugin, direct: mode !== 'code' },
-      mode === 'skills' ? host => visualSkills(host, demo, artifacts) : plugin ? host => native(host, url, mode, root) : raw)
+      mode === 'skills' ? async host => {
+        await visualSkills(host, demo, artifacts)
+        await readiness(host, demo, artifacts)
+      } : plugin ? host => native(host, url, mode, root) : raw)
   } finally {
     demo('stop')
   }

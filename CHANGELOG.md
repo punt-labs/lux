@@ -4,6 +4,12 @@
 
 ### Added
 
+- OpenCode's Lux sidebar shows connection status, wake and this conversation's
+  scenes. Click the heading to collapse it. Use `/lux/connect` to connect or
+  refresh the scene list. `/lux/wake` toggles automatic model turns for new
+  input. Wake defaults to off. Notifications carry no answers and leave input
+  queued for `topic_recv`. Older Hubs retain manual receive.
+
 - Keymap file. Every Display shortcut (new terminal, close, move focus, swap,
   toggle split, full screen, float) can be changed in
   `~/.punt-labs/lux/keymap.toml`, for example `new-terminal = "Mod+K"` under

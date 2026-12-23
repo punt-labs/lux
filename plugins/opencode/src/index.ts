@@ -42,7 +42,7 @@ export default Plugin.define({
       await Promise.all([server.close(), sessions.close()])
     }
     try {
-      await registerSkills(ctx)
+      await registerSkills(ctx, id => !!sessions.grant(id))
       await registerActivity(ctx)
       await registerManager(ctx, sessions)
       await ctx.mcp.transform(editor => {

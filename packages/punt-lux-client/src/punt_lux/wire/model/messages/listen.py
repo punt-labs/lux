@@ -22,6 +22,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from punt_lux.wire.model.messages.end_notices import AckEndFrame, OwedEnd
+from punt_lux.wire.model.messages.inbox_frame import InboxFrame
 from punt_lux.wire.model.messages.kept_frame import KeptFrame
 from punt_lux.wire.model.messages.relay_frames import (
     RefusalFrame,
@@ -111,9 +112,9 @@ class CallbackFrame(BaseModel):
 
 # What a persistent client receives from the Hub, parsed to one shape by ``kind``.
 ServerFrame = Annotated[
-    ReadyFrame | EventFrame | CallbackFrame | RequestFrame,
+    ReadyFrame | EventFrame | CallbackFrame | RequestFrame | InboxFrame,
     Field(discriminator="kind"),
 ]
-ServerFrames: TypeAdapter[ReadyFrame | EventFrame | CallbackFrame | RequestFrame] = (
-    TypeAdapter(ServerFrame)
-)
+ServerFrames: TypeAdapter[
+    ReadyFrame | EventFrame | CallbackFrame | RequestFrame | InboxFrame
+] = TypeAdapter(ServerFrame)

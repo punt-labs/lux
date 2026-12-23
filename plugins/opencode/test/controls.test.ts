@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { options, pick, lines } from '../src/controls.ts'
+import { options, pick, rows } from '../src/controls.ts'
+import widthOf from 'string-width'
+
+const state = {status:'connected' as const, wake:true, scenes:['Release checklist','Deployment settings','Test results']}
+const text = (items:ReturnType<typeof rows>) => items.map(r => r.parts.map(p => p.text).join(''))
+
+test('expanded and collapsed summaries show just the owner’s controls and titles', () => {
+  assert.deepEqual(text(rows(30,false,state)),['▼ Lux','• Connected','  Wake on            /lux/wake','  3 scenes',...state.scenes.map(s => `    ${s}`)])
+  assert.deepEqual(text(rows(30,true,state)),['▶ Lux (3 scenes · wake)'])
+  assert.deepEqual(text(rows(30,true,{...state,wake:false,scenes:[]})),['▶ Lux (idle)'])
+  for (const status of ['disconnected','disabled'] as const) {
+    const output = rows(30,false,{...state,status})
+    assert.equal(output.length,2)
+    assert.equal(output[1]?.action,status === 'disabled' ? 'enable' : 'connect')
+  }
+})
 
 test('picker offers actions, not model prompts, and cancel or a switch stops dispatch', async () => {
   const values: string[] = options.map(option => option.value)
@@ -15,16 +30,11 @@ test('picker offers actions, not model prompts, and cancel or a switch stops dis
   assert.equal(await pick(() => id, async () => { id = 'second'; return 'scene-clear' }), undefined)
 })
 
-test('summary retains the pending count at narrow widths and never invents a connection', () => {
-  const status = { display: 'ready' as const, pending: 4, owner: 'abcd12' }
-  for (const width of [8, 14, 22, 32, 44, 58, 120]) {
-    const compact = lines(width, true, status, 0)
-    assert.equal(compact.length, 1)
-    assert.ok(compact[0]!.includes('4'))
-    assert.ok(lines(width, false, status, 0).every(line => line.length <= width))
+test('long titles wrap safely; command rows fit terminal columns', () => {
+  const title = '試験'.repeat(15)
+  for (const width of [8,14,22,32,44,58,120]) {
+    const lines = text(rows(width,false,{...state,scenes:[title+'\n\x1b']}))
+    assert.ok(lines.every(line => widthOf(line)<=width && !/[\n\x1b]/.test(line)))
+    assert.equal(lines.slice(4).join('').replaceAll(' ',''), title)
   }
-  assert.match(lines(38, false, status, 30).join(' '), /4 pending.*Wake off/)
-  assert.ok(lines(26, false, { ...status, display: 'unavailable' }, 60).every(line => line.length <= 26))
-  assert.match(lines(65, true, status, 10)[0]!, /4 pending.*Display ready.*Wake off/)
-  assert.doesNotMatch(lines(70, false, undefined, 0).join(' '), /ready|abcd12|pending: 0/)
 })

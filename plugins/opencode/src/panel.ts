@@ -1,73 +1,78 @@
 import { createElement, insert, setProp } from '@opentui/solid'
 import type { Context } from '@opencode/plugin/tui/context'
 import { createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js'
-import { lines } from './controls.ts'
-import type { Snapshot } from './rpc.ts'
+import { rows } from './controls.ts'
+import type { Sidebar } from './rpc.ts'
 
-export function panel(ctx: Context, current: () => string | undefined) {
+export function panel(ctx: Context, current: () => string | undefined,
+  read: (id:string, signal:AbortSignal) => Promise<Sidebar>) {
   const [sidebar, setSidebar] = createSignal<string>()
-  const [checked, setChecked] = createSignal<{ id: string, state: Snapshot }>()
-  const [prefs, change] = ctx.storage.memory<Record<string, { compact: boolean, seconds: number }>>(
-    'lux.display', { initial: {} })
-  const preference = (id: string) => prefs[id] ?? { compact: false, seconds: 0 }
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let active: AbortController | undefined
-  function invalidate() {
-    clearTimeout(timer)
-    active?.abort()
-    active = undefined
-    setChecked(undefined)
+  const [saved, save] = createSignal<{id:string, state:Sidebar}>()
+  const [prefs, change] = ctx.storage.memory<Record<string, {compact:boolean, seconds:number}>>(
+    'lux.display', {initial:{}})
+  const preference = (id:string) => prefs[id] ?? {compact:false, seconds:0}
+  function set(id:string, updates:Partial<{compact:boolean, seconds:number}>) {
+    if (current() === id) change(draft => { draft[id] = {...preference(id), ...updates} })
   }
-  // One explicit refresh, never an implicit permission request during render.
-  // A round trip away from the same conversation also discards its old result.
-  createEffect(() => { current(); invalidate() })
-  function mount(aside: boolean) {
-    return ctx.ui.slot({ append: aside ? 'sidebar.content' : 'session.composer.top', render: (input: { sessionID: string }) => createMemo(() => {
+  let lookup:AbortController | undefined
+  let disposed = false
+  async function changed(id:string) {
+    if (disposed || current() !== id) return
+    lookup?.abort()
+    const controller = lookup = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
+    const state = await read(id,signal).catch(() => undefined)
+    if (disposed || lookup !== controller || current() !== id) return
+    if (state && !signal.aborted) save({id,state})
+  }
+  const route = createMemo(current)
+  createEffect(() => {
+    const id = route()
+    lookup?.abort()
+    lookup = undefined
+    save(undefined)
+    if (id) void changed(id)
+  })
+  function mount(aside:boolean) {
+    return ctx.ui.slot({append:aside ? 'sidebar.content' : 'session.composer.top', render:(input:{sessionID:string}) => createMemo(() => {
       const id = input.sessionID
       if (!id || current() !== id || (!aside && sidebar() === id)) return null
       if (aside) setSidebar(id)
       const node = createElement('text')
-      const [width, setWidth] = createSignal(aside ? 28 : Math.max(1, ctx.renderer.width - 10))
-      const measure = () => { if (!node.isDestroyed && node.width > 0) setWidth(Math.floor(node.width)) }
-      setProp(node, 'width', '100%')
-      setProp(node, 'wrapMode', 'none')
-      setProp(node, 'onMouseDown', event => {
-        if (!event.button && current() === id) ctx.keymap.dispatch('lux.controls')
+      const [width, setWidth] = createSignal(aside ? 28 : Math.max(1,ctx.renderer.width-10))
+      const measure = () => { if (!node.isDestroyed && node.width>0) setWidth(Math.floor(node.width)) }
+      const content = createMemo(() => {
+        const value = saved()
+        return rows(width(), !aside || preference(id).compact || width()<16, value?.id === id ? value.state : undefined, aside)
+      })
+      setProp(node,'width','100%')
+      setProp(node,'wrapMode','none')
+      setProp(node,'onMouseDown',event => {
+        if (event.button !== 0 || current() !== id) return
+        const action = content()[event.y-node.y]?.action
+        if (action === 'toggle') set(id,{compact:!preference(id).compact})
+        else if (action) ctx.keymap.dispatch(`lux.${action}`)
       })
       insert(node, () => {
-        const saved = checked()
-        const pref = preference(id)
-        const rows = lines(width(), !aside || pref.compact, saved?.id === id ? saved.state : undefined, pref.seconds)
-        setProp(node, 'height', rows.length)
-        return rows.join('\n')
+        const lines = content()
+        setProp(node,'height',lines.length)
+        return lines.flatMap((line,i) => i ? [{text:'\n'},...line.parts] : line.parts).map(({text,tone,bold}) => {
+          const span = createElement('span')
+          const fg = !tone ? ctx.theme.text.base : tone === 'muted' ? ctx.theme.text.muted : ctx.theme.text.feedback[tone].base
+          setProp(span,'style',{fg,bold:!!bold},{})
+          insert(span,() => text)
+          return span
+        })
       })
-      ctx.renderer.root.on('layout-changed', measure)
+      ctx.renderer.root.on('layout-changed',measure)
       onCleanup(() => {
-        ctx.renderer.root.off('layout-changed', measure)
+        ctx.renderer.root.off('layout-changed',measure)
         if (aside) setSidebar(old => old === id ? undefined : old)
       })
       return node
-    }) as unknown as JSX.Element })
+    }) as unknown as JSX.Element})
   }
   const removeSidebar = mount(true), removeFooter = mount(false)
-  return {
-    preference, invalidate,
-    set(id: string, updates: Partial<{compact: boolean, seconds: number}>) {
-      if (current() === id) change(draft => { draft[id] = { ...preference(id), ...updates } })
-    },
-    async refresh(id: string, read: (signal: AbortSignal) => Promise<Snapshot>) {
-      invalidate()
-      const controller = active = new AbortController()
-      try {
-        const state = await read(AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]))
-        if (active !== controller || current() !== id) return
-        setChecked({ id, state })
-        timer = setTimeout(invalidate, 60000)
-      } catch {
-        if (active === controller && current() === id) ctx.ui.toast.show({ variant: 'warning',
-          message: 'Lux refresh unavailable. Check activation and permissions for ping and session_ls.' })
-      }
-    },
-    dispose() { invalidate(); removeSidebar(); removeFooter() },
-  }
+  return {preference,set,changed,waking:() => saved()?.state.wake ? saved()?.id : undefined,
+    dispose() { disposed=true; lookup?.abort(); removeSidebar(); removeFooter() }}
 }

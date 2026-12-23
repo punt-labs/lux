@@ -35,6 +35,9 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 from pydantic import ValidationError
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from punt_lux.hub.inbox_notice import InboxNotice
+from punt_lux.hub.inbox_registry import registry
+from punt_lux.hub.outbound_frames import OutboundFrames
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.wire.model.client_identity import ClientIdentity
@@ -51,7 +54,6 @@ from punt_lux.wire.model.messages.listen import (
 from punt_lux.wire.model.messages.relay_frames import (
     RefusalFrame,
     ReplyFrame,
-    RequestFrame,
 )
 
 if TYPE_CHECKING:
@@ -84,6 +86,8 @@ class HubListenSession:
     """
 
     INBOX: ClassVar[str] = "lux.mcp-inbox"
+    NOTIFY: ClassVar[str] = "lux.mcp-inbox.notify"
+    _notice: InboxNotice | None
     _ws: WebSocket
     # Where the socket came from, read once at accept: the connection never moves.
     _client_host: ClientHost
@@ -95,7 +99,7 @@ class HubListenSession:
     _router: CallbackRouter
     _calls: ClientCalls
     _ticket: SessionTicket
-    _outbound: asyncio.Queue[ServerFrame]
+    _outbound: asyncio.Queue[ServerFrame | InboxNotice]
     _loop: asyncio.AbstractEventLoop
     __slots__ = (
         "_calls",
@@ -106,6 +110,7 @@ class HubListenSession:
         "_inbox",
         "_lifecycle",
         "_loop",
+        "_notice",
         "_outbound",
         "_router",
         "_ticket",
@@ -137,6 +142,7 @@ class HubListenSession:
         self._calls = calls
         self._ticket = calls.open_session()
         self._outbound = asyncio.Queue()
+        self._notice = None
         self._loop = asyncio.get_running_loop()
         return self
 
@@ -160,7 +166,10 @@ class HubListenSession:
         discover the fault, not repair it), and when an agent attaches: it is
         listed with no entries.
         """
-        if self._inbox:
+        if self._inbox and self.NOTIFY in self._ws.scope.get("subprotocols", ()):
+            self._notice = InboxNotice(self._outbound)
+            await self._ws.accept(subprotocol=self.NOTIFY)
+        elif self._inbox:
             await self._ws.accept(subprotocol=self.INBOX)
         else:
             await self._ws.accept()
@@ -187,6 +196,8 @@ class HubListenSession:
             # the writer; the socket supplies the live leg for owned frames.
             if not self._inbox:
                 self._hub.register_writer(self._conn, self.deliver_event)
+            if self._notice is not None:
+                registry.watch(self._conn, self._notice)
 
     async def _pump(self) -> None:
         """Run until the peer goes away or the writer can no longer send.
@@ -229,6 +240,8 @@ class HubListenSession:
         takes the slot. An inbox listener needs the writer free before ready,
         even when the displaced socket is still unwinding its read loop.
         """
+        if self._notice is not None:
+            registry.unwatch(self._conn, self._notice)
         self._hub.release_writer(self._conn, self.deliver_event)
         self._calls.end_session(self._ticket)
 
@@ -334,12 +347,11 @@ class HubListenSession:
         end of the connection, not a server error, so it ends the loop cleanly rather
         than propagating out of ``run`` and turning a routine disconnect into a fault.
         """
+        live = OutboundFrames(self._conn, self._calls, self._ticket)
         while True:
-            frame = await self._outbound.get()
-            if isinstance(frame, RequestFrame) and not self._calls.is_pending(
-                frame.request_id
-            ):
-                continue  # its call ended while it waited; the provider must not run it
+            frame = live.resolve(await self._outbound.get())
+            if frame is None:
+                continue
             try:
                 await self._ws.send_text(frame.model_dump_json())
             except (WebSocketDisconnect, RuntimeError):

@@ -1,0 +1,125 @@
+\documentclass{article}
+\usepackage{fuzz}
+\begin{document}
+\section{Inbox readiness on a paired socket}
+An empty-to-nonempty interval is a revision. Two intervals and two
+successive sockets suffice to keep a duplicate in flight while a receiver
+drains the first interval. The peer stays connected with its own input.
+Its writer can send independently, including during the owner's reconnect.
+The armed set tracks only the sockets watching the first owner's queue.
+The separate topic receive model covers ordering within an interval.
+Here a handoff to a parked waiter stays invisible until cancelled. A notice
+is an invalidation, never a receipt for an event. A delayed packet can be
+delivered only by the current socket and a consumer must recheck readiness.
+
+\begin{zed}
+SOCKET ::= original | replacement | peer \\
+EVENT ::= one | two | other
+\end{zed}
+\begin{schema}{State}
+live, armed, token : \power SOCKET \\
+fresh, held, queue, taken : \power EVENT \\
+wire, seen : \power (SOCKET \cross EVENT) \\
+bad : \power SOCKET
+\end{schema}
+\begin{schema}{Init}
+State'
+\where
+live'=\{original,peer\} \\ armed'=\emptyset \\ token'=\emptyset \\
+fresh'=\{one,two\} \\ held'=\emptyset \\ queue'=\emptyset \\
+taken'=\emptyset \\ wire'=\emptyset \\ seen'=\emptyset \\ bad'=\emptyset
+\end{schema}
+\begin{schema}{Arm}
+\Delta State
+\where
+armed=\emptyset \\ live \neq \{peer\} \\
+armed'=live \setminus \{peer\} \\ token'=\dom (armed' \cross queue) \\
+live'=live \\ queue'=queue \\ fresh'=fresh \\ held'=held \\
+taken'=taken \\ wire'=wire \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{Publish}
+\Delta State \\ e?:EVENT
+\where
+live \neq \{peer\} \\ queue=\emptyset \\ held=\emptyset \\ e? \in fresh \\
+fresh'=fresh \setminus \{e?\} \\ queue'=\{e?\} \\ token'=armed \\
+live'=live \\ armed'=armed \\ held'=held \\ taken'=taken \\
+wire'=wire \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{HandOff}
+\Delta State \\ e?:EVENT
+\where
+live \neq \{peer\} \\ queue=\emptyset \\ held=\emptyset \\ e? \in fresh \\
+fresh'=fresh \setminus \{e?\} \\ held'=\{e?\} \\ token'=token \\
+live'=live \\ armed'=armed \\ queue'=queue \\ taken'=taken \\
+wire'=wire \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{Cancel}
+\Delta State
+\where
+held \neq \emptyset \\ held'=\emptyset \\ queue'=held \\ token'=armed \\
+live'=live \\ armed'=armed \\ fresh'=fresh \\ taken'=taken \\
+wire'=wire \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{Receive}
+\Delta State
+\where
+queue \cup held \neq \emptyset \\
+taken'=taken \cup queue \cup held \\ queue'=\emptyset \\ held'=\emptyset \\
+live'=live \\ armed'=armed \\ fresh'=fresh \\ token'=token \\
+wire'=wire \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{Flush}
+\Delta State
+\where
+token \neq \emptyset \\ token'=\emptyset \\
+wire'=wire \cup ((token \cap armed) \cross queue) \\
+live'=live \\ armed'=armed \\ fresh'=fresh \\ taken'=taken \\
+queue'=queue \\ held'=held \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{PeerFlush}
+\Delta State
+\where
+peer \in live \\ peer \mapsto other \notin wire \cup seen \\
+wire'=wire \cup \{peer \mapsto other\} \\
+live'=live \\ armed'=armed \\ fresh'=fresh \\ taken'=taken \\
+queue'=queue \\ held'=held \\ token'=token \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{PeerDeliver}
+\Delta State
+\where
+peer \mapsto other \in wire \\ peer \mapsto other \notin seen \\
+seen'=seen \cup \{peer \mapsto other\} \\
+live'=live \\ armed'=armed \\ fresh'=fresh \\ taken'=taken \\
+queue'=queue \\ held'=held \\ token'=token \\ wire'=wire \\ bad'=bad
+\end{schema}
+\begin{schema}{Lose}
+\Delta State \\ p?:SOCKET \cross EVENT
+\where
+p? \in wire \\ wire'=wire \setminus \{p?\} \\
+live'=live \\ armed'=armed \\ fresh'=fresh \\ taken'=taken \\
+queue'=queue \\ held'=held \\ token'=token \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{Deliver}
+\Delta State \\ p?:SOCKET \cross EVENT
+\where
+p? \in wire \\ p? \in (armed \cross queue) \\ p? \notin seen \\
+seen'=seen \cup \{p?\} \\
+bad'=bad \cup \dom (\{p?\} \cap seen) \cup \dom (\{p?\} \setminus (live \cross queue)) \\
+live'=live \\ armed'=armed \\ fresh'=fresh \\ taken'=taken \\
+queue'=queue \\ held'=held \\ token'=token \\ wire'=wire
+\end{schema}
+\begin{schema}{Reconnect}
+\Delta State
+\where
+live=\{original,peer\} \\ live'=\{replacement,peer\} \\ armed'=\emptyset \\ token'=\emptyset \\
+fresh'=fresh \\ queue'=queue \\ held'=held \\ taken'=taken \\
+wire'=wire \\ seen'=seen \\ bad'=bad
+\end{schema}
+\begin{schema}{Expire}
+\Delta State
+\where
+live'=\{peer\} \\ armed'=\emptyset \\ token'=\emptyset \\
+fresh'=fresh \\ queue'=\emptyset \\ held'=\emptyset \\ taken'=taken \\
+wire'=wire \\ seen'=seen \\ bad'=bad
+\end{schema}
+\end{document}

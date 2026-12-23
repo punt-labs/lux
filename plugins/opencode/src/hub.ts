@@ -3,9 +3,12 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { CallToolResultSchema, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js'
 import { listen, type Identity } from './listener.ts'
 import { version } from './version.ts'
+import type { Notices } from './notices.ts'
 
 export type Args = Record<string, unknown>
 export interface Hub {
+  readonly lost?: AbortSignal
+  readonly notices?: Notices
   readonly connectionID?: string
   call(name: string, args: Args, signal: AbortSignal): Promise<CallToolResult>
   close(): Promise<void>
@@ -46,6 +49,8 @@ export async function connect(url: URL, identity?: Identity): Promise<Hub & { ca
     throw error
   }
   return {
+    notices: listener?.notices,
+    lost: listener?.lost,
     connectionID: listener?.mcp.searchParams.get('session_key') ?? undefined,
     async catalog() {
       const tools: Tool[] = []

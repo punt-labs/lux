@@ -1,5 +1,6 @@
 import { usage, type Verb } from './arguments.ts'
-import type { Snapshot } from './rpc.ts'
+import type { Sidebar } from './rpc.ts'
+import widthOf from 'string-width'
 
 export const options = ([
   ['status', 'Checkout and display preference'], ['ping', 'Check Display latency'],
@@ -14,7 +15,7 @@ export const options = ([
   title: usage(value).split(' ')[0]!, value, description,
 }))
 
-export type Control = Verb | 'refresh' | 'delivery' | 'layout'
+export type Control = Verb | 'refresh' | 'delivery' | 'layout' | 'wake' | 'connect'
 
 export async function pick(current: () => string | undefined, select: () => Promise<Control | undefined>) {
   const id = current()
@@ -23,17 +24,49 @@ export async function pick(current: () => string | undefined, select: () => Prom
   return current() === id ? value : undefined
 }
 
-export function lines(width: number, compact: boolean, state: Snapshot | undefined, seconds: number): string[] {
-  const wait = seconds ? `Wait ${seconds}s` : 'Poll'
-  const pending = state ? `${state.pending > 999 ? '999+' : state.pending} pending` : 'Not checked'
-  const detail = state ? `Hub OK · Display ${state.display === 'ready' ? 'ready' : 'offline'}` : 'Check Hub and Display'
-  const title = state ? `Lux · ${state.owner}` : 'Lux'
-  if (!compact && width >= 26) {
-    return [`${title}  /lux/`, detail, `${pending} · Wake off`, `${wait} · /lux/refresh`]
+type Part = {text:string, bold?:boolean, tone?:'success'|'muted'|'warning'|'error'}
+type Row = {parts:Part[], action?:'toggle'|'wake'|'enable'|'connect'|'controls'}
+const graphemes = new Intl.Segmenter(undefined,{granularity:'grapheme'})
+
+export function rows(width:number, compact:boolean, state?:Sidebar, aside=true):Row[] {
+  const status = state?.status
+  const count = state?.scenes.length ?? 0
+  const label = count === 1 ? '1 scene' : `${count} scenes`
+  const connected = status === 'connected'
+  const summary = connected ? `${count ? label : 'idle'}${state?.wake ? ' · wake' : ''}`
+    : status === 'offline' ? 'display offline' : status ?? '…'
+  const title = `${aside ? compact ? '▶ ' : '▼ ' : ''}Lux`
+  const header:Row = {action:aside?'toggle':'controls',parts:[{text:title.slice(0,width),bold:true}]}
+  if (compact) {
+    const suffix = [` (${summary})`, ` ${connected ? count : '!'}`].find(s => widthOf(title+s)<=width)
+    if (suffix) header.parts.push({text:suffix,tone:status === 'offline' || status === 'disconnected' ? 'error':'muted'})
+    return [header]
   }
-  return [[`${title} · ${pending} · ${detail} · Wake off · ${wait}`,
-    `Lux · ${pending} · ${detail} · Wake off · ${wait}`,
-    `Lux · ${pending} · ${detail} · Wake off`,
-    `Lux · ${pending} · Wake off`, `Lux ${pending}`, state ? `Lux ${state.pending}` : 'Lux /lux/']
-    .find(line => line.length <= width) ?? 'Lux'.slice(0, width)]
+  const result:Row[] = [header]
+  if (!state) return result
+  function pair(parts:Part[], action?:Row['action']) {
+    const command = `/lux/${action}`
+    const gap = width - widthOf(parts.map(p=>p.text).join('')) - command.length
+    if (action && gap>0) parts.push({text:' '.repeat(gap)+command,tone:'muted'})
+    result.push({parts,action})
+  }
+  const disabled = status === 'disabled'
+  const name = connected ? 'Connected' : disabled ? 'Disabled' : status === 'offline' ? 'Display offline' : 'Disconnected'
+  pair([{text:'• ',tone:connected?'success':disabled?'muted':'error'}, {text:name.slice(0,Math.max(0,width-2)),bold:true}],
+    connected ? undefined : disabled ? 'enable':'connect')
+  if (!connected && status !== 'offline') return result
+  pair([{text:(state.wake?'  Wake on':'  Wake off').slice(0,width),tone:state.wake?'warning':'muted'}],'wake')
+  result.push({parts:[{text:`  ${count ? label : 'No scenes'}`.slice(0,width),tone:'muted'}]})
+  for (const raw of state.scenes) {
+    const clean = raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').trim() || 'Untitled'
+    let line = '    ', used = 4
+    for (const {segment} of graphemes.segment(clean)) {
+      const size = widthOf(segment)
+      if (used+size>width) { result.push({parts:[{text:line}]}); line='    '; used=4 }
+      line+=segment
+      used+=size
+    }
+    result.push({parts:[{text:line}]})
+  }
+  return result
 }

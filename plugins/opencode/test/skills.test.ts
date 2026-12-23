@@ -44,3 +44,17 @@ test('an existing ID or slash name blocks registration before any additions', as
   await registerSkills(ctx)
   assert.deepEqual(added.map(s => s.name), skills.map(s => s.name))
 })
+
+test('the form command uses the invoking owner’s live delivery preference', async () => {
+  const prompts: string[] = []
+  type Command = {name:string, execute(input:object):Promise<void>}
+  const commands: Command[] = []
+  const ctx = {skill:{transform() {}}, command:{transform:(apply:(editor:unknown)=>void) => apply({
+    add:(command:Command) => commands.push(command),
+  })}, session:{prompt:async ({text}:{text:string}) => { prompts.push(text) }}} as unknown as Plugin.Context
+  await registerSkills(ctx, id => id === 'ses_A')
+  const form = commands.find(c => c.name === 'lux/scene-form')!
+  for (const sessionID of ['ses_A','ses_B']) await form.execute({sessionID,prompt:{text:'Form'}})
+  assert.match(prompts[0]!, /end this turn/)
+  assert.match(prompts[1]!, /bounded private receive/)
+})

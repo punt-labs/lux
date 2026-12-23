@@ -58,10 +58,15 @@ async function terminal(id) {
       tmux('send-keys', '/lux')
       await until(() => screen().includes('Show or change Lux'), 'Lux command completion')
       tmux('send-keys', '/')
-      await until(() => screen().includes('/lux/'), 'picker completion')
+      await until(() => {
+        const pane = screen()
+        return pane.includes('Open Lux controls') && !pane.includes('Show or change Lux') &&
+          pane.split('\n').some(line => /^\s*┃\s+\/lux\/\s/.test(line))
+      }, 'picker completion')
       tmux('send-keys', 'Enter')
       await until(() => screen().includes('Lux controls') && screen().includes('Search Lux'), 'native picker')
     }
+    await until(() => screen().includes('Disabled') && screen().includes('/lux/enable'), 'disabled sidebar')
     await picker()
     tmux('send-keys', 'Down', 'Escape')
     await until(() => !screen().includes('Search Lux'), 'dismiss picker')
@@ -69,21 +74,24 @@ async function terminal(id) {
     assert.ok(!screen().includes('Manager ·'))
     console.log('Native /lux/ picker opens and cancels without a command or owner')
     async function submit(name, args) {
+      const matches = () => screen().split('\n').map(line => line.slice(0,106))
+        .filter(line => !line.includes('Manager ·') && line.includes('/lux/' + name)).length
       tmux('send-keys', '/lux')
       await until(() => screen().includes('Show or change Lux'), 'Lux completion')
       tmux('send-keys', '/' + name)
-      await until(() => screen().split('\n').filter(line => !line.includes('Manager ·') && line.includes('/lux/' + name)).length >= 2,
+      await until(() => matches() >= 2,
         `/${name} completion`)
       tmux('send-keys', 'Enter')
       if (args !== undefined) {
-        await until(() => screen().split('\n').filter(line => !line.includes('Manager ·') && line.includes('/lux/' + name)).length === 1,
+        await until(() => matches() === 1,
           `/${name} argument prompt`)
         if (args) tmux('send-keys', '-l', args)
         tmux('send-keys', 'Enter')
       }
     }
     for (const [name, expected] of [['status', 'integration: off'], ['enable', 'integration: enabled'],
-      ['ping', 'pong rtt=']]) {
+      ['connect', 'No scenes'], ['ping', 'pong rtt=']]) {
+      if (name === 'connect') await until(() => screen().includes('Disconnected') && screen().includes('/lux/connect'), 'connection action')
       await submit(name, name === 'enable' ? 'local' : undefined)
       await until(() => screen().includes(expected), `${name} result`)
       console.log(`Native /lux/${name}:`, screen().split('\n').find(line => line.includes(expected)).trim())
@@ -96,7 +104,7 @@ async function terminal(id) {
     tmux('send-keys', 'Down', 'Enter')
     await until(() => screen().includes('Wait up to 30 seconds'), 'delivery options')
     tmux('send-keys', 'Down', 'Enter')
-    await until(() => screen().includes('Wait 10s'), 'delivery preference')
+    await until(() => !screen().includes('Wait up to 30 seconds'), 'delivery preference')
     async function switchTo(title) {
       tmux('send-keys', 'C-x', 'l')
       await until(() => screen().includes('Switch session') || screen().includes('Search sessions'), 'session selector')
@@ -106,26 +114,42 @@ async function terminal(id) {
       await until(() => !screen().includes('Switch session') && screen().split('\n').slice(1,5).some(line => line.includes(title)), 'session switch')
     }
     await switchTo('PeerControls')
-    await until(() => screen().includes('Not checked') && screen().includes('Poll ·'), 'fresh peer')
-    assert.ok(!screen().includes('Wait 10s'))
+    await until(() => screen().includes('Disconnected') && screen().includes('/lux/connect'), 'fresh peer')
     await switchTo('MainControls')
-    await until(() => screen().includes('Wait 10s') && screen().includes('Not checked'), 'expired snapshot on return')
+    await until(() => screen().includes('No scenes') && screen().includes('Wake off'), 'connected owner on return')
     await picker()
     tmux('send-keys', 'Enter')
     await until(() => screen().includes('0 pending'), 'fresh check on return')
-    console.log('Session switch cleared snapshots and kept delivery preferences separate')
+    console.log('Session switch kept connection status separate')
     await picker()
     tmux('send-keys', 'Down', 'Down', 'Enter')
-    await until(() => screen().includes('0 pending') && !screen().includes('Display ready'), 'collapsed sidebar')
+    await until(() => screen().includes('▶ Lux (idle)'), 'collapsed sidebar')
     tmux('resize-window', '-x', '74')
-    await until(() => screen().includes('0 pending') && screen().includes('Display ready') && !screen().includes('Connected'), 'narrow composer')
+    await until(() => screen().includes('Lux (idle)') && !screen().includes('▶ Lux'), 'narrow composer')
     tmux('resize-window', '-x', '150')
-    await until(() => screen().includes('Connected'), 'sidebar restored')
+    await until(() => screen().includes('▶ Lux (idle)'), 'sidebar restored')
+    await picker()
+    tmux('send-keys', 'Down', 'Down', 'Enter')
+    await until(() => screen().includes('▼ Lux') && screen().includes('No scenes'), 'expanded sidebar')
     console.log('Picker refreshed pending count, set delivery, collapsed and resized')
     const ownScene = async () => (await scenes()).find(scene => scene.local_id === 'native-test' &&
       scene.owners.some(o => o.identity?.repo === repo))
-    await submit('scene-show', 'native-test [{"kind":"text", "id":"note", "content":"First message"}] frame_lifetime=owned')
+    await submit('scene-show', 'native-test [{"kind":"text", "id":"note", "content":"First message"}] title="Release checklist" frame_lifetime=owned')
     await until(ownScene, 'native scene')
+    await until(() => screen().includes('1 scene') && screen().includes('Release checklist'), 'live scene title')
+    console.log(screen().split('\n').map(line => line.slice(108)).filter(Boolean).join('\n'))
+    function clickRow(label) {
+      const lines = screen().split('\n')
+      const y = lines.findIndex(line => line.slice(108).includes(label))
+      assert.ok(y >= 0, label)
+      const x = lines[y].lastIndexOf(label)+1
+      tmux('send-keys','-l',`\x1b[<0;${x};${y+1}M\x1b[<0;${x};${y+1}m`)
+    }
+    clickRow('▼ Lux')
+    await until(() => screen().includes('▶ Lux (1 scene)'), 'mouse collapse')
+    clickRow('▶ Lux')
+    await until(() => screen().includes('Release checklist'), 'mouse expand')
+    console.log('Mouse toggled the titled scene list and one-line summary')
     await until(() => screen().includes('Manager · /lux/scene-show'), 'show entry')
     await submit('scene-update', 'native-test [{"id":"note", "set":{"content":"Revised message"}}]')
     await until(() => screen().includes('Manager · /lux/scene-update'), 'accepted patch')
@@ -142,10 +166,34 @@ async function terminal(id) {
     }
     await submit('scene-clear', 'native-test')
     await until(async () => !await ownScene(), 'scene clear')
+    await until(() => screen().includes('No scenes'), 'cleared sidebar')
     await until(() => screen().includes('Manager · /lux/scene-clear'), 'clear entry')
     console.log('TUI show, JSON update, inspected revised content and cleared the same scene')
     await submit('topic-subscribe', 'temporary')
     await until(() => screen().includes('Subscribed.'), 'subscription')
+    const wakeState = state => until(() => {
+      const pane = screen()
+      assert.ok(!pane.includes('Wake this conversation') && !pane.includes('Turn on'), 'unexpected wake dialog')
+      return pane.split('\n').some(line => line.includes(`Wake ${state}`) && line.includes('/lux/wake'))
+    }, `wake ${state}`)
+    clickRow('/lux/wake')
+    await wakeState('on')
+    await submit('wake')
+    await wakeState('off')
+    await submit('wake')
+    await wakeState('on')
+    clickRow('/lux/wake')
+    await wakeState('off')
+    console.log('Sidebar and /lux/wake each toggled on and off without a dialog')
+    await submit('topic-publish', 'temporary {"value":"private-test-value"}')
+    await until(() => screen().includes('Manager · /lux/topic-publish'), 'manual delivery')
+    assert.doesNotMatch(screen(), /Event waiting|Not checked|Check Hub and Display/)
+    assert.ok(!screen().includes('private-test-value'))
+    await submit('topic-recv', '0')
+    await until(() => screen().includes('private-test-value'), 'event preserved until manual receive')
+    tmux('send-keys', 'Escape')
+    await until(() => !screen().includes('private-test-value') && !screen().includes('Event waiting'), 'inbox cleared')
+    console.log('Sidebar omitted inbox details; private event preserved for manual receive')
     await submit('topic-recv', '60')
     await until(() => screen().includes('Waiting for a Lux event'), 'receive')
     tmux('send-keys', 'Escape')

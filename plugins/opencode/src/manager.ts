@@ -4,6 +4,7 @@ import { checkout } from './checkout.ts'
 import { Lux, operation, type Action, type Response, type Selection } from './rpc.ts'
 import { Refusal, type Sessions } from './sessions.ts'
 import { formatResult } from './results.ts'
+import { delivery } from './wake.ts'
 
 const owner = z.object({ identity: z.object({ name: z.string() }).nullish(), connection_id: z.string() })
 const roster = z.object({ clients: z.array(owner.extend({ subscribed_topics: z.array(z.string()) })) })
@@ -46,7 +47,21 @@ async function record(ctx: Plugin.Context, sessionID: string, action: Action, re
 }
 
 export async function registerManager(ctx: Plugin.Context, sessions: Sessions): Promise<void> {
-  await ctx.rpc.register(Lux, {
+  const rpc = await ctx.rpc.register(Lux, {
+    async sidebar({sessionID}) { return sessions.sidebar(sessionID) },
+    async connect({sessionID},{signal}) { return sessions.connect(sessionID,signal) },
+    async wake({sessionID, enabled}, {signal}) {
+      try {
+        const active = await sessions.wake(sessionID, enabled, signal)
+        return { enabled: active }
+      } catch (error) {
+        if (signal.aborted) throw error
+        return { enabled: !!sessions.grant(sessionID), error: error instanceof Refusal ? error.message : 'Lux wake unavailable. Try /lux/connect.' }
+      } finally {
+        if (enabled !== undefined) await rpc.events.emit('inbox', {sessionID}).catch(() => console.warn('Lux sidebar update unavailable.'))
+      }
+    },
+    async pending({ sessionID }) { return { pending: await sessions.pending(sessionID), wake: !!sessions.grant(sessionID) } },
     async snapshot({ sessionID }, { signal }) {
       // Both reads require normal host permissions. Never forward the roster,
       // a connection key, scene names or an event payload to a passive panel.
@@ -92,5 +107,11 @@ export async function registerManager(ctx: Plugin.Context, sessions: Sessions): 
         return { names: [], error: error instanceof Refusal ? error.message : 'Lux choices unavailable.' }
       }
     },
+  })
+  const notify = delivery(ctx, sessions)
+  sessions.onUpdate(sessionID => rpc.events.emit('changed',{sessionID}))
+  sessions.onInbox(sessionID => {
+    notify(sessionID)
+    return rpc.events.emit('inbox', { sessionID })
   })
 }

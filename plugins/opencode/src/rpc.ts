@@ -44,7 +44,16 @@ const snapshot = z.strictObject({ owner: z.string().regex(/^[a-f0-9]{6}$/),
   display: z.enum(['ready', 'unavailable']), pending: z.int().nonnegative() })
 export type Snapshot = z.infer<typeof snapshot>
 
-export const Lux = Rpc.define({ id: 'lux', events: {}, methods: {
+const sidebar = z.strictObject({status:z.enum(['connected','disconnected','disabled','offline']),
+  wake:z.boolean(), scenes:z.array(z.string())})
+export type Sidebar = z.infer<typeof sidebar>
+export const Lux = Rpc.define({ id: 'lux', events: { inbox: { schema: z.strictObject({ sessionID }) },
+  changed: {schema:z.strictObject({sessionID})} }, methods: {
+  sidebar: {input:z.strictObject({sessionID}), output:sidebar},
+  connect: {input:z.strictObject({sessionID}), output:sidebar},
+  wake: { input: z.strictObject({ sessionID, enabled: z.union([z.boolean(), z.literal('toggle')]).optional() }),
+    output: z.strictObject({ enabled: z.boolean(), error: z.string().optional() }) },
+  pending: { input: z.strictObject({ sessionID }), output: z.strictObject({ pending: z.boolean(), wake: z.boolean() }) },
   snapshot: { input: z.strictObject({ sessionID }), output: snapshot },
   run: {
     input: z.strictObject({ sessionID, action }), output: response,

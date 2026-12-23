@@ -3,6 +3,27 @@ import assert from 'node:assert/strict'
 import { dispatch } from '../src/bridge.ts'
 import { endpoint, type Hub } from '../src/hub.ts'
 import { Sessions, type Host } from '../src/sessions.ts'
+import { Notices } from '../src/notices.ts'
+
+for (const operation of ['topic_subscribe', 'menu_set']) {
+  test(`cancelling the ${operation} response preserves later readiness`, async () => {
+    const notices = new Notices()
+    const {sessions, invoke, cancel} = fixture({connect: async () => ({
+      notices, async close() {}, async call(name) {
+        if (name === operation) cancel.abort()
+        return {content:[]}
+      },
+    })})
+    const seen: string[] = []
+    sessions.onInbox(async id => { seen.push(id) })
+    try {
+      await assert.rejects(invoke('ses_A', operation), {name:'AbortError'})
+      notices.accept({kind:'inbox', pending:true, revision:1})
+      assert.deepEqual(seen, ['ses_A'])
+      assert.equal(await sessions.pending('ses_A'), true)
+    } finally { await sessions.close() }
+  })
+}
 
 function fixture(overrides: Partial<Host> = {}) {
   const records: string[] = []
@@ -30,6 +51,29 @@ function fixture(overrides: Partial<Host> = {}) {
   const invoke = (id = 'ses_A', name = 'ping', args = {}) => sessions.call(id, name, args, cancel.signal)
   return { sessions, records, invoke, cancel }
 }
+
+test('legacy Hub reports missing wake support without asking for permissions', async () => {
+  const requests:string[] = []
+  const {sessions,invoke,cancel} = fixture({authorize:async (_,name) => { requests.push(name) }})
+  try {
+    await invoke()
+    await assert.rejects(sessions.wake('ses_A',true,cancel.signal), /running Lux Hub does not support wake/)
+    assert.deepEqual(requests,['ping'])
+    assert.equal(sessions.grant('ses_A'),undefined)
+  } finally { await sessions.close() }
+})
+
+test('toggling an established owner never requests a session listing', async () => {
+  const requests:string[] = []
+  const {sessions,invoke,cancel} = fixture({authorize:async (_,name)=>{requests.push(name)},
+    connect:async () => ({notices:new Notices(),async close(){},async call(){return {content:[]}}})})
+  try {
+    await invoke()
+    assert.equal(await sessions.wake('ses_A','toggle',cancel.signal),true)
+    assert.equal(await sessions.wake('ses_A','toggle',cancel.signal),false)
+    assert.deepEqual(requests,['ping','wake'])
+  } finally { await sessions.close() }
+})
 
 test('two concurrent calls share one private owner; a fork has its own generation', async () => {
   const { invoke, records, sessions } = fixture()

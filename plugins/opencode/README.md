@@ -34,20 +34,42 @@ the default is Code Mode.
 ## Use in a conversation
 
 Type `/lux/` and press Enter to open the controls. Search by command name,
-use the arrow keys to select an action, or press Escape to cancel. Clicking
-the Lux status line opens the same picker. Bare `/lux` still checks activation.
+use the arrow keys to select an action, or press Escape to cancel. Bare
+`/lux` checks activation.
+
+Click **Lux** to collapse or expand the sidebar. When disabled, choose
+`/lux/enable`. When disconnected, choose `/lux/connect` to check the Display
+and load this conversation’s scenes. This requests `ping` and `scene_ls`
+permissions. Running it again keeps a healthy connection and refreshes the list.
+
+The sidebar tracks scene changes made through this conversation. It uses
+the scene ID when a title is unavailable. Click the wake row to change
+delivery. The collapsed summary shows the scene count or **idle**, plus
+**wake** when enabled. Rendering the sidebar never requests Hub permissions.
 
 **Refresh status** (`/lux/refresh`) asks permission for `ping` and `session_ls`.
-It shows a short owner label, Display response and the number of queued events
-for this conversation. A refresh never reads an event body or starts a model
-turn. Results expire after a minute and clear when you switch conversations.
-The panel stays passive until you request another check.
+It briefly shows the Display response and queued event count. A refresh
+never reads an event body or starts a model turn. Use
+`/lux/topic-recv` to take one event. Check its topic against the current
+form before acting. A new event can arrive or a receiver can empty the
+queue between the notice and the command. Older Hubs retain manual checks.
 
 Choose **Delivery preferences** to poll once or wait up to 10, 30 or 60 seconds
 when you run `/lux/topic-recv` without an argument. An explicit timeout takes
 precedence. Preferences apply to this conversation for the current terminal
-run. Automatic wake is off. Use **Collapse sidebar** for one line. When the
+run. Use **Collapse sidebar** for one line. When the
 sidebar is hidden, Lux appears above the prompt.
+
+**Automatic wake is off by default.** Run `/lux/wake` or click the wake row
+to let new Lux input start a model turn in this conversation. Model charges
+can apply. The panel shows **Wake on**. Repeat the action to cancel pending
+delivery. A turn already submitted may still run. A disconnect, reload or
+checkout disable ends consent. Older Hubs support manual receive only.
+
+Lux checks the owner, permissions and queue depth before submitting a fixed
+message. The message carries no answers. A busy session can defer delivery
+for up to five minutes. After an interruption, denial or uncertain delivery,
+use `/lux/refresh` and `/lux/topic-recv` to check for remaining input.
 
 - `/lux` and `/lux/status` report the checkout and display preference.
 - `/lux/enable` and `/lux/disable` default to `local`. Use `project` only

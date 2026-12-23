@@ -25,7 +25,6 @@ from punt_lux.hub.inbox import (
     offer,
 )
 from punt_lux.hub.inbox_closed_error import InboxClosedError
-from punt_lux.hub.inbox_queue import BoundedInbox
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.ids import Topic
@@ -83,10 +82,8 @@ def test_offer_puts_under_the_inboxes_lock() -> None:
     """
     connection = ConnectionId("c-offer-d1")
     spy = _LockWatchingQueue()
-    inbox = BoundedInbox(connection)
+    inbox = inbox_for(connection)
     open_phase(inbox)._queue._items = spy  # watch the deque at delivery
-    with inbox_mod._inboxes_lock:
-        inbox_mod._inboxes[connection] = inbox
 
     assert offer(connection, ObserverMessage(topic="t", payload={})) is True
 
@@ -107,10 +104,8 @@ def test_writer_puts_under_the_inboxes_lock() -> None:
     connection = ConnectionId("c-writer-wg")
     topic = Topic("wg.topic")
     spy = _LockWatchingQueue()
-    inbox = BoundedInbox(connection)
+    inbox = inbox_for(connection)
     open_phase(inbox)._queue._items = spy  # watch the deque at delivery
-    with inbox_mod._inboxes_lock:
-        inbox_mod._inboxes[connection] = inbox
 
     ensure_writer(connection, UNOBSERVED)
     hub.subscribe(connection, topic)
