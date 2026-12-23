@@ -107,3 +107,21 @@ def test_from_menu_id_refuses_a_menu_kind_leaf() -> None:
     item = MenuLeaf("menu", ConnectionId("sess-1"), "run").wire_id
     with pytest.raises(ValueError, match="not a callback leaf id"):
         CallbackInvocation.from_menu_id(item)
+
+
+def test_a_callback_leaf_names_its_callback_id_on_any_connection() -> None:
+    for owner in ("sess-1", "sess-2"):
+        leaf = MenuLeaf("callback", ConnectionId(owner), "run").wire_id
+        assert MenuLeaf.callback_id(leaf) == "run"
+
+
+def test_a_menu_leaf_with_the_same_local_id_names_no_callback() -> None:
+    item = MenuLeaf("menu", ConnectionId("sess-1"), "run").wire_id
+    assert MenuLeaf.callback_id(item) == item
+
+
+@pytest.mark.parametrize(
+    "wire_id", ["", "cb\x1f\x1frun", "cb\x1fsess-1\x1f", "zz\x1fsess-1\x1frun"]
+)
+def test_an_id_that_names_no_leaf_comes_back_whole(wire_id: str) -> None:
+    assert MenuLeaf.callback_id(wire_id) == wire_id

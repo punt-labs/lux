@@ -9,10 +9,11 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
 from punt_lux.display.keys.shortcut import Shortcut
-from punt_lux.display.tiling.tile_action import TileAction
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
+
+    from punt_lux.display.tiling.tile_action import TileAction
 
 __all__ = ["KeyMap", "MenuBinding", "MenuFire", "MenuShortcut", "Unbound"]
 
@@ -46,22 +47,6 @@ class MenuFire:
     item_key: str
 
 
-_DISPLAY_BINDINGS: dict[str, TileAction] = {
-    "W": TileAction.CLOSE,
-    "Left": TileAction.FOCUS_LEFT,
-    "Up": TileAction.FOCUS_UP,
-    "Right": TileAction.FOCUS_RIGHT,
-    "Down": TileAction.FOCUS_DOWN,
-    "Home": TileAction.SWAP_LEFT,
-    "End": TileAction.SWAP_RIGHT,
-    "PageUp": TileAction.SWAP_UP,
-    "PageDown": TileAction.SWAP_DOWN,
-    "J": TileAction.TOGGLE_SPLIT,
-    "F": TileAction.TOGGLE_FULLSCREEN,
-    "T": TileAction.TOGGLE_FLOAT,
-}
-
-
 @final
 class KeyMap:
     """Resolve one chord to a tile action, a Hub menu item, or nothing.
@@ -87,16 +72,8 @@ class KeyMap:
         self._platform = platform
         self._bindings = dict(bindings)
         for chord in self._bindings:
-            self._refuse_reserved(chord)
+            self.require_bindable(chord, platform)
         return self
-
-    @classmethod
-    def standard(cls, platform: Platform) -> Self:
-        """Return the map holding the Display's own tile bindings."""
-        return cls(
-            platform,
-            {Chord.lux(key): action for key, action in _DISPLAY_BINDINGS.items()},
-        )
 
     def with_menu(self, items: Iterable[MenuShortcut]) -> Self:
         """Return this map plus the Hub items that bind, first claim winning."""
@@ -107,12 +84,6 @@ class KeyMap:
                 continue
             bindings[chord] = MenuFire(item.item_key)
         return type(self)(self._platform, bindings)
-
-    @staticmethod
-    def shortcut_text(action: TileAction) -> str:
-        """Return ``action``'s chord as a menu item spells a shortcut: ``Mod+W``."""
-        key = next(k for k, a in _DISPLAY_BINDINGS.items() if a is action)
-        return f"Mod+{key}"
 
     def resolve(self, chord: Chord) -> TileAction | MenuFire | Unbound:
         """Return what ``chord`` does."""
@@ -135,16 +106,43 @@ class KeyMap:
         except ValueError:
             return None
         chord = shortcut.chord
-        if not shortcut.binds_on(self._platform):
-            return None
-        if self.LUX_MODIFIER not in chord.modifiers:
-            return None
-        if chord.key in self.RESERVED_KEYS:
+        if not shortcut.binds_on(self._platform) or not self.is_bindable(
+            chord, self._platform
+        ):
             return None
         return chord
 
     @classmethod
-    def _refuse_reserved(cls, chord: Chord) -> None:
-        if chord.key in cls.RESERVED_KEYS and cls.LUX_MODIFIER in chord.modifiers:
-            msg = f"{chord.key} under the Lux modifier is the terminal's: {chord}"
-            raise ValueError(msg)
+    def is_bindable(cls, chord: Chord, platform: Platform) -> bool:
+        """Return whether ``chord`` may be a Display binding on ``platform``."""
+        return cls._refusal(chord, platform) == ""
+
+    @classmethod
+    def require_bindable(cls, chord: Chord, platform: Platform) -> None:
+        """Raise ``ValueError`` saying why no Display binding may use ``chord``."""
+        if reason := cls._refusal(chord, platform):
+            raise ValueError(reason)
+
+    @classmethod
+    def _refusal(cls, chord: Chord, platform: Platform) -> str:
+        """Return why ``chord`` is no Display binding here, empty when it is.
+
+        A Display chord is the Lux modifier plus a key, and Alt. ImGui folds Ctrl
+        into the Lux modifier everywhere, and Shift too off macOS, so a chord that
+        also asks for them could never be pressed.
+        """
+        spelling = chord.spelling()
+        if cls.LUX_MODIFIER not in chord.modifiers:
+            return (
+                f"{spelling} belongs to the terminal and to typing; "
+                "Display chords start with Mod"
+            )
+        if chord.key in cls.RESERVED_KEYS:
+            return f"{spelling} is the terminal's copy or paste"
+        if clash := platform.absorbed_by_lux & chord.modifiers:
+            names = " and ".join(sorted(m.name.title() for m in clash))
+            return (
+                f"{spelling} also asks for {names}, which Mod already is; "
+                "use Mod and Alt only"
+            )
+        return ""

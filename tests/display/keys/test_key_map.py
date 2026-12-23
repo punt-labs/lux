@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
+from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.keys.key_map import KeyMap, MenuFire, MenuShortcut, Unbound
 from punt_lux.display.tiling.tile_action import TileAction
 
@@ -13,7 +14,7 @@ NEW_TERMINAL = MenuShortcut("pty:new:shell", "Mod+Return")
 
 @pytest.fixture(params=list(Platform))
 def key_map(request: pytest.FixtureRequest) -> KeyMap:
-    return KeyMap.standard(request.param)
+    return KeyLayout.defaults(request.param).keymap()
 
 
 @pytest.mark.parametrize(
@@ -102,8 +103,8 @@ def test_first_hub_item_keeps_a_contested_chord(key_map: KeyMap) -> None:
 
 def test_literal_cmd_item_binds_on_mac_only() -> None:
     items = [MenuShortcut("quit", "Cmd+Q")]
-    mac = KeyMap.standard(Platform.MAC).with_menu(items)
-    other = KeyMap.standard(Platform.OTHER).with_menu(items)
+    mac = KeyLayout.defaults(Platform.MAC).keymap().with_menu(items)
+    other = KeyLayout.defaults(Platform.OTHER).keymap().with_menu(items)
     assert mac.resolve(Chord.lux("Q")) == MenuFire("quit")
     assert other.resolve(Chord.lux("Q")) is Unbound.NOTHING
 

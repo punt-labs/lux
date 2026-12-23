@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, Self, final
 
-from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.imgui_chords import ImGuiChords
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.key_map import KeyMap, MenuFire
@@ -85,10 +84,10 @@ class KeyDispatch:
         return self
 
     @classmethod
-    def standard(cls, *, tiles: TileSink, menus: HubMenus) -> Self:
-        """Return the Display's dispatch: its bindings, ImGui's keys, shared claims."""
+    def standard(cls, *, keys: KeyMap, tiles: TileSink, menus: HubMenus) -> Self:
+        """Return the Display's dispatch: ``keys``, ImGui's keys, shared claims."""
         return cls(
-            base=KeyMap.standard(Platform.current()),
+            base=keys,
             chords=ImGuiChords(),
             claims=KeyClaims.shared(),
             tiles=tiles,

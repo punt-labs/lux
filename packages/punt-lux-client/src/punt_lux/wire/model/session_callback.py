@@ -78,6 +78,20 @@ class MenuLeaf:
             raise ValueError(msg)
         return cls(kind, ConnectionId(connection), local_id)
 
+    @classmethod
+    def callback_id(cls, wire_id: str) -> str:
+        """Return the id a session registered the callback ``wire_id`` names under.
+
+        Whichever connection owns it. Any other id comes back whole: an agent
+        menu item's leaf id, which is another kind even when its local id is the
+        same, and an id that names no leaf. A whole leaf id carries the
+        separator, which no registered callback id may, so it equals none.
+        """
+        tag, _, rest = wire_id.partition(ID_SEPARATOR)
+        connection, _, local_id = rest.partition(ID_SEPARATOR)
+        is_callback = _TAG_KIND.get(tag) == "callback" and bool(connection)
+        return local_id if is_callback and local_id else wire_id
+
 
 class SessionCallback(BaseModel):
     """A named action a session registers so a click fires back to that session."""

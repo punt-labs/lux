@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Self, final
 
+from punt_lux.display.keys.chord import Platform
+from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.menus.own_menus import OwnMenus
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.menus.wire_field import WireField
@@ -22,8 +24,10 @@ from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.menu_replica import MenuReplica
+from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
+from punt_lux.wire.model.session_callback import CallbackInvocation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable
@@ -35,6 +39,7 @@ __all__ = [
     "FakeTheme",
     "MenuLine",
     "Vec2",
+    "callback_leaf_id",
     "checked_menu",
     "ignore",
     "make_frame",
@@ -846,6 +851,8 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "on_raise_frame": ignore,
         "on_open_performance": ignore,
         "chrome": FakeChrome(),
+        "hub_chords": KeyLayout.defaults(Platform.OTHER).hub_chords(),
+        "layout": KeyLayout.defaults(Platform.OTHER),
     }
     defaults.update(overrides)
     get_frames = defaults["get_frames"]
@@ -853,11 +860,13 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "get_docked", lambda: [f for f in get_frames().values() if f.is_docked]
     )
     emit_event = defaults.pop("emit_event")
+    hub_chords = defaults.pop("hub_chords")
     return MenuReplica(
         emit_event=emit_event,
         on_raise_frame=defaults["on_raise_frame"],
         get_frames=defaults["get_frames"],
         own=OwnMenus(**defaults),
+        hub_chords=hub_chords,
     )
 
 
@@ -885,6 +894,15 @@ def wire_menu(
     if base is not None:
         payload["base"] = base
     return payload
+
+
+def callback_leaf_id(callback_id: str, connection: str = "pty") -> str:
+    """Return the leaf id the Hub sends for a command a connection registered.
+
+    The Hub never sends the bare callback id: the leaf id also names the leaf's
+    kind and its owner, and this is the Hub's own rendering of it.
+    """
+    return CallbackInvocation(ConnectionId(connection), callback_id).menu_id
 
 
 def checked_menu(payload: dict[str, Any]) -> WireMenu:

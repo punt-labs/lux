@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.key_dispatch import KeyDispatch
-from punt_lux.display.keys.key_map import KeyMap, MenuShortcut
+from punt_lux.display.keys.key_layout import KeyLayout
+from punt_lux.display.keys.key_map import MenuShortcut
 from punt_lux.display.tiling.tile_action import TileAction
 
 if TYPE_CHECKING:
@@ -50,7 +51,7 @@ def _rig(
     chords, tiles, claims = _Chords(), _Tiles(), KeyClaims()
     menu = menu or _Menu()
     dispatch = KeyDispatch(
-        base=KeyMap.standard(Platform.OTHER),
+        base=KeyLayout.defaults(Platform.OTHER).keymap(),
         chords=chords,
         claims=claims,
         tiles=tiles,

@@ -113,6 +113,7 @@ class RenderLoop:
         self._smoothness = FrameSmoothness.standard()
         self._content_fits = ContentFits()
         self._tiles = TiledFrames(self._scenes, self._emit_event, self._content_fits)
+        layout = DisplaySetup.layout(handoff.log.record_error)
         self._menus = MenuReplica(
             emit_event=self._emit_event,
             on_raise_frame=self._raise_frame,
@@ -130,9 +131,11 @@ class RenderLoop:
                 on_raise_frame=self._raise_frame,
                 on_open_performance=self._smoothness.open_window,
                 chrome=WindowChrome(),
+                layout=layout,
             ),
+            hub_chords=layout.hub_chords(),
         )
-        self._keys = DisplaySetup.keys(self._tiles, self._menus)
+        self._keys = DisplaySetup.keys(layout, self._tiles, self._menus)
         self._frame_info_button = FrameInfoButton(
             frame_for=self._scenes.frame, facts_for=self._scenes.owner_facts_for
         )

@@ -8,7 +8,9 @@ from typing import TYPE_CHECKING, Any, Self
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.idle_screen import render_idle
+from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.key_dispatch import KeyDispatch
+from punt_lux.display.keys.keymap_file import KeymapFile
 from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.opaque_surfaces import OpaqueSurfaces
@@ -21,6 +23,7 @@ from punt_lux.wire.model.elements.markdown_option_groups import (
 if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.display.keys.key_dispatch import TileSink
+    from punt_lux.display.keys.key_layout import KeyLayout
     from punt_lux.display.keys.shortcut_index import HubMenus
 
 logger = logging.getLogger(__name__)
@@ -52,9 +55,14 @@ class DisplaySetup:
         return self._host
 
     @staticmethod
-    def keys(tiles: TileSink, menus: HubMenus) -> KeyDispatch:
+    def layout(record_error: ErrorRecorder) -> KeyLayout:
+        """Return the Display's chords: the defaults, then the user's keymap file."""
+        return KeymapFile.at_home().layout(Platform.current(), record_error)
+
+    @staticmethod
+    def keys(layout: KeyLayout, tiles: TileSink, menus: HubMenus) -> KeyDispatch:
         """Return the Display's key dispatch, binding chords to tiles and Hub menus."""
-        return KeyDispatch.standard(tiles=tiles, menus=menus)
+        return KeyDispatch.standard(keys=layout.keymap(), tiles=tiles, menus=menus)
 
     @staticmethod
     def parameters() -> Any:
