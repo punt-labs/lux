@@ -1,0 +1,95 @@
+"""KeyLayout: defaults per platform, file entries laid over them, refusals reported."""
+
+from __future__ import annotations
+
+import pytest
+
+from punt_lux.display.keys.chord import Chord, Modifier, Platform
+from punt_lux.display.keys.key_action import KeyAction
+from punt_lux.display.keys.key_layout import KeyLayout
+from punt_lux.display.tiling.tile_action import TileAction
+
+
+@pytest.fixture(params=list(Platform))
+def platform(request: pytest.FixtureRequest) -> Platform:
+    return Platform(request.param)
+
+
+def test_defaults_bind_every_action_once(platform: Platform) -> None:
+    layout = KeyLayout.defaults(platform)
+    assert set(layout.chords) == set(KeyAction)
+    assert len(set(layout.chords.values())) == len(KeyAction)
+
+
+def test_every_action_but_new_terminal_is_a_tile_action() -> None:
+    tiles = {a.target for a in KeyAction if a is not KeyAction.NEW_TERMINAL}
+    assert tiles == set(TileAction)
+
+
+def test_an_entry_rebinds_its_action_and_leaves_the_rest(platform: Platform) -> None:
+    layout = KeyLayout.requested(platform, {"new-terminal": "Mod+K"})
+    assert layout.chords[KeyAction.NEW_TERMINAL] == Chord.lux("K")
+    assert layout.chords[KeyAction.CLOSE] == Chord.lux("W")
+    assert layout.refusals == ()
+
+
+def test_an_entry_may_use_any_modifier_set(platform: Platform) -> None:
+    layout = KeyLayout.requested(platform, {"close": "Mod+Alt+Q"})
+    assert layout.chords[KeyAction.CLOSE] == Chord(
+        "Q", frozenset({Modifier.LUX, Modifier.ALT})
+    )
+
+
+def test_a_chord_taken_by_a_default_is_refused_and_the_default_stays(
+    platform: Platform,
+) -> None:
+    layout = KeyLayout.requested(platform, {"close": "Mod+T"})
+    assert layout.chords[KeyAction.CLOSE] == Chord.lux("W")
+    assert [r.entry for r in layout.refusals] == ["close"]
+    assert "toggle-float" in layout.refusals[0].reason
+
+
+def test_a_chord_given_to_two_entries_refuses_both(platform: Platform) -> None:
+    layout = KeyLayout.requested(platform, {"close": "Mod+X", "toggle-float": "Mod+X"})
+    assert layout.chords[KeyAction.CLOSE] == Chord.lux("W")
+    assert layout.chords[KeyAction.TOGGLE_FLOAT] == Chord.lux("T")
+    assert sorted(r.entry for r in layout.refusals) == ["close", "toggle-float"]
+
+
+def test_two_actions_may_swap_chords(platform: Platform) -> None:
+    layout = KeyLayout.requested(platform, {"close": "Mod+T", "toggle-float": "Mod+W"})
+    assert layout.chords[KeyAction.CLOSE] == Chord.lux("T")
+    assert layout.chords[KeyAction.TOGGLE_FLOAT] == Chord.lux("W")
+    assert layout.refusals == ()
+
+
+def test_an_unknown_action_name_is_refused(platform: Platform) -> None:
+    layout = KeyLayout.requested(platform, {"teleport": "Mod+K"})
+    assert [r.entry for r in layout.refusals] == ["teleport"]
+    assert layout.chords == KeyLayout.defaults(platform).chords
+
+
+@pytest.mark.parametrize("text", ["", "Hyper+K", "Mod+", "Mod+Nonsense", 7])
+def test_an_unreadable_chord_is_refused(platform: Platform, text: object) -> None:
+    layout = KeyLayout.requested(platform, {"close": text})
+    assert [r.entry for r in layout.refusals] == ["close"]
+    assert layout.chords[KeyAction.CLOSE] == Chord.lux("W")
+
+
+@pytest.mark.parametrize("key", ["C", "V"])
+def test_the_terminals_clipboard_chords_are_refused(
+    platform: Platform, key: str
+) -> None:
+    layout = KeyLayout.requested(platform, {"close": f"Mod+{key}"})
+    assert [r.entry for r in layout.refusals] == ["close"]
+
+
+def test_a_literal_cmd_chord_is_refused_off_macos() -> None:
+    layout = KeyLayout.requested(Platform.OTHER, {"close": "Cmd+Q"})
+    assert [r.entry for r in layout.refusals] == ["close"]
+
+
+def test_a_literal_cmd_chord_binds_on_macos() -> None:
+    layout = KeyLayout.requested(Platform.MAC, {"close": "Cmd+Q"})
+    assert layout.chords[KeyAction.CLOSE] == Chord.lux("Q")
+    assert layout.refusals == ()

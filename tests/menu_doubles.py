@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Self, final
 
+from punt_lux.display.keys.chord import Platform
+from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.menus.own_menus import OwnMenus
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.menus.wire_field import WireField
@@ -846,6 +848,8 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "on_raise_frame": ignore,
         "on_open_performance": ignore,
         "chrome": FakeChrome(),
+        "hub_chords": KeyLayout.defaults(Platform.OTHER).hub_chords(),
+        "layout": KeyLayout.defaults(Platform.OTHER),
     }
     defaults.update(overrides)
     get_frames = defaults["get_frames"]
@@ -853,11 +857,13 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "get_docked", lambda: [f for f in get_frames().values() if f.is_docked]
     )
     emit_event = defaults.pop("emit_event")
+    hub_chords = defaults.pop("hub_chords")
     return MenuReplica(
         emit_event=emit_event,
         on_raise_frame=defaults["on_raise_frame"],
         get_frames=defaults["get_frames"],
         own=OwnMenus(**defaults),
+        hub_chords=hub_chords,
     )
 
 

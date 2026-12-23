@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import pytest
 
+from punt_lux.display.keys.chord import Platform
+from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.menus import MenuItem, MenuModel, Submenu
 from punt_lux.display.menus.menu_click import MenuHandlers
 from punt_lux.display.menus.windows_menu import WindowsMenu
@@ -297,6 +299,7 @@ class TestWindowsMenuReopenIdentity:
             on_tile_action=ignore,
             on_raise_frame=ignore,
             chrome=FakeChrome(),
+            layout=KeyLayout.defaults(Platform.OTHER),
         )
 
     def test_two_same_titled_frames_render_without_conflict(self) -> None:
@@ -328,6 +331,7 @@ class TestWindowsMenuReopenIdentity:
             on_tile_action=ignore,
             on_raise_frame=ignore,
             chrome=FakeChrome(),
+            layout=KeyLayout.defaults(Platform.OTHER),
         )
         imgui = FakeImGui()
 
@@ -366,6 +370,7 @@ class TestWindowsMenuListsEveryHubsDockedFrame:
             on_tile_action=ignore,
             on_raise_frame=lambda frame_id, hub: raised.append((frame_id, hub)),
             chrome=FakeChrome(),
+            layout=KeyLayout.defaults(Platform.OTHER),
         )
 
         windows.section().render(FakeImGui(("Beta",), strict_ids=True))

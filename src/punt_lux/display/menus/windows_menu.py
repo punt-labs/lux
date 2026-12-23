@@ -19,7 +19,6 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.keys.key_map import KeyMap
 from punt_lux.display.menus.entries import MenuItem, MenuSeparator
 from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.menus.model import Submenu
@@ -28,6 +27,7 @@ from punt_lux.display.tiling.tile_action import TileAction
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
+    from punt_lux.display.keys.key_layout import KeyLayout
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.frame import Frame
     from punt_lux.display.window_chrome import WindowChromeCommands
@@ -66,12 +66,14 @@ class WindowsMenu:
     _on_tile_action: Callable[[TileAction], None]
     _on_raise_frame: Callable[[str, HubId], None]
     _chrome: WindowChromeCommands
+    _layout: KeyLayout
     __slots__ = (
         "_addressing",
         "_chrome",
         "_get_docked",
         "_get_frames",
         "_is_tiling",
+        "_layout",
         "_on_clear_all",
         "_on_fit_all",
         "_on_raise_frame",
@@ -92,8 +94,10 @@ class WindowsMenu:
         on_tile_action: Callable[[TileAction], None],
         on_raise_frame: Callable[[str, HubId], None],
         chrome: WindowChromeCommands,
+        layout: KeyLayout,
     ) -> Self:
         self = super().__new__(cls)
+        self._layout = layout
         self._get_frames = get_frames
         self._get_docked = get_docked
         self._addressing = addressing
@@ -150,7 +154,7 @@ class WindowsMenu:
             MenuItem(
                 label,
                 partial(self._on_tile_action, action),
-                shortcut=KeyMap.shortcut_text(action),
+                shortcut=self._layout.shortcut_text(action),
                 enabled=self._is_tiling() or action is TileAction.CLOSE,
             )
             for label, action in _TILE_COMMANDS

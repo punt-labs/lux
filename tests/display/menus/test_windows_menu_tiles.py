@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from punt_lux.display.keys.chord import Platform
+from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.keys.shortcut import Shortcut
 from punt_lux.display.menus.entries import MenuItem
 from punt_lux.display.menus.windows_menu import WindowsMenu
@@ -23,6 +24,7 @@ def _windows(applied: list[TileAction], *, tiling: bool = True) -> WindowsMenu:
         on_tile_action=applied.append,
         on_raise_frame=ignore,
         chrome=FakeChrome(),
+        layout=KeyLayout.defaults(Platform.OTHER),
     )
 
 

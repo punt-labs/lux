@@ -29,6 +29,13 @@ _KEY_NAMES = {
         "End",
         "PageUp",
         "PageDown",
+        "Tab",
+        "Space",
+        "Escape",
+        "Backspace",
+        "Delete",
+        "Insert",
+        *(f"F{n}" for n in range(1, 13)),
     )
 }
 # A literal ``Cmd+`` or ``Ctrl+`` binds only where that key exists.
@@ -66,6 +73,11 @@ class Shortcut:
             raise ValueError(msg)
         chord = Chord(cls._key_name(key), modifiers)
         return cls(text, chord, only.pop() if only else None)
+
+    @staticmethod
+    def is_key(name: str) -> bool:
+        """Return whether ``name`` is a key the Display reads."""
+        return len(name) == 1 or name in _KEY_NAMES.values()
 
     @staticmethod
     def _key_name(key: str) -> str:

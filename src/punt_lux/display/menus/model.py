@@ -26,6 +26,7 @@ from punt_lux.display.menus.wire_decode import WireMenuDecoder
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
+    from punt_lux.display.keys.hub_item_chords import HubItemChords
     from punt_lux.display.keys.key_map import MenuBinding
     from punt_lux.display.menus.entries import MenuEntry
     from punt_lux.display.menus.menu_click import MenuHandlers
@@ -67,6 +68,12 @@ class Submenu:
     def entries(self) -> tuple[MenuEntry, ...]:
         """Return the entries under this menu, in display order."""
         return self._entries
+
+    def rekeyed(self, chords: HubItemChords) -> Self:
+        """Return this menu with every item showing the chord ``chords`` gives it."""
+        return type(self)(
+            self._label, [entry.rekeyed(chords) for entry in self._entries]
+        )
 
     def bindings(self) -> Iterator[MenuBinding]:
         """Yield every shortcut under this menu, at any depth, with its action."""
@@ -114,6 +121,10 @@ class MenuModel:
     def sections(self) -> tuple[Submenu, ...]:
         """Return the top-level menus, in display order."""
         return self._sections
+
+    def rekeyed(self, chords: HubItemChords) -> Self:
+        """Return this model with every item showing the chord ``chords`` gives it."""
+        return type(self)([section.rekeyed(chords) for section in self._sections])
 
     def render(self, imgui: Any, id_suffix: str = "") -> bool:
         """Render every menu, returning whether any item was activated."""

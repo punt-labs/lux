@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from punt_lux.display.keys.chord import Chord, Platform
-from punt_lux.display.keys.key_map import KeyMap, MenuFire, MenuShortcut
+from punt_lux.display.keys.key_layout import KeyLayout
+from punt_lux.display.keys.key_map import MenuFire, MenuShortcut
 from punt_lux.hub.client_session import ClientSession
 from punt_lux.hub.member_entries import MemberEntries
 from punt_lux.hub.named_sessions import NamedSession
@@ -44,7 +45,9 @@ def test_no_shortcut_leaves_the_menu_item_without_one() -> None:
 
 
 def test_the_menu_item_shortcut_binds_ctrl_shift_return() -> None:
-    mapped = KeyMap.standard(Platform.OTHER).with_menu(
-        [MenuShortcut("terminal", "Mod+Return")]
+    mapped = (
+        KeyLayout.defaults(Platform.OTHER)
+        .keymap()
+        .with_menu([MenuShortcut("terminal", "Mod+Return")])
     )
     assert mapped.resolve(Chord.lux("Return")) == MenuFire("terminal")

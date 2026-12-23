@@ -30,6 +30,7 @@ from punt_lux.display.menus.windows_menu import WindowsMenu
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
+    from punt_lux.display.keys.key_layout import KeyLayout
     from punt_lux.display.menus.window_preferences import (
         NamedTheme,
         WindowPreferences,
@@ -79,6 +80,7 @@ class OwnMenus:
         on_raise_frame: Callable[[str, HubId], None],
         on_open_performance: Callable[[], None],
         chrome: WindowChromeCommands,
+        layout: KeyLayout,
     ) -> Self:
         self = super().__new__(cls)
         self._settings = settings
@@ -93,6 +95,7 @@ class OwnMenus:
             on_tile_action=on_tile_action,
             on_raise_frame=on_raise_frame,
             chrome=chrome,
+            layout=layout,
         )
         self._help = HelpMenu(on_open_performance)
         self._chrome = chrome

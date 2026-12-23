@@ -9,10 +9,11 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
 from punt_lux.display.keys.shortcut import Shortcut
-from punt_lux.display.tiling.tile_action import TileAction
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
+
+    from punt_lux.display.tiling.tile_action import TileAction
 
 __all__ = ["KeyMap", "MenuBinding", "MenuFire", "MenuShortcut", "Unbound"]
 
@@ -30,6 +31,11 @@ class MenuShortcut:
     item_key: str
     shortcut: str
 
+    @property
+    def label(self) -> str:
+        """Return the text the item shows: its key before any ``##`` salt."""
+        return self.item_key.split("##", 1)[0].replace(chr(0x200B), "")
+
 
 @dataclass(frozen=True, slots=True)
 class MenuBinding:
@@ -44,22 +50,6 @@ class MenuFire:
     """Fire the Hub menu item ``item_key`` as a click on it would."""
 
     item_key: str
-
-
-_DISPLAY_BINDINGS: dict[str, TileAction] = {
-    "W": TileAction.CLOSE,
-    "Left": TileAction.FOCUS_LEFT,
-    "Up": TileAction.FOCUS_UP,
-    "Right": TileAction.FOCUS_RIGHT,
-    "Down": TileAction.FOCUS_DOWN,
-    "Home": TileAction.SWAP_LEFT,
-    "End": TileAction.SWAP_RIGHT,
-    "PageUp": TileAction.SWAP_UP,
-    "PageDown": TileAction.SWAP_DOWN,
-    "J": TileAction.TOGGLE_SPLIT,
-    "F": TileAction.TOGGLE_FULLSCREEN,
-    "T": TileAction.TOGGLE_FLOAT,
-}
 
 
 @final
@@ -87,16 +77,8 @@ class KeyMap:
         self._platform = platform
         self._bindings = dict(bindings)
         for chord in self._bindings:
-            self._refuse_reserved(chord)
+            self.require_bindable(chord)
         return self
-
-    @classmethod
-    def standard(cls, platform: Platform) -> Self:
-        """Return the map holding the Display's own tile bindings."""
-        return cls(
-            platform,
-            {Chord.lux(key): action for key, action in _DISPLAY_BINDINGS.items()},
-        )
 
     def with_menu(self, items: Iterable[MenuShortcut]) -> Self:
         """Return this map plus the Hub items that bind, first claim winning."""
@@ -107,12 +89,6 @@ class KeyMap:
                 continue
             bindings[chord] = MenuFire(item.item_key)
         return type(self)(self._platform, bindings)
-
-    @staticmethod
-    def shortcut_text(action: TileAction) -> str:
-        """Return ``action``'s chord as a menu item spells a shortcut: ``Mod+W``."""
-        key = next(k for k, a in _DISPLAY_BINDINGS.items() if a is action)
-        return f"Mod+{key}"
 
     def resolve(self, chord: Chord) -> TileAction | MenuFire | Unbound:
         """Return what ``chord`` does."""
@@ -144,7 +120,8 @@ class KeyMap:
         return chord
 
     @classmethod
-    def _refuse_reserved(cls, chord: Chord) -> None:
+    def require_bindable(cls, chord: Chord) -> None:
+        """Raise ``ValueError`` for a chord the terminal keeps: Lux+C and Lux+V."""
         if chord.key in cls.RESERVED_KEYS and cls.LUX_MODIFIER in chord.modifiers:
             msg = f"{chord.key} under the Lux modifier is the terminal's: {chord}"
             raise ValueError(msg)

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, Self, final
 
-from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.imgui_chords import ImGuiChords
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.key_map import KeyMap, MenuFire
@@ -15,6 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
     from punt_lux.display.keys.chord import Chord
+    from punt_lux.display.keys.key_layout import KeyLayout
     from punt_lux.display.keys.key_map import MenuShortcut
 
 __all__ = ["ChordSource", "KeyDispatch", "MenuShortcuts", "TileSink"]
@@ -85,14 +85,14 @@ class KeyDispatch:
         return self
 
     @classmethod
-    def standard(cls, *, tiles: TileSink, menus: HubMenus) -> Self:
-        """Return the Display's dispatch: its bindings, ImGui's keys, shared claims."""
+    def standard(cls, *, layout: KeyLayout, tiles: TileSink, menus: HubMenus) -> Self:
+        """Return the Display's dispatch: ``layout``'s chords, ImGui's keys, claims."""
         return cls(
-            base=KeyMap.standard(Platform.current()),
+            base=layout.keymap(),
             chords=ImGuiChords(),
             claims=KeyClaims.shared(),
             tiles=tiles,
-            menu=ShortcutIndex(menus),
+            menu=ShortcutIndex(menus, layout.hub_chords()),
         )
 
     def run(self) -> None:

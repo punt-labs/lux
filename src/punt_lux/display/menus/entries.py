@@ -19,6 +19,8 @@ from punt_lux.display.keys.shortcut import Shortcut
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
+    from punt_lux.display.keys.hub_item_chords import HubItemChords
+
 __all__ = ["MenuEntry", "MenuItem", "MenuSeparator"]
 
 
@@ -32,6 +34,10 @@ class MenuEntry(Protocol):
 
     def bindings(self) -> Iterator[MenuBinding]:
         """Yield each shortcut at or under this entry, with the action it fires."""
+        ...
+
+    def rekeyed(self, chords: HubItemChords, /) -> MenuEntry:
+        """Return this entry showing and binding the chords ``chords`` gives."""
         ...
 
 
@@ -98,6 +104,16 @@ class MenuItem:
             enabled=self._enabled,
         )
 
+    def rekeyed(self, chords: HubItemChords) -> Self:
+        """Return this item with the shortcut ``chords`` gives it, as it is if none."""
+        return type(self)(
+            self._label,
+            self._activate,
+            shortcut=chords.shortcut_for(self.label, self._shortcut),
+            checked=self._checked,
+            enabled=self._enabled,
+        )
+
     def bindings(self) -> Iterator[MenuBinding]:
         """Yield this item's shortcut with its action, when it is enabled.
 
@@ -143,6 +159,10 @@ class MenuSeparator:
     def bindings(self) -> Iterator[MenuBinding]:
         """Yield nothing: a rule has no shortcut."""
         return iter(())
+
+    def rekeyed(self, _chords: HubItemChords, /) -> Self:
+        """Return this rule; it has no shortcut to change."""
+        return self
 
     def render(self, imgui: Any) -> bool:
         """Draw the rule. A separator can never be activated."""

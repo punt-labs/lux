@@ -15,6 +15,7 @@ from punt_lux.display.menus import GuardedMenu, MenuBar, WorldPanel
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from punt_lux.display.keys.hub_item_chords import HubItemChords
     from punt_lux.display.menus import MenuModel
     from punt_lux.display.replica.frame import Frame
 
@@ -23,7 +24,10 @@ __all__ = ["MenuSurfaces"]
 
 @final
 class MenuSurfaces:
-    """Own the two ImGui surfaces menu state draws through."""
+    """Own the two ImGui surfaces menu state draws through.
+
+    Both show each Hub item with the chord the keymap gives it.
+    """
 
     _bar: GuardedMenu
     _panel: WorldPanel
@@ -35,11 +39,16 @@ class MenuSurfaces:
         *,
         menu_model: Callable[[], MenuModel],
         get_frames: Callable[[], Mapping[str, Frame]],
+        hub_chords: HubItemChords,
     ) -> Self:
         self = super().__new__(cls)
-        self._bar = GuardedMenu(MenuBar(), menu_model)
+
+        def shown() -> MenuModel:
+            return menu_model().rekeyed(hub_chords)
+
+        self._bar = GuardedMenu(MenuBar(), shown)
         self._panel = WorldPanel(get_frames)
-        self._world = GuardedMenu(self._panel, menu_model)
+        self._world = GuardedMenu(self._panel, shown)
         return self
 
     def show_menus(self) -> None:

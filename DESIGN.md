@@ -11052,3 +11052,108 @@ markdown still tile; only the sender knows a frame is a panel.
    front of the older one that owns the keys.
 
 Builds on DES-129 sections 1 and 3.
+
+## DES-131: A Keymap File Changes Any Display Shortcut; Defaults Differ by Operating System
+
+**Status.** Accepted by operator ruling of 2026-12-22 (PL-2420). Builds on
+DES-129 (tiling and keys: `Chord`, `Shortcut`, `KeyMap`, `KeyClaims`,
+`ImGuiChords`, the reserved terminal chords), DES-059 (one menu model, two
+projections), DES-103 (navigation) and DES-065 (the Display is the user's).
+Replaces the last bullet of DES-129's "Alternatives rejected" ("A key per tile
+action in a Display config file ... remapping is not asked for"): remapping is
+now asked for.
+
+**Problem.** The Display's shortcuts are fixed in code. When a desktop already
+takes a chord, the user cannot move it.
+
+**Decision.**
+
+1. *One map, held by the Display.* `KeyMap` stays the only object that answers
+   "what does this chord do", and holds only chord to tile action.
+   `KeyLayout` is the one owner of "which chord each action has in force"; the
+   future keys panel reads it. The Hub holds no keymap; no wire message, no
+   `PROTOCOL_VERSION` change. A user on another keyboard layout edits the file;
+   Lux ships no per-layout sets.
+2. *The actions.* `KeyAction` names each bindable action as the file spells it:
+   the twelve tile actions with hyphens (`close`, `focus-left`, `focus-up`,
+   `focus-right`, `focus-down`, `swap-left`, `swap-right`, `swap-up`,
+   `swap-down`, `toggle-split`, `toggle-fullscreen`, `toggle-float`) and
+   `new-terminal`. `new-terminal` is the Hub's `New terminal` menu item, found by
+   the label its menu shows; the Hub still declares a shortcut for it, and the
+   Display uses the keymap's chord in its place, for binding and for display.
+   A Hub item the keymap does not name keeps the shortcut it declared (DES-129
+   section 6).
+3. *The file.* `~/.punt-labs/lux/keymap.toml`, beside the other per-user files
+   under `LuxHome` (the CA, logs, sessions). TOML because the standard library
+   reads it (`tomllib`), it allows comments, and it needs no new dependency:
+
+   ```toml
+   [keys]
+   new-terminal = "Mod+K"
+   toggle-float = "Mod+Alt+T"
+   ```
+
+   A chord is `Mod`, `Ctrl`, `Alt` and `Shift` words joined by `+`, then a key:
+   one character, or `Return`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`,
+   `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`, `Backspace`, `Delete`,
+   `Insert`, `F1` to `F12`. `Mod` is the Lux modifier (Ctrl+Shift, or Cmd on
+   macOS). A literal `Cmd` binds on macOS only and a literal `Ctrl` elsewhere
+   only, as a menu item's shortcut already does. The file is read once, when the
+   Display starts; a change takes effect on the next `lux display restart`.
+4. *Defaults per platform.* `DefaultChords.for_platform` owns one set per
+   platform: the Lux modifier plus Return, W, the four arrows, Home, End, PageUp,
+   PageDown, J, F and T. A platform lists only the chords that differ from that
+   shared set, for a desktop that takes the usual one; Windows uses the Linux
+   (non-macOS) set. Checked 2026-12-22 on the development machine, GNOME,
+   with `gsettings list-recursively` over `org.gnome.desktop.wm.keybindings`,
+   `org.gnome.settings-daemon.plugins.media-keys` and
+   `org.gnome.shell.keybindings`: GNOME binds Ctrl+Shift only together with Alt
+   (`move-to-workspace-*` on Home, End, PageUp, PageDown and the arrows,
+   `move-to-monitor-*`, screen recording on R). None of the thirteen Lux defaults
+   uses Alt, so none collides and no Linux default differs from the shared set.
+   macOS was not checked on a Mac, which this machine is not: its system
+   shortcuts use Cmd with Ctrl, Option or Shift, and Cmd+W, T, F, J, Return and
+   Cmd with the arrows, Home, End, PageUp and PageDown are delivered to the
+   frontmost application, so the macOS set is the shared set too. The first
+   report from a Mac or another desktop that takes a default is a one-line change
+   in `DefaultChords`.
+5. *Conflict rule.* The file is laid over the defaults, then checked as a
+   whole. An entry is refused, and the action keeps its default, when its action
+   name is unknown, its chord cannot be read or names an unknown key, its chord
+   is one the terminal keeps (Lux+C and Lux+V, DES-129 section 6), a literal
+   `Cmd` or `Ctrl` spelling binds on the other platform, or its chord would belong
+   to two actions. A chord claimed by two file entries, or by one entry and the
+   default of an action the file leaves alone, refuses every file entry in the
+   clash. Two actions that swap chords clash with nothing. A file that is not
+   TOML, a section other than `[keys]`, and a `keys` that is not a table are
+   each reported and the defaults stay. A missing file is no error.
+6. *Where a refusal shows.* One warning in the Display's error list per
+   refusal, the file's path as its context: `lux error ls` and the
+   `get_display_state` errors read it. Nothing logs per frame.
+7. *One source for every key shown.* The Windows menu's tile items read
+   `KeyLayout.shortcut_text`. A Hub item's shown and bound shortcut comes from
+   `HubItemChords.shortcut_for`, the table from a Hub item's label to the chord
+   the layout gave it: `ShortcutIndex` applies it before `KeyMap.with_menu` binds
+   the item, and `MenuSurfaces` applies it (`MenuModel.rekeyed`) to what the
+   menu bar and the World panel (DES-059) draw. `MenuReplica` stays the replica
+   of the menus the Hubs sent and holds no keymap.
+
+**Objects.**
+
+| Object | One responsibility | Home |
+|---|---|---|
+| `KeyAction` | Names every bindable action and what it runs | `display/keys/key_action.py` |
+| `DefaultChords` | The chord of each action, per platform | `display/keys/default_chords.py` |
+| `KeyLayout` | The chord of each action once a file is laid over the defaults; the refusals; the map, the Hub chords and the menu text built from them | `display/keys/key_layout.py` |
+| `KeymapFile` | Where the file is, reading it, reporting refusals | `display/keys/keymap_file.py` |
+| `HubItemChords` | The chord the layout gave each Hub menu item, by label | `display/keys/hub_item_chords.py` |
+| `KeyMap` | Chord to tile action; built by `KeyLayout.keymap()` | `display/keys/key_map.py` |
+
+**Alternatives rejected.**
+
+- *YAML or JSON.* YAML needs a dependency; JSON has no comments.
+- *Per-layout default sets.* The operator ruled against them.
+- *A keymap in the Hub.* DES-129 ruling 3: keys are a Display feature.
+- *Hot reload.* A second reader of a file the Display reads once; not asked for.
+- *Refusing the whole file on one bad entry.* One typo would cost the user
+  every other binding.

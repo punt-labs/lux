@@ -18,6 +18,7 @@ from punt_lux.wire.model.identity import HubId
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
+    from punt_lux.display.keys.hub_item_chords import HubItemChords
     from punt_lux.display.menus.model import Submenu
     from punt_lux.display.menus.wire import WireMenu
     from punt_lux.display.replica.frame import Frame
@@ -56,6 +57,7 @@ class MenuReplica:
         on_raise_frame: Callable[[str, HubId], None],
         get_frames: Callable[[], Mapping[str, Frame]],
         own: OwnMenus,
+        hub_chords: HubItemChords,
     ) -> Self:
         """Compose a replica around an already-built :class:`OwnMenus`."""
         self = super().__new__(cls)
@@ -64,7 +66,9 @@ class MenuReplica:
         self._own = own
         self._menus = ReplicatedMenus()
         self._projects_bar = ProjectsBar(emit_event, on_raise_frame)
-        self._surfaces = MenuSurfaces(menu_model=self.menu_model, get_frames=get_frames)
+        self._surfaces = MenuSurfaces(
+            menu_model=self.menu_model, get_frames=get_frames, hub_chords=hub_chords
+        )
         return self
 
     @property

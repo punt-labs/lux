@@ -4,6 +4,13 @@
 
 ### Added
 
+- Keymap file. Every Display shortcut (new terminal, close, move focus, swap,
+  toggle split, full screen, float) can be changed in
+  `~/.punt-labs/lux/keymap.toml`, for example `new-terminal = "Mod+K"` under
+  `[keys]`. `Mod` is Ctrl+Shift, or Cmd on macOS. An action left out keeps its
+  default. A chord given to two actions, or an unknown name, shows in
+  `lux error ls` and the default stays. Menus show the keys that work.
+
 - Select local Claude Code, Pi, OpenCode and Devin integrations with
   `lux install --plugins`, preview with `--dry-run`, and remove selected
   registrations with `lux uninstall --plugins`. Use `lux doctor --host opencode`

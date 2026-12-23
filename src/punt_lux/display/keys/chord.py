@@ -5,6 +5,10 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 __all__ = ["Chord", "Modifier", "Platform"]
 
@@ -51,12 +55,19 @@ class Chord:
 
     def label(self, platform: Platform) -> str:
         """Return the chord as a menu shows it: ``Ctrl+Shift+W``, ``Cmd+W``."""
-        parts = [
-            self._modifier_label(m, platform)
-            for m in _SPELLING_ORDER
-            if m in self.modifiers
-        ]
+        return self._joined(lambda m: self._modifier_label(m, platform))
+
+    def spelling(self) -> str:
+        """Return the chord as a menu item's ``shortcut`` spells it: ``Mod+W``."""
+        return self._joined(self._modifier_word)
+
+    def _joined(self, word_of: Callable[[Modifier], str]) -> str:
+        parts = [word_of(m) for m in _SPELLING_ORDER if m in self.modifiers]
         return "+".join([*parts, self.key])
+
+    @staticmethod
+    def _modifier_word(modifier: Modifier) -> str:
+        return "Mod" if modifier is Modifier.LUX else modifier.name.capitalize()
 
     @staticmethod
     def _modifier_label(modifier: Modifier, platform: Platform) -> str:
