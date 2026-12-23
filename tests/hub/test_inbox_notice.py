@@ -18,6 +18,35 @@ _PEER = ConnectionId("notice-peer")
 _MESSAGE = ObserverMessage(topic="form.submit", payload={"answer": "secret"})
 
 
+def test_first_new_publish_after_checkpoint_signals_despite_backlog() -> None:
+    async def exercise() -> None:
+        registry = InboxRegistry()
+        outbound: asyncio.Queue[ServerFrame | InboxNotice] = asyncio.Queue()
+        watch = InboxNotice(outbound)
+        registry.watch(_OWNER, watch)
+        with registry.lock:
+            inbox = registry.ensure(_OWNER)
+        inbox.put(_MESSAGE)
+        inbox.put(_MESSAGE)
+        await asyncio.sleep(0)
+        assert outbound.get_nowait() is watch
+        assert registry.sample(_OWNER, watch) == InboxFrame(revision=1, pending=True)
+        registry.checkpoint(_OWNER, watch, 1)
+        assert outbound.get_nowait() is not watch
+        assert await inbox.take(0) == _MESSAGE
+        await asyncio.sleep(0)
+        assert outbound.empty()
+        for _ in range(40):
+            inbox.put(_MESSAGE)
+        await asyncio.sleep(0)
+        assert outbound.qsize() == 1
+        assert outbound.get_nowait() is watch
+        assert registry.sample(_OWNER, watch) == InboxFrame(revision=2, pending=True)
+        assert inbox.depth() == 32
+
+    asyncio.run(exercise())
+
+
 def test_closed_writer_loop_leaves_backlog_for_reconnect() -> None:
     registry = InboxRegistry()
 

@@ -88,9 +88,9 @@ class BoundedInbox:
         with self._lock:
             return notice.sample() if self._notice is notice else None
 
-    def _changed(self) -> None:
+    def _changed(self, *, published: bool = False) -> None:
         if self._notice is not None:
-            self._notice.observe(self._phase.depth())
+            self._notice.observe(self._phase.depth(), published=published)
 
     def put(self, message: ObserverMessage) -> None:
         """Hand ``message`` to the first parked wait, else enqueue it.
@@ -100,7 +100,7 @@ class BoundedInbox:
         """
         with self._lock:
             self._phase.admit(message)
-            self._changed()
+            self._changed(published=True)
 
     async def take(self, timeout: float) -> ObserverMessage | None:
         """Return the next message, parking up to ``timeout`` seconds for one.

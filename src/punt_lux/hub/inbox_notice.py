@@ -24,7 +24,16 @@ class InboxNotice:
     revision even if the writer never saw the intervening empty state.
     """
 
-    __slots__ = ("_announced", "_loop", "_outbound", "_pending", "_queued", "_revision")
+    __slots__ = (
+        "_announced",
+        "_loop",
+        "_outbound",
+        "_pending",
+        "_queued",
+        "_rearm",
+        "_revision",
+    )
+    _rearm: bool
     _loop: asyncio.AbstractEventLoop
     _outbound: asyncio.Queue[ServerFrame | InboxNotice]
     _announced: bool
@@ -38,17 +47,26 @@ class InboxNotice:
         self._outbound = outbound
         self._announced = self._pending = self._queued = False
         self._revision = 0
+        self._rearm = False
         return self
 
     def checkpoint(self, request: int) -> None:
         """Return the current revision without advancing or sampling the writer."""
+        self._rearm = self._pending
         self._outbound.put_nowait(InboxCheckpoint(id=request, revision=self._revision))
 
-    def observe(self, depth: int) -> None:
+    def observe(self, depth: int, *, published: bool = False) -> None:
         """Schedule at most one writer token; never call the socket from a producer."""
-        if self._pending == bool(depth):
+        # An older backlog survives opt-in. Only a fresh publication can
+        # start another burst while that backlog remains in the queue.
+        if self._pending == bool(depth) and not (published and self._rearm):
             return
-        self._pending = bool(depth)
+        self._advance(pending=bool(depth))
+
+    def _advance(self, *, pending: bool) -> None:
+        """Count every transition, even when multiple revisions share one token."""
+        self._rearm = False
+        self._pending = pending
         self._revision += 1
         if self._queued:
             return

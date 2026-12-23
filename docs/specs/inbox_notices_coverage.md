@@ -22,7 +22,9 @@ When the user enables wake, the listener sends a `renew` with a positive
 with `kind: checkpoint`, the matching `id`, and the current `revision`.
 The Hub samples that revision under the queue lock without consuming an
 event. Only higher revisions may start a turn. Input already waiting at
-this boundary remains available through manual receive. A timeout leaves
+this boundary stays queued. If the queue was nonempty, the first new
+publication starts a fresh revision even if the backlog remains. A partial
+drain alone cannot start a turn. A timeout leaves
 wake off. An ordinary `renew` still has no reply.
 After expiry, re-subscribe and recreate menus. A new OpenCode generation
 starts with a new identity and cannot recover an earlier generation's input.
