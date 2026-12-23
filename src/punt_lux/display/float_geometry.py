@@ -19,24 +19,27 @@ __all__ = ["FloatGeometry"]
 class FloatGeometry:
     """Remember where and how large each frame was while it floated.
 
-    A tile pins its window to the tile's rect, so ImGui forgets what the frame
-    measured floating. When the frame floats again the layout puts it back
-    at the rect it last painted floating, whether that size came from its
-    content, its declaration or the user's hand. Display-local: never sent to the
-    Hub.
+    ImGui keeps a window by name, at the last rect it had. A tile pins the window
+    to the tile's rect, so for a frame that painted as a tile, or left the Display
+    altogether, that rect is not one it floated at: the frame is *displaced*.
+    When a displaced frame floats again the layout puts it back at the rect it
+    last painted floating (whether that size came from its content, its
+    declaration or the user's hand), or places it afresh if it has none. A frame
+    that left keeps its mark for good: one key per departed frame id, which is
+    no more than ImGui keeps of its window. Display-local: never sent to the Hub.
     """
 
     _FLOATING: ClassVar[frozenset[Mode]] = frozenset({Mode.FREE, Mode.FLOATING})
     _TILES: ClassVar[frozenset[Mode]] = frozenset({Mode.TILED, Mode.FULLSCREEN})
 
     _rects: dict[HubScopedKey, Rect]
-    _tiled: set[HubScopedKey]
-    __slots__ = ("_rects", "_tiled")
+    _displaced: set[HubScopedKey]
+    __slots__ = ("_displaced", "_rects")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._rects = {}
-        self._tiled = set()
+        self._displaced = set()
         return self
 
     def remember(self, frame: HubScopedKey, painted: Rect, *, is_open: bool) -> None:
@@ -51,15 +54,15 @@ class FloatGeometry:
     def decide(self, frame: HubScopedKey, placement: Placement) -> Placement:
         """Return ``placement``, or the return placement when ``frame`` floats again.
 
-        A frame that paints as a tile or full screen is noted. The first pass it
+        A frame that paints as a tile or full screen is displaced. The first pass it
         floats again it is put back where it last floated, or at its seed rect if
         it never did; every other pass the layout's placement stands, so the user's
         moves and resizes stick.
         """
         if placement.mode in self._TILES:
-            self._tiled.add(frame)
-        elif placement.mode in self._FLOATING and frame in self._tiled:
-            self._tiled.discard(frame)
+            self._displaced.add(frame)
+        elif placement.mode in self._FLOATING and frame in self._displaced:
+            self._displaced.discard(frame)
             return self._returning(frame, placement)
         return placement
 
@@ -71,7 +74,7 @@ class FloatGeometry:
         return Placement(Mode.FREE_AGAIN, placement.rect)
 
     def keep_only(self, frames: Iterable[HubScopedKey]) -> None:
-        """Forget every frame not in ``frames``."""
+        """Forget the rect of every frame not in ``frames``, and mark it displaced."""
         keep = set(frames)
+        self._displaced |= self._rects.keys() - keep
         self._rects = {k: v for k, v in self._rects.items() if k in keep}
-        self._tiled &= keep

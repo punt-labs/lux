@@ -63,6 +63,33 @@ def test_a_collapsed_frames_title_bar_is_not_remembered_as_its_size() -> None:
     assert _tile_then_float(geometry, _FREE).rect == _RECT
 
 
+def test_a_frame_removed_while_tiled_is_placed_free_again_when_it_floats() -> None:
+    geometry = FloatGeometry()
+    geometry.decide(_A, _TILE)
+    geometry.keep_only([_B])
+
+    assert geometry.decide(_A, _FREE).mode is Mode.FREE_AGAIN
+    assert geometry.decide(_A, _FREE) == _FREE
+
+
+def test_a_removed_frame_floating_again_keeps_no_remembered_rect() -> None:
+    geometry = FloatGeometry()
+    geometry.remember(_A, _RECT, is_open=True)
+    geometry.decide(_A, _TILE)
+    geometry.keep_only([_B])
+
+    assert geometry.decide(_A, _FLOATING) == Placement(Mode.RETURNING, _SEED)
+
+
+def test_a_frame_that_never_left_keeps_the_size_the_user_gave_it() -> None:
+    geometry = FloatGeometry()
+    geometry.remember(_A, _RECT, is_open=True)
+    geometry.decide(_A, _TILE)
+    geometry.keep_only([_A])
+
+    assert geometry.decide(_A, _FREE) == Placement(Mode.RETURNING, _RECT)
+
+
 def test_keep_only_forgets_the_frames_that_left() -> None:
     geometry = FloatGeometry()
     geometry.remember(_A, _RECT, is_open=True)

@@ -236,18 +236,12 @@ def test_float_toggle_round_trip() -> None:
     layout = layout_of(A, B)
     layout.apply(TileAction.TOGGLE_FLOAT)
     assert layout.rects == {A: REGION}
-    assert layout.placement(B).mode is Mode.FLOATING
+    assert layout.placement(B).mode is Mode.FREE
     assert layout.selected == B
     layout.apply(TileAction.TOGGLE_FLOAT)
     assert layout.placement(B).mode is Mode.TILED
     assert layout.rects[A] == Rect(0, 0, 500, 600)
     assert layout.selected == B
-
-
-def test_a_floating_frame_is_seeded_at_the_centre() -> None:
-    layout = layout_of(A, B)
-    layout.apply(TileAction.TOGGLE_FLOAT)
-    assert layout.placement(B).rect == Rect(200, 120, 600, 360)
 
 
 def test_tiling_off_returns_floating_placement() -> None:

@@ -11169,3 +11169,37 @@ takes a chord, the user cannot move it.
 - *Hot reload.* A second reader of a file the Display reads once; not asked for.
 - *Refusing the whole file on one bad entry.* One typo would cost the user
   every other binding.
+
+## DES-132: A Floating Frame Opens at the Size Its Content Needs
+
+**Status.** Accepted by operator ruling of 2026-12-22 (PL-2423). Builds on
+DES-129 (tiling, the float toggle) and DES-130 (frames that float by default,
+content fit). Replaces the rule in DES-129 section 3 that a tile floated by the
+toggle first appears centred at 60% of the region.
+
+**Problem.** Two cases opened a floating frame far wider than its content. A
+tile floated by the toggle took the 60% rectangle whatever it held, so a
+three-row table was 700 px wide. A frame that had been a tile, was removed, and
+was shown again as a floating frame came back at the old tile's rectangle,
+because ImGui keeps a window by its name at the rectangle it last had.
+
+**Decision.**
+
+1. *One rule for every float.* A frame that floats, by its sender's flag or by
+   the user's toggle, is a free window sized by its content, capped to the
+   screen. `FrameModes` holds only which frames float; it gives no rectangle.
+2. *A frame placed afresh.* `FloatGeometry` keeps one set of frames whose ImGui
+   window does not hold a float rectangle of its own: frames that painted as a
+   tile, and frames that left. Such a frame, when it next floats, is placed
+   again; a content-fit frame is seeded small and given one fitting pass, as a
+   window that opens for the first time is.
+3. *The user's size wins.* A float the user sized or moved, then tiled, returns
+   to that rectangle when it floats again. A frame back from the dock bar keeps
+   its size.
+4. *Frames with no content size.* A terminal keeps its own default of 132 by 40
+   cells. A frame with a declared `frame_size` keeps that.
+
+**Alternatives rejected.** *Keep the 60% rectangle for tables and documents
+only*: a per-kind rule for what one content-fit rule already answers. *Clear
+ImGui's stored window by name when a frame leaves*: reaches into ImGui's
+settings store for what a placement decision expresses.

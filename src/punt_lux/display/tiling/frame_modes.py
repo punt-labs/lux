@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.tiling.placement import Mode, Placement
-from punt_lux.wire.model.geometry import Rect
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from punt_lux.wire.model.geometry import Rect
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["FrameModes"]
@@ -25,20 +25,14 @@ class FrameModes:
     Full screen belongs to whichever frame is selected; the caller says which.
     """
 
-    # A floating frame first appears centred at this share of the region.
-    _FLOAT_SHARE: ClassVar[float] = 0.6
-    _FLOAT_STEP: ClassVar[float] = 30.0
-
-    _floating: list[HubScopedKey]
-    _self_sized: set[HubScopedKey]
+    _floating: set[HubScopedKey]
     _is_full: bool
     _is_tiling: bool
-    __slots__ = ("_floating", "_is_full", "_is_tiling", "_self_sized")
+    __slots__ = ("_floating", "_is_full", "_is_tiling")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._floating = []
-        self._self_sized = set()
+        self._floating = set()
         self._is_full = False
         self._is_tiling = True
         return self
@@ -69,25 +63,17 @@ class FrameModes:
         """Float ``frame``, or tile it again; return whether it floats now."""
         if frame in self._floating:
             self._floating.remove(frame)
-            self._self_sized.discard(frame)
             return False
-        self._floating.append(frame)
+        self._floating.add(frame)
         return True
 
     def float_by_default(self, frame: HubScopedKey) -> None:
-        """Float ``frame``, which its sender declared floating, at its own size.
-
-        Such a frame opens as a free window (its declared size or its content's)
-        until the user's toggle gives it a seed rect or tiles it.
-        """
-        self._floating.append(frame)
-        self._self_sized.add(frame)
+        """Float ``frame``, which its sender declared floating."""
+        self._floating.add(frame)
 
     def forget(self, frame: HubScopedKey) -> None:
         """Drop ``frame`` from the floating set when it leaves."""
-        self._self_sized.discard(frame)
-        if frame in self._floating:
-            self._floating.remove(frame)
+        self._floating.discard(frame)
 
     def placement(
         self,
@@ -104,22 +90,5 @@ class FrameModes:
                 return Placement(Mode.FULLSCREEN, region)
             return Placement.hidden()
         if frame in self._floating:
-            return self._floating_placement(frame, region)
-        return Placement(Mode.TILED, tiles[frame])
-
-    def _floating_placement(self, frame: HubScopedKey, region: Rect) -> Placement:
-        """Return a floating frame's placement: its own size, or the seed rect."""
-        if frame in self._self_sized:
             return Placement.free()
-        return Placement(Mode.FLOATING, self._float_seed(frame, region))
-
-    def _float_seed(self, frame: HubScopedKey, region: Rect) -> Rect:
-        width = region.width * self._FLOAT_SHARE
-        height = region.height * self._FLOAT_SHARE
-        shift = self._floating.index(frame) * self._FLOAT_STEP
-        return Rect(
-            region.x + (region.width - width) / 2.0 + shift,
-            region.y + (region.height - height) / 2.0 + shift,
-            width,
-            height,
-        )
+        return Placement(Mode.TILED, tiles[frame])

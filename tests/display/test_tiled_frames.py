@@ -15,6 +15,7 @@ from punt_lux.wire.model import (
     SceneMessage,
     TextElement,
 )
+from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -131,3 +132,35 @@ def test_the_close_chord_sends_the_end_request_the_close_button_sends() -> None:
         expected.scene_id,
         expected.hub_token,
     )
+
+
+class _Painted(_Imgui):
+    """A scripted ImGui whose window was moved and sized by the user's hand."""
+
+    def get_window_pos(self) -> Any:
+        return SimpleNamespace(x=50.0, y=60.0)
+
+    def get_window_size(self) -> Any:
+        return SimpleNamespace(x=400.0, y=300.0)
+
+
+def test_a_tile_floated_by_the_toggle_opens_afresh_at_its_content_size() -> None:
+    tiles, scenes = _tiles("a", "b")
+    _pass(tiles, scenes)
+    tiles.apply(TileAction.TOGGLE_FLOAT)
+    assert _pass(tiles, scenes).placements[_key("b")].mode is Mode.FREE_AGAIN
+    assert _pass(tiles, scenes).placements[_key("b")].mode is Mode.FREE
+
+
+def test_a_float_the_user_sized_returns_to_that_rect_after_a_tile() -> None:
+    tiles, scenes = _tiles("a", "b")
+    _pass(tiles, scenes)
+    tiles.apply(TileAction.TOGGLE_FLOAT)
+    _pass(tiles, scenes)
+    floated = next(f for f in scenes.on_screen_frames() if f.frame_id == "b")
+    tiles.painted(floated, cast("Any", _Painted()), is_open=True)
+    tiles.apply(TileAction.TOGGLE_FLOAT)
+    assert _pass(tiles, scenes).placements[_key("b")].mode is Mode.TILED
+    tiles.apply(TileAction.TOGGLE_FLOAT)
+    returned = _pass(tiles, scenes).placements[_key("b")]
+    assert (returned.mode, returned.rect) == (Mode.RETURNING, Rect(50, 60, 400, 300))
