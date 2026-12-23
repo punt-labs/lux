@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
+from punt_lux.hub.subtree_installer import SubtreeInstaller
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.client_identity import ClientIdentity
@@ -53,3 +56,54 @@ def test_replacement_reports_only_the_final_title_and_eviction_reports_once() ->
         SceneNotice(scene_id="demo", title="Second"),
         SceneRemoved(scene_id="demo"),
     ]
+
+
+def test_failed_replacement_clears_the_evicted_title_and_allows_recovery() -> None:
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
+    listener = _Listener()
+    owner = ConnectionId("owner")
+    factory.lifecycle.attach(
+        owner, ClientIdentity(kind="mcp-session", name="test"), listener, UNOBSERVED
+    )
+    scene = SceneId(ConnectionScopedId.compose(owner, "demo"))
+
+    def show(title: str) -> None:
+        factory.display.show_scene(
+            Scope.in_process(owner),
+            scene,
+            [TextElement(id="text", content="test")],
+            ScenePresentation(ConnectionScopedId.compose(owner, "frame"), title),
+        )
+
+    show("Original")
+    with (
+        patch.object(SubtreeInstaller, "install", side_effect=RuntimeError("failed")),
+        pytest.raises(RuntimeError, match="failed"),
+    ):
+        show("Rejected")
+    assert not factory.display.scene_roots(scene)
+    assert listener.changes[-1] == SceneRemoved(scene_id="demo")
+    show("Recovered")
+    assert listener.changes[-1] == SceneNotice(scene_id="demo", title="Recovered")
+
+
+def test_unscoped_and_departed_scenes_have_no_listener() -> None:
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
+    listener = _Listener()
+    owner = ConnectionId("owner")
+    factory.lifecycle.attach(
+        owner, ClientIdentity(kind="mcp-session", name="test"), listener, UNOBSERVED
+    )
+    for scene in (
+        SceneId("unscoped"),
+        SceneId(ConnectionScopedId.compose(owner, "demo")),
+    ):
+        factory.display.show_scene(
+            Scope.in_process(owner),
+            scene,
+            [TextElement(id="text", content="test")],
+            ScenePresentation("review"),
+        )
+        factory.display.frames.remove_frame("review")
+        factory.lifecycle.depart(owner)
+    assert listener.changes == []

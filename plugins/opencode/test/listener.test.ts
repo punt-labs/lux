@@ -79,7 +79,11 @@ for (const negotiated of ['lux.mcp-inbox.scenes', 'lux.mcp-inbox.notify', 'lux.m
       const [reply] = (await refused) as [Buffer]
       assert.match(reply.toString(), /"kind":"refusal"/)
       const lost = once(listener.lost, 'abort')
-      socket.send('not valid json')
+      socket.send(
+        listener.scenes
+          ? JSON.stringify({ kind: 'scene_removed', scene_id: 42 })
+          : 'not valid json',
+      )
       await lost
       assert.ok(!listener.notices?.pending)
       listener.close()

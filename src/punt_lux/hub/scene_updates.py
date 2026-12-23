@@ -54,13 +54,17 @@ class SceneUpdates:
 
     @contextmanager
     def replacing(self, scene_id: SceneId, title: str) -> Generator[None]:
-        """Suppress intermediate removals and report only a successful replacement."""
+        """Report a completed show or an eviction that survived a failed show."""
+        occupied = self._contents.holds_roots(scene_id)
+        completed = False
         self._replacing.add(scene_id)
         try:
             yield
+            completed = True
         finally:
             self._replacing.discard(scene_id)
-        self._send(scene_id, title)
+            if completed or (occupied and not self._contents.holds_roots(scene_id)):
+                self._send(scene_id, title)
 
     def removed(self, scene_id: SceneId) -> None:
         """Report the last root leaving through an explicit clear, close or expiry."""
