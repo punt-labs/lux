@@ -1,0 +1,115 @@
+results:
+    - mission: m-2026-12-23-004
+      round: 1
+      created_at: "2026-12-23T06:15:54Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: Makefile
+          added: 1
+          removed: 0
+        - path: plugins/opencode/README.md
+          added: 31
+          removed: 9
+        - path: plugins/opencode/package-lock.json
+          added: 63
+          removed: 0
+        - path: plugins/opencode/package.json
+          added: 18
+          removed: 5
+        - path: plugins/opencode/src/controls.ts
+          added: 47
+          removed: 15
+        - path: plugins/opencode/src/hub.ts
+          added: 2
+          removed: 0
+        - path: plugins/opencode/src/index.ts
+          added: 1
+          removed: 1
+        - path: plugins/opencode/src/listener.ts
+          added: 1
+          removed: 1
+        - path: plugins/opencode/src/manager.ts
+          added: 17
+          removed: 1
+        - path: plugins/opencode/src/notices.ts
+          added: 1
+          removed: 0
+        - path: plugins/opencode/src/opentui.d.ts
+          added: 5
+          removed: 4
+        - path: plugins/opencode/src/panel.ts
+          added: 47
+          removed: 68
+        - path: plugins/opencode/src/rpc.ts
+          added: 10
+          removed: 2
+        - path: plugins/opencode/src/scene-index.ts
+          added: 87
+          removed: 0
+        - path: plugins/opencode/src/sessions.ts
+          added: 127
+          removed: 10
+        - path: plugins/opencode/src/skills.ts
+          added: 6
+          removed: 2
+        - path: plugins/opencode/src/tui.ts
+          added: 36
+          removed: 5
+        - path: plugins/opencode/src/wake.ts
+          added: 64
+          removed: 0
+        - path: plugins/opencode/test/controls.test.ts
+          added: 20
+          removed: 16
+        - path: plugins/opencode/test/host/open-code.mjs
+          added: 18
+          removed: 3
+        - path: plugins/opencode/test/host/readiness.mjs
+          added: 26
+          removed: 2
+        - path: plugins/opencode/test/native.mjs
+          added: 39
+          removed: 0
+        - path: plugins/opencode/test/panel.test.ts
+          added: 39
+          removed: 31
+        - path: plugins/opencode/test/policy.mjs
+          added: 50
+          removed: 14
+        - path: plugins/opencode/test/recovery.mjs
+          added: 8
+          removed: 1
+        - path: plugins/opencode/test/scene-index.test.ts
+          added: 42
+          removed: 0
+        - path: plugins/opencode/test/sessions.test.ts
+          added: 84
+          removed: 0
+        - path: plugins/opencode/test/skills.test.ts
+          added: 14
+          removed: 0
+        - path: plugins/opencode/test/wake.test.ts
+          added: 69
+          removed: 0
+        - path: plugins/opencode/test/wake.tex
+          added: 60
+          removed: 0
+        - path: scripts/verify_opencode_wake.sh
+          added: 28
+          removed: 0
+      evidence:
+        - name: 75 OpenCode tests and TypeScript check
+          status: pass
+        - name: 'Private OpenCode native: queued input woke once and table expired'
+          status: pass
+        - name: 'Installed plugin: form, link, menu and sibling isolation'
+          status: pass
+        - name: Hub disconnect and OpenCode reload revoked consent
+          status: pass
+        - name: ProB 108 states with four detected faults
+          status: pass
+        - name: Local wheel toggle test, both directions without a dialog
+          status: pass
+      prose: Counts relative to readiness implementation d2ab0986. Wake is off by default. The operator requested direct toggle and named scenes without modifying Display focus. Permission and checkout revocation stop delivery. Existing input is manual. No public release.

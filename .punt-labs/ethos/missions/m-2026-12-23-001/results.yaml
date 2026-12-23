@@ -1,0 +1,121 @@
+results:
+    - mission: m-2026-12-23-001
+      round: 1
+      created_at: "2026-12-23T01:48:34Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.96
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/inbox_frame.py
+          added: 19
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/listen.py
+          added: 5
+          removed: 4
+        - path: plugins/opencode/README.md
+          added: 6
+          removed: 1
+        - path: plugins/opencode/src/controls.ts
+          added: 4
+          removed: 3
+        - path: plugins/opencode/src/hub.ts
+          added: 3
+          removed: 0
+        - path: plugins/opencode/src/listener.ts
+          added: 24
+          removed: 15
+        - path: plugins/opencode/src/manager.ts
+          added: 3
+          removed: 1
+        - path: plugins/opencode/src/notices.ts
+          added: 36
+          removed: 0
+        - path: plugins/opencode/src/panel.ts
+          added: 31
+          removed: 6
+        - path: plugins/opencode/src/rpc.ts
+          added: 2
+          removed: 1
+        - path: plugins/opencode/src/sessions.ts
+          added: 35
+          removed: 0
+        - path: plugins/opencode/src/tui.ts
+          added: 8
+          removed: 2
+        - path: plugins/opencode/test/controls.test.ts
+          added: 6
+          removed: 0
+        - path: plugins/opencode/test/host/readiness.mjs
+          added: 61
+          removed: 0
+        - path: plugins/opencode/test/installed.mjs
+          added: 5
+          removed: 1
+        - path: plugins/opencode/test/native.mjs
+          added: 20
+          removed: 1
+        - path: plugins/opencode/test/notices.test.ts
+          added: 27
+          removed: 0
+        - path: plugins/opencode/test/panel.test.ts
+          added: 50
+          removed: 0
+        - path: plugins/opencode/test/policy.mjs
+          added: 9
+          removed: 1
+        - path: scripts/verify_inbox_notices.sh
+          added: 31
+          removed: 0
+        - path: src/punt_lux/hub/inbox.py
+          added: 11
+          removed: 25
+        - path: src/punt_lux/hub/inbox_notice.py
+          added: 65
+          removed: 0
+        - path: src/punt_lux/hub/inbox_queue.py
+          added: 27
+          removed: 2
+        - path: src/punt_lux/hub/inbox_registry.py
+          added: 89
+          removed: 0
+        - path: src/punt_lux/hub/outbound_frames.py
+          added: 39
+          removed: 0
+        - path: src/punt_lux/hub/ws_listen.py
+          added: 20
+          removed: 8
+        - path: src/punt_lux/hub/ws_transport.py
+          added: 2
+          removed: 1
+        - path: tests/hub/test_inbox_notice.py
+          added: 109
+          removed: 0
+        - path: tests/hub/test_inbox_registry.py
+          added: 21
+          removed: 0
+        - path: tests/hub/test_outbound_frames.py
+          added: 33
+          removed: 0
+        - path: tests/hub/test_ws_listen.py
+          added: 58
+          removed: 0
+        - path: tests/wire/model/test_inbox.py
+          added: 2
+          removed: 7
+        - path: tests/wire/model/test_inbox_frame.py
+          added: 21
+          removed: 0
+      evidence:
+        - name: 87 Hub and wire tests
+          status: pass
+        - name: 56 OpenCode tests including two refresh race regressions
+          status: pass
+        - name: 'Installed local wheel: private terminal readiness and manual receive'
+          status: pass
+        - name: 212 integration tests
+          status: pass
+        - name: 'ProB: 1265 states and four detected mutants'
+          status: pass
+        - name: Older Hub manual receive fallback
+          status: pass
+      prose: Readiness is advisory. Legacy clients retain manual receive. A Display recovery test failed in the first full run; all 53 tests in its module passed on rerun.

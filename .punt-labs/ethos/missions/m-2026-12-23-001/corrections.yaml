@@ -1,0 +1,62 @@
+entries:
+    - correction:
+        author: claude
+        claim: 'ProB: 1265 states and four detected mutants'
+        corrected: The expanded model includes a live peer sending its own notice. ProB explored 5060 states and detected all four mutants.
+        evidence:
+            - name: scripts/verify_inbox_notices.sh
+              status: pass
+        kind: factual
+        mission: m-2026-12-23-001
+        round: 0
+      created_at: "2026-12-23T01:55:26Z"
+      id: d5e233d808ab5a964e9ee65e9b26f2a3
+    - correction:
+        author: claude
+        claim: 56 OpenCode tests including two refresh race regressions
+        corrected: '58 tests passed including both cancelled registration responses. The installed terminal test now waits for slash completion. Full Python rerun: 17748 passed, two platform skips.'
+        evidence:
+            - name: OpenCode native cancellation tests
+              status: pass
+        kind: factual
+        mission: m-2026-12-23-001
+        round: 0
+      created_at: "2026-12-23T02:05:21Z"
+      id: c312d15aed611cf967eb08b6817616e9
+    - correction:
+        author: claude
+        claim: 58 tests passed including both cancelled registration responses.
+        corrected: 59 plugin tests passed, including a matching snapshot overlapping a readiness check. Moved test_inbox.py and test_inbox_queue.py from tests/wire/model to tests/hub and updated model references. 108 focused tests passed.
+        evidence:
+            - name: panel refresh and hub tests
+              status: pass
+        kind: factual
+        mission: m-2026-12-23-001
+        round: 0
+      created_at: "2026-12-23T02:10:37Z"
+      id: dd2e7ec2e0ceb9989a1f0f9537e6dc4e
+    - correction:
+        author: claude
+        claim: The expanded model includes a live peer sending its own notice. ProB explored 5060 states and detected all four mutants.
+        corrected: The 5060-state model still passes on the combined branch. Added a closed-loop recovery test to tests/hub/test_inbox_notice.py and verified that the successor receives the retained event.
+        evidence:
+            - name: tests/hub/test_inbox_notice.py
+              status: pass
+        kind: factual
+        mission: m-2026-12-23-001
+        round: 0
+      created_at: "2026-12-23T06:15:54Z"
+      id: 39e3a4fa21843161aa3c47a2c31e6f38
+    - correction:
+        author: claude
+        corrected: When a user opts in with an existing backlog, a fresh publication generates one new readiness revision without requiring an empty inbox first. Taking an older event does not trigger delivery. Native OpenCode reproduced the timeout before the change and passed afterward.
+        evidence:
+            - name: 111 focused tests and OpenCode native backlog case
+              status: pass
+        kind: decision
+        mission: m-2026-12-23-001
+        round: 0
+      created_at: "2026-12-23T06:26:05Z"
+      id: 7cd1b6fdace52d003b8a1f578612f077
+mission: m-2026-12-23-001
+version: 1
