@@ -73,6 +73,14 @@ and `closed` are internal cleanup states.)
 Closing the window ends the shell: × and `exit` both end in the daemon reporting
 `ended` and the helper clearing the scene.
 
+**Which windows are the helper's.** `refresh` reads the Hub's scene list and
+counts a `terminal-<id>` scene as the helper's when it has an owner and every
+owner is the same Hub client as the helper (the same connection id, so a
+declaration that differs only in the friendly name, as an older release's, still
+counts). A scene with no owner, or with any other client among its owners, is
+never touched: another terminal daemon on the same Hub may still hold its shell.
+The reconcile below closes the helper's windows that no running session backs.
+
 **Reconcile.** On every connect of the watch socket, and after every overflow,
 the helper sends `list` only after the daemon acknowledges its `watch`
 subscription, not merely after the socket connects. This barrier prevents an

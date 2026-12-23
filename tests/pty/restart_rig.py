@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ctypes
 import logging
 import os
 import shutil
@@ -41,6 +42,8 @@ logger = logging.getLogger(__name__)
 GRACE_ENVIRONMENT = "LUX_OWNED_FRAME_GRACE_SECONDS"
 HOSTNAME_ENVIRONMENT = "LUX_TEST_HOSTNAME"
 SHELL_ENVIRONMENT = "LUX_TEST_SHELL"
+UNNAMED_ENVIRONMENT = "LUX_TEST_NO_FRIENDLY"
+WATCHDOG_ENVIRONMENT = "LUX_TEST_RIG_WATCHDOG"
 _SOCKET_PATH_LIMIT = 104  # sun_path on macOS; Linux allows more
 _SHIM = Path(__file__).parent / "identity_shim"
 _STARTUP_S = 30.0
@@ -283,7 +286,11 @@ class Sandbox:
         return path
 
     def environment(
-        self, *, hostname: str | None = None, quiet_shell: bool = False
+        self,
+        *,
+        hostname: str | None = None,
+        quiet_shell: bool = False,
+        unnamed: bool = False,
     ) -> dict[str, str]:
         """Return a process environment confined to this sandbox.
 
@@ -302,7 +309,9 @@ class Sandbox:
             environment[HOSTNAME_ENVIRONMENT] = hostname
         if quiet_shell:
             environment[SHELL_ENVIRONMENT] = str(self.quiet_shell())
-        if hostname is not None or quiet_shell:
+        if unnamed:
+            environment[UNNAMED_ENVIRONMENT] = "1"
+        if hostname is not None or quiet_shell or unnamed:
             parts = [str(_SHIM), environment.get("PYTHONPATH", "")]
             environment["PYTHONPATH"] = os.pathsep.join(part for part in parts if part)
         return environment
@@ -346,8 +355,47 @@ class ChildProcess:
                 stdout=output,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
+                preexec_fn=cls._die_with_parent if cls._asks_kernel() else None,
             )
+        if not cls._asks_kernel():
+            cls._start_watchdog(self._process.pid)
         return self
+
+    @staticmethod
+    def _asks_kernel() -> bool:
+        """Say whether the kernel ends the child with the run (Linux only)."""
+        return sys.platform == "linux" and not os.environ.get(WATCHDOG_ENVIRONMENT)
+
+    @staticmethod
+    def _start_watchdog(child: int) -> None:
+        """Start a process that kills the child's group once this run is gone."""
+        subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "tests.pty.rig_watchdog",
+                str(os.getpid()),
+                str(child),
+            ],
+            cwd=Path(__file__).resolve().parents[2],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    @staticmethod
+    def _die_with_parent() -> None:
+        """Ask the kernel to SIGKILL this child when the test run dies.
+
+        A killed run (a cancelled job, a timeout) runs no teardown, and the child
+        has a session of its own, so without this it outlives the run for ever.
+        Its shells hang up with the daemon, and the menu helper ends with its owner.
+        """
+        parent = os.getppid()
+        ctypes.CDLL(None).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
+        if os.getppid() != parent:  # the run died before the request took effect
+            os.kill(os.getpid(), signal.SIGKILL)
 
     @property
     def pid(self) -> int:
@@ -618,8 +666,17 @@ class DaemonProcess:
     _family: ProcessFamily
     __slots__ = ("_child", "_family", "_sandbox")
 
-    def __new__(cls, sandbox: Sandbox, *, hostname: str | None, label: str) -> Self:
+    def __new__(
+        cls,
+        sandbox: Sandbox,
+        *,
+        hostname: str | None,
+        label: str,
+        unnamed: bool = False,
+    ) -> Self:
         """Start a daemon and wait for it to accept connections.
+
+        ``unnamed`` starts one that declares no friendly name, as an older release.
 
         A daemon that does not come up is killed before the failure is raised.
         """
@@ -629,7 +686,7 @@ class DaemonProcess:
         self._child = ChildProcess(
             f"luxd-pty {label}",
             [sys.executable, "-c", _DAEMON_MAIN, str(sandbox.daemon_socket)],
-            sandbox.environment(hostname=hostname, quiet_shell=True),
+            sandbox.environment(hostname=hostname, quiet_shell=True, unnamed=unnamed),
             sandbox.log_for(f"daemon-{label}"),
         )
         self._family = ProcessFamily(self._child, ProcessGuard())
@@ -647,6 +704,11 @@ class DaemonProcess:
                     failure.add_note(f"processes outlived the daemon: {survivors}")
             raise
         return self
+
+    @property
+    def pid(self) -> int:
+        """The daemon's process id."""
+        return self._child.pid
 
     def _accepting(self) -> bool:
         """Say whether this instance accepts connections.
@@ -825,6 +887,21 @@ class HubWindows:
             for scene in result.scenes
             if self._scenes.owns(scene.local_id)
         )
+
+    def titles(self) -> list[str]:
+        """Return the title of every terminal window frame the Hub holds."""
+        result = asyncio.run(self._client.scene.ls())
+        assert not isinstance(result, OpError), result
+        terminal = {
+            scene.scene_id
+            for scene in result.scenes
+            if self._scenes.owns(scene.local_id)
+        }
+        return [
+            frame.title
+            for frame in result.frames
+            if terminal.intersection(frame.scene_ids)
+        ]
 
     def window_hosts(self, session: str) -> frozenset[str]:
         """Return the hosts declared by the helpers that own ``session``'s window.

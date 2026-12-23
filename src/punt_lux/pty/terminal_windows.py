@@ -12,6 +12,8 @@ from punt_lux.wire.operations import OpError
 
 if TYPE_CHECKING:
     from punt_lux.pty.menu_clients import TerminalClients
+    from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.operations.query_scenes import SceneSummary
 
 
 class WindowRefusedError(RuntimeError):
@@ -23,7 +25,8 @@ class TerminalWindows:
 
     A window is a scene; the Display drops the frame with the scene. The Hub is
     the authority on what is shown, so ``refresh`` reads it before a reconcile.
-    Only scenes owned by this helper's own identity count as its windows. A
+    Only scenes owned by this helper's own Hub client, or by no one, count as its
+    windows. A
     quarantined scene still counts: publishing it again resets the Hub's crash
     tally and ends the quarantine, so the window is left alone and cleared only
     when its session ends.
@@ -63,9 +66,7 @@ class TerminalWindows:
         self._shown = {
             self._scenes.session_of(scene.local_id)
             for scene in result.scenes
-            if self._scenes.owns(scene.local_id)
-            and scene.owners
-            and all(owner.identity == mine for owner in scene.owners)
+            if self._scenes.owns(scene.local_id) and self._is_mine(scene, mine)
         }
 
     async def open(self, session: ListedSession) -> None:
@@ -134,6 +135,22 @@ class TerminalWindows:
                 failures.append(str(error))
         if failures:
             raise WindowRefusedError(self._summary(failures))
+
+    @staticmethod
+    def _is_mine(scene: SceneSummary, mine: ClientIdentity) -> bool:
+        """Say whether ``scene`` is a window of this helper.
+
+        A window is the helper's when it has an owner and every owner is the same
+        Hub client: the declarations may differ in a field that is no part of the
+        connection id, as a release that declared no friendly name differs from
+        this one. A scene nobody owns, or one with another client among its owners,
+        is never touched: another terminal daemon may still hold its shell.
+        """
+        return bool(scene.owners) and all(
+            owner.identity is not None
+            and owner.identity.connection_id == mine.connection_id
+            for owner in scene.owners
+        )
 
     @classmethod
     def _summary(cls, failures: list[str]) -> str:
