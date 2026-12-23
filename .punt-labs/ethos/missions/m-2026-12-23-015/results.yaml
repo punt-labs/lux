@@ -1,0 +1,14 @@
+results:
+    - mission: m-2026-12-23-015
+      round: 1
+      created_at: "2026-12-23T20:53:13Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.97
+      files_changed:
+        - path: .github/workflows/opencode.yml
+          added: 5
+          removed: 1
+      evidence:
+        - name: OpenCode v2.6.4 installed from platform package passed npm run test:installed in an isolated bin directory.
+          status: pass
