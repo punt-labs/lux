@@ -40,7 +40,12 @@ export const response = z.strictObject({
 })
 export type Response = z.infer<typeof response>
 
+const snapshot = z.strictObject({ owner: z.string().regex(/^[a-f0-9]{6}$/),
+  display: z.enum(['ready', 'unavailable']), pending: z.int().nonnegative() })
+export type Snapshot = z.infer<typeof snapshot>
+
 export const Lux = Rpc.define({ id: 'lux', events: {}, methods: {
+  snapshot: { input: z.strictObject({ sessionID }), output: snapshot },
   run: {
     input: z.strictObject({ sessionID, action }), output: response,
   },

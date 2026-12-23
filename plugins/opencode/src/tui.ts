@@ -4,7 +4,8 @@ import { command, Lux, verbs, type Selection } from './rpc.ts'
 import { catalog } from './commands.generated.ts'
 import { usage, type Verb } from './arguments.ts'
 import { present, registerActivityUI } from './presentation.ts'
-import { options, pick } from './controls.ts'
+import { options, pick, type Control } from './controls.ts'
+import { panel } from './panel.ts'
 
 const entries = [
   ['lux', 'Show or change Lux checkout integration', true],
@@ -29,6 +30,7 @@ export default Plugin.define({
       return route.type === 'session' ? route.sessionID : undefined
     }
     const location = () => ctx.location ?? ctx.data.location.default()
+    const view = panel(ctx, current)
     const warn = (message: string) => ctx.ui.toast.show({ message, variant: 'warning' })
     async function argumentsFor(verb: Verb, sessionID: string): Promise<string | undefined> {
       const kind = choose[verb]
@@ -37,6 +39,7 @@ export default Plugin.define({
       if (kind) {
         const result = await rpc.choices({ sessionID, kind }, { location: location(), signal: AbortSignal.timeout(20000) })
         if (sessionID !== current()) return
+        if (result.error) { warn(result.error); return }
         if (result.names.length) {
           const selected = await ctx.ui.dialog.select({ title, placeholder: `Search ${kind} names`,
             options: [...result.names.map(id => ({ title: JSON.stringify(id), value: JSON.stringify(id) })),
@@ -70,6 +73,9 @@ export default Plugin.define({
             input = await argumentsFor(verb, sessionID)
             if (input === undefined || current() !== sessionID) return
           }
+          if (verb === 'topic-recv' && !input?.trim() && view.preference(sessionID).seconds) {
+            input = String(view.preference(sessionID).seconds)
+          }
           action = command(name, input)
         }
         catch {
@@ -88,6 +94,7 @@ export default Plugin.define({
             location: location(), signal: wait ? AbortSignal.any([wait.signal, deadline]) : deadline,
           })
           if (current() !== sessionID) return
+          if (verb === 'topic-recv' || name === 'lux' || 'scope' in action || result.error) view.invalidate()
           if (result.unsaved) warn('Lux returned a result but could not save it to the conversation.')
           if (wait) waits.delete(sessionID)
           await present(ctx, result, sessionID)
@@ -99,17 +106,40 @@ export default Plugin.define({
         }
       },
     }))
+    commands.push({ id: 'lux.refresh', title: 'Refresh Lux status and pending count', group: 'Lux', palette: true,
+      slash: { name: 'lux/refresh' }, async run() {
+        const sessionID = current()
+        if (!sessionID) return warn('Open an OpenCode conversation first.')
+        await view.refresh(sessionID, signal => rpc.snapshot({ sessionID }, { location: location(), signal }))
+      } })
     commands.push({ id: 'lux.controls', title: 'Open Lux controls', group: 'Lux', palette: true,
       slash: { name: 'lux/' }, async run() {
-        if (!current()) return warn('Open an OpenCode conversation first.')
-        const verb = await pick(current, () => ctx.ui.dialog.select<Verb>({ title: 'Lux controls',
-          placeholder: 'Search Lux commands', options }))
-        if (verb) ctx.keymap.dispatch(`lux.${verb}`)
+        const id = current()
+        if (!id) return warn('Open an OpenCode conversation first.')
+        const pref = view.preference(id)
+        const verb = await pick(current, () => ctx.ui.dialog.select<Control>({ title: 'Lux controls',
+          placeholder: 'Search Lux commands', options: [
+            { title: 'Refresh status', value: 'refresh', description: 'Check Hub, Display and pending count' },
+            { title: 'Delivery preferences', value: 'delivery', description: 'Manual receive · Wake off' },
+            { title: pref.compact ? 'Expand sidebar' : 'Collapse sidebar', value: 'layout' },
+            ...options,
+          ] }))
+        if (!verb || current() !== id) return
+        if (verb === 'layout') return view.set(id, { compact: !pref.compact })
+        if (verb === 'delivery') {
+          const seconds = await ctx.ui.dialog.select({ title: 'Manual receive · Wake off', current: pref.seconds,
+            options: [0, 10, 30, 60].map(value => ({ value,
+              title: value ? `Wait up to ${value} seconds` : 'Poll once', description: 'Default for /lux/topic-recv' })) })
+          if (seconds !== undefined) view.set(id, { seconds })
+          return
+        }
+        ctx.keymap.dispatch(`lux.${verb}`)
       } })
     ctx.keymap.layer(() => ({ mode: 'global', commands }))
     return () => {
       for (const wait of waits.values()) wait.abort()
       waits.clear()
+      view.dispose()
       dispose()
     }
   },

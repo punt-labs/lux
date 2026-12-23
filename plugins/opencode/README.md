@@ -33,6 +33,22 @@ the default is Code Mode.
 
 ## Use in a conversation
 
+Type `/lux/` and press Enter to open the controls. Search by command name,
+use the arrow keys to select an action, or press Escape to cancel. Clicking
+the Lux status line opens the same picker. Bare `/lux` still checks activation.
+
+**Refresh status** (`/lux/refresh`) asks permission for `ping` and `session_ls`.
+It shows a short owner label, Display response and the number of queued events
+for this conversation. A refresh never reads an event body or starts a model
+turn. Results expire after a minute and clear when you switch conversations.
+The panel stays passive until you request another check.
+
+Choose **Delivery preferences** to poll once or wait up to 10, 30 or 60 seconds
+when you run `/lux/topic-recv` without an argument. An explicit timeout takes
+precedence. Preferences apply to this conversation for the current terminal
+run. Automatic wake is off. Use **Collapse sidebar** for one line. When the
+sidebar is hidden, Lux appears above the prompt.
+
 - `/lux` and `/lux/status` report the checkout and display preference.
 - `/lux/enable` and `/lux/disable` default to `local`. Use `project` only
   for a deliberate change to shared checkout policy. Local markers must be

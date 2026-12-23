@@ -89,6 +89,22 @@ async function terminal(id) {
       console.log(`Native /lux/${name}:`, screen().split('\n').find(line => line.includes(expected)).trim())
     }
     const scenes = async () => JSON.parse((await hub.call('scene_ls', {}, AbortSignal.timeout(15000))).content[0].text).scenes
+    await picker()
+    tmux('send-keys', 'Enter')
+    await until(() => screen().includes('Display ready') && screen().includes('0 pending'), 'authorized refresh')
+    await picker()
+    tmux('send-keys', 'Down', 'Enter')
+    await until(() => screen().includes('Wait up to 30 seconds'), 'delivery options')
+    tmux('send-keys', 'Down', 'Enter')
+    await until(() => screen().includes('Wait 10s'), 'delivery preference')
+    await picker()
+    tmux('send-keys', 'Down', 'Down', 'Enter')
+    await until(() => screen().includes('0 pending') && !screen().includes('Display ready'), 'collapsed sidebar')
+    tmux('resize-window', '-x', '74')
+    await until(() => screen().includes('0 pending') && screen().includes('Display ready') && !screen().includes('Connected'), 'narrow composer')
+    tmux('resize-window', '-x', '150')
+    await until(() => screen().includes('Connected'), 'sidebar restored')
+    console.log('Picker refreshed pending count, set delivery, collapsed and resized')
     const ownScene = async () => (await scenes()).find(scene => scene.local_id === 'native-test' &&
       scene.owners.some(o => o.identity?.repo === repo))
     await submit('scene-show', 'native-test [{"kind":"text", "id":"note", "content":"First message"}] frame_lifetime=owned')
