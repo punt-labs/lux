@@ -1,7 +1,23 @@
 {
   "compilerOptions": {
-    "module": "NodeNext", "target": "ES2024", "strict": true,
-    "skipLibCheck": true, "allowImportingTsExtensions": true, "noEmit": true,
-    "noUncheckedIndexedAccess": true, "noUnusedLocals": true
-  }
+    "module": "NodeNext",
+    "target": "ES2024",
+    "strict": true,
+    "allowJs": true,
+    "checkJs": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": ["node"]
+  },
+  "include": [
+    "src",
+    "test",
+    "scripts",
+    "*.mjs",
+    "../test",
+    "../../src/punt_lux/service/opencode_probe.mjs"
+  ]
 }

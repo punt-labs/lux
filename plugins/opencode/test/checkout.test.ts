@@ -7,14 +7,27 @@ import test from 'node:test'
 import { active, checkout, monitor } from '../src/checkout.ts'
 import { setTimeout as delay } from 'node:timers/promises'
 
-test('linked checkout does not inherit another worktree’s activation', async t => {
+test('linked checkout does not inherit another worktree’s activation', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'lux-policy-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const main = join(root, 'main')
   const linked = join(root, 'linked')
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, env: { PATH: process.env.PATH, HOME: root } })
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, env: { PATH: process.env.PATH, HOME: root } })
   git('init', '-q', main)
-  git('-C', main, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '--allow-empty', '-m', 'test')
+  git(
+    '-C',
+    main,
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.com',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'test',
+  )
   git('-C', main, 'worktree', 'add', '-q', '--detach', linked)
   const enable = async (dir: string, marker: string) => {
     await mkdir(join(dir, '.punt-labs', marker, '..'), { recursive: true })
@@ -34,7 +47,7 @@ test('linked checkout does not inherit another worktree’s activation', async t
   await assert.rejects(checkout(join(root, 'missing')), /checkout/)
 })
 
-test('a symlink cannot borrow enablement from a different checkout', async t => {
+test('a symlink cannot borrow enablement from a different checkout', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'lux-policy-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, 'other/lux'), { recursive: true })
@@ -43,7 +56,7 @@ test('a symlink cannot borrow enablement from a different checkout', async t => 
   await assert.rejects(active(root), /activation/)
 })
 
-test('dangling opt-out cannot fall through to an enabled marker', async t => {
+test('dangling opt-out cannot fall through to an enabled marker', async (t) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, '.punt-labs/lux'), { recursive: true })
@@ -52,13 +65,15 @@ test('dangling opt-out cannot fall through to an enabled marker', async t => {
   await assert.rejects(active(root), /activation/)
 })
 
-test('new local settings for another tool leave a project owner live and monitored', async t => {
+test('new local settings for another tool leave a project owner live and monitored', async (t) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, '.punt-labs/lux'), { recursive: true })
   await writeFile(join(root, '.punt-labs/lux/enabled'), '')
   let revoked = false
-  const close = monitor(root, () => { revoked = true })
+  const close = monitor(root, () => {
+    revoked = true
+  })
   t.after(close)
   await mkdir(join(root, '.punt-labs/local/biff'), { recursive: true })
   await delay(100)

@@ -1,0 +1,125 @@
+/** Run HTTP discovery, MCP framing and socket teardown on loopback only. */
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer, request } from 'node:http'
+import { text } from 'node:stream/consumers'
+import test from 'node:test'
+import { z } from 'zod'
+import { serve } from '../src/bridge.ts'
+import { connect, endpoint } from '../src/hub.ts'
+import { Sessions } from '../src/sessions.ts'
+
+const input = z.object({
+  method: z.string(),
+  id: z.number().optional(),
+  params: z.object({ cursor: z.string().optional() }).optional(),
+})
+
+for (const stateful of [false, true]) {
+  test(`MCP handshake with stateful=${stateful}`, { timeout: 10000 }, async (t) => {
+    const operations: string[] = []
+    const server = createServer(async (req, res) => {
+      if (req.method === 'DELETE') {
+        operations.push('delete')
+        res.writeHead(204).end()
+        return
+      }
+      if (req.method !== 'POST') {
+        res.writeHead(405).end()
+        return
+      }
+      const { id, method, params } = input.parse(JSON.parse(await text(req)))
+      operations.push(method)
+      if (id === undefined) {
+        res.writeHead(202).end()
+        return
+      }
+      if (stateful) res.setHeader('mcp-session-id', 'isolated-session')
+      res.setHeader('Content-Type', 'application/json')
+      const result =
+        method === 'initialize'
+          ? {
+              protocolVersion: '2025-06-18',
+              capabilities: { tools: {} },
+              serverInfo: { name: 'fixture', version: '1' },
+            }
+          : method === 'tools/list'
+            ? {
+                tools: [
+                  { name: params?.cursor ? 'second' : 'first', inputSchema: { type: 'object' } },
+                ],
+                nextCursor: params?.cursor ? undefined : 'next',
+              }
+            : { content: [{ type: 'text', text: 'pong' }] }
+      res.end(JSON.stringify({ jsonrpc: '2.0', id, result }))
+    })
+    t.after(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    assert.ok(address && typeof address !== 'string')
+    const url = endpoint(`http://127.0.0.1:${address.port}/mcp`)
+    if (!stateful) {
+      await assert.rejects(connect(url), /requires stateful MCP/)
+      return
+    }
+    const hub = await connect(url)
+    try {
+      assert.deepEqual(
+        (await hub.catalog()).tools.map((t) => t.name),
+        ['first', 'second'],
+      )
+      assert.deepEqual((await hub.call('ping', {}, AbortSignal.timeout(3000))).content, [
+        { type: 'text', text: 'pong' },
+      ])
+      await assert.rejects(hub.call('ping', {}, AbortSignal.abort()), { name: 'AbortError' })
+    } finally {
+      await hub.close()
+    }
+    assert.equal(operations.filter((op) => op === 'tools/call').length, 1)
+    assert.equal(operations.at(-1), 'delete')
+  })
+}
+
+test('bridge recovers after failed discovery and shares the next catalog', async () => {
+  let discoveries = 0
+  const sessions = new Sessions({
+    verify: async () => '/tmp',
+    authorize: async () => undefined,
+    connect: async () => {
+      throw Error('unexpected connection')
+    },
+  })
+  const bridge = await serve(sessions, async () => {
+    if (++discoveries === 1) throw Error('offline')
+    return { tools: [], instructions: 'private fixture' }
+  })
+  function call(method: string) {
+    return new Promise<string>((resolve, reject) => {
+      const req = request({ socketPath: bridge.path, method: 'POST', agent: false }, (res) => {
+        if (res.statusCode !== 200) {
+          res.resume()
+          reject(Error(`HTTP ${res.statusCode}`))
+          return
+        }
+        text(res).then(resolve, reject)
+      })
+      req.on('error', reject)
+      req.end(JSON.stringify({ jsonrpc: '2.0', method, id: 1 }))
+    })
+  }
+  try {
+    await assert.rejects(call('initialize'), /HTTP 503/)
+    assert.match(await call('initialize'), /private fixture/)
+    assert.match(await call('tools/list'), /"tools":\[\]/)
+    assert.match(await call('ping'), /"result":\{\}/)
+    assert.match(await call('missing'), /Method not found/)
+    assert.equal(discoveries, 2)
+  } finally {
+    await bridge.close()
+    await sessions.close()
+  }
+})

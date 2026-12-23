@@ -6,6 +6,7 @@ import { once } from 'node:events'
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { z } from 'zod'
 import { withHost } from './host/open-code.mjs'
 import { Lux } from '../src/rpc.ts'
 
@@ -14,9 +15,11 @@ const repo = resolve(import.meta.dirname, '../../..')
 const plugin = resolve(import.meta.dirname, '..')
 const scene = { scene_id: 'pending' }
 const topic = { topic: 'form.reconnect' }
+/** @type {import('node:child_process').ChildProcess | undefined} */
 let child
 let port = 0
 
+/** @param {() => Promise<boolean>} probe @param {string} label */
 async function until(probe, label) {
   for (let i = 0; i < 200; ++i) {
     if (await probe()) return
@@ -25,6 +28,9 @@ async function until(probe, label) {
   throw Error(`Timeout: ${label}`)
 }
 
+/** Bind the replacement Hub to the original port so the same client can reconnect.
+ * @param {string} home @param {number} seconds
+ */
 async function start(home, seconds) {
   const run = join(home, 'run')
   await mkdir(run, { recursive: true, mode: 0o700 })
@@ -45,19 +51,30 @@ async def observe(self, timeout):
             Path('released').touch()
 WaitCall.run = observe
 luxd.main()`
-  child = spawn(join(repo, '.venv/bin/python'), ['-c', bootstrap, '--port', String(port)], {
-    cwd: home, env: { HOME: home, XDG_RUNTIME_DIR: run, LUX_SOCKET: join(run, 'isolated.sock'),
-      PUNT_TELEMETRY: 'off', PATH: process.env.PATH }, stdio: ['ignore', 'ignore', 'inherit'],
+  const hub = spawn(join(repo, '.venv/bin/python'), ['-c', bootstrap, '--port', String(port)], {
+    cwd: home,
+    env: {
+      HOME: home,
+      XDG_RUNTIME_DIR: run,
+      LUX_SOCKET: join(run, 'isolated.sock'),
+      PUNT_TELEMETRY: 'off',
+      PATH: process.env.PATH,
+    },
+    stdio: ['ignore', 'ignore', 'inherit'],
   })
+  child = hub
   await until(async () => {
-    assert.equal(child.exitCode, null, 'Hub exited')
+    assert.equal(hub.exitCode, null, 'Hub exited')
     try {
       const bound = Number(await readFile(join(home, '.punt-labs/lux/hub.port'), 'utf8'))
       if (!bound) return false
       if (port) assert.equal(bound, port)
       port = bound
       return true
-    } catch (error) { if (error.code !== 'ENOENT') throw error }
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false
+      throw error
+    }
   }, 'private Hub')
 }
 
@@ -68,16 +85,30 @@ async function stop() {
   await exit
 }
 
+/** @param {import('./host/open-code.mjs').OpenCodeHost} host */
 async function exercise({ session, client, location, crash }) {
   const a = await session('Owner')
-  const wake = async enabled => (await client.rpc(Lux).wake({sessionID:a.id, enabled}, {location})).enabled
+  /** @param {boolean} [enabled] */
+  const wake = async (enabled) =>
+    (await client.rpc(Lux).wake({ sessionID: a.id, enabled }, { location })).enabled
   await a.call('topic_subscribe', topic)
-  const form = { ...scene, frame_id: 'form', frame_lifetime: 'owned',
-    elements: [{ kind: 'input_text', id: 'answer', label: 'Answer', value: 'in progress' }] }
+  const form = {
+    ...scene,
+    frame_id: 'form',
+    frame_lifetime: 'owned',
+    elements: [{ kind: 'input_text', id: 'answer', label: 'Answer', value: 'in progress' }],
+  }
   assert.match(await a.call('scene_show', form), /shown:pending/)
   assert.match(await a.call('scene_inspect', scene), /in progress/)
-  const observed = name => readFile(join(root, 'original', name)).then(() => true, () => false)
-  await a.call('topic_recv', { timeout_seconds: 60 }, () => until(() => observed('parked'), 'Hub parked receive'))
+  /** @param {'parked' | 'released'} name */
+  const observed = (name) =>
+    readFile(join(root, 'original', name)).then(
+      () => true,
+      () => false,
+    )
+  await a.call('topic_recv', { timeout_seconds: 60 }, () =>
+    until(() => observed('parked'), 'Hub parked receive'),
+  )
   await until(() => observed('released'), 'Hub cancelled receive')
   assert.match(await a.call('scene_inspect', scene), /in progress/)
   assert.equal(await a.call('topic_publish', topic), 'delivered:1')
@@ -93,36 +124,54 @@ async function exercise({ session, client, location, crash }) {
   console.log('Idle conversation retained its form and subscription beyond the Hub lease')
   assert.equal(await wake(true), true)
   await stop()
-  await until(async () => !await wake(), 'disconnect revokes wake')
+  await until(async () => !(await wake()), 'disconnect revokes wake')
   await start(join(root, 'replacement'), 5)
-  const uncertain = await a.call('scene_update', { ...scene, patches: [{ id: 'answer', set: { value: 'late' } }] })
+  const uncertain = await a.call('scene_update', {
+    ...scene,
+    patches: [{ id: 'answer', set: { value: 'late' } }],
+  })
   assert.match(uncertain, /Delivery is uncertain/)
   assert.match(await a.call('scene_inspect', scene), /not_found/)
   assert.equal(await wake(), false)
-  console.log('Hub crash with pending form: explicit connection loss, no replay, fresh owner sees not_found')
+  console.log(
+    'Hub crash with pending form: explicit connection loss, no replay, fresh owner sees not_found',
+  )
   assert.match(await a.call('topic_subscribe', topic), /subscribed/)
   assert.match(await a.call('scene_show', form), /shown:pending/)
   assert.equal(await wake(true), true)
-  await client.location.reload({ location })
-  await until(async () => (await client.mcp.list({ location })).data.some(server =>
-    server.name === 'lux' && server.status.status === 'connected'), 'reload')
+  // This private server hosts only the probe checkout. Reload takes no location argument.
+  await client.location.reload()
+  await until(
+    async () =>
+      (await client.mcp.list({ location })).data.some(
+        (server) => server.name === 'lux' && server.status.status === 'connected',
+      ),
+    'reload',
+  )
   assert.match(await a.call('topic_recv'), /never subscribed|session ended/)
   assert.equal(await wake(), false)
   console.log('Hub disconnect and OpenCode reload retired wake consent and the old subscription')
   assert.match(await a.call('topic_subscribe', topic), /subscribed/)
   assert.equal(await a.call('topic_recv'), 'none')
-  const count = async () => (await (await fetch(`http://127.0.0.1:${port}/health`)).json()).sessions
+  const health = z.object({ sessions: z.int().nonnegative() })
+  const count = async () => {
+    const response = await fetch(`http://127.0.0.1:${port}/health`)
+    assert.ok(response.ok, `Health check failed: ${response.status}`)
+    return health.parse(await response.json()).sessions
+  }
   assert.equal(await count(), 1)
   // An open SDK GET counts as activity. Only a vanished host stops renewing.
   await crash()
-  await until(async () => await count() === 0, 'MCP idle expiry')
+  await until(async () => (await count()) === 0, 'MCP idle expiry')
   console.log('OpenCode crash: Hub reaped the vanished session after the test idle timeout')
 }
 
 try {
   await start(join(root, 'original'), 1800)
-  await withHost({ root: join(root, 'host'), plugin, direct: true,
-    url: `http://127.0.0.1:${port}/mcp` }, exercise)
+  await withHost(
+    { root: join(root, 'host'), plugin, direct: true, url: `http://127.0.0.1:${port}/mcp` },
+    exercise,
+  )
 } finally {
   await stop()
   await rm(root, { recursive: true, force: true })

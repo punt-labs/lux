@@ -1,3 +1,4 @@
+/** Coordinate Lux ownership, checkout activation and wake consent for OpenCode conversations. */
 import { createHash, randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
@@ -7,17 +8,25 @@ import type { Notices } from './notices.ts'
 import { SceneIndex } from './scene-index.ts'
 import type { Sidebar } from './rpc.ts'
 
+/** Host services needed to verify a conversation and act on its behalf. */
 export interface Host {
+  /** Resolve the live conversation's checkout or reject. Admin calls may inspect disabled checkouts. */
   verify(id: string, admin: boolean): Promise<string>
+  /** Require permission for one operation, distinguishing terminal requests from agent turns. */
   authorize(id: string, operation: string, signal: AbortSignal, manager: boolean): Promise<void>
+  /** Open a caller-owned session. Omit identity for a temporary administrative connection. */
   connect(identity?: Identity): Promise<Hub>
+  /** Recheck local activation without contacting the Hub. An unreadable policy may reject. */
   active?(root: string): Promise<boolean>
+  /** Report policy changes that invalidate the owner and return a function to stop watching. */
   monitor?(root: string, revoke: () => void): () => void
 }
 
+/** A deliberate refusal whose message may be shown to the requester. */
 export class Refusal extends Error {}
 class ActivationPending extends Refusal {}
 
+/** Resources for one generation of a conversation, retired together on loss of ownership. */
 class Owner {
   readonly scenes = new SceneIndex()
   offline = false
@@ -36,10 +45,14 @@ class Owner {
   notifying = false
   dirty = false
   unwatch?: () => void
-  get active() { return this.approvals > 0 || this.opening !== undefined || !!this.requesting }
+  /** Keep checking activation during approval, connection use and pending wake consent. */
+  get active() {
+    return this.approvals > 0 || this.opening !== undefined || !!this.requesting
+  }
   // A single in-flight handshake per owner; never serialize a publish behind recv.
   opening?: Promise<Hub>
 
+  /** Abort outstanding work and release the Hub even if the handshake is still running. */
   async close(): Promise<void> {
     this.scenes.close()
     this.unwatch?.()
@@ -51,9 +64,20 @@ class Owner {
 
 function identity(id: string, repo: string, owner: Owner): Identity {
   const label = createHash('sha256').update(id).update(owner.generation).digest('hex').slice(0, 16)
-  return { kind: 'mcp-session', name: `OpenCode ${label}`, host: hostname(), repo, agent: 'opencode' }
+  return {
+    kind: 'mcp-session',
+    name: `OpenCode ${label}`,
+    host: hostname(),
+    repo,
+    agent: 'opencode',
+  }
 }
 
+/**
+ * Share one identified Hub session per conversation across agent and terminal
+ * calls. Checkout administration uses separate connections so disabling Lux
+ * can retire active owners without interrupting the administrative reply.
+ */
 export class Sessions {
   readonly #host: Host
   readonly #owners = new Map<string, Owner>()
@@ -61,45 +85,69 @@ export class Sessions {
   readonly #changing = new Set<string>()
   #notify?: (id: string) => Promise<void>
   #deliver?: (id: string) => void
-  #update?: (id:string) => Promise<void>
+  #update?: (id: string) => Promise<void>
   #closed = false
   #watch?: ReturnType<typeof setTimeout>
 
-  constructor(host: Host) { this.#host = host }
+  /** Start with no owners. Connections open on demand after host authorization. */
+  constructor(host: Host) {
+    this.#host = host
+  }
 
-  onInbox(notify: (id: string) => Promise<void>) { this.#notify = notify }
-  onDelivery(deliver: (id: string) => void) { this.#deliver = deliver }
+  /** Replace the inbox observer. Notifications can coalesce, so recheck `pending` on receipt. */
+  onInbox(notify: (id: string) => Promise<void>) {
+    this.#notify = notify
+  }
+  /** Install the wake handler. It must recheck the grant before starting a turn. */
+  onDelivery(deliver: (id: string) => void) {
+    this.#deliver = deliver
+  }
 
   #monitor(id: string, owner: Owner, root: string) {
     owner.unwatch ??= this.#host.monitor?.(root, () => {
-      if (this.#owners.get(id) === owner) void this.#retire(this.#owners, id).catch(() => console.warn('Lux: checkout cleanup failed.'))
+      if (this.#owners.get(id) === owner)
+        void this.#retire(this.#owners, id).catch(() =>
+          console.warn('Lux: checkout cleanup failed.'),
+        )
     })
     this.#watchPolicy()
   }
 
-  onUpdate(update:(id:string) => Promise<void>) { this.#update = update }
-  #publish(id:string) {
-    if (!this.#closed) void this.#update?.(id).catch(() => console.warn('Lux sidebar update unavailable.'))
+  /** Install the sidebar refresh callback for connection and scene changes. */
+  onUpdate(update: (id: string) => Promise<void>) {
+    this.#update = update
+  }
+  #publish(id: string) {
+    if (!this.#closed)
+      void this.#update?.(id).catch(() => console.warn('Lux sidebar update unavailable.'))
   }
 
-  async sidebar(id:string):Promise<Sidebar> {
-    const root = await this.#host.verify(id,true)
-    if (this.#host.active && !await this.#host.active(root)) return {status:'disabled',wake:false,scenes:[]}
+  /** Verify the checkout and return cached state without opening a connection or requesting permissions. */
+  async sidebar(id: string): Promise<Sidebar> {
+    const root = await this.#host.verify(id, true)
+    if (this.#host.active && !(await this.#host.active(root)))
+      return { status: 'disabled', wake: false, scenes: [] }
     const owner = this.#owners.get(id)
     if (this.#closed || !owner?.established || owner.repo !== root || owner.lost?.aborted) {
-      return {status:'disconnected',wake:false,scenes:[]}
+      return { status: 'disconnected', wake: false, scenes: [] }
     }
-    return {status:owner.offline ? 'offline' : 'connected',wake:!!this.grant(id),scenes:owner.scenes.titles}
+    return {
+      status: owner.offline ? 'offline' : 'connected',
+      wake: !!this.grant(id),
+      scenes: owner.scenes.titles,
+    }
   }
 
-  async connect(id:string, signal:AbortSignal) {
-    if (this.#owners.get(id)?.lost?.aborted) await this.#retire(this.#owners,id)
-    await this.call(id,'ping',{},signal,true)
+  /** Replace a lost connection, ping the Display and reload owned scenes if the Display responds. */
+  async connect(id: string, signal: AbortSignal) {
+    if (this.#owners.get(id)?.lost?.aborted) await this.#retire(this.#owners, id)
+    await this.call(id, 'ping', {}, signal, true)
     const owner = this.#owners.get(id)
-    if (owner && !owner.offline) await this.call(id,'scene_ls',{},signal,true)
+    if (owner && !owner.offline) await this.call(id, 'scene_ls', {}, signal, true)
     return this.sidebar(id)
   }
 
+  /** Recheck activation and require both wake and receive permissions before automatic delivery. */
   async authorizeWake(id: string, signal: AbortSignal) {
     await this.#host.verify(id, false)
     signal.throwIfAborted()
@@ -107,13 +155,23 @@ export class Sessions {
     await this.#host.authorize(id, 'topic_recv', signal, true)
   }
 
+  /**
+   * Return the current consent signal, or undefined when wake is off or lost.
+   * Revision zero means no pending hint newer than the consent checkpoint.
+   */
   grant(id: string) {
     const owner = this.#owners.get(id)
-    if (!owner?.wake || owner.wake.signal.aborted || owner.lost?.aborted || !owner.established) return
+    if (!owner?.wake || owner.wake.signal.aborted || owner.lost?.aborted || !owner.established)
+      return
     const revision = owner.notices?.pending ? owner.notices.revision : 0
     return { signal: owner.wake.signal, revision: revision > owner.boundary ? revision : 0 }
   }
 
+  /**
+   * Read consent when `enabled` is omitted. Turning wake off also cancels a
+   * pending request. Enabling requires permission and a Hub checkpoint so
+   * earlier hints cannot start a turn. Unsupported or changed sessions reject.
+   */
   async wake(id: string, enabled: boolean | 'toggle' | undefined, signal: AbortSignal) {
     if (enabled === undefined) return !!this.grant(id)
     if (enabled === 'toggle') enabled = !this.grant(id) && !this.#owners.get(id)?.requesting
@@ -126,7 +184,7 @@ export class Sessions {
     this.#owners.set(id, owner)
     owner.wake?.abort()
     owner.requesting?.abort()
-    const consent = owner.requesting = new AbortController()
+    const consent = (owner.requesting = new AbortController())
     const cancel = AbortSignal.any([owner.stop.signal, consent.signal, signal])
     try {
       const root = await this.#host.verify(id, false)
@@ -138,8 +196,10 @@ export class Sessions {
       this.#monitor(id, owner, root)
       if (owner.established) {
         const hub = await owner.opening
-        if (owner.repo !== root || !hub || hub.lost?.aborted) throw new Refusal('Lux disconnected. Use /lux/connect.')
-        if (!hub.notices) throw new Refusal('The running Lux Hub does not support wake. Use /lux/topic-recv.')
+        if (owner.repo !== root || !hub || hub.lost?.aborted)
+          throw new Refusal('Lux disconnected. Use /lux/connect.')
+        if (!hub.notices)
+          throw new Refusal('The running Lux Hub does not support wake. Use /lux/topic-recv.')
       }
       cancel.throwIfAborted()
       await this.#host.authorize(id, 'wake', cancel, true)
@@ -148,35 +208,61 @@ export class Sessions {
       const hub = await owner.opening
       const verified = await this.#host.verify(id, false)
       cancel.throwIfAborted()
-      if (verified !== root || owner.repo !== root || !hub || hub.lost?.aborted || this.#owners.get(id) !== owner) {
+      if (
+        verified !== root ||
+        owner.repo !== root ||
+        !hub ||
+        hub.lost?.aborted ||
+        this.#owners.get(id) !== owner
+      ) {
         throw new Refusal('Lux disconnected. Use /lux/connect.')
       }
-      if (!hub.notices) throw new Refusal('The running Lux Hub does not support wake. Use /lux/topic-recv.')
-      if (!hub.checkpoint) throw new Refusal('The Hub cannot confirm new input. Use /lux/topic-recv.')
+      if (!hub.notices)
+        throw new Refusal('The running Lux Hub does not support wake. Use /lux/topic-recv.')
+      if (!hub.checkpoint)
+        throw new Refusal('The Hub cannot confirm new input. Use /lux/topic-recv.')
       const boundary = await hub.checkpoint(cancel)
       cancel.throwIfAborted()
       if (hub.lost?.aborted || this.#changing.has(root)) throw new Refusal('Lux session changed.')
       owner.boundary = boundary
       owner.wake = consent
       owner.lost = hub.lost
-      const revoke = () => { consent.abort(); void this.#changed(id, owner) }
-      hub.lost?.addEventListener('abort', revoke, {once:true, signal:consent.signal})
-      owner.stop.signal.addEventListener('abort', () => consent.abort(), {once:true, signal:consent.signal})
+      const revoke = () => {
+        consent.abort()
+        void this.#changed(id, owner)
+      }
+      hub.lost?.addEventListener('abort', revoke, { once: true, signal: consent.signal })
+      owner.stop.signal.addEventListener('abort', () => consent.abort(), {
+        once: true,
+        signal: consent.signal,
+      })
       if (this.grant(id)?.revision) this.#deliver?.(id)
       return true
-    } catch (error) { consent.abort(); throw error }
-    finally {
+    } catch (error) {
+      consent.abort()
+      throw error
+    } finally {
       if (owner.requesting === consent) owner.requesting = undefined
-      if (!owner.active) { owner.unwatch?.(); owner.unwatch = undefined }
+      if (!owner.active) {
+        owner.unwatch?.()
+        owner.unwatch = undefined
+      }
     }
   }
 
+  /** Read the latest inbox hint without consuming input. Return false if ownership cannot be verified. */
   async pending(id: string): Promise<boolean> {
     const owner = this.#owners.get(id)
     if (!owner?.notices || this.#closed) return false
     try {
-      return await this.#host.verify(id, false) === owner.repo && this.#owners.get(id) === owner && owner.notices.pending
-    } catch { return false }
+      return (
+        (await this.#host.verify(id, false)) === owner.repo &&
+        this.#owners.get(id) === owner &&
+        owner.notices.pending
+      )
+    } catch {
+      return false
+    }
   }
 
   async #changed(id: string, owner: Owner) {
@@ -188,21 +274,29 @@ export class Sessions {
         owner.dirty = false
         // The event only invalidates cached state. The recipient rechecks
         // this exact session via pending, even if the notice was delayed.
-        try { await this.#notify?.(id) }
-        catch { console.warn('Lux inbox notification unavailable. Use /lux/refresh.') }
+        try {
+          await this.#notify?.(id)
+        } catch {
+          console.warn('Lux inbox notification unavailable. Use /lux/refresh.')
+        }
       }
-    } finally { owner.notifying = false }
+    } finally {
+      owner.notifying = false
+    }
   }
 
+  /** Return the cached Hub key for matching roster entries, if assigned. This does not check liveness. */
   connection(id: string): string | undefined {
     return this.#owners.get(id)?.connectionID
   }
 
+  /** Return the established owner's pseudonym. A replacement owner receives a different label. */
   label(id: string): string | undefined {
     const owner = this.#owners.get(id)
     return owner?.established && owner.repo ? identity(id, owner.repo, owner).name : undefined
   }
 
+  /** Retire both regular and administrative work when a conversation moves, archives or ends. */
   async remove(id: string): Promise<void> {
     await Promise.all([this.#retire(this.#owners, id), this.#retire(this.#admin, id)])
   }
@@ -224,27 +318,33 @@ export class Sessions {
       try {
         const snapshot = [...this.#owners].filter(([, owner]) => owner.active)
         for (const root of new Set(snapshot.map(([, owner]) => owner.repo))) {
-          if (!root || await active(root).catch(() => false)) continue
+          if (!root || (await active(root).catch(() => false))) continue
           await this.#revoke(root, snapshot)
         }
       } finally {
         this.#watch = undefined
-        if ([...this.#owners.values()].some(owner => owner.active)) this.#watchPolicy()
+        if ([...this.#owners.values()].some((owner) => owner.active)) this.#watchPolicy()
       }
     }, 1000)
     this.#watch.unref()
   }
 
   async #revoke(repo: string, snapshot: [string, Owner][]): Promise<void> {
-    await Promise.all(snapshot.map(async ([id, owner]) => {
-      if (owner.repo === repo && this.#owners.get(id) === owner) await this.#retire(this.#owners, id)
-    }))
+    await Promise.all(
+      snapshot.map(async ([id, owner]) => {
+        if (owner.repo === repo && this.#owners.get(id) === owner)
+          await this.#retire(this.#owners, id)
+      }),
+    )
   }
 
+  /** Stop policy polling, refuse future tool calls and retire every conversation. */
   async close(): Promise<void> {
     this.#closed = true
     clearTimeout(this.#watch)
-    await Promise.all([...new Set([...this.#owners.keys(), ...this.#admin.keys()])].map(id => this.remove(id)))
+    await Promise.all(
+      [...new Set([...this.#owners.keys(), ...this.#admin.keys()])].map((id) => this.remove(id)),
+    )
   }
 
   async #open(id: string, repo: string, owner: Owner): Promise<Hub> {
@@ -261,8 +361,21 @@ export class Sessions {
     }
   }
 
-  async call(id: string, name: string, args: Args, cancel: AbortSignal, manager = false): Promise<CallToolResult> {
-    if (this.#closed || !/^ses_[\w-]{1,124}$/.test(id)) throw new Refusal('Inactive OpenCode conversation.')
+  /**
+   * Authorize each call and recheck the checkout before dispatch. Concurrent
+   * calls share a handshake so a blocked receive cannot hold up a publish.
+   * Tool errors return as results. Policy refusals, cancellation and connection
+   * loss reject; check Hub state before retrying an uncertain delivery.
+   */
+  async call(
+    id: string,
+    name: string,
+    args: Args,
+    cancel: AbortSignal,
+    manager = false,
+  ): Promise<CallToolResult> {
+    if (this.#closed || !/^ses_[\w-]{1,124}$/.test(id))
+      throw new Refusal('Inactive OpenCode conversation.')
     cancel.throwIfAborted()
     const admin = name === 'status' || name === 'enablement'
     const map = admin ? this.#admin : this.#owners
@@ -272,7 +385,8 @@ export class Sessions {
     const verify = async () => {
       const repo = await this.#host.verify(id, admin)
       signal.throwIfAborted()
-      if (!admin && this.#changing.has(repo)) throw new ActivationPending('Lux activation is changing. Check /lux/status.')
+      if (!admin && this.#changing.has(repo))
+        throw new ActivationPending('Lux activation is changing. Check /lux/status.')
       return repo
     }
     const repo = await verify()
@@ -281,38 +395,57 @@ export class Sessions {
       throw new Refusal('Checkout changed. Start a fresh Lux session.')
     }
     owner.repo = repo
-    if (args.repo != null && args.repo !== repo) throw new Refusal('Lux requires the active checkout.')
+    if (args.repo != null && args.repo !== repo)
+      throw new Refusal('Lux requires the active checkout.')
     if (name === 'enablement') {
-      if (args.clear_opt_out || args.opt_out) throw new Refusal('Change project opt-out policy explicitly with the Lux CLI.')
-      if ((args.action !== 'enable' && args.action !== 'disable') ||
-          (args.scope != null && args.scope !== 'project' && args.scope !== 'local')) {
+      if (args.clear_opt_out || args.opt_out)
+        throw new Refusal('Change project opt-out policy explicitly with the Lux CLI.')
+      if (
+        (args.action !== 'enable' && args.action !== 'disable') ||
+        (args.scope != null && args.scope !== 'project' && args.scope !== 'local')
+      ) {
         throw new Refusal('Expected enable or disable with local or project scope.')
       }
       args = { ...args, scope: args.scope ?? 'local', integration: 'opencode' }
     }
     // frame_end also accepts a global ID from frame_ls. Agents may only
     // close their own local names, even when they can see the shared roster.
-    if (name === 'frame_end' && (typeof args.frame_id !== 'string' || args.frame_id.includes('\x1f'))) {
+    if (
+      name === 'frame_end' &&
+      (typeof args.frame_id !== 'string' || args.frame_id.includes('\x1f'))
+    ) {
       throw new Refusal('Use a local frame ID belonging to this conversation.')
     }
-    if (name === 'callback_register' || name === 'service_register' || args.frame_end_action === 'owner') {
-      throw new Refusal('This operation needs an applet with a service listener. For agent menus use menu_set and topic_recv.')
+    if (
+      name === 'callback_register' ||
+      name === 'service_register' ||
+      args.frame_end_action === 'owner'
+    ) {
+      throw new Refusal(
+        'This operation needs an applet with a service listener. For agent menus use menu_set and topic_recv.',
+      )
     }
     if (name === 'session_identify') {
       const declaration = identity(id, repo, owner)
-      if (Object.entries(args).some(([key, value]) => value != null && value !== Reflect.get(declaration, key))) {
+      if (
+        Object.entries(args).some(
+          ([key, value]) => value != null && value !== Reflect.get(declaration, key),
+        )
+      ) {
         throw new Refusal('OpenCode manages the Lux identity for this conversation.')
       }
       args = declaration
     }
-    const operation = name === 'enablement' ? `enablement ${args.action} ${args.scope ?? 'local'}` : name
+    const operation =
+      name === 'enablement' ? `enablement ${args.action} ${args.scope ?? 'local'}` : name
     if (!admin) {
       this.#monitor(id, owner, repo)
       owner.approvals++
     }
     try {
       await this.#host.authorize(id, operation, signal, manager)
-      if (!admin && await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
+      if (!admin && (await verify()) !== repo)
+        throw new Refusal('Checkout changed during authorization.')
     } catch (error) {
       if (!owner.opening && !owner.requesting && owner.approvals === 1) {
         owner.unwatch?.()
@@ -330,14 +463,21 @@ export class Sessions {
       }
       let hub: Hub | undefined
       try {
-        if (await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
+        if ((await verify()) !== repo) throw new Refusal('Checkout changed during authorization.')
         hub = await this.#host.connect()
-        if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
+        if ((await verify()) !== repo) throw new Refusal('Checkout changed during connection.')
         const before = [...this.#owners]
         const result = await hub.call(name, { ...args, repo }, signal)
-        if (name === 'enablement' && args.action === 'disable' && !result.isError &&
-            result.content.some(block => block.type === 'text' && block.text.startsWith('Lux repo integration: off')) &&
-            !await this.#host.active?.(repo)) await this.#revoke(repo, before)
+        if (
+          name === 'enablement' &&
+          args.action === 'disable' &&
+          !result.isError &&
+          result.content.some(
+            (block) => block.type === 'text' && block.text.startsWith('Lux repo integration: off'),
+          ) &&
+          !(await this.#host.active?.(repo))
+        )
+          await this.#revoke(repo, before)
         return result
       } finally {
         if (changing) this.#changing.delete(repo)
@@ -348,12 +488,14 @@ export class Sessions {
     const abandon = () => {
       owner.waiting--
       if (!owner.established && !owner.waiting && map.get(id) === owner) {
-        void this.#retire(map, id).catch(() => console.warn('Lux: abandoned handshake cleanup failed.'))
+        void this.#retire(map, id).catch(() =>
+          console.warn('Lux: abandoned handshake cleanup failed.'),
+        )
       }
     }
     cancel.addEventListener('abort', abandon, { once: true })
     try {
-      owner.opening ??= this.#open(id, repo, owner).catch(error => {
+      owner.opening ??= this.#open(id, repo, owner).catch((error) => {
         // An aborted waiter may already have gone away. Never cache a failed
         // handshake, even if all callers were cancelled while it was opening.
         if (this.#owners.get(id) === owner) this.#owners.delete(id)
@@ -363,12 +505,15 @@ export class Sessions {
       })
       this.#watchPolicy()
       const hub = await owner.opening
-      if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
+      if ((await verify()) !== repo) throw new Refusal('Checkout changed during connection.')
       signal.throwIfAborted()
       const fresh = !owner.established
       if (fresh) {
         owner.lost = hub.lost
-        hub.lost?.addEventListener('abort', () => this.#publish(id), {once:true,signal:owner.stop.signal})
+        hub.lost?.addEventListener('abort', () => this.#publish(id), {
+          once: true,
+          signal: owner.stop.signal,
+        })
       }
       owner.established = true
       owner.connectionID = hub.connectionID
@@ -386,8 +531,13 @@ export class Sessions {
       const before = owner.scenes.version
       const result = await hub.call(name, args, signal)
       signal.throwIfAborted()
-      if (name === 'ping') owner.offline = !!result.isError || !result.content.some(c => c.type === 'text' && c.text.startsWith('pong'))
-      const updated = owner.connectionID && owner.scenes.apply(name,args,result,owner.connectionID,before,() => this.#publish(id))
+      if (name === 'ping')
+        owner.offline =
+          !!result.isError ||
+          !result.content.some((c) => c.type === 'text' && c.text.startsWith('pong'))
+      const updated =
+        owner.connectionID &&
+        owner.scenes.apply(name, args, result, owner.connectionID, before, () => this.#publish(id))
       if (fresh || updated || name === 'ping') this.#publish(id)
       return result
     } catch (error) {
@@ -396,7 +546,9 @@ export class Sessions {
       if (signal.aborted || (error instanceof ActivationPending && owner.established)) throw error
       if (this.#owners.get(id) === owner) await this.#retire(this.#owners, id)
       if (error instanceof Refusal) throw error
-      throw new Refusal('Lux connection lost. Delivery is uncertain. Check state before retrying; the next call opens a fresh session. Re-subscribe and recover any lost form explicitly.')
+      throw new Refusal(
+        'Lux connection lost. Delivery is uncertain. Check state before retrying; the next call opens a fresh session. Re-subscribe and recover any lost form explicitly.',
+      )
     } finally {
       cancel.removeEventListener('abort', abandon)
       if (!cancel.aborted) owner.waiting--

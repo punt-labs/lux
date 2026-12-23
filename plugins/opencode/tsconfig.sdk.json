@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "skipLibCheck": false },
+  "include": ["src/index.ts", "src/tui.ts", "src/rpc.ts"],
+  "exclude": ["**/*.d.ts"]
+}

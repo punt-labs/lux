@@ -62,11 +62,9 @@ jobs:
           sudo apt-get install -y xvfb xdotool imagemagick tmux
           uv sync --locked --extra display
           npm install -g @opencode/cli@2.6.4
+      - run: make check-plugins
       - working-directory: plugins/opencode
         run: |
-          npm ci
-          npm run check
-          npm test
           npm run test:installed
           python3 ../../tools/opencode_release.py
           LUX_TEST_CLI="$GITHUB_WORKSPACE/.venv/bin/lux" npm run test:installed
