@@ -19,7 +19,7 @@ from punt_lux.display.client_queries import ClientQueries
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_body import FrameBody
 from punt_lux.display.frame_intake import FrameIntake
-from punt_lux.display.frame_presentation import FramePresentation, Gesture
+from punt_lux.display.frame_painter import FramePainter
 from punt_lux.display.frame_smoothness import FrameSmoothness
 from punt_lux.display.frame_turn import FrameTurn
 from punt_lux.display.handoff import Handoff
@@ -47,7 +47,6 @@ if TYPE_CHECKING:
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.retired_elements import RetiredElements
     from punt_lux.display.window_lifecycle import WindowLifecycle
-    from punt_lux.display.window_placement import WindowPlacement
     from punt_lux.wire.model.identity import HubId, HubScopedKey
 
 logger = logging.getLogger(__name__)
@@ -70,6 +69,7 @@ class RenderLoop:
     _tiles: TiledFrames
     _keys: KeyDispatch
     _body: FrameBody
+    _painter: FramePainter
     _settings: WindowSettings
     _test_auto_click: bool
     _current_scene: HubScopedKey | None  # None outside any scene's paint
@@ -127,6 +127,8 @@ class RenderLoop:
                 on_fit_all=self._request_fit_all,
                 is_tiling=lambda: self._tiles.is_tiling,
                 on_toggle_tiling=self._tiles.toggle_tiling,
+                names_shown=lambda: self._settings.tile_names_shown,
+                on_toggle_names=self._settings.toggle_tile_names,
                 on_tile_action=self._tiles.apply,
                 on_raise_frame=self._raise_frame,
                 on_open_performance=self._smoothness.open_window,
@@ -171,6 +173,13 @@ class RenderLoop:
             geometry=self._imgui_renderer_factory.geometry.recorder,
             settings=self._settings,
             screenshot_dir=self._socket_path.parent / "screenshots",
+        )
+        self._painter = FramePainter(
+            addressing=self._addressing,
+            tiles=self._tiles,
+            body=self._body,
+            info=self._frame_info_button,
+            geometry=self._imgui_renderer_factory.geometry,
         )
         self._turn = FrameTurn.standard(
             queries=self._queries,
@@ -364,58 +373,18 @@ class RenderLoop:
         # reads (that query runs in poll_clients before the next render).
         self._imgui_renderer_factory.geometry.complete()
 
-    _resolve_frame_flags = staticmethod(FramePresentation.flags)
-
-    def _render_single_frame(
-        self, frame: Frame, imgui: Any, placement: WindowPlacement
-    ) -> tuple[Gesture, bool]:
-        """Render a frame; return the window gesture the user made and hover state."""
-        label = self._addressing.frame_window_label(frame)
-        # A close button only where the frame's declaration lets the user end
-        # it; the collapse triangle always docks.
-        p_open = True if frame.end_button.offered else None
-        expanded, still_open = placement.begin(
-            frame,
-            imgui,
-            label,
-            p_open=p_open,
-            flags=self._resolve_frame_flags(frame, imgui),
-        )
-        placement.keep_fitted(frame, imgui)
-        self._tiles.painted(frame, imgui, is_open=expanded)
-        hovered = imgui.is_window_hovered(
-            imgui.HoveredFlags_.root_and_child_windows.value
-        )
-        gesture = FramePresentation.gesture(imgui, expanded=expanded, open_=still_open)
-        if gesture != "none":
-            imgui.end()
-            return gesture, hovered
-        frame.end_button.painted()
-        if expanded:
-            if placement.has_title_bar(frame):
-                self._frame_info_button.render(frame, imgui)
-            with placement.item_width(frame, imgui):
-                self._body.render(frame, imgui)
-        chip = placement.paint_chip(frame, imgui, label.split("##")[0])
-        if chip != "none":
-            imgui.end()
-            return chip, hovered
-        # Record the painted rect after contents lay out, so an auto-resized frame
-        # captures its final size, not a stale one. Display-local, never Hub state.
-        self._imgui_renderer_factory.geometry.record_frame(frame.frame_id)
-        imgui.end()
-        return "none", hovered
-
     def _render_frames(self, imgui: Any) -> None:
         """Render each frame as an ImGui inner window, placed by the tile layout."""
         sm = self._scenes
         frames = sm.on_screen_frames()
-        placement = self._tiles.begin_pass(frames, imgui)
+        placement = self._tiles.begin_pass(
+            frames, imgui, shows_names=self._settings.tile_names_shown
+        )
 
         minimized_frames: list[str] = []
         any_frame_hovered = False
         for frame in placement.frames:
-            result, hovered = self._render_single_frame(frame, imgui, placement)
+            result, hovered = self._painter.paint(frame, imgui, placement)
             any_frame_hovered = any_frame_hovered or hovered
             if hovered:
                 self._tiles.select_under_pointer(frame, imgui)

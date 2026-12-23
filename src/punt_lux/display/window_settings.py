@@ -1,10 +1,11 @@
 # pyright: reportMissingModuleSource=false
 """WindowSettings -- the display's own window preferences, and how each is applied.
 
-Decoration, opacity, font scale and theme belong to the person at the display: a menu
-changes them, a Hub may ask for a theme, and a query reads them back. Each setting is
-held here beside the call that makes it true on the live window, so the render loop
-neither stores them nor knows how a GLFW attribute or a theme is applied.
+Decoration, opacity, font scale, theme and tile names belong to the person at the
+display: a menu changes them, a Hub may ask for a theme, and a query reads them
+back. Each setting is held here beside the call that makes it true on the live
+window, so the render loop neither stores them nor knows how a GLFW attribute or a
+theme is applied.
 """
 
 from __future__ import annotations
@@ -34,11 +35,12 @@ class _Preferences:
     opacity: float
     font_scale: float
     current_theme: str
+    tile_names_shown: bool
 
 
 @final
 class WindowSettings:
-    """The window's decoration, opacity, font scale and theme."""
+    """The window's decoration, opacity, font scale, theme and tile names."""
 
     _prefs: _Preferences
     __slots__ = ("_prefs",)
@@ -51,6 +53,7 @@ class WindowSettings:
             opacity=1.0,
             font_scale=1.0,
             current_theme="imgui_colors_dark",
+            tile_names_shown=True,
         )
         return self
 
@@ -78,6 +81,11 @@ class WindowSettings:
     def current_theme(self) -> str:
         """The snake_case name of the theme in force."""
         return self._prefs.current_theme
+
+    @property
+    def tile_names_shown(self) -> bool:
+        """Whether each tile shows its name in its top border."""
+        return self._prefs.tile_names_shown
 
     def window_report(self, **_kwargs: object) -> dict[str, object]:
         """Report opacity, the stored 0.5-3.0 font scale, decoration, and idle rate."""
@@ -121,6 +129,12 @@ class WindowSettings:
     def set_font_scale(self, scale: float) -> None:
         """Change the scale fonts are drawn at, from the next frame."""
         self._prefs = dataclasses.replace(self._prefs, font_scale=scale)
+
+    def toggle_tile_names(self) -> None:
+        """Show the tiles' names if they are hidden, else hide them."""
+        self._prefs = dataclasses.replace(
+            self._prefs, tile_names_shown=not self._prefs.tile_names_shown
+        )
 
     def apply_theme(self, theme_name: str) -> None:
         """Apply a theme by snake_case name (e.g. ``imgui_colors_light``)."""

@@ -284,7 +284,7 @@ def test_the_button_is_drawn_on_an_expanded_frame(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=False)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert fake.draw.rects  # the glyph's background was painted
     assert fake.draw.texts  # and its label
@@ -299,7 +299,7 @@ def test_the_disc_is_painted_where_the_title_floor_reserves_it(
     window_right = fake.get_window_pos().x + fake.get_window_size().x
     band = fake.get_frame_height()
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     low_x = fake.draw.rects[0][0]
     assert low_x == window_right - FrameInfoGlyph.reserved_width(band)
@@ -312,7 +312,7 @@ def test_the_button_is_not_drawn_on_a_collapsed_frame(
     server = _make_server()
     fake = _FakeImgui(expanded=False, clicked=False)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert not fake.draw.rects  # collapsed -- no contents, no button
     assert not fake.draw.texts
@@ -327,7 +327,7 @@ def test_clicking_the_button_opens_the_popup_at_the_anchor(
     _adopt_owner_facts(server, rows)
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert server._frame_info_button.popup.is_open
     assert server._frame_info_button.popup.spawn_pos == _EXPECTED_ANCHOR
@@ -341,7 +341,7 @@ def test_a_drag_that_ends_on_the_button_does_not_open_the_popup(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON, drag=(40.0, 12.0))
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert not server._frame_info_button.popup.is_open
 
@@ -353,7 +353,7 @@ def test_a_click_off_the_button_does_not_open_the_popup(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_OFF_BUTTON)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert not server._frame_info_button.popup.is_open
 
@@ -367,7 +367,7 @@ def test_a_frame_with_no_owner_facts_still_opens_an_explanatory_popup(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert server._frame_info_button.popup.is_open
     assert server._frame_info_button.popup.rows == (("Owner", "unknown"),)
@@ -383,7 +383,7 @@ def test_a_resolved_but_empty_result_is_not_treated_as_unknown(
     _adopt_owner_facts(server, ())
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert server._frame_info_button.popup.rows == ()
 
@@ -396,7 +396,7 @@ def test_a_click_on_the_button_of_an_occluded_frame_does_not_open_the_popup(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON, occluded=True)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert not server._frame_info_button.popup.is_open
 
@@ -410,7 +410,7 @@ def test_a_frame_without_a_title_bar_draws_no_glyph(
     frame = _frame()
     frame.hints = WindowHints(flags={"no_title_bar": True})
 
-    server._render_single_frame(frame, fake, _PLACEMENT)
+    server._painter.paint(frame, fake, _PLACEMENT)
 
     assert not fake.draw.rects
     assert not fake.draw.texts
@@ -425,6 +425,6 @@ def test_a_click_where_a_title_barless_frames_glyph_would_be_opens_nothing(
     frame = _frame()
     frame.hints = WindowHints(flags={"no_title_bar": True})
 
-    server._render_single_frame(frame, fake, _PLACEMENT)
+    server._painter.paint(frame, fake, _PLACEMENT)
 
     assert not server._frame_info_button.popup.is_open

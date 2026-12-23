@@ -97,6 +97,14 @@ def test_toggling_tiling_flips_it() -> None:
     assert tiles.is_tiling is False
 
 
+def test_a_pass_tells_each_tile_whether_to_paint_its_name() -> None:
+    tiles, scenes = _tiles("a")
+    frames = scenes.on_screen_frames()
+    imgui = cast("Any", _Imgui())
+    assert tiles.begin_pass(frames, imgui).shows_names is True
+    assert tiles.begin_pass(frames, imgui, shows_names=False).shows_names is False
+
+
 def test_tiles_stop_above_the_dock_bar_when_a_frame_is_docked() -> None:
     tiles, scenes = _tiles("a", "b")
     scenes.minimize("b")

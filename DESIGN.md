@@ -11265,3 +11265,81 @@ tests that two machines are two host submenus and two Hubs on one machine are
 one. A host that shares its name with a project is numbered apart from it,
 because the Display numbers every direct submenu of every top-level menu
 (DES-117 decision 7).
+
+## DES-134: A Tile Names Itself in Its Top Border; Frame Names Is a Switch Under Lux > Settings
+
+**Status.** ACCEPTED by operator rulings of 2026-12-22 and 2026-12-23 (PL-2410).
+Builds on DES-129 (tiling, `TileBorder`, `FrameChip`, the theme values), DES-100
+and DES-116 (the frame title, the machine that leads it), DES-109 (what × does),
+DES-130 and DES-132 (floating frames), and DES-059 (one menu, two projections).
+Amends DES-129 section 7 (what the chip holds) and section 8 (where Tile Frames
+lives).
+
+**Problem.** A tiled frame has no title bar (DES-129). Its name appeared only in
+the hover chip, so a screen of tiles was unlabelled until the pointer visited each
+one. The chip also carried five buttons and the name, and crowded a narrow tile.
+
+**Decision.**
+
+1. *The name sits in the tile's top border.* Every tile paints its title into
+   its top border line, always visible, with no pointer over it. The border line
+   breaks around the text, as a fieldset legend does, and the text takes no row
+   from the content. The title is the one the Display already composes
+   (`AddressRendering.frame_window_label`, DES-100, DES-116); nothing composes a
+   second one.
+2. *Colour follows the border.* The selected tile's name takes the border's
+   accent colour; the other tiles' names are a light grey (`LuxTheme.inactive_name`),
+   lighter than the dim border because the border grey is unreadable as text.
+3. *A name that does not fit is cut.* `ElidedText` fits a text to a pixel width
+   and ends it in "…" when it cuts; the room is the tile's width less the legend's
+   inset and padding. A name that fits is shown whole.
+4. *Floating frames paint none.* A floating frame keeps its title bar and has no
+   border name.
+5. *The chip holds info, minimize, close.* In that order, with no name. Close
+   stays conditional on `end_button.offered` (DES-109). Info opens the same frame
+   info popup a floating frame's glyph opens, at the pointer. Full screen and
+   float stay on their keys and in the Windows menu.
+6. *Frame Names is a switch.* It sits under Lux > Settings beside Tile Frames,
+   checked = names shown, default on. Both switches live under Lux > Settings
+   (Theme, Tile Frames, Frame Names, Always on Top, Borderless, Opacity); Tile
+   Frames is no longer in the Windows menu, which keeps Full Screen, Float and the
+   other tile actions. The menu bar and the World panel show the same entries
+   (DES-059). Neither switch is persisted yet; persistence is a later unit.
+7. *`WindowSettings` owns the switch.* It is a display setting the person picks
+   from Lux > Settings, and `WindowSettings` already holds the display's
+   preferences (decoration, opacity, font scale, theme) in one immutable
+   `_Preferences` value, so `tile_names_shown` and `toggle_tile_names()` follow
+   the pattern of its siblings. `RenderLoop` reads it and hands it to the
+   placement for each pass.
+8. *The caller decides.* `TileBorder.paint_name` paints a name whenever it is
+   asked; `WindowPlacement` knows whether names are shown and whether the frame is
+   a tile, and decides whether to ask.
+9. *`FramePainter` owns the per-frame window paint.* Its label, window begin,
+   body, border name, hover chip, info-popup dispatch and rect capture live in
+   `display/frame_painter.py`. `RenderLoop` makes one `paint` call per frame and
+   acts on the gesture it returns (minimized, ended or none). This takes the
+   frame's chrome out of `render_loop.py`, which is over its size target.
+
+**Why `WindowSettings`, not the tile layout or the render loop.** The tile layout
+decides where tiles go and which float; whether their names show is how a tile is
+drawn, not where it sits, and nothing in the layout reads it. Holding the switch
+in `TiledFrames` or `FrameModes` gave those classes a method nothing else in them
+used, which raised their lack of cohesion past its target. Holding it in
+`RenderLoop` adds state and logic to a module already over 300 lines.
+
+**Alternatives rejected.** *The name only on hover:* a screen of tiles stays
+unlabelled until each is visited, which is the problem. *A title bar:* it takes a
+row from every tile and contradicts DES-129's no-title-bar ruling. *Painting the
+name through the layout engine as a row:* the same row cost. *A keymap action for
+the switch:* deferred to its own unit (PL-2417); the switch is a menu item
+here.
+
+**Verification.** Tests: `test_tile_border.py` (name on the border line, line
+broken behind it, selected and other colours, long name elided),
+`test_elided_text.py`, `test_window_placement_names.py` (a tile paints a name when
+names are shown, none when off, a floating frame none), `test_settings_switches.py`
+(both switches under Lux > Settings, Windows holds neither),
+`test_window_settings.py`, `test_frame_chip.py`, `test_frame_painter.py`,
+`test_tiling_real_imgui.py` (info click opens the popup). Screenshots from the
+demo stack: names on, names off, the open Lux > Settings menu, the hover chip and
+the info popup.

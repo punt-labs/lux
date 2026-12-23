@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
     import pytest
 
+    from punt_lux.display.menus.frame_info_popup import FrameInfoPopup
     from punt_lux.display.tiled_frames import TiledFrames
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.element_abc import Element as AbcElement
@@ -95,6 +96,11 @@ class RealImguiPopups:
     def layout(self) -> TiledFrames:
         """The production tiling the display paints by."""
         return self._server._tiles
+
+    @property
+    def info_popup(self) -> FrameInfoPopup:
+        """The frame-info popup the render loop owns."""
+        return self._server._frame_info_button.popup
 
     def show_input(self, frame: str) -> None:
         """Push a scene with a text input into ``frame``: it reads typed keys."""

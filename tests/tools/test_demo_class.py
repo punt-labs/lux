@@ -17,7 +17,7 @@ D = S + "display/"
 BY_NAME = "module is named for interactions"
 
 INTERACTIVE_REAL_FILES = [
-    (D + "render_loop.py", "calls is_window_hovered()"),
+    (D + "frame_painter.py", "calls is_window_hovered()"),
     (D + "dock_pill.py", "calls get_mouse_pos()"),
     (D + "frame_commands.py", BY_NAME),
     (D + "interaction_delivery.py", BY_NAME),

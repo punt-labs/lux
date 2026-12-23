@@ -63,7 +63,20 @@ class OwnMenus:
     _windows: WindowsMenu
     _help: HelpMenu
     _chrome: WindowChromeCommands
-    __slots__ = ("_chrome", "_help", "_settings", "_windows")
+    _is_tiling: Callable[[], bool]
+    _on_toggle_tiling: Callable[[], None]
+    _names_shown: Callable[[], bool]
+    _on_toggle_names: Callable[[], None]
+    __slots__ = (
+        "_chrome",
+        "_help",
+        "_is_tiling",
+        "_names_shown",
+        "_on_toggle_names",
+        "_on_toggle_tiling",
+        "_settings",
+        "_windows",
+    )
 
     def __new__(
         cls,
@@ -76,6 +89,8 @@ class OwnMenus:
         on_fit_all: Callable[[], None],
         is_tiling: Callable[[], bool],
         on_toggle_tiling: Callable[[], None],
+        names_shown: Callable[[], bool],
+        on_toggle_names: Callable[[], None],
         on_tile_action: Callable[[TileAction], None],
         on_raise_frame: Callable[[str, HubId], None],
         on_open_performance: Callable[[], None],
@@ -91,7 +106,6 @@ class OwnMenus:
             on_clear_all=on_clear_all,
             on_fit_all=on_fit_all,
             is_tiling=is_tiling,
-            on_toggle_tiling=on_toggle_tiling,
             on_tile_action=on_tile_action,
             on_raise_frame=on_raise_frame,
             chrome=chrome,
@@ -99,6 +113,10 @@ class OwnMenus:
         )
         self._help = HelpMenu(on_open_performance)
         self._chrome = chrome
+        self._is_tiling = is_tiling
+        self._on_toggle_tiling = on_toggle_tiling
+        self._names_shown = names_shown
+        self._on_toggle_names = on_toggle_names
         return self
 
     def lux_section(self) -> Submenu:
@@ -136,6 +154,13 @@ class OwnMenus:
             "Settings",
             [
                 self._theme_menu(),
+                MenuSeparator(),
+                MenuItem.toggle(
+                    "Tile Frames", self._on_toggle_tiling, checked=self._is_tiling()
+                ),
+                MenuItem.toggle(
+                    "Frame Names", self._on_toggle_names, checked=self._names_shown()
+                ),
                 MenuSeparator(),
                 MenuItem.toggle(
                     "Always on Top",

@@ -78,6 +78,10 @@ class PopupController:
         if open_frame is not None:
             self._popup.replace_rows(self._rows.for_refresh(open_frame))
 
+    def open(self, frame: OpenFrame, anchor: tuple[float, float]) -> None:
+        """Open the popup for ``frame`` at ``anchor`` with its owner's facts."""
+        self._popup.open_for(frame, self._rows.for_open(frame), anchor)
+
     def _click(self, frame: OpenFrame, anchor: tuple[float, float]) -> None:
         """Toggle the popup for the press this release completes, if it has one."""
         press = self._press
@@ -88,7 +92,7 @@ class PopupController:
             return
         self._press = None
         if not press.was_open:
-            self._popup.open_for(frame, self._rows.for_open(frame), anchor)
+            self.open(frame, anchor)
         elif self._popup.is_open_for(frame):
             # ImGui may have shut it on the press already: then nothing to close.
             self._popup.request_close()

@@ -20,7 +20,6 @@ def _windows(applied: list[TileAction], *, tiling: bool = True) -> WindowsMenu:
         on_clear_all=ignore,
         on_fit_all=ignore,
         is_tiling=lambda: tiling,
-        on_toggle_tiling=ignore,
         on_tile_action=applied.append,
         on_raise_frame=ignore,
         chrome=FakeChrome(),

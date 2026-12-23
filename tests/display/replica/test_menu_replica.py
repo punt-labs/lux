@@ -342,7 +342,6 @@ class TestFrameItems:
         _manager().render_bar(imgui)
 
         assert imgui.labels_under("Windows") == (
-            "Tile Frames",
             *TILE_ACTIONS,
             "Collapse All",
             "Expand All",
@@ -351,6 +350,8 @@ class TestFrameItems:
             "Clear All",
             "Reset Size",
         )
+        assert imgui.line("Tile Frames").path == ("Lux", "Settings")
+        assert imgui.line("Frame Names").path == ("Lux", "Settings")
 
 
 TILE_ACTIONS = (
@@ -386,7 +387,6 @@ class TestTheDockedFrameList:
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
         assert imgui.labels_under("Windows") == (
-            "Tile Frames",
             *TILE_ACTIONS,
             "Collapse All",
             "Expand All",
@@ -397,6 +397,7 @@ class TestTheDockedFrameList:
             "Clear All",
             "Reset Size",
         )
+        assert imgui.line("Tile Frames").path == ("Lux", "Settings")
 
     def test_each_docked_frame_gets_its_own_entry_by_title(self) -> None:
         imgui = FakeImGui()
@@ -407,7 +408,7 @@ class TestTheDockedFrameList:
 
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
-        assert imgui.labels_under("Windows")[17:19] == ("Music", "Notes")
+        assert imgui.labels_under("Windows")[16:18] == ("Music", "Notes")
 
     def test_the_list_is_absent_when_nothing_is_docked(self) -> None:
         """No docked frames, no rule and no entries — the menu does not grow."""
@@ -417,7 +418,6 @@ class TestTheDockedFrameList:
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
         assert imgui.labels_under("Windows") == (
-            "Tile Frames",
             *TILE_ACTIONS,
             "Collapse All",
             "Expand All",
@@ -426,6 +426,7 @@ class TestTheDockedFrameList:
             "Clear All",
             "Reset Size",
         )
+        assert imgui.line("Tile Frames").path == ("Lux", "Settings")
 
     def test_clicking_an_entry_raises_that_one_frame(self) -> None:
         """A9 — through the raise, so the frame comes back *and* to the front."""

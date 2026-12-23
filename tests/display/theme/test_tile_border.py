@@ -33,7 +33,11 @@ class _Imgui:
 
 def _run(*, is_selected: bool) -> list[tuple[str, object]]:
     imgui = _Imgui()
-    with TileBorder(cast("Any", imgui), LuxTheme.minimal(), is_selected=is_selected):
+    with TileBorder(
+        cast("Any", imgui),
+        LuxTheme.minimal(),
+        is_selected=is_selected,
+    ):
         pass
     return imgui.calls
 
@@ -53,3 +57,119 @@ def test_other_tiles_get_the_dim_border() -> None:
 def test_every_push_is_popped() -> None:
     calls = _run(is_selected=True)
     assert calls[-2:] == [("pop_var", 2), ("pop_colour", 1)]
+
+
+_Point = tuple[float, float]
+
+
+class _DrawList:
+    """Records what a tile's border name draws into the window's draw list."""
+
+    def __init__(self) -> None:
+        self.clips: list[tuple[_Point, _Point]] = []
+        self.fills: list[tuple[_Point, _Point, int]] = []
+        self.texts: list[tuple[_Point, int, str]] = []
+
+    def push_clip_rect(self, low: Any, high: Any, _intersect: bool) -> None:
+        self.clips.append(((low.x, low.y), (high.x, high.y)))
+
+    def pop_clip_rect(self) -> None:
+        return None
+
+    def add_rect_filled(self, low: Any, high: Any, colour: int) -> None:
+        self.fills.append(((low.x, low.y), (high.x, high.y), colour))
+
+    def add_text(self, pos: Any, colour: int, text: str) -> None:
+        self.texts.append(((pos.x, pos.y), colour, text))
+
+
+def _vec2(x: float, y: float) -> Any:
+    return SimpleNamespace(x=x, y=y)
+
+
+class _NameImgui:
+    """A scripted ImGui over a tile at (100, 50), 400 wide; counts layout calls."""
+
+    ImVec2 = staticmethod(_vec2)
+    Col_ = SimpleNamespace(window_bg="window_bg")
+
+    def __init__(self, tile_width: float = 400.0) -> None:
+        self.draw = _DrawList()
+        self.layout_calls = 0
+        self._tile_width = tile_width
+
+    def get_window_draw_list(self) -> _DrawList:
+        return self.draw
+
+    def get_window_pos(self) -> Any:
+        return SimpleNamespace(x=100.0, y=50.0)
+
+    def get_window_width(self) -> float:
+        return self._tile_width
+
+    def calc_text_size(self, text: str) -> Any:
+        return SimpleNamespace(x=7.0 * len(text), y=14.0)
+
+    def get_color_u32(self, colour: tuple[float, ...]) -> int:
+        return hash(colour) & 0xFFFF
+
+    def text(self, _text: str) -> None:
+        self.layout_calls += 1
+
+    def dummy(self, _size: object) -> None:
+        self.layout_calls += 1
+
+
+def _name(
+    title: str,
+    *,
+    is_selected: bool = True,
+    tile_width: float = 400.0,
+) -> _NameImgui:
+    imgui = _NameImgui(tile_width)
+    border = TileBorder(
+        cast("Any", imgui),
+        LuxTheme.minimal(),
+        is_selected=is_selected,
+    )
+    border.paint_name(title)
+    return imgui
+
+
+def test_the_name_is_drawn_on_the_top_border_line_and_takes_no_row() -> None:
+    imgui = _name("Build log")
+    (pos, _colour, text) = imgui.draw.texts[0]
+    assert text == "Build log"
+    # Centred on the 2 px border line: the text's middle is the line's middle.
+    assert pos[1] + 14.0 / 2.0 == 50.0 + 2.0 / 2.0
+    assert imgui.layout_calls == 0
+
+
+def test_the_name_breaks_the_border_line_behind_it() -> None:
+    imgui = _name("Build log")
+    (low, high, _colour) = imgui.draw.fills[0]
+    assert low[1] == 50.0
+    assert high[1] == 50.0 + 2.0
+    assert low[0] < imgui.draw.texts[0][0][0]
+    assert high[0] > imgui.draw.texts[0][0][0] + 7.0 * len("Build log")
+
+
+def test_the_selected_name_takes_the_border_colour_and_others_stay_grey() -> None:
+    selected = _name("Build log", is_selected=True)
+    other = _name("Build log", is_selected=False)
+    assert selected.draw.texts[0][1] != other.draw.texts[0][1]
+    assert selected.draw.texts[0][1] == selected.get_color_u32(
+        LuxTheme.minimal().active_border.as_tuple()
+    )
+    assert other.draw.texts[0][1] == other.get_color_u32(
+        LuxTheme.minimal().inactive_name.as_tuple()
+    )
+
+
+def test_a_long_name_is_elided_to_the_tile_width() -> None:
+    title = "pl-2402-keys :: Open issues for the whole release"
+    imgui = _name(title, tile_width=120.0)
+    (pos, _colour, text) = imgui.draw.texts[0]
+    assert text.endswith("\u2026")
+    assert title.startswith(text.removesuffix("\u2026"))
+    assert pos[0] + 7.0 * len(text) <= 100.0 + 120.0

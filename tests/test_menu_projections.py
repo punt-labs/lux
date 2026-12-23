@@ -188,6 +188,9 @@ class TestOneMenuTwoSurfaces:
             assert imgui.labels_under("Lux", "Settings") == (
                 "Theme",
                 SEPARATOR,
+                "Tile Frames",
+                "Frame Names",
+                SEPARATOR,
                 "Always on Top",
                 "Borderless",
                 SEPARATOR,

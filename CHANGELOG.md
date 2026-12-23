@@ -33,6 +33,13 @@
   friendly name it declares. Terminals is no longer a top-level menu: New
   terminal is at Services, your host, Terminals. A daemon that declares no
   friendly name shows its program name.
+- A tile shows its name set into its top border line, always visible and taking
+  no row from its content. The selected tile's name takes the border colour and
+  the others are grey. The hover chip now holds info, minimize and close, and no
+  name; info opens the same popup a floating frame shows.
+- Frame Names is a switch, on by default, that shows or hides the names in the
+  tile borders. It and Tile Frames now live under Lux > Settings; Tile Frames
+  moved there from the Windows menu.
 
 ### Fixed
 
