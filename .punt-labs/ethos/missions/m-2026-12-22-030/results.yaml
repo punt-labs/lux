@@ -1,0 +1,60 @@
+results:
+    - mission: m-2026-12-22-030
+      round: 1
+      created_at: "2026-12-23T00:19:12Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: plugins/opencode/README.md
+          added: 16
+          removed: 0
+        - path: plugins/opencode/package-lock.json
+          added: 55
+          removed: 0
+        - path: plugins/opencode/package.json
+          added: 9
+          removed: 0
+        - path: plugins/opencode/src/controls.ts
+          added: 39
+          removed: 0
+        - path: plugins/opencode/src/hub.ts
+          added: 2
+          removed: 0
+        - path: plugins/opencode/src/manager.ts
+          added: 16
+          removed: 0
+        - path: plugins/opencode/src/opentui.d.ts
+          added: 8
+          removed: 0
+        - path: plugins/opencode/src/panel.ts
+          added: 73
+          removed: 0
+        - path: plugins/opencode/src/rpc.ts
+          added: 5
+          removed: 0
+        - path: plugins/opencode/src/sessions.ts
+          added: 6
+          removed: 0
+        - path: plugins/opencode/src/tui.ts
+          added: 41
+          removed: 2
+        - path: plugins/opencode/test/controls.test.ts
+          added: 30
+          removed: 0
+        - path: plugins/opencode/test/native.mjs
+          added: 9
+          removed: 0
+        - path: plugins/opencode/test/policy.mjs
+          added: 49
+          removed: 1
+      evidence:
+        - name: 51 plugin tests passed and TypeScript checked
+          status: pass
+        - name: 'Installed local wheel: picker, Escape, refresh, preferences, narrow mode and return to original session passed'
+          status: pass
+        - name: 'Private native RPC: one queued event, zero for peer, denied reader rejected, receive preserved'
+          status: pass
+        - name: Inspected Lux terminal screenshots alongside Biff
+          status: pass
+      prose: Manual refresh only, no automatic wake. The integration changelog is maintained by the leader.

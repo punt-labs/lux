@@ -47,6 +47,22 @@ async function record(ctx: Plugin.Context, sessionID: string, action: Action, re
 
 export async function registerManager(ctx: Plugin.Context, sessions: Sessions): Promise<void> {
   await ctx.rpc.register(Lux, {
+    async snapshot({ sessionID }, { signal }) {
+      // Both reads require normal host permissions. Never forward the roster,
+      // a connection key, scene names or an event payload to a passive panel.
+      const ping = await sessions.call(sessionID, 'ping', {}, signal, true)
+      const key = sessions.connection(sessionID)
+      if (!key) throw new Refusal('Lux connection unavailable.')
+      const listing = await sessions.call(sessionID, 'session_ls', {}, signal, true)
+      if (listing.isError || sessions.connection(sessionID) !== key) throw new Refusal('Lux session changed.')
+      const raw = listing.structuredContent ?? JSON.parse(listing.content[0]?.type === 'text' ? listing.content[0].text : '')
+      const data = z.object({ clients: z.array(z.object({ connection_id: z.string(), inbox_depth: z.int().nonnegative() })) }).parse(raw.result ?? raw)
+      const row = data.clients.find(c => c.connection_id === key)
+      const owner = sessions.label(sessionID)?.slice(-6)
+      if (!row || !owner) throw new Refusal('Lux session unavailable.')
+      const ready = !ping.isError && ping.content.some(block => block.type === 'text' && block.text.startsWith('pong'))
+      return { owner, display: ready ? 'ready' as const : 'unavailable' as const, pending: row.inbox_depth }
+    },
     async run({ sessionID, action }, { signal }) {
       let result: Response
       let target: unknown

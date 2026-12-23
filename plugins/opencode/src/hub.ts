@@ -6,6 +6,7 @@ import { version } from './version.ts'
 
 export type Args = Record<string, unknown>
 export interface Hub {
+  readonly connectionID?: string
   call(name: string, args: Args, signal: AbortSignal): Promise<CallToolResult>
   close(): Promise<void>
 }
@@ -45,6 +46,7 @@ export async function connect(url: URL, identity?: Identity): Promise<Hub & { ca
     throw error
   }
   return {
+    connectionID: listener?.mcp.searchParams.get('session_key') ?? undefined,
     async catalog() {
       const tools: Tool[] = []
       let cursor: string | undefined
