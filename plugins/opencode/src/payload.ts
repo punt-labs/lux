@@ -9,7 +9,8 @@ export function payload(reply: CallToolResult): unknown {
   const first = reply.content[0]
   const raw: unknown =
     reply.structuredContent ?? (first?.type === 'text' ? JSON.parse(first.text) : undefined)
-  if (raw && typeof raw === 'object' && 'result' in raw && Object.keys(raw).length === 1)
+  if (raw && typeof raw === 'object' && 'result' in raw && Object.keys(raw).length === 1) {
     return raw.result
+  }
   return raw
 }

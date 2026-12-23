@@ -28,7 +28,9 @@ try {
           request = (await client.permission.list({ sessionID: s.id }, { signal })).find(
             (p) => p.action === 'lux',
           )
-          if (!request) await delay(50, undefined, { signal })
+          if (!request) {
+            await delay(50, undefined, { signal })
+          }
         }
         await client.permission.reply({
           sessionID: s.id,
@@ -37,8 +39,11 @@ try {
           message,
         })
         const text = await result
-        if (message) assert.ok(text.includes(message), text)
-        else assert.match(text, /^No ping result in Permission check's transcript/)
+        if (message) {
+          assert.ok(text.includes(message), text)
+        } else {
+          assert.match(text, /^No ping result in Permission check's transcript/)
+        }
         console.log(
           message ? 'Feedback reached the requesting model' : 'Plain rejection stopped the turn',
         )

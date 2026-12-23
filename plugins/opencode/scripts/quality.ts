@@ -59,7 +59,9 @@ export function checkCoverage(raw: unknown, baseline: unknown, files: string[], 
   requireInputs(files, Object.keys(results), 'coverage')
   const total = results.total
   assert.ok(total, 'Missing total coverage')
-  for (const file of files) assert.ok(results[file]?.lines.covered, `No lines exercised: ${file}`)
+  for (const file of files) {
+    assert.ok(results[file]?.lines.covered, `No lines exercised: ${file}`)
+  }
   for (const name of minimum.keyof().options) {
     assert.ok(
       total[name].total > 0 && total[name].pct >= floor[name],

@@ -15,7 +15,9 @@ function adapt(text) {
   return text
     .replace(/\/?\blux:[\w-]+/g, (match) => {
       const name = match.slice(match.indexOf(':') + 1)
-      if (!names.includes(name)) throw Error(`Unknown Lux skill: ${name}`)
+      if (!names.includes(name)) {
+        throw Error(`Unknown Lux skill: ${name}`)
+      }
       return `/lux/${name}`
     })
     .replaceAll('`$ARGUMENTS`', 'the user’s input')
@@ -23,7 +25,9 @@ function adapt(text) {
 
 /** @param {string} name */
 function skill(name) {
-  if (!/^[\w-]+$/.test(name)) throw Error(`Invalid skill directory: ${name}`)
+  if (!/^[\w-]+$/.test(name)) {
+    throw Error(`Invalid skill directory: ${name}`)
+  }
   const markdown = readFileSync(new URL(`${name}/SKILL.md`, source), 'utf8').replaceAll(
     '\r\n',
     '\n',
@@ -34,7 +38,9 @@ function skill(name) {
     /^---\nname: ([\w-]+)\ndescription: >\n((?: {2}[^\n]+\n)+)(?:allowed-tools:\n(?: {2}- [^\n]+\n)+)?---\n/.exec(
       markdown,
     )
-  if (!header?.[2] || header[1] !== name) throw Error(`Unexpected front matter: ${name}/SKILL.md`)
+  if (!header?.[2] || header[1] !== name) {
+    throw Error(`Unexpected front matter: ${name}/SKILL.md`)
+  }
   const description = adapt(header[2].trim().replaceAll('\n  ', ' '))
   const content = adapt(markdown.slice(header[0].length).trim())
   return { name: `lux/${name}`, description, content }

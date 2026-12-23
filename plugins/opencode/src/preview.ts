@@ -17,13 +17,17 @@ export function expectedDirectory(dir: string, platform = process.platform) {
 }
 
 function requireValid(condition: boolean): asserts condition {
-  if (!condition) throw Error('Invalid Lux capture.')
+  if (!condition) {
+    throw Error('Invalid Lux capture.')
+  }
 }
 
 // Mirror DisplayPaths and ScreenshotWriter. Never use a directory supplied by the reply.
 function directory() {
   const { LUX_SOCKET, XDG_RUNTIME_DIR, USER } = process.env
-  if (LUX_SOCKET) return join(dirname(LUX_SOCKET), 'screenshots')
+  if (LUX_SOCKET) {
+    return join(dirname(LUX_SOCKET), 'screenshots')
+  }
   return join(
     XDG_RUNTIME_DIR ? join(XDG_RUNTIME_DIR, 'lux') : `/tmp/lux-${USER ?? 'unknown'}`,
     'screenshots',
@@ -66,7 +70,9 @@ async function readCapture(path: string) {
         !(stat.mode & 0o077) &&
         stat.size >= 57,
     )
-    if (stat.size > maxBytes) throw new PreviewTooLarge()
+    if (stat.size > maxBytes) {
+      throw new PreviewTooLarge()
+    }
     const bytes = Buffer.alloc(stat.size)
     let offset = 0
     while (offset < bytes.length) {
@@ -83,11 +89,13 @@ async function readCapture(path: string) {
 // RawFrame.write_png emits non-interlaced, eight-bit RGBA with no ancillary chunks.
 async function decode(bytes: Buffer) {
   requireValid(bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a')
-  const width = bytes.readUInt32BE(16),
-    height = bytes.readUInt32BE(20)
+  const width = bytes.readUInt32BE(16)
+  const height = bytes.readUInt32BE(20)
   const stride = width * 4 + 1
   requireValid(width > 0 && height > 0 && width <= 16384 && height <= 16384)
-  if (stride * height > maxBytes) throw new PreviewTooLarge()
+  if (stride * height > maxBytes) {
+    throw new PreviewTooLarge()
+  }
   const chunks: Buffer[] = []
   let offset = 8
   while (true) {
@@ -112,13 +120,15 @@ async function decode(bytes: Buffer) {
   }
   const pixels = await decompress(Buffer.concat(chunks), { maxOutputLength: stride * height })
   requireValid(pixels.length === stride * height)
-  for (let i = 0; i < pixels.length; i += stride) requireValid(pixels[i]! <= 4)
+  for (let i = 0; i < pixels.length; i += stride) {
+    requireValid(pixels[i]! <= 4)
+  }
   return { width, height, pixels, stride }
 }
 
 function paeth(left: number, up: number, diagonal: number) {
-  const a = Math.abs(up - diagonal),
-    b = Math.abs(left - diagonal)
+  const a = Math.abs(up - diagonal)
+  const b = Math.abs(left - diagonal)
   const c = Math.abs(left + up - 2 * diagonal)
   return a <= b && a <= c ? left : b <= c ? up : diagonal
 }
@@ -131,10 +141,12 @@ function paeth(left: number, up: number, diagonal: number) {
 export async function preview(path: string, columns = 0, rows = 0): Promise<string> {
   const { width, height, pixels, stride } = await decode(await readCapture(path))
   const title = `${width} × ${height} PNG`
-  if (!columns || !rows) return title
+  if (!columns || !rows) {
+    return title
+  }
   const scale = Math.min(1, columns / width, (2 * rows) / height)
-  const w = Math.max(1, Math.floor(width * scale)),
-    h = Math.max(1, Math.floor((height * scale) / 2))
+  const w = Math.max(1, Math.floor(width * scale))
+  const h = Math.max(1, Math.floor((height * scale) / 2))
   const lines = [title]
   for (let y = 0; y < h; y++) {
     const bottom = Math.floor(((y + 1) * height) / h)

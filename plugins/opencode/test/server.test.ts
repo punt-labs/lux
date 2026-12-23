@@ -2,13 +2,18 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import type { Plugin } from '@opencode/plugin'
 import plugin from '../src/index.ts'
 import { names, registerManager } from '../src/manager.ts'
 import { Sessions } from '../src/sessions.ts'
 
-function server(existing?: object) {
+function server(existing?: object, directory = process.cwd()) {
+  let actions!: Actions
+  const session = { time: { archived: false }, projectID: 'test', location: { directory } }
+  const events = Promise.withResolvers<void>()
   const registered: string[] = []
   const commands: string[] = []
   const editor = {
@@ -19,21 +24,59 @@ function server(existing?: object) {
   }
   const transform = (apply: (editor: object) => void) => apply(editor)
   const ctx = {
-    location: { directory: process.cwd(), project: { id: 'test' } },
+    location: { directory, project: { id: 'test' } },
+    session: { get: async () => session },
     mcp: { transform },
     skill: { transform },
     command: { transform },
     tool: { hook: () => undefined },
-    rpc: { register: () => ({ events: { emit: async () => undefined } }) },
+    rpc: {
+      register: (_: unknown, methods: Actions) => {
+        actions = methods
+        return { events: { emit: async () => undefined } }
+      },
+    },
     event: {
       async *subscribe({ signal }: { signal: AbortSignal }) {
         yield { data: { sessionID: 'ses_old' } }
-        if (!signal.aborted) await once(signal, 'abort')
+        if (!signal.aborted) {
+          await Promise.race([once(signal, 'abort'), events.promise])
+        }
       },
     },
   } as unknown as Plugin.Context
-  return { ctx, registered, commands }
+  const invoke = (name: string) =>
+    actions[name]!({ sessionID: 'ses_test' }, { signal: AbortSignal.timeout(3000) })
+  return { ctx, registered, commands, session, invoke, events }
 }
+
+test('the real server rejects a moved session before activation or transport', async (t) => {
+  const root = await mkdtemp('/tmp/lux-server-')
+  t.after(() => rm(root, { recursive: true, force: true }))
+  execFileSync('git', ['init', '-q'], { cwd: root })
+  const { ctx, session, invoke, events } = server(undefined, root)
+  const close = await plugin.setup(ctx)
+  try {
+    assert.deepEqual(await invoke('sidebar'), { status: 'disabled', wake: false, scenes: [] })
+    await assert.rejects(invoke('connect'), /off in this checkout/)
+    session.projectID = 'other'
+    await assert.rejects(invoke('sidebar'), /Inactive or moved/)
+    session.projectID = 'test'
+    session.location.directory = '/elsewhere'
+    await assert.rejects(invoke('sidebar'), /Inactive or moved/)
+    session.location.directory = root
+    session.time.archived = true
+    await assert.rejects(invoke('sidebar'), /Inactive or moved/)
+    session.time.archived = false
+    const warning = t.mock.method(console, 'warn', () => undefined)
+    events.resolve()
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(warning.mock.callCount(), 1)
+    await assert.rejects(invoke('connect'), /Inactive/)
+  } finally {
+    await close?.()
+  }
+})
 
 test('server installs its local transport and removes the socket on shutdown', async () => {
   const { ctx, registered, commands } = server()
@@ -98,6 +141,8 @@ test('manager records one summary without a turn and never exposes the shared ro
   let handlers!: Actions
   let archived = false
   let failSave = false
+  let refusal = false
+  let hidden = false
   const history: unknown[] = []
   const ctx = {
     location: { directory: '/test', project: { id: 'p' } },
@@ -110,7 +155,9 @@ test('manager records one summary without a turn and never exposes the shared ro
     session: {
       get: async () => ({ projectID: 'p', location: { directory: '/test' }, time: { archived } }),
       synthetic: async (entry: unknown) => {
-        if (failSave) throw Error('history unavailable')
+        if (failSave) {
+          throw Error('history unavailable')
+        }
         history.push(entry)
       },
     },
@@ -122,16 +169,20 @@ test('manager records one summary without a turn and never exposes the shared ro
       connectionID: 'owner',
       close: async () => undefined,
       async call(name) {
-        if (name === 'session_ls')
+        if (refusal) {
+          return { content: [], isError: true }
+        }
+        if (name === 'session_ls') {
           return {
             content: [],
             structuredContent: {
               clients: [
                 { connection_id: 'peer', inbox_depth: 9 },
-                { connection_id: 'owner', inbox_depth: 2 },
+                { connection_id: hidden ? 'other' : 'owner', inbox_depth: 2 },
               ],
             },
           }
+        }
         return { content: [{ type: 'text', text: 'pong rtt=0.001s' }] }
       },
     }),
@@ -150,6 +201,24 @@ test('manager records one summary without a turn and never exposes the shared ro
       display: 'ready',
     })
     assert.deepEqual(await run('pending'), { pending: false, wake: false })
+    hidden = true
+    await assert.rejects(run('snapshot'), /unavailable/)
+    hidden = false
+    refusal = true
+    await assert.rejects(run('snapshot'), /session changed/)
+    assert.deepEqual(await run('choices', { kind: 'topic' }), {
+      names: [],
+      error: 'Lux could not list this conversation’s choices.',
+    })
+    refusal = false
+    const aborted = { signal: AbortSignal.abort() }
+    await assert.rejects(
+      handlers.run!({ sessionID: 'ses_test', action: { verb: 'ping' } }, aborted),
+      { name: 'AbortError' },
+    )
+    await assert.rejects(handlers.wake!({ sessionID: 'ses_test', enabled: true }, aborted), {
+      name: 'AbortError',
+    })
     assert.deepEqual(await run('wake', { enabled: false }), { enabled: false })
     assert.deepEqual(await run('wake'), { enabled: false })
     assert.deepEqual(await run('wake', { enabled: true }), {

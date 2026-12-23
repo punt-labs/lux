@@ -31,7 +31,9 @@ const env = {
   LUX_OPENCODE_URL: url.href,
   PUNT_TELEMETRY: 'off',
 }
-if (process.env.LUX_TEST_SOCKET) env.LUX_SOCKET = process.env.LUX_TEST_SOCKET
+if (process.env.LUX_TEST_SOCKET) {
+  env.LUX_SOCKET = process.env.LUX_TEST_SOCKET
+}
 /** @param {...string} args */
 const git = (...args) => execFileSync('git', args, { env, cwd: root })
 const hub = await connect(url)
@@ -45,7 +47,9 @@ async function until(probe, label) {
   const deadline = AbortSignal.timeout(60000)
   while (!deadline.aborted) {
     const result = await probe()
-    if (result) return result
+    if (result) {
+      return result
+    }
     await delay(100)
   }
   throw Error(`Timed out waiting for ${label}`)
@@ -128,7 +132,9 @@ async function terminal(id) {
       tmux('send-keys', 'Enter')
       if (args !== undefined) {
         await until(() => matches() === 1, `/${name} argument prompt`)
-        if (args) tmux('send-keys', '-l', args)
+        if (args) {
+          tmux('send-keys', '-l', args)
+        }
         tmux('send-keys', 'Enter')
       }
     }
@@ -140,11 +146,12 @@ async function terminal(id) {
       ['ping', 'pong rtt='],
     ]
     for (const [name, expected] of checks) {
-      if (name === 'connect')
+      if (name === 'connect') {
         await until(
           () => screen().includes('Disconnected') && screen().includes('/lux/connect'),
           'connection action',
         )
+      }
       await submit(name, name === 'enable' ? 'local' : undefined)
       const result = await until(
         () =>
@@ -467,13 +474,14 @@ try {
     env,
   })
   let output = ''
-  for (const stream of [child.stdout, child.stderr])
+  for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding('utf8').on(
       'data',
       /** @param {string} data */ (data) => {
         output += data
       },
     )
+  }
   const baseUrl = await until(
     () => output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0],
     'private server',

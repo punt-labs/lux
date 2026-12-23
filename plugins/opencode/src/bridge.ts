@@ -1,6 +1,6 @@
 /** Serve the stdio adapter over a private Unix socket so OpenCode retains control of permissions. */
 import { mkdtemp, rm } from 'node:fs/promises'
-import { createServer } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -53,11 +53,13 @@ export async function dispatch(
     case 'tools/call': {
       try {
         const parsed = call.safeParse(params)
-        if (!parsed.success)
+        if (!parsed.success) {
           throw new Refusal('Lux requires OpenCode conversation metadata and valid arguments.')
+        }
         const { name, arguments: args, _meta } = parsed.data
-        if (!catalog.tools.some((tool) => tool.name === name))
+        if (!catalog.tools.some((tool) => tool.name === name)) {
           throw new Refusal('Unknown Lux tool.')
+        }
         const result = await sessions.call(_meta['ai.opencode/sessionID'], name, args, signal)
         return { ...reply, result }
       } catch (error) {
@@ -82,28 +84,37 @@ export async function serve(sessions: Sessions, discover: () => Promise<Catalog>
   const directory = await mkdtemp(join(tmpdir(), 'lux-oc-'))
   const path = join(directory, 'mcp')
   let catalog: Promise<Catalog> | undefined
-  const server = createServer(async (req, res) => {
+  async function handle(req: IncomingMessage, res: ServerResponse) {
     const cancel = new AbortController()
     res.once('close', () => cancel.abort())
-    try {
-      const chunks: Buffer[] = []
-      let size = 0
-      for await (const chunk of req) {
-        if (!Buffer.isBuffer(chunk)) throw Error('Expected binary MCP request')
-        size += chunk.length
-        if (size > 32 * 1024 * 1024) return res.writeHead(413).end()
-        chunks.push(chunk)
+    const chunks: Buffer[] = []
+    let size = 0
+    for await (const chunk of req) {
+      if (!Buffer.isBuffer(chunk)) {
+        throw Error('Expected binary MCP request')
       }
-      const raw: unknown = JSON.parse(Buffer.concat(chunks).toString())
-      catalog ??= discover().catch((error) => {
-        catalog = undefined
-        throw error
-      })
-      const result = await dispatch(raw, await catalog, sessions, cancel.signal)
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result))
-    } catch {
-      res.writeHead(503).end()
+      size += chunk.length
+      if (size > 32 * 1024 * 1024) {
+        return res.writeHead(413).end()
+      }
+      chunks.push(chunk)
     }
+    const raw: unknown = JSON.parse(Buffer.concat(chunks).toString())
+    catalog ??= discover().catch((error) => {
+      catalog = undefined
+      throw error
+    })
+    const result = await dispatch(raw, await catalog, sessions, cancel.signal)
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result))
+  }
+  const server = createServer((req, res) => {
+    void handle(req, res).catch(() => {
+      if (res.headersSent || res.destroyed) {
+        res.destroy()
+        return
+      }
+      res.writeHead(503).end()
+    })
   })
   server.setTimeout(120000, (socket) => socket.destroy())
   async function close() {

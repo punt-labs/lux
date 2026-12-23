@@ -61,7 +61,9 @@ export async function listen(endpoint: URL, identity: Identity) {
       return await reply.promise
     } finally {
       signal.removeEventListener('abort', abort)
-      if (waiting?.id === id) waiting = undefined
+      if (waiting?.id === id) {
+        waiting = undefined
+      }
     }
   }
   const opened = Promise.withResolvers<string>()
@@ -79,15 +81,18 @@ export async function listen(endpoint: URL, identity: Identity) {
     try {
       const raw = z.looseObject({ kind: z.string() }).parse(JSON.parse(data.toString()))
       if (!identified) {
-        if (![protocol, 'lux.mcp-inbox'].includes(socket.protocol))
+        if (![protocol, 'lux.mcp-inbox'].includes(socket.protocol)) {
           throw Error('Unsupported Lux listener')
+        }
         opened.resolve(ready.parse(raw).connection_id)
         identified = true
       } else if (socket.protocol === protocol && raw.kind === 'inbox') {
         notices.accept(raw)
       } else if (socket.protocol === protocol && raw.kind === 'checkpoint') {
         const mark = boundary.parse(raw)
-        if (waiting?.id === mark.id) waiting.resolve(mark.revision)
+        if (waiting?.id === mark.id) {
+          waiting.resolve(mark.revision)
+        }
       } else {
         // An agent is not an applet. Refuse arbitrary service requests.
         const frame = request.parse(raw)
@@ -112,9 +117,13 @@ export async function listen(endpoint: URL, identity: Identity) {
     // Same cadence as LuxHubClient. WebSocket pings and the HTTP GET stream
     // do not renew the Hub's independent client registration.
     const renewal = setInterval(() => {
-      if (socket.readyState !== WebSocket.OPEN) return
+      if (socket.readyState !== WebSocket.OPEN) {
+        return
+      }
       socket.send('{"kind":"renew"}', (error) => {
-        if (error) socket.terminate()
+        if (error) {
+          socket.terminate()
+        }
       })
     }, 15000)
     renewal.unref()

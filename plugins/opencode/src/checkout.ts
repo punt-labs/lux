@@ -15,7 +15,9 @@ const run = promisify(execFile)
 export async function checkout(directory: string): Promise<string> {
   try {
     const env = { ...process.env }
-    for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR']) delete env[key]
+    for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR']) {
+      delete env[key]
+    }
     const { stdout } = await run('git', ['rev-parse', '--show-toplevel'], {
       cwd: directory,
       timeout: 5000,
@@ -40,7 +42,9 @@ export async function active(root: string): Promise<boolean> {
       }
       return true
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return false
+      }
       throw new Refusal('Cannot read Lux checkout activation.')
     }
   }
@@ -60,7 +64,9 @@ export function monitor(root: string, revoke: () => void): () => void {
   const watches: FSWatcher[] = []
   let closed = false
   const clear = () => {
-    for (const w of watches.splice(0)) w.close()
+    for (const w of watches.splice(0)) {
+      w.close()
+    }
   }
   const close = () => {
     closed = true
@@ -77,8 +83,12 @@ export function monitor(root: string, revoke: () => void): () => void {
     for (const [subdir, markers] of targets) {
       try {
         const watcher = watch(join(root, subdir), { persistent: false }, (_, filename) => {
-          if (closed || (filename && !markers.some((name) => name === filename))) return
-          if (filename && subdir.endsWith('/lux')) return revoke()
+          if (closed || (filename && !markers.some((name) => name === filename))) {
+            return
+          }
+          if (filename && subdir.endsWith('/lux')) {
+            return revoke()
+          }
           // Other tools also create .punt-labs/local. Re-arm the newly
           // reachable directories and check actual policy before retiring.
           clear()
@@ -89,13 +99,17 @@ export function monitor(root: string, revoke: () => void): () => void {
             return
           }
           void active(root).then((enabled) => {
-            if (!enabled && !closed) revoke()
+            if (!enabled && !closed) {
+              revoke()
+            }
           }, revoke)
         })
         watcher.once('error', revoke)
         watches.push(watcher)
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          continue
+        }
         close()
         throw new Refusal('Cannot monitor Lux checkout activation.')
       }

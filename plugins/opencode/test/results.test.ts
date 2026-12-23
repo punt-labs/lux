@@ -45,7 +45,9 @@ test('typed failures, text failures, malformed and empty responses do not report
     const result = await formatResult('scene_inspect', input)
     assert.equal(result.error, true, JSON.stringify(input))
     assert.doesNotMatch(result.history + result.summary, /private/)
-    if (JSON.stringify(input).includes('private')) assert.match(result.text, /private/)
+    if (JSON.stringify(input).includes('private')) {
+      assert.match(result.text, /private/)
+    }
   }
 })
 
@@ -61,8 +63,8 @@ test('structured results preserve Unicode and strip terminal controls without ch
 })
 
 function terminal(width: number) {
-  const toast: string[] = [],
-    pages: string[] = []
+  const toast: string[] = []
+  const pages: string[] = []
   const route = { type: 'session', sessionID: 'here' }
   const listeners = new Map<string, (event: unknown) => void>()
   const ctx = {

@@ -17,8 +17,9 @@ export type Action = z.infer<typeof action>
 
 /** Resolve an action to a Hub tool and validated arguments. Invalid command text throws before dispatch. */
 export function operation(request: Action): { name: string; args: Args } {
-  if ('scope' in request)
+  if ('scope' in request) {
     return { name: 'enablement', args: { action: request.verb, scope: request.scope } }
+  }
   return { name: catalog[request.verb].tool, args: parse(request.verb, request.input ?? '') }
 }
 
@@ -28,15 +29,20 @@ export function operation(request: Action): { name: string; args: Args } {
  * scopes and malformed arguments before making an RPC.
  */
 export function command(name: string, input = ''): Action {
-  if (name !== 'lux' && !name.startsWith('lux/')) throw Error('Unknown Lux command')
+  if (name !== 'lux' && !name.startsWith('lux/')) {
+    throw Error('Unknown Lux command')
+  }
   const words = input.trim().split(/\s+/).filter(Boolean)
   const verb = name === 'lux' ? (words.shift() ?? 'status') : name.slice(4)
-  if (name === 'lux' && (verb === 'status' || verb === 'ping') && !words.length) return { verb }
+  if (name === 'lux' && (verb === 'status' || verb === 'ping') && !words.length) {
+    return { verb }
+  }
   if ((verb === 'enable' || verb === 'disable') && words.length < 2) {
     return action.parse({ verb, scope: words[0] ?? 'local' })
   }
-  if (name === 'lux' || verb === 'lux' || !Object.hasOwn(catalog, verb))
+  if (name === 'lux' || verb === 'lux' || !Object.hasOwn(catalog, verb)) {
     throw Error('Expected /lux [status|enable|disable]')
+  }
   const request = action.parse({ verb, ...(input.trim() && { input: input.trim() }) })
   operation(request)
   return request

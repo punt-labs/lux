@@ -26,22 +26,38 @@ export function panel(
   const preference = (id: string) => prefs[id] ?? { compact: false, seconds: 0 }
   /** Ignore edits from a dialog whose conversation is no longer active. */
   function set(id: string, updates: Partial<{ compact: boolean; seconds: number }>) {
-    if (current() === id)
+    if (current() === id) {
       change((draft) => {
         draft[id] = { ...preference(id), ...updates }
       })
+    }
   }
   let lookup: AbortController | undefined
   let disposed = false
   /** Supersede any pending read and accept only the latest active conversation's reply. */
   async function changed(id: string) {
-    if (disposed || current() !== id) return
+    if (disposed || current() !== id) {
+      return
+    }
     lookup?.abort()
     const controller = (lookup = new AbortController())
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
-    const state = await read(id, signal).catch(() => undefined)
-    if (disposed || lookup !== controller || current() !== id) return
-    if (state && !signal.aborted) save({ id, state })
+    let state: Sidebar
+    try {
+      state = await read(id, signal)
+    } catch {
+      // Keep the last confirmed owner state on a transient read failure.
+      if (!controller.signal.aborted) {
+        console.warn('Lux sidebar refresh unavailable.')
+      }
+      return
+    }
+    if (disposed || lookup !== controller || current() !== id) {
+      return
+    }
+    if (!signal.aborted) {
+      save({ id, state })
+    }
   }
   const route = createMemo(current)
   createEffect(() => {
@@ -49,7 +65,9 @@ export function panel(
     lookup?.abort()
     lookup = undefined
     save(undefined)
-    if (id) void changed(id)
+    if (id) {
+      void changed(id)
+    }
   })
   function mount(aside: boolean) {
     return ctx.ui.slot({
@@ -57,13 +75,19 @@ export function panel(
       render: (input: { sessionID: string }) =>
         createMemo(() => {
           const id = input.sessionID
-          if (!id || current() !== id || (!aside && sidebar() === id)) return null
-          if (aside) setSidebar(id)
+          if (!id || current() !== id || (!aside && sidebar() === id)) {
+            return null
+          }
+          if (aside) {
+            setSidebar(id)
+          }
           // The factory returns BaseRenderable for every tag. The text tag has layout coordinates.
           const node = createElement('text') as TextRenderable
           const [width, setWidth] = createSignal(aside ? 28 : Math.max(1, ctx.renderer.width - 10))
           const measure = () => {
-            if (!node.isDestroyed && node.width > 0) setWidth(Math.floor(node.width))
+            if (!node.isDestroyed && node.width > 0) {
+              setWidth(Math.floor(node.width))
+            }
           }
           const content = createMemo(() => {
             const value = saved()
@@ -77,10 +101,15 @@ export function panel(
           setProp(node, 'width', '100%')
           setProp(node, 'wrapMode', 'none')
           setProp(node, 'onMouseDown', (event: MouseEvent) => {
-            if (event.button !== 0 || current() !== id) return
+            if (event.button !== 0 || current() !== id) {
+              return
+            }
             const action = content()[event.y - node.y]?.action
-            if (action === 'toggle') set(id, { compact: !preference(id).compact })
-            else if (action) ctx.keymap.dispatch(`lux.${action}`)
+            if (action === 'toggle') {
+              set(id, { compact: !preference(id).compact })
+            } else if (action) {
+              ctx.keymap.dispatch(`lux.${action}`)
+            }
           })
           insert(node, () => {
             const lines = content()
@@ -102,14 +131,16 @@ export function panel(
           ctx.renderer.root.on('layout-changed', measure)
           onCleanup(() => {
             ctx.renderer.root.off('layout-changed', measure)
-            if (aside) setSidebar((old) => (old === id ? undefined : old))
+            if (aside) {
+              setSidebar((old) => (old === id ? undefined : old))
+            }
           })
           return node
         }) as unknown as JSX.Element,
     })
   }
-  const removeSidebar = mount(true),
-    removeFooter = mount(false)
+  const removeSidebar = mount(true)
+  const removeFooter = mount(false)
   return {
     preference,
     set,

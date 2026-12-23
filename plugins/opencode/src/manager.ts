@@ -32,11 +32,16 @@ export function names(kind: Selection, listing: unknown, label: string): string[
   const found = new Set<string>()
   for (const scene of scenes.parse(listing).scenes) {
     const ours = scene.owners.find((o) => o.identity?.name === label)
-    if (!ours) continue
-    if (kind === 'scene') found.add(scene.local_id)
-    else {
+    if (!ours) {
+      continue
+    }
+    if (kind === 'scene') {
+      found.add(scene.local_id)
+    } else {
       const prefix = `${ours.connection_id}\x1f`
-      if (scene.frame_id.startsWith(prefix)) found.add(scene.frame_id.slice(prefix.length))
+      if (scene.frame_id.startsWith(prefix)) {
+        found.add(scene.frame_id.slice(prefix.length))
+      }
     }
   }
   return [...found].sort()
@@ -61,8 +66,9 @@ async function record(
       session.time.archived ||
       session.location.directory !== ctx.location.directory ||
       session.projectID !== ctx.location.project.id
-    )
+    ) {
       return { ...result, unsaved: true }
+    }
     await ctx.session.synthetic(
       {
         sessionID,
@@ -101,17 +107,20 @@ export async function registerManager(ctx: Plugin.Context, sessions: Sessions): 
         const active = await sessions.wake(sessionID, enabled, signal)
         return { enabled: active }
       } catch (error) {
-        if (signal.aborted) throw error
+        if (signal.aborted) {
+          throw error
+        }
         return {
           enabled: !!sessions.grant(sessionID),
           error:
             error instanceof Refusal ? error.message : 'Lux wake unavailable. Try /lux/connect.',
         }
       } finally {
-        if (enabled !== undefined)
+        if (enabled !== undefined) {
           await rpc.events
             .emit('inbox', { sessionID })
             .catch(() => console.warn('Lux sidebar update unavailable.'))
+        }
       }
     },
     /** Report inbox availability separately from permission to start a turn. */
@@ -122,10 +131,13 @@ export async function registerManager(ctx: Plugin.Context, sessions: Sessions): 
     async snapshot({ sessionID }, { signal }) {
       const ping = await sessions.call(sessionID, 'ping', {}, signal, true)
       const key = sessions.connection(sessionID)
-      if (!key) throw new Refusal('Lux connection unavailable.')
+      if (!key) {
+        throw new Refusal('Lux connection unavailable.')
+      }
       const listing = await sessions.call(sessionID, 'session_ls', {}, signal, true)
-      if (listing.isError || sessions.connection(sessionID) !== key)
+      if (listing.isError || sessions.connection(sessionID) !== key) {
         throw new Refusal('Lux session changed.')
+      }
       const data = z
         .object({
           clients: z.array(
@@ -135,7 +147,9 @@ export async function registerManager(ctx: Plugin.Context, sessions: Sessions): 
         .parse(payload(listing))
       const row = data.clients.find((c) => c.connection_id === key)
       const owner = sessions.label(sessionID)?.slice(-6)
-      if (!row || !owner) throw new Refusal('Lux session unavailable.')
+      if (!row || !owner) {
+        throw new Refusal('Lux session unavailable.')
+      }
       const ready =
         !ping.isError &&
         ping.content.some((block) => block.type === 'text' && block.text.startsWith('pong'))
@@ -152,12 +166,15 @@ export async function registerManager(ctx: Plugin.Context, sessions: Sessions): 
       try {
         const { name, args } = operation(action)
         target = args.scene_id ?? args.frame_id ?? args.topic
-        if (name === 'display_info' && args.part === 'mode')
+        if (name === 'display_info' && args.part === 'mode') {
           args.repo = await checkout(ctx.location.directory)
+        }
         const reply = await sessions.call(sessionID, name, args, signal, true)
         result = await formatResult(name, reply)
       } catch (error) {
-        if (signal.aborted) throw error
+        if (signal.aborted) {
+          throw error
+        }
         // Permission feedback, pasted arguments and arbitrary exception text
         // are for the current terminal only, never for synthetic history.
         result = {
@@ -181,8 +198,9 @@ export async function registerManager(ctx: Plugin.Context, sessions: Sessions): 
           true,
         )
         const label = sessions.label(sessionID)
-        if (reply.isError || !label)
+        if (reply.isError || !label) {
           throw new Refusal('Lux could not list this conversation’s choices.')
+        }
         return { names: names(kind, payload(reply), label) }
       } catch (error) {
         return {

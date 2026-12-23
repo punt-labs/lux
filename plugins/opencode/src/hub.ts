@@ -91,7 +91,9 @@ export async function connect(
   }
   try {
     await client.connect(transport, { timeout: 10000 })
-    if (!transport.sessionId) throw Error('Lux requires stateful MCP')
+    if (!transport.sessionId) {
+      throw Error('Lux requires stateful MCP')
+    }
   } catch (error) {
     await close()
     throw error
@@ -114,7 +116,9 @@ export async function connect(
     },
     /** Cancel the request if its listener loses ownership, even if HTTP remains available. */
     async call(name, args, signal) {
-      if (listener) signal = AbortSignal.any([signal, listener.lost])
+      if (listener) {
+        signal = AbortSignal.any([signal, listener.lost])
+      }
       signal.throwIfAborted()
       return client.request(
         { method: 'tools/call', params: { name, arguments: args } },

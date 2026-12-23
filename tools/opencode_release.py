@@ -61,6 +61,9 @@ def build(root: Path, version: str | None = None) -> None:
                 "ci",
                 "--ignore-scripts",
                 "--omit=dev",
+                # npm retains devOptional peers with --omit=dev alone. OpenCode
+                # supplies the renderer; this wheel must not install another.
+                "--omit=optional",
                 "--no-bin-links",
                 "--no-fund",
             ],

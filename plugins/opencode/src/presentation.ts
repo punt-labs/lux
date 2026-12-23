@@ -12,8 +12,8 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 function wrap(text: string, width: number) {
   const lines: string[] = []
-  let line = '',
-    used = 0
+  let line = ''
+  let used = 0
   for (const { segment } of graphemes.segment(text)) {
     // Reserve two cells for non-ASCII graphemes, including joined emoji.
     const cells = /^[ -~]$/.test(segment) ? 1 : 2
@@ -41,7 +41,9 @@ export async function present(
   result: FormattedResult,
   sessionID: string,
 ): Promise<void> {
-  if (!current(ctx, sessionID)) return
+  if (!current(ctx, sessionID)) {
+    return
+  }
   const width = Math.max(8, Math.min(48, ctx.renderer.width - 14))
   const rows = Math.max(1, Math.min(24, ctx.renderer.height - 10))
   const { dialog, toast } = ctx.ui
@@ -52,7 +54,9 @@ export async function present(
     } catch {
       message = 'The capture is no longer available for local preview.'
     }
-    if (current(ctx, sessionID)) await dialog.alert({ title: 'Lux · Painted frame', message })
+    if (current(ctx, sessionID)) {
+      await dialog.alert({ title: 'Lux · Painted frame', message })
+    }
     return
   }
   if (!result.error && result.summary.startsWith('integration:')) {
@@ -82,9 +86,11 @@ export async function present(
       title: count > 1 ? `${title} · ${i + 1}/${count}` : title,
       message: lines.slice(i * rows, (i + 1) * rows).join('\n'),
     }
-    if (i + 1 === count) await dialog.alert(page)
-    else if (!(await dialog.confirm({ ...page, label: { confirm: 'Next', cancel: 'Close' } })))
+    if (i + 1 === count) {
+      await dialog.alert(page)
+    } else if (!(await dialog.confirm({ ...page, label: { confirm: 'Next', cancel: 'Close' } }))) {
       break
+    }
   }
 }
 
@@ -97,30 +103,38 @@ export function registerActivityUI(ctx: Plugin.Context) {
     JSON.stringify([data.sessionID, data.assistantMessageID, data.id])
   const start = ctx.data.on('session.tool.input.started', ({ data }) => {
     const name = operation(data.name)
-    if (!name || !current(ctx, data.sessionID)) return
-    if (pending.size >= 128) pending.delete(pending.keys().next().value!)
+    if (!name || !current(ctx, data.sessionID)) {
+      return
+    }
+    if (pending.size >= 128) {
+      pending.delete(pending.keys().next().value!)
+    }
     pending.set(key(data), name)
   })
   const failure = ctx.data.on('session.tool.failed', ({ data }) => {
     const name = pending.get(key(data))
     pending.delete(key(data))
-    if (name && current(ctx, data.sessionID))
+    if (name && current(ctx, data.sessionID)) {
       ctx.ui.toast.show({
         title: 'Lux · Agent',
         variant: 'error',
         message: `${name.replaceAll('_', ' ')} failed. See tool details.`,
       })
+    }
   })
   const success = ctx.data.on('session.tool.success', ({ data }) => {
     pending.delete(key(data))
-    if (!current(ctx, data.sessionID)) return
+    if (!current(ctx, data.sessionID)) {
+      return
+    }
     const activity = activityMessage(data.metadata?.luxActivity)
-    if (activity)
+    if (activity) {
       ctx.ui.toast.show({
         title: 'Lux · Agent',
         message: activity.message,
         variant: activity.error ? 'error' : 'info',
       })
+    }
   })
   return () => {
     start()

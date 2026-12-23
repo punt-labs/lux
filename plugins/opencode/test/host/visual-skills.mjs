@@ -68,7 +68,9 @@ export async function visualSkills({ session }, demo, artifacts) {
   const s = await session('Skills')
   for (const [scene_id, elements] of Object.entries(scenes)) {
     const skill = `lux/scene-${scene_id}`
-    if (scene_id === 'form') await s.call('topic_subscribe', { topic })
+    if (scene_id === 'form') {
+      await s.call('topic_subscribe', { topic })
+    }
     const args = {
       scene_id,
       frame_id: scene_id,
@@ -82,7 +84,9 @@ export async function visualSkills({ session }, demo, artifacts) {
     let tree
     for (let i = 0; i < 10; ++i) {
       tree = inspectScene(await s.call('scene_inspect', { scene_id, want_geometry: true }))
-      if (tree.geometry?.elements?.[last.id]) break
+      if (tree.geometry?.elements?.[last.id]) {
+        break
+      }
       await delay(100)
     }
     assert.ok(tree?.geometry?.elements?.[last.id], `No painted geometry for ${skill}`)

@@ -31,24 +31,36 @@ export class SceneIndex {
 
   /** Cancel frame timers and discard all cached scenes. */
   close() {
-    for (const timer of this.#expiry.values()) clearTimeout(timer)
+    for (const timer of this.#expiry.values()) {
+      clearTimeout(timer)
+    }
     this.#expiry.clear()
     this.#entries.clear()
   }
 
   #remove(frame: string) {
-    for (const [id, entry] of this.#entries) if (entry.frame === frame) this.#entries.delete(id)
+    for (const [id, entry] of this.#entries) {
+      if (entry.frame === frame) {
+        this.#entries.delete(id)
+      }
+    }
   }
 
   #arm(frame: string, seconds: unknown, changed: () => void) {
     clearTimeout(this.#expiry.get(frame))
     this.#expiry.delete(frame)
-    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
+      return
+    }
     const schedule = (ms: number) => {
       const chunk = Math.min(ms, 2147483647)
       const timer = setTimeout(() => {
-        if (this.#expiry.get(frame) !== timer) return
-        if (ms > chunk) return schedule(ms - chunk)
+        if (this.#expiry.get(frame) !== timer) {
+          return
+        }
+        if (ms > chunk) {
+          return schedule(ms - chunk)
+        }
         this.#expiry.delete(frame)
         this.#remove(frame)
         this.#version++
@@ -73,7 +85,9 @@ export class SceneIndex {
     before: number,
     changed: () => void = () => {},
   ) {
-    if (result.isError) return false
+    if (result.isError) {
+      return false
+    }
     const text = result.content[0]?.type === 'text' ? result.content[0].text : ''
     const id = args.scene_id
     if (name === 'scene_ls' && before === this.#version) {
@@ -84,10 +98,14 @@ export class SceneIndex {
         return false
       }
       const data = listing.safeParse(raw)
-      if (!data.success) return false
+      if (!data.success) {
+        return false
+      }
       const next = new Map<string, { title: string; frame: string }>()
       for (const row of data.data.scenes) {
-        if (row.status !== 'live' || !row.owners.some((o) => o.connection_id === key)) continue
+        if (row.status !== 'live' || !row.owners.some((o) => o.connection_id === key)) {
+          continue
+        }
         next.set(row.local_id, {
           title: this.#entries.get(row.local_id)?.title ?? row.local_id,
           frame: row.frame_id.replace(`${key}\x1f`, ''),
@@ -109,9 +127,11 @@ export class SceneIndex {
       const frame = options?.frame_id ?? (typeof args.frame_id === 'string' ? args.frame_id : id)
       this.#entries.set(id, { title, frame })
       this.#arm(frame, options?.ttl_seconds ?? args.frame_ttl_seconds, changed)
-    } else if (name === 'scene_clear' && typeof id === 'string') this.#entries.delete(id)
-    else if (name === 'scene_clear_all') this.close()
-    else if (
+    } else if (name === 'scene_clear' && typeof id === 'string') {
+      this.#entries.delete(id)
+    } else if (name === 'scene_clear_all') {
+      this.close()
+    } else if (
       (name === 'frame_end' || name === 'frame_remove') &&
       typeof args.frame_id === 'string'
     ) {
@@ -121,21 +141,27 @@ export class SceneIndex {
       } catch {
         return false
       }
-      if (z.object({ kind: z.literal('error') }).safeParse(data).success) return false
+      if (z.object({ kind: z.literal('error') }).safeParse(data).success) {
+        return false
+      }
       if (
         name === 'frame_end' &&
         !z.object({ outcome: z.literal('removed') }).safeParse(data).success
-      )
+      ) {
         return false
+      }
       this.#remove(args.frame_id)
-    } else return false
+    } else {
+      return false
+    }
     if (this.#expiry.size) {
       const frames = new Set([...this.#entries.values()].map((entry) => entry.frame))
-      for (const [frame, timer] of this.#expiry)
+      for (const [frame, timer] of this.#expiry) {
         if (!frames.has(frame)) {
           clearTimeout(timer)
           this.#expiry.delete(frame)
         }
+      }
     }
     this.#version++
     return true

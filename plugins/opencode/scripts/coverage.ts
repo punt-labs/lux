@@ -37,10 +37,13 @@ try {
       stdio: ['ignore', 'pipe', 'inherit'],
     },
   )
-  if (result.error) throw result.error
+  if (result.error) {
+    throw result.error
+  }
   process.stdout.write(result.stdout)
-  if (result.status !== 0)
+  if (result.status !== 0) {
     throw Error(`Unit test process failed: ${result.signal ?? result.status}`)
+  }
   const passed = Number(/^# pass (\d+)$/m.exec(result.stdout)?.[1] ?? 0)
   const summary: unknown = JSON.parse(readFileSync(join(reports, 'coverage-summary.json'), 'utf8'))
   const baseline: unknown = JSON.parse(

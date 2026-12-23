@@ -31,8 +31,12 @@ const envelope = z.object({ result: z.json().optional() })
  * @returns {string}
  */
 export function toolOutput(output) {
-  if (!output.startsWith('{')) return output
+  if (!output.startsWith('{')) {
+    return output
+  }
   const { result } = envelope.parse(JSON.parse(output))
-  if (result === undefined) return output
+  if (result === undefined) {
+    return output
+  }
   return typeof result === 'string' ? result : JSON.stringify(result)
 }

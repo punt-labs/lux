@@ -22,6 +22,8 @@ export default defineConfig([
       'no-redeclare': 'off',
       'no-unused-expressions': 'error',
       'no-empty': 'error',
+      curly: ['error', 'all'],
+      'one-var': ['error', 'never'],
       'no-empty-function': ['error', { allow: ['methods', 'asyncMethods', 'arrowFunctions'] }],
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-floating-promises': [
@@ -32,10 +34,7 @@ export default defineConfig([
           ],
         },
       ],
-      '@typescript-eslint/no-misused-promises': [
-        'error',
-        { checksVoidReturn: { arguments: false } },
-      ],
+      '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/no-unsafe-assignment': 'error',
       '@typescript-eslint/no-unsafe-call': 'error',
@@ -48,10 +47,19 @@ export default defineConfig([
   },
   {
     files: ['plugins/opencode/src/**/*.{ts,mjs}'],
-    ignores: ['**/*.generated.ts'],
+    ignores: ['**/commands.generated.ts', '**/skills.generated.ts'],
     plugins: { jsdoc },
     rules: {
       'no-restricted-imports': ['error', { patterns: ['../*', '**/test/**', '**/scripts/**'] }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.property.name="catch"] > ArrowFunctionExpression[body.type="Identifier"][body.name="undefined"]',
+          message:
+            'Handle a rejected operation explicitly. Describe an intended fallback at the call site.',
+        },
+      ],
       'jsdoc/require-jsdoc': [
         'error',
         {

@@ -83,6 +83,8 @@ test('new local settings for another tool leave a project owner live and monitor
   await delay(100)
   assert.equal(revoked, false)
   await writeFile(join(root, '.punt-labs/local/lux/disabled'), '')
-  for (let i = 0; !revoked && i < 50; i++) await delay(20)
+  for (let i = 0; !revoked && i < 50; i++) {
+    await delay(20)
+  }
   assert.equal(revoked, true)
 })

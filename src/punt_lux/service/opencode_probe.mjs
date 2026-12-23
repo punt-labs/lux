@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const [, , version] = process.argv
-if (process.argv.length !== 3 || !version || !/^\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?$/.test(version))
+if (process.argv.length !== 3 || !version || !/^\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?$/.test(version)) {
   process.exit(2)
+}
 /** @param {boolean} ok @param {string} label @param {string} repair */
 const report = (ok, label, repair) => console.log(ok ? `ok ${label}` : `fail ${label}: ${repair}`)
 /** @param {string} message */
@@ -22,13 +23,17 @@ function isRow(value) {
 
 /** @param {unknown} value */
 function row(value) {
-  if (!isRow(value)) throw Error('Expected an object')
+  if (!isRow(value)) {
+    throw Error('Expected an object')
+  }
   return value
 }
 
 /** @param {unknown} value @returns {Row[]} */
 function rows(value) {
-  if (!Array.isArray(value)) throw Error('Expected a list')
+  if (!Array.isArray(value)) {
+    throw Error('Expected a list')
+  }
   /** @type {unknown[]} */
   const items = value
   return items.map(row)
@@ -36,7 +41,9 @@ function rows(value) {
 
 /** @param {unknown} value */
 function text(value) {
-  if (typeof value !== 'string') throw Error('Expected text')
+  if (typeof value !== 'string') {
+    throw Error('Expected text')
+  }
   return value
 }
 
@@ -54,9 +61,13 @@ function registration(registry) {
    */
   function api(name) {
     const response = parse(registry[name])
-    if (Array.isArray(response)) return rows(response)
+    if (Array.isArray(response)) {
+      return rows(response)
+    }
     const envelope = row(response)
-    if (row(envelope.location).directory !== process.cwd()) throw Error('Wrong location')
+    if (row(envelope.location).directory !== process.cwd()) {
+      throw Error('Wrong location')
+    }
     return rows(envelope.data)
   }
   const sources = api('config.get')
@@ -64,7 +75,9 @@ function registration(registry) {
   const conflict = sources.some(({ info }) => {
     const mcp = row(row(info ?? {}).mcp ?? {})
     const lux = row(mcp.servers ?? mcp).lux
-    if (lux === undefined) return false
+    if (lux === undefined) {
+      return false
+    }
     const existing = row(lux)
     return (
       existing.disabled !== true &&
@@ -79,13 +92,17 @@ function registration(registry) {
     'OpenCode configuration',
     'remove the manual Lux MCP entry before enabling the native plugin',
   )
-  if (conflict) return false
+  if (conflict) {
+    return false
+  }
   const plugins = api('plugin.list').filter((plugin) => plugin.id === 'lux')
   const plugin = plugins[0]
   const active =
     plugins.length === 1 && plugin !== undefined && row(plugin.state).status === 'active'
   report(active, 'OpenCode registration', 'run lux install --plugins opencode and /reload')
-  if (!active) return false
+  if (!active) {
+    return false
+  }
   const folder = text(row(plugin.source).path)
   /** @param {string} path */
   const read = (path) => readFileSync(join(folder, path), 'utf8')
@@ -146,8 +163,9 @@ async function hub() {
     url.password ||
     url.search ||
     url.hash
-  )
+  ) {
     throw Error('Invalid endpoint')
+  }
   const headers = new Headers({
     Accept: 'application/json, text/event-stream',
     'Content-Type': 'application/json',
@@ -164,7 +182,9 @@ async function hub() {
       throw Error('Hub unavailable')
     }
     const session = res.headers.get('mcp-session-id')
-    if (method === 'initialize' && session) headers.set('mcp-session-id', session)
+    if (method === 'initialize' && session) {
+      headers.set('mcp-session-id', session)
+    }
     if (notify) {
       await res.body?.cancel()
       return
@@ -180,7 +200,9 @@ async function hub() {
               ?.slice(5),
       ),
     )
-    if (reply.id !== id || 'error' in reply) throw Error('Invalid response')
+    if (reply.id !== id || 'error' in reply) {
+      throw Error('Invalid response')
+    }
     return row(reply.result)
   }
   try {
@@ -219,7 +241,9 @@ async function hub() {
           signal: AbortSignal.timeout(2000),
         })
         await result.body?.cancel()
-        if (!result.ok) info(warning)
+        if (!result.ok) {
+          info(warning)
+        }
       } catch {
         info(warning)
       }
@@ -234,10 +258,11 @@ try {
     'OpenCode compatibility',
     'use the tested OpenCode 2.6.4 release',
   )
-  if (registration(registry))
+  if (registration(registry)) {
     await hub().catch(() =>
       report(false, 'Lux endpoint', 'check LUX_OPENCODE_URL and lux hub status'),
     )
+  }
 } catch {
   report(false, 'OpenCode registry', 'check opencode plugin list, the package files and /reload')
 }

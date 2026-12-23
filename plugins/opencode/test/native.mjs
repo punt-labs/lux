@@ -105,17 +105,21 @@ try {
       // Observe subscription failures immediately, even if publishing is still in progress.
       const events = (async () => {
         try {
-          for await (const event of rpc.events.subscribe('inbox', { signal: stop.signal }))
+          for await (const event of rpc.events.subscribe('inbox', { signal: stop.signal })) {
             changes.push(event.data)
+          }
         } catch (error) {
-          if (!(stop.signal.aborted && error instanceof Error && error.name === 'AbortError'))
+          if (!(stop.signal.aborted && error instanceof Error && error.name === 'AbortError')) {
             return { error }
+          }
         }
       })()
       try {
         assert.equal((await run('topic-publish', 'build.test {"job": "test run"}')).error, false)
         const signal = AbortSignal.timeout(10000)
-        while (!changes.length) await delay(40, undefined, { signal })
+        while (!changes.length) {
+          await delay(40, undefined, { signal })
+        }
         assert.deepEqual(changes, [{ sessionID: a.id }])
         assert.equal(await pending(a), true)
         assert.equal(await pending(b), false)
@@ -123,12 +127,14 @@ try {
         stop.abort()
       }
       const failure = await events
-      if (failure) throw Error('Inbox subscription failed', { cause: failure.error })
+      if (failure) {
+        throw Error('Inbox subscription failed', { cause: failure.error })
+      }
       /** @param {ProbeSession} s */
       const snapshot = async (s) =>
         rpc.snapshot({ sessionID: s.id }, { location, signal: AbortSignal.timeout(30000) })
-      const first = await snapshot(a),
-        peer = await snapshot(b)
+      const first = await snapshot(a)
+      const peer = await snapshot(b)
       assert.match(first.owner, /^[a-f0-9]{6}$/)
       assert.notEqual(first.owner, peer.owner)
       assert.deepEqual(first, { display: 'ready', pending: 1, owner: first.owner })
@@ -147,7 +153,9 @@ try {
       assert.equal(await wake(a, true), true)
       assert.equal((await run('topic-publish', 'build.test {"job":"private result"}')).error, false)
       const deadline = AbortSignal.timeout(8000)
-      while (!(await resumed(a)).length) await delay(50, undefined, { signal: deadline })
+      while (!(await resumed(a)).length) {
+        await delay(50, undefined, { signal: deadline })
+      }
       await client.experimental.session.wait({ sessionID: a.id }, { signal: deadline })
       assert.equal((await resumed(a)).length, 1)
       assert.doesNotMatch(JSON.stringify(await resumed(a)), /private result|build\.test/)
@@ -158,7 +166,9 @@ try {
       assert.equal((await resumed(a)).length, 1, 'a new grant cannot replay an attempted revision')
       assert.equal((await run('topic-publish', 'build.test {"job":"new input"}')).error, false)
       const fresh = AbortSignal.timeout(10000)
-      while ((await resumed(a)).length < 2) await delay(50, undefined, { signal: fresh })
+      while ((await resumed(a)).length < 2) {
+        await delay(50, undefined, { signal: fresh })
+      }
       await client.experimental.session.wait({ sessionID: a.id }, { signal: fresh })
       assert.equal((await resumed(a)).length, 2)
       assert.equal((await resumed(b)).length, 0)
@@ -183,7 +193,9 @@ try {
       )
       assert.deepEqual((await sidebar(a)).scenes, ['Jobs'])
       const expiry = AbortSignal.timeout(10000)
-      while ((await sidebar(a)).scenes.length) await delay(100, undefined, { signal: expiry })
+      while ((await sidebar(a)).scenes.length) {
+        await delay(100, undefined, { signal: expiry })
+      }
       assert.match(await a.call('scene_inspect', { scene_id: 'jobs' }), /not_found/)
       console.log(
         'Queued input woke once across consent changes; the expiring table left the sidebar',

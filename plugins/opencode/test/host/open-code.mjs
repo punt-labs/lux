@@ -88,7 +88,9 @@ function reply(body, response, turns) {
   /** @type {{role:'assistant', content?:'complete', tool_calls?: {index:0, type:'function', id:string, function:{name:string, arguments:string}}[]}} */
   const delta = { role: 'assistant' }
   if (turn && body.tools && !result && !turn.sent) {
-    if (turn.skill) turn.attached = JSON.stringify(body.messages).includes(`# /${turn.skill} `)
+    if (turn.skill) {
+      turn.attached = JSON.stringify(body.messages).includes(`# /${turn.skill} `)
+    }
     turn.sent = true
     turn.names = body.tools.map((t) => t.function.name)
     delta.tool_calls = [
@@ -100,7 +102,9 @@ function reply(body, response, turns) {
       },
     ]
   } else {
-    if (turn && result) turn.output = result.content
+    if (turn && result) {
+      turn.output = result.content
+    }
     delta.content = 'complete'
   }
   response.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -140,7 +144,9 @@ export async function withHost({ root, url, plugin, direct }, run) {
     PROBE_API_KEY: 'fake',
     LUX_OPENCODE_URL: url,
   }
-  if (direct) env.LUX_OPENCODE_DIRECT = '1'
+  if (direct) {
+    env.LUX_OPENCODE_DIRECT = '1'
+  }
   const options = { cwd, env }
   execFileSync('git', ['init', '-q'], options)
   execFileSync(
@@ -162,11 +168,15 @@ export async function withHost({ root, url, plugin, direct }, run) {
   /** @type {Turns} */
   const turns = new Map()
   const provider = createServer((req, res) => {
-    if (req.url !== '/v1/chat/completions') return res.writeHead(404).end()
+    if (req.url !== '/v1/chat/completions') {
+      return res.writeHead(404).end()
+    }
     requestBody(req)
       .then((body) => reply(completion.parse(body), res, turns))
       .catch((/** @type {unknown} */ error) => {
-        if (!res.headersSent) res.writeHead(500)
+        if (!res.headersSent) {
+          res.writeHead(500)
+        }
         res.end(String(error))
       })
   })
@@ -213,16 +223,19 @@ export async function withHost({ root, url, plugin, direct }, run) {
     const server = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], options)
     child = server
     let output = ''
-    for (const stream of [server.stdout, server.stderr])
+    for (const stream of [server.stdout, server.stderr]) {
       stream.setEncoding('utf8').on('data', (/** @type {string} */ chunk) => {
         output += chunk
       })
+    }
     const startup = AbortSignal.timeout(90000)
     async function waitForServer() {
       for (;;) {
         const password = output.match(/server password (\S+)/)?.[1]
         const baseUrl = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
-        if (password && baseUrl) return { password, baseUrl }
+        if (password && baseUrl) {
+          return { password, baseUrl }
+        }
         assert.equal(server.exitCode, null, 'private server exited during startup')
         await delay(50, undefined, { signal: startup })
       }
@@ -241,7 +254,9 @@ export async function withHost({ root, url, plugin, direct }, run) {
       const lux = (await client.mcp.list({ location }, { signal: startup })).data.find(
         (s) => s.name === 'lux',
       )
-      if (active && lux?.status.status === 'connected') break
+      if (active && lux?.status.status === 'connected') {
+        break
+      }
       await delay(100, undefined, { signal: startup })
     }
     /** @type {OpenCodeHost['session']} */
@@ -287,8 +302,11 @@ export async function withHost({ root, url, plugin, direct }, run) {
             }
         turn.skill = skill
         turns.set(text, turn)
-        if (skill) await client.session.command({ sessionID: id, name: skill, text }, { signal })
-        else await client.session.prompt({ sessionID: id, text }, { signal })
+        if (skill) {
+          await client.session.command({ sessionID: id, name: skill, text }, { signal })
+        } else {
+          await client.session.prompt({ sessionID: id, text }, { signal })
+        }
         if (interrupt) {
           await interrupt()
           await client.session.interrupt({ sessionID: id }, { signal })
@@ -297,7 +315,9 @@ export async function withHost({ root, url, plugin, direct }, run) {
         }
         await client.experimental.session.wait({ sessionID: id }, { signal })
         assert.ok(turn.names?.includes(turn.name), `${turn.name} missing from ${turn.names}`)
-        if (skill) assert.ok(turn.attached, `Provider did not see /${skill}`)
+        if (skill) {
+          assert.ok(turn.attached, `Provider did not see /${skill}`)
+        }
         assert.ok(typeof turn.output === 'string', `No ${tool} result in ${title}'s transcript`)
         return direct ? turn.output : toolOutput(turn.output)
       }

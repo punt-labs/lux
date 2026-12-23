@@ -10,5 +10,6 @@ const eslint = new ESLint({
 const results = await eslint.lintFiles(sources)
 const formatter = await eslint.loadFormatter(process.argv[2] ?? 'stylish')
 console.log(await formatter.format(results))
-if (results.length !== sources.length || results.some((r) => r.errorCount || r.warningCount))
+if (results.length !== sources.length || results.some((r) => r.errorCount || r.warningCount)) {
   process.exitCode = 1
+}

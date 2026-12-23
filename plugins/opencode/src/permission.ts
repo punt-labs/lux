@@ -26,7 +26,9 @@ export async function authorize(
     for (let backoff = 20; pending; backoff = Math.min(1000, backoff * 2)) {
       const prompts = await ctx.permission.list({ sessionID })
       const prompt = prompts.find((p) => p.action === 'lux' && p.metadata?.token === token)
-      if (!pending) return
+      if (!pending) {
+        return
+      }
       if (prompt) {
         await ctx.permission.reply({ sessionID, requestID: prompt.id, decision: 'reject' })
         return
@@ -46,11 +48,15 @@ export async function authorize(
       metadata: { token },
     })
   } catch (error) {
-    if (error instanceof Error && error.name === 'Tool.Error') throw new Refusal(error.message)
+    if (error instanceof Error && error.name === 'Tool.Error') {
+      throw new Refusal(error.message)
+    }
     if (error instanceof Error && error.name === 'Permission.DeclinedError') {
       // The stdio boundary cannot throw into OpenCode's tool runner.
       // End the requesting turn before returning a protocol error.
-      if (!manager && !signal.aborted) await ctx.session.interrupt({ sessionID, resume: false })
+      if (!manager && !signal.aborted) {
+        await ctx.session.interrupt({ sessionID, resume: false })
+      }
       throw new Refusal('OpenCode declined this Lux request.')
     }
     throw new Refusal('Lux cannot verify OpenCode permissions. No operation was sent.')

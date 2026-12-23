@@ -1,13 +1,13 @@
 /** Verify the compiler inputs and the contents of a clean, offline npm pack. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { z } from 'zod'
 import { checkPackage, requireInputs } from './quality.ts'
-import { packageRoot, packageFiles, generated } from './sources.ts'
+import { packageRoot, packageFiles, generated, root, sources } from './sources.ts'
 
 const config = ts.getParsedCommandLineOfConfigFile(
   join(packageRoot, 'tsconfig.json'),
@@ -42,8 +42,65 @@ const manifest = z.object({
   name: z.literal('@punt-labs/lux-opencode'),
   version: z.string(),
   exports: z.record(z.string(), z.string()),
+  dependencies: z.record(z.string(), z.string()),
+  engines: z.object({ node: z.string() }),
+  scripts: z.record(z.string(), z.string()),
 })
 const pkg = manifest.parse(JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')))
+requireInputs(
+  ['check', 'generated', 'format:check', 'lint', 'typecheck', 'coverage', 'test', 'test:installed'],
+  Object.keys(pkg.scripts),
+  'required scripts',
+)
+const paths = z.array(z.string().min(1)).nonempty()
+const host = z.object({
+  target_tier: z.int().min(1).max(3),
+  verified_tier: z.null(),
+  dependencies: paths,
+  features: paths,
+  delivery: z.enum(['manual', 'manual-or-opt-in-wake']),
+  source: z.string(),
+  published_root: z.string(),
+  install: z.string(),
+  transport: z.string(),
+  host_minimum: paths,
+  inputs: paths,
+  checks: paths,
+})
+const catalog = z
+  .object({
+    schema_version: z.literal(1),
+    product: z.literal('punt-lux'),
+    version_source: z.literal('pyproject.toml#project.version'),
+    harnesses: z.strictObject({
+      claude: host,
+      pi: host,
+      devin: host,
+      opencode: host.extend({ host_target: z.string(), node_minimum: z.string(), helpers: paths }),
+    }),
+  })
+  .parse(JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8')))
+for (const [id, item] of Object.entries(catalog.harnesses)) {
+  assert.equal(item.published_root, id === 'claude' ? 'plugin' : `${id}.zip`)
+  assert.equal(item.install, id === 'claude' ? 'git-subdir' : 'wheel')
+  assert.equal(
+    item.transport,
+    {
+      claude: 'streamable-http',
+      devin: 'streamable-http',
+      pi: 'native-cli',
+      opencode: 'native-mcp',
+    }[id],
+  )
+  for (const file of [item.source, ...item.inputs, ...item.checks]) {
+    assert.ok(existsSync(join(root, file)), `Missing ${id} input: ${file}`)
+  }
+}
+const native = catalog.harnesses.opencode
+assert.equal(pkg.engines.node, `>=${native.node_minimum}`)
+assert.equal(native.host_target, pkg.dependencies['@opencode/plugin'])
+assert.equal(native.source, relative(root, packageRoot))
+requireInputs(native.helpers, sources, 'standalone helpers')
 const lock = z
   .object({ version: z.string(), packages: z.object({ '': z.object({ version: z.string() }) }) })
   .parse(JSON.parse(readFileSync(join(packageRoot, 'package-lock.json'), 'utf8')))

@@ -13,7 +13,9 @@ for (const operation of ['topic_subscribe', 'menu_set']) {
         notices,
         async close() {},
         async call(name) {
-          if (name === operation) cancel.abort()
+          if (name === operation) {
+            cancel.abort()
+          }
           return { content: [] }
         },
       }),
@@ -64,8 +66,8 @@ function fixture(overrides: Partial<Host> = {}) {
 }
 
 test('a pending wake request cannot survive checkout disable and re-enable', async () => {
-  const started = Promise.withResolvers<void>(),
-    release = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
   let active = true
   const { sessions, invoke, cancel } = fixture({
     active: async () => active,
@@ -80,7 +82,9 @@ test('a pending wake request cannot survive checkout disable and re-enable', asy
       checkpoint: async () => 0,
       async close() {},
       async call(name, args) {
-        if (name === 'enablement') active = args.action === 'enable'
+        if (name === 'enablement') {
+          active = args.action === 'enable'
+        }
         return {
           content: [{ type: 'text', text: `Lux repo integration: ${active ? 'enabled' : 'off'}` }],
         }
@@ -115,7 +119,9 @@ test('a notice held on the socket before consent cannot wake after consent', asy
   const revisions: number[] = []
   sessions.onDelivery((id) => {
     const revision = sessions.grant(id)?.revision
-    if (revision) revisions.push(revision)
+    if (revision) {
+      revisions.push(revision)
+    }
   })
   try {
     await invoke('ses_A', 'topic_subscribe')
@@ -132,8 +138,8 @@ test('a notice held on the socket before consent cannot wake after consent', asy
 })
 
 test('a stalled sidebar cannot postpone delivery or apply consent retroactively', async () => {
-  const notices = new Notices(),
-    gate = Promise.withResolvers<void>()
+  const notices = new Notices()
+  const gate = Promise.withResolvers<void>()
   const { sessions, invoke, cancel } = fixture({
     connect: async () => ({
       notices,
@@ -171,8 +177,8 @@ test('a stalled sidebar cannot postpone delivery or apply consent retroactively'
 })
 
 test('a failed notification does not drop subsequent invalidations', async () => {
-  const notices = new Notices(),
-    gate = Promise.withResolvers<void>()
+  const notices = new Notices()
+  const gate = Promise.withResolvers<void>()
   const { sessions, invoke } = fixture({
     connect: async () => ({
       notices,
@@ -184,7 +190,9 @@ test('a failed notification does not drop subsequent invalidations', async () =>
   })
   let calls = 0
   sessions.onInbox(async () => {
-    if (++calls === 1) await gate.promise
+    if (++calls === 1) {
+      await gate.promise
+    }
   })
   try {
     await invoke('ses_A', 'topic_subscribe')
@@ -330,7 +338,9 @@ test('moving during handshake closes the stale connection without identifying it
 test('denial, foreign identities and composed frame IDs cannot reach the Hub', async () => {
   const { invoke, records } = fixture({
     authorize: async (_, name) => {
-      if (name === 'display_screenshot') throw Error('denied')
+      if (name === 'display_screenshot') {
+        throw Error('denied')
+      }
     },
   })
   await assert.rejects(invoke('ses_A', 'display_screenshot'), /denied/)
@@ -397,7 +407,7 @@ test('disabling one checkout cannot revoke a sibling in another root', async () 
   await sessions.close()
 })
 
-for (const isError of [true, false])
+for (const isError of [true, false]) {
   test(`a failed disable (isError=${isError}) retains the session`, async () => {
     let count = 0
     const failure = {
@@ -422,6 +432,7 @@ for (const isError of [true, false])
     assert.deepEqual(await invoke(), original)
     await sessions.close()
   })
+}
 
 test('project activation cannot erase or set explicit opt-out policy', async () => {
   const { records, invoke } = fixture()
@@ -563,7 +574,9 @@ test('only the last cancelled waiter retires a new opening', async () => {
       },
     })
     await assert.rejects(first)
-    if (second) await second
+    if (second) {
+      await second
+    }
     assert.deepEqual(calls, sibling ? ['session_identify', 'ping'] : ['closed'])
     await sessions.close()
   }

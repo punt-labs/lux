@@ -22,7 +22,9 @@ let port = 0
 /** @param {() => Promise<boolean>} probe @param {string} label */
 async function until(probe, label) {
   for (let i = 0; i < 200; ++i) {
-    if (await probe()) return
+    if (await probe()) {
+      return
+    }
     await delay(100)
   }
   throw Error(`Timeout: ${label}`)
@@ -67,19 +69,27 @@ luxd.main()`
     assert.equal(hub.exitCode, null, 'Hub exited')
     try {
       const bound = Number(await readFile(join(home, '.punt-labs/lux/hub.port'), 'utf8'))
-      if (!bound) return false
-      if (port) assert.equal(bound, port)
+      if (!bound) {
+        return false
+      }
+      if (port) {
+        assert.equal(bound, port)
+      }
       port = bound
       return true
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return false
+      }
       throw error
     }
   }, 'private Hub')
 }
 
 async function stop() {
-  if (!child || child.exitCode !== null || child.signalCode) return
+  if (!child || child.exitCode !== null || child.signalCode) {
+    return
+  }
   const exit = once(child, 'exit')
   child.kill('SIGKILL') // Only the child created here, to reproduce a Hub crash.
   await exit

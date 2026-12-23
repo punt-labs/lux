@@ -18,7 +18,7 @@ const input = z.object({
 for (const stateful of [false, true]) {
   test(`MCP handshake with stateful=${stateful}`, { timeout: 10000 }, async (t) => {
     const operations: string[] = []
-    const server = createServer(async (req, res) => {
+    const server = createServer((req, res) => {
       if (req.method === 'DELETE') {
         operations.push('delete')
         res.writeHead(204).end()
@@ -28,30 +28,39 @@ for (const stateful of [false, true]) {
         res.writeHead(405).end()
         return
       }
-      const { id, method, params } = input.parse(JSON.parse(await text(req)))
-      operations.push(method)
-      if (id === undefined) {
-        res.writeHead(202).end()
-        return
-      }
-      if (stateful) res.setHeader('mcp-session-id', 'isolated-session')
-      res.setHeader('Content-Type', 'application/json')
-      const result =
-        method === 'initialize'
-          ? {
-              protocolVersion: '2025-06-18',
-              capabilities: { tools: {} },
-              serverInfo: { name: 'fixture', version: '1' },
-            }
-          : method === 'tools/list'
-            ? {
-                tools: [
-                  { name: params?.cursor ? 'second' : 'first', inputSchema: { type: 'object' } },
-                ],
-                nextCursor: params?.cursor ? undefined : 'next',
-              }
-            : { content: [{ type: 'text', text: 'pong' }] }
-      res.end(JSON.stringify({ jsonrpc: '2.0', id, result }))
+      void text(req)
+        .then((body) => {
+          const { id, method, params } = input.parse(JSON.parse(body))
+          operations.push(method)
+          if (id === undefined) {
+            res.writeHead(202).end()
+            return
+          }
+          if (stateful) {
+            res.setHeader('mcp-session-id', 'isolated-session')
+          }
+          res.setHeader('Content-Type', 'application/json')
+          const result =
+            method === 'initialize'
+              ? {
+                  protocolVersion: '2025-06-18',
+                  capabilities: { tools: {} },
+                  serverInfo: { name: 'fixture', version: '1' },
+                }
+              : method === 'tools/list'
+                ? {
+                    tools: [
+                      {
+                        name: params?.cursor ? 'second' : 'first',
+                        inputSchema: { type: 'object' },
+                      },
+                    ],
+                    nextCursor: params?.cursor ? undefined : 'next',
+                  }
+                : { content: [{ type: 'text', text: 'pong' }] }
+          res.end(JSON.stringify({ jsonrpc: '2.0', id, result }))
+        })
+        .catch(() => res.writeHead(400).end())
     })
     t.after(() => {
       server.closeAllConnections()
@@ -94,7 +103,9 @@ test('bridge recovers after failed discovery and shares the next catalog', async
     },
   })
   const bridge = await serve(sessions, async () => {
-    if (++discoveries === 1) throw Error('offline')
+    if (++discoveries === 1) {
+      throw Error('offline')
+    }
     return { tools: [], instructions: 'private fixture' }
   })
   function call(method: string) {

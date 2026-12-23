@@ -36,7 +36,9 @@ function rig() {
       synthetic: async ({ text }: { text: string }) => {
         state.submitted++
         state.prompt = text
-        if (state.lostReply) throw Error('uncertain')
+        if (state.lostReply) {
+          throw Error('uncertain')
+        }
       },
     },
   } as unknown as Plugin.Context
@@ -44,7 +46,9 @@ function rig() {
     connection: () => 'owner',
     grant: () => ({ signal: consent.signal, revision: state.revision }),
     authorizeWake: async () => {
-      if (!state.allowed) throw Error('denied')
+      if (!state.allowed) {
+        throw Error('denied')
+      }
     },
     call: async () => {
       state.reads++
@@ -76,15 +80,31 @@ for (const condition of [
 ]) {
   test(`no wake while ${condition}`, async () => {
     const { state, consent, notify } = rig()
-    if (condition === 'busy') state.busy = true
-    if (condition === 'moved') state.moved = true
-    if (condition === 'forms') state.forms = 1
-    if (condition === 'prompts') state.prompts = 1
-    if (condition === 'interrupted') state.interrupted = true
-    if (condition === 'denied') state.allowed = false
-    if (condition === 'empty') state.depth = 0
+    if (condition === 'busy') {
+      state.busy = true
+    }
+    if (condition === 'moved') {
+      state.moved = true
+    }
+    if (condition === 'forms') {
+      state.forms = 1
+    }
+    if (condition === 'prompts') {
+      state.prompts = 1
+    }
+    if (condition === 'interrupted') {
+      state.interrupted = true
+    }
+    if (condition === 'denied') {
+      state.allowed = false
+    }
+    if (condition === 'empty') {
+      state.depth = 0
+    }
     notify()
-    if (condition === 'revoked') consent.abort()
+    if (condition === 'revoked') {
+      consent.abort()
+    }
     if (condition === 'drained') {
       state.revision = 0
       notify()
@@ -99,7 +119,9 @@ for (const condition of [
 test('one attempt per burst, including an uncertain submission', async () => {
   const { state, consent, notify } = rig()
   state.lostReply = true
-  for (let i = 0; i < 100; i++) notify()
+  for (let i = 0; i < 100; i++) {
+    notify()
+  }
   await delay(180)
   notify()
   await delay(180)

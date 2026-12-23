@@ -39,7 +39,9 @@ export async function pick(
   select: () => Promise<Control | undefined>,
 ) {
   const id = current()
-  if (!id) return
+  if (!id) {
+    return
+  }
   const value = await select()
   return current() === id ? value : undefined
 }
@@ -72,19 +74,24 @@ export function rows(width: number, compact: boolean, state?: Sidebar, aside = t
     const suffix = [` (${summary})`, ` ${connected ? count : '!'}`].find(
       (s) => widthOf(title + s) <= width,
     )
-    if (suffix)
+    if (suffix) {
       header.parts.push({
         text: suffix,
         tone: status === 'offline' || status === 'disconnected' ? 'error' : 'muted',
       })
+    }
     return [header]
   }
   const result: Row[] = [header]
-  if (!state) return result
+  if (!state) {
+    return result
+  }
   function pair(parts: Part[], action?: Row['action']) {
     const command = `/lux/${action}`
     const gap = width - widthOf(parts.map((p) => p.text).join('')) - command.length
-    if (action && gap > 0) parts.push({ text: ' '.repeat(gap) + command, tone: 'muted' })
+    if (action && gap > 0) {
+      parts.push({ text: ' '.repeat(gap) + command, tone: 'muted' })
+    }
     result.push({ parts, action })
   }
   const disabled = status === 'disabled'
@@ -102,7 +109,9 @@ export function rows(width: number, compact: boolean, state?: Sidebar, aside = t
     ],
     connected ? undefined : disabled ? 'enable' : 'connect',
   )
-  if (!connected && status !== 'offline') return result
+  if (!connected && status !== 'offline') {
+    return result
+  }
   pair(
     [
       {
@@ -117,8 +126,8 @@ export function rows(width: number, compact: boolean, state?: Sidebar, aside = t
   })
   for (const raw of state.scenes) {
     const clean = raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').trim() || 'Untitled'
-    let line = '    ',
-      used = 4
+    let line = '    '
+    let used = 4
     for (const { segment } of graphemes.segment(clean)) {
       const size = widthOf(segment)
       if (used + size > width) {

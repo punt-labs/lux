@@ -57,8 +57,12 @@ async function verify(client, directory) {
   for (;;) {
     const plugins = (await client.plugin.list({ location }, request)).data
     const plugin = plugins.find((p) => p.id === 'lux')
-    if (plugin?.state.status === 'active') break
-    if (plugin?.state.status === 'failed') assert.fail(JSON.stringify(plugin.state))
+    if (plugin?.state.status === 'active') {
+      break
+    }
+    if (plugin?.state.status === 'failed') {
+      assert.fail(JSON.stringify(plugin.state))
+    }
     await delay(100, undefined, request)
   }
   const registry = (await client.skill.list({ location }, request)).data.filter((s) =>
@@ -127,13 +131,21 @@ async function terminal(cwd, id) {
       await delay(100, undefined, { signal })
     }
     tmux('send-keys', '/lux')
-    while (!screen().includes('Show or change Lux')) await delay(100, undefined, { signal })
+    while (!screen().includes('Show or change Lux')) {
+      await delay(100, undefined, { signal })
+    }
     tmux('send-keys', '/elements')
-    while (!screen().includes('Reference for the Lux')) await delay(100, undefined, { signal })
+    while (!screen().includes('Reference for the Lux')) {
+      await delay(100, undefined, { signal })
+    }
     tmux('send-keys', 'Enter')
-    while (screen().includes('Reference for the Lux')) await delay(100, undefined, { signal })
+    while (screen().includes('Reference for the Lux')) {
+      await delay(100, undefined, { signal })
+    }
     tmux('send-keys', 'Explain frame ownership', 'Enter')
-    while (!screen().includes('Probe complete')) await delay(100, undefined, { signal })
+    while (!screen().includes('Probe complete')) {
+      await delay(100, undefined, { signal })
+    }
     assert.ok(
       turns.some(
         (turn) => turn.includes('Explain frame ownership') && turn.includes('# /lux/elements'),
@@ -153,7 +165,9 @@ const turns = []
 const completion = z.object({ model: z.string(), messages: z.array(z.unknown()) })
 /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
 async function respond(req, res) {
-  if (req.url !== '/v1/chat/completions') return res.writeHead(404).end()
+  if (req.url !== '/v1/chat/completions') {
+    return res.writeHead(404).end()
+  }
   const { model, messages } = completion.parse(await requestBody(req))
   turns.push(JSON.stringify(messages))
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -228,13 +242,14 @@ try {
   }
   child = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], { env, cwd: main })
   let output = ''
-  for (const stream of [child.stdout, child.stderr])
+  for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding('utf8').on(
       'data',
       /** @param {string} chunk */ (chunk) => {
         output += chunk
       },
     )
+  }
   const signal = AbortSignal.timeout(60000)
   while (!output.match(/server password \S+/) || !output.match(/http:\/\/127\.0\.0\.1:\d+/)) {
     assert.equal(child.exitCode, null, 'private server exited during startup')

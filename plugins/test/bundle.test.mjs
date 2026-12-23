@@ -22,3 +22,42 @@ await test('release builder rejects a mismatched version before writing a bundle
   }
   assert.equal(manifest.version, version)
 })
+
+await test('the wheel leaves compiler tools and the renderer to their owners', () => {
+  const archive = 'src/punt_lux/installation/opencode.zip'
+  const names = execFileSync(
+    '.venv/bin/python',
+    [
+      '-c',
+      'import sys, zipfile; print(*zipfile.ZipFile(sys.argv[1]).namelist(), sep="\\n")',
+      archive,
+    ],
+    { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
+  ).split('\n')
+  for (const name of [
+    'typescript',
+    'eslint',
+    'prettier',
+    'c8',
+    '@opentui/core',
+    '@opentui/solid',
+    '@opencode/theme',
+  ]) {
+    assert.ok(
+      !names.some((path) => path.endsWith(`node_modules/${name}/package.json`)),
+      `Unexpected bundled dependency: ${name}`,
+    )
+  }
+  for (const name of [
+    '@opencode/plugin',
+    '@modelcontextprotocol/sdk',
+    'zod',
+    'ws',
+    'string-width',
+  ]) {
+    assert.ok(
+      names.includes(`node_modules/${name}/package.json`),
+      `Missing runtime dependency: ${name}`,
+    )
+  }
+})

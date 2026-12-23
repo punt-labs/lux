@@ -63,7 +63,9 @@ export default Plugin.define({
       await registerManager(ctx, sessions)
       await ctx.mcp.transform((editor) => {
         const existing = editor.get('lux')
-        if (existing?.disabled) return
+        if (existing?.disabled) {
+          return
+        }
         if (
           existing &&
           (existing.type !== 'remote' ||
@@ -90,9 +92,13 @@ export default Plugin.define({
         })) {
           await sessions.remove(event.data.sessionID)
         }
-        if (!stop.signal.aborted) throw Error('OpenCode lifecycle ended')
+        if (!stop.signal.aborted) {
+          throw Error('OpenCode lifecycle ended')
+        }
       })().catch(async () => {
-        if (stop.signal.aborted) return
+        if (stop.signal.aborted) {
+          return
+        }
         console.warn('Lux: OpenCode lifecycle unavailable. Reload the plugin.')
         await sessions.close()
       })

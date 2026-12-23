@@ -177,7 +177,9 @@ async function inspect(s, owner, state = 'ready') {
     assert.ok(text.includes(`${owner} ${state}`), `Expected ${owner}'s ${state} form`)
     const { elements, geometry } = inspectScene(text)
     const targets = geometry?.elements
-    if (targets?.submit && targets.approved) return { elements, targets }
+    if (targets?.submit && targets.approved) {
+      return { elements, targets }
+    }
     await delay(100)
   } while (Date.now() < deadline)
   assert.fail(`No painted geometry for ${owner}`)
@@ -215,11 +217,14 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     const frames = async () => (await scenesForControl()).frames.map((f) => f.title).sort()
     assert.deepEqual(await frames(), ['Alpha review', 'Beta review', 'Claude review'])
     const menus = await c.call('menu_ls')
-    for (const [, name] of participants)
+    for (const [, name] of participants) {
       assert.ok(menus.includes(name), `Missing menu for ${name}: ${menus}`)
+    }
     /** @type {PaintedForm[]} */
     const trees = []
-    for (const [s, owner] of participants) trees.push(await inspect(s, owner))
+    for (const [s, owner] of participants) {
+      trees.push(await inspect(s, owner))
+    }
     arrange(trees)
     const alpha = await inspect(a, 'Alpha')
     const path = await a.call('display_screenshot')
@@ -233,8 +238,9 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     click(alpha, 'approved')
     click(alpha)
     // A competing reader polls first, just as in the negative control.
-    for (const s of [b, c])
+    for (const s of [b, c]) {
       assert.equal(await s.call('topic_recv', { timeout_seconds: 0.2 }), 'none')
+    }
     assert.match(
       await a.call('topic_recv', { timeout_seconds: 2 }),
       /^event:form\.submit\.probe:.*Alpha/,
@@ -266,7 +272,9 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     /** @param {z.infer<typeof roster>['clients']} clients */
     const connected = (clients) =>
       clients.some((client) => client.connection_id === owner.connection_id)
-    for (let n = 0; n < 40 && connected(await clientsForControl()); n++) await delay(100)
+    for (let n = 0; n < 40 && connected(await clientsForControl()); n++) {
+      await delay(100)
+    }
     const remaining = await clientsForControl()
     assert.ok(!connected(remaining), 'Deleted session still connected')
     const after = subscribed(remaining)
@@ -275,7 +283,9 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
       before.every((id) => after.includes(id) === (id !== owner.connection_id)),
       'Wrong session removed',
     )
-    for (let n = 0; n < 60 && (await frames()).includes('Alpha review'); n++) await delay(100)
+    for (let n = 0; n < 60 && (await frames()).includes('Alpha review'); n++) {
+      await delay(100)
+    }
     assert.deepEqual(await frames(), ['Beta review', 'Claude review'])
     const survivingMenus = await c.call('menu_ls')
     assert.ok(
@@ -342,12 +352,16 @@ async function exercise(mode, plugin) {
 }
 
 try {
-  if (!process.argv.includes('--visual-only')) await exercise('raw')
+  if (!process.argv.includes('--visual-only')) {
+    await exercise('raw')
+  }
   const plugin = install()
   if (!process.argv.includes('--visual-only')) {
     await exercise('direct', plugin)
     await exercise('code', plugin)
-    if (process.argv.includes('--tui')) await exercise('terminal', plugin)
+    if (process.argv.includes('--tui')) {
+      await exercise('terminal', plugin)
+    }
   }
   await exercise('skills', plugin)
 } finally {

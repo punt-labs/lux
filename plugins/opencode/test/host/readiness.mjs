@@ -16,8 +16,8 @@ import { inspectScene, rectangle } from './inspection.mjs'
  */
 export async function readiness({ client, session, location, expectWake }, demo, artifacts) {
   const rpc = client.rpc(Lux)
-  const a = await session('Notice recipient'),
-    b = await session('Other owner')
+  const a = await session('Notice recipient')
+  const b = await session('Other owner')
   /** @param {ProbeSession} s */
   const pending = async (s) => (await rpc.pending({ sessionID: s.id }, { location })).pending
   const topic = 'private.demo'
@@ -51,7 +51,9 @@ export async function readiness({ client, session, location, expectWake }, demo,
       ],
     },
   ]
-  for (const s of [a, b]) assert.match(await s.call('topic_subscribe', { topic }), /^subscribed:/)
+  for (const s of [a, b]) {
+    assert.match(await s.call('topic_subscribe', { topic }), /^subscribed:/)
+  }
   assert.equal(
     await a.call('menu_set', {
       menus: [{ label: 'Review', items: [{ label: 'Accept', id: 'accept' }] }],
@@ -67,7 +69,9 @@ export async function readiness({ client, session, location, expectWake }, demo,
     for (;;) {
       const tree = inspectScene(await a.call('scene_inspect', { scene_id, want_geometry: true }))
       const painted = tree.geometry?.elements
-      if (painted?.doc) return painted
+      if (painted?.doc) {
+        return painted
+      }
       await delay(100, undefined, request)
     }
   }
@@ -101,7 +105,9 @@ export async function readiness({ client, session, location, expectWake }, demo,
       demo('click', Math.round(rect.x + 32), Math.round(y), '--expect-event')
     }
     if (turn) {
-      while (turn.results.length < 2) await delay(50, undefined, { signal })
+      while (turn.results.length < 2) {
+        await delay(50, undefined, { signal })
+      }
       await client.experimental.session.wait({ sessionID: a.id }, { signal })
       const [event, inspection] = turn.results
       assert.ok(event && inspection, 'Expected both receive and inspect results')
@@ -114,11 +120,15 @@ export async function readiness({ client, session, location, expectWake }, demo,
       console.log(`${id}: one resumed turn received the matching topic and inspected the form`)
       return
     }
-    while (!(await pending(a))) await delay(50, undefined, { signal })
+    while (!(await pending(a))) {
+      await delay(50, undefined, { signal })
+    }
     assert.equal(await pending(b), false)
     assert.equal(await messages(), before)
     assert.match(await a.call('topic_recv'), expected)
-    while (await pending(a)) await delay(50, undefined, { signal })
+    while (await pending(a)) {
+      await delay(50, undefined, { signal })
+    }
     assert.equal(await a.call('topic_recv'), 'none')
     console.log(`${id}: only owner notified, single receive, no automatic turn`)
   }

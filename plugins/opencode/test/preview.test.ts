@@ -32,8 +32,11 @@ test('a thin bright frame on the dark Lux canvas remains visible in a thumbnail'
   const original = process.env.LUX_SOCKET
   process.env.LUX_SOCKET = join(root, 'display.sock')
   t.after(async () => {
-    if (original === undefined) delete process.env.LUX_SOCKET
-    else process.env.LUX_SOCKET = original
+    if (original === undefined) {
+      delete process.env.LUX_SOCKET
+    } else {
+      process.env.LUX_SOCKET = original
+    }
     await rm(root, { recursive: true })
   })
   const dir = join(root, 'screenshots')
@@ -41,10 +44,11 @@ test('a thin bright frame on the dark Lux canvas remains visible in a thumbnail'
   const path = join(dir, 'lux-screenshot-123abc_d.png')
   const header = Buffer.from('00000100000000400806000000', 'hex')
   const body = Buffer.alloc(1025 * 64)
-  for (let y = 0; y < 64; y++)
+  for (let y = 0; y < 64; y++) {
     for (let x = 0; x < 256; x++) {
       body.writeUInt32BE(x === 64 ? 0x00dfffff : 0x232426ff, 1025 * y + 1 + x * 4)
     }
+  }
   await writeFile(
     path,
     Buffer.concat([
@@ -83,8 +87,11 @@ test('only a private local Lux PNG is previewable; revalidate after RPC', async 
   const original = process.env.LUX_SOCKET
   process.env.LUX_SOCKET = join(root, 'display.sock')
   t.after(async () => {
-    if (original === undefined) delete process.env.LUX_SOCKET
-    else process.env.LUX_SOCKET = original
+    if (original === undefined) {
+      delete process.env.LUX_SOCKET
+    } else {
+      process.env.LUX_SOCKET = original
+    }
     await rm(root, { recursive: true })
   })
   const dir = join(root, 'screenshots')
@@ -152,8 +159,11 @@ test('relative Display socket never causes a read from the terminal working dire
   const original = process.env.LUX_SOCKET
   process.env.LUX_SOCKET = 'run/display.sock'
   t.after(() => {
-    if (original === undefined) delete process.env.LUX_SOCKET
-    else process.env.LUX_SOCKET = original
+    if (original === undefined) {
+      delete process.env.LUX_SOCKET
+    } else {
+      process.env.LUX_SOCKET = original
+    }
   })
   const result = await capture('run/screenshots/lux-screenshot-abcd1234.png')
   assert.equal(result.error, false)

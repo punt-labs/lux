@@ -18,8 +18,9 @@ async function boundary(ctx: Plugin.Context, sessionID: string, signal: AbortSig
   ])
   const session = await ctx.session.get({ sessionID }, { signal })
   const { busy, idle, archived } = session.time
-  if (session.projectID !== ctx.location.project.id || ctx.location.workspaceID != null)
+  if (session.projectID !== ctx.location.project.id || ctx.location.workspaceID != null) {
     return 'stop'
+  }
   if (
     session.id !== sessionID ||
     session.parentID ||
@@ -27,10 +28,15 @@ async function boundary(ctx: Plugin.Context, sessionID: string, signal: AbortSig
     session.location.directory !== ctx.location.directory ||
     session.outcome === 'interrupted' ||
     session.outcome === 'failed'
-  )
+  ) {
     return 'stop'
-  if (permissions.length || forms.length) return 'wait'
-  if (busy == null) return idle == null && session.outcome == null ? 0 : 'stop'
+  }
+  if (permissions.length || forms.length) {
+    return 'wait'
+  }
+  if (busy == null) {
+    return idle == null && session.outcome == null ? 0 : 'stop'
+  }
   return idle != null && idle > busy && session.outcome === 'succeeded' ? idle : 'wait'
 }
 
@@ -44,42 +50,65 @@ export function delivery(ctx: Plugin.Context, sessions: Sessions) {
   const latest = new WeakMap<AbortSignal, { revision: number; cancel: AbortController }>()
   async function run(sessionID: string, revision: number, signal: AbortSignal) {
     const key = sessions.connection(sessionID)
-    if (!key) return
+    if (!key) {
+      return
+    }
     for (let attempt = 0; attempt < 150; attempt++) {
       await delay(attempt ? 2000 : 100, undefined, { signal })
       const idle = await boundary(ctx, sessionID, signal)
-      if (idle === 'stop') return
-      if (idle === 'wait') continue
+      if (idle === 'stop') {
+        return
+      }
+      if (idle === 'wait') {
+        continue
+      }
       await sessions.authorizeWake(sessionID, signal)
       const result = await sessions.call(sessionID, 'session_ls', {}, signal, true)
-      if (result.isError) return
+      if (result.isError) {
+        return
+      }
       const row = listing.parse(payload(result)).clients.find((c) => c.connection_id === key)
-      if (!row?.inbox_depth) return
+      if (!row?.inbox_depth) {
+        return
+      }
       const current = await boundary(ctx, sessionID, signal)
-      if (current === 'stop') return
-      if (current !== idle) continue
+      if (current === 'stop') {
+        return
+      }
+      if (current !== idle) {
+        continue
+      }
       signal.throwIfAborted()
       if (
         sessions.connection(sessionID) !== key ||
         sessions.grant(sessionID)?.revision !== revision
-      )
+      ) {
         return
+      }
       await ctx.session.synthetic({ sessionID, delivery: 'queue', resume: true, text }, { signal })
       return
     }
   }
   return (id: string) => {
     const grant = sessions.grant(id)
-    if (!grant) return
+    if (!grant) {
+      return
+    }
     const previous = latest.get(grant.signal)
-    if (previous?.revision === grant.revision) return
+    if (previous?.revision === grant.revision) {
+      return
+    }
     previous?.cancel.abort()
-    if (!grant.revision) return
+    if (!grant.revision) {
+      return
+    }
     const cancel = new AbortController()
     latest.set(grant.signal, { revision: grant.revision, cancel })
     const signal = AbortSignal.any([grant.signal, cancel.signal, AbortSignal.timeout(300000)])
     void run(id, grant.revision, signal).catch(() => {
-      if (!signal.aborted) console.warn('Lux could not confirm delivery. Use /lux/topic-recv.')
+      if (!signal.aborted) {
+        console.warn('Lux could not confirm delivery. Use /lux/topic-recv.')
+      }
     })
   }
 }

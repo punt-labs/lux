@@ -23,7 +23,9 @@ for (const negotiated of ['lux.mcp-inbox.notify', 'lux.mcp-inbox']) {
         handleProtocols: () => negotiated,
       })
       t.after(() => {
-        for (const client of server.clients) client.terminate()
+        for (const client of server.clients) {
+          client.terminate()
+        }
         server.close()
       })
       await once(server, 'listening')
@@ -47,7 +49,9 @@ for (const negotiated of ['lux.mcp-inbox.notify', 'lux.mcp-inbox']) {
         assert.deepEqual(JSON.parse(request.toString()), { kind: 'renew', checkpoint: 1 })
         socket.send(JSON.stringify({ kind: 'checkpoint', revision: 1, id: 1 }))
         assert.equal(await checkpoint, 1)
-      } else assert.equal(listener.notices, undefined)
+      } else {
+        assert.equal(listener.notices, undefined)
+      }
       const refused = once(socket, 'message')
       socket.send(JSON.stringify({ kind: 'request', request_id: 'r' }))
       const [reply] = (await refused) as [Buffer]

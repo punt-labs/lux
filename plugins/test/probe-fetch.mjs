@@ -11,8 +11,9 @@ async function fakeFetch(url, options) {
   assert.equal(options.redirect, 'error')
   const method = methods.shift()
   assert.ok(method)
-  if (method !== 'initialize')
+  if (method !== 'initialize') {
     assert.equal(new Headers(options.headers).get('mcp-session-id'), 'private-token')
+  }
   if (method === 'DELETE') {
     assert.equal(options.method, 'DELETE')
     return new Response(null, { status: 500 })
@@ -23,11 +24,15 @@ async function fakeFetch(url, options) {
   const request = JSON.parse(options.body)
   assert.ok(request && typeof request === 'object' && 'method' in request)
   assert.equal(request.method, method)
-  if (method === 'initialize')
+  if (method === 'initialize') {
     return Response.json({ id: 1, result: {} }, { headers: { 'mcp-session-id': 'private-token' } })
-  if (method === 'notifications/initialized') return new Response(null, { status: 202 })
-  if (method === 'tools/list')
+  }
+  if (method === 'notifications/initialized') {
+    return new Response(null, { status: 202 })
+  }
+  if (method === 'tools/list') {
     return new Response('data: {"id":2,"result":{"tools":[{"name":"ping"}]}}\n\n')
+  }
   assert.ok('params' in request)
   assert.deepEqual(request.params, { name: 'ping', arguments: {} })
   return Response.json({ id: 3, result: { content: [{ text: 'pong' }] } })

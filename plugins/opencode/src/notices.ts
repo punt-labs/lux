@@ -25,15 +25,21 @@ export class Notices {
 
   /** Replace the observer and synchronously report any backlog seen during setup. */
   arm(changed: () => void) {
-    if (this.#closed) return
+    if (this.#closed) {
+      return
+    }
     this.#changed = changed
-    if (this.#pending) changed()
+    if (this.#pending) {
+      changed()
+    }
   }
 
   /** Throw on malformed frames and notify for each newer revision, even if pending stays true. */
   accept(raw: unknown) {
     const next = frame.parse(raw)
-    if (this.#closed || next.revision <= this.#revision) return
+    if (this.#closed || next.revision <= this.#revision) {
+      return
+    }
     this.#revision = next.revision
     this.#pending = next.pending
     this.#changed?.()
@@ -44,7 +50,9 @@ export class Notices {
     this.#closed = true
     const notify = this.#pending
     this.#pending = false
-    if (notify) this.#changed?.()
+    if (notify) {
+      this.#changed?.()
+    }
     this.#changed = undefined
   }
 }

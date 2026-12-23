@@ -3,7 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { generated, packageFiles, packageRoot } from './sources.ts'
 
 const action = process.argv[2]
-if (action !== '--check' && action !== '--write') throw Error('Expected --check or --write')
+if (action !== '--check' && action !== '--write') {
+  throw Error('Expected --check or --write')
+}
 const files = packageFiles.filter((file) => !generated.has(file))
 execFileSync(
   process.execPath,
@@ -15,6 +17,7 @@ execFileSync(
     '--',
     ...files,
     'package.json',
+    '../catalog.json',
     'coverage-baseline.json',
     'tsconfig*.json',
     '.prettierrc.json',

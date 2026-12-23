@@ -25,14 +25,27 @@ const operations = new Set<string>([
 ])
 
 function confirmation(name: string, text: string) {
-  if (/^scene_(show|table|update)$/.test(name) && text.startsWith('shown:'))
+  if (/^scene_(show|table|update)$/.test(name) && text.startsWith('shown:')) {
     return 'Hub accepted the scene.'
-  if (/^scene_clear(_all)?$/.test(name) && text === 'cleared') return 'Scene cleared.'
-  if (name === 'topic_subscribe' && text.startsWith('subscribed:')) return 'Subscribed.'
-  if (name === 'topic_unsubscribe' && text.startsWith('unsubscribed:')) return 'Unsubscribed.'
-  if (name === 'topic_publish' && /^delivered:\d{1,10}$/.test(text)) return text
-  if (name === 'topic_recv' && text === 'none') return 'No events.'
-  if (name === 'ping' && /^pong rtt=\d{1,6}\.\d{3}s$/.test(text)) return text
+  }
+  if (/^scene_clear(_all)?$/.test(name) && text === 'cleared') {
+    return 'Scene cleared.'
+  }
+  if (name === 'topic_subscribe' && text.startsWith('subscribed:')) {
+    return 'Subscribed.'
+  }
+  if (name === 'topic_unsubscribe' && text.startsWith('unsubscribed:')) {
+    return 'Unsubscribed.'
+  }
+  if (name === 'topic_publish' && /^delivered:\d{1,10}$/.test(text)) {
+    return text
+  }
+  if (name === 'topic_recv' && text === 'none') {
+    return 'No events.'
+  }
+  if (name === 'ping' && /^pong rtt=\d{1,6}\.\d{3}s$/.test(text)) {
+    return text
+  }
 }
 
 function clean(value: string) {
@@ -51,15 +64,21 @@ function details(result: CallToolResult) {
   )
   let data: unknown = result.structuredContent
   if (data && typeof data === 'object' && 'result' in data && Object.keys(data).length === 1) {
-    if (data.result && typeof data.result === 'object' && !Array.isArray(data.result))
+    if (data.result && typeof data.result === 'object' && !Array.isArray(data.result)) {
       data = data.result
-    else if (typeof data.result === 'string') data = undefined
+    } else if (typeof data.result === 'string') {
+      data = undefined
+    }
   }
-  if (!data && /^[{[]/.test(raw) && !result.isError) data = JSON.parse(raw)
-  if (data && typeof data === 'object' && 'kind' in data && data.kind === 'error')
+  if (!data && /^[{[]/.test(raw) && !result.isError) {
+    data = JSON.parse(raw)
+  }
+  if (data && typeof data === 'object' && 'kind' in data && data.kind === 'error') {
     return { error: true, text: clean(String('reason' in data ? (data.reason ?? raw) : raw)) }
-  if (result.isError || /^(error:|timeout$|not running$)/i.test(raw))
+  }
+  if (result.isError || /^(error:|timeout$|not running$)/i.test(raw)) {
     return { error: true, text: raw }
+  }
   return { error: false, text: data ? clean(JSON.stringify(data, null, 2)) : raw }
 }
 
@@ -85,19 +104,25 @@ export async function formatResult(name: string, result: CallToolResult): Promis
   const { text, error } = detail
   if (name === 'display_screenshot') {
     if (error) {
-      if (/already waiting|busy/i.test(text))
+      if (/already waiting|busy/i.test(text)) {
         return failure('Display busy: a capture is already waiting for a frame.')
-      if (/timeout|timed out/i.test(text))
+      }
+      if (/timeout|timed out/i.test(text)) {
         return failure('Capture timed out. The PNG may still arrive. Check before retrying.')
-      if (/not running/i.test(text)) return failure('The Display is not running.')
+      }
+      if (/not running/i.test(text)) {
+        return failure('The Display is not running.')
+      }
       return failure('Screenshot failed. Check the Display and its screenshot directory.')
     }
     const block = result.content[0]
-    if (result.content.length !== 1 || block?.type !== 'text' || block.text !== text)
+    if (result.content.length !== 1 || block?.type !== 'text' || block.text !== text) {
       return failure('Invalid capture reply.')
+    }
     const unavailable = 'Captured the next painted frame. Local preview unavailable.'
-    if (remoteCapture(text))
+    if (remoteCapture(text)) {
       return { text: unavailable, error: false, summary: unavailable, history: unavailable }
+    }
     try {
       await preview(text)
     } catch (cause) {
@@ -114,8 +139,12 @@ export async function formatResult(name: string, result: CallToolResult): Promis
     const summary = 'Captured the next painted frame.'
     return { text: summary, summary, history: summary, error: false, preview: text }
   }
-  if (!text) return failure('No readable result from Lux.')
-  if (error) return failure(text)
+  if (!text) {
+    return failure('No readable result from Lux.')
+  }
+  if (error) {
+    return failure(text)
+  }
   const brief = confirmation(name, text)
   const state = /^(?:Lux repo )?integration: (enabled|off)\b/.exec(text)?.[1]
   const status =
@@ -131,7 +160,9 @@ export async function formatResult(name: string, result: CallToolResult): Promis
 
 /** Strip `lux.` or `lux_` from a known tool name. Ignore unrelated or unknown tools. */
 export function operation(tool: unknown) {
-  if (typeof tool !== 'string' || !/^lux[._]/.test(tool)) return
+  if (typeof tool !== 'string' || !/^lux[._]/.test(tool)) {
+    return
+  }
   const name = tool.slice(4)
   return operations.has(name) ? name : undefined
 }
@@ -142,7 +173,9 @@ export function operation(tool: unknown) {
  */
 export function registerActivity(ctx: Plugin.Context) {
   return ctx.tool.hook('execute.after', (event) => {
-    if (event.status !== 'completed') return
+    if (event.status !== 'completed') {
+      return
+    }
     const { metadata, content } = event.result
     const name = operation(event.tool)
     const calls: unknown = metadata?.toolCalls
@@ -160,7 +193,9 @@ export function registerActivity(ctx: Plugin.Context) {
             ),
           ]
         : []
-    if (!name && !nested.length) return
+    if (!name && !nested.length) {
+      return
+    }
     const text =
       typeof content === 'string'
         ? content
@@ -185,8 +220,9 @@ export function activityMessage(value: unknown) {
     !('name' in value) ||
     typeof value.name !== 'string' ||
     !operations.has(value.name)
-  )
+  ) {
     return
+  }
   const label = value.name.replaceAll('_', ' ')
   if ('nested' in value && value.nested) {
     const more =
@@ -195,8 +231,9 @@ export function activityMessage(value: unknown) {
         : ''
     return { message: `Code Mode called ${label}${more}`, error: false }
   }
-  if ('failed' in value && value.failed)
+  if ('failed' in value && value.failed) {
     return { message: `${label} failed. See tool details.`, error: true }
+  }
   const message =
     'accepted' in value && value.accepted ? 'Hub accepted the scene.' : `${label} completed`
   return { message, error: false }

@@ -106,8 +106,9 @@ test('the form command uses the invoking owner’s live delivery preference', as
   } as unknown as Plugin.Context
   await registerSkills(ctx, (id) => id === 'ses_A')
   const form = commands.find((c) => c.name === 'lux/scene-form')!
-  for (const sessionID of ['ses_A', 'ses_B'])
+  for (const sessionID of ['ses_A', 'ses_B']) {
     await form.execute({ sessionID, prompt: { text: 'Form' } })
+  }
   assert.match(prompts[0]!, /end this turn/)
   assert.match(prompts[1]!, /bounded private receive/)
 })

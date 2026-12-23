@@ -57,7 +57,9 @@ function bootstrap(t) {
 await test('old wheel keeps automatic Claude setup but rejects explicit unsupported hosts', (t) => {
   const { dir, stub, invoke } = bootstrap(t)
   stub('lux', 'echo "$@" >> "$HOME/calls"')
-  for (const cmd of ['curl', 'opencode', 'claude', 'pi', 'grep']) stub(cmd, 'exit 0')
+  for (const cmd of ['curl', 'opencode', 'claude', 'pi', 'grep']) {
+    stub(cmd, 'exit 0')
+  }
   const auto = invoke()
   assert.equal(auto.status, 0, auto.stdout + auto.stderr)
   assert.match(readFileSync(join(dir, 'calls'), 'utf8'), /^install$/m)
@@ -67,7 +69,9 @@ await test('old wheel keeps automatic Claude setup but rejects explicit unsuppor
 await test('bootstrap forwards selection to the wheel and leaves CLI-only hosts headless', (t) => {
   const { dir, stub, invoke } = bootstrap(t)
   stub('lux', 'echo "$@" >> "$HOME/calls"\necho --plugins')
-  for (const cmd of ['curl', 'opencode', 'git']) stub(cmd, 'exit 0')
+  for (const cmd of ['curl', 'opencode', 'git']) {
+    stub(cmd, 'exit 0')
+  }
   for (const host of ['none', 'opencode']) {
     writeFileSync(join(dir, 'calls'), '')
     const r = invoke('--plugins', host)

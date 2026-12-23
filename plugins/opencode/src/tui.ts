@@ -63,7 +63,9 @@ export default Plugin.define({
           { sessionID, kind },
           { location: location(), signal: AbortSignal.timeout(20000) },
         )
-        if (sessionID !== current()) return
+        if (sessionID !== current()) {
+          return
+        }
         if (result.error) {
           warn(result.error)
           return
@@ -80,9 +82,15 @@ export default Plugin.define({
               { title: 'Enter arguments manually', value: '' },
             ],
           })
-          if (sessionID !== current() || selected === undefined) return
-          if (selected && verb !== 'scene-update' && verb !== 'topic-publish') return selected
-          if (selected) value = selected + ' '
+          if (sessionID !== current() || selected === undefined) {
+            return
+          }
+          if (selected && verb !== 'scene-update' && verb !== 'topic-publish') {
+            return selected
+          }
+          if (selected) {
+            value = selected + ' '
+          }
         }
       }
       return ctx.ui.dialog.prompt({
@@ -104,7 +112,9 @@ export default Plugin.define({
           /** Pass Escape through when the current conversation has no receive to cancel. */
           run() {
             const pending = waits.get(current() ?? '')
-            if (!pending) return false
+            if (!pending) {
+              return false
+            }
             pending.abort()
           },
         },
@@ -121,20 +131,26 @@ export default Plugin.define({
         /** Prompt for missing required arguments and suppress late results after a conversation switch. */
         async run(input?: string) {
           const sessionID = current()
-          if (!sessionID) return warn('Open an OpenCode conversation first.')
+          if (!sessionID) {
+            return warn('Open an OpenCode conversation first.')
+          }
           const verb = verbs.find((v) => `lux/${v}` === name)
           let action
           try {
             if (!input?.trim() && verb && acceptsArgs && catalog[verb].hint.startsWith('<')) {
               input = await argumentsFor(verb, sessionID)
-              if (input === undefined || current() !== sessionID) return
+              if (input === undefined || current() !== sessionID) {
+                return
+              }
             }
             if (verb === 'topic-recv' && !input?.trim() && view.preference(sessionID).seconds) {
               input = String(view.preference(sessionID).seconds)
             }
             action = command(name, input)
           } catch {
-            if (sessionID !== current()) return
+            if (sessionID !== current()) {
+              return
+            }
             return warn(
               verb
                 ? `Usage: ${usage(verb)}`
@@ -143,8 +159,9 @@ export default Plugin.define({
           }
           const wait = verb === 'topic-recv' && input?.trim() ? new AbortController() : undefined
           if (wait) {
-            if (waits.has(sessionID))
+            if (waits.has(sessionID)) {
               return warn('Already waiting for a Lux event. Escape cancels the wait.')
+            }
             waits.set(sessionID, wait)
             ctx.ui.toast.show({
               message: 'Waiting for a Lux event. Escape cancels the wait.',
@@ -160,23 +177,31 @@ export default Plugin.define({
                 signal: wait ? AbortSignal.any([wait.signal, deadline]) : deadline,
               },
             )
-            if (current() !== sessionID) return
+            if (current() !== sessionID) {
+              return
+            }
             if (verb === 'topic-recv' || name === 'lux' || 'scope' in action || result.error) {
               void view.changed(sessionID)
             }
-            if (result.unsaved)
+            if (result.unsaved) {
               warn('Lux returned a result but could not save it to the conversation.')
-            if (wait) waits.delete(sessionID)
+            }
+            if (wait) {
+              waits.delete(sessionID)
+            }
             await present(ctx, result, sessionID)
           } catch {
-            if (current() === sessionID)
+            if (current() === sessionID) {
               warn(
                 wait?.signal.aborted
                   ? 'Lux event wait cancelled.'
                   : 'Lux did not answer. Check /lux/status before retrying.',
               )
+            }
           } finally {
-            if (wait && waits.get(sessionID) === wait) waits.delete(sessionID)
+            if (wait && waits.get(sessionID) === wait) {
+              waits.delete(sessionID)
+            }
           }
         },
       }),
@@ -190,20 +215,28 @@ export default Plugin.define({
       /** Toggle consent and refresh the panel even after a timeout. */
       async run() {
         const sessionID = current()
-        if (!sessionID) return warn('Open an OpenCode conversation first.')
+        if (!sessionID) {
+          return warn('Open an OpenCode conversation first.')
+        }
         try {
           const result = await rpc.wake(
             { sessionID, enabled: 'toggle' },
             { location: location(), signal: AbortSignal.timeout(45000) },
           )
-          if (current() !== sessionID) return
-          if (result.error) return warn(result.error)
+          if (current() !== sessionID) {
+            return
+          }
+          if (result.error) {
+            return warn(result.error)
+          }
           ctx.ui.toast.show({
             variant: 'info',
             message: result.enabled ? 'Lux wake on · Model charges may apply' : 'Lux wake off',
           })
         } catch {
-          if (current() === sessionID) warn('Lux wake did not answer. Check the sidebar.')
+          if (current() === sessionID) {
+            warn('Lux wake did not answer. Check the sidebar.')
+          }
         } finally {
           void view.changed(sessionID)
         }
@@ -218,24 +251,30 @@ export default Plugin.define({
       /** Check reachability and explain how to recover a disabled checkout. */
       async run() {
         const sessionID = current()
-        if (!sessionID) return warn('Open an OpenCode conversation first.')
+        if (!sessionID) {
+          return warn('Open an OpenCode conversation first.')
+        }
         try {
           const state = await rpc.connect(
             { sessionID },
             { location: location(), signal: AbortSignal.timeout(45000) },
           )
-          if (current() !== sessionID) return
-          if (state.status === 'connected')
+          if (current() !== sessionID) {
+            return
+          }
+          if (state.status === 'connected') {
             ctx.ui.toast.show({ variant: 'info', message: 'Lux connected' })
-          else
+          } else {
             warn(
               state.status === 'disabled'
                 ? 'Use /lux/enable first.'
                 : 'Check the Lux Display with /lux/ping.',
             )
+          }
         } catch {
-          if (current() === sessionID)
+          if (current() === sessionID) {
             warn('Check /lux/status, the Hub and permissions for ping and scene_ls.')
+          }
         } finally {
           void view.changed(sessionID)
         }
@@ -250,20 +289,24 @@ export default Plugin.define({
       /** Request an explicit queue count without taking an event. */
       async run() {
         const sessionID = current()
-        if (!sessionID) return warn('Open an OpenCode conversation first.')
+        if (!sessionID) {
+          return warn('Open an OpenCode conversation first.')
+        }
         try {
           const status = await rpc.snapshot(
             { sessionID },
             { location: location(), signal: AbortSignal.timeout(45000) },
           )
-          if (current() === sessionID)
+          if (current() === sessionID) {
             ctx.ui.toast.show({
               variant: 'info',
               message: `Display ${status.display} · ${status.pending} pending`,
             })
+          }
         } catch {
-          if (current() === sessionID)
+          if (current() === sessionID) {
             warn('Check Lux activation and permissions for ping and session_ls.')
+          }
         } finally {
           void view.changed(sessionID)
         }
@@ -278,7 +321,9 @@ export default Plugin.define({
       /** Apply local preferences directly and dispatch other choices by command ID. */
       async run() {
         const id = current()
-        if (!id) return warn('Open an OpenCode conversation first.')
+        if (!id) {
+          return warn('Open an OpenCode conversation first.')
+        }
         const pref = view.preference(id)
         const verb = await pick(current, () =>
           ctx.ui.dialog.select<Control>({
@@ -310,8 +355,12 @@ export default Plugin.define({
             ],
           }),
         )
-        if (!verb || current() !== id) return
-        if (verb === 'layout') return view.set(id, { compact: !pref.compact })
+        if (!verb || current() !== id) {
+          return
+        }
+        if (verb === 'layout') {
+          return view.set(id, { compact: !pref.compact })
+        }
         if (verb === 'delivery') {
           const seconds = await ctx.ui.dialog.select({
             title: `Manual receive · Wake ${view.waking() === id ? 'on' : 'off'}`,
@@ -322,7 +371,9 @@ export default Plugin.define({
               description: 'Default for /lux/topic-recv',
             })),
           })
-          if (seconds !== undefined) view.set(id, { seconds })
+          if (seconds !== undefined) {
+            view.set(id, { seconds })
+          }
           return
         }
         ctx.keymap.dispatch(`lux.${verb}`)
@@ -330,7 +381,9 @@ export default Plugin.define({
     })
     ctx.keymap.layer(() => ({ mode: 'global', commands }))
     return () => {
-      for (const wait of waits.values()) wait.abort()
+      for (const wait of waits.values()) {
+        wait.abort()
+      }
       waits.clear()
       unsubscribe()
       updates()

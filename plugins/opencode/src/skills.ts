@@ -18,7 +18,9 @@ export async function registerSkills(
   await ctx.skill.transform((editor) => {
     const occupied = new Set<string>(editor.list().flatMap((s) => [s.id, s.name]))
     for (const { name } of skills) {
-      if (occupied.has(name)) throw Error(`Conflicting Lux skill: /${name}`)
+      if (occupied.has(name)) {
+        throw Error(`Conflicting Lux skill: /${name}`)
+      }
       occupied.add(name)
     }
     for (const { name, description, content } of skills) {

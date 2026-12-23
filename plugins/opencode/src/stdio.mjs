@@ -13,7 +13,9 @@ const envelope = z.object({
 const pending = new Map()
 const lines = createInterface({ input: process.stdin })
 lines.on('close', () => {
-  for (const req of pending.values()) req.destroy()
+  for (const req of pending.values()) {
+    req.destroy()
+  }
   pending.clear()
 })
 lines.on('line', (line) => {
@@ -25,19 +27,25 @@ lines.on('line', (line) => {
   }
   if (message.method === 'notifications/cancelled') {
     const id = z.object({ requestId: requestID }).safeParse(message.params).data?.requestId
-    if (id === undefined) return
+    if (id === undefined) {
+      return
+    }
     const req = pending.get(id)
     pending.delete(id)
     req?.destroy()
     return
   }
-  if (message?.id == null || !message.method) return
+  if (message?.id == null || !message.method) {
+    return
+  }
   const { id } = message
   const req = request({ socketPath: process.argv[2], method: 'POST', agent: false })
   pending.set(id, req)
   /** @param {string} [result] Reply from the bridge, absent after an interruption. */
   function finish(result) {
-    if (pending.get(id) !== req) return
+    if (pending.get(id) !== req) {
+      return
+    }
     pending.delete(id)
     process.stdout.write(
       (result ||

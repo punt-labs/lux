@@ -110,8 +110,9 @@ export async function withClaude(url, cwd, run) {
   async function respond(req, res) {
     const { messages, tools: catalog, model } = request.parse(await requestBody(req))
     const names = catalog?.map((t) => t.name) ?? []
-    if (!names.includes('mcp__lux__scene_show'))
+    if (!names.includes('mcp__lux__scene_show')) {
       throw Error('Claude Code did not discover the private Lux tools')
+    }
     if (pending) {
       const prior = pending
       const result = parts
@@ -125,17 +126,22 @@ export async function withClaude(url, cwd, run) {
       prior.resolve(toolOutput(text))
     }
     const task = await next.promise
-    if (!task) return res.end()
+    if (!task) {
+      return res.end()
+    }
     pending = task
     assert.ok(names.includes(task.name), `Tool missing: ${task.name}`)
     complete(res, model, ++index, task)
   }
   const server = createServer((req, res) => {
-    if (req.method !== 'POST' || req.url?.split('?')[0] !== '/v1/messages')
+    if (req.method !== 'POST' || req.url?.split('?')[0] !== '/v1/messages') {
       return res.writeHead(404).end()
+    }
     respond(req, res).catch((/** @type {unknown} */ error) => {
       stopped.resolve(error instanceof Error ? error : Error(String(error)))
-      if (!res.headersSent) res.writeHead(500)
+      if (!res.headersSent) {
+        res.writeHead(500)
+      }
       res.end()
     })
   })
@@ -187,7 +193,9 @@ export async function withClaude(url, cwd, run) {
     const result = Promise.withResolvers()
     next.resolve({ name, input, id: `toolu_${index + 1}`, resolve: result.resolve })
     const value = await Promise.race([result.promise, stopped.promise])
-    if (value instanceof Error) throw value
+    if (value instanceof Error) {
+      throw value
+    }
     return value
   }
   try {
