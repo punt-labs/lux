@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
+from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.key_dispatch import KeyDispatch
 from punt_lux.display.keys.key_layout import KeyLayout
@@ -33,6 +34,14 @@ class _Tiles:
         self.applied.append(action)
 
 
+class _Commands:
+    def __init__(self) -> None:
+        self.run_commands: list[DisplayCommand] = []
+
+    def run(self, command: DisplayCommand) -> None:
+        self.run_commands.append(command)
+
+
 class _Menu:
     def __init__(self, items: Sequence[MenuShortcut] = ()) -> None:
         self.items = tuple(items)
@@ -48,16 +57,36 @@ class _Menu:
 def _rig(
     menu: _Menu | None = None,
 ) -> tuple[KeyDispatch, _Chords, _Tiles, _Menu, KeyClaims]:
-    chords, tiles, claims = _Chords(), _Tiles(), KeyClaims()
+    dispatch, chords, tiles, menu, claims, _commands = _rig_with_commands(menu)
+    return dispatch, chords, tiles, menu, claims
+
+
+def _rig_with_commands(
+    menu: _Menu | None = None,
+) -> tuple[KeyDispatch, _Chords, _Tiles, _Menu, KeyClaims, _Commands]:
+    chords, tiles, claims, commands = _Chords(), _Tiles(), KeyClaims(), _Commands()
     menu = menu or _Menu()
     dispatch = KeyDispatch(
         base=KeyLayout.defaults(Platform.OTHER).keymap(),
         chords=chords,
         claims=claims,
         tiles=tiles,
+        commands=commands,
         menu=menu,
     )
-    return dispatch, chords, tiles, menu, claims
+    return dispatch, chords, tiles, menu, claims, commands
+
+
+def test_a_display_command_chord_runs_the_command_and_is_claimed() -> None:
+    dispatch, chords, tiles, _menu, claims, commands = _rig_with_commands()
+    chords.down = (Chord.lux("K"), Chord.lux("N"))
+    dispatch.run()
+    assert commands.run_commands == [
+        DisplayCommand.SHOW_KEYS,
+        DisplayCommand.TOGGLE_NAMES,
+    ]
+    assert tiles.applied == []
+    assert claims.is_claimed(Chord.lux("K"))
 
 
 def test_a_display_chord_applies_its_action_and_is_claimed() -> None:

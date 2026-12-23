@@ -30,7 +30,6 @@ from punt_lux.display.menus.windows_menu import WindowsMenu
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from punt_lux.display.keys.key_layout import KeyLayout
     from punt_lux.display.menus.window_preferences import (
         NamedTheme,
         WindowPreferences,
@@ -65,14 +64,10 @@ class OwnMenus:
     _chrome: WindowChromeCommands
     _is_tiling: Callable[[], bool]
     _on_toggle_tiling: Callable[[], None]
-    _names_shown: Callable[[], bool]
-    _on_toggle_names: Callable[[], None]
     __slots__ = (
         "_chrome",
         "_help",
         "_is_tiling",
-        "_names_shown",
-        "_on_toggle_names",
         "_on_toggle_tiling",
         "_settings",
         "_windows",
@@ -89,13 +84,11 @@ class OwnMenus:
         on_fit_all: Callable[[], None],
         is_tiling: Callable[[], bool],
         on_toggle_tiling: Callable[[], None],
-        names_shown: Callable[[], bool],
-        on_toggle_names: Callable[[], None],
         on_tile_action: Callable[[TileAction], None],
         on_raise_frame: Callable[[str, HubId], None],
+        on_open_keys: Callable[[], None],
         on_open_performance: Callable[[], None],
         chrome: WindowChromeCommands,
-        layout: KeyLayout,
     ) -> Self:
         self = super().__new__(cls)
         self._settings = settings
@@ -109,14 +102,11 @@ class OwnMenus:
             on_tile_action=on_tile_action,
             on_raise_frame=on_raise_frame,
             chrome=chrome,
-            layout=layout,
         )
-        self._help = HelpMenu(on_open_performance)
+        self._help = HelpMenu(on_open_keys, on_open_performance)
         self._chrome = chrome
         self._is_tiling = is_tiling
         self._on_toggle_tiling = on_toggle_tiling
-        self._names_shown = names_shown
-        self._on_toggle_names = on_toggle_names
         return self
 
     def lux_section(self) -> Submenu:
@@ -159,7 +149,9 @@ class OwnMenus:
                     "Tile Frames", self._on_toggle_tiling, checked=self._is_tiling()
                 ),
                 MenuItem.toggle(
-                    "Frame Names", self._on_toggle_names, checked=self._names_shown()
+                    "Frame Names",
+                    self._settings.toggle_tile_names,
+                    checked=self._settings.tile_names_shown,
                 ),
                 MenuSeparator(),
                 MenuItem.toggle(

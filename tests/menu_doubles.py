@@ -128,6 +128,7 @@ class Cond:
 
     always = Flag(1)
     first_use_ever = Flag(2)
+    appearing = Flag(8)
 
 
 @final
@@ -139,11 +140,25 @@ class WindowFlags:
 
 
 @final
+class TableColumnFlags:
+    """ImGui's ``TableColumnFlags_`` enum, narrowed to the keys panel's flag."""
+
+    width_fixed = Flag(16)
+
+
+@final
 class HoveredFlags:
     """ImGui's ``HoveredFlags_`` enum, narrowed to the glyph's flags."""
 
     allow_when_blocked_by_popup = Flag(8)
     allow_when_blocked_by_active_item = Flag(32)
+
+
+@final
+class Key:
+    """ImGui's ``Key`` enum, narrowed to the keys a window reads."""
+
+    escape = Flag(526)
 
 
 @final
@@ -262,8 +277,13 @@ class FakeImGui:
     WindowFlags_ = WindowFlags
     MouseButton_ = MouseButton
     HoveredFlags_ = HoveredFlags
+    TableColumnFlags_ = TableColumnFlags
     Col_ = Col
+    Key = Key
 
+    _escape: bool
+    _window_focused: bool
+    _display_front_lifts: int
     _clicks: frozenset[str]
     _menus_open: bool
     _strict_ids: bool
@@ -288,6 +308,9 @@ class FakeImGui:
     _current_row: list[str]
     _in_table: bool
     _focus_requests: int
+    _window_places: list[tuple[Any, Any, int]]
+    _column_widths: list[float]
+    _table_gaps: list[float]
     _open_popups: set[str]
     _opened_popup_ids: list[str]
     _rendered_popups: list[str]
@@ -296,9 +319,12 @@ class FakeImGui:
         "_clicks",
         "_close_button",
         "_close_buttons",
+        "_column_widths",
         "_current_popup",
         "_current_row",
         "_cursor",
+        "_display_front_lifts",
+        "_escape",
         "_focus_requests",
         "_ids",
         "_in_table",
@@ -317,9 +343,12 @@ class FakeImGui:
         "_same_lines",
         "_seen_ids",
         "_strict_ids",
+        "_table_gaps",
         "_table_right",
         "_table_rows",
+        "_window_focused",
         "_window_hovered",
+        "_window_places",
         "_windows",
     )
 
@@ -333,6 +362,9 @@ class FakeImGui:
     ) -> Self:
         self = super().__new__(cls)
         self._clicks = frozenset(clicks)
+        self._escape = False
+        self._window_focused = True
+        self._display_front_lifts = 0
         self._menus_open = menus_open
         self._strict_ids = strict_ids
         self._seen_ids = {}
@@ -356,6 +388,9 @@ class FakeImGui:
         self._current_row = []
         self._in_table = False
         self._focus_requests = 0
+        self._window_places = []
+        self._column_widths = []
+        self._table_gaps = []
         self._open_popups = set()
         self._opened_popup_ids = []
         self._rendered_popups = []
@@ -462,8 +497,14 @@ class FakeImGui:
     def set_next_window_size(self, _size: Any, _cond: int) -> None:
         """Accept the panel's requested size."""
 
-    def set_next_window_pos(self, _pos: Any, _cond: int) -> None:
-        """Accept the panel's requested position."""
+    def set_next_window_pos(self, pos: Any, cond: int, pivot: Any = (0.0, 0.0)) -> None:
+        """Record the position a window asked for, how firmly, and its pivot."""
+        self._window_places.append((pos, pivot, cond))
+
+    @property
+    def window_places(self) -> list[tuple[Any, Any, int]]:
+        """Return each (position, pivot, condition) a window asked for."""
+        return self._window_places
 
     def set_next_window_focus(self) -> None:
         """Record a request to raise the next window to the front."""
@@ -533,9 +574,25 @@ class FakeImGui:
             dc=SimpleNamespace(cursor_max_pos=Vec2(self._max_x, self._cursor.y))
         )
         return SimpleNamespace(
+            get_current_window=lambda: window,
             get_current_window_read=lambda: window,
+            bring_window_to_display_front=self._lift_window,
             close_button=self._native_close_button,
         )
+
+    def _lift_window(self, window: object) -> None:
+        """Record that ``window`` was brought to the display front."""
+        del window
+        self._count_lift()
+
+    def _count_lift(self) -> None:
+        """Record that a window was brought to the display front."""
+        self._display_front_lifts += 1
+
+    @property
+    def display_front_lifts(self) -> int:
+        """Return how many times a window was brought to the display front."""
+        return self._display_front_lifts
 
     def get_id(self, label: str) -> int:
         """Return a stable id for *label*, remembering which label it was."""
@@ -553,6 +610,8 @@ class FakeImGui:
 
     def dummy(self, size: Vec2) -> None:
         """Reserve *size* at the cursor, as ImGui does: widen, then advance."""
+        if self._in_table:
+            self._table_gaps.append(size.y)
         self._max_x = max(self._max_x, self._cursor.x + size.x)
         self._cursor = Vec2(self._cursor.x, self._cursor.y + size.y)
 
@@ -586,6 +645,22 @@ class FakeImGui:
         self._in_table = True
         return True
 
+    def table_setup_column(
+        self, _label: str, _flags: Flag, init_width_or_weight: float = 0.0
+    ) -> None:
+        """Record the width a column was asked to start at."""
+        self._column_widths.append(init_width_or_weight)
+
+    @property
+    def column_widths(self) -> list[float]:
+        """Return each column's requested width, in setup order."""
+        return self._column_widths
+
+    @property
+    def table_gaps(self) -> list[float]:
+        """Return the height of each spacer drawn inside a table."""
+        return self._table_gaps
+
     def table_next_row(self) -> None:
         """Flush the current row and start a new one."""
         if self._current_row:
@@ -607,6 +682,28 @@ class FakeImGui:
             self._max_x = max(
                 self._max_x, self._cursor.x + self.calc_text_size(value).x
             )
+
+    def text_disabled(self, value: str) -> None:
+        """Record a dimmed heading, as a text in the current cell."""
+        self.text(value)
+
+    def is_key_pressed(self, _key: Flag) -> bool:
+        """Report whether Escape went down, consuming it like a click."""
+        pressed = self._escape
+        self._escape = False
+        return pressed
+
+    def is_window_focused(self) -> bool:
+        """Report whether the window being drawn holds keyboard focus."""
+        return self._window_focused
+
+    def focus_elsewhere(self) -> None:
+        """Move keyboard focus off the window being drawn, as another frame has it."""
+        self._window_focused = False
+
+    def press_escape(self) -> None:
+        """Arm an Escape press for the next frame."""
+        self._escape = True
 
     def end_table(self) -> None:
         """Close the table, flushing any row still open."""
@@ -799,10 +896,12 @@ class FakeSettings:
             "on_decorated_toggled": ignore,
             "on_opacity_changed": ignore,
             "on_font_scale_changed": ignore,
+            "on_names_toggled": ignore,
             "get_themes": list,
             "get_decorated": lambda: True,
             "get_opacity": lambda: 1.0,
             "get_font_scale": lambda: 1.0,
+            "get_names_shown": lambda: True,
         }
         self._hooks = defaults | hooks
 
@@ -821,6 +920,13 @@ class FakeSettings:
     @property
     def font_scale(self) -> float:
         return float(self._hooks["get_font_scale"]())
+
+    @property
+    def tile_names_shown(self) -> bool:
+        return bool(self._hooks["get_names_shown"]())
+
+    def toggle_tile_names(self) -> None:
+        self._hooks["on_names_toggled"]()
 
     def set_decorated(self, *, decorated: bool) -> None:
         self._hooks["on_decorated_toggled"](decorated)
@@ -847,14 +953,12 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "on_fit_all": ignore,
         "is_tiling": lambda: False,
         "on_toggle_tiling": ignore,
-        "names_shown": lambda: True,
-        "on_toggle_names": ignore,
         "on_tile_action": ignore,
         "on_raise_frame": ignore,
+        "on_open_keys": ignore,
         "on_open_performance": ignore,
         "chrome": FakeChrome(),
         "hub_chords": KeyLayout.defaults(Platform.OTHER).hub_chords(),
-        "layout": KeyLayout.defaults(Platform.OTHER),
     }
     defaults.update(overrides)
     get_frames = defaults["get_frames"]

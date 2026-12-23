@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
+from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.keys.key_map import KeyMap, MenuFire, MenuShortcut, Unbound
 from punt_lux.display.tiling.tile_action import TileAction
@@ -41,7 +42,13 @@ def test_display_owned_chord_resolves_to_its_tile_action(
 
 
 def test_every_tile_action_has_a_chord(key_map: KeyMap) -> None:
-    assert set(key_map.bindings.values()) == set(TileAction)
+    tiles = {b for b in key_map.bindings.values() if isinstance(b, TileAction)}
+    assert tiles == set(TileAction)
+
+
+def test_every_display_command_has_a_chord(key_map: KeyMap) -> None:
+    commands = {b for b in key_map.bindings.values() if isinstance(b, DisplayCommand)}
+    assert commands == set(DisplayCommand)
 
 
 def test_hub_item_with_mod_return_fires_on_lux_return(key_map: KeyMap) -> None:
@@ -96,9 +103,9 @@ def test_hub_item_cannot_take_a_display_chord(key_map: KeyMap) -> None:
 
 def test_first_hub_item_keeps_a_contested_chord(key_map: KeyMap) -> None:
     mapped = key_map.with_menu(
-        [MenuShortcut("first", "Mod+K"), MenuShortcut("second", "Mod+K")]
+        [MenuShortcut("first", "Mod+Y"), MenuShortcut("second", "Mod+Y")]
     )
-    assert mapped.resolve(Chord.lux("K")) == MenuFire("first")
+    assert mapped.resolve(Chord.lux("Y")) == MenuFire("first")
 
 
 def test_literal_cmd_item_binds_on_mac_only() -> None:

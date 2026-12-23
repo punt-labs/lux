@@ -27,7 +27,6 @@ from punt_lux.display.tiling.tile_action import TileAction
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from punt_lux.display.keys.key_layout import KeyLayout
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.frame import Frame
     from punt_lux.display.window_chrome import WindowChromeCommands
@@ -54,24 +53,21 @@ _TILE_COMMANDS = (
 
 @final
 class TileCommands:
-    """The tile actions as menu items, each showing its chord as the shortcut."""
+    """The tile actions as menu items; their keys are listed in the Keys panel."""
 
     _is_tiling: Callable[[], bool]
     _on_tile_action: Callable[[TileAction], None]
-    _layout: KeyLayout
-    __slots__ = ("_is_tiling", "_layout", "_on_tile_action")
+    __slots__ = ("_is_tiling", "_on_tile_action")
 
     def __new__(
         cls,
         *,
         is_tiling: Callable[[], bool],
         on_tile_action: Callable[[TileAction], None],
-        layout: KeyLayout,
     ) -> Self:
         self = super().__new__(cls)
         self._is_tiling = is_tiling
         self._on_tile_action = on_tile_action
-        self._layout = layout
         return self
 
     def items(self) -> list[MenuItem]:
@@ -80,7 +76,6 @@ class TileCommands:
             MenuItem(
                 label,
                 partial(self._on_tile_action, action),
-                shortcut=self._layout.shortcut_text(action),
                 enabled=self._is_tiling() or action is TileAction.CLOSE,
             )
             for label, action in _TILE_COMMANDS
@@ -162,7 +157,6 @@ class WindowsMenu:
         on_tile_action: Callable[[TileAction], None],
         on_raise_frame: Callable[[str, HubId], None],
         chrome: WindowChromeCommands,
-        layout: KeyLayout,
     ) -> Self:
         self = super().__new__(cls)
         self._get_frames = get_frames
@@ -170,9 +164,7 @@ class WindowsMenu:
         self._on_fit_all = on_fit_all
         self._is_tiling = is_tiling
         self._chrome = chrome
-        self._tiles = TileCommands(
-            is_tiling=is_tiling, on_tile_action=on_tile_action, layout=layout
-        )
+        self._tiles = TileCommands(is_tiling=is_tiling, on_tile_action=on_tile_action)
         self._docked = DockedEntries(
             get_docked=get_docked, addressing=addressing, on_raise_frame=on_raise_frame
         )

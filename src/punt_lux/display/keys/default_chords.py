@@ -32,6 +32,8 @@ class DefaultChords:
         KeyAction.TOGGLE_SPLIT: "J",
         KeyAction.TOGGLE_FULLSCREEN: "F",
         KeyAction.TOGGLE_FLOAT: "T",
+        KeyAction.TOGGLE_KEYS: "K",
+        KeyAction.TOGGLE_NAMES: "N",
     }
     __slots__ = ()
 

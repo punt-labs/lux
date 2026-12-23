@@ -34,17 +34,17 @@ def _shown(sections: HubSections, menus: ReplicatedMenus) -> list[str]:
 
 
 def test_a_named_item_shows_the_chord_the_keymap_gave_it() -> None:
-    sections, menus = _sections({"new-terminal": "Mod+K"})
-    assert _shown(sections, menus) == ["Mod+K", "Mod+N"]
+    sections, menus = _sections({"new-terminal": "Mod+Y"})
+    assert _shown(sections, menus) == ["Mod+Y", "Mod+N"]
 
 
 def test_the_sections_are_not_rebuilt_while_the_menus_are_unchanged() -> None:
-    sections, menus = _sections({"new-terminal": "Mod+K"})
+    sections, menus = _sections({"new-terminal": "Mod+Y"})
     assert sections.of(menus) is sections.of(menus)
 
 
 def test_the_sections_are_rebuilt_when_the_menus_are_replaced() -> None:
-    sections, menus = _sections({"new-terminal": "Mod+K"})
+    sections, menus = _sections({"new-terminal": "Mod+Y"})
     before = sections.of(menus)
     menus.replace_callback_menus([_NEW_TERMINAL], HubId.stub())
     assert sections.of(menus) is not before

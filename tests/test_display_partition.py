@@ -1476,7 +1476,7 @@ class TestFrameVisibilityPartitions:
         assert server._scenes.frames["f1"].is_on_screen is True
 
     def test_fit_all_undocks_every_docked_frame(self):
-        """_request_fit_all() brings the dock back on screen to be fitted."""
+        """request_fit_all() brings the dock back on screen to be fitted."""
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)

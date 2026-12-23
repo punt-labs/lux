@@ -13,6 +13,7 @@ from punt_lux.display.keys.shortcut import Shortcut
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
+    from punt_lux.display.keys.display_command import DisplayCommand
     from punt_lux.display.tiling.tile_action import TileAction
 
 __all__ = ["KeyMap", "MenuBinding", "MenuFire", "MenuShortcut", "Unbound"]
@@ -49,24 +50,26 @@ class MenuFire:
 
 @final
 class KeyMap:
-    """Resolve one chord to a tile action, a Hub menu item, or nothing.
+    """Resolve one chord to a tile action, a Display command, a Hub item, or nothing.
 
-    The Display owns the tile bindings. A Hub menu item that declares a shortcut
-    adds one more, unless its chord is already taken or is the terminal's copy
-    or paste, which no binding may use.
+    The Display owns the tile and Display-command bindings. A Hub menu item that
+    declares a shortcut adds one more, unless its chord is already taken or is
+    the terminal's copy or paste, which no binding may use.
     """
 
     LUX_MODIFIER: ClassVar[Modifier] = Modifier.LUX
     RESERVED_KEYS: ClassVar[frozenset[str]] = frozenset({"C", "V"})
 
-    _bindings: dict[Chord, TileAction | MenuFire]
+    _bindings: dict[Chord, TileAction | DisplayCommand | MenuFire]
     _platform: Platform
     __slots__ = ("_bindings", "_platform")
 
     def __new__(
         cls,
         platform: Platform,
-        bindings: Mapping[Chord, TileAction | MenuFire] = MappingProxyType({}),
+        bindings: Mapping[
+            Chord, TileAction | DisplayCommand | MenuFire
+        ] = MappingProxyType({}),
     ) -> Self:
         self = super().__new__(cls)
         self._platform = platform
@@ -85,7 +88,7 @@ class KeyMap:
             bindings[chord] = MenuFire(item.item_key)
         return type(self)(self._platform, bindings)
 
-    def resolve(self, chord: Chord) -> TileAction | MenuFire | Unbound:
+    def resolve(self, chord: Chord) -> TileAction | DisplayCommand | MenuFire | Unbound:
         """Return what ``chord`` does."""
         return self._bindings.get(chord, Unbound.NOTHING)
 
@@ -95,7 +98,7 @@ class KeyMap:
         return frozenset(chord.key for chord in self._bindings)
 
     @property
-    def bindings(self) -> dict[Chord, TileAction | MenuFire]:
+    def bindings(self) -> dict[Chord, TileAction | DisplayCommand | MenuFire]:
         """Return a copy of every binding."""
         return dict(self._bindings)
 

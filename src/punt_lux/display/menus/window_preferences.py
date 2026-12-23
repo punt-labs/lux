@@ -44,6 +44,14 @@ class WindowPreferences(Protocol):
         """The scale every font is drawn at."""
         ...
 
+    @property
+    def tile_names_shown(self) -> bool:
+        """Whether tiles show their names in their borders."""
+        ...
+
+    def toggle_tile_names(self) -> None:
+        """Show the tile names when hidden and hide them when shown."""
+
     def set_decorated(self, *, decorated: bool) -> None:
         """Toggle the window's title bar."""
 

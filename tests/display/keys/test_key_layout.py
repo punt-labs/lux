@@ -21,14 +21,15 @@ def test_defaults_bind_every_action_once(platform: Platform) -> None:
     assert len(set(layout.chords.values())) == len(KeyAction)
 
 
-def test_every_action_but_new_terminal_is_a_tile_action() -> None:
-    tiles = {a.target for a in KeyAction if a is not KeyAction.NEW_TERMINAL}
+def test_every_action_but_the_hub_and_display_ones_is_a_tile_action() -> None:
+    others = {KeyAction.NEW_TERMINAL, KeyAction.TOGGLE_KEYS, KeyAction.TOGGLE_NAMES}
+    tiles = {a.target for a in KeyAction if a not in others}
     assert tiles == set(TileAction)
 
 
 def test_an_entry_rebinds_its_action_and_leaves_the_rest(platform: Platform) -> None:
-    layout = KeyLayout.requested(platform, {"new-terminal": "Mod+K"})
-    assert layout.chords[KeyAction.NEW_TERMINAL] == Chord.lux("K")
+    layout = KeyLayout.requested(platform, {"new-terminal": "Mod+Y"})
+    assert layout.chords[KeyAction.NEW_TERMINAL] == Chord.lux("Y")
     assert layout.chords[KeyAction.CLOSE] == Chord.lux("W")
     assert layout.refusals == ()
 

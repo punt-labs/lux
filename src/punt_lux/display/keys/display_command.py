@@ -1,0 +1,14 @@
+"""DisplayCommand -- what a key can ask the Display itself to do."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+__all__ = ["DisplayCommand"]
+
+
+class DisplayCommand(Enum):
+    """One request to the Display, neither a tile move nor a Hub menu item."""
+
+    SHOW_KEYS = "show-keys"
+    TOGGLE_NAMES = "toggle-names"

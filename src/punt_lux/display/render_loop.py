@@ -43,7 +43,7 @@ from punt_lux.wire.model import RemoteEventHandlerInvocation, SceneMessage
 
 if TYPE_CHECKING:
     from punt_lux.display.connection.arrivals import SceneArrived
-    from punt_lux.display.keys.key_dispatch import KeyDispatch
+    from punt_lux.display.keys.display_keys import DisplayKeys
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.retired_elements import RetiredElements
     from punt_lux.display.window_lifecycle import WindowLifecycle
@@ -67,7 +67,7 @@ class RenderLoop:
     _frame_info_button: FrameInfoButton
     _content_fits: ContentFits
     _tiles: TiledFrames
-    _keys: KeyDispatch
+    _keys: DisplayKeys
     _body: FrameBody
     _painter: FramePainter
     _settings: WindowSettings
@@ -114,6 +114,7 @@ class RenderLoop:
         self._content_fits = ContentFits()
         self._tiles = TiledFrames(self._scenes, self._emit_event, self._content_fits)
         layout = DisplaySetup.layout(handoff.log.record_error)
+        self._keys = DisplaySetup.keys(layout, self._settings.toggle_tile_names)
         self._menus = MenuReplica(
             emit_event=self._emit_event,
             on_raise_frame=self._raise_frame,
@@ -127,17 +128,15 @@ class RenderLoop:
                 on_fit_all=self._request_fit_all,
                 is_tiling=lambda: self._tiles.is_tiling,
                 on_toggle_tiling=self._tiles.toggle_tiling,
-                names_shown=lambda: self._settings.tile_names_shown,
-                on_toggle_names=self._settings.toggle_tile_names,
                 on_tile_action=self._tiles.apply,
                 on_raise_frame=self._raise_frame,
+                on_open_keys=self._keys.open_panel,
                 on_open_performance=self._smoothness.open_window,
                 chrome=WindowChrome(),
-                layout=layout,
             ),
             hub_chords=layout.hub_chords(),
         )
-        self._keys = DisplaySetup.keys(layout, self._tiles, self._menus)
+        self._keys.bind(self._tiles, self._menus)
         self._frame_info_button = FrameInfoButton(
             frame_for=self._scenes.frame, facts_for=self._scenes.owner_facts_for
         )
@@ -364,6 +363,9 @@ class RenderLoop:
         # Every scene renders inside a frame (workspace model); there is no
         # unframed scene surface — the Hub frames every scene at the boundary.
         self._render_frames(imgui)
+
+        # The Keys panel floats above the tiles: it is drawn after them.
+        self._keys.render_panel(imgui)
 
         # Info popup in ImGui's popup layer, above its frame: after the frames, so
         # a glyph press sees it still open on the frame ImGui shuts it.
