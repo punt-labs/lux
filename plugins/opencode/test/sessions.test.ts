@@ -3,6 +3,27 @@ import assert from 'node:assert/strict'
 import { dispatch } from '../src/bridge.ts'
 import { endpoint, type Hub } from '../src/hub.ts'
 import { Sessions, type Host } from '../src/sessions.ts'
+import { Notices } from '../src/notices.ts'
+
+for (const operation of ['topic_subscribe', 'menu_set']) {
+  test(`cancelling the ${operation} response preserves later readiness`, async () => {
+    const notices = new Notices()
+    const {sessions, invoke, cancel} = fixture({connect: async () => ({
+      notices, async close() {}, async call(name) {
+        if (name === operation) cancel.abort()
+        return {content:[]}
+      },
+    })})
+    const seen: string[] = []
+    sessions.onInbox(async id => { seen.push(id) })
+    try {
+      await assert.rejects(invoke('ses_A', operation), {name:'AbortError'})
+      notices.accept({kind:'inbox', pending:true, revision:1})
+      assert.deepEqual(seen, ['ses_A'])
+      assert.equal(await sessions.pending('ses_A'), true)
+    } finally { await sessions.close() }
+  })
+}
 
 function fixture(overrides: Partial<Host> = {}) {
   const records: string[] = []
@@ -30,6 +51,108 @@ function fixture(overrides: Partial<Host> = {}) {
   const invoke = (id = 'ses_A', name = 'ping', args = {}) => sessions.call(id, name, args, cancel.signal)
   return { sessions, records, invoke, cancel }
 }
+
+test('a pending wake request cannot survive checkout disable and re-enable', async () => {
+  const started = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+  let active = true
+  const {sessions,invoke,cancel} = fixture({
+    active:async () => active,
+    authorize:async (_,name) => { if (name === 'wake') { started.resolve(); await release.promise } },
+    connect:async () => ({notices:new Notices(),checkpoint:async () => 0,async close(){},async call(name,args){
+      if (name === 'enablement') active = args.action === 'enable'
+      return {content:[{type:'text',text:`Lux repo integration: ${active ? 'enabled' : 'off'}`}]}
+    }}),
+  })
+  try {
+    const request = sessions.wake('ses_A',true,cancel.signal)
+    await started.promise
+    await invoke('ses_B','enablement',{action:'disable'})
+    await invoke('ses_B','enablement',{action:'enable'})
+    release.resolve()
+    await assert.rejects(request)
+    assert.equal(sessions.grant('ses_A'),undefined)
+  } finally { await sessions.close() }
+})
+
+test('a notice held on the socket before consent cannot wake after consent', async () => {
+  const notices = new Notices()
+  const {sessions,invoke,cancel} = fixture({connect:async () => ({notices,checkpoint:async () => 1,
+    async close(){},async call(){return {content:[]}}})})
+  const revisions:number[] = []
+  sessions.onDelivery(id => { const revision = sessions.grant(id)?.revision; if (revision) revisions.push(revision) })
+  try {
+    await invoke('ses_A','topic_subscribe')
+    await sessions.wake('ses_A',true,cancel.signal)
+    notices.accept({kind:'inbox',revision:1,pending:true})
+    assert.deepEqual(revisions,[])
+    assert.equal(await sessions.pending('ses_A'),true)
+    notices.accept({kind:'inbox',revision:2,pending:false})
+    notices.accept({kind:'inbox',revision:3,pending:true})
+    assert.deepEqual(revisions,[3])
+  } finally { await sessions.close() }
+})
+
+test('a stalled sidebar cannot postpone delivery or apply consent retroactively',async () => {
+  const notices = new Notices(), gate = Promise.withResolvers<void>()
+  const {sessions,invoke,cancel} = fixture({connect:async () => ({notices,checkpoint:async () => notices.revision,async close(){},async call(){return {content:[]}}})})
+  const revisions:number[] = []
+  sessions.onDelivery(id => { revisions.push(sessions.grant(id)!.revision) })
+  sessions.onInbox(() => gate.promise)
+  try {
+    await invoke('ses_A','topic_subscribe')
+    notices.accept({kind:'inbox',revision:1,pending:true})
+    await sessions.wake('ses_A',true,cancel.signal)
+    assert.deepEqual(revisions,[])
+    notices.accept({kind:'inbox',revision:2,pending:false})
+    notices.accept({kind:'inbox',revision:3,pending:true})
+    assert.deepEqual(revisions,[0,3])
+    await sessions.wake('ses_A',false,cancel.signal)
+    notices.accept({kind:'inbox',revision:4,pending:false})
+    notices.accept({kind:'inbox',revision:5,pending:true})
+    await sessions.wake('ses_A',true,cancel.signal)
+    gate.resolve()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(revisions,[0,3])
+  } finally { gate.resolve(); await sessions.close() }
+})
+
+test('a failed notification does not drop subsequent invalidations',async () => {
+  const notices = new Notices(), gate = Promise.withResolvers<void>()
+  const {sessions,invoke} = fixture({connect:async () => ({notices,async close(){},async call(){return {content:[]}}})})
+  let calls = 0
+  sessions.onInbox(async () => { if (++calls === 1) await gate.promise })
+  try {
+    await invoke('ses_A','topic_subscribe')
+    notices.accept({kind:'inbox',revision:1,pending:true})
+    notices.accept({kind:'inbox',revision:2,pending:false})
+    gate.reject(Error('lost'))
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(calls,2)
+  } finally { await sessions.close() }
+})
+
+test('legacy Hub reports missing wake support without asking for permissions', async () => {
+  const requests:string[] = []
+  const {sessions,invoke,cancel} = fixture({authorize:async (_,name) => { requests.push(name) }})
+  try {
+    await invoke()
+    await assert.rejects(sessions.wake('ses_A',true,cancel.signal), /running Lux Hub does not support wake/)
+    assert.deepEqual(requests,['ping'])
+    assert.equal(sessions.grant('ses_A'),undefined)
+  } finally { await sessions.close() }
+})
+
+test('toggling an established owner never requests a session listing', async () => {
+  const requests:string[] = []
+  const {sessions,invoke,cancel} = fixture({authorize:async (_,name)=>{requests.push(name)},
+    connect:async () => ({notices:new Notices(),checkpoint:async () => 0,async close(){},async call(){return {content:[]}}})})
+  try {
+    await invoke()
+    assert.equal(await sessions.wake('ses_A','toggle',cancel.signal),true)
+    assert.equal(await sessions.wake('ses_A','toggle',cancel.signal),false)
+    assert.deepEqual(requests,['ping','wake'])
+  } finally { await sessions.close() }
+})
 
 test('two concurrent calls share one private owner; a fork has its own generation', async () => {
   const { invoke, records, sessions } = fixture()

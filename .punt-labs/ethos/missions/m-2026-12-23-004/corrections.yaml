@@ -1,0 +1,27 @@
+entries:
+    - correction:
+        author: claude
+        corrected: The final local review reproduced delayed pre-consent delivery. In 0ac55523 the plugin requests the Hub revision before admitting wake, and excludes earlier input. This adds a WebSocket checkpoint in the Hub, wire models and tests beyond the TypeScript mission. The combined branch carries both missions.
+        evidence:
+            - name: OpenCode 76 tests and native private Hub
+              status: pass
+            - name: 110 Hub and wire tests
+              status: pass
+        kind: decision
+        mission: m-2026-12-23-004
+        round: 0
+      created_at: "2026-12-23T06:21:19Z"
+      id: 80b2a484b154e9807dad0cdef462b4ec
+    - correction:
+        author: claude
+        corrected: Check project identity at the final wake boundary. The sidebar excludes quarantined scenes and retains a frame until removal is confirmed. All three regression tests failed first and passed after the fixes.
+        evidence:
+            - name: 79 plugin tests and TypeScript
+              status: pass
+        kind: decision
+        mission: m-2026-12-23-004
+        round: 0
+      created_at: "2026-12-23T06:32:33Z"
+      id: 49b11e29910fae098b07838d067c1278
+mission: m-2026-12-23-004
+version: 1

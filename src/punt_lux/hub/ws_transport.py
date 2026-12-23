@@ -110,7 +110,8 @@ class HubListenTransport:
     def _uses_inbox(websocket: WebSocket, identity: ClientIdentity) -> bool:
         """Negotiate a listen leg that leaves topic delivery to MCP."""
         offered = websocket.scope.get("subprotocols", ())
-        return identity.kind == "mcp-session" and HubListenSession.INBOX in offered
+        protocols = {HubListenSession.INBOX, HubListenSession.NOTIFY}
+        return identity.kind == "mcp-session" and not protocols.isdisjoint(offered)
 
     @staticmethod
     def _identity_of(declaration: dict[str, object] | None) -> ClientIdentity | None:

@@ -82,6 +82,8 @@ check-models: ## Type-check and model-check readiness, display lifecycle, regist
 	PROBCLI="$(PROBCLI)" scripts/verify_late_display_grace_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_commit_on_idle_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_opencode_sessions_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_inbox_notices.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_opencode_wake.sh
 
 # CI compares PRs with their merge base and pushes to main with the pre-push
 # tip (github.event.before). Without BASE_REF, the package resolves the merge

@@ -1,10 +1,12 @@
 import WebSocket from 'ws'
 import { z } from 'zod'
+import { Notices } from './notices.ts'
 
 export type Identity = { kind: 'mcp-session', name: string, host: string, repo: string, agent: 'opencode' }
 
 const ready = z.object({ kind: z.literal('ready'), connection_id: z.string().regex(/^[0-9a-f]{16}$/) })
 const request = z.object({ kind: z.literal('request'), request_id: z.string() })
+const boundary = z.strictObject({kind:z.literal('checkpoint'),id:z.int().positive(),revision:z.int().nonnegative()})
 
 // The Hub supplies the same ownership key it uses for an SDK listener.
 // Never accept a session_key supplied by the model or by a configuration URL.
@@ -13,20 +15,58 @@ export async function listen(endpoint: URL, identity: Identity) {
   url.protocol = 'ws:'
   const headers = Object.fromEntries(Object.entries(identity).map(([key, value]) =>
     [`X-Lux-Client-${key}`, encodeURIComponent(value)]))
-  const socket = new WebSocket(url, 'lux.mcp-inbox', { headers, handshakeTimeout: 8000, maxPayload: 1048576 })
+  const protocol = 'lux.mcp-inbox.notify'
+  const socket = new WebSocket(url, [protocol, 'lux.mcp-inbox'], { headers, handshakeTimeout: 8000, maxPayload: 1048576 })
+  const notices = new Notices()
   const lost = new AbortController()
+  let sequence = 0
+  let waiting: {id:number, resolve:(revision:number)=>void} | undefined
+  async function checkpoint(cancel:AbortSignal) {
+    const signal = AbortSignal.any([cancel,lost.signal,AbortSignal.timeout(5000)])
+    signal.throwIfAborted()
+    const id = ++sequence
+    const reply = Promise.withResolvers<number>()
+    const abort = () => reply.reject(signal.reason)
+    waiting = {id,resolve:reply.resolve}
+    signal.addEventListener('abort',abort,{once:true})
+    try {
+      socket.send(JSON.stringify({kind:'renew',checkpoint:id}))
+      return await reply.promise
+    } finally {
+      signal.removeEventListener('abort',abort)
+      if (waiting?.id === id) waiting = undefined
+    }
+  }
   const opened = Promise.withResolvers<string>()
   const expired = setTimeout(() => socket.terminate(), 10000)
   socket.on('error', () => socket.terminate())
   socket.once('close', () => {
+    notices.close()
     lost.abort()
     opened.reject(Error('Lux listener closed before readiness'))
   })
-  socket.once('message', data => {
+  // The ready frame and the initial backlog hint may arrive in one TCP read.
+  // Install a single handler before awaiting readiness so neither is missed.
+  let identified = false
+  socket.on('message', data => {
     try {
-      if (socket.protocol !== 'lux.mcp-inbox') throw Error('Unsupported Lux listener')
-      opened.resolve(ready.parse(JSON.parse(data.toString())).connection_id)
-    } catch (error) { opened.reject(error) }
+      const raw = JSON.parse(data.toString())
+      if (!identified) {
+        if (![protocol, 'lux.mcp-inbox'].includes(socket.protocol)) throw Error('Unsupported Lux listener')
+        opened.resolve(ready.parse(raw).connection_id)
+        identified = true
+      } else if (socket.protocol === protocol && raw.kind === 'inbox') {
+        notices.accept(raw)
+      } else if (socket.protocol === protocol && raw.kind === 'checkpoint') {
+        const mark = boundary.parse(raw)
+        if (waiting?.id === mark.id) waiting.resolve(mark.revision)
+      } else {
+        // An agent is not an applet. Refuse arbitrary service requests.
+        const frame = request.parse(raw)
+        socket.send(JSON.stringify({ kind: 'refusal', request_id: frame.request_id,
+          code: 'rejected', reason: 'An OpenCode conversation does not provide applet services.' }))
+      }
+    } catch { opened.reject(Error('Invalid Lux listener message')); socket.terminate() }
   })
   try {
     const key = await opened.promise
@@ -40,16 +80,7 @@ export async function listen(endpoint: URL, identity: Identity) {
     }, 15000)
     renewal.unref()
     socket.once('close', () => clearInterval(renewal))
-    socket.on('message', data => {
-      // Persistent applets own business callbacks. Never run arbitrary
-      // service requests on behalf of a conversation.
-      try {
-        const frame = request.parse(JSON.parse(data.toString()))
-        socket.send(JSON.stringify({ kind: 'refusal', request_id: frame.request_id,
-          code: 'rejected', reason: 'An OpenCode conversation does not provide applet services.' }))
-      } catch { socket.terminate() }
-    })
-    return { mcp, lost: lost.signal, close: () => socket.terminate() }
+    return { mcp, checkpoint, notices: socket.protocol === protocol ? notices : undefined, lost: lost.signal, close: () => socket.terminate() }
   } catch (error) {
     socket.terminate()
     throw error

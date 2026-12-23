@@ -3,6 +3,9 @@ import { hostname } from 'node:os'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Args, Hub } from './hub.ts'
 import type { Identity } from './listener.ts'
+import type { Notices } from './notices.ts'
+import { SceneIndex } from './scene-index.ts'
+import type { Sidebar } from './rpc.ts'
 
 export interface Host {
   verify(id: string, admin: boolean): Promise<string>
@@ -16,6 +19,8 @@ export class Refusal extends Error {}
 class ActivationPending extends Refusal {}
 
 class Owner {
+  readonly scenes = new SceneIndex()
+  offline = false
   readonly stop = new AbortController()
   readonly generation = randomUUID()
   repo?: string
@@ -23,12 +28,20 @@ class Owner {
   waiting = 0
   established = false
   connectionID?: string
+  notices?: Notices
+  wake?: AbortController
+  boundary = 0
+  requesting?: AbortController
+  lost?: AbortSignal
+  notifying = false
+  dirty = false
   unwatch?: () => void
-  get active() { return this.approvals > 0 || this.opening !== undefined }
+  get active() { return this.approvals > 0 || this.opening !== undefined || !!this.requesting }
   // A single in-flight handshake per owner; never serialize a publish behind recv.
   opening?: Promise<Hub>
 
   async close(): Promise<void> {
+    this.scenes.close()
     this.unwatch?.()
     this.stop.abort()
     const hub = await this.opening?.catch(() => undefined)
@@ -46,10 +59,140 @@ export class Sessions {
   readonly #owners = new Map<string, Owner>()
   readonly #admin = new Map<string, Owner>()
   readonly #changing = new Set<string>()
+  #notify?: (id: string) => Promise<void>
+  #deliver?: (id: string) => void
+  #update?: (id:string) => Promise<void>
   #closed = false
   #watch?: ReturnType<typeof setTimeout>
 
   constructor(host: Host) { this.#host = host }
+
+  onInbox(notify: (id: string) => Promise<void>) { this.#notify = notify }
+  onDelivery(deliver: (id: string) => void) { this.#deliver = deliver }
+
+  #monitor(id: string, owner: Owner, root: string) {
+    owner.unwatch ??= this.#host.monitor?.(root, () => {
+      if (this.#owners.get(id) === owner) void this.#retire(this.#owners, id).catch(() => console.warn('Lux: checkout cleanup failed.'))
+    })
+    this.#watchPolicy()
+  }
+
+  onUpdate(update:(id:string) => Promise<void>) { this.#update = update }
+  #publish(id:string) {
+    if (!this.#closed) void this.#update?.(id).catch(() => console.warn('Lux sidebar update unavailable.'))
+  }
+
+  async sidebar(id:string):Promise<Sidebar> {
+    const root = await this.#host.verify(id,true)
+    if (this.#host.active && !await this.#host.active(root)) return {status:'disabled',wake:false,scenes:[]}
+    const owner = this.#owners.get(id)
+    if (this.#closed || !owner?.established || owner.repo !== root || owner.lost?.aborted) {
+      return {status:'disconnected',wake:false,scenes:[]}
+    }
+    return {status:owner.offline ? 'offline' : 'connected',wake:!!this.grant(id),scenes:owner.scenes.titles}
+  }
+
+  async connect(id:string, signal:AbortSignal) {
+    if (this.#owners.get(id)?.lost?.aborted) await this.#retire(this.#owners,id)
+    await this.call(id,'ping',{},signal,true)
+    const owner = this.#owners.get(id)
+    if (owner && !owner.offline) await this.call(id,'scene_ls',{},signal,true)
+    return this.sidebar(id)
+  }
+
+  async authorizeWake(id: string, signal: AbortSignal) {
+    await this.#host.verify(id, false)
+    signal.throwIfAborted()
+    await this.#host.authorize(id, 'wake', signal, true)
+    await this.#host.authorize(id, 'topic_recv', signal, true)
+  }
+
+  grant(id: string) {
+    const owner = this.#owners.get(id)
+    if (!owner?.wake || owner.wake.signal.aborted || owner.lost?.aborted || !owner.established) return
+    const revision = owner.notices?.pending ? owner.notices.revision : 0
+    return { signal: owner.wake.signal, revision: revision > owner.boundary ? revision : 0 }
+  }
+
+  async wake(id: string, enabled: boolean | 'toggle' | undefined, signal: AbortSignal) {
+    if (enabled === undefined) return !!this.grant(id)
+    if (enabled === 'toggle') enabled = !this.grant(id) && !this.#owners.get(id)?.requesting
+    if (!enabled) {
+      this.#owners.get(id)?.requesting?.abort()
+      this.#owners.get(id)?.wake?.abort()
+      return false
+    }
+    const owner = this.#owners.get(id) ?? new Owner()
+    this.#owners.set(id, owner)
+    owner.wake?.abort()
+    owner.requesting?.abort()
+    const consent = owner.requesting = new AbortController()
+    const cancel = AbortSignal.any([owner.stop.signal, consent.signal, signal])
+    try {
+      const root = await this.#host.verify(id, false)
+      cancel.throwIfAborted()
+      if (this.#closed || this.#changing.has(root) || (owner.repo && owner.repo !== root)) {
+        throw new Refusal('Lux checkout changed. Check /lux/status.')
+      }
+      owner.repo = root
+      this.#monitor(id, owner, root)
+      if (owner.established) {
+        const hub = await owner.opening
+        if (owner.repo !== root || !hub || hub.lost?.aborted) throw new Refusal('Lux disconnected. Use /lux/connect.')
+        if (!hub.notices) throw new Refusal('The running Lux Hub does not support wake. Use /lux/topic-recv.')
+      }
+      cancel.throwIfAborted()
+      await this.#host.authorize(id, 'wake', cancel, true)
+      cancel.throwIfAborted()
+      if (!owner.established) await this.call(id, 'ping', {}, cancel, true)
+      const hub = await owner.opening
+      const verified = await this.#host.verify(id, false)
+      cancel.throwIfAborted()
+      if (verified !== root || owner.repo !== root || !hub || hub.lost?.aborted || this.#owners.get(id) !== owner) {
+        throw new Refusal('Lux disconnected. Use /lux/connect.')
+      }
+      if (!hub.notices) throw new Refusal('The running Lux Hub does not support wake. Use /lux/topic-recv.')
+      if (!hub.checkpoint) throw new Refusal('The Hub cannot confirm new input. Use /lux/topic-recv.')
+      const boundary = await hub.checkpoint(cancel)
+      cancel.throwIfAborted()
+      if (hub.lost?.aborted || this.#changing.has(root)) throw new Refusal('Lux session changed.')
+      owner.boundary = boundary
+      owner.wake = consent
+      owner.lost = hub.lost
+      const revoke = () => { consent.abort(); void this.#changed(id, owner) }
+      hub.lost?.addEventListener('abort', revoke, {once:true, signal:consent.signal})
+      owner.stop.signal.addEventListener('abort', () => consent.abort(), {once:true, signal:consent.signal})
+      if (this.grant(id)?.revision) this.#deliver?.(id)
+      return true
+    } catch (error) { consent.abort(); throw error }
+    finally {
+      if (owner.requesting === consent) owner.requesting = undefined
+      if (!owner.active) { owner.unwatch?.(); owner.unwatch = undefined }
+    }
+  }
+
+  async pending(id: string): Promise<boolean> {
+    const owner = this.#owners.get(id)
+    if (!owner?.notices || this.#closed) return false
+    try {
+      return await this.#host.verify(id, false) === owner.repo && this.#owners.get(id) === owner && owner.notices.pending
+    } catch { return false }
+  }
+
+  async #changed(id: string, owner: Owner) {
+    owner.dirty = true
+    if (owner.notifying) return
+    owner.notifying = true
+    try {
+      while (owner.dirty && !owner.stop.signal.aborted && this.#owners.get(id) === owner) {
+        owner.dirty = false
+        // The event only invalidates cached state. The recipient rechecks
+        // this exact session via pending, even if the notice was delayed.
+        try { await this.#notify?.(id) }
+        catch { console.warn('Lux inbox notification unavailable. Use /lux/refresh.') }
+      }
+    } finally { owner.notifying = false }
+  }
 
   connection(id: string): string | undefined {
     return this.#owners.get(id)?.connectionID
@@ -67,6 +210,8 @@ export class Sessions {
   async #retire(map: Map<string, Owner>, id: string): Promise<void> {
     const owner = map.get(id)
     map.delete(id)
+    if (owner && map === this.#owners) this.#publish(id)
+    if (owner?.notices?.pending && !this.#closed) void this.#notify?.(id).catch(() => undefined)
     await owner?.close()
   }
 
@@ -162,17 +307,14 @@ export class Sessions {
     }
     const operation = name === 'enablement' ? `enablement ${args.action} ${args.scope ?? 'local'}` : name
     if (!admin) {
-      owner.unwatch ??= this.#host.monitor?.(repo, () => {
-        if (map.get(id) === owner) void this.#retire(map, id).catch(() => console.warn('Lux: checkout cleanup failed.'))
-      })
+      this.#monitor(id, owner, repo)
       owner.approvals++
-      this.#watchPolicy()
     }
     try {
       await this.#host.authorize(id, operation, signal, manager)
       if (!admin && await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
     } catch (error) {
-      if (!owner.opening && owner.approvals === 1) {
+      if (!owner.opening && !owner.requesting && owner.approvals === 1) {
         owner.unwatch?.()
         owner.unwatch = undefined
       }
@@ -223,10 +365,30 @@ export class Sessions {
       const hub = await owner.opening
       if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
       signal.throwIfAborted()
+      const fresh = !owner.established
+      if (fresh) {
+        owner.lost = hub.lost
+        hub.lost?.addEventListener('abort', () => this.#publish(id), {once:true,signal:owner.stop.signal})
+      }
       owner.established = true
       owner.connectionID = hub.connectionID
+      // The Hub can commit registration even if its reply is cancelled.
+      // Arm after authorization and before sending either request.
+      if (!owner.notices && hub.notices && (name === 'topic_subscribe' || name === 'menu_set')) {
+        owner.notices = hub.notices
+        owner.notices.arm(() => {
+          // Capture consent on arrival. A delayed UI update must never start a turn.
+          if (this.#owners.get(id) !== owner || owner.stop.signal.aborted) return
+          if (this.grant(id)) this.#deliver?.(id)
+          void this.#changed(id, owner)
+        })
+      }
+      const before = owner.scenes.version
       const result = await hub.call(name, args, signal)
       signal.throwIfAborted()
+      if (name === 'ping') owner.offline = !!result.isError || !result.content.some(c => c.type === 'text' && c.text.startsWith('pong'))
+      const updated = owner.connectionID && owner.scenes.apply(name,args,result,owner.connectionID,before,() => this.#publish(id))
+      if (fresh || updated || name === 'ping') this.#publish(id)
       return result
     } catch (error) {
       // A policy edit in flight pauses dispatch. Only actual revocation

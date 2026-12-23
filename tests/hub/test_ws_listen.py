@@ -46,6 +46,8 @@ from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
+from punt_lux.hub.inbox import bind_inbox, drop_session, inbox_for, offer
+from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.menu_presence import MarkMenusSink
 from punt_lux.hub.ws_listen import HubListenSession
 from punt_lux.hub.ws_transport import HubListenTransport
@@ -57,6 +59,7 @@ from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.ids import SceneId, Topic
 from punt_lux.wire.model.menu_models import Menu, MenuAction
 from punt_lux.wire.model.messages.listen import CallbackFrame
+from punt_lux.wire.model.messages.observer import ObserverMessage
 from punt_lux.wire.model.messages.relay_frames import ReplyFrame
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.session_callback import CallbackInvocation, SessionCallback
@@ -213,6 +216,66 @@ def test_inbox_listener_keeps_topic_delivery_on_mcp() -> None:
         with pytest.raises(WebSocketDisconnect) as closed:
             ws.receive_json()
         assert closed.value.code == 1002
+
+
+_NOTICES = ["lux.mcp-inbox.notify", "lux.mcp-inbox"]
+
+
+def test_notice_is_scoped_coalesced_and_never_consumes_an_event() -> None:
+    wired = _wired()
+    private = ObserverMessage(topic="form.submit", payload={"answer": "private"})
+    drop_session(_AGENT_CONN)
+    try:
+        with wired.client.websocket_connect(
+            "/ws", headers=dict(_AGENT_HEADERS), subprotocols=_NOTICES
+        ) as ws:
+            assert str(ws.accepted_subprotocol) == _NOTICES[0]
+            assert ws.receive_json()["kind"] == "ready"
+            ws.send_json({"kind": "renew", "checkpoint": 1})
+            assert ws.receive_json() == {"kind": "checkpoint", "id": 1, "revision": 0}
+            with pytest.raises(InboxClosedError):
+                bind_inbox(_AGENT_CONN)
+            inbox = inbox_for(_AGENT_CONN)
+            assert offer(_AGENT_CONN, private)
+            assert ws.receive_json() == {
+                "kind": "inbox",
+                "revision": 1,
+                "pending": True,
+            }
+            for topic in ("menu.choose", "tree.selected", "markdown.link"):
+                inbox.put(ObserverMessage(topic=topic, payload={"text": "private"}))
+            assert inbox.depth() == 4
+            ws.send_json({"kind": "renew", "checkpoint": 2})
+            assert ws.receive_json() == {"kind": "checkpoint", "id": 2, "revision": 1}
+            assert inbox.depth() == 4
+            assert asyncio.run(inbox.take(0)) == private
+            assert len(inbox.drain()) == 3
+            assert ws.receive_json() == {
+                "kind": "inbox",
+                "revision": 2,
+                "pending": False,
+            }
+            assert asyncio.run(inbox.take(0)) is None
+    finally:
+        drop_session(_AGENT_CONN)
+
+
+def test_notice_reconnect_recovers_queued_work_after_lost_hint() -> None:
+    wired = _wired()
+    inbox = inbox_for(_AGENT_CONN)
+    inbox.put(ObserverMessage(topic="menu.choose", payload={}))
+    try:
+        for _ in range(2):
+            with wired.client.websocket_connect(
+                "/ws", headers=dict(_AGENT_HEADERS), subprotocols=_NOTICES
+            ) as ws:
+                assert str(ws.accepted_subprotocol) == _NOTICES[0]
+                assert ws.receive_json()["kind"] == "ready"
+                assert ws.receive_json()["pending"] is True
+                assert inbox.depth() == 1
+        assert asyncio.run(inbox.take(0)) is not None
+    finally:
+        drop_session(_AGENT_CONN)
 
 
 def test_a_reaped_inbox_listener_cannot_revive_the_old_owner() -> None:

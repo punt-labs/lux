@@ -7,6 +7,7 @@ import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { withHost } from './host/open-code.mjs'
+import { Lux } from '../src/rpc.ts'
 
 const root = await mkdtemp('/tmp/lux-recover-')
 const repo = resolve(import.meta.dirname, '../../..')
@@ -69,6 +70,7 @@ async function stop() {
 
 async function exercise({ session, client, location, crash }) {
   const a = await session('Owner')
+  const wake = async enabled => (await client.rpc(Lux).wake({sessionID:a.id, enabled}, {location})).enabled
   await a.call('topic_subscribe', topic)
   const form = { ...scene, frame_id: 'form', frame_lifetime: 'owned',
     elements: [{ kind: 'input_text', id: 'answer', label: 'Answer', value: 'in progress' }] }
@@ -89,19 +91,24 @@ async function exercise({ session, client, location, crash }) {
   assert.match(await a.call('topic_recv'), /event:form.reconnect/)
   assert.match(await a.call('scene_inspect', scene), /in progress/)
   console.log('Idle conversation retained its form and subscription beyond the Hub lease')
+  assert.equal(await wake(true), true)
   await stop()
+  await until(async () => !await wake(), 'disconnect revokes wake')
   await start(join(root, 'replacement'), 5)
   const uncertain = await a.call('scene_update', { ...scene, patches: [{ id: 'answer', set: { value: 'late' } }] })
   assert.match(uncertain, /Delivery is uncertain/)
   assert.match(await a.call('scene_inspect', scene), /not_found/)
+  assert.equal(await wake(), false)
   console.log('Hub crash with pending form: explicit connection loss, no replay, fresh owner sees not_found')
   assert.match(await a.call('topic_subscribe', topic), /subscribed/)
   assert.match(await a.call('scene_show', form), /shown:pending/)
+  assert.equal(await wake(true), true)
   await client.location.reload({ location })
   await until(async () => (await client.mcp.list({ location })).data.some(server =>
     server.name === 'lux' && server.status.status === 'connected'), 'reload')
   assert.match(await a.call('topic_recv'), /never subscribed|session ended/)
-  console.log('OpenCode reload discarded the old subscription')
+  assert.equal(await wake(), false)
+  console.log('Hub disconnect and OpenCode reload retired wake consent and the old subscription')
   assert.match(await a.call('topic_subscribe', topic), /subscribed/)
   assert.equal(await a.call('topic_recv'), 'none')
   const count = async () => (await (await fetch(`http://127.0.0.1:${port}/health`)).json()).sessions

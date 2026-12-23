@@ -24,7 +24,9 @@ from punt_lux.hub.inbox_waiter import RecvWaiter
 from punt_lux.hub.wait_call import WaitCall
 
 if TYPE_CHECKING:
+    from punt_lux.hub.inbox_notice import InboxNotice
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.messages.inbox_frame import InboxFrame
     from punt_lux.wire.model.messages.observer import ObserverMessage
 
 __all__ = ["INBOX_CAPACITY", "BoundedInbox"]
@@ -57,15 +59,38 @@ class BoundedInbox:
 
     _lock: threading.Lock
     _phase: OpenInbox | ClosedInbox
-    __slots__ = ("_lock", "_phase")
+    _notice: InboxNotice | None
+    __slots__ = ("_lock", "_notice", "_phase")
 
     def __new__(
         cls, connection_id: ConnectionId, capacity: int = INBOX_CAPACITY
     ) -> Self:
         self = super().__new__(cls)
         self._lock = threading.Lock()
+        self._notice = None
         self._phase = OpenInbox(connection_id, capacity)
         return self
+
+    def watch(self, notice: InboxNotice | None) -> None:
+        """Replace the socket subscription and sample the backlog atomically."""
+        with self._lock:
+            self._notice = notice
+            self._changed()
+
+    def checkpoint(self, notice: InboxNotice, request: int) -> None:
+        """Serialize a consent boundary against puts, drains and replacement."""
+        with self._lock:
+            if self._notice is notice:
+                notice.checkpoint(request)
+
+    def sample(self, notice: InboxNotice) -> InboxFrame | None:
+        """Only the current socket can read the latest pending flag."""
+        with self._lock:
+            return notice.sample() if self._notice is notice else None
+
+    def _changed(self, *, published: bool = False) -> None:
+        if self._notice is not None:
+            self._notice.observe(self._phase.depth(), published=published)
 
     def put(self, message: ObserverMessage) -> None:
         """Hand ``message`` to the first parked wait, else enqueue it.
@@ -75,6 +100,7 @@ class BoundedInbox:
         """
         with self._lock:
             self._phase.admit(message)
+            self._changed(published=True)
 
     async def take(self, timeout: float) -> ObserverMessage | None:
         """Return the next message, parking up to ``timeout`` seconds for one.
@@ -93,6 +119,7 @@ class BoundedInbox:
         """
         with self._lock:
             entry = self._phase.poll_or_park(timeout)
+            self._changed()
         if not isinstance(entry, RecvWaiter):
             return entry
         return await WaitCall(entry, self._abandon, self._conclude).run(timeout)
@@ -101,11 +128,14 @@ class BoundedInbox:
         """Close the inbox: discard the queue and end every parked wait. Idempotent."""
         with self._lock:
             self._phase = self._phase.closed()
+            self._notice = None
 
     def drain(self) -> tuple[ObserverMessage, ...]:
         """Return every queued message in arrival order and clear the inbox."""
         with self._lock:
-            return self._phase.drain()
+            messages = self._phase.drain()
+            self._changed()
+            return messages
 
     def depth(self) -> int:
         """Return the queued-but-undelivered count -- observational, per ``len()``."""
@@ -124,3 +154,4 @@ class BoundedInbox:
     def _abandon(self, waiter: RecvWaiter) -> None:
         with self._lock:
             self._phase.abandon(waiter)
+            self._changed()

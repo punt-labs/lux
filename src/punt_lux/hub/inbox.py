@@ -11,13 +11,13 @@ does, including the bounded drop-oldest backstop.
 from __future__ import annotations
 
 import logging
-import threading
 from typing import TYPE_CHECKING
 
 from punt_lux.hub.hub import hub
 from punt_lux.hub.hub_store_factory import hub_lifecycle
 from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import BoundedInbox
+from punt_lux.hub.inbox_registry import registry
 
 if TYPE_CHECKING:
     from punt_lux.kernel.client_host import ClientHost
@@ -38,22 +38,13 @@ logger = logging.getLogger(__name__)
 
 # The lock guards allocation of a new inbox on first subscribe so two callers
 # never see different instances for the same connection.
-_inboxes: dict[ConnectionId, BoundedInbox] = {}
-_inboxes_lock = threading.Lock()
-
-
-def _inbox_for_locked(connection_id: ConnectionId) -> BoundedInbox:
-    """Return (creating if needed) the connection's inbox; caller holds the lock."""
-    if (existing := _inboxes.get(connection_id)) is not None:
-        return existing
-    _inboxes[connection_id] = BoundedInbox(connection_id)
-    return _inboxes[connection_id]
+_inboxes_lock = registry.lock
 
 
 def inbox_for(connection_id: ConnectionId) -> BoundedInbox:
     """Return (creating if needed) the connection's inbox."""
     with _inboxes_lock:
-        return _inbox_for_locked(connection_id)
+        return registry.ensure(connection_id)
 
 
 def drain_inbox(connection_id: ConnectionId) -> tuple[ObserverMessage, ...]:
@@ -63,11 +54,9 @@ def drain_inbox(connection_id: ConnectionId) -> tuple[ObserverMessage, ...]:
     producer's ``put`` lands in the new inbox, never racing with the drain on
     the snapshot. The old inbox is closed, so a wait parked on it ends.
     """
-    with _inboxes_lock:
-        old = _inboxes.get(connection_id)
-        if old is None:
-            return ()
-        _inboxes[connection_id] = BoundedInbox(connection_id)
+    old = registry.replace(connection_id)
+    if old is None:
+        return ()
     drained = old.drain()
     old.close()
     return drained
@@ -88,7 +77,7 @@ def bind_inbox(connection_id: ConnectionId) -> BoundedInbox:
         InboxClosedError: the session has no inbox: it ended, or never subscribed.
     """
     with _inboxes_lock:
-        inbox = _inboxes.get(connection_id)
+        inbox = registry.lookup(connection_id)
     if inbox is None:
         msg = "the session has no inbox: it ended, or never subscribed"
         raise InboxClosedError(msg)
@@ -141,7 +130,7 @@ def ensure_writer(connection_id: ConnectionId, host: ClientHost) -> None:
                         message.topic,
                     )
                     return False
-                _inbox_for_locked(connection_id).put(message)
+                registry.ensure(connection_id).put(message)
                 return True
 
         hub.register_writer(connection_id, _writer)
@@ -150,7 +139,7 @@ def ensure_writer(connection_id: ConnectionId, host: ClientHost) -> None:
 def inbox_depth_for(connection_id: ConnectionId) -> int:
     """Return the queued-but-undelivered count -- observational, per ``qsize()``."""
     with _inboxes_lock:
-        inbox = _inboxes.get(connection_id)
+        inbox = registry.lookup(connection_id)
     return inbox.depth() if inbox is not None else 0
 
 
@@ -160,10 +149,7 @@ def drop_session(connection_id: ConnectionId) -> None:
     Closing ends every wait parked on it, so a ``topic_recv`` wait learns its
     session ended instead of timing out.
     """
-    with _inboxes_lock:
-        inbox = _inboxes.pop(connection_id, None)
-    if inbox is not None:
-        inbox.close()
+    registry.drop(connection_id)
 
 
 def offer(connection_id: ConnectionId, message: ObserverMessage) -> bool:
@@ -183,7 +169,7 @@ def offer(connection_id: ConnectionId, message: ObserverMessage) -> bool:
     ``docs/specs/writer_publish_generation.tex``).
     """
     with _inboxes_lock:
-        inbox = _inboxes.get(connection_id)
+        inbox = registry.lookup(connection_id)
         if inbox is None:
             return False
         inbox.put(message)

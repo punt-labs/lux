@@ -30,7 +30,10 @@ export default Plugin.define({
       return route.type === 'session' ? route.sessionID : undefined
     }
     const location = () => ctx.location ?? ctx.data.location.default()
-    const view = panel(ctx, current)
+    const view = panel(ctx, current, async (sessionID, signal) =>
+      rpc.sidebar({ sessionID }, { location: location(), signal }))
+    const updates = rpc.events.on('changed', ({data}) => { void view.changed(data.sessionID) })
+    const unsubscribe = rpc.events.on('inbox', ({ data }) => { void view.changed(data.sessionID) })
     const warn = (message: string) => ctx.ui.toast.show({ message, variant: 'warning' })
     async function argumentsFor(verb: Verb, sessionID: string): Promise<string | undefined> {
       const kind = choose[verb]
@@ -94,7 +97,9 @@ export default Plugin.define({
             location: location(), signal: wait ? AbortSignal.any([wait.signal, deadline]) : deadline,
           })
           if (current() !== sessionID) return
-          if (verb === 'topic-recv' || name === 'lux' || 'scope' in action || result.error) view.invalidate()
+          if (verb === 'topic-recv' || name === 'lux' || 'scope' in action || result.error) {
+            void view.changed(sessionID)
+          }
           if (result.unsaved) warn('Lux returned a result but could not save it to the conversation.')
           if (wait) waits.delete(sessionID)
           await present(ctx, result, sessionID)
@@ -106,11 +111,39 @@ export default Plugin.define({
         }
       },
     }))
+    commands.push({ id: 'lux.wake', title: 'Toggle automatic Lux turns', group: 'Lux', palette: true,
+      slash: { name: 'lux/wake' }, async run() {
+        const sessionID = current()
+        if (!sessionID) return warn('Open an OpenCode conversation first.')
+        try {
+          const result = await rpc.wake({sessionID, enabled:'toggle'}, {location:location(), signal:AbortSignal.timeout(45000)})
+          if (current() !== sessionID) return
+          if (result.error) return warn(result.error)
+          ctx.ui.toast.show({variant:'info',message:result.enabled ? 'Lux wake on · Model charges may apply' : 'Lux wake off'})
+        } catch { if (current() === sessionID) warn('Lux wake did not answer. Check the sidebar.') }
+        finally { void view.changed(sessionID) }
+      } })
+    commands.push({id:'lux.connect',title:'Connect this conversation to Lux',group:'Lux',palette:true,
+      slash:{name:'lux/connect'},async run() {
+        const sessionID = current()
+        if (!sessionID) return warn('Open an OpenCode conversation first.')
+        try {
+          const state = await rpc.connect({sessionID},{location:location(),signal:AbortSignal.timeout(45000)})
+          if (current() !== sessionID) return
+          if (state.status === 'connected') ctx.ui.toast.show({variant:'info',message:'Lux connected'})
+          else warn(state.status === 'disabled' ? 'Use /lux/enable first.' : 'Check the Lux Display with /lux/ping.')
+        } catch { if (current() === sessionID) warn('Check /lux/status, the Hub and permissions for ping and scene_ls.') }
+        finally { void view.changed(sessionID) }
+      }})
     commands.push({ id: 'lux.refresh', title: 'Refresh Lux status and pending count', group: 'Lux', palette: true,
       slash: { name: 'lux/refresh' }, async run() {
         const sessionID = current()
         if (!sessionID) return warn('Open an OpenCode conversation first.')
-        await view.refresh(sessionID, signal => rpc.snapshot({ sessionID }, { location: location(), signal }))
+        try {
+          const status = await rpc.snapshot({sessionID},{location:location(),signal:AbortSignal.timeout(45000)})
+          if (current() === sessionID) ctx.ui.toast.show({variant:'info',message:`Display ${status.display} · ${status.pending} pending`})
+        } catch { if (current() === sessionID) warn('Check Lux activation and permissions for ping and session_ls.') }
+        finally { void view.changed(sessionID) }
       } })
     commands.push({ id: 'lux.controls', title: 'Open Lux controls', group: 'Lux', palette: true,
       slash: { name: 'lux/' }, async run() {
@@ -120,14 +153,16 @@ export default Plugin.define({
         const verb = await pick(current, () => ctx.ui.dialog.select<Control>({ title: 'Lux controls',
           placeholder: 'Search Lux commands', options: [
             { title: 'Refresh status', value: 'refresh', description: 'Check Hub, Display and pending count' },
-            { title: 'Delivery preferences', value: 'delivery', description: 'Manual receive · Wake off' },
+            { title: 'Delivery preferences', value: 'delivery', description: 'Manual receive timeout' },
             { title: pref.compact ? 'Expand sidebar' : 'Collapse sidebar', value: 'layout' },
+            { title: '/lux/connect', value: 'connect', description: 'Check the Display and reload scenes' },
+            { title: '/lux/wake', value: 'wake', description: view.waking() === id ? 'Wake on' : 'Wake off' },
             ...options,
           ] }))
         if (!verb || current() !== id) return
         if (verb === 'layout') return view.set(id, { compact: !pref.compact })
         if (verb === 'delivery') {
-          const seconds = await ctx.ui.dialog.select({ title: 'Manual receive · Wake off', current: pref.seconds,
+          const seconds = await ctx.ui.dialog.select({ title: `Manual receive · Wake ${view.waking() === id ? 'on' : 'off'}`, current: pref.seconds,
             options: [0, 10, 30, 60].map(value => ({ value,
               title: value ? `Wait up to ${value} seconds` : 'Poll once', description: 'Default for /lux/topic-recv' })) })
           if (seconds !== undefined) view.set(id, { seconds })
@@ -139,6 +174,8 @@ export default Plugin.define({
     return () => {
       for (const wait of waits.values()) wait.abort()
       waits.clear()
+      unsubscribe()
+      updates()
       view.dispose()
       dispose()
     }

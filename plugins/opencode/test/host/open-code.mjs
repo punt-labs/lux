@@ -11,9 +11,18 @@ import { OpenCode } from '@opencode/client'
 // result back to the model. Ignore title generation and earlier turns.
 function reply(body, response, turns) {
   const i = body.messages.findLastIndex(m => m.role === 'user')
-  const key = JSON.stringify(body.messages[i] ?? '').match(/lux-turn-\d+/)?.[0]
+  const prompt = JSON.stringify(body.messages[i] ?? '')
+  const auto = prompt.includes('Lux input is waiting') && turns.get('wake')
+  const results = body.messages.slice(i + 1).filter(m => m.role === 'tool')
+  if (auto && body.tools?.length) {
+    auto.results = results.map(m => JSON.stringify(m.content))
+    if (results.length === 1 && auto.results[0].includes(`event:${auto.topic}:`)) {
+      turns.set('inspect', {name:'lux_scene_inspect', args:{scene_id:auto.scene_id}})
+    }
+  }
+  const key = auto ? (results.length ? 'inspect' : 'wake') : prompt.match(/lux-turn-\d+/)?.[0]
   const turn = body.tools?.length && turns.get(key)
-  const result = body.messages.slice(i + 1).find(m => m.role === 'tool')
+  const result = results[auto ? 1 : 0]
   const delta = { role: 'assistant' }
   if (turn && !result && !turn.sent) {
     if (turn.skill) turn.attached = JSON.stringify(body.messages).includes(`# /${turn.skill} `)
@@ -130,7 +139,13 @@ export async function withHost({ root, url, plugin, direct }, run) {
       child.kill('SIGKILL')
       await exit
     }
-    await run({ session, cwd, markers, version, client, location, crash })
+    function expectWake(topic, scene_id) {
+      const turn = {topic, scene_id, name:'lux_topic_recv', args:{timeout_seconds:0}, results:[]}
+      turns.delete('inspect')
+      turns.set('wake', turn)
+      return turn
+    }
+    await run({ session, cwd, markers, version, client, location, crash, expectWake })
   } finally {
     provider.close()
     provider.closeAllConnections()

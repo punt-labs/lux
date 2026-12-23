@@ -1,0 +1,33 @@
+mission_id: m-2026-12-23-004
+status: closed
+type: implement
+created_at: "2026-12-23T01:50:20Z"
+updated_at: "2026-12-23T06:16:03Z"
+closed_at: "2026-12-23T06:16:03Z"
+leader: claude
+worker: opencode
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-23T01:50:20Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2400
+write_set:
+    - plugins/opencode/
+    - scripts/verify_opencode_wake.sh
+    - Makefile
+success_criteria:
+    - Provide per-conversation opt-in native wake with immediate revocation, bounded deduplication, verified owner, permissions and queue. Exercise private OpenCode form, menu and link events, sibling isolation and lifecycle. Model-check delivery.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries:
+        - id: 0d61a45f9b7c29c44bb62082ea9996f1
+          round: 1
+          created_at: "2026-12-23T06:15:59Z"
+          author: opencode
+          recommendation: stop
+context: 'budget.minutes: 180. First commit within 30 minutes. TypeScript; shell only for non-shipping ProB test tooling. Model under plugin test directory. No release or live service restart.'
