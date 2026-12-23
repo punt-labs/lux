@@ -1,0 +1,159 @@
+results:
+    - mission: m-2026-12-23-007
+      round: 1
+      created_at: "2026-12-23T16:08:09Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: DESIGN.md
+          added: 61
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/client_identity.py
+          added: 24
+          removed: 8
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/identity_headers.py
+          added: 1
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/top_menu.py
+          added: 39
+          removed: 26
+        - path: src/punt_lux/display/replica/arrival_warnings.py
+          added: 11
+          removed: 1
+        - path: src/punt_lux/display/replica/machine_lead.py
+          added: 0
+          removed: 48
+        - path: src/punt_lux/display/replica/projects_tree.py
+          added: 4
+          removed: 6
+        - path: src/punt_lux/hub/callback_menu.py
+          added: 6
+          removed: 5
+        - path: src/punt_lux/hub/client_submenu.py
+          added: 5
+          removed: 4
+        - path: src/punt_lux/hub/named_sessions.py
+          added: 8
+          removed: 5
+        - path: tests/display/replica/test_arrival_warnings.py
+          added: 13
+          removed: 0
+        - path: tests/display/replica/test_top_menus_agree.py
+          added: 35
+          removed: 24
+        - path: tests/hub/test_callback_menu.py
+          added: 18
+          removed: 4
+        - path: tests/hub/test_top_menus.py
+          added: 56
+          removed: 17
+        - path: tests/wire/model/test_client_identity.py
+          added: 18
+          removed: 0
+        - path: tests/wire/model/test_identity_headers.py
+          added: 16
+          removed: 0
+        - path: tests/wire/model/test_projects_menu.py
+          added: 24
+          removed: 5
+        - path: tests/wire/model/test_top_menu.py
+          added: 49
+          removed: 13
+      evidence:
+        - name: 'failing test first: tests/hub/test_top_menus.py on unchanged code, 10 failed 1 passed'
+          status: pass
+        - name: 'TMPDIR=/tmp nice make test: 17921 passed, 2 skipped, exit 0 (.tmp/check-test.txt)'
+          status: pass
+        - name: 'make check-suppressions check-layers lint type: exit 0 (.tmp/check-11.txt)'
+          status: pass
+        - name: 'make check-oo: no metric regressed, fails only on baseline out of date (.tmp/check-8.txt)'
+          status: fail
+        - name: 'make check-coupling: WireMenu max_lcom 0.397 to 0.455 and avg_lcom 0.359 to 0.388 regressed (.tmp/check-9.txt)'
+          status: fail
+        - name: demo stack menu_ls reports Services > pembroke > Terminals > New terminal, no top-level Terminals
+          status: pass
+      open_questions:
+        - 'Ratchet: WireMenu LCOM regressed because the led_by and with_lines_led_by methods are deleted; bless or direct a design'
+        - 'Ratchet: check-oo needs make update-oo after the improvement (arrival_warnings max_complexity 7 to 6); I did not run it'
+        - 'Write set: I also edited files outside it: src/punt_lux/display/menus/project_ref.py, wire.py, inventory.py, own_menus.py, src/punt_lux/operations/callbacks.py, menus.py, tests/display/menus/test_rekeyed.py, tests/integration/test_clients_menu_round_trip.py, tests/test_vox_music_player.py'
+        - 'Nothing is committed: the contract forbids a commit on a ratchet regression'
+        - 'A real luxd-pty could not be started on the demo stack: auto mode blocked it, so New terminal was clicked against a stand-in client holding the terminal daemon identity'
+      prose: |
+        Services now lists one submenu per host, then one per daemon by friendly name. Terminals is no longer a top-level menu. The identity gains an optional friendly field carried in a new optional header, so PROTOCOL_VERSION stays 0.10.
+    - mission: m-2026-12-23-007
+      round: 2
+      created_at: "2026-12-23T17:24:13Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: DESIGN.md
+          added: 61
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/client_identity.py
+          added: 24
+          removed: 8
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/identity_headers.py
+          added: 1
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/top_menu.py
+          added: 39
+          removed: 26
+        - path: src/punt_lux/display/replica/arrival_warnings.py
+          added: 30
+          removed: 1
+        - path: src/punt_lux/display/replica/machine_lead.py
+          added: 0
+          removed: 48
+        - path: src/punt_lux/display/replica/projects_tree.py
+          added: 4
+          removed: 6
+        - path: src/punt_lux/hub/callback_menu.py
+          added: 6
+          removed: 5
+        - path: src/punt_lux/hub/client_submenu.py
+          added: 5
+          removed: 4
+        - path: src/punt_lux/hub/named_sessions.py
+          added: 8
+          removed: 5
+        - path: tests/display/replica/test_arrival_warnings.py
+          added: 50
+          removed: 0
+        - path: tests/display/replica/test_top_menus_agree.py
+          added: 35
+          removed: 24
+        - path: tests/hub/test_callback_menu.py
+          added: 18
+          removed: 4
+        - path: tests/hub/test_top_menus.py
+          added: 56
+          removed: 17
+        - path: tests/wire/model/test_client_identity.py
+          added: 18
+          removed: 0
+        - path: tests/wire/model/test_identity_headers.py
+          added: 16
+          removed: 0
+        - path: tests/wire/model/test_projects_menu.py
+          added: 24
+          removed: 5
+        - path: tests/wire/model/test_top_menu.py
+          added: 49
+          removed: 13
+      evidence:
+        - name: 'commit e82ce9b9, make check exit 0: 17921 passed (.tmp/check-final.txt)'
+          status: pass
+        - name: 'commit e82ce9b9, make test-integration exit 0: 212 passed (.tmp/check-integration.txt)'
+          status: pass
+        - name: 'commit e7d602a7, make check exit 0: 17924 passed, 2 skipped (.tmp/check-r6.txt)'
+          status: pass
+        - name: 'commit e7d602a7, make test-integration exit 0: 212 passed (.tmp/check-r6-int.txt)'
+          status: pass
+        - name: 'review finding 2 tests failed before the fix: assert ''without a host'' in '''' and assert 0 == 1, pass after'
+          status: pass
+        - name: 'docs updated for review finding 1: README.md, docs/user-guide.md, docs/terminal-known-limitations.md, docs/architecture/terminal-lifecycle.md; markdownlint clean'
+          status: pass
+      prose: |
+        Two commits: e82ce9b9 puts daemons under Services by host with friendly names and moves Terminals under it; e7d602a7 makes the arrival warnings read daemons inside a host submenu and corrects the user docs. Docs files outside the write set (README.md, docs/) were edited with the leader's permission. PROTOCOL_VERSION stays 0.10.

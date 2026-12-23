@@ -1,0 +1,155 @@
+mission_id: m-2026-12-23-007
+status: closed
+type: implement
+created_at: "2026-12-23T15:17:06Z"
+updated_at: "2026-12-23T17:24:20Z"
+closed_at: "2026-12-23T17:24:20Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-23T15:17:06Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-1250
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - packages/punt-lux-client/src/punt_lux/wire/model/top_menu.py
+        - src/punt_lux/hub/client_submenu.py
+        - src/punt_lux/display/replica/projects_tree.py
+write_set:
+    - packages/punt-lux-client/src/punt_lux/wire/
+    - packages/punt-lux-client/src/punt_lux/applets/
+    - src/punt_lux/hub/
+    - src/punt_lux/pty/
+    - src/punt_lux/display/replica/
+    - tests/hub/
+    - tests/wire/
+    - tests/pty/
+    - tests/applets/
+    - tests/display/replica/
+    - tests/display/test_menu_inventory.py
+    - tests/display/test_menu_wire.py
+    - tests/test_menu_model.py
+    - tests/test_menu_projections.py
+    - tests/menu_doubles.py
+    - DESIGN.md
+success_criteria:
+    - A test that fails on the code before the change and passes after, both outputs recorded
+    - menu_ls on the demo stack reports the terminal daemon command at ["Services", <host>, "Terminals"] and no top-level Terminals menu is sent; output pasted
+    - A repository-less daemon that declares a friendly name is listed under Services, its host, that name; one that declares none keeps its program name
+    - The host level is present with a single host connected
+    - The menu bar and the World menu show the same tree (DES-059), proven by a test and by a demo stack screenshot of the open Services menu
+    - New terminal still opens a terminal from its new place, driven on the demo stack
+    - An ADR appended at the end of DESIGN.md records the amendment to DES-117 and DES-103 decision 3
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output saved under .tmp/
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 601576b780269a2e08d30a7d7a1e1c7f
+          round: 1
+          created_at: "2026-12-23T17:23:55Z"
+          author: claude
+          recommendation: continue
+context: |
+    WORKTREE. Work only in <repo>/.claude/worktrees/services-host (branch
+    feat/services-by-host). Never touch <repo> itself. Never prefix a command with bash;
+    one command per Bash call (no &&, ;, |, $()); use absolute paths or git -C. Run every
+    gate as TMPDIR=/tmp nice make ... . Time box: 120 minutes, first commit within 30.
+
+    PROBLEM (Linear PL-1250, "Services menu lists daemons by host under friendly names;
+    Terminals moves under it"). Operator ruling 2026-12-22; the target is settled, so
+    this is code first with the ADR written in the same branch. Today the bar reads Lux,
+    Projects, Terminals, Services, Windows, Help. Terminals holds one command, New
+    terminal. Services lists a repository-less connection under its program name (voxd).
+
+    REQUIRED BEHAVIOUR.
+    1. The bar reads Lux, Projects, Services, Windows, Help. Terminals is no longer a
+       top-level menu.
+    2. Services has one submenu per host, always, even with one host connected. Under a
+       host sits one entry per daemon, under a friendly name: Terminals (not luxd-pty),
+       Vox Player (not voxd).
+    3. Services > host > Terminals holds New terminal.
+    4. Repository connections stay under Projects, unchanged.
+    5. Both projections, the menu bar and the World menu, show the same menu (DES-059).
+
+    THE FRIENDLY NAME. Operator decision: every daemon that serves Lux creates a Lux
+    client, by contract, and that is how it appears under Services. The daemon states
+    its own friendly name; Lux holds no table of other tools' names. voxd lives in the
+    vox repository and will declare "Vox Player" there in a later change, so a daemon
+    that declares no friendly name must keep working under its program name. luxd-pty
+    declares "Terminals" in this change. You decide how the name is carried (the client
+    identity declaration is the likely place: wire/model/client_identity.py). If that
+    changes the wire, say so plainly in your result with the PROTOCOL_VERSION
+    consequence; additive and optional is preferred, so older clients keep working.
+
+    OUT OF SCOPE, do not build: the launcher list "New..." (PL-1253), Room labels on
+    open terminals (PL-2413), the list of open terminals, the Lux Hub panel (PL-2418)
+    and the Lux Display panel (PL-2419). A menu with no entries is not sent (DES-117
+    decision 4), so Lux Hub and Lux Display entries do not appear yet.
+
+    ADRS TO READ IN FULL AND CITE: DES-117 (amended by this work), DES-103 decision 3,
+    DES-116 (numbering and the machine lead; the host level replaces the
+    "machine :: New terminal" lead for Terminals), DES-059, DES-058, DES-064, DES-067,
+    DES-089, DES-100, DES-122. grep '^## DES-' DESIGN.md for others. Append the new ADR
+    at the end of DESIGN.md; do not reorganize existing entries. Frame titles are
+    unchanged (DES-100).
+
+    OO RULES IN SCOPE (.claude/rules/python-*.md; cite IDs in your result): PY-OO-5
+    classes own data and behaviour; families share via Protocol, not a base class;
+    PY-IC-1 composition over inheritance; no str with a comment listing values (use
+    Literal); PY-TS-14 justify every | None. BEFORE: a module function
+    services_path(identity, host) -> list[str] beside TopMenu, with
+    friendly: str | None on the identity. AFTER: the identity value owns the name it
+    is listed under (declared name, else program name), and TopMenu (or the value that
+    replaces it) owns the path a client's commands sit at.
+
+    PROOF. The failing test first. Then on the demo stack from this worktree: menu_ls
+    output pasted; a screenshot of the open Services menu showing host then Terminals;
+    New terminal clicked there and a terminal frame opening (demo_stack click, then
+    screenshot). Read every PNG yourself and judge it as a user.
+
+    The leader writes the CHANGELOG entry and, if the ratchet baselines need updating,
+    tells you when to run make update-oo: another mission holds those files. Run
+    make check; if only check-oo's "nothing improved or baseline stale" stands in the
+    way after a real improvement, report it instead of updating.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities — a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first — is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all — it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... — they touch the operator's live
+    display.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send — realistic data, no hand-set frame_size — and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.
