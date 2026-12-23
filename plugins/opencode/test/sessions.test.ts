@@ -52,6 +52,67 @@ function fixture(overrides: Partial<Host> = {}) {
   return { sessions, records, invoke, cancel }
 }
 
+test('a pending wake request cannot survive checkout disable and re-enable', async () => {
+  const started = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+  let active = true
+  const {sessions,invoke,cancel} = fixture({
+    active:async () => active,
+    authorize:async (_,name) => { if (name === 'wake') { started.resolve(); await release.promise } },
+    connect:async () => ({notices:new Notices(),async close(){},async call(name,args){
+      if (name === 'enablement') active = args.action === 'enable'
+      return {content:[{type:'text',text:`Lux repo integration: ${active ? 'enabled' : 'off'}`}]}
+    }}),
+  })
+  try {
+    const request = sessions.wake('ses_A',true,cancel.signal)
+    await started.promise
+    await invoke('ses_B','enablement',{action:'disable'})
+    await invoke('ses_B','enablement',{action:'enable'})
+    release.resolve()
+    await assert.rejects(request)
+    assert.equal(sessions.grant('ses_A'),undefined)
+  } finally { await sessions.close() }
+})
+
+test('a stalled sidebar cannot postpone delivery or apply consent retroactively',async () => {
+  const notices = new Notices(), gate = Promise.withResolvers<void>()
+  const {sessions,invoke,cancel} = fixture({connect:async () => ({notices,async close(){},async call(){return {content:[]}}})})
+  const revisions:number[] = []
+  sessions.onDelivery(id => { revisions.push(sessions.grant(id)!.revision) })
+  sessions.onInbox(() => gate.promise)
+  try {
+    await invoke('ses_A','topic_subscribe')
+    notices.accept({kind:'inbox',revision:1,pending:true})
+    await sessions.wake('ses_A',true,cancel.signal)
+    assert.deepEqual(revisions,[])
+    notices.accept({kind:'inbox',revision:2,pending:false})
+    notices.accept({kind:'inbox',revision:3,pending:true})
+    assert.deepEqual(revisions,[0,3])
+    await sessions.wake('ses_A',false,cancel.signal)
+    notices.accept({kind:'inbox',revision:4,pending:false})
+    notices.accept({kind:'inbox',revision:5,pending:true})
+    await sessions.wake('ses_A',true,cancel.signal)
+    gate.resolve()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(revisions,[0,3])
+  } finally { gate.resolve(); await sessions.close() }
+})
+
+test('a failed notification does not drop subsequent invalidations',async () => {
+  const notices = new Notices(), gate = Promise.withResolvers<void>()
+  const {sessions,invoke} = fixture({connect:async () => ({notices,async close(){},async call(){return {content:[]}}})})
+  let calls = 0
+  sessions.onInbox(async () => { if (++calls === 1) await gate.promise })
+  try {
+    await invoke('ses_A','topic_subscribe')
+    notices.accept({kind:'inbox',revision:1,pending:true})
+    notices.accept({kind:'inbox',revision:2,pending:false})
+    gate.reject(Error('lost'))
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(calls,2)
+  } finally { await sessions.close() }
+})
+
 test('legacy Hub reports missing wake support without asking for permissions', async () => {
   const requests:string[] = []
   const {sessions,invoke,cancel} = fixture({authorize:async (_,name) => { requests.push(name) }})

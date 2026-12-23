@@ -66,6 +66,11 @@ can apply. The panel shows **Wake on**. Repeat the action to cancel pending
 delivery. A turn already submitted may still run. A disconnect, reload or
 checkout disable ends consent. Older Hubs support manual receive only.
 
+Wake applies to new input after you enable it. It never replays a queued
+event from before consent. Use `/lux/topic-recv` for earlier input. One
+turn handles a burst: check each topic and stop at an empty inbox or 32
+events. If input remains, use manual receive.
+
 Lux checks the owner, permissions and queue depth before submitting a fixed
 message. The message carries no answers. A busy session can defer delivery
 for up to five minutes. After an interruption, denial or uncertain delivery,

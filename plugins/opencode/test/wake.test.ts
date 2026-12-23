@@ -8,14 +8,15 @@ import { delivery } from '../src/wake.ts'
 function rig() {
   const consent = new AbortController()
   const state = { revision:1, depth:1, allowed:true, busy:false, forms:0, prompts:0,
-    interrupted:false, submitted:0, reads:0, lostReply:false }
+    interrupted:false, submitted:0, reads:0, lostReply:false, prompt:'' }
   const ctx = {
     location:{directory:'/repo'}, permission:{list:async () => Array(state.prompts)},
     session:{form:{list:async () => Array(state.forms)}, get:async () => ({id:'ses_A',
       location:{directory:'/repo'}, time:{busy:state.busy ? 3 : 1,idle:2},
       outcome:state.interrupted ? 'interrupted' : 'succeeded'}),
-    synthetic:async () => {
+    synthetic:async ({text}:{text:string}) => {
       state.submitted++
+      state.prompt = text
       if (state.lostReply) throw Error('uncertain')
     }},
   } as unknown as Plugin.Context
@@ -59,6 +60,7 @@ test('one attempt per burst, including an uncertain submission', async () => {
   notify()
   await delay(180)
   assert.equal(state.submitted,1)
+  assert.match(state.prompt,/up to 32/)
   state.revision = 3
   notify()
   await delay(180)

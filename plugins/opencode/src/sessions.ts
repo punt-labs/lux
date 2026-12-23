@@ -35,11 +35,12 @@ class Owner {
   notifying = false
   dirty = false
   unwatch?: () => void
-  get active() { return this.approvals > 0 || this.opening !== undefined }
+  get active() { return this.approvals > 0 || this.opening !== undefined || !!this.requesting }
   // A single in-flight handshake per owner; never serialize a publish behind recv.
   opening?: Promise<Hub>
 
   async close(): Promise<void> {
+    this.scenes.close()
     this.unwatch?.()
     this.stop.abort()
     const hub = await this.opening?.catch(() => undefined)
@@ -58,6 +59,7 @@ export class Sessions {
   readonly #admin = new Map<string, Owner>()
   readonly #changing = new Set<string>()
   #notify?: (id: string) => Promise<void>
+  #deliver?: (id: string) => void
   #update?: (id:string) => Promise<void>
   #closed = false
   #watch?: ReturnType<typeof setTimeout>
@@ -65,6 +67,14 @@ export class Sessions {
   constructor(host: Host) { this.#host = host }
 
   onInbox(notify: (id: string) => Promise<void>) { this.#notify = notify }
+  onDelivery(deliver: (id: string) => void) { this.#deliver = deliver }
+
+  #monitor(id: string, owner: Owner, root: string) {
+    owner.unwatch ??= this.#host.monitor?.(root, () => {
+      if (this.#owners.get(id) === owner) void this.#retire(this.#owners, id).catch(() => console.warn('Lux: checkout cleanup failed.'))
+    })
+    this.#watchPolicy()
+  }
 
   onUpdate(update:(id:string) => Promise<void>) { this.#update = update }
   #publish(id:string) {
@@ -118,6 +128,12 @@ export class Sessions {
     const cancel = AbortSignal.any([owner.stop.signal, consent.signal, signal])
     try {
       const root = await this.#host.verify(id, false)
+      cancel.throwIfAborted()
+      if (this.#closed || this.#changing.has(root) || (owner.repo && owner.repo !== root)) {
+        throw new Refusal('Lux checkout changed. Check /lux/status.')
+      }
+      owner.repo = root
+      this.#monitor(id, owner, root)
       if (owner.established) {
         const hub = await owner.opening
         if (owner.repo !== root || !hub || hub.lost?.aborted) throw new Refusal('Lux disconnected. Use /lux/connect.')
@@ -141,7 +157,10 @@ export class Sessions {
       owner.stop.signal.addEventListener('abort', () => consent.abort(), {once:true, signal:consent.signal})
       return true
     } catch (error) { consent.abort(); throw error }
-    finally { if (owner.requesting === consent) owner.requesting = undefined }
+    finally {
+      if (owner.requesting === consent) owner.requesting = undefined
+      if (!owner.active) { owner.unwatch?.(); owner.unwatch = undefined }
+    }
   }
 
   async pending(id: string): Promise<boolean> {
@@ -161,10 +180,10 @@ export class Sessions {
         owner.dirty = false
         // The event only invalidates cached state. The recipient rechecks
         // this exact session via pending, even if the notice was delayed.
-        await this.#notify?.(id)
+        try { await this.#notify?.(id) }
+        catch { console.warn('Lux inbox notification unavailable. Use /lux/refresh.') }
       }
-    } catch { console.warn('Lux inbox notification unavailable. Use /lux/refresh.') }
-    finally { owner.notifying = false }
+    } finally { owner.notifying = false }
   }
 
   connection(id: string): string | undefined {
@@ -280,17 +299,14 @@ export class Sessions {
     }
     const operation = name === 'enablement' ? `enablement ${args.action} ${args.scope ?? 'local'}` : name
     if (!admin) {
-      owner.unwatch ??= this.#host.monitor?.(repo, () => {
-        if (map.get(id) === owner) void this.#retire(map, id).catch(() => console.warn('Lux: checkout cleanup failed.'))
-      })
+      this.#monitor(id, owner, repo)
       owner.approvals++
-      this.#watchPolicy()
     }
     try {
       await this.#host.authorize(id, operation, signal, manager)
       if (!admin && await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
     } catch (error) {
-      if (!owner.opening && owner.approvals === 1) {
+      if (!owner.opening && !owner.requesting && owner.approvals === 1) {
         owner.unwatch?.()
         owner.unwatch = undefined
       }
@@ -352,13 +368,18 @@ export class Sessions {
       // Arm after authorization and before sending either request.
       if (!owner.notices && hub.notices && (name === 'topic_subscribe' || name === 'menu_set')) {
         owner.notices = hub.notices
-        owner.notices.arm(() => { void this.#changed(id, owner) })
+        owner.notices.arm(() => {
+          // Capture consent on arrival. A delayed UI update must never start a turn.
+          if (this.#owners.get(id) !== owner || owner.stop.signal.aborted) return
+          if (this.grant(id)) this.#deliver?.(id)
+          void this.#changed(id, owner)
+        })
       }
       const before = owner.scenes.version
       const result = await hub.call(name, args, signal)
       signal.throwIfAborted()
       if (name === 'ping') owner.offline = !!result.isError || !result.content.some(c => c.type === 'text' && c.text.startsWith('pong'))
-      const updated = owner.connectionID && owner.scenes.apply(name,args,result,owner.connectionID,before)
+      const updated = owner.connectionID && owner.scenes.apply(name,args,result,owner.connectionID,before,() => this.#publish(id))
       if (fresh || updated || name === 'ping') this.#publish(id)
       return result
     } catch (error) {

@@ -18,6 +18,29 @@ _PEER = ConnectionId("notice-peer")
 _MESSAGE = ObserverMessage(topic="form.submit", payload={"answer": "secret"})
 
 
+def test_closed_writer_loop_leaves_backlog_for_reconnect() -> None:
+    registry = InboxRegistry()
+
+    async def attach() -> InboxNotice:
+        watch = InboxNotice(asyncio.Queue())
+        registry.watch(_OWNER, watch)
+        return watch
+
+    retired = asyncio.run(attach())
+    with registry.lock:
+        inbox = registry.ensure(_OWNER)
+    inbox.put(_MESSAGE)
+    assert registry.sample(_OWNER, retired) is None
+
+    async def reconnect() -> None:
+        current = await attach()
+        await asyncio.sleep(0)
+        assert registry.sample(_OWNER, current) == InboxFrame(revision=1, pending=True)
+        assert await inbox.take(0) == _MESSAGE
+
+    asyncio.run(reconnect())
+
+
 def test_slow_writer_coalesces_bursts_and_suppresses_drained_work() -> None:
     async def exercise() -> None:
         registry = InboxRegistry()

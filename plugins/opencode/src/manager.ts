@@ -108,10 +108,7 @@ export async function registerManager(ctx: Plugin.Context, sessions: Sessions): 
       }
     },
   })
-  const notify = delivery(ctx, sessions)
+  sessions.onDelivery(delivery(ctx, sessions))
   sessions.onUpdate(sessionID => rpc.events.emit('changed',{sessionID}))
-  sessions.onInbox(sessionID => {
-    notify(sessionID)
-    return rpc.events.emit('inbox', { sessionID })
-  })
+  sessions.onInbox(sessionID => rpc.events.emit('inbox', { sessionID }))
 }
