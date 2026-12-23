@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
+from punt_lux.display.keys.key_names import KeyNames
 
 __all__ = ["Shortcut"]
 
@@ -15,28 +16,6 @@ _MODIFIER_WORDS = {
     "ctrl": Modifier.CTRL,
     "alt": Modifier.ALT,
     "shift": Modifier.SHIFT,
-}
-# Key names as a chord spells them, found by their lowercase.
-_KEY_NAMES = {
-    name.lower(): name
-    for name in (
-        "Return",
-        "Left",
-        "Right",
-        "Up",
-        "Down",
-        "Home",
-        "End",
-        "PageUp",
-        "PageDown",
-        "Tab",
-        "Space",
-        "Escape",
-        "Backspace",
-        "Delete",
-        "Insert",
-        *(f"F{n}" for n in range(1, 13)),
-    )
 }
 # A literal ``Cmd+`` or ``Ctrl+`` binds only where that key exists.
 _PLATFORM_OF_WORD = {"cmd": Platform.MAC, "ctrl": Platform.OTHER}
@@ -71,20 +50,8 @@ class Shortcut:
         if len(only) > 1:
             msg = f"shortcut binds on no platform: {text!r}"
             raise ValueError(msg)
-        chord = Chord(cls._key_name(key), modifiers)
+        chord = Chord(KeyNames.named(key), modifiers)
         return cls(text, chord, only.pop() if only else None)
-
-    @staticmethod
-    def is_key(name: str) -> bool:
-        """Return whether ``name`` is a key the Display reads."""
-        return len(name) == 1 or name in _KEY_NAMES.values()
-
-    @staticmethod
-    def _key_name(key: str) -> str:
-        """Return ``key`` as a chord spells it: ``c`` is ``C``."""
-        if len(key) == 1:
-            return key.upper()
-        return _KEY_NAMES.get(key.lower(), key)
 
     @classmethod
     def shown(cls, text: str, platform: Platform) -> str:

@@ -75,6 +75,7 @@ class WireMenuDecoder:
             action.imgui_label(handlers.hub.wire_token),
             self._invoke(handlers, target),
             shortcut=action.shortcut,
+            item_id=target.item_id,
             enabled=action.enabled,
         )
 

@@ -11,6 +11,7 @@ from punt_lux.display.keys.default_chords import DefaultChords
 from punt_lux.display.keys.hub_item_chords import HubItemChords
 from punt_lux.display.keys.key_action import HubItem, KeyAction
 from punt_lux.display.keys.key_map import KeyMap
+from punt_lux.display.keys.key_names import KeyNames
 from punt_lux.display.keys.shortcut import Shortcut
 from punt_lux.display.tiling.tile_action import TileAction
 
@@ -99,10 +100,10 @@ class KeyLayout:
         )
 
     def hub_chords(self) -> HubItemChords:
-        """Return the chord of each Hub menu item the layout names, by its label."""
+        """Return the chord of each Hub menu item the layout names, by its item id."""
         return HubItemChords(
             {
-                a.target.label: c
+                a.target.item_id: c
                 for a, c in self._chords.items()
                 if isinstance(a.target, HubItem)
             }
@@ -133,10 +134,10 @@ class KeyLayout:
             msg = f"{text!r} binds on the other platform; write Mod for this one"
             raise ValueError(msg)
         chord = shortcut.chord.on(platform)
-        if not Shortcut.is_key(chord.key):
+        if not KeyNames.is_key(chord.key):
             msg = f"unknown key {chord.key!r}"
             raise ValueError(msg)
-        KeyMap.require_bindable(chord)
+        KeyMap.require_bindable(chord, platform)
         return chord
 
     @staticmethod

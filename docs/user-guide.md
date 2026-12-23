@@ -224,7 +224,12 @@ toggle-float = "Mod+Alt+T"
 `Mod` is Ctrl+Shift on Linux and Windows and Cmd on macOS, and
 `Ctrl+Shift+K` means the same as `Mod+K` off macOS. Every Lux shortcut starts
 with `Mod`; a plain Ctrl, Shift or Alt chord is refused because the terminal
-and your typing use those. The actions are `new-terminal`, `close`,
+and your typing use those. Add Alt if you need a second modifier: `Mod+Shift+T`
+and `Mod+Ctrl+T` are refused, because Lux reads Ctrl and Shift as part of `Mod`
+and could never see them pressed. A key is a letter, a digit, one of
+`= - ; , . / ' [ ] \` and the backtick, or `Return`, `Left`, `Right`, `Up`,
+`Down`, `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`,
+`Backspace`, `Delete`, `Insert` or `F1` to `F12`. The actions are `new-terminal`, `close`,
 `focus-left`, `focus-up`, `focus-right`, `focus-down`, `swap-left`,
 `swap-right`, `swap-up`, `swap-down`, `toggle-split`, `toggle-fullscreen` and
 `toggle-float`. The Windows menu shows the shortcuts in force.

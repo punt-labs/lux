@@ -24,6 +24,17 @@ class Platform(Enum):
         """Return the platform this process runs on."""
         return cls.MAC if sys.platform == "darwin" else cls.OTHER
 
+    @property
+    def absorbed_by_lux(self) -> frozenset[Modifier]:
+        """Return the modifiers a press reports as the Lux modifier, never alone.
+
+        Ctrl is part of it everywhere; Shift is too off macOS, where the Lux
+        modifier is Ctrl+Shift. A chord asking for one beside Lux cannot be pressed.
+        """
+        if self is Platform.MAC:
+            return frozenset({Modifier.CTRL})
+        return frozenset({Modifier.CTRL, Modifier.SHIFT})
+
 
 class Modifier(Enum):
     """A logical modifier; ``LUX`` is Ctrl+Shift together, or Cmd on macOS."""

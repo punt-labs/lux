@@ -128,3 +128,41 @@ def test_a_chord_without_the_lux_modifier_is_refused(text: str) -> None:
 def test_ctrl_shift_c_is_the_terminals_copy() -> None:
     layout = KeyLayout.requested(Platform.OTHER, {"close": "Ctrl+Shift+C"})
     assert [r.entry for r in layout.refusals] == ["close"]
+
+
+@pytest.mark.parametrize("text", ["Mod+Shift+T", "Mod+Ctrl+T"])
+def test_a_chord_asking_for_ctrl_or_shift_beside_mod_is_refused_off_macos(
+    text: str,
+) -> None:
+    layout = KeyLayout.requested(Platform.OTHER, {"toggle-float": text})
+    assert [r.entry for r in layout.refusals] == ["toggle-float"]
+    assert "Mod already is" in layout.refusals[0].reason
+    assert layout.chords[KeyAction.TOGGLE_FLOAT] == Chord.lux("T")
+
+
+def test_mod_with_shift_binds_on_macos_but_ctrl_does_not() -> None:
+    shifted = KeyLayout.requested(Platform.MAC, {"toggle-float": "Mod+Shift+Y"})
+    assert shifted.refusals == ()
+    ctrled = KeyLayout.requested(Platform.MAC, {"toggle-float": "Mod+Ctrl+Y"})
+    assert [r.entry for r in ctrled.refusals] == ["toggle-float"]
+
+
+def test_mod_with_alt_binds(platform: Platform) -> None:
+    layout = KeyLayout.requested(platform, {"toggle-float": "Mod+Alt+T"})
+    assert layout.refusals == ()
+
+
+@pytest.mark.parametrize(
+    "key", ["=", "-", ";", ",", ".", "/", "'", "[", "]", "\\", "`"]
+)
+def test_a_punctuation_key_binds(platform: Platform, key: str) -> None:
+    layout = KeyLayout.requested(platform, {"toggle-float": f"Mod+{key}"})
+    assert layout.refusals == ()
+    assert layout.chords[KeyAction.TOGGLE_FLOAT] == Chord.lux(key)
+
+
+@pytest.mark.parametrize("key", ["é", "~", "@", "ß"])
+def test_a_character_with_no_imgui_key_is_refused(platform: Platform, key: str) -> None:
+    layout = KeyLayout.requested(platform, {"toggle-float": f"Mod+{key}"})
+    assert [r.entry for r in layout.refusals] == ["toggle-float"]
+    assert "unknown key" in layout.refusals[0].reason

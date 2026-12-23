@@ -11079,7 +11079,8 @@ takes a chord, the user cannot move it.
    `focus-right`, `focus-down`, `swap-left`, `swap-right`, `swap-up`,
    `swap-down`, `toggle-split`, `toggle-fullscreen`, `toggle-float`) and
    `new-terminal`. `new-terminal` is the Hub's `New terminal` menu item, found by
-   the label its menu shows; the Hub still declares a shortcut for it, and the
+   the id the Hub registered it under (`terminal`), not its label, which a menu
+   leads with the machine while two machines show; the Hub still declares a shortcut for it, and the
    Display uses the keymap's chord in its place, for binding and for display.
    A Hub item the keymap does not name keeps the shortcut it declared (DES-129
    section 6).
@@ -11094,9 +11095,12 @@ takes a chord, the user cannot move it.
    ```
 
    A chord is `Mod`, `Ctrl`, `Alt` and `Shift` words joined by `+`, then a key:
-   one character, or `Return`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`,
-   `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`, `Backspace`, `Delete`,
-   `Insert`, `F1` to `F12`. `Mod` is the Lux modifier (Ctrl+Shift, or Cmd on
+   a letter, a digit, a punctuation character (`= - ; , . / ' [ ] \` and the
+   backtick), or `Return`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`,
+   `PageDown`, `Tab`, `Space`, `Escape`, `Backspace`, `Delete`, `Insert`, `F1` to
+   `F12`. `KeyNames` owns the one table from a key to ImGui's name for it (a
+   punctuation key is a word there: `=` is `equal`, `;` is `semicolon`); a
+   character with no ImGui key is refused with a reason. `Mod` is the Lux modifier (Ctrl+Shift, or Cmd on
    macOS). A literal `Cmd` binds on macOS only and a literal `Ctrl` elsewhere
    only, as a menu item's shortcut already does. The file is read once, when the
    Display starts; a change takes effect on the next `lux display restart`.
@@ -11121,7 +11125,9 @@ takes a chord, the user cannot move it.
    Every Display chord must then carry the Lux modifier (`KeyMap.require_bindable`
    owns that rule): a chord with no modifier, only Shift, or plain Ctrl or Alt
    belongs to the terminal and to typing and is refused, and so are Lux+C and
-   Lux+V (DES-129 section 6). The file is laid over the defaults, then checked as
+   Lux+V (DES-129 section 6). `ImGuiChords` folds Ctrl into the Lux modifier on
+   every platform, and Shift too off macOS, so a chord that asks for them beside
+   `Mod` could never be pressed and is refused too (`Mod+Alt+<key>` is allowed). The file is laid over the defaults, then checked as
    a whole. An entry is refused, and the action keeps its default, when its
    action name is unknown, its chord cannot be read or names an unknown key, its
    chord breaks the rules above, a literal `Cmd` or `Ctrl` spelling binds on the
@@ -11150,7 +11156,8 @@ takes a chord, the user cannot move it.
 | `DefaultChords` | The default chord of each action | `display/keys/default_chords.py` |
 | `KeyLayout` | The chord of each action once a file is laid over the defaults; the refusals; the map, the Hub chords and the menu text built from them | `display/keys/key_layout.py` |
 | `KeymapFile` | Where the file is, reading it, reporting refusals | `display/keys/keymap_file.py` |
-| `HubItemChords` | The chord the layout gave each Hub menu item, by label | `display/keys/hub_item_chords.py` |
+| `HubItemChords` | The chord the layout gave each Hub menu item, by item id | `display/keys/hub_item_chords.py` |
+| `KeyNames` | The keys a chord can name and the ImGui key each is | `display/keys/key_names.py` |
 | `HubSections` | The Hubs' menus as clickable sections, keyed once per change | `display/replica/hub_sections.py` |
 | `KeyMap` | Chord to tile action; built by `KeyLayout.keymap()` | `display/keys/key_map.py` |
 

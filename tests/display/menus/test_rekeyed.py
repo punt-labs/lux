@@ -9,6 +9,9 @@ from punt_lux.display.keys.hub_item_chords import HubItemChords
 from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.keys.key_map import MenuFire
 from punt_lux.display.menus import MenuItem, MenuSeparator, Submenu
+from punt_lux.display.menus.menu_click import MenuHandlers
+from punt_lux.display.menus.wire import WireAction, WireMenu
+from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import ignore
 
 if TYPE_CHECKING:
@@ -19,9 +22,11 @@ def _projects() -> Submenu:
     return Submenu(
         "Projects",
         [
-            MenuItem("New terminal##hub", ignore, shortcut="Mod+Return"),
+            MenuItem(
+                "New terminal##hub", ignore, shortcut="Mod+Return", item_id="terminal"
+            ),
             MenuSeparator(),
-            MenuItem("Notes##hub", ignore, shortcut="Mod+N"),
+            MenuItem("Notes##hub", ignore, shortcut="Mod+N", item_id="notes"),
         ],
     )
 
@@ -37,11 +42,8 @@ def _bound(chords: HubItemChords, layout: KeyLayout) -> KeyMap:
 
 def test_a_named_item_shows_the_keymap_chord_not_the_one_the_hub_declared() -> None:
     chords = _rebound().hub_chords()
-    shown = {
-        b.shortcut.label: b.shortcut.shortcut
-        for b in _projects().rekeyed(chords).bindings()
-    }
-    assert shown == {"New terminal": "Mod+K", "Notes": "Mod+N"}
+    shown = [b.shortcut.shortcut for b in _projects().rekeyed(chords).bindings()]
+    assert shown == ["Mod+K", "Mod+N"]
 
 
 def test_a_named_item_binds_the_keymap_chord() -> None:
@@ -59,8 +61,29 @@ def test_the_old_chord_of_a_named_item_fires_nothing() -> None:
 
 def test_an_item_the_keymap_does_not_name_keeps_its_declared_shortcut() -> None:
     chords = KeyLayout.defaults(Platform.OTHER).hub_chords()
-    shown = {
-        b.shortcut.label: b.shortcut.shortcut
-        for b in _projects().rekeyed(chords).bindings()
-    }
-    assert shown["Notes"] == "Mod+N"
+    shown = [b.shortcut.shortcut for b in _projects().rekeyed(chords).bindings()]
+    assert shown == ["Mod+Return", "Mod+N"]
+
+
+def _two_machines() -> Submenu:
+    """The Terminals menu the Display builds when two machines each offer one."""
+    handlers = MenuHandlers(ignore, ignore, HubId.stub())
+    flat = WireMenu(
+        "Terminals", [WireAction("New terminal", "terminal", shortcut="Mod+Return")]
+    )
+    led = [flat.with_lines_led_by(host) for host in ("mac", "pc")]
+    return Submenu(
+        "Terminals",
+        [e for menu in led for e in Submenu.from_wire(menu, handlers).entries],
+    )
+
+
+def test_the_machine_lead_renames_the_item_the_rebind_must_still_find() -> None:
+    labels = [b.shortcut.item_key for b in _two_machines().bindings()]
+    assert all("mac :: New terminal" in k or "pc :: New terminal" in k for k in labels)
+
+
+def test_the_rebind_applies_to_every_machines_new_terminal() -> None:
+    chords = _rebound().hub_chords()
+    shown = [b.shortcut.shortcut for b in _two_machines().rekeyed(chords).bindings()]
+    assert shown == ["Mod+K", "Mod+K"]

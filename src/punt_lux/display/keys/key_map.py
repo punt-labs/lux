@@ -31,11 +31,6 @@ class MenuShortcut:
     item_key: str
     shortcut: str
 
-    @property
-    def label(self) -> str:
-        """Return the text the item shows: its key before any ``##`` salt."""
-        return self.item_key.split("##", 1)[0].replace(chr(0x200B), "")
-
 
 @dataclass(frozen=True, slots=True)
 class MenuBinding:
@@ -77,7 +72,7 @@ class KeyMap:
         self._platform = platform
         self._bindings = dict(bindings)
         for chord in self._bindings:
-            self.require_bindable(chord)
+            self.require_bindable(chord, platform)
         return self
 
     def with_menu(self, items: Iterable[MenuShortcut]) -> Self:
@@ -111,29 +106,43 @@ class KeyMap:
         except ValueError:
             return None
         chord = shortcut.chord
-        if not shortcut.binds_on(self._platform) or not self.is_bindable(chord):
+        if not shortcut.binds_on(self._platform) or not self.is_bindable(
+            chord, self._platform
+        ):
             return None
         return chord
 
     @classmethod
-    def is_bindable(cls, chord: Chord) -> bool:
-        """Return whether ``chord`` may be a Display binding.
-
-        It must carry the Lux modifier, and Lux+C and Lux+V are the terminal's.
-        """
-        return (
-            cls.LUX_MODIFIER in chord.modifiers and chord.key not in cls.RESERVED_KEYS
-        )
+    def is_bindable(cls, chord: Chord, platform: Platform) -> bool:
+        """Return whether ``chord`` may be a Display binding on ``platform``."""
+        return cls._refusal(chord, platform) == ""
 
     @classmethod
-    def require_bindable(cls, chord: Chord) -> None:
-        """Raise ``ValueError`` for a chord no Display binding may use."""
+    def require_bindable(cls, chord: Chord, platform: Platform) -> None:
+        """Raise ``ValueError`` saying why no Display binding may use ``chord``."""
+        if reason := cls._refusal(chord, platform):
+            raise ValueError(reason)
+
+    @classmethod
+    def _refusal(cls, chord: Chord, platform: Platform) -> str:
+        """Return why ``chord`` is no Display binding here, empty when it is.
+
+        A Display chord is the Lux modifier plus a key, and Alt. ImGui folds Ctrl
+        into the Lux modifier everywhere, and Shift too off macOS, so a chord that
+        also asks for them could never be pressed.
+        """
+        spelling = chord.spelling()
         if cls.LUX_MODIFIER not in chord.modifiers:
-            msg = (
-                f"{chord.spelling()} belongs to the terminal and to typing; "
+            return (
+                f"{spelling} belongs to the terminal and to typing; "
                 "Display chords start with Mod"
             )
-            raise ValueError(msg)
         if chord.key in cls.RESERVED_KEYS:
-            msg = f"{chord.spelling()} is the terminal's copy or paste"
-            raise ValueError(msg)
+            return f"{spelling} is the terminal's copy or paste"
+        if clash := platform.absorbed_by_lux & chord.modifiers:
+            names = " and ".join(sorted(m.name.title() for m in clash))
+            return (
+                f"{spelling} also asks for {names}, which Mod already is; "
+                "use Mod and Alt only"
+            )
+        return ""

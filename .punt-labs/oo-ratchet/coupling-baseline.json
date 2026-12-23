@@ -4326,7 +4326,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/keys/imgui_chords.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -4354,7 +4354,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/keys/key_layout.py": {
-    "efferent_coupling": 7.0,
+    "efferent_coupling": 8.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.19,
@@ -4367,6 +4367,13 @@
     "max_lcom": 0.2,
     "avg_lcom": 0.2
   },
+  "src/punt_lux/display/keys/key_names.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/display/keys/keymap_file.py": {
     "efferent_coupling": 2.0,
     "public_names": 1.0,
@@ -4375,7 +4382,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/keys/shortcut.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,

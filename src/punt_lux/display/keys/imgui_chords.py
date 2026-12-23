@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display.keys.chord import Chord, Modifier
+from punt_lux.display.keys.key_names import KeyNames
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -22,17 +23,6 @@ class ImGuiChords:
     swaps Cmd and Ctrl so ``key_ctrl`` is Cmd. This is the only place that
     decides it; the terminal's clipboard chords ask here too.
     """
-
-    # The few key names that differ from their ImGui member name, lowercased.
-    _ALIASES: ClassVar[dict[str, str]] = {
-        "Return": "enter",
-        "Left": "left_arrow",
-        "Right": "right_arrow",
-        "Up": "up_arrow",
-        "Down": "down_arrow",
-        "PageUp": "page_up",
-        "PageDown": "page_down",
-    }
 
     __slots__ = ()
 
@@ -77,8 +67,9 @@ class ImGuiChords:
         modifiers = self.modifiers()
         return tuple(Chord(name, modifiers) for name in down)
 
-    @classmethod
-    def _imgui_key(cls, name: str) -> imgui.Key | None:  # PY-TS-14 OK: unknown name
+    @staticmethod
+    def _imgui_key(name: str) -> imgui.Key | None:  # PY-TS-14 OK: unknown name
         """Return ImGui's key for a chord's key name, none for a name it lacks."""
-        member = cls._ALIASES.get(name, f"_{name}" if name.isdigit() else name.lower())
-        return imgui.Key.__members__.get(member)
+        if not KeyNames.is_key(name):
+            return None
+        return imgui.Key.__members__.get(KeyNames.imgui_member(name))

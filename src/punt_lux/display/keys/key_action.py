@@ -13,9 +13,9 @@ __all__ = ["HubItem", "KeyAction"]
 
 @dataclass(frozen=True, slots=True)
 class HubItem:
-    """A Hub menu item a key fires, found by the label its menu shows."""
+    """A Hub menu item a key fires, found by the id the Hub registered it under."""
 
-    label: str
+    item_id: str
 
 
 class KeyAction(Enum):
@@ -52,5 +52,5 @@ class KeyAction(Enum):
     def target(self) -> TileAction | HubItem:
         """Return what pressing this action's chord runs."""
         if self is KeyAction.NEW_TERMINAL:
-            return HubItem("New terminal")
+            return HubItem("terminal")
         return TileAction(self.value.replace("-", "_"))

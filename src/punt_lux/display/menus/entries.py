@@ -47,10 +47,18 @@ class MenuItem:
 
     _label: str
     _shortcut: str
+    _item_id: str
     _checked: bool
     _enabled: bool
     _activate: Callable[[], None]
-    __slots__ = ("_activate", "_checked", "_enabled", "_label", "_shortcut")
+    __slots__ = (
+        "_activate",
+        "_checked",
+        "_enabled",
+        "_item_id",
+        "_label",
+        "_shortcut",
+    )
 
     def __new__(
         cls,
@@ -58,12 +66,14 @@ class MenuItem:
         activate: Callable[[], None],
         *,
         shortcut: str = "",
+        item_id: str = "",
         checked: bool = False,
         enabled: bool = True,
     ) -> Self:
         self = super().__new__(cls)
         self._label = label
         self._shortcut = shortcut
+        self._item_id = item_id
         self._checked = checked
         self._enabled = enabled
         self._activate = activate
@@ -100,6 +110,7 @@ class MenuItem:
             f"{head} ({ordinal}){salt}{tail}",
             self._activate,
             shortcut=self._shortcut,
+            item_id=self._item_id,
             checked=self._checked,
             enabled=self._enabled,
         )
@@ -109,7 +120,8 @@ class MenuItem:
         return type(self)(
             self._label,
             self._activate,
-            shortcut=chords.shortcut_for(self.label, self._shortcut),
+            shortcut=chords.shortcut_for(self._item_id, self._shortcut),
+            item_id=self._item_id,
             checked=self._checked,
             enabled=self._enabled,
         )

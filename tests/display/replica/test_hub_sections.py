@@ -25,17 +25,13 @@ def _sections(entries: dict[str, str]) -> tuple[HubSections, ReplicatedMenus]:
     return HubSections(ignore, ignore, layout.hub_chords()), menus
 
 
-def _shown(sections: HubSections, menus: ReplicatedMenus) -> dict[str, str]:
-    return {
-        b.shortcut.label: b.shortcut.shortcut
-        for s in sections.of(menus)
-        for b in s.bindings()
-    }
+def _shown(sections: HubSections, menus: ReplicatedMenus) -> list[str]:
+    return [b.shortcut.shortcut for s in sections.of(menus) for b in s.bindings()]
 
 
 def test_a_named_item_shows_the_chord_the_keymap_gave_it() -> None:
     sections, menus = _sections({"new-terminal": "Mod+K"})
-    assert _shown(sections, menus) == {"New terminal": "Mod+K", "Notes": "Mod+N"}
+    assert _shown(sections, menus) == ["Mod+K", "Mod+N"]
 
 
 def test_the_sections_are_not_rebuilt_while_the_menus_are_unchanged() -> None:
