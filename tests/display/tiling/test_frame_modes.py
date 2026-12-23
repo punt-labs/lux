@@ -25,18 +25,17 @@ def test_toggle_float_reports_whether_the_frame_floats_now() -> None:
     assert modes.toggle_float(A) is False
 
 
-def test_a_floating_frame_is_placed_centred_at_sixty_percent() -> None:
+def test_a_frame_floated_by_the_toggle_is_free_to_open_at_its_content_size() -> None:
     modes = FrameModes()
     modes.toggle_float(A)
-    placed = modes.placement(A, A, REGION, TILES)
-    assert placed == Placement(Mode.FLOATING, Rect(200, 120, 600, 360))
+    assert modes.placement(A, A, REGION, TILES) == Placement.free()
 
 
-def test_later_floating_frames_cascade() -> None:
+def test_every_floated_frame_is_free() -> None:
     modes = FrameModes()
     modes.toggle_float(A)
     modes.toggle_float(B)
-    assert modes.placement(B, A, REGION, TILES).rect == Rect(230, 150, 600, 360)
+    assert modes.placement(B, A, REGION, TILES) == Placement.free()
 
 
 def test_forget_drops_a_floating_frame() -> None:

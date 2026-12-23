@@ -78,6 +78,15 @@ def test_new_frame_splits_the_selected_tile() -> None:
     assert layout.selected == C
 
 
+def test_a_frame_floated_by_the_toggle_asks_for_window_focus_to_come_to_the_front() -> (
+    None
+):
+    layout = layout_of(A, B)
+    layout.take_focus_request()
+    layout.apply(TileAction.TOGGLE_FLOAT)
+    assert layout.take_focus_request() == B
+
+
 def test_a_focus_request_is_spent_once() -> None:
     layout = layout_of(A)
     layout.take_focus_request()
@@ -236,18 +245,12 @@ def test_float_toggle_round_trip() -> None:
     layout = layout_of(A, B)
     layout.apply(TileAction.TOGGLE_FLOAT)
     assert layout.rects == {A: REGION}
-    assert layout.placement(B).mode is Mode.FLOATING
+    assert layout.placement(B).mode is Mode.FREE
     assert layout.selected == B
     layout.apply(TileAction.TOGGLE_FLOAT)
     assert layout.placement(B).mode is Mode.TILED
     assert layout.rects[A] == Rect(0, 0, 500, 600)
     assert layout.selected == B
-
-
-def test_a_floating_frame_is_seeded_at_the_centre() -> None:
-    layout = layout_of(A, B)
-    layout.apply(TileAction.TOGGLE_FLOAT)
-    assert layout.placement(B).rect == Rect(200, 120, 600, 360)
 
 
 def test_tiling_off_returns_floating_placement() -> None:

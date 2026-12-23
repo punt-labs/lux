@@ -55,6 +55,10 @@ class WindowPlacement:
     _PAGE_MARGIN: ClassVar[float] = 16.0
     # Title bar plus a couple of content lines, in title-bar heights.
     _MIN_BANDS: ClassVar[tuple[float, float]] = (8.0, 4.0)
+    # What a content-fit window freed again is given for its first pass: ImGui
+    # measures stretching widgets against the size the window has, so a window
+    # that kept a tile's width fits to that width again unless it starts small.
+    _SEED_SIZE: ClassVar[tuple[float, float]] = (1.0, 1.0)
 
     @classmethod
     def for_pass(
@@ -286,8 +290,14 @@ class WindowPlacement:
     def keep_fitted(self, frame: Frame, imgui: Any) -> None:
         """Keep a content-fit frame sized to its content; call right after ``begin``.
 
-        A tile or full-screen frame takes the size its rect gives it.
+        A tile or full-screen frame takes the size its rect gives it. A frame freed
+        again that fits its content was seeded small by ``place``; it is given the
+        one fitting pass a window that opens for the first time gets.
         """
+        if self._is_refitting(frame, imgui):
+            window = imgui.internal.get_current_window()
+            window.auto_fit_frames_x = window.auto_fit_frames_y = 1
+            window.auto_fit_only_grows = False
         if self.of(frame).mode in (
             Mode.FREE,
             Mode.FREE_AGAIN,
@@ -296,6 +306,12 @@ class WindowPlacement:
             Mode.RETURNING,
         ):
             self.fits.follow(frame, imgui.internal.get_current_window(), imgui)
+
+    def _is_refitting(self, frame: Frame, imgui: Any) -> bool:
+        """Return whether ``frame`` is freed again and sized by its content."""
+        if self.of(frame).mode is not Mode.FREE_AGAIN:
+            return False
+        return FramePresentation.initial_size(frame, imgui) == (0.0, 0.0)
 
     def _place_free(
         self, frame: Frame, imgui: Any, title: str, *, is_again: bool
@@ -309,6 +325,8 @@ class WindowPlacement:
         x = self._CASCADE_BASE[0] + frame.cascade_index * self._CASCADE_STEP[0]
         y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
         width, height = FramePresentation.initial_size(frame, imgui)
+        if self._is_refitting(frame, imgui):
+            width, height = self._SEED_SIZE
         self._cap_fitted_size(frame, imgui, title)
         imgui.set_next_window_pos((x, y), cond)
         imgui.set_next_window_size((width, height), cond)

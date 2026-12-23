@@ -247,6 +247,7 @@ class TileLayout:
     def _toggle_float(self, frame: HubScopedKey) -> None:
         if self._modes.toggle_float(frame):
             self._tree.remove(frame)
+            self._focus_request = frame
         else:
             self._tree.insert(
                 self._split_target(frame), frame, self._region, self._gaps

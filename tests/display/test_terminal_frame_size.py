@@ -13,10 +13,13 @@ from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
 from punt_lux.display.terminal.painter import CellGrid
+from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import GroupElement, SceneMessage, TextElement
 from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.geometry import Rect
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 _MAX_SIZE = (800.0, 600.0)
@@ -174,3 +177,35 @@ def test_a_stacked_frame_adds_no_tab_bar_height(context: None) -> None:
     assert FramePresentation.initial_size(
         _tabbed_frame("stack"), imgui
     ) == FramePresentation.initial_size(_terminal_frame(), imgui)
+
+
+def test_a_terminal_tile_floated_by_the_toggle_opens_at_132_by_40(
+    context: None,
+) -> None:
+    """A terminal has no content size, so a toggled float keeps its 132 by 40."""
+    frame = _terminal_frame()
+    placement = WindowPlacement(
+        placements={
+            HubScopedKey(frame.hub, frame.frame_id): Placement(
+                Mode.FREE_AGAIN, Rect(0.0, 0.0, 0.0, 0.0)
+            )
+        },
+        max_size=_MAX_SIZE,
+        fits=ContentFits(),
+        frames=(),
+    )
+    size = (0.0, 0.0)
+    for _ in range(4):
+        imgui.end_frame()
+        imgui.new_frame()
+        placement.place(frame, imgui, "f1")
+        imgui.begin("f1")
+        placement.keep_fitted(frame, imgui)
+        imgui.dummy(imgui.ImVec2(300.0, 200.0))
+        win = imgui.get_window_size()
+        size = (win.x, win.y)
+        imgui.end()
+    grid = CellGrid.for_current_font(imgui.ImVec2(0.0, 0.0))
+    assert size == TerminalFrameSize.measure(imgui)
+    assert size[0] >= 80 * grid.cell_w
+    assert size[1] >= 24 * grid.cell_h

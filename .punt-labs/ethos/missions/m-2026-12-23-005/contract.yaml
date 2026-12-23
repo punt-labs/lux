@@ -1,0 +1,122 @@
+mission_id: m-2026-12-23-005
+status: closed
+type: implement
+created_at: "2026-12-23T02:59:10Z"
+updated_at: "2026-12-23T04:03:34Z"
+closed_at: "2026-12-23T04:03:34Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-23T02:59:10Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2423
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - src/punt_lux/display/tiled_frames.py
+        - src/punt_lux/display/renderers/imgui/auto_fit_window.py
+write_set:
+    - src/punt_lux/display/
+    - tests/display/
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - A test that fails on the code before the fix and passes after, both outputs recorded
+    - 'On the demo stack: tiled, removed, shown floating opens fitted to content (about 290 px), with before and after screenshots'
+    - A frame floated by the user's toggle and a frame restored from the dock bar keep their size, covered by existing or new tests
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output saved under .tmp/
+    - No wire or protocol change; nothing on the per-frame render path logs
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 2319c2606b0bcaf27a186fb320ff43fb
+          round: 1
+          created_at: "2026-12-23T03:31:43Z"
+          author: claude
+          recommendation: continue
+context: |
+    WORKTREE. Work only in <repo>/.claude/worktrees/float-forget
+    (branch fix/float-forgets-tile-size). Never touch <repo>
+    itself. Never prefix a command with bash; one command per Bash call (no &&, ;, |, $());
+    use absolute paths or git -C. Run every gate as TMPDIR=/tmp nice make ... .
+    Time box: 60 minutes, first commit within 30 minutes.
+
+    PROBLEM (Linear PL-2423, "A frame reopened floating keeps the size of the tile it used
+    to be"). A frame that was tiled, then removed, and later shown again as a floating
+    frame opens at the old tile's position and width instead of fitting its content. On
+    the operator's display the Vox panel opened floating about 1,890 px wide, the width of
+    the half-screen tile the old panel had occupied.
+
+    REPRODUCTION the leader ran on a demo stack at Lux 0.38.0 (payloads in
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/vox-float-demo/):
+    1. demo_stack show vox.panel panel-real.json (floating) on a clean stack: about 290 px
+       wide. Correct. Screenshot panel-real-1.png.
+    2. Clean stack: show a tiled scene; show vox.panel panel-real-tiled.json; run
+       lux frame remove vox.panel against the stack's Hub (wrapper:
+       <repo>/.tmp/claude-1000/s/331950258990/scratchpad/stack_lux_main.py,
+       copy it and point WORKTREE at your worktree); show vox.panel panel-real.json:
+       about 575 px wide at the old tile's place. Screenshot panel-real-3.png.
+
+    REQUIRED BEHAVIOUR. A removed frame is forgotten: a new floating frame with the same
+    id fits its content, exactly as on first appearance. Keep what is deliberate: a frame
+    the user floats with the toggle after tiling, and a frame coming back from the dock
+    bar, keep the size the user gave them (read tiled_frames.py and DES-129, DES-130 and
+    the floating-frame ADRs before changing anything; cite them in your result).
+
+    ALSO CHECK, and fix only if it is the same defect: re-sending an OPEN tiled frame with
+    floating set leaves it tiled (screenshot panel-real-2.png). If it is by design (frame
+    options apply at first appearance), say which ADR says so and leave it.
+
+    This is a bug fix: quick pipeline. No wire change. First commit is a test that fails on
+    the code before the fix, with its failing output recorded, then the fix.
+
+    OO RULES IN SCOPE (.claude/rules/python-*.md; cite IDs in your result): PY-OO-5 classes
+    own data and behaviour; PY-OO-7 no helper functions beside a class; PY-CC-1 __new__ not
+    __init__; PY-TS-14 justify every | None. BEFORE: a module function that deletes a key
+    from a dict another class owns. AFTER: the class that remembers frame sizes has a
+    method that forgets a frame, called from where the frame is removed.
+
+    PROOF. The failing test first. Then on the demo stack from this worktree, the
+    reproduction above with a screenshot before the fix and after it; the after screenshot
+    shows the panel about 290 px wide. Report absolute screenshot paths.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities — a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first — is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all — it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... — they touch the operator's live
+    display.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send — realistic data, no hand-set frame_size — and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.

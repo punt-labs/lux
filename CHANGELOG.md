@@ -21,6 +21,16 @@
   registrations with `lux uninstall --plugins`. Use `lux doctor --host opencode`
   to check the current checkout independently of Claude Code.
 
+### Fixed
+
+- A frame that was tiled, then removed, and later shown again as a floating
+  frame now opens fitted to its content, as on its first appearance, instead of
+  at the old tile's width and place.
+
+- A tile floated with Ctrl+Shift+T now opens fitted to its content, as a frame
+  shown floating does, instead of at a centred 60 percent of the window. A frame
+  you moved or resized while floating still returns to the rect you gave it.
+
 ## [0.38.0] - 2026-12-22
 
 ### Added
