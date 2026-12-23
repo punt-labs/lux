@@ -24,8 +24,10 @@ from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.menu_replica import MenuReplica
+from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
+from punt_lux.wire.model.session_callback import CallbackInvocation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable
@@ -37,6 +39,7 @@ __all__ = [
     "FakeTheme",
     "MenuLine",
     "Vec2",
+    "callback_leaf_id",
     "checked_menu",
     "ignore",
     "make_frame",
@@ -891,6 +894,15 @@ def wire_menu(
     if base is not None:
         payload["base"] = base
     return payload
+
+
+def callback_leaf_id(callback_id: str, connection: str = "pty") -> str:
+    """Return the leaf id the Hub sends for a command a connection registered.
+
+    The Hub never sends the bare callback id: the leaf id also names the leaf's
+    kind and its owner, and this is the Hub's own rendering of it.
+    """
+    return CallbackInvocation(ConnectionId(connection), callback_id).menu_id
 
 
 def checked_menu(payload: dict[str, Any]) -> WireMenu:

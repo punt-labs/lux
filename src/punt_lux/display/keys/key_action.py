@@ -7,15 +7,25 @@ from enum import Enum
 from typing import Self
 
 from punt_lux.display.tiling.tile_action import TileAction
+from punt_lux.wire.model.session_callback import MenuLeaf
 
 __all__ = ["HubItem", "KeyAction"]
 
 
 @dataclass(frozen=True, slots=True)
 class HubItem:
-    """A Hub menu item a key fires, found by the id the Hub registered it under."""
+    """A Hub command a key fires, found by the callback id its owner registered."""
 
     item_id: str
+
+    @classmethod
+    def named_by(cls, wire_id: str) -> Self:
+        """Return the Hub item the leaf id ``wire_id`` names, as the Hub sent it.
+
+        A callback's leaf id names the command its owner registered, on
+        whichever connection. Any other id names an item no key layout holds.
+        """
+        return cls(MenuLeaf.callback_id(wire_id))
 
 
 class KeyAction(Enum):

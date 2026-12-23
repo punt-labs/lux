@@ -12,7 +12,7 @@ from punt_lux.display.menus import MenuItem, MenuSeparator, Submenu
 from punt_lux.display.menus.menu_click import MenuHandlers
 from punt_lux.display.menus.wire import WireAction, WireMenu
 from punt_lux.wire.model.identity import HubId
-from tests.menu_doubles import ignore
+from tests.menu_doubles import callback_leaf_id, ignore
 
 if TYPE_CHECKING:
     from punt_lux.display.keys.key_map import KeyMap
@@ -23,10 +23,18 @@ def _projects() -> Submenu:
         "Projects",
         [
             MenuItem(
-                "New terminal##hub", ignore, shortcut="Mod+Return", item_id="terminal"
+                "New terminal##hub",
+                ignore,
+                shortcut="Mod+Return",
+                item_id=callback_leaf_id("terminal"),
             ),
             MenuSeparator(),
-            MenuItem("Notes##hub", ignore, shortcut="Mod+N", item_id="notes"),
+            MenuItem(
+                "Notes##hub",
+                ignore,
+                shortcut="Mod+N",
+                item_id=callback_leaf_id("notes"),
+            ),
         ],
     )
 
@@ -68,10 +76,19 @@ def test_an_item_the_keymap_does_not_name_keeps_its_declared_shortcut() -> None:
 def _two_machines() -> Submenu:
     """The Terminals menu the Display builds when two machines each offer one."""
     handlers = MenuHandlers(ignore, ignore, HubId.stub())
-    flat = WireMenu(
-        "Terminals", [WireAction("New terminal", "terminal", shortcut="Mod+Return")]
-    )
-    led = [flat.with_lines_led_by(host) for host in ("mac", "pc")]
+    led = [
+        WireMenu(
+            "Terminals",
+            [
+                WireAction(
+                    "New terminal",
+                    callback_leaf_id("terminal", f"pty-{host}"),
+                    shortcut="Mod+Return",
+                )
+            ],
+        ).with_lines_led_by(host)
+        for host in ("mac", "pc")
+    ]
     return Submenu(
         "Terminals",
         [e for menu in led for e in Submenu.from_wire(menu, handlers).entries],

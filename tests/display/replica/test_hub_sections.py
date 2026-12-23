@@ -7,13 +7,17 @@ from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.replica.hub_sections import HubSections
 from punt_lux.display.replica.replicated_menus import ReplicatedMenus
 from punt_lux.wire.model.identity import HubId
-from tests.menu_doubles import ignore
+from tests.menu_doubles import callback_leaf_id, ignore
 
 _NEW_TERMINAL = {
     "label": "Projects",
     "items": [
-        {"label": "New terminal", "id": "terminal", "shortcut": "Mod+Return"},
-        {"label": "Notes", "id": "notes", "shortcut": "Mod+N"},
+        {
+            "label": "New terminal",
+            "id": callback_leaf_id("terminal"),
+            "shortcut": "Mod+Return",
+        },
+        {"label": "Notes", "id": callback_leaf_id("notes"), "shortcut": "Mod+N"},
     ],
 }
 

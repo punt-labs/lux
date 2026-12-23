@@ -11,6 +11,9 @@ from punt_lux.display.keys.chord import Chord, Platform
 from punt_lux.display.keys.key_map import MenuFire, MenuShortcut, Unbound
 from punt_lux.display.keys.keymap_file import KeymapFile
 from punt_lux.display.tiling.tile_action import TileAction
+from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.wire.model.session_callback import MenuLeaf
+from tests.menu_doubles import callback_leaf_id
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -106,7 +109,8 @@ def test_new_terminal_moves_the_hub_item_to_the_new_chord(
     tmp_path: Path, log: DisplayLog
 ) -> None:
     layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+K"\n', log)
-    shown = layout.hub_chords().shortcut_for("terminal", "Mod+Return")
+    sent = callback_leaf_id("terminal")
+    shown = layout.hub_chords().shortcut_for(sent, "Mod+Return")
     bound = layout.keymap().with_menu([MenuShortcut(NEW_TERMINAL_ITEM, shown)])
     assert bound.resolve(Chord.lux("K")) == MenuFire(NEW_TERMINAL_ITEM)
     assert bound.resolve(Chord.lux("Return")) is Unbound.NOTHING
@@ -116,7 +120,16 @@ def test_another_hub_item_keeps_the_shortcut_it_declared(
     tmp_path: Path, log: DisplayLog
 ) -> None:
     layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+K"\n', log)
-    assert layout.hub_chords().shortcut_for("notes", "Mod+N") == "Mod+N"
+    sent = callback_leaf_id("notes")
+    assert layout.hub_chords().shortcut_for(sent, "Mod+N") == "Mod+N"
+
+
+def test_an_agent_menu_item_called_terminal_keeps_its_shortcut(
+    tmp_path: Path, log: DisplayLog
+) -> None:
+    layout = _layout(tmp_path, '[keys]\nnew-terminal = "Mod+K"\n', log)
+    sent = MenuLeaf("menu", ConnectionId("agent"), "terminal").wire_id
+    assert layout.hub_chords().shortcut_for(sent, "Mod+L") == "Mod+L"
 
 
 def test_the_menu_shows_the_chord_that_works(tmp_path: Path, log: DisplayLog) -> None:

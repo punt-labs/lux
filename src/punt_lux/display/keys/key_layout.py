@@ -100,12 +100,12 @@ class KeyLayout:
         )
 
     def hub_chords(self) -> HubItemChords:
-        """Return the chord of each Hub menu item the layout names, by its item id."""
+        """Return the chord of each Hub command the layout names."""
         return HubItemChords(
             {
-                a.target.item_id: c
+                target: c
                 for a, c in self._chords.items()
-                if isinstance(a.target, HubItem)
+                if isinstance(target := a.target, HubItem)
             }
         )
 
