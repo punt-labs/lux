@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _spike_stats_dump(relay: TerminalRelay) -> None:
+def _spike_stats_dump(relays: list[TerminalRelay]) -> None:
     """SPIKE: write relay counters plus Hub RSS/CPU to a file every 0.5 s."""
     path = os.environ.get("LUX_SPIKE_RELAY_STATS")
     if not path:
@@ -38,14 +38,15 @@ def _spike_stats_dump(relay: TerminalRelay) -> None:
         import time
 
         while True:
-            s = relay.stats
             cpu = time.process_time()
             rss = 0
             with open("/proc/self/statm") as f:
                 rss = int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+            st = [r.stats for r in relays]
             line = (
-                f"{time.time():.3f} {cpu:.3f} {rss} {s.live} {s.bytes_up} "
-                f"{s.bytes_down} {s.max_buffered}\n"
+                f"{time.time():.3f} {cpu:.3f} {rss} {sum(x.live for x in st)} "
+                f"{sum(x.bytes_up for x in st)} {sum(x.bytes_down for x in st)} "
+                f"{max(x.max_buffered for x in st)}\n"
             )
             with open(path, "a") as out:
                 out.write(line)
@@ -128,7 +129,7 @@ class HubLifespan:
             await blast_relay.start()
         if spike_relay is not None:
             await spike_relay.start()
-            _spike_stats_dump(spike_relay)
+        _spike_stats_dump([r for r in (spike_relay, blast_relay) if r is not None])
         try:
             # Both sweeps are cancelled and awaited on exit, before the
             # replicator stops; the lease reap has no dependency on it, so

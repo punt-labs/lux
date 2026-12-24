@@ -19,7 +19,7 @@ PHASES: dict[str, list[list[str]]] = {
     "throughput": [["throughput", "--megabytes", "200"]],
     "attach_empty": [["attach", "--n", "30"]],
     "attach_history": [["attach", "--n", "30", "--history"]],
-    "ceiling": [["ceiling", "--megabytes", "1000"]],
+    "ceiling": [["ceiling", "--megabytes", "2000"]],
     "input_1mb": [["inthru", "--megabytes", "1", "--window"]],
     "input_10mb": [["inthru", "--megabytes", "10", "--window"]],
     "input_burst1": [["inthru", "--megabytes", "1"]],
@@ -37,8 +37,9 @@ PHASES: dict[str, list[list[str]]] = {
 def main() -> None:
     state = sys.argv[1]
     reps = int(sys.argv[3]) if len(sys.argv) > 3 else 3
-    for phase in sys.argv[2].split(","):
-        run_phase(state, phase, reps)
+    for token in sys.argv[2].split(","):
+        phase, _, n = token.partition(":")
+        run_phase(state, phase, int(n) if n else reps)
 
 
 def run_phase(state: str, phase: str, reps: int) -> None:
