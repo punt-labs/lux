@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 
 await test('release builder rejects a mismatched version before writing a bundle', () => {
   assert.throws(
@@ -21,6 +23,47 @@ await test('release builder rejects a mismatched version before writing a bundle
     assert.match(digest, /^[0-9a-f]{64}$/)
   }
   assert.equal(manifest.version, version)
+})
+
+await test('Pi and Devin package the same skill and only their own host metadata', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'lux-bundle-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const version = readFileSync('pyproject.toml', 'utf8').match(/^version = "([^"]+)"/m)?.[1]
+  assert.ok(version)
+  for (const host of ['pi', 'devin']) {
+    const dir = join(root, host)
+    execFileSync('.venv/bin/python', [
+      '-m',
+      'zipfile',
+      '-e',
+      `src/punt_lux/installation/${host}.zip`,
+      dir,
+    ])
+    const path = host === 'pi' ? 'package.json' : '.devin-plugin/plugin.json'
+    const meta =
+      host === 'pi'
+        ? { name: '@punt-labs/lux-pi', pi: { skills: ['./skills'] } }
+        : { name: 'lux', description: 'Lux visual tools for Devin' }
+    assert.deepEqual(
+      JSON.parse(
+        readFileSync(join('plugins', host, host === 'pi' ? 'package.json' : 'plugin.json'), 'utf8'),
+      ),
+      meta,
+    )
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, path), 'utf8')), { ...meta, version })
+    const skill = 'skills/lux/SKILL.md'
+    assert.deepEqual(readFileSync(join(dir, skill)), readFileSync(join('plugins/shared', skill)))
+    assert.deepEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'))
+    const expected = [path, skill, 'LICENSE']
+    if (host === 'devin') {
+      expected.push('.mcp.json')
+      assert.deepEqual(readFileSync(join(dir, '.mcp.json')), readFileSync('plugins/devin/mcp.json'))
+    }
+    const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
+    assert.deepEqual(files.sort(), expected.sort())
+  }
 })
 
 await test('the wheel leaves compiler tools and the renderer to their owners', () => {

@@ -82,6 +82,7 @@ const catalog = z
   })
   .parse(JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8')))
 for (const [id, item] of Object.entries(catalog.harnesses)) {
+  assert.equal(item.source, id === 'claude' ? 'plugin' : `plugins/${id}`)
   assert.equal(item.published_root, id === 'claude' ? 'plugin' : `${id}.zip`)
   assert.equal(item.install, id === 'claude' ? 'git-subdir' : 'wheel')
   assert.equal(

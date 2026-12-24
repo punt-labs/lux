@@ -1,0 +1,4 @@
+{
+  "name": "@punt-labs/lux-pi",
+  "pi": { "skills": ["./skills"] }
+}
