@@ -74,6 +74,12 @@ before that: hanging up first would replace the status with SIGHUP. Today
 soon as the PTY closes. A program still alive 1 second after closing its
 terminal is hung up as today, and held.
 
+Between the PTY closing and the status arriving, at most 1 second, the session
+still counts as live. `list` reports it as `running`, `attach` accepts a
+Display, `kill` removes it, and there is no CLOSE and no `ended` event.
+Otherwise reconcile would close the frame, or a Display would be refused and
+never retry, before the daemon knows whether to hold it.
+
 `held` is a new `SessionState`:
 
 - It is not `finished`: no CLOSE, no `ended` event, so `FinishDeadlines` never
@@ -82,6 +88,8 @@ terminal is hung up as today, and held.
   `SessionCore.resize` must accept it.
 - It keeps its label and counts toward the 16 sessions.
 - `list` reports it as `held`, and the helper keeps its window.
+  `SessionListing`, which reconcile reads, must count `held` as live beside
+  `running`.
 
 ## A broken file or entry
 
