@@ -122,6 +122,10 @@ class HubLifespan:
         lease_reap = LeaseReapSweep(hub_lifecycle)
         spike_config = RelayConfig.from_env()  # SPIKE: env-gated, throwaway
         spike_relay = TerminalRelay(spike_config) if spike_config else None
+        blast_config = RelayConfig.from_env("LUX_SPIKE_BLAST")  # synthetic upstream
+        blast_relay = TerminalRelay(blast_config) if blast_config else None
+        if blast_relay is not None:
+            await blast_relay.start()
         if spike_relay is not None:
             await spike_relay.start()
             _spike_stats_dump(spike_relay)
@@ -137,6 +141,8 @@ class HubLifespan:
         finally:
             if spike_relay is not None:
                 await spike_relay.stop()
+            if blast_relay is not None:
+                await blast_relay.stop()
             peripherals.stop()
             self._remove_port_file()
             self._paths.pid_path.unlink(missing_ok=True)

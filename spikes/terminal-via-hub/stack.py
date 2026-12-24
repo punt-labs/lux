@@ -30,7 +30,7 @@ def env_for(root: Path) -> dict[str, str]:
     return env
 
 
-def start(root: Path) -> dict[str, object]:
+def start(root: Path, host: str = "127.0.0.1") -> dict[str, object]:
     os.umask(0o077)  # Lux refuses group-writable ancestors
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     root.chmod(0o700)
@@ -45,9 +45,10 @@ def start(root: Path) -> dict[str, object]:
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout",
              str(key), "-out", str(cert), "-days", "2", "-subj", "/CN=localhost",
-             "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1"],
+             "-addext", f"subjectAltName=DNS:localhost,IP:127.0.0.1,IP:{host}"],
             check=True, capture_output=True,
         )  # fmt: skip
+    blast_sock, blast_relay = root / "pty" / "b.sock", root / "pty" / "br.sock"
     pids: dict[str, int] = {}
 
     def spawn(name: str, argv: list[str], extra: dict[str, str] | None = None) -> None:
@@ -63,14 +64,19 @@ def start(root: Path) -> dict[str, object]:
             )
         pids[name] = p.pid
 
+    spawn("blaster", [sys.executable, str(Path(__file__).with_name("blaster.py")),
+                      str(blast_sock)])  # fmt: skip
     spawn("pty", [str(BIN / "luxd-pty"), "--socket", str(pty_sock)])
     spawn(
         "hub",
-        [str(BIN / "luxd-hub"), "--port", "0"],
+        [str(BIN / "luxd-hub"), "--host", host, "--port", "0"],
         {
             "LUX_SPIKE_RELAY_UPSTREAM": str(pty_sock),
             "LUX_SPIKE_RELAY_UNIX": str(relay_unix),
-            "LUX_SPIKE_RELAY_TCP": f"127.0.0.1:{relay_tcp_port}",
+            "LUX_SPIKE_RELAY_TCP": f"{host}:{relay_tcp_port}",
+            "LUX_SPIKE_BLAST_UPSTREAM": str(blast_sock),
+            "LUX_SPIKE_BLAST_UNIX": str(blast_relay),
+            "LUX_SPIKE_BLAST_TCP": f"{host}:{relay_tcp_port + 1}",
             "LUX_SPIKE_RELAY_CERT": str(cert),
             "LUX_SPIKE_RELAY_KEY": str(key),
             "LUX_SPIKE_RELAY_STATS": str(root / "hub-stats.txt"),
@@ -89,7 +95,11 @@ def start(root: Path) -> dict[str, object]:
         "root": str(root),
         "pty_sock": str(pty_sock),
         "relay_unix": str(relay_unix),
+        "host": host,
         "relay_tcp": relay_tcp_port,
+        "blast_sock": str(blast_sock),
+        "blast_relay_unix": str(blast_relay),
+        "blast_relay_tcp": relay_tcp_port + 1,
         "cert": str(cert),
         "hub_port": int(port_file.read_text().strip()),
         "pids": pids,
@@ -122,6 +132,6 @@ def stop(root: Path) -> None:
 if __name__ == "__main__":
     cmd, root = sys.argv[1], Path(sys.argv[2])
     if cmd == "start":
-        print(json.dumps(start(root)))
+        print(json.dumps(start(root, sys.argv[3] if len(sys.argv) > 3 else "127.0.0.1")))
     else:
         stop(root)

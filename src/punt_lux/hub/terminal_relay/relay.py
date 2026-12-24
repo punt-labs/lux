@@ -34,12 +34,12 @@ class RelayConfig:
     tls_key: Path | None = None
 
     @classmethod
-    def from_env(cls) -> Self | None:
-        upstream = os.environ.get("LUX_SPIKE_RELAY_UPSTREAM")
+    def from_env(cls, prefix: str = "LUX_SPIKE_RELAY") -> Self | None:
+        upstream = os.environ.get(f"{prefix}_UPSTREAM")
         if not upstream:
             return None
-        unix = os.environ.get("LUX_SPIKE_RELAY_UNIX")
-        tcp = os.environ.get("LUX_SPIKE_RELAY_TCP")  # host:port
+        unix = os.environ.get(f"{prefix}_UNIX")
+        tcp = os.environ.get(f"{prefix}_TCP")  # host:port
         host, _, port = (tcp or "").partition(":")
         cert = os.environ.get("LUX_SPIKE_RELAY_CERT")
         key = os.environ.get("LUX_SPIKE_RELAY_KEY")
