@@ -37,6 +37,7 @@ async function terminal(location: { directory: string } | null = { directory: '/
   let enabled: (() => boolean) | undefined
   const notices = new Map<string, Notice>()
   const reads: string[] = []
+  const dataEvents = new Map<string, () => void>()
   const prompts: string[] = []
   const selections: (string | number | undefined)[] = []
   const dispatched: string[] = []
@@ -56,7 +57,7 @@ async function terminal(location: { directory: string } | null = { directory: '/
     },
     sidebar: async ({ sessionID }: { sessionID: string }) => {
       reads.push(sessionID)
-      return { wake: false, status: 'connected', scenes: [] }
+      return { wake: false, status: state.status, scenes: [] }
     },
     wake: async (request: unknown): Promise<{ enabled: boolean; error?: string }> => {
       if (state.fail) {
@@ -70,6 +71,12 @@ async function terminal(location: { directory: string } | null = { directory: '/
         throw Error('lost')
       }
       return { status: state.status }
+    },
+    disconnect: async () => {
+      if (state.fail) {
+        throw Error('offline')
+      }
+      state.status = 'disconnected'
     },
     snapshot: async () => {
       if (state.fail) {
@@ -99,8 +106,20 @@ async function terminal(location: { directory: string } | null = { directory: '/
   const ctx = {
     location,
     client: { rpc: () => rpc },
-    storage: { memory: () => [prefs, (update: (p: typeof prefs) => void) => update(prefs)] },
-    data: { on: subscribe, location: { default: () => ({ directory: '/default' }) } },
+    storage: {
+      store: () => {
+        const profile = {}
+        return [profile, async (apply: (p: object) => void) => apply(profile)]
+      },
+      memory: () => [prefs, (update: (p: typeof prefs) => void) => update(prefs)],
+    },
+    data: {
+      on: (name: string, handler: () => void) => {
+        dataEvents.set(name, handler)
+        return subscribe()
+      },
+      location: { default: () => ({ directory: '/default' }) },
+    },
     renderer: { width: 90, height: 30 },
     ui: {
       router: {
@@ -138,6 +157,7 @@ async function terminal(location: { directory: string } | null = { directory: '/
     rpc,
     dialog,
     notices,
+    dataEvents,
     reads,
     prompts,
     commands,
@@ -162,6 +182,8 @@ test('the terminal scopes commands to the visible conversation and unsubscribes 
     await run('refresh')
     await run('ping')
     assert.deepEqual(messages.slice(-3), ['Lux connected', 'Display ready · 1 pending', 'pong'])
+    await run('disconnect')
+    assert.equal(messages.at(-1), 'Lux disconnected')
     await run('topic-recv', '9999')
     assert.match(messages.at(-1) ?? '', /Usage/)
     selections.push('layout', 'delivery', 10, 'refresh', undefined)
@@ -198,7 +220,52 @@ test('the terminal scopes commands to the visible conversation and unsubscribes 
   } finally {
     await dispose?.()
   }
-  assert.equal(releases(), 7)
+  assert.equal(releases(), 10)
+})
+
+test('server reconnection refreshes the visible session and disconnect failures are visible', async (t) => {
+  const { run, state, dispose, messages, dataEvents, reads } = await terminal()
+  t.after(async () => {
+    await dispose?.()
+  })
+  await run('connect')
+  state.status = 'disconnected'
+  dataEvents.get('server.connected')!()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.ok(reads.length >= 3)
+  state.fail = true
+  await run('disconnect')
+  assert.match(messages.at(-1) ?? '', /could not confirm disconnect/)
+  state.sessionID = undefined
+  dataEvents.get('server.connected')!()
+  await run('disconnect')
+  assert.match(messages.at(-1) ?? '', /Open an OpenCode/)
+})
+
+test('switching conversations during an explicit connection still restores the new one', async (t) => {
+  const { run, state, dispose, rpc, notices } = await terminal()
+  t.after(async () => {
+    await dispose?.()
+  })
+  const start = Promise.withResolvers<void>()
+  const finish = Promise.withResolvers<void>()
+  let calls = 0
+  rpc.connect = async () => {
+    if (++calls === 1) {
+      start.resolve()
+      await finish.promise
+    }
+    return { status: 'disconnected' }
+  }
+  const pending = run('connect')
+  await start.promise
+  state.status = 'disconnected'
+  state.sessionID = 'ses_peer'
+  notices.get('changed')!({ data: { sessionID: 'ses_peer' } })
+  await new Promise((resolve) => setImmediate(resolve))
+  finish.resolve()
+  await pending
+  assert.equal(calls, 2)
 })
 
 test('Escape cancels only the visible receive; unloading releases the other owner', async () => {

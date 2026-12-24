@@ -31,7 +31,7 @@ export const options = (
 }))
 
 /** A Hub command or a terminal action available through the controls dialog. */
-export type Control = Verb | 'refresh' | 'delivery' | 'layout' | 'wake' | 'connect'
+export type Control = Verb | 'refresh' | 'delivery' | 'layout' | 'wake' | 'connect' | 'disconnect'
 
 /** Ignore a cancelled choice or one returned while a different conversation is active. */
 export async function pick(
@@ -95,13 +95,18 @@ export function rows(width: number, compact: boolean, state?: Sidebar, aside = t
     result.push({ parts, action })
   }
   const disabled = status === 'disabled'
-  const name = connected
-    ? 'Connected'
-    : disabled
-      ? 'Disabled'
-      : status === 'offline'
-        ? 'Display offline'
-        : 'Disconnected'
+  const name =
+    status === 'permission'
+      ? 'Allow Lux ping'
+      : status === 'reconnecting'
+        ? 'Reconnecting…'
+        : connected
+          ? 'Connected'
+          : disabled
+            ? 'Disabled'
+            : status === 'offline'
+              ? 'Display offline'
+              : 'Disconnected'
   pair(
     [
       { text: '• ', tone: connected ? 'success' : disabled ? 'muted' : 'error' },

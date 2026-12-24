@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### OpenCode
+
+- `/lux/connect` remembers the checkout and terminal profile. Lux restores the
+  connection after reloads and retries outages indefinitely with exponential
+  backoff capped at 30 seconds. `/lux/disconnect` stops automatic connection
+  and releases the current conversation. Other live connections stay open.
+
 ### Added
 
 - OpenCode's Lux sidebar shows connection status, wake and this conversation's

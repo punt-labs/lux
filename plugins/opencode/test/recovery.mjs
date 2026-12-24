@@ -98,6 +98,13 @@ async function stop() {
 /** @param {import('./host/open-code.mjs').OpenCodeHost} host */
 async function exercise({ session, client, location, crash }) {
   const a = await session('Owner')
+  const profile = crypto.randomUUID()
+  const request = { sessionID: a.id, profile }
+  const reconnect = () =>
+    client
+      .rpc(Lux)
+      .connect({ ...request, automatic: true }, { location, signal: AbortSignal.timeout(10000) })
+  await client.rpc(Lux).connect(request, { location })
   /** @param {boolean} [enabled] */
   const wake = async (enabled) =>
     (await client.rpc(Lux).wake({ sessionID: a.id, enabled }, { location })).enabled
@@ -135,7 +142,22 @@ async function exercise({ session, client, location, crash }) {
   assert.equal(await wake(true), true)
   await stop()
   await until(async () => !(await wake()), 'disconnect revokes wake')
+  const late = await session('Late Hub')
+  const lateRequest = { sessionID: late.id, profile: crypto.randomUUID() }
+  await assert.rejects(client.rpc(Lux).connect(lateRequest, { location }))
   await start(join(root, 'replacement'), 5)
+  assert.notEqual(
+    (await client.rpc(Lux).connect({ ...lateRequest, automatic: true }, { location })).status,
+    'disconnected',
+  )
+  await client.rpc(Lux).disconnect(lateRequest, { location })
+  assert.equal(
+    (await client.rpc(Lux).connect({ ...lateRequest, automatic: true }, { location })).status,
+    'disconnected',
+  )
+  console.log(
+    'Cold start kept the connect request through an outage. Disconnect cancelled recovery.',
+  )
   const uncertain = await a.call('scene_update', {
     ...scene,
     patches: [{ id: 'answer', set: { value: 'late' } }],
@@ -157,6 +179,11 @@ async function exercise({ session, client, location, crash }) {
         (server) => server.name === 'lux' && server.status.status === 'connected',
       ),
     'reload',
+  )
+  assert.notEqual((await reconnect()).status, 'disconnected')
+  assert.equal(
+    (await client.rpc(Lux).connect({ ...lateRequest, automatic: true }, { location })).status,
+    'disconnected',
   )
   assert.match(await a.call('topic_recv'), /never subscribed|session ended/)
   assert.equal(await wake(), false)
