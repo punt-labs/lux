@@ -12,10 +12,11 @@ rather than the name), by taking it from the registry, or by holding the
 lifecycle's own handle on it; the registry's session state is written only by the
 writes. The roster's renumbering is held by what exists, not by who is seen calling
 it: the write is the one method of ``RosterRelease``, built once, handed away once to
-the writes, and what readers are given can only name. A rename is not a departure:
-it goes through ``MenuNames.rebase``, which only the roster's enrolment calls, so
-nothing else changes a name a connection holds. The lifecycle
-uses its handle on the writes only as the receiver of a call, never handing it on.
+the writes, and what readers are given cannot release a connection. A rename is
+not a departure: naming can rename a group whose first namer declared another
+label, through ``MenuNames.rebase``, which only the roster's enrolment calls. The
+lifecycle uses its handle on the writes only as the receiver of a call, never
+handing it on.
 Each rule is exercised on planted source to prove it can fail.
 """
 

@@ -26,9 +26,11 @@ menu's labels, so it is presence and the presence writes' alone: the roster hand
 :class:`RosterRelease` away exactly once (:meth:`ClientRoster.take_release`), the
 release is the only way to ask for the write (the roster does it, on state it
 alone holds), and what the registry hands its readers is
-a :class:`RosterNames`, which can only name. Nothing a reader is given can take a name
-away. The roster holds no lock and needs none; the registry owns it
-and calls it under its own lock.
+a :class:`RosterNames`, which names and reads names but cannot release a
+connection. Naming can rename: when the connection that first named a group has
+declared another label, the group takes it and its old name is freed, while every
+other group keeps its own. The roster holds no lock and needs none; the registry
+owns it and calls it under its own lock.
 """
 
 from __future__ import annotations
