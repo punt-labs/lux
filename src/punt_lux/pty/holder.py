@@ -42,13 +42,14 @@ class PtyHolder:
 
     def __new__(
         cls,
-        argv: Sequence[str] | None = None,
+        argv: Sequence[str],
         *,
         cols: int = 80,
         rows: int = 24,
         budget: int = 4 * 1024 * 1024,
         time_budget_s: float = 0.002,
         environment: Mapping[str, str] = NO_EXTRA_ENVIRONMENT,
+        directory: str = "",
     ) -> Self:
         cls._check_size(cols, rows)
         self = super().__new__(cls)
@@ -57,7 +58,7 @@ class PtyHolder:
         self._closed = False
         self._budget = budget
         self._time_budget_s = time_budget_s
-        self._child, self._fd = PtySpawn.start(argv, environment)
+        self._child, self._fd = PtySpawn.start(argv, environment, directory)
         try:
             os.set_blocking(self._fd, False)
             self.resize(cols, rows)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-from punt_lux.pty.session_refusal import SessionNotFoundError
+from punt_lux.pty.launcher import Launcher
 
 if TYPE_CHECKING:
     from punt_lux.wire.stream.new_request import NewRequest
@@ -13,10 +13,10 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class SessionSpec:
-    """A session's identity plus the request that started it.
+    """A session's identity, the request that started it and what it runs.
 
-    Only the login shell, named by the empty launcher, is listed today, so a
-    spec for any other launcher cannot exist.
+    The launcher is the one resolved at birth, so a later edit of the list never
+    changes a running session.
     """
 
     SESSION_ENVIRONMENT: ClassVar[str] = "LUX_TERM_SESSION"
@@ -24,10 +24,11 @@ class SessionSpec:
     name: str
     label: str
     request: NewRequest
+    launcher: Launcher = Launcher.SHELL
 
     def __post_init__(self) -> None:
-        if self.request.launcher:
-            raise SessionNotFoundError(f"unknown launcher {self.request.launcher!r}")
+        if self.request.launcher != self.launcher.name:
+            raise ValueError(f"request names launcher {self.request.launcher!r}")
 
     @property
     def cols(self) -> int:

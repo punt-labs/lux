@@ -43,6 +43,14 @@ class MenuAction(BaseModel):
     # Display-locally AND delivers its click, so this is a genuine optional
     # attribute, not a discriminated state (PY-TS-14, design §3.2).
     frame_id: str | None = None
+    # Sorts before the other commands of its submenu; never sent to the Display,
+    # which keeps the order the Hub gives it.
+    leading: bool = False
+
+    @property
+    def trailing(self) -> bool:
+        """Whether this sorts after the leading commands."""
+        return not self.leading
 
     @classmethod
     def from_wire(cls, entry: Mapping[str, object], *, loc: str) -> Self:

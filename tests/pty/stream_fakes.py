@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Self
 
 from punt_lux.pty.control_dispatch import ControlDispatch
@@ -126,6 +127,11 @@ class QueuedCore:
         self._sessions = {session.name: session for session in sessions}
         self._queued = []
         return self
+
+    @property
+    def launchers(self) -> SimpleNamespace:
+        """A list that never changes."""
+        return SimpleNamespace(entries=())
 
     def enqueue(self, name: str, data: bytes) -> None:
         self._queued.append(self._sessions[name].emit(data))

@@ -32,6 +32,8 @@ class CallbackAccessor:
         label: str,
         frame_id: str | None = None,
         shortcut: str = "",
+        *,
+        leading: bool = False,
     ) -> Ok | OpError:
         """Register a menu callback for this session.
 
@@ -40,7 +42,13 @@ class CallbackAccessor:
                 agent callbacks that only notify the listener.
             shortcut: The chord that fires the command, as a menu spells it
                 (``Mod+Return``); empty for none.
+            leading: List this command above the session's others.
         """
         return await asyncio.to_thread(
-            self._rest.register_callback, callback_id, label, frame_id, shortcut
+            self._rest.register_callback,
+            callback_id,
+            label,
+            frame_id,
+            shortcut,
+            leading=leading,
         )

@@ -238,6 +238,8 @@ class _RestTransport:
         label: str,
         frame_id: str | None = None,
         shortcut: str = "",
+        *,
+        leading: bool = False,
     ) -> Ok | OpError:
         """Register a menu callback through ``POST /menus/callbacks``.
 
@@ -246,7 +248,7 @@ class _RestTransport:
         is applet-only -- see :meth:`CallbackAccessor.register`.
         """
         request = RegisterCallbackRequest.parse(
-            CallbackFields(callback_id, label, frame_id, shortcut)
+            CallbackFields(callback_id, label, frame_id, shortcut, leading=leading)
         )
         if isinstance(request, OpError):
             return request

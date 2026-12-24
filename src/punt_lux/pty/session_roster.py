@@ -8,10 +8,12 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.pty.finish_deadlines import FinishDeadlines
 from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.pty.session_watchers import SessionWatchers
-from punt_lux.wire.stream.session_events import SessionEvent
+from punt_lux.wire.stream.launcher_requests import LauncherListing
+from punt_lux.wire.stream.session_events import LaunchersChanged, SessionEvent
 
 if TYPE_CHECKING:
     from punt_lux.pty.core import SessionCore
+    from punt_lux.pty.launcher import Launcher
     from punt_lux.pty.peer import Peer
     from punt_lux.pty.session import TerminalSession
     from punt_lux.pty.viewers import ViewerBindings
@@ -35,6 +37,7 @@ class SessionRoster:
     _watchers: SessionWatchers
     _announced: set[str]
     _deadlines: FinishDeadlines
+    _listed: tuple[Launcher, ...]  # as the watchers last heard of them
 
     def __new__(
         cls,
@@ -46,6 +49,7 @@ class SessionRoster:
         self._core, self._bindings = core, bindings
         self._watchers = SessionWatchers()
         self._announced = set()
+        self._listed = core.launchers.entries
         self._deadlines = deadlines or FinishDeadlines()
         return self
 
@@ -69,6 +73,11 @@ class SessionRoster:
     def describe(self) -> list[dict[str, object]]:
         """List every session the daemon holds."""
         return self._core.describe()
+
+    def launchers(self) -> LauncherListing:
+        """List the launchers as the file stands now."""
+        names = tuple(entry.name for entry in self._core.launchers.listing())
+        return LauncherListing(names)
 
     def kill(self, name: str) -> None:
         """Stop ``name``'s program now, then tell watchers and close its viewers.
@@ -133,7 +142,13 @@ class SessionRoster:
         names = {s.name for s in self._core.finished}
         self._announced &= names
         self._deadlines.keep_only(names)
+        self._announce_launchers()
         self._watchers.drain()
+
+    def _announce_launchers(self) -> None:
+        if (entries := self._core.launchers.entries) != self._listed:
+            self._listed = entries
+            self._watchers.publish(LaunchersChanged())
 
     def _abandon_stalled(self, session: TerminalSession) -> None:
         for binding in self._bindings.session(session.name):
