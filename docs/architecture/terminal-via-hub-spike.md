@@ -42,8 +42,10 @@ section says otherwise, the numbers were measured on a shared, loaded machine
   at the relay, shows a shell and a command's output. The Display holds no
   connection to the daemon's own socket (section 8).
 - Hub restart: terminal output stops for as long as the Hub is down, the
-  Display shows a "disconnected" banner, and it repaints about 1 s after the Hub
-  is back. The session, scrollback and running program survive. Keystrokes typed
+  Display shows a "disconnected" banner, and its terminal link redials 1.1 s
+  after the Hub is back (measured with a 3 s outage). On both paths the frames
+  then disappear and the terminal frame returns 4.8 to 6.5 s after the Hub is
+  up. The session, scrollback and running program survive. Keystrokes typed
   while the Hub is down are lost; on the direct socket they are delivered
   (section 9).
 - Keystroke round trip under flood: p95 about 16 ms on all four legs. Median
@@ -472,7 +474,7 @@ flood (the probe timed out), and attach (the harness failed with `EINVAL`).
 |------|--------|
 | Added keystroke p95 at most 2 ms, quiet | Pass: within noise, p50 +0.15 ms |
 | Added keystroke p95 at most 5 ms, under flood | Pass at default, 16 KiB and 4 KiB relay buffers: median added p95 +0.4, -0.9, +0.4 ms; worst single repetition +2.0 ms; 2 or 3 runs per leg |
-| Throughput via Hub at least half of direct | Pass: ratio 1.0 real daemon; 0.82 raw ceiling (Unix), 0.32 raw ceiling (TLS, far above what the daemon produces); small-buffer throughput not measured |
+| Throughput via Hub at least half of direct | Pass for the real daemon (ratio 1.0, limited by the daemon and the viewer, not the transport). Raw relay ceiling: Unix 0.82 passes; TLS 0.32 fails the line, at 591 MB/s against the 14 MB/s a real terminal produces. Small-buffer throughput not measured |
 | No unrelated Hub operation p95 above 50 ms during a flood | Pass: 6.6 ms (1 terminal), 6.5 ms (8 terminals) |
 | No unbounded Hub memory growth | Pass for what was run: relay buffers capped at 848 KiB, RSS flat over hours; no long soak |
 | A real Display shows a shell through the relay | Pass (section 8) |
@@ -520,7 +522,9 @@ The operator ruled on 2026-12-24:
 
 ## Recommendation
 
-Route terminal bytes through the Hub, and drop the direct socket for the Display.
+Route terminal bytes through the Hub, and drop the direct socket for the Display
+once the Hub's network leg authenticates its peer (mutual TLS). Until then the
+direct socket, with its same-user check, stays.
 The hop costs about 0.2 ms per keystroke and nothing visible in throughput,
 attach or Hub responsiveness; a TLS leg costs about 0.3 ms more and 15 MB/s of
 real-terminal throughput is unaffected. It is the only design that works when
