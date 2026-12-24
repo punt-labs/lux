@@ -3,9 +3,11 @@
 \begin{document}
 \section{Subscription recovery and numbered push safety}
 One app identity, one topic, two sockets and two distinct numbered pushes
-to one frame. Each socket change runs under the Hub lifecycle lock. A
-choice commits before the next send. A lost socket clears its writer;
-the durable choice survives. A delayed edit by the replaced socket must
+to one frame. Each socket change runs under the Hub lifecycle lock.
+The desired state includes unsaved local choices. The companion model
+\texttt{topic\_saves.tex} checks save retries and delivery during contention.
+A lost socket clears its writer; the durable choice survives.
+A delayed edit by the replaced socket must
 leave the current subscription unchanged. The listener must accept events
 from a shared registration until the user explicitly withdraws the topic.
 

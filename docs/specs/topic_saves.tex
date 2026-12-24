@@ -1,0 +1,96 @@
+\documentclass{article}
+\usepackage{fuzz}
+\begin{document}
+\section{Saving a topic while SQLite is busy}
+For one app and one topic, two editors can issue opposite choices. The
+first choice can be either on or off. The numbers 1 and 2 denote action
+order, independent of commit order. Zero denotes the initial preference.
+One editor is the running listener; the other may be in another process.
+Edits in one process share the same pending set. Persistence attempts and
+reads serialize at the SQLite transaction. The retry thread and caller
+serialize updates of the local pending set under the editor lock. Neither
+holds the editor lock while waiting for the next retry.
+
+\begin{zed}
+  FLAG ::= off | on \\
+  EDITOR ::= localApp | otherApp \\
+  ACTION == 1 \upto 2
+\end{zed}
+
+\begin{schema}{Saves}
+  issued, stored, cached : 0 \upto 2 \\
+  pending, committed : \power ACTION \\
+  author : ACTION \fun EDITOR \\
+  intent : (0 \upto 2) \fun FLAG \\
+  locked, unsafe : FLAG
+\end{schema}
+
+\begin{schema}{Init}
+  Saves'
+\where
+  issued' = 0 \\ stored' = 0 \\ cached' = 0 \\
+  pending' = \emptyset \\ committed' = \emptyset \\
+  intent'(0) = intent'(2) \\ intent'(1) \neq intent'(2) \\
+  locked' = off \\ unsafe' = off
+\end{schema}
+
+\begin{schema}{ToggleLock}
+  \Delta Saves
+\where
+  locked' \neq locked \\ unsafe' = unsafe \\
+  issued' = issued \\ stored' = stored \\ cached' = cached \\
+  pending' = pending \\ committed' = committed \\
+  author' = author \\ intent' = intent
+\end{schema}
+
+An edit by the same editor replaces its pending predecessor. A locked
+save leaves the new change pending, available to that editor immediately.
+
+\begin{schema}{Choose}
+  \Delta Saves \\ a? : ACTION
+\where
+  a? = issued + 1 \\ issued' = a? \\
+  pending' = \{a?\} \cup
+    \{p : pending | author(p) \neq author(a?)\} \\
+  stored' = stored \\ cached' = cached \\ committed' = committed \\
+  author' = author \\ intent' = intent \\
+  locked' = locked \\ unsafe' = unsafe
+\end{schema}
+
+The later action wins even if its first save failed and the earlier
+action committed first. Once a newer action commits, retrying an older
+action only removes the obsolete pending entry.
+
+\begin{schema}{Save}
+  \Delta Saves \\ a? : ACTION
+\where
+  locked = off \\ a? \in pending \\
+  pending' = pending \setminus \{a?\} \\
+  stored' = (\IF stored < a? \THEN a? \ELSE stored) \\
+  committed' = committed \cup \{a?\} \\
+  issued' = issued \\ cached' = cached \\
+  author' = author \\ intent' = intent \\
+  locked' = locked \\ unsafe' = unsafe
+\end{schema}
+
+Each delivery consults the latest committed choice and the listener's
+own pending edits. The cached selection from the previous delivery or
+renewal is insufficient. A database write lock permits snapshot reads.
+The safety check compares against the history of visible actions.
+
+\begin{schema}{Deliver}
+  \Delta Saves \\ delivered! : FLAG
+\where
+  cached' = (\IF 2 \in pending \land author(2) = localApp \THEN 2
+    \ELSE (\IF 1 \in pending \land author(1) = localApp \land stored < 1
+    \THEN 1 \ELSE stored)) \\
+  delivered! = intent(cached') \\
+  (\LET visible == committed \cup
+    \{a : ACTION | a \leq issued \land author(a) = localApp\} @
+    unsafe' = (\IF delivered! = (\IF visible = \{1\} \THEN intent(1)
+      \ELSE intent(0)) \THEN unsafe \ELSE on)) \\
+  issued' = issued \\ stored' = stored \\
+  pending' = pending \\ committed' = committed \\
+  author' = author \\ intent' = intent \\ locked' = locked
+\end{schema}
+\end{document}

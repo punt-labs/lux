@@ -1,0 +1,63 @@
+topic_saves: fuzz and ProB
+==========================
+
+$ fuzz docs/specs/topic_saves.tex
+(type-check clean: no diagnostics)
+(exit 0)
+
+$ probcli docs/specs/topic_saves.tex -model_check -bf -p MAX_INITIALISATIONS 100 -goal 'unsafe=on or (pending={} & stored/=issued)'
+ALL OPERATIONS COVERED
+States analysed: 232
+Transitions fired: 610
+Breadth-first levels: 7
+No counter example found. ALL states visited.
+(exit 0)
+
+Fidelity: each change below must produce a counterexample. The model
+orders two choices for one topic on a single host. It assumes eventual
+unlock for progress. Read failures and filesystem permissions are outside
+the model. Python tests exercise real locks and both commit orders.
+
+$ mkdir -p .tmp/intent-proof
+$ sed 's/delivered! = intent(cached\x27)/delivered! = intent(cached)/' docs/specs/topic_saves.tex > .tmp/intent-proof/cache.tex
+$ probcli .tmp/intent-proof/cache.tex -model_check -bf -p MAX_INITIALISATIONS 100 -goal 'unsafe=on & 1:committed & author(1)=otherApp & intent(1)=off'
+Found GOAL in state id 91
+States analysed: 91
+Transitions fired: 294
+*** COUNTER EXAMPLE FOUND ***
+goal_found
+*** TRACE (length=4):
+ 1: INITIALISATION(author={(1|->otherApp),(2|->localApp)},cached=0,committed={},intent={(0|->on),(1|->off),(2|->on)},issued=0,locked=off,pending={},stored=0,unsafe=off)
+ 2: Choose(1)
+ 3: Save(1)
+ 4: Deliver-->on
+
+$ sed 's/delivered! = intent(cached\x27)/delivered! = intent(stored)/' docs/specs/topic_saves.tex > .tmp/intent-proof/ignore_pending.tex
+$ probcli .tmp/intent-proof/ignore_pending.tex -model_check -bf -p MAX_INITIALISATIONS 100 -goal 'unsafe=on & locked=on & intent(1)=off'
+Found GOAL in state id 81
+States analysed: 81
+Transitions fired: 265
+*** COUNTER EXAMPLE FOUND ***
+goal_found
+*** TRACE (length=4):
+ 1: INITIALISATION(author={(1|->localApp),(2|->localApp)},cached=0,committed={},intent={(0|->on),(1|->off),(2|->on)},issued=0,locked=off,pending={},stored=0,unsafe=off)
+ 2: Choose(1)
+ 3: ToggleLock(locked=on)
+ 4: Deliver-->on
+
+$ sed 's/\\IF stored < a?/\\IF a? = a?/' docs/specs/topic_saves.tex > .tmp/intent-proof/late.tex
+$ probcli .tmp/intent-proof/late.tex -model_check -bf -p MAX_INITIALISATIONS 100 -goal 'pending={} & stored/=issued'
+Found GOAL in state id 119
+States analysed: 119
+Transitions fired: 364
+*** COUNTER EXAMPLE FOUND ***
+goal_found
+*** TRACE (length=5):
+ 1: INITIALISATION(author={(1|->otherApp),(2|->localApp)},cached=0,committed={},intent={(0|->off),(1|->on),(2|->off)},issued=0,locked=off,pending={},stored=0,unsafe=off)
+ 2: Choose(1)
+ 3: Choose(2)
+ 4: Save(2)
+ 5: Save(1)
+
+$ uv run --extra display pytest -m 'not e2e' tests/client/test_topic_edits.py tests/client/test_topic_choices.py tests/client/test_hub_client.py tests/client/test_ws_e2e.py tests/hub/test_ws_listen.py --tb=short
+90 passed
