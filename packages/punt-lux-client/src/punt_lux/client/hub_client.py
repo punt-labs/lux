@@ -33,6 +33,7 @@ from punt_lux.client.end_server import END_SERVICE, EndServer
 from punt_lux.client.request_server import RequestHandler, RequestServer
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.client.retry_delay import RetryDelay
+from punt_lux.client.topic_choices import TopicChoices
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.identity_headers import ClientHeaders
@@ -42,7 +43,6 @@ from punt_lux.wire.model.messages.listen import (
     ReadyFrame,
     RenewFrame,
     ServerFrames,
-    SubscribeFrame,
 )
 from punt_lux.wire.model.messages.relay_frames import RequestFrame
 
@@ -92,7 +92,7 @@ class LuxHubClient:
     _ends: EndServer
     _renew_interval: float
     _retry: RetryDelay
-    _topics: set[str]
+    _topics: TopicChoices
     _stopped: asyncio.Event
     _connection_id: str
     __slots__ = (
@@ -140,7 +140,7 @@ class LuxHubClient:
         self._ends = EndServer(None) if ends is None else ends
         self._renew_interval = renew_interval
         self._retry = RetryDelay(_BASE_BACKOFF_SECONDS, _MAX_BACKOFF_SECONDS)
-        self._topics = set()
+        self._topics = TopicChoices(identity, local=reresolve)
         self._stopped = asyncio.Event()
         self._connection_id = ""
         return self
@@ -157,20 +157,19 @@ class LuxHubClient:
         ends: EndServer | None = None,
         renew_interval: float = _RENEW_INTERVAL_SECONDS,
     ) -> Self:
-        """Build a client for ``identity``, resolving luxd's port, or raise if down.
+        """Build a listener, allowing local apps to set topics while offline.
 
-        The first resolution is fail-fast: a missing port file means luxd is not
-        running, and there is nothing to connect to yet. Once built, the client
+        Session clients still fail fast when the port is missing. The listener
         re-reads the port file on every reconnect (``reresolve=True``), so a later
         luxd restart onto a new port is followed rather than stranded.
         """
         url = cls._read_hub_endpoint()
-        if url is None:
+        if url is None and identity.kind != "app":
             raise HubUnavailableError(
                 "luxd is not running. Run 'lux hub install' to register the service."
             )
         return cls(
-            url,
+            url or "",
             identity,
             on_callback=on_callback,
             on_event=on_event,
@@ -212,9 +211,18 @@ class LuxHubClient:
         """The current handshake's connection id, empty while disconnected."""
         return self._connection_id
 
+    @property
+    def desired_topics(self) -> frozenset[str]:
+        """Return requested topics independently of the current connection."""
+        return self._topics.desired
+
     def subscribe(self, *topics: str) -> None:
-        """Record topics to subscribe on every (re)connect; safe before ``listen``."""
-        self._topics.update(topics)
+        """Add topics now and on reconnect; local app choices survive restarts."""
+        self._topics.change(add=topics)
+
+    def unsubscribe(self, *topics: str) -> None:
+        """Withdraw topics now and on reconnect, even while offline."""
+        self._topics.change(remove=topics)
 
     def stop(self) -> None:
         """Ask the receive loop to finish after its current connection closes."""
@@ -257,10 +265,7 @@ class LuxHubClient:
         """Read the handshake, subscribe, re-register, then dispatch frames."""
         ready = self._parse_ready(await connection.recv())
         self._connection_id = ready.connection_id
-        if self._topics:
-            await connection.send(
-                SubscribeFrame(topics=tuple(sorted(self._topics))).model_dump_json()
-            )
+        await self._topics.sync(connection, fresh=True)
         self._ends.bind(connection)
         # Owed ends run before on_connect: an owner restoring its content on
         # reconnect must already know which frames the user ended.
@@ -338,17 +343,28 @@ class LuxHubClient:
         if isinstance(frame, CallbackFrame):
             await self._await_maybe(self._on_callback(frame.callback_id))
         elif isinstance(frame, EventFrame):
-            await self._await_maybe(self._on_event(frame.topic, frame.payload))
+            await self._deliver(frame)
         elif isinstance(frame, RequestFrame):
             served = self._ends if frame.service == END_SERVICE else self._requests
             served.start(frame)
 
+    async def _deliver(self, frame: EventFrame) -> None:
+        """Ignore events queued before a withdrawal, including on older Hubs."""
+        if frame.topic in self._topics.desired:
+            await self._await_maybe(self._on_event(frame.topic, frame.payload))
+
     async def _renew_loop(self, connection: ClientConnection) -> None:
-        """Send a keepalive each interval so a quiet app's lease never lapses."""
-        while True:
-            await asyncio.sleep(self._renew_interval)
-            await connection.send(RenewFrame().model_dump_json())
-            self._retry.reset()
+        """A failed writer must release the reader so the listener can reconnect."""
+        try:
+            while True:
+                if await self._topics.renewal_due(self._renew_interval):
+                    await connection.send(RenewFrame().model_dump_json())
+                    self._retry.reset()
+                await self._topics.sync(connection)
+        except (OSError, websockets.WebSocketException):
+            logger.warning("Hub listener lost its subscription or renewal channel")
+            await connection.close()
+            raise
 
     @staticmethod
     async def _await_maybe(result: Awaitable[None] | None) -> None:

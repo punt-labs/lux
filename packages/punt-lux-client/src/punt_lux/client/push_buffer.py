@@ -1,9 +1,8 @@
 """PushBuffer — the latest scene an owner pushed into each unapplied frame.
 
-The application pushes and forgets. A push that failed because the leg was down, or
-that the Hub refused while the frame stayed shown, stays here until a replay after
-the next handshake applies it. A newer push for the same frame replaces the entry,
-and the Hub's push numbers make a replay that arrives after a newer push a no-op.
+A refused connection or an explicit temporary refusal permits a retry. A write
+in flight or one with a missing reply may already have applied; neither is safe
+to send again. A newer push for the same frame replaces the earlier attempt.
 """
 
 from __future__ import annotations
@@ -34,12 +33,14 @@ class PushBuffer:
     """``frame id → the latest push attempted``, each numbered when it was made."""
 
     _latest: dict[str, RenderRequest]
+    _ready: set[str]
     _lock: threading.Lock
-    __slots__ = ("_latest", "_lock")
+    __slots__ = ("_latest", "_lock", "_ready")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._latest = {}
+        self._ready = set()
         self._lock = threading.Lock()
         return self
 
@@ -47,36 +48,71 @@ class PushBuffer:
         """Send ``request``; a numbered push is kept as its frame's latest first.
 
         A request without a push number is a show, which has its own outcome, and
-        is sent as it is. A push stays buffered until the Hub gives a final answer;
-        an exception from ``send`` leaves it buffered for the replay after the next
-        handshake.
+        is sent as it is. A numbered push starts in flight, ineligible for replay.
         """
         if request.push_number() is None:
             return send(request)
+        key = request.frame_key()
         with self._lock:
-            self._latest[request.frame_key()] = request
-        result = send(request)
-        self.answered(request, result)
-        return result
+            self._ready.discard(key)
+            self._latest[key] = request
+        return self._send(request, send)
 
     def forget(self, frame_id: str) -> None:
         """Drop the push held for ``frame_id``: the user ended the frame."""
         with self._lock:
+            self._ready.discard(frame_id)
             self._latest.pop(frame_id, None)
 
-    def answered(self, push: RenderRequest, result: SceneShown | OpError) -> None:
-        """Clear ``push`` once the Hub gave a final answer to it.
+    def _send(self, push: RenderRequest, send: PushSender) -> SceneShown | OpError:
+        """Requeue only a definite non-delivery; a failed inquiry proves nothing."""
+        retry = False
+        try:
+            result = send(push)
+            retry = self._refused(result)
+            return result
+        except HubUnavailableError as error:
+            retry = self._unsent(push, error)
+            raise
+        finally:
+            with self._lock:
+                if self._latest.get(push.frame_key()) is push:
+                    self._finish(push.frame_key(), retry=retry)
 
-        Applied, frame gone (``not_found``) and refused for good are final; a
-        refusal that waiting can clear is not. A newer push buffered meanwhile
-        stays: only the entry that was sent is cleared.
-        """
-        if isinstance(result, OpError) and result.may_clear():
-            return
+    @staticmethod
+    def _refused(result: SceneShown | OpError) -> bool:
+        """Retry only an explicit refusal, never a timeout or ambiguous fault."""
+        return (
+            isinstance(result, OpError)
+            and result.code in {"rejected", "push_required"}
+            and result.may_clear()
+        )
+
+    @staticmethod
+    def _unsent(push: RenderRequest, error: HubUnavailableError) -> bool:
+        """Only a refused initial connection proves no write reached the Hub."""
+        if push.show_request() is None and isinstance(
+            error.__cause__, ConnectionRefusedError
+        ):
+            return True
+        logger.warning("Scene push outcome unknown; skipping automatic replay")
+        return False
+
+    def _finish(self, key: str, *, retry: bool) -> None:
+        """Settle the current attempt under the buffer lock."""
+        if retry:
+            self._ready.add(key)
+        else:
+            del self._latest[key]
+
+    def _claim(self, push: RenderRequest) -> bool:
+        """Reserve a pending retry only if the snapshot is still current."""
         key = push.frame_key()
         with self._lock:
-            if self._latest.get(key) is push:
-                del self._latest[key]
+            if self._latest.get(key) is not push or key not in self._ready:
+                return False
+            self._ready.remove(key)
+            return True
 
     def replay(self, send: PushSender) -> None:
         """Send each buffered scene once, with the number it was made under.
@@ -88,9 +124,10 @@ class PushBuffer:
         with self._lock:
             pending = tuple(self._latest.values())
         for push in pending:
+            if not self._claim(push):
+                continue
             try:
-                result = send(push)
+                self._send(push, send)
             except HubUnavailableError:
                 logger.info("replay stopped: luxd is unreachable")
                 return
-            self.answered(push, result)

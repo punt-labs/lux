@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Mapping
+from pathlib import Path
 
 import pytest
 import websockets
@@ -129,6 +130,7 @@ def test_an_event_frame_dispatches_topic_and_payload() -> None:
         seen.append((topic, payload))
 
     client = _client(on_event=record)
+    client.subscribe("music.play")
     frame = EventFrame(topic="music.play", payload={"album_id": "jazz-1"})
     asyncio.run(client._dispatch(frame.model_dump_json()))
     assert seen == [("music.play", {"album_id": "jazz-1"})]
@@ -172,7 +174,111 @@ def test_subscribe_accumulates_topics_for_the_next_connect() -> None:
     client = _client()
     client.subscribe("music.play", "music.stop")
     client.subscribe("music.play")  # a repeat is folded, not duplicated
-    assert client._topics == {"music.play", "music.stop"}
+    assert client.desired_topics == {"music.play", "music.stop"}
+
+
+def test_offline_app_choices_survive_restart_and_are_identity_scoped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    def local(repo: str = "/w/vox") -> LuxHubClient:
+        return LuxHubClient.connect(
+            ClientIdentity(kind="app", name="voxd", repo=repo),
+            on_callback=_noop_callback,
+            on_event=_noop_event,
+        )
+
+    first = local()
+    first.subscribe("play", "stop")
+    assert not first.connection_id
+    assert local().desired_topics == {"play", "stop"}
+    assert not local("/other").desired_topics
+    assert not _client().desired_topics
+    local().unsubscribe("play")
+    first.subscribe("new")
+    assert local().desired_topics == {"stop", "new"}
+    local().unsubscribe("stop", "new")
+    assert not local().desired_topics
+
+
+def test_live_subscription_changes_are_sent_without_reconnecting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _client()
+    sent: list[SubscribeFrame] = []
+
+    class Changing(_FakeConnection):
+        async def send(self, frame: str) -> None:
+            if '"subscribe"' in frame:
+                sent.append(SubscribeFrame.model_validate_json(frame))
+
+        async def __anext__(self) -> str:
+            client.unsubscribe("play")
+            client.subscribe("stop")
+            for _ in range(10):
+                await asyncio.sleep(0)
+            raise StopAsyncIteration
+
+    def connect(*args: object, **kwargs: object) -> Changing:
+        client.stop()
+        return Changing()
+
+    client.subscribe("play")
+    monkeypatch.setattr(websockets, "connect", connect)
+    asyncio.run(client.listen())
+    assert [frame.topics for frame in sent] == [("play",), ("stop",)]
+    assert sent[-1].remove == ("play",)
+
+
+def test_no_queued_event_after_unsubscribe(monkeypatch: pytest.MonkeyPatch) -> None:
+    received: list[str] = []
+    client = _client(on_event=lambda topic, payload: received.append(topic))
+    client.subscribe("play")
+
+    class Queued(_FakeConnection):
+        async def __anext__(self) -> str:
+            if not client.desired_topics:
+                raise StopAsyncIteration
+            client.unsubscribe("play")
+            return EventFrame(topic="play", payload={}).model_dump_json()
+
+    def connect(*args: object, **kwargs: object) -> Queued:
+        client.stop()
+        return Queued()
+
+    monkeypatch.setattr(websockets, "connect", connect)
+    asyncio.run(client.listen())
+    assert received == []
+
+
+def test_subscription_send_failure_releases_socket_for_reconnect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _client()
+    closed = asyncio.Event()
+
+    class Broken(_FakeConnection):
+        async def send(self, frame: str) -> None:
+            raise OSError("socket lost")
+
+        async def close(self) -> None:
+            closed.set()
+
+        async def __anext__(self) -> str:
+            client.subscribe("play")
+            for _ in range(10):
+                await asyncio.sleep(0)
+            raise StopAsyncIteration
+
+    def connect(*args: object, **kwargs: object) -> Broken:
+        client.stop()
+        return Broken()
+
+    monkeypatch.setattr(websockets, "connect", connect)
+    asyncio.run(client.listen())
+    assert closed.is_set()
+    assert client.desired_topics == {"play"}
 
 
 def test_a_mid_stream_ready_frame_is_inert() -> None:

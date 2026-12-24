@@ -46,12 +46,13 @@ __all__ = [
 
 
 class SubscribeFrame(BaseModel):
-    """Ask the Hub to subscribe this connection to each named topic."""
+    """Add topics to this connection and withdraw any listed in ``remove``."""
 
     model_config = ConfigDict(frozen=True)
 
     kind: Literal["subscribe"] = "subscribe"
     topics: tuple[str, ...]
+    remove: tuple[str, ...] = Field(default=(), exclude_if=lambda topics: not topics)
 
 
 class RenewFrame(BaseModel):

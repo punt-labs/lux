@@ -455,6 +455,17 @@ def _owns(clients: HubClientRegistry, callback_id: str) -> bool:
     return session is not None and session.owns_callback(callback_id)
 
 
+def test_subscription_removal_leaves_other_topics_on_the_same_socket() -> None:
+    wired = _wired()
+    with wired.client.websocket_connect("/ws", headers=_HEADERS) as ws:
+        ws.receive_json()
+        ws.send_json({"kind": "subscribe", "topics": ["play", "other"]})
+        _eventually(lambda: Topic("play") in wired.hub.topics_for(_CONN))
+        ws.send_json({"kind": "subscribe", "topics": ["stop"], "remove": ["play"]})
+        _eventually(lambda: Topic("stop") in wired.hub.topics_for(_CONN))
+        assert wired.hub.topics_for(_CONN) == {Topic("other"), Topic("stop")}
+
+
 def test_a_subscribed_topics_publish_is_pushed() -> None:
     wired = _wired()
     client, hub = wired.client, wired.hub
@@ -716,6 +727,7 @@ def test_a_stale_teardown_leaves_the_successors_subscriptions_and_writer() -> No
         second.send_json({"kind": "subscribe", "topics": ["music.play"]})
         _eventually(lambda: Topic("music.play") in hub.topics_for(_CONN))
 
+        first.send_json({"kind": "subscribe", "topics": [], "remove": ["music.play"]})
         predecessor.close()  # its teardown runs before this returns
 
         assert hub.has_writer(_CONN)  # the successor's binding stands

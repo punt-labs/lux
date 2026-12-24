@@ -100,11 +100,49 @@ def test_an_applied_push_leaves_nothing_to_replay() -> None:
     assert replayed == []
 
 
+def test_a_lost_reply_never_replays_an_uncertain_push() -> None:
+    buffer = PushBuffer()
+    replayed: list[RenderRequest] = []
+
+    def lost(_push: RenderRequest) -> SceneShown:
+        raise HubUnavailableError("reply lost") from TimeoutError()
+
+    with contextlib.suppress(HubUnavailableError):
+        buffer.push(scene("a", "one"), lost)
+    buffer.push(scene("b", "two"), lambda _p: refused(retryable=True))
+    buffer.replay(lost)
+    buffer.replay(recording(replayed, "whole"))
+    assert replayed == []
+
+
+def test_reconnect_during_a_send_never_duplicates_the_inflight_push() -> None:
+    buffer = PushBuffer()
+    replayed: list[RenderRequest] = []
+
+    def pending(push: RenderRequest) -> SceneShown:
+        buffer.replay(recording(replayed, "whole"))
+        return applied(push)
+
+    buffer.push(scene("a", "one"), pending)
+    buffer.push(scene("b", "two"), lambda _p: refused(retryable=True))
+    buffer.replay(pending)
+    assert replayed == []
+
+
+def test_retryable_timeout_does_not_establish_non_delivery() -> None:
+    buffer = PushBuffer()
+    timeout = OpError(code="timeout", reason="late reply", retryable=True)
+    buffer.push(scene("a", "one"), lambda _push: timeout)
+    replayed: list[RenderRequest] = []
+    buffer.replay(recording(replayed, "whole"))
+    assert replayed == []
+
+
 def test_a_push_that_never_reached_the_hub_is_replayed_with_its_number() -> None:
     buffer = PushBuffer()
 
     def down(push: RenderRequest) -> SceneShown:
-        raise HubUnavailableError("luxd is down")
+        raise HubUnavailableError("luxd is down") from ConnectionRefusedError()
 
     with contextlib.suppress(HubUnavailableError):
         buffer.push(scene("a", "one"), down)
@@ -120,7 +158,7 @@ def test_replay_arriving_after_newer_push_does_not_overwrite_it() -> None:
     buffer = PushBuffer()
 
     def down(push: RenderRequest) -> SceneShown:
-        raise HubUnavailableError("luxd is down")
+        raise HubUnavailableError("luxd is down") from ConnectionRefusedError()
 
     with contextlib.suppress(HubUnavailableError):
         buffer.push(scene("a", "old"), down)
@@ -155,7 +193,7 @@ def test_an_unreachable_hub_ends_the_replay_and_keeps_every_entry() -> None:
     buffer.push(scene("b", "y"), lambda _p: refused(retryable=True))
 
     def down(push: RenderRequest) -> SceneShown:
-        raise HubUnavailableError("luxd is down")
+        raise HubUnavailableError("luxd is down") from ConnectionRefusedError()
 
     buffer.replay(down)
     replayed: list[str] = []

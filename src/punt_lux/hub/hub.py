@@ -28,6 +28,8 @@ from punt_lux.wire.model.messages.observer import ObserverMessage
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from punt_lux.wire.model.messages.listen import SubscribeFrame
+
 __all__ = ["Hub", "hub"]
 
 logger = logging.getLogger(__name__)
@@ -109,6 +111,17 @@ class Hub:
         (``docs/specs/writer_publish_generation.tex``, WG2).
         """
         return self._writers.is_current(connection_id, writer)
+
+    def change_topics(
+        self, connection_id: ConnectionId, writer: Handler, frame: SubscribeFrame
+    ) -> None:
+        """Apply only the current socket's changes under the caller's lifecycle lock."""
+        if not self._writers.is_current(connection_id, writer):
+            return
+        for topic in frame.topics:
+            self._subscriptions.subscribe(connection_id, Topic(topic), writer)
+        for topic in frame.remove:
+            self._subscriptions.unsubscribe(connection_id, Topic(topic), writer)
 
     def subscribe(self, connection_id: ConnectionId, topic: Topic) -> None:
         """Register the caller's connection for ``topic``.

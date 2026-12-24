@@ -97,7 +97,7 @@ def _buffered(*frames: str) -> PushBuffer:
     buffer = PushBuffer()
 
     def down(_push: RenderRequest) -> SceneShown:
-        raise HubUnavailableError("luxd is down")
+        raise HubUnavailableError("luxd is down") from ConnectionRefusedError()
 
     for frame in frames:
         with contextlib.suppress(HubUnavailableError):

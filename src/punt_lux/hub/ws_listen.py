@@ -41,7 +41,6 @@ from punt_lux.hub.outbound_frames import OutboundFrames
 from punt_lux.hub.scene_outbox import SceneOutbox
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.peer_text import PeerText
-from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.model.messages.end_notices import AckEndFrame
 from punt_lux.wire.model.messages.listen import (
     CallbackFrame,
@@ -361,8 +360,8 @@ class HubListenSession:
         """Apply a subscription, a relayed answer or an end acknowledgement."""
         match frame:
             case SubscribeFrame():
-                for topic in frame.topics:
-                    self._hub.subscribe(self._conn, Topic(topic))
+                with self._lifecycle.exclusive():
+                    self._hub.change_topics(self._conn, self.deliver_event, frame)
             case ReplyFrame():
                 self._calls.reply(self._ticket, frame, size)
             case RefusalFrame():

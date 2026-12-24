@@ -28,6 +28,7 @@ import threading
 import time
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
+from pathlib import Path
 
 import anyio
 import pytest
@@ -36,12 +37,15 @@ import uvicorn
 from punt_lux.client._rest_transport import _RestTransport
 from punt_lux.client.hub_client import LuxHubClient
 from punt_lux.client.rest_loopback import LoopbackTransport
+from punt_lux.hub.hub import hub
 from punt_lux.hub.luxd import build_app
 from punt_lux.hub.replicator_instance import hub_callback_router
 from punt_lux.kernel.connection_identity import ConnectionSeed
+from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.header_value import HeaderValue
 from punt_lux.wire.model.identity_headers import ClientHeaders
+from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.model.session_callback import CallbackInvocation
 from punt_lux.wire.operations import Ok, OpError
 
@@ -98,6 +102,42 @@ async def _drive(
         listen.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await listen
+
+
+def test_offline_app_recovers_and_withdraws_live_topics(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    identity = ClientIdentity(kind="app", name="subscription-test")
+
+    def listener() -> LuxHubClient:
+        return LuxHubClient.connect(
+            identity, on_callback=lambda _key: None, on_event=_noop_event
+        )
+
+    listener().subscribe("saved")
+    client = listener()
+
+    async def drive(port: int) -> None:
+        task = asyncio.create_task(client.listen())
+        try:
+            await asyncio.sleep(0)
+            assert not client.connection_id
+            HubPaths().port_path.write_text(str(port))
+            await _until(
+                lambda: Topic("saved") in hub.topics_for(identity.connection_id)
+            )
+            client.unsubscribe("saved")
+            await _until(lambda: not hub.topics_for(identity.connection_id))
+            assert client.connection_id == identity.connection_id
+            assert not listener().desired_topics
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    with _running_luxd() as port:
+        asyncio.run(drive(port))
 
 
 def test_register_from_on_connect_then_receive_the_click_over_the_websocket() -> None:
