@@ -39,17 +39,18 @@ export class Reconnect {
     if (this.#disposed || this.#current() !== id) {
       return state
     }
-    if (this.#id !== id || state.status !== 'disconnected') {
+    const unavailable = state.status === 'disconnected' || state.status === 'offline'
+    if (this.#id !== id || !unavailable) {
       this.reset()
     }
-    if (state.status !== 'disconnected') {
+    if (!unavailable) {
       return state
     }
     if (!this.#id) {
       this.#id = id
       void this.#run(id)
     }
-    return this.#attempt || this.#timer
+    return (this.#attempt || this.#timer) && state.status !== 'offline'
       ? { ...state, status: this.#permission ? 'permission' : 'reconnecting' }
       : state
   }
@@ -76,8 +77,8 @@ export class Reconnect {
       if (attempt.signal.aborted) {
         return
       }
-      if (state.status === 'permission') {
-        this.#permission = true
+      if (state.status === 'permission' || state.status === 'offline') {
+        this.#permission = state.status === 'permission'
         this.#retry(id)
         this.#refresh(id)
       } else if (state.status !== 'disconnected') {

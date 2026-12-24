@@ -150,15 +150,17 @@ export async function registerManager(
         if (automatic) {
           await writes
           const state = await sessions.sidebar(sessionID)
-          if (
-            !profile ||
-            state.status !== 'disconnected' ||
-            (await settings.read(await key(profile, sessionID))) !== true
-          ) {
+          if (state.status !== 'disconnected' && state.status !== 'offline') {
             return state
           }
-          if ((await settings.read(sessionKey(sessionID))) === false) {
-            return state
+          if (
+            !profile ||
+            (await settings.read(await key(profile, sessionID))) !== true ||
+            (await settings.read(sessionKey(sessionID))) === false
+          ) {
+            // The automatic request has no saved intent. Leave the actual
+            // sidebar status (including an offline Display) to the passive read.
+            return { status: 'disconnected' as const, wake: false, scenes: [] }
           }
         } else {
           await remember(profile, sessionID, true)

@@ -9,6 +9,26 @@ import type { Sidebar } from '../src/rpc.ts'
 const down: Sidebar = { status: 'disconnected', scenes: [], wake: false }
 const up: Sidebar = { ...down, status: 'connected' }
 
+test('Display offline keeps its distinct status and retries until the Display returns', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const offline: Sidebar = { ...up, status: 'offline' }
+  let calls = 0
+  const watch = new Reconnect(
+    () => 'a',
+    async () => (++calls === 1 ? offline : up),
+    () => undefined,
+  )
+  assert.equal(watch.observe('a', offline).status, 'offline')
+  await setImmediate()
+  assert.equal(calls, 1)
+  t.mock.timers.tick(500)
+  await setImmediate()
+  assert.equal(calls, 2)
+  assert.equal(watch.observe('a', up).status, 'connected')
+  t.mock.timers.tick(30000)
+  assert.equal(calls, 2)
+})
+
 test('off wins during storage failure and cancelled writes cannot re-enable the connection', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let value: unknown = true
