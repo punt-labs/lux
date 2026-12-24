@@ -11524,3 +11524,55 @@ command in it), `test_menu_replica.py` (entries, enablement, one entry per
 frame), `test_tiled_frames.py` and `test_tile_layout.py` (Tile All).
 Demo stack screenshots: the bar, the open Frames menu, Tile All's result, the
 Lux > Settings menu, the Keys panel.
+
+## DES-139: Terminal Launchers: the Daemon Owns One List, Runs Each Through the User's Shell and Holds a Failed Frame
+
+**Status:** PROPOSED (PL-1253). Fixes the mechanism of DES-103 decision 9.
+Builds on DES-087, DES-090, DES-106, DES-107, DES-109, DES-117, DES-122,
+DES-133, DES-136 and ADR-0007 and ADR-0008. Amends DES-106 and DES-103. Design:
+`docs/architecture/terminal-launchers.md`.
+
+**Problem.** A `new` request names a launcher, but the daemon refuses every name
+except the empty one. There is no list, file or menu entry. The daemon removes a
+session when its program exits, so a missing program would flash a frame and
+vanish. Its PATH, set by systemd or launchd, lacks the user's own directories.
+
+**Decision.**
+
+1. `luxd-pty` owns one `LauncherCatalogue`: the entries of `terminals.toml` and
+   the runtime entries. It alone resolves a name and it alone enforces
+   `allow_runtime_launchers`, so every route meets the same refusal.
+2. A command runs as `$SHELL -l -i -c <command>`, so what works at the user's
+   prompt works in a launcher.
+3. A launcher session whose program fails, or exits within 5 seconds, is held:
+   the frame and its output stay until the user closes it. This amends DES-106's
+   "exit removes the session".
+4. A broken file keeps the last good list and refuses runtime registration. A
+   broken entry is skipped alone. Both are shown in `launcher ls` and in the
+   Terminals menu.
+5. The daemon calls `stat` on the file at most once a second and tells watchers
+   when the list changes.
+6. The file is refused when world-writable or owned by neither the user nor
+   root. Group-writable is accepted, because a umask of 0002 creates such files.
+7. New terminal stays first through a `leading` flag on a menu callback, and a
+   removed entry leaves through `callback unregister`.
+
+**Why.** Held frames and visible file problems follow the product tenet that
+failures are visible and recoverable. The shell invocation follows DES-103's
+definition of `command` as a full command line. One gate in the daemon follows
+DES-107 decision 7.
+
+**Alternatives rejected.**
+
+- *Split the command and `execvp` it.* systemd's and launchd's PATH would not
+  find `claude`, and pipes and quoting would need a second parser.
+- *`$SHELL -l -c`, not interactive.* Tools that add themselves to PATH in
+  `.bashrc` or `.zshrc` would not be found.
+- *Hold every exited launcher.* Quitting `htop` would leave a dead frame.
+- *Refuse a missing program before starting.* It cannot be known without
+  running the user's shell, and does not cover a program that starts and fails.
+- *inotify and kqueue.* Two platform paths to save one `stat` a second.
+- *The helper reads the file.* A second reader of the list, and runtime entries
+  live only in the daemon (DES-103).
+- *Drop the listen leg to remove a menu entry.* It also withdraws the terminal
+  service and fails its pending calls (DES-107 decision 3).
