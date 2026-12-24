@@ -59,8 +59,31 @@ class SessionEvent:
 
 
 @dataclass(frozen=True, slots=True)
+class LaunchersChanged:
+    """A notice that the launcher list changed; a watcher asks for it again."""
+
+    KIND: ClassVar[Literal["launchers"]] = "launchers"
+
+    def to_dict(self) -> dict[str, object]:
+        return {"event": self.KIND}
+
+    def encode(self) -> bytes:
+        return ControlJson.dump(self.to_dict())
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, object]) -> Self:
+        ControlFields(raw).exact("event", frozenset({"event"}))
+        if raw["event"] != cls.KIND:
+            raise ControlError(f"event must be {cls.KIND!r}")
+        return cls()
+
+
+type DaemonEvent = SessionEvent | LaunchersChanged
+
+
+@dataclass(frozen=True, slots=True)
 class WatchRequest:
-    """Turn this connection into a subscriber of session created/ended events."""
+    """Turn this connection into a subscriber of the daemon's events."""
 
     request_id: int
     OP: ClassVar[Literal["watch"]] = "watch"

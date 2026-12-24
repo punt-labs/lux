@@ -2,7 +2,23 @@
 
 from __future__ import annotations
 
-from ._fakes import make_client
+import asyncio
+from typing import TYPE_CHECKING, cast
+from unittest.mock import Mock
+
+from punt_lux.client._rest_transport import _RestTransport
+from punt_lux.client.facade import LuxClient
+from punt_lux.pty.launcher_menu import LauncherMenu
+from punt_lux.pty.menu_clients import TerminalClients
+from tests.client.test_rest_transport import SurfaceTransport
+from tests.pty.fake_daemon import FakeDaemon
+
+from ._fakes import DEFAULT_IDENTITY_MODEL, make_client
+
+if TYPE_CHECKING:
+    from fastapi.testclient import TestClient
+
+    from punt_lux.pty.daemon_exchange import DaemonExchange
 
 
 def test_list_menus_is_empty_initially() -> None:
@@ -86,3 +102,32 @@ def test_register_callback_rejects_an_empty_id_with_422() -> None:
         "/menus/callbacks", json={"callback": {"id": "", "label": "Notes"}}
     )
     assert resp.status_code == 422
+
+
+def _command_labels(surface: TestClient) -> list[str]:
+    """Return the labels of the one project's commands, in the Hub's order."""
+    listed = surface.get("/menus").json()
+    project = listed["menus"][0]["items"][0]
+    return [item["label"] for item in project["items"] if item.get("label")]
+
+
+def test_a_leading_callback_from_the_library_is_listed_first() -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    rest.register_callback("aider", "Aider")
+    rest.register_callback("terminal", "New terminal", leading=True)
+    assert _command_labels(surface)[:2] == ["New terminal", "Aider"]
+
+
+def test_the_terminal_menu_lists_new_terminal_above_an_earlier_name() -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    daemon = FakeDaemon()
+    daemon.launchers = ("Aider",)
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+    asyncio.run(menu.publish())
+    assert _command_labels(surface)[:2] == ["New terminal", "Aider"]

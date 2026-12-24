@@ -11,6 +11,7 @@ from punt_lux.wire.stream.control import (
     AttachRequest,
     HelloRequest,
     KillRequest,
+    LauncherListRequest,
     ListRequest,
     NewRequest,
     Request,
@@ -50,6 +51,9 @@ class ControlDispatch:
         elif isinstance(request, ListRequest):
             listing = self._roster.describe()
             StreamPublisher.success(peer, request.request_id, {"sessions": listing})
+        elif isinstance(request, LauncherListRequest):
+            result = self._roster.launchers().to_result()
+            StreamPublisher.success(peer, request.request_id, result)
         elif isinstance(request, NewRequest):
             description = self._roster.launch(request)
             StreamPublisher.success(peer, request.request_id, description)

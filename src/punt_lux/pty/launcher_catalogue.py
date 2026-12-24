@@ -37,6 +37,11 @@ class LauncherCatalogue:
         self._look()
         return self
 
+    @property
+    def entries(self) -> tuple[Launcher, ...]:
+        """The launchers of the last look; reading this does not look."""
+        return self._reading.entries
+
     def refresh(self) -> None:
         """Look at the file if the last look is a second old."""
         if self._clock() - self._looked_at >= self.INTERVAL_S:

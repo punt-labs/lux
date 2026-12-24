@@ -17,13 +17,17 @@ from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.control_json import MAX_CONTROL_BYTES
 from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.new_request import NewRequest
-from punt_lux.wire.stream.session_events import SessionEvent, WatchRequest
+from punt_lux.wire.stream.session_events import (
+    LaunchersChanged,
+    SessionEvent,
+    WatchRequest,
+)
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
 
 
 def test_wire_version_marks_coded_failure_replies() -> None:
     """A failure reply names its code, so a version 4 peer must not connect."""
-    assert WIRE_VERSION == 5
+    assert WIRE_VERSION == 6
 
 
 @pytest.mark.parametrize(
@@ -145,3 +149,10 @@ def test_session_event_is_not_a_request() -> None:
     event = SessionEvent("created", "t1.2", "work")
     with pytest.raises(ControlError, match="operation"):
         ControlCodec.decode(event.encode())
+
+
+def test_the_launchers_event_is_not_a_session_event() -> None:
+    notice = LaunchersChanged()
+    assert LaunchersChanged.from_dict(notice.to_dict()) == notice
+    with pytest.raises(ValueError):
+        SessionEvent.from_dict(notice.to_dict())

@@ -40,6 +40,7 @@ class RegisterCallbackRequest(BaseModel):
                 label=raw.label,
                 frame_id=raw.frame_id,
                 shortcut=raw.shortcut,
+                leading=raw.leading,
             )
         except ValidationError as exc:
             return OpError.from_validation(exc)

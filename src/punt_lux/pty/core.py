@@ -54,6 +54,11 @@ class SessionCore:
         self._catalogue = catalogue or LauncherCatalogue(LauncherFile.default())
         return self
 
+    @property
+    def launchers(self) -> LauncherCatalogue:
+        """The list every ``new`` resolves its launcher name against."""
+        return self._catalogue
+
     def repeat(self, request: NewRequest) -> dict[str, object] | None:
         """Return the terminal ``request``'s token already started, if it did.
 
