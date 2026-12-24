@@ -230,13 +230,13 @@ class ClientIdentity(BaseModel):
 
     @property
     def menu_label(self) -> str:
-        """The name a human calls this client where a menu has to name it.
+        """The name a human calls this client where a menu or a frame names it.
 
         A repo-declared client is named by its repository's directory; a
-        headless one (a command, voxd) is called what it calls itself. Not the
-        declared ``name`` -- an applet's name carries a distinctness pid.
+        headless one by what :meth:`listed_as` answers, so a daemon has one
+        name in Services and in its frame names.
         """
-        return self._repo_name or self.name
+        return self._repo_name or self.listed_as(self.name)
 
     @property
     def checkout(self) -> str | None:
