@@ -3,8 +3,9 @@
  * status per line. Never print registry data or parser errors: both may
  * contain credentials. This script ships in the wheel without npm modules.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, lstatSync, realpathSync, readlinkSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, dirname, basename, resolve } from 'node:path'
 
 const [, , version] = process.argv
 if (process.argv.length !== 3 || !version || !/^\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?$/.test(version)) {
@@ -50,6 +51,66 @@ function text(value) {
 /** @param {unknown} value @returns {unknown} */
 function parse(value) {
   return JSON.parse(text(value))
+}
+
+/** Compare the loaded path with the receipt, discovery link and wheel digest.
+ * Only report the source category; paths may contain private checkout names.
+ * @param {string} folder
+ * @param {Row[]} sources
+ */
+function sourceMatches(folder, sources) {
+  const store = join(homedir(), '.local/share/punt-labs')
+  const receipt = join(store, 'lux/registrations/opencode')
+  const config =
+    process.env.OPENCODE_CONFIG_DIR ||
+    join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'opencode')
+  const link = join(config, 'plugins/punt-lux')
+  try {
+    const stat = lstatSync(receipt, { throwIfNoEntry: false })
+    const manual = sources.some(({ info }) => {
+      const plugins = row(info ?? {}).plugins
+      return Array.isArray(plugins) && plugins.includes(folder)
+    })
+    const managed = stat && (!manual || resolve(folder) === resolve(link))
+    if (!managed) {
+      if (resolve(folder) === resolve(link)) {
+        return false
+      }
+      const pinned = dirname(resolve(folder)) === join(store, 'lux-opencode')
+      info(
+        pinned
+          ? 'OpenCode source: manual version pin. Use lux install --plugins opencode for managed upgrades.'
+          : 'OpenCode source: manual registration.',
+      )
+      if (!pinned) {
+        return true
+      }
+    } else if (!stat?.isFile()) {
+      return false
+    }
+    const target = realpathSync(folder)
+    const manifest = row(
+      parse(readFileSync(join(import.meta.dirname, '../installation/bundles.json'), 'utf8')),
+    )
+    const digest = text(manifest.opencode)
+    if (
+      !/^[a-f0-9]{64}$/.test(digest) ||
+      dirname(target) !== realpathSync(join(store, 'lux-opencode')) ||
+      basename(target) !== `${version}-${digest}`
+    ) {
+      return false
+    }
+    if (managed) {
+      const recorded = readFileSync(receipt, 'utf8')
+      if (readlinkSync(link) !== recorded || realpathSync(link) !== target) {
+        return false
+      }
+      info('OpenCode source: managed plugins/punt-lux link matches the installed wheel.')
+    }
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Check the checkout's registration before contacting the Hub.
@@ -104,6 +165,14 @@ function registration(registry) {
     return false
   }
   const folder = text(row(plugin.source).path)
+  if (!sourceMatches(folder, sources)) {
+    report(
+      false,
+      'OpenCode installation source',
+      'check opencode plugin list, reinstall the matching Lux plugin and /reload',
+    )
+    return false
+  }
   /** @param {string} path */
   const read = (path) => readFileSync(join(folder, path), 'utf8')
   const pkg = row(parse(read('package.json')))
@@ -145,8 +214,10 @@ function registration(registry) {
   const connected = servers.length === 1 && row(servers[0]?.status).status === 'connected'
   report(connected, 'OpenCode Lux MCP connection', 'check opencode mcp list and lux hub status')
   info('Permissions: OpenCode asks per operation. Check the lux policy in this conversation.')
-  info('Session attribution: run /lux/ping and /lux/session-ls in the target conversation.')
-  info('Event delivery: use /lux/topic-recv to read queued events. This check consumes none.')
+  info('Session owner: unknown outside the conversation. Use /lux/refresh in the target session.')
+  info(
+    'Event delivery: manual receive available when connected. Check wake status in the Lux sidebar. This check consumes no input.',
+  )
   return connected
 }
 

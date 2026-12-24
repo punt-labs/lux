@@ -24,7 +24,12 @@
     },
     "opencode": {
       "target_tier": 3,
-      "verified_tier": null,
+      "verified_tier": 3,
+      "verified_environment": "linux-local-cli",
+      "verified_version": "2.6.4",
+      "verified_delivery": ["manual", "opt-in-wake"],
+      "evidence": "plugins/opencode/README.md#installed-evidence",
+      "verified_sha256": "78d391e75ec5ca64da8c278f33185e841c1db28966b9724d68dbd82a80d10c42",
       "dependencies": ["punt-lux", "node", "lux.mcp-inbox"],
       "delivery": "manual-or-opt-in-wake",
       "source": "plugins/opencode",

@@ -4,6 +4,8 @@
 
 ### OpenCode
 
+- `lux doctor --host opencode` reports registration drift. Use `--json` for
+  check results, required flags and totals, including when a check fails.
 - `/lux/wake-on` and `/lux/wake-off` set wake explicitly. `/lux/wake` and
   the sidebar toggle the saved choice directly. Reconnect restores this
   conversation's topic subscriptions and checks a fresh input boundary before
