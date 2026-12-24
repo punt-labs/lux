@@ -68,12 +68,6 @@ def test_empty_push_releases(replica: SceneReplica, held: Held) -> None:
     assert held.names == frozenset()
 
 
-def test_clear_all_releases(replica: SceneReplica, held: Held) -> None:
-    replica.handle_framed_scene(_scene("s1", "t1"), 1)
-    replica.clear_all()
-    assert held.names == frozenset()
-
-
 def test_dispose_frame_releases(replica: SceneReplica, held: Held) -> None:
     replica.handle_framed_scene(_scene("s1", "t1"), 1)
     replica.handle_framed_scene(_scene("s2", "t2"), 1)

@@ -160,10 +160,6 @@ class PopupLedger:
         """Drop every slot of a scene that left the replica."""
         self._slots = {k: s for k, s in self._slots.items() if k[0] != scene}
 
-    def clear(self) -> None:
-        """Drop every slot."""
-        self._slots = {}
-
     def shown(self) -> list[PopupSlot]:
         """Return the slots expected in ImGui's stack, lowest level first."""
         shown = (s for s in self._slots.values() if s.state is PopupState.SHOWN)

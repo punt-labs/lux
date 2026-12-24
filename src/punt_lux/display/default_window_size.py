@@ -11,8 +11,7 @@ from punt_lux.display.monitor_work_area import MonitorWorkArea
 class DefaultWindowSize:
     """Seventy percent of the usable width and eighty of the height, with a floor.
 
-    Startup and the View menu's reset-size both ask this class, so the two
-    cannot disagree about what "default" means.
+    Startup asks this class, so the window's first size has one definition.
     """
 
     __slots__ = ("_work_area",)
@@ -37,11 +36,6 @@ class DefaultWindowSize:
     def on_primary_monitor(cls) -> Self:
         """Return the rule applied to the primary monitor, measured now."""
         return cls(MonitorWorkArea.primary())
-
-    @classmethod
-    def on_monitor_at(cls, x: int, y: int) -> Self:
-        """Return the rule applied to the monitor holding the screen point."""
-        return cls(MonitorWorkArea.containing(x, y))
 
     def size(self) -> tuple[int, int]:
         """Return the default window size as ``(width, height)`` in screen units.

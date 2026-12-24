@@ -138,13 +138,6 @@ def test_a_floating_frame_takes_its_seed_rect_on_first_use_only() -> None:
     ]
 
 
-def test_a_fitted_frame_is_pinned_to_its_cell() -> None:
-    placement = _placement({_key(): Placement(Mode.FITTED, Rect(4, 4, 100, 80))})
-    imgui = _Calls()
-    placement.place(_frame(), cast("Any", imgui), "f1")
-    assert imgui.calls[0] == ("pos", (4, 4), 1)
-
-
 def test_a_tile_is_neither_moved_nor_resized_and_has_no_title_bar() -> None:
     placement = _placement({_key(): Placement(Mode.TILED, Rect(0, 0, 1, 1))})
     assert placement.window_flags(_frame(), cast("Any", _Calls())) == 4 | 2 | 1

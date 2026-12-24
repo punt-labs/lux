@@ -181,9 +181,6 @@ class WidgetState:
             if not key.endswith(self._SESSION_SUFFIXES)
         }
 
-    def clear(self) -> None:
-        self._state.clear()
-
     def observable_snapshot(self) -> dict[str, WireScalar]:
         """Return steady-state wire values; gesture and commit-queue slots are excluded.
 

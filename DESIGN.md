@@ -11425,3 +11425,102 @@ a group, chords per platform, an override listed and the default not),
 `test_windows_menu_tiles.py` (no item shows a key), `test_help_menu.py`. Demo
 stack screenshots: chord opens the panel, Escape closes it, Help > Keys opens it,
 the Windows menu has no keys, Ctrl+Shift+N hides the frame names.
+
+## DES-136: One Noun for the Box on Screen: A Frame; the Windows Menu Becomes Frames
+
+**Status.** ACCEPTED by operator ruling of 2026-12-23 (PL-2434): "Lux is a single
+operating window." Builds on DES-059 (one menu, two projections: the bar reads
+Lux, Projects, Services, Frames, Help in both), DES-103 and DES-117 (the menu
+names), DES-129, DES-130 and DES-132 (tiling, floating, sizing), DES-134 (Frame
+Names) and DES-135 (the Keys panel). Amends DES-103 and DES-117 where they name
+the Windows menu, DES-134 where it names a tile, and DES-135 where it names the
+Keys panel groups (Terminals, Focus, Tiles, Display), and amends DES-135
+decision 4 and DES-131 decision 7: the Frames menu lists no keyboard command
+(decision 4 below; operator ruling of 2026-12-23: "we no longer need this long
+list of key commands in the Windows menu").
+
+**Problem.** The interface used three nouns for one thing. The bar had a Windows
+menu whose items acted on frames; the guide and the border text called the same
+box a tile; and a frame was also "an inner window". A person reading "Float" in
+a menu named Windows could not tell whether it acted on the Lux window, a frame
+or a tile.
+
+**Decision.**
+
+1. *One noun.* Everything on screen is a **frame**. **Tiled** and **floating**
+   are states of a frame, never nouns: "tiled frame", "floating frame". **Tile**
+   and **Float** are verbs: Lux can Tile Frames or Float Frames. "Tile" is not
+   a noun in any user-visible string, the user guide or the README.
+2. *"Window" means the Lux operating-system window only.* Opacity, Borderless
+   and Always on Top are window settings and keep the word.
+3. *The Windows menu is Frames.* The bar reads Lux, Projects, Services, Frames,
+   Help in both projections. The menu's entries do not repeat the word: it is
+   already the menu's name.
+4. *The Frames menu lists no keyboard command.* New Terminal, Close Frame,
+   Float / Tile Frame, Full Screen, Focus and Swap, and Toggle Split work from
+   the keyboard; the Keys panel is the one place they are listed. `TileCommands`
+   is deleted. In both projections (DES-059).
+4a. *Four verbs.* **Tile** puts a frame in the tiling; **Float** lifts it out;
+   **Dock** sends it to the dock bar; **Undock** brings it back. They are used
+   alike in the menu, the guide, the plugin skills and the CHANGELOG, and
+   replace "minimize", "collapse" and "expand" in user-visible text (the wire
+   key `minimized` and the code keep their names).
+4b. *The menu's contents* (operator ruling of 2026-12-23: "Fit all should be
+   Tile All ... Dock All, Undock All, Tile All. And one entry per frame, but
+   probably separated from the rest of these features ... I don't think we need
+   anything for Floating Frames"): **Dock All**, **Undock All**, **Tile All**,
+   a rule, then one entry per frame, docked or not, and nothing after them. Choosing a frame's entry focuses it, undocking it
+   first (DES-103 decision 6 keeps the way back for docked frames); a docked
+   frame's entry reads "Deploys ▾", its name and a down arrow (operator ruling
+   of 2026-12-23: "(docked)" is "busy looking"). The hidden ImGui id does not
+   carry the mark, so an entry keeps its identity when its frame docks.
+   - *Dock All* sends every frame on screen, tiled or floating, to the dock;
+     dim when nothing is on screen. *Undock All* brings every docked frame
+     back; dim when nothing is docked.
+   - *Tile All* undocks every docked frame and tiles every floating one, with
+     the action Float / Tile Frame applies to one frame. A frame that floats by
+     default (DES-130, DES-132) is tiled like any other. Dim when every frame
+     is already tiled and on screen, and while Tile Frames is off.
+   - *Fit All is removed*, with its grid (`FitGrid`, `Mode.FITTED`) and tests.
+     Nothing replaces it.
+   - *Clear All and Close All are removed* (operator ruling of 2026-12-23:
+     "Let's just get rid of clear all/close all"). Clear All discarded the
+     Display's copy of every frame without asking an owner, which Close Frame
+     does not. No other command replaces it; an agent's `scene_clear_all` is
+     unchanged.
+   - *Reset Size is removed* (operator ruling of 2026-12-23: "We don't need
+     resize window"), with `WindowChromeCommands.reset_size`,
+     `DefaultWindowSize.on_monitor_at` and `MonitorWorkArea.containing`.
+     The window still opens at its default size and reopens where it was left.
+5. *One object words the Keys panel.* `KeyCatalogue` answers "this action's
+   label and group" and the panel asks it. Groups: **Frames** (New Terminal,
+   Close Frame, Float / Tile Frame, Full Screen), **Focus** (Focus Left, Up,
+   Right, Down), **Layout** (Swap Left, Right, Up, Down, Toggle Split). The panel
+   lists one fixed chord per action, so the toggle reads "Float / Tile Frame".
+6. *The Display actions.* Keys and Frame Names are listed in a short fourth
+   group, **Display**, because they act on the Lux window, not on a frame.
+7. *Settings keep their verbs.* Lux > Settings holds **Tile Frames** (a switch)
+   and **Frame Names** (a switch).
+8. *"Scene" is not interface vocabulary.* It is the agents' word. The Display's
+   own menus use none; the frame's information popup still lists "Scenes" (a
+   string in `punt-lux-client`, outside this change).
+9. *Known leftover.* The `window` element kind keeps its name: renaming it
+   changes the wire. Code identifiers (`WindowsMenu`, `TileAction`, `TileLayout`)
+   keep theirs; PL-2435 renames them. `keymap.toml` action names do not change.
+
+**Consequence.** With no frame on screen the Frames menu holds Dock All, Undock
+All and Tile All, all dim, and no rule or frame entry.
+
+**Alternatives rejected.**
+
+- *Keep Tiles as the noun for tiled frames.* Two nouns for one box was the
+  problem.
+- *Keep the commands in the menu with the panel's wording.* Operator ruling:
+  the long list is not needed there.
+
+**Verification.** Tests: `test_key_catalogue.py` (groups, wording),
+`test_windows_menu_tiles.py` (menu named Frames, four commands, no keyboard
+command in it), `test_menu_replica.py` (entries, enablement, one entry per
+frame), `test_tiled_frames.py` and `test_tile_layout.py` (Tile All).
+Demo stack screenshots: the bar, the open Frames menu, Tile All's result, the
+Lux > Settings menu, the Keys panel.

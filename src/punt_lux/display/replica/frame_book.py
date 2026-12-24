@@ -102,6 +102,10 @@ class FrameBook:
         """Return the frames that are painted, in insertion order."""
         return [f for f in self._frames.values() if f.is_on_screen]
 
+    def all(self) -> list[Frame]:
+        """Return every frame, from every Hub, on screen or docked."""
+        return list(self._frames.values())
+
     def docked(self) -> list[Frame]:
         """Return the frames the dock bar shows a pill for."""
         return [f for f in self._frames.values() if f.is_docked]
@@ -223,11 +227,6 @@ class FrameBook:
     def pop_frame(self, frame_id: str, hub: HubId = _NO_HUB) -> Frame | None:
         """Remove and return a frame."""
         return self._frames.remove(HubScopedKey(hub, frame_id))
-
-    def clear(self) -> None:
-        """Drop every frame and its scene placement maps."""
-        self._frames = HubScopedStore()
-        self._scene_index.clear()
 
     def _next_cascade_index(self) -> int:
         """Return the smallest cascade index no live frame is using."""

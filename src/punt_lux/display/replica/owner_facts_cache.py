@@ -83,7 +83,3 @@ class OwnerFactsStore:
     def prune(self, key: HubScopedKey) -> None:
         """Drop ``key``'s entry. A no-op if it holds none."""
         self._by_key.pop(key, None)
-
-    def clear(self) -> None:
-        """Drop every entry -- the owner-facts half of a Clear All."""
-        self._by_key.clear()

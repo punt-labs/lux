@@ -255,10 +255,6 @@ class FakeChrome:
         self._top_most = on
         self._asked.append(f"set_top_most={on}")
 
-    def reset_size(self) -> None:
-        """Record a reset-size request."""
-        self._asked.append("reset_size")
-
     def quit(self) -> None:
         """Record a quit request."""
         self._asked.append("quit")
@@ -949,11 +945,10 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "settings": FakeSettings(**hooks),
         "get_frames": dict,
         "addressing": AddressRendering(),
-        "on_clear_all": ignore,
-        "on_fit_all": ignore,
+        "on_tile_all": ignore,
+        "can_tile_all": lambda: False,
         "is_tiling": lambda: False,
         "on_toggle_tiling": ignore,
-        "on_tile_action": ignore,
         "on_raise_frame": ignore,
         "on_open_keys": ignore,
         "on_open_performance": ignore,
@@ -962,16 +957,14 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
     }
     defaults.update(overrides)
     get_frames = defaults["get_frames"]
-    defaults.setdefault(
-        "get_docked", lambda: [f for f in get_frames().values() if f.is_docked]
-    )
+    defaults.setdefault("get_all_frames", lambda: list(get_frames().values()))
     emit_event = defaults.pop("emit_event")
     hub_chords = defaults.pop("hub_chords")
     return MenuReplica(
         emit_event=emit_event,
         on_raise_frame=defaults["on_raise_frame"],
         get_frames=defaults["get_frames"],
-        own=OwnMenus(**defaults),
+        own=OwnMenus(**{k: v for k, v in defaults.items() if k != "get_frames"}),
         hub_chords=hub_chords,
     )
 

@@ -60,7 +60,7 @@ def test_it_lists_every_group_and_chord_from_the_layout() -> None:
     panel.open()
     panel.render(imgui)
     cells = [cell for row in imgui.table_rows for cell in row]
-    for heading in ("Terminals", "Focus", "Tiles", "Display"):
+    for heading in ("Frames", "Focus", "Layout", "Display"):
         assert heading in cells
     assert "Ctrl+Shift+Alt+K" in cells
     assert "Ctrl+Shift+K" not in cells

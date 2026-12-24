@@ -103,23 +103,6 @@ class TestStorePrune:
         assert store.rows_for(_GHOST) is None
 
 
-class TestStoreClear:
-    def test_clear_drops_every_entry(self) -> None:
-        store = OwnerFactsStore()
-        store.adopt(_F1, _ROWS)
-        store.adopt(_F2, _OTHER_ROWS)
-
-        store.clear()
-
-        assert store.rows_for(_F1) is None
-        assert store.rows_for(_F2) is None
-
-    def test_clear_on_an_empty_store_is_a_noop(self) -> None:
-        store = OwnerFactsStore()
-        store.clear()  # must not raise
-        assert store.rows_for(_F1) is None
-
-
 class TestHubScoping:
     """Two Hubs minting the identical frame id must never share one entry."""
 

@@ -31,10 +31,10 @@ __all__ = ["WindowPlacement"]
 class WindowPlacement:
     """The layout's answer for every frame in one render pass, and how to apply it.
 
-    A tiled or full-screen frame, and a frame a Fit All pass fitted, is pinned to
-    its rect every frame. A floating frame takes its seed rect on first use only,
-    and any frame the layout leaves free takes a cascade slot offset from the
-    previous one on first use only, so the user's own moves and resizes stick.
+    A tiled or full-screen frame is pinned to its rect every frame. A floating
+    frame takes its seed rect on first use only, and any frame the layout leaves
+    free takes a cascade slot offset from the previous one on first use only, so
+    the user's own moves and resizes stick.
     A frame that declares no size opens at its content's size, capped at
     ``max_size`` (it scrolls past that).
     """
@@ -313,7 +313,6 @@ class WindowPlacement:
             Mode.FREE,
             Mode.FREE_AGAIN,
             Mode.FLOATING,
-            Mode.FITTED,
             Mode.RETURNING,
         ):
             self.fits.follow(frame, imgui.internal.get_current_window(), imgui)

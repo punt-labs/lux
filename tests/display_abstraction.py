@@ -24,7 +24,7 @@ Concrete state (from code):
     _scenes        : dict[str, SceneMessage]    (multi-scene, keyed by scene id)
     _scene_order   : list[str]                  (tab ordering)
     _active_tab    : str | None                 (currently selected tab)
-    _event_queue   : list[RemoteEventHandlerInvocation]
+    _outbox._queue : list[RemoteEventHandlerInvocation]
     _textures      : TextureCache          (no abstract counterpart)
     _socket_path   : Path                  (no abstract counterpart)
 """
@@ -68,7 +68,7 @@ class AbstractState:
             return NotImplemented
         # When has_scene is False on both sides, scene_id/elem_ids/elem_kinds
         # are unconstrained by the Z spec (no invariant references them).
-        # The concrete code sets _current_scene=None which loses these values,
+        # The concrete code clears the outbox's current scene which loses these values,
         # while the Z spec preserves them as frame conditions. Both are valid.
         scene_fields_match = (
             (
@@ -137,7 +137,7 @@ def abstract(server: RenderLoop) -> AbstractState:
     )
 
     # Event queue -> set of element IDs with pending interactions
-    event_queue = frozenset(e.element_id for e in server._event_queue)
+    event_queue = frozenset(e.element_id for e in server._outbox._queue)
 
     # Listening -> the connection thread still serves its listener
     listening = is_listening(server)
@@ -258,22 +258,6 @@ def abstract_receive_scene(
         scene_id=new_scene_id,
         elem_ids=new_elem_ids,
         elem_kinds=new_elem_kinds,
-        event_queue=frozenset(),
-        listening=state.listening,
-        buf_size=state.buf_size,
-        pending_msgs=state.pending_msgs,
-    )
-
-
-def abstract_clear_scene(state: AbstractState) -> AbstractState:
-    """Z spec ClearScene: clear scene flag and event queue."""
-    return AbstractState(
-        clients=state.clients,
-        readers=state.readers,
-        has_scene=False,
-        scene_id=state.scene_id,
-        elem_ids=state.elem_ids,
-        elem_kinds=state.elem_kinds,
         event_queue=frozenset(),
         listening=state.listening,
         buf_size=state.buf_size,

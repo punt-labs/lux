@@ -139,7 +139,8 @@ def _inject_scene(server: RenderLoop, scene: SceneMessage) -> None:
 
 
 def _clear_all_scenes(server: RenderLoop) -> None:
-    server._scenes.clear_all()
+    for frame in server._scenes.all_frames():
+        server._scenes.dispose_frame(frame.frame_id, frame.hub)
 
 
 # ---------------------------------------------------------------------------
@@ -244,12 +245,12 @@ class TestDisconnectClientPartitions:
         sock = _sock(fd=10)
         _register_peer(server, sock)
         _inject_scene(server, _scene_with("s1", TextElement(id="t1", content="A")))
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="t1", action="click", ts=1.0)
         )
         depart(server, sock)
         assert _scene_count(server) > 0
-        assert len(server._event_queue) == 1
+        assert len(server._outbox._queue) == 1
 
     def test_disconnect_4_rejected_not_connected(self):
         """REJECTED ¬P1: deadClient not in clients.
@@ -302,16 +303,16 @@ class TestReceiveScenePartitions:
         sock = _hub_sock(server)
         old_scene = _scene_with("s1", ButtonElement(id="b1", label="Old"))
         feed(server, sock, old_scene)
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         )
-        assert len(server._event_queue) == 1
+        assert len(server._outbox._queue) == 1
 
         new_scene = _scene_with("s2", TextElement(id="t2", content="New"))
         feed(server, sock, new_scene)
         assert _scene_count(server) > 0
         assert server._scenes.resolve_scene("s2") is not None
-        assert len(server._event_queue) == 1  # events from s1 persist
+        assert len(server._outbox._queue) == 1  # events from s1 persist
 
     def test_scene_4_empty_scene_is_not_stored(self):
         """P4: an empty-element push is the Hub's removal signal, not a stored scene.
@@ -356,44 +357,6 @@ class TestReceiveScenePartitions:
         assert elem.content == "V2"
 
 
-# ---------------------------------------------------------------------------
-# ClearScene (3 partitions — no preconditions)
-# ---------------------------------------------------------------------------
-
-
-class TestClearScenePartitions:
-    """ClearScene: 3 accepted, 0 rejected."""
-
-    def test_clear_1_with_scene(self):
-        """P1: Clear existing scene."""
-        server = _server()
-        sock = _hub_sock(server)
-        feed(server, sock, _scene_with("s1", TextElement(id="t1", content="A")))
-        server._handle_clear()
-        assert _scene_count(server) == 0
-
-    def test_clear_2_idempotent_no_scene(self):
-        """P2: Clear when no scene exists (idempotent)."""
-        server = _server()
-        server._handle_clear()
-        assert _scene_count(server) == 0
-
-    def test_clear_3_clears_event_queue(self):
-        """P3: Clear also drains the event queue (I7 preservation)."""
-        server = _server()
-        sock = _hub_sock(server)
-        feed(
-            server,
-            sock,
-            _scene_with("s1", ButtonElement(id="b1", label="X")),
-        )
-        server._event_queue.append(
-            RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
-        )
-        server._handle_clear()
-        assert len(server._event_queue) == 0
-
-
 class TestButtonClickPartitions:
     """ButtonClick: 3 accepted, 4 rejected.
 
@@ -405,13 +368,13 @@ class TestButtonClickPartitions:
         """P1: Click button with empty event queue."""
         server = _server()
         _inject_scene(server, _scene_with("s1", ButtonElement(id="b1", label="Go")))
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="b1", ts=1.0, value=True
             )
         )
-        assert len(server._event_queue) == 1
-        assert server._event_queue[0].element_id == "b1"
+        assert len(server._outbox._queue) == 1
+        assert server._outbox._queue[0].element_id == "b1"
 
     def test_click_2_queue_has_existing_events(self):
         """P2: Click button when queue already has events."""
@@ -424,18 +387,18 @@ class TestButtonClickPartitions:
                 ButtonElement(id="b2", label="B"),
             ),
         )
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="b1", ts=1.0, value=True
             )
         )
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b2", action="b2", ts=2.0, value=True
             )
         )
-        assert len(server._event_queue) == 2
-        elem_ids = {e.element_id for e in server._event_queue}
+        assert len(server._outbox._queue) == 2
+        elem_ids = {e.element_id for e in server._outbox._queue}
         assert elem_ids == {"b1", "b2"}
 
     def test_click_3_boundary_fills_queue(self):
@@ -451,23 +414,23 @@ class TestButtonClickPartitions:
             ),
         )
         # Pre-fill to maxEvents-1 = 2
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="b1", ts=1.0, value=True
             )
         )
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b2", action="b2", ts=2.0, value=True
             )
         )
         # One more fills to maxEvents=3
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b3", action="b3", ts=3.0, value=True
             )
         )
-        assert len(server._event_queue) == 3  # at max
+        assert len(server._outbox._queue) == 3  # at max
 
     def test_click_4_rejected_no_scene(self):
         """REJECTED ¬P1: No scene -> no button to click.
@@ -475,7 +438,7 @@ class TestButtonClickPartitions:
         server = _server()
         assert _scene_count(server) == 0
         # No buttons rendered, so no events can be queued
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
 
     def test_click_5_rejected_nonexistent_element(self):
         """REJECTED ¬P2: buttonId not in elemIds.
@@ -485,7 +448,7 @@ class TestButtonClickPartitions:
             server, _scene_with("s1", TextElement(id="t1", content="No buttons"))
         )
         # No buttons in scene, so no button click events possible
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
 
     def test_click_6_rejected_wrong_kind(self):
         """REJECTED ¬P3: Element exists but is not a button.
@@ -496,7 +459,7 @@ class TestButtonClickPartitions:
         )
         # Text elements don't produce interaction events
         # (only buttons have click handling in _render_button)
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
 
     def test_click_7_idempotent_same_button_twice(self):
         """P7: Same button clicked twice -> both events queued.
@@ -504,19 +467,19 @@ class TestButtonClickPartitions:
         collapse. Concrete code uses a list, so both are kept."""
         server = _server()
         _inject_scene(server, _scene_with("s1", ButtonElement(id="b1", label="X")))
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="b1", ts=1.0, value=True
             )
         )
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="b1", ts=2.0, value=True
             )
         )
         # Concrete: list preserves both. Spec: set collapses to {b1}.
         # This is a known abstraction gap (set vs list).
-        assert len(server._event_queue) == 2
+        assert len(server._outbox._queue) == 2
 
 
 # ---------------------------------------------------------------------------
@@ -533,19 +496,19 @@ class TestFlushEventsPartitions:
         sock = _sock(fd=10)
         _register_hub(server, sock)
         _inject_scene(server, _scene_with("s1", ButtonElement(id="b1", label="X")))
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         )
-        server._flush_events()
-        assert len(server._event_queue) == 0
+        server._outbox.flush()
+        assert len(server._outbox._queue) == 0
 
     def test_flush_2_empty_queue(self):
         """P2: Flush empty queue -> no-op."""
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._flush_events()
-        assert len(server._event_queue) == 0
+        server._outbox.flush()
+        assert len(server._outbox._queue) == 0
         sock.send.assert_not_called()
 
 
@@ -679,17 +642,17 @@ class TestShutdownPartitions:
         _register_peer(server, _sock(fd=10))
         _register_peer(server, _sock(fd=20))
         _inject_scene(server, _scene_with("s1", TextElement(id="t1", content="A")))
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="t1", action="click", ts=1.0)
         )
         # Simulate shutdown (partial — no socket/file cleanup)
         shutdown(server)
         _clear_all_scenes(server)
-        server._event_queue.clear()
+        server._outbox._queue.clear()
 
         assert len(clients_of(server)) == 0
         assert _scene_count(server) == 0
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
         assert not is_listening(server)
 
     def test_shutdown_2_empty_server(self):
@@ -697,7 +660,7 @@ class TestShutdownPartitions:
         server = _server()
         shutdown(server)
         _clear_all_scenes(server)
-        server._event_queue.clear()
+        server._outbox._queue.clear()
 
         assert len(clients_of(server)) == 0
         assert _scene_count(server) == 0
@@ -748,7 +711,7 @@ class TestInvariantPartitions:
         scene = _scene_with("s1", ButtonElement(id="b1", label="X"))
         feed(server, sock, scene)
         assert _scene_count(server) > 0
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1",
                 action="b1",
@@ -759,7 +722,7 @@ class TestInvariantPartitions:
         )
         s1_elems = _scene(server, "s1").elements
         scene_elem_ids = {e.id for e in s1_elems if e.id}
-        event_elem_ids = {e.element_id for e in server._event_queue}
+        event_elem_ids = {e.element_id for e in server._outbox._queue}
         assert event_elem_ids <= scene_elem_ids
 
     def test_inv_i7_same_id_replace_drains_stale_events(self):
@@ -767,7 +730,7 @@ class TestInvariantPartitions:
         server = _server()
         sock = _hub_sock(server)
         feed(server, sock, _scene_with("s1", ButtonElement(id="b1", label="Old")))
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1",
                 action="b1",
@@ -779,7 +742,7 @@ class TestInvariantPartitions:
         # Replace s1 with new content that lacks b1
         feed(server, sock, _scene_with("s1", TextElement(id="t1", content="New")))
         # b1 event drained — new scene has no b1
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
 
 
 # ---------------------------------------------------------------------------
@@ -874,7 +837,7 @@ class TestCreateFramePartitions:
             sock,
             _framed_scene("s1", "f1", ButtonElement(id="b1", label="Old")),
         )
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1",
                 action="clicked",
@@ -889,7 +852,7 @@ class TestCreateFramePartitions:
             _framed_scene("s1", "f1", TextElement(id="t1", content="New")),
         )
 
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
         assert server._scenes.frames["f1"].scenes["s1"].elements[0].id == "t1"
 
 
@@ -1012,7 +975,7 @@ class TestDisposeFramePartitions:
         """Disposing a frame that doesn't exist is idempotent."""
         server = _server()
         server._scenes.dispose_frame("nonexistent")
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
 
     def test_minimize_keeps_the_frame_and_everything_in_it(self):
         """The visibility half, beside the content one — the whole of the split."""
@@ -1475,8 +1438,8 @@ class TestFrameVisibilityPartitions:
         feed(server, sock, _framed_scene("s1", "f1"))
         assert server._scenes.frames["f1"].is_on_screen is True
 
-    def test_fit_all_undocks_every_docked_frame(self):
-        """request_fit_all() brings the dock back on screen to be fitted."""
+    def test_tile_all_undocks_every_docked_frame(self):
+        """tile_all() brings the dock back on screen to be tiled."""
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
@@ -1484,22 +1447,6 @@ class TestFrameVisibilityPartitions:
         feed(server, sock, _framed_scene("s2", "f2"))
         server._scenes.minimize("f1")
         server._scenes.minimize("f2")
-        server._request_fit_all()
+        server._tiles.tile_all()
         assert server._scenes.frames["f1"].is_on_screen is True
         assert server._scenes.frames["f2"].is_on_screen is True
-
-    def test_clear_all_disposes_every_frame_whatever_its_visibility(self):
-        """D5 — Clear All means the content is gone, not that it was put away."""
-        server = _server()
-        sock = _sock(fd=10)
-        _register_hub(server, sock)
-        feed(server, sock, _framed_scene("s1", "f1"))
-        feed(server, sock, _framed_scene("s2", "f2"))
-        feed(server, sock, _framed_scene("s3", "f3"))
-        server._scenes.minimize("f1")
-        server._scenes.minimize("f2")
-
-        server._clear_all()
-
-        assert len(server._scenes.frames) == 0
-        assert len(server._scenes.scene_to_frame) == 0

@@ -461,3 +461,27 @@ def test_a_tiled_frame_arriving_after_a_floater_splits_the_last_tile() -> None:
     layout.sync([A, B, C], REGION)
     assert layout.placement(A).mode is Mode.TILED
     assert layout.placement(C).mode is Mode.TILED
+
+
+def test_tile_all_tiles_every_floating_frame() -> None:
+    layout = layout_of(A, B, C)
+    layout.apply(TileAction.TOGGLE_FLOAT)
+    floated = layout.has_floating
+    assert C not in layout.rects
+    layout.tile_all()
+    assert (floated, layout.has_floating) == (True, False)
+    assert set(layout.rects) == {A, B, C}
+
+
+def test_tile_all_leaves_full_screen_so_every_frame_shows() -> None:
+    layout = layout_of(A, B, C)
+    layout.apply(TileAction.TOGGLE_FLOAT)
+    layout.apply(TileAction.TOGGLE_FULLSCREEN)
+    was_full = layout.is_full_screen
+    layout.tile_all()
+    assert (was_full, layout.is_full_screen, layout.has_floating) == (
+        True,
+        False,
+        False,
+    )
+    assert set(layout.rects) == {A, B, C}

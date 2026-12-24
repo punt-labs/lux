@@ -118,7 +118,7 @@ class TestMenuModelComposition:
         model = _manager().menu_model()
 
         assert isinstance(model, MenuModel)
-        assert tuple(s.label for s in model.sections) == ("Lux", "Windows", "Help")
+        assert tuple(s.label for s in model.sections) == ("Lux", "Frames", "Help")
 
     def test_callback_and_agent_menus_slot_between_lux_and_chrome(self) -> None:
         manager = _manager()
@@ -127,7 +127,7 @@ class TestMenuModelComposition:
 
         labels = tuple(s.label for s in manager.menu_model().sections)
 
-        assert labels == ("Lux", "voxd", "File", "Windows", "Help")
+        assert labels == ("Lux", "voxd", "File", "Frames", "Help")
 
     def test_the_model_is_rebuilt_from_live_state(self) -> None:
         opacity = 0.25
@@ -264,48 +264,41 @@ class TestTheDisplaysOwnItems:
 
         assert chrome.asked == ("quit",)
 
-    def test_reset_size_asks_the_window_to_resize(self) -> None:
-        chrome = FakeChrome()
-
-        _manager(chrome=chrome).render_bar(FakeImGui(("Reset Size",)))
-
-        assert chrome.asked == ("reset_size",)
-
-    def test_clear_all_and_fit_all_reach_the_display(self) -> None:
+    def test_tile_all_reaches_the_display(self) -> None:
         done: list[str] = []
         manager = _manager(
             get_frames=lambda: {"f1": make_frame("f1")},
-            on_clear_all=lambda: done.append("clear"),
-            on_fit_all=lambda: done.append("fit"),
+            on_tile_all=lambda: done.append("tile"),
+            can_tile_all=lambda: True,
         )
 
-        manager.render_bar(FakeImGui(("Clear All", "Fit All")))
+        manager.render_bar(FakeImGui(("Tile All",)))
 
-        assert done == ["fit", "clear"]
+        assert done == ["tile"]
 
 
 class TestFrameItems:
-    """Collapse and expand act on every frame, and go dim when they cannot.
+    """Dock All and Undock All act on every frame, and go dim when they cannot.
 
     The three enablement states read the three visibilities (partition V5):
-    Collapse All wants something on screen to send away, Expand All wants
+    Dock All wants something on screen to send away, Undock All wants
     something away to bring back — docked or closed alike, since "everything
     back on screen" is the whole meaning of the command.
     """
 
-    def test_collapse_all_docks_every_frame_that_is_on_screen(self) -> None:
+    def test_dock_all_docks_every_frame_that_is_on_screen(self) -> None:
         frames = {"a": make_frame("a"), "b": make_frame("b")}
         manager = _manager(get_frames=lambda: frames)
 
-        manager.render_bar(FakeImGui(("Collapse All",)))
+        manager.render_bar(FakeImGui(("Dock All",)))
 
         assert all(frame.is_docked for frame in frames.values())
 
-    def test_expand_all_restores_every_docked_frame(self) -> None:
+    def test_undock_all_restores_every_docked_frame(self) -> None:
         frames = {"a": make_frame("a", visibility=FrameVisibility.DOCKED)}
         manager = _manager(get_frames=lambda: frames)
 
-        manager.render_bar(FakeImGui(("Expand All",)))
+        manager.render_bar(FakeImGui(("Undock All",)))
 
         assert frames["a"].is_on_screen is True
 
@@ -314,119 +307,87 @@ class TestFrameItems:
 
         _manager().render_bar(imgui)
 
-        assert imgui.line("Collapse All").enabled is False
-        assert imgui.line("Expand All").enabled is False
-        assert imgui.line("Fit All").enabled is False
+        assert imgui.line("Dock All").enabled is False
+        assert imgui.line("Undock All").enabled is False
+        assert imgui.line("Tile All").enabled is False
 
-    def test_expand_all_is_dim_while_every_frame_is_on_screen(self) -> None:
+    def test_undock_all_is_dim_while_every_frame_is_on_screen(self) -> None:
         imgui = FakeImGui()
 
         _manager(get_frames=lambda: {"a": make_frame("a")}).render_bar(imgui)
 
-        assert imgui.line("Collapse All").enabled is True
-        assert imgui.line("Expand All").enabled is False
+        assert imgui.line("Dock All").enabled is True
+        assert imgui.line("Undock All").enabled is False
 
-    def test_expand_all_lights_up_for_a_docked_frame_alone(self) -> None:
-        """Docked counts as away: it is what Expand All exists to bring back."""
+    def test_undock_all_lights_up_for_a_docked_frame_alone(self) -> None:
+        """Docked counts as away: it is what Undock All exists to bring back."""
         imgui = FakeImGui()
         frames = {"a": make_frame("a", visibility=FrameVisibility.DOCKED)}
 
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
-        assert imgui.line("Expand All").enabled is True
-        assert imgui.line("Collapse All").enabled is False
+        assert imgui.line("Undock All").enabled is True
+        assert imgui.line("Dock All").enabled is False
 
-    def test_the_windows_menu_separates_frames_from_window_chrome(self) -> None:
+    def test_the_frames_menu_is_three_commands_with_no_frames(self) -> None:
         imgui = FakeImGui()
 
         _manager().render_bar(imgui)
 
-        assert imgui.labels_under("Windows") == (
-            *TILE_ACTIONS,
-            "Collapse All",
-            "Expand All",
-            "Fit All",
-            SEPARATOR,
-            "Clear All",
-            "Reset Size",
+        assert imgui.labels_under("Frames") == (
+            "Dock All",
+            "Undock All",
+            "Tile All",
         )
         assert imgui.line("Tile Frames").path == ("Lux", "Settings")
         assert imgui.line("Frame Names").path == ("Lux", "Settings")
 
 
-TILE_ACTIONS = (
-    "Close",
-    "Focus Left",
-    "Focus Right",
-    "Focus Up",
-    "Focus Down",
-    "Swap Left",
-    "Swap Right",
-    "Swap Up",
-    "Swap Down",
-    "Toggle Split",
-    "Full Screen",
-    "Float",
-)
+class TestTheFrameList:
+    """One entry per frame, under a rule, docked or not."""
 
-
-class TestTheDockedFrameList:
-    """The restore affordance, beside the dock pill, for a client with no menu.
-
-    A frame minimized to the dock is restored unchanged from its pill or from the
-    Windows menu, so an ordinary ``show()`` scene's frame never needs a menu of
-    its own to come back.
-    """
-
-    def test_a_docked_frame_gets_an_entry_under_a_rule(self) -> None:
+    def test_every_frame_gets_an_entry_and_a_docked_one_says_so(self) -> None:
         imgui = FakeImGui()
         frames = {
-            "a": make_frame("a", visibility=FrameVisibility.DOCKED, title="Music")
-        }
-
-        _manager(get_frames=lambda: frames).render_bar(imgui)
-
-        assert imgui.labels_under("Windows") == (
-            *TILE_ACTIONS,
-            "Collapse All",
-            "Expand All",
-            "Fit All",
-            SEPARATOR,
-            "Music",
-            SEPARATOR,
-            "Clear All",
-            "Reset Size",
-        )
-        assert imgui.line("Tile Frames").path == ("Lux", "Settings")
-
-    def test_each_docked_frame_gets_its_own_entry_by_title(self) -> None:
-        imgui = FakeImGui()
-        frames = {
-            "a": make_frame("a", visibility=FrameVisibility.DOCKED, title="Music"),
+            "a": make_frame("a", title="Music"),
             "b": make_frame("b", visibility=FrameVisibility.DOCKED, title="Notes"),
         }
 
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
-        assert imgui.labels_under("Windows")[16:18] == ("Music", "Notes")
+        assert imgui.labels_under("Frames") == (
+            "Dock All",
+            "Undock All",
+            "Tile All",
+            SEPARATOR,
+            "Music",
+            "Notes ▾",
+        )
 
-    def test_the_list_is_absent_when_nothing_is_docked(self) -> None:
-        """No docked frames, no rule and no entries — the menu does not grow."""
+    def test_the_menu_names_no_frame_or_window_command(self) -> None:
         imgui = FakeImGui()
-        frames = {"a": make_frame("a"), "b": make_frame("b")}
+        frames = {"a": make_frame("a", title="Music")}
 
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
-        assert imgui.labels_under("Windows") == (
-            *TILE_ACTIONS,
-            "Collapse All",
-            "Expand All",
-            "Fit All",
-            SEPARATOR,
-            "Clear All",
-            "Reset Size",
-        )
-        assert imgui.line("Tile Frames").path == ("Lux", "Settings")
+        commands = imgui.labels_under("Frames")[:3]
+        assert not any("Frame" in label for label in commands)
+
+    def test_no_frames_no_rule_and_no_entries(self) -> None:
+        imgui = FakeImGui()
+
+        _manager().render_bar(imgui)
+
+        assert SEPARATOR not in imgui.labels_under("Frames")
+
+    def test_tile_all_is_lit_only_when_the_display_says_it_can_tile(self) -> None:
+        frames = {"a": make_frame("a")}
+        for can, expected in ((True, True), (False, False)):
+            imgui = FakeImGui()
+            _manager(
+                get_frames=lambda: frames, can_tile_all=lambda c=can: c
+            ).render_bar(imgui)
+            assert imgui.line("Tile All").enabled is expected
 
     def test_clicking_an_entry_raises_that_one_frame(self) -> None:
         """A9 — through the raise, so the frame comes back *and* to the front."""
@@ -435,6 +396,19 @@ class TestTheDockedFrameList:
             "a": make_frame("a", visibility=FrameVisibility.DOCKED, title="Music"),
             "b": make_frame("b", visibility=FrameVisibility.DOCKED, title="Notes"),
         }
+
+        def record_raise(frame_id: str, _hub: HubId) -> None:
+            raised.append(frame_id)
+
+        manager = _manager(get_frames=lambda: frames, on_raise_frame=record_raise)
+
+        manager.render_bar(FakeImGui(("Music ▾",)))
+
+        assert raised == ["a"]
+
+    def test_clicking_an_entry_for_a_frame_on_screen_raises_it_too(self) -> None:
+        raised: list[str] = []
+        frames = {"a": make_frame("a", title="Music")}
 
         def record_raise(frame_id: str, _hub: HubId) -> None:
             raised.append(frame_id)

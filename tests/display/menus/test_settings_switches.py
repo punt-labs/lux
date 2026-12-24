@@ -23,14 +23,12 @@ def _own(
         settings=FakeSettings(
             get_names_shown=lambda: names, on_names_toggled=on_toggle_names
         ),
-        get_frames=dict,
-        get_docked=list,
+        get_all_frames=list,
         addressing=AddressRendering(),
-        on_clear_all=ignore,
-        on_fit_all=ignore,
+        on_tile_all=ignore,
+        can_tile_all=lambda: False,
         is_tiling=lambda: tiling,
         on_toggle_tiling=on_toggle_tiling,
-        on_tile_action=ignore,
         on_raise_frame=ignore,
         on_open_keys=ignore,
         on_open_performance=ignore,
@@ -56,12 +54,12 @@ def test_settings_holds_both_switches() -> None:
     assert imgui.line("Frame Names").path == ("Lux", "Settings")
 
 
-def test_the_windows_menu_no_longer_holds_tile_frames() -> None:
+def test_the_frames_menu_no_longer_holds_tile_frames() -> None:
     labels = _windows_labels(_own())
     assert "Tile Frames" not in labels
     assert "Frame Names" not in labels
-    assert "Full Screen" in labels
-    assert "Float" in labels
+    assert "Full Screen" not in labels
+    assert "Float" not in labels
 
 
 def test_the_switches_show_the_state_they_read() -> None:

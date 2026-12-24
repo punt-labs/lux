@@ -171,9 +171,9 @@ class TestAnInteractionIsNotAReply:
         event = RemoteEventHandlerInvocation(
             element_id="b", action="click", scene_id="owned", hub_token=_STUB
         )
-        display.loop._event_queue.append(event)
+        display.loop._outbox._queue.append(event)
 
-        display.loop._flush_events()
+        display.loop._outbox.flush()
         got = display.collect(peer, _count(RemoteEventHandlerInvocation)(1))
         display.frame()  # the report of the send comes back; nothing is resent
         got += display.settle(peer)
@@ -181,4 +181,4 @@ class TestAnInteractionIsNotAReply:
         delivered = [m for m in got if isinstance(m, RemoteEventHandlerInvocation)]
         # ``hub_token`` is a Display-local routing hint and never crosses the wire
         assert [(m.element_id, m.hub_token) for m in delivered] == [("b", None)]
-        assert display.loop._pending.is_empty
+        assert display.loop._outbox._pending.is_empty

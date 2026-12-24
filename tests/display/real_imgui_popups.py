@@ -394,7 +394,7 @@ class RealImguiPopups:
     @property
     def queued(self) -> list[RemoteEventHandlerInvocation]:
         """Every interaction the Display has queued for the Hub, in order."""
-        return list(self._server._event_queue)
+        return list(self._server._outbox._queue)
 
     @property
     def close_generations(self) -> list[int]:

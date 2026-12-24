@@ -803,56 +803,24 @@ class TestAPushNeverWritesVisibility:
         assert mgr.frames["f1"].is_on_screen is True
 
 
-# -------------------------------------------------------------------
-# 8. test_clear_all
-# -------------------------------------------------------------------
-
-
-class TestClearAll:
-    def test_everything_empty(self) -> None:
-        """clear_all empties all scene-related state."""
-        mgr, _ = _make_manager()
-
-        mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f0"), owner_fd=10)
-        mgr.handle_framed_scene(
-            _make_scene(scene_id="s2", frame_id="f1", frame_title="Frame"), owner_fd=10
-        )
-
-        mgr.clear_all()
-
-        assert len(mgr.frames) == 0
-        assert mgr.scene_count == 0
-        assert len(mgr.scene_to_frame) == 0
-        assert len(mgr.scene_to_owner) == 0
-        assert mgr.widget_state_count == 0
-
-    def test_owner_facts_are_cleared_too(self) -> None:
-        """Its own contract says "and associated state" -- owner facts included.
-
-        Without this, a frame id reused after Clear All inherits the pre-clear
-        snapshot: the departure guarantee (never blank on a None push) then
-        resurfaces stale facts as if they were current.
-        """
+class TestDisposeFrameForgetsOwnerFacts:
+    def test_a_frame_id_reused_after_disposal_inherits_no_owner_facts(self) -> None:
+        """A disposed frame's owner facts must not resurface under the same id."""
         mgr, _ = _make_manager()
         rows = (("Client", "lux"), ("Kind", "agent"))
         mgr.handle_framed_scene(
             _make_scene(scene_id="s1", frame_id="f0", frame_owner_facts=rows),
             owner_fd=10,
         )
+        assert mgr.owner_facts_for("f0") == rows
 
-        mgr.clear_all()
+        mgr.dispose_frame("f0")
         mgr.handle_framed_scene(
             _make_scene(scene_id="s1", frame_id="f0", frame_owner_facts=None),
             owner_fd=10,
         )
 
         assert mgr.owner_facts_for("f0") is None
-
-    def test_clear_all_idempotent(self) -> None:
-        """Calling clear_all on empty state does not fail."""
-        mgr, _ = _make_manager()
-        mgr.clear_all()
-        assert len(mgr.frames) == 0
 
 
 class TestWidgetStateDiscardFor:

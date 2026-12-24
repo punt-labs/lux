@@ -1,4 +1,4 @@
-"""TiledFrames: one placement per pass, Fit All once and only while floating."""
+"""TiledFrames: one placement per pass, and Tile All tiles every frame once."""
 
 from __future__ import annotations
 
@@ -74,21 +74,48 @@ def test_the_newest_frame_is_the_selected_one() -> None:
     assert _pass(tiles, scenes).selected == _key("b")
 
 
-def test_fit_all_lays_floating_frames_into_the_grid_for_one_pass() -> None:
+def test_tile_all_tiles_a_floating_frame() -> None:
     tiles, scenes = _tiles("a", "b")
-    tiles.set_tiling(on=False)
-    tiles.request_fit_all()
-    assert _pass(tiles, scenes).placements[_key("a")].mode is Mode.FITTED
-    assert _pass(tiles, scenes).placements[_key("a")].mode is Mode.FREE
+    _pass(tiles, scenes)
+    tiles.apply(TileAction.TOGGLE_FLOAT)
+    assert _pass(tiles, scenes).placements[_key("b")].mode is not Mode.TILED
+    assert tiles.has_floating is True
+    tiles.tile_all()
+    assert _pass(tiles, scenes).placements[_key("b")].mode is Mode.TILED
+    assert tiles.has_floating is False
 
 
-def test_fit_all_leaves_tiles_alone_while_tiling_is_on() -> None:
+def test_tile_all_undocks_a_docked_frame_and_tiles_it() -> None:
     tiles, scenes = _tiles("a", "b")
-    tiles.request_fit_all()
-    assert _pass(tiles, scenes).placements[_key("a")].mode is Mode.TILED
-    tiles.set_tiling(on=False)
-    assert _pass(tiles, scenes).placements[_key("a")].mode is Mode.FREE_AGAIN
-    assert _pass(tiles, scenes).placements[_key("a")].mode is Mode.FREE
+    _pass(tiles, scenes)
+    scenes.minimize("b")
+    _pass(tiles, scenes)
+    tiles.tile_all()
+    assert scenes.frame("b", _HUB).is_on_screen is True  # type: ignore[union-attr]
+    assert _pass(tiles, scenes).placements[_key("b")].mode is Mode.TILED
+
+
+def test_tile_all_tiles_a_frame_that_floats_by_default() -> None:
+    tiles, scenes = _tiles("a")
+    msg = SceneMessage(
+        id="s-f",
+        elements=[TextElement(id="t-f", content="x")],
+        frame_id="f",
+        frame_flags={"floating": True},
+    )
+    scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+    assert _pass(tiles, scenes).placements[_key("f")].mode is not Mode.TILED
+    tiles.tile_all()
+    assert _pass(tiles, scenes).placements[_key("f")].mode is Mode.TILED
+
+
+def test_tile_all_changes_nothing_for_one_pass_only() -> None:
+    tiles, scenes = _tiles("a", "b")
+    _pass(tiles, scenes)
+    tiles.tile_all()
+    _pass(tiles, scenes)
+    tiles.apply(TileAction.TOGGLE_FLOAT)
+    assert _pass(tiles, scenes).placements[_key("b")].mode is not Mode.TILED
 
 
 def test_toggling_tiling_flips_it() -> None:
@@ -172,3 +199,33 @@ def test_a_float_the_user_sized_returns_to_that_rect_after_a_tile() -> None:
     tiles.apply(TileAction.TOGGLE_FLOAT)
     returned = _pass(tiles, scenes).placements[_key("b")]
     assert (returned.mode, returned.rect) == (Mode.RETURNING, Rect(50, 60, 400, 300))
+
+
+def test_tile_all_is_unavailable_while_every_frame_is_tiled_and_on_screen() -> None:
+    tiles, scenes = _tiles("a", "b")
+    _pass(tiles, scenes)
+    assert tiles.can_tile_all is False
+
+
+def test_tile_all_is_available_with_a_floating_frame() -> None:
+    tiles, scenes = _tiles("a", "b")
+    _pass(tiles, scenes)
+    tiles.apply(TileAction.TOGGLE_FLOAT)
+    _pass(tiles, scenes)
+    assert tiles.can_tile_all is True
+
+
+def test_tile_all_is_available_with_a_docked_frame() -> None:
+    tiles, scenes = _tiles("a", "b")
+    _pass(tiles, scenes)
+    scenes.minimize("b")
+    _pass(tiles, scenes)
+    assert tiles.can_tile_all is True
+
+
+def test_tile_all_is_unavailable_while_tiling_is_off() -> None:
+    tiles, scenes = _tiles("a", "b")
+    _pass(tiles, scenes)
+    scenes.minimize("b")
+    tiles.set_tiling(on=False)
+    assert tiles.can_tile_all is False

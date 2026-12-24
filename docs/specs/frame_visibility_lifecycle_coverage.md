@@ -23,8 +23,8 @@ it.
 | `RegisterEndHandler` | the client's end-handler registration for one frame |
 | `OwnerEnd` | the owner disposing every scene of the frame after the Display's request |
 | `Minimize` | `FrameBook.minimize`, the frame's – control |
-| `SetDockState` | `FrameCommands.set_state` (`set_frame_state`, Collapse All, Expand All) |
-| `Raise` | `FrameCommands.raise_it` + `FrameBook.request_focus`; dock pill, Windows menu, the frame's menu entry |
+| `SetDockState` | `FrameCommands.set_state` (`set_frame_state`, Dock All, Undock All) |
+| `Raise` | `FrameCommands.raise_it` + `FrameBook.request_focus`; dock pill, the Frames menu's frame entry, the frame's menu entry |
 | `End` | the frame's × after the confirm, routed to the owner by remote dispatch (D21) |
 | `SelectTab` | `render_loop._render_frame_tabs` selection write-back |
 | `ConsumeFocus` | `FrameBook.consume_focus` |
@@ -79,9 +79,9 @@ There is no refused-frame partition: both values are set on any frame.
 | A3 | raise a frame the display does not hold | `raised: false`, not an error |
 | A4 | raise, then a background push | stays on screen |
 | A5 | dock pill click | same restore path |
-| A6 | Windows menu entry | restores that one frame |
+| A6 | Frames menu entry | restores that one frame |
 | A7 | the frame's menu entry | same restore path |
-| A8 | Expand All | restores every docked frame |
+| A8 | Undock All | restores every docked frame |
 
 ### RegisterEndHandler(f?)
 
@@ -124,7 +124,7 @@ There is no refused-frame partition: both values are set on any frame.
 | D2 | empty push, last scene | frame disposed; ids and handler released; next push is genuinely new |
 | D3 | empty push naming an absent frame | no-op |
 | D4 | manifest purge sweeping a ghost scene | disposed; no event to the former owner |
-| D5 | Clear All | every frame disposed whatever its visibility |
+| D5 | (retired) the Display's Clear All command was removed | frames are disposed only one at a time |
 | D6 | tab ✕ emptying the frame | frame disposed |
 | D7 | dispose the last scene of a `DOCKED` frame | frame disposed too: the husk rule ignores visibility |
 | D8 | dispose: widget state | discarded |
@@ -138,8 +138,8 @@ There is no refused-frame partition: both values are set on any frame.
 |---|---|---|
 | V1 | `ON_SCREEN` frame | painted, with – always and × only with a handler |
 | V2 | `DOCKED` frame | not painted; dock pill shown |
-| V3 | Fit All tiling | tiles on-screen frames only |
-| V4 | Windows menu | lists every frame; Collapse All and Expand All reflect the two states |
+| V3 | Tile All | undocks every docked frame and tiles every floating one |
+| V4 | Frames menu | lists every frame, docked ones marked with a down arrow; Dock All and Undock All reflect the two states |
 | V5 | dock bar | shown exactly when a frame is docked |
 | V6 | introspection payload | reports each frame's visibility and whether it has an end handler |
 | V7 | `active_scene_id` | skips frames that are not on screen |

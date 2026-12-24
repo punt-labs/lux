@@ -62,7 +62,7 @@ def test_the_bar_reads_lux_projects_services_windows_help() -> None:
         "Lux",
         "Projects",
         "Services",
-        "Windows",
+        "Frames",
         "Help",
     ]
 
@@ -110,7 +110,7 @@ def test_hubs_that_send_different_menus_still_give_one_bar_order() -> None:
 
     labels = [s.label for s in manager.menu_model().sections]
 
-    assert labels == ["Lux", "Projects", "Services", "Windows", "Help"]
+    assert labels == ["Lux", "Projects", "Services", "Frames", "Help"]
 
 
 def _terminal_hub(host: str, pid: int) -> tuple[HubId, list[dict[str, object]]]:

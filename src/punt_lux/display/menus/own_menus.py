@@ -1,4 +1,4 @@
-"""The menus the display owns: Lux, Windows, and Help.
+"""The menus the display owns: Lux, Frames, and Help.
 
 These are the display's own commands — the theme, the window, the frames, the
 version it is running — as against the menus the Hub replicates to it. They are
@@ -6,8 +6,8 @@ built here rather than in the manager so that holding replicated state and
 offering the display's own commands are two objects with one job each: this one
 knows nothing about the Hub, and the manager knows nothing about opacity presets.
 
-The Windows menu is :class:`~punt_lux.display.menus.windows_menu.WindowsMenu`'s,
-composed here alongside the other two. Where a window sits has nothing to do
+The Frames menu is :class:`~punt_lux.display.menus.windows_menu.WindowsMenu`'s,
+composed here alongside the other two. Where a frame sits has nothing to do
 with the theme it is painted in, so the two are not one object. The same goes
 for the Help menu, which is :class:`~punt_lux.display.menus.help_menu.HelpMenu`'s.
 
@@ -28,7 +28,7 @@ from punt_lux.display.menus.model import Submenu
 from punt_lux.display.menus.windows_menu import WindowsMenu
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Sequence
 
     from punt_lux.display.menus.window_preferences import (
         NamedTheme,
@@ -36,7 +36,6 @@ if TYPE_CHECKING:
     )
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.frame import Frame
-    from punt_lux.display.tiling.tile_action import TileAction
     from punt_lux.display.window_chrome import WindowChromeCommands
     from punt_lux.wire.model.identity import HubId
 
@@ -77,14 +76,12 @@ class OwnMenus:
         cls,
         *,
         settings: WindowPreferences,
-        get_frames: Callable[[], Mapping[str, Frame]],
-        get_docked: Callable[[], Sequence[Frame]],
+        get_all_frames: Callable[[], Sequence[Frame]],
         addressing: AddressRendering,
-        on_clear_all: Callable[[], None],
-        on_fit_all: Callable[[], None],
+        on_tile_all: Callable[[], None],
+        can_tile_all: Callable[[], bool],
         is_tiling: Callable[[], bool],
         on_toggle_tiling: Callable[[], None],
-        on_tile_action: Callable[[TileAction], None],
         on_raise_frame: Callable[[str, HubId], None],
         on_open_keys: Callable[[], None],
         on_open_performance: Callable[[], None],
@@ -93,15 +90,11 @@ class OwnMenus:
         self = super().__new__(cls)
         self._settings = settings
         self._windows = WindowsMenu(
-            get_frames=get_frames,
-            get_docked=get_docked,
+            get_all=get_all_frames,
             addressing=addressing,
-            on_clear_all=on_clear_all,
-            on_fit_all=on_fit_all,
-            is_tiling=is_tiling,
-            on_tile_action=on_tile_action,
+            on_tile_all=on_tile_all,
+            can_tile=can_tile_all,
             on_raise_frame=on_raise_frame,
-            chrome=chrome,
         )
         self._help = HelpMenu(on_open_keys, on_open_performance)
         self._chrome = chrome
@@ -114,7 +107,7 @@ class OwnMenus:
         return self._lux_menu()
 
     def chrome_sections(self) -> list[Submenu]:
-        """Return Windows and Help — the display owns the two rightmost sections.
+        """Return Frames and Help — the display owns the two rightmost sections.
 
         The bar composer places agent-supplied and callback (``Projects``,
         ``Services``) sections between :meth:`lux_section` and

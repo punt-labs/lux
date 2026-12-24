@@ -60,14 +60,6 @@ class MonitorWorkArea:
             logger.warning("monitor work areas unavailable", exc_info=True)
             return ()
 
-    @classmethod
-    def containing(cls, x: int, y: int) -> Self:
-        """Measure the monitor holding the screen point, else the primary."""
-        for area in cls.all_monitors():
-            if area.contains(x, y):
-                return area
-        return cls.primary()
-
     def capped(self, width: int, height: int) -> tuple[int, int]:
         """Return ``(width, height)`` limited to this area (unmeasured: unlimited)."""
         return (

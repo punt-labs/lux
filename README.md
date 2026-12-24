@@ -121,7 +121,7 @@ program.
 - **Tables you can explore** --- search, filter, and open the details of a row without asking the agent again
 - **Apps from other tools** --- vox's voice controls and music player and z-spec's tutorials run in the same window
 - **Agents can read the screen** --- an agent can check exactly what Lux is showing, element by element, without a screenshot
-- **A tidy desktop** --- each result opens in its own frame; frames can be tabbed, minimized, and closed, and new ones never steal focus
+- **A tidy desktop** --- each result opens in its own frame; frames can be tabbed, docked, and closed, and new ones never steal focus
 - **Nothing lost on restart** --- if the window closes or crashes, everything comes back when it reopens
 - **Themes** --- 17 color themes, chosen from the menu
 
@@ -129,7 +129,7 @@ program.
 
 *Claude Code running inside a Lux terminal.*
 
-![Claude Code running in a Lux terminal window](docs/assets/terminal.png)
+![Claude Code running in a Lux terminal frame](docs/assets/terminal.png)
 
 *Other programs draw their own controls in Lux. vox, a text-to-speech tool, shows its voice settings and a music player. z-spec shows a tutorial with one lesson per tab.*
 
@@ -148,7 +148,7 @@ these rows", and Lux draws it.
 Ask your agent to show you something: "show me the open pull requests as a
 table I can filter", or "chart how long each test took, using Lux". The agent
 decides how to lay it out, and you can ask for changes the same way. Programs
-that add their own windows are in the Lux window's menus: vox's music player
+that add their own frames are in the Lux window's menus: vox's music player
 under **Services**, a new terminal under **Services**, your computer,
 **Terminals**.
 

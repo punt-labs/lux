@@ -52,7 +52,7 @@ Two different authorities write to the same frame.  A \emph{client} writes
 its content --- \texttt{show()} installs a scene, \texttt{update()} replaces
 one, an empty push or a manifest purge takes one away, and the owner of a
 frame ends it when asked.  The \emph{user} writes its visibility --- the
-minimize button docks a frame, and a dock pill, the Windows menu or the frame's
+dock button docks a frame, and a dock pill, the Frames menu or the frame's
 menu entry brings it back.  DES-065's R8 states the rule these two must obey:
 an agent's push is a notification, not a window-raise.  DES-088 generalises it
 to the whole of the lifecycle:
@@ -63,7 +63,7 @@ to the whole of the lifecycle:
 \end{quote}
 
 DES-103 decision 6 settles the controls.  Every frame has \textbf{--}, which
-minimizes it to the dock bar with all state kept.  A frame whose owner
+docks it to the dock bar with all state kept.  A frame whose owner
 registered an end handler also has \textbf{$\times$}, which asks the owner to
 end the content; the owner does so, and the frame goes with its last scene.
 Visibility has two values, on screen and docked.  There is no third state in
@@ -87,7 +87,7 @@ holds or produce the exact offending trace.
 \texttt{FRAME} is the set of frame identifiers a client may name;
 \texttt{SCENE} the set of scene identifiers.  Both carriers are bounded by
 ProB's \texttt{DEFAULT\_SETSIZE}, so no explicit cardinality constant is
-needed.  Two of each suffice: one frame that is minimized or ended and one
+needed.  Two of each suffice: one frame that is docked or ended and one
 bystander, one scene that is pushed again and one that arrives new.
 
 % ============================================================
@@ -732,7 +732,7 @@ state and gains a dock pill; \texttt{userDocked} records that the user did it.
 
 A client adjusting a frame's dock state through \texttt{set\_frame\_state} ---
 the operation the whole client surface carries (MCP, REST, CLI), and the one
-Collapse All and Expand All reduce to.  Either value may be set on any frame,
+Dock All and Undock All reduce to.  Either value may be set on any frame,
 because both are values the user can reverse with a click: with no third state
 there is no frame the call could reopen against the user's will, and the guard
 that excluded one is gone.
@@ -788,15 +788,15 @@ that excluded one is gone.
 \end{schema}
 
 It leaves \texttt{focus} alone rather than clearing it, matching the code: only
-a minimize releases a pending focus request, and a bulk dock does not.
+a dock releases a pending focus request, and a bulk dock does not.
 
 % -------------------------------------------------------------------
 \subsection{Raise}
 % -------------------------------------------------------------------
 
 The whole gesture behind a user asking for a frame by name: an applet's menu
-entry click (DES-063's raise-first pattern), a dock pill, Expand All, the
-Windows menu.  Restoring and focusing are one operation, not two.  It is
+entry click (DES-063's raise-first pattern), a dock pill, Undock All, the
+Frames menu.  Restoring and focusing are one operation, not two.  It is
 enabled from either visibility, and it is the only operation that both puts a
 frame on screen and takes focus.
 
@@ -858,7 +858,7 @@ is on the title bar of a painted frame, so the frame is on screen.  The
 Display routes the request to the owner and changes nothing else: the frame
 stays where it is, with all its content, until the owner answers with
 \texttt{OwnerEnd}.  An owner that never answers leaves a frame the user can
-still minimize, raise or ask again about.  The $\times$ is a visibility-axis
+still dock, raise or ask again about.  The $\times$ is a visibility-axis
 event, and so it writes no content.
 
 \begin{schema}{End}

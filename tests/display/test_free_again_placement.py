@@ -108,7 +108,7 @@ def test_a_frame_placed_free_for_the_first_time_is_left_to_imgui() -> None:
     assert vars(imgui.window) == {}
 
 
-@pytest.mark.parametrize("mode", [Mode.TILED, Mode.FREE, Mode.FITTED])
+@pytest.mark.parametrize("mode", [Mode.TILED, Mode.FREE])
 def test_a_frame_that_is_not_freed_again_is_not_measured_each_pass(
     mode: Mode, monkeypatch: pytest.MonkeyPatch
 ) -> None:

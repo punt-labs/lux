@@ -56,8 +56,8 @@ the abstraction function picks the first frame with an active tab. A
 This specification models the stateful core:
 \begin{itemize}
   \item Client connection tracking and FrameReader association
-  \item Scene replacement, incremental patching, and clearing
-  \item Message dispatch (scene, update, clear, ping)
+  \item Scene replacement and incremental patching
+  \item Message dispatch (scene, update, ping)
   \item Interaction event generation and broadcast
   \item The FrameReader streaming buffer
 \end{itemize}
@@ -98,11 +98,9 @@ and image (\texttt{ELEMENT\_KINDS} in \texttt{tests/display\_abstraction.py}).
 
 Abstract message types a Hub sends to the Display. On the wire, $cmScene$
 and $cmUpdate$ are both a \texttt{SceneMessage}: the Hub resends a whole
-scene on every change. $cmPing$ is a \texttt{PingMessage}. $cmClear$ is the
-World menu's ``clear all'' (\texttt{RenderLoop.\_handle\_clear}), which runs
-inside the Display rather than arriving as a message.
+scene on every change. $cmPing$ is a \texttt{PingMessage}.
 \begin{zed}
-  ClientMsgType ::= cmScene | cmUpdate | cmClear | cmPing
+  ClientMsgType ::= cmScene | cmUpdate | cmPing
 \end{zed}
 
 Abstract message types the Display sends back. On the wire these are
@@ -264,27 +262,6 @@ event queue is cleared, since old element references are stale.
   sceneId' = newSceneId? \\
   elemIds' = newElemIds? \\
   elemKinds' = newElemKinds? \\
-  eventQueue' = \emptyset \\
-  clients' = clients \\
-  readers' = readers \\
-  listening' = listening \\
-  bufSize' = bufSize \\
-  pendingMsgs' = pendingMsgs
-\end{schema}
-
-% -------------------------------------------------------------------
-\subsection{Clear Scene}
-% -------------------------------------------------------------------
-
-The World menu's ``clear all'' removes all content.
-
-\begin{schema}{ClearScene}
-  \Delta DisplayServer
-  \where
-  hasScene' = zfalse \\
-  sceneId' = sceneId \\
-  elemIds' = elemIds \\
-  elemKinds' = elemKinds \\
   eventQueue' = \emptyset \\
   clients' = clients \\
   readers' = readers \\

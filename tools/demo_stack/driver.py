@@ -16,9 +16,11 @@ COMMAND_TIMEOUT = 30
 # ImGui reads input once per frame: rest on the target before pressing, and
 # hold the press for several frames.
 CLICK_SETTLE = 0.25
-PAINT_WAIT = 5.0  # how long a shown scene may take to be painted once
+# Both waits bound a loaded machine; a passing run returns as soon as the Display
+# answers, so the bound costs nothing when it is not reached.
+PAINT_WAIT = 20.0  # how long a shown scene may take to be painted once
 PAINT_POLL = 0.1
-EVENT_WAIT = 3.0
+EVENT_WAIT = 20.0  # how long a click may take to be recorded as an event
 TOOL_HINTS = {
     "xdotool": "install xdotool (apt-get install xdotool)",
     "import": "install ImageMagick (apt-get install imagemagick)",
@@ -138,9 +140,14 @@ class StackDriver:
                 self.inspect(scene_id, geometry=True), f"scene {scene_id!r}"
             )
             geometry = tree.get("geometry", {})
-            if geometry.get("kind") == "present" or time.monotonic() >= deadline:
+            painted = geometry.get("kind") == "present" and element_id in geometry.get(
+                "elements", {}
+            )
+            if painted or time.monotonic() >= deadline:
                 break
-            time.sleep(PAINT_POLL)  # the Display answers before it has painted
+            # The Display answers before it has painted the scene, and a frame can
+            # paint a pass before its elements do.
+            time.sleep(PAINT_POLL)
         if geometry.get("kind") != "present":
             msg = (
                 f"scene {scene_id!r} has no painted geometry yet "

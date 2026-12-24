@@ -7,7 +7,7 @@ Wires the production Display receive/wrap/emit logic (a windowless
 abstraction, not around it. No socket, no subprocess, no GPU.
 
 The rig owns exactly one genuinely new piece of wiring the design flags:
-the queued interaction the Display's ``_emit_event`` produces is drained
+the queued interaction the Display's outbox ``emit`` produces is drained
 and shipped over the ``InMemoryConnection`` (instead of the
 ``SocketListener`` client fds), then read back on the Hub end and handed to
 the production ``HubInteractionDispatch.dispatch``. Everything
@@ -104,7 +104,7 @@ class InProcessLoop:
         authoritative roots cross the real ``SceneMessage`` wire codec
         (each ABC element as its per-kind JSON) to produce a separate replica
         graph, whose handlers are re-wrapped for remote dispatch through the
-        Display's ``_emit_event``.
+        Display's outbox ``emit``.
         """
         # Every concrete kind satisfies both the domain Protocol and the
         # protocol wire union; the cast bridges the two names at the codec seam.
@@ -121,7 +121,7 @@ class InProcessLoop:
 
         What the Hub's replicator sends: the message crosses the real wire codec
         to produce a separate replica graph, whose handlers are re-wrapped for
-        remote dispatch through the Display's ``_emit_event``. An empty message
+        remote dispatch through the Display's outbox ``emit``. An empty message
         blanks its frame, as in production.
         """
         scene_id = outbound.id
@@ -137,7 +137,7 @@ class InProcessLoop:
         self._server._scenes.handle_framed_scene(replica, _RIG_OWNER_FD)
         # Render would set this before any click; the rig sets it so a
         # subsequently-fired interaction stamps the right scene_id.
-        self._server._current_scene = HubScopedKey(HubId.stub(), scene_id)
+        self._server._outbox.painting(HubScopedKey(HubId.stub(), scene_id))
 
     def holds_frame(self, frame_id: str) -> bool:
         """Return whether the Display replica holds a window for ``frame_id``."""
@@ -163,7 +163,7 @@ class InProcessLoop:
         if frame is None:
             raise LookupError(frame_id)
         frame.end_button.painted()  # the window was drawn before it was pressed
-        self._server._emit_event(frame.end_request())
+        self._server._outbox.emit(frame.end_request())
 
     def resolve_replica(self, element_id: str) -> AbcElement:
         """Return the replica element with ``element_id`` or raise.
@@ -188,14 +188,14 @@ class InProcessLoop:
     def cross(self) -> tuple[RemoteEventHandlerInvocation, ...]:
         """Ship every queued Display interaction to the Hub and dispatch it.
 
-        Drains the Display's ``_emit_event`` queue, sends each invocation
+        Drains the Display's outbox queue, sends each invocation
         over the ``InMemoryConnection``, reads it back on the Hub end
         through the shared ``Connection`` interface, and hands it to the
         production ``HubInteractionDispatch.dispatch``. Returns the invocations as
         the Hub received them (loop invariant I1 asserts against these).
         """
-        pending = tuple(self._server._event_queue)
-        self._server._event_queue.clear()
+        pending = tuple(self._server._outbox._queue)
+        self._server._outbox._queue.clear()
         for invocation in pending:
             self._display_conn.send_line(message_to_dict(invocation))
         return tuple(self._dispatch_next() for _ in pending)
