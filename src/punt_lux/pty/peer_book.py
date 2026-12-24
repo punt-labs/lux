@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import socket
+from collections.abc import Collection
 from typing import Self
 
 from punt_lux.kernel.credentials import PeerCredentials
@@ -34,11 +35,11 @@ class PeerBook:
     def writers(self) -> tuple[socket.socket, ...]:
         return tuple(sock for sock, peer in self._peers.items() if peer.wants_write)
 
-    def service(self, reads: list[socket.socket], writes: list[socket.socket]) -> None:
-        for sock in reads:
-            peer = self._peers.get(sock)
-            if peer is not None:
-                self._read(peer)
+    def service(self, reads: Collection[object], writes: list[socket.socket]) -> None:
+        """Service the peers among ``reads``; other ready items are not peers."""
+        for sock, reader in tuple(self._peers.items()):
+            if sock in reads:
+                self._read(reader)
         for sock in writes:
             peer = self._peers.get(sock)
             if peer is not None and not peer.closed:

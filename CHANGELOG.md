@@ -73,6 +73,9 @@
 
 ### Fixed
 
+- A key typed into a Lux terminal echoes sooner: the terminal daemon now wakes
+  the moment a program prints instead of waiting out its 5 ms poll. Idle CPU is
+  unchanged because a finished or closed program no longer wakes the daemon.
 - After the terminal daemon restarts, the windows of its old terminals no
   longer stay on screen as failed tiles ("unknown session"), and a new terminal
   no longer shares a title with one of them. The new terminal helper now closes

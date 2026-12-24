@@ -1,0 +1,70 @@
+results:
+    - mission: m-2026-12-24-004
+      round: 1
+      created_at: "2026-12-24T17:40:51Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: src/punt_lux/pty/core.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/pty/holder.py
+          added: 14
+          removed: 18
+        - path: src/punt_lux/pty/peer_book.py
+          added: 6
+          removed: 5
+        - path: src/punt_lux/pty/process_port.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/pty/server.py
+          added: 8
+          removed: 3
+        - path: src/punt_lux/pty/session.py
+          added: 4
+          removed: 0
+        - path: tests/pty/fake_process.py
+          added: 4
+          removed: 0
+        - path: tests/pty/wire_client.py
+          added: 14
+          removed: 0
+        - path: tests/pty/test_wake_on_output.py
+          added: 149
+          removed: 0
+        - path: CHANGELOG.md
+          added: 3
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 27
+          removed: 39
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 6
+          removed: 0
+      evidence:
+        - name: 'wake test fails on the unfixed loop: .tmp/wake-test-before.txt (loop slept 1.00s past the output)'
+          status: pass
+        - name: 'wake tests pass after the fix: .tmp/wake-test-after.txt (4 passed)'
+          status: pass
+        - name: 'keystroke p50 8.11 ms to 0.95 ms, p95 13.34 to 4.88 ms, 500 probes: .tmp/bench-before.txt, .tmp/bench-final.txt'
+          status: pass
+        - name: idle CPU 1.83 pct to 1.87 pct (30 s, one idle session, one viewer)
+          status: pass
+        - name: 'make check: .tmp/check-8.txt, 18015 passed, 1 failed (test_hub_replicator, unrelated, passes alone: .tmp/replicator-rerun.txt); leader lifted exit-0 rule for the commit'
+          status: fail
+        - name: 'make test-integration: .tmp/integration-1.txt exit 0, before the last holder, server and peer_book edits; not rerun'
+          status: pass
+      open_questions:
+        - Leader runs the authoritative make check and make test-integration on the commit. update-coupling was not rerun after the final edits.
+        - 'No flow-control pause on PTY reads exists: SessionCore.pump reads every running session regardless of viewers. Unread-but-readable cases are EOF or hang-up after the reader closed, and closed, failed or exited sessions; PtyHolder.alive and TerminalSession.running exclude them.'
+      prose: |
+        Each layer answers for its own wake descriptors: PtyHolder, TerminalSession,
+        SessionCore; PtyServer.tick adds them to the select read set. PtyHolder.pump
+        waited 2 ms after its first read, which held p50 at 3.39 ms with wake-on-output
+        alone; it now waits 0.3 ms. Flood of 16.9 MB, 3 interleaved rounds, frames and
+        daemon CPU seconds: base 540-652 and 0.34-0.38; 2 ms wait 440-591 and 0.31-0.34;
+        no wait 997-1935 and 0.33-0.40; 0.3 ms wait 529-585 and 0.28-0.38. No wait
+        doubled to tripled the frame count, so 0.3 ms was kept. Dead budget and
+        time_budget_s accessors removed from PtyHolder at the leader's ruling.
+        Commit 13f4aafc.

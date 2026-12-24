@@ -61,6 +61,20 @@ class WireClient:
             self._frames.extend(self._decoder.feed(data))
         raise TimeoutError("daemon frame deadline exceeded")
 
+    def drain(self, channel: int, wait: float) -> list[Frame]:
+        """Return the frames already sent on ``channel``, waiting ``wait`` for more."""
+        self._socket.settimeout(wait)
+        try:
+            while data := self._socket.recv(MAX_READ_BYTES):
+                self._frames.extend(self._decoder.feed(data))
+        except TimeoutError:
+            pass
+        finally:
+            self._socket.settimeout(4)
+        taken = [frame for frame in self._frames if frame.channel == channel]
+        self._frames = [frame for frame in self._frames if frame.channel != channel]
+        return taken
+
     def snapshot(self, metadata: dict[str, object]) -> tuple[int, SessionSnapshot]:
         channel, size = metadata["channel"], metadata["size"]
         assert isinstance(channel, int) and isinstance(size, int)

@@ -118,6 +118,10 @@ class SessionCore:
                 output.append(chunk)
         return output
 
+    def wake_descriptors(self) -> list[int]:
+        """Descriptors of every session that ``pump`` will read this tick."""
+        return [fd for session in self._live for fd in session.wake_descriptors()]
+
     def resize(self, name: str, cols: int, rows: int) -> bool:
         """Resize ``name``; a session that is not running has no size left to change."""
         session = self._live.running_session(name)
