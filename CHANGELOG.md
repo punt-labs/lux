@@ -4,6 +4,11 @@
 
 ### Added
 
+- Local apps using `LuxHubClient.connect` can subscribe and unsubscribe while
+  the Hub is offline. Lux saves both choices per app identity and restores them
+  on reconnect or restart. `desired_topics` lists locally requested topics;
+  `connection_id` is empty while disconnected.
+
 - OpenCode's Lux sidebar shows connection status, wake and this conversation's
   scenes. Closing a frame in Display removes its scenes from the owner's
   sidebar. Click the heading to collapse it. Use `/lux/connect` to connect
@@ -66,6 +71,11 @@
 
 ### Fixed
 
+- A listener receives events registered elsewhere under the same identity.
+  Explicitly unsubscribing also silences events already queued for that topic.
+- Applets, the terminal menu and WebSocket listeners keep retrying through long
+  outages with capped exponential delays. Numbered scene writes with missing
+  replies or still in flight are excluded from automatic replay.
 - After the terminal daemon restarts, the windows of its old terminals no
   longer stay on screen as failed tiles ("unknown session"), and a new terminal
   no longer shares a title with one of them. The new terminal helper now closes

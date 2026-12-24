@@ -6,16 +6,18 @@ One app identity, one topic, two sockets and two distinct numbered pushes
 to one frame. Each socket change runs under the Hub lifecycle lock. A
 choice commits before the next send. A lost socket clears its writer;
 the durable choice survives. A delayed edit by the replaced socket must
-leave the current subscription unchanged.
+leave the current subscription unchanged. The listener must accept events
+from a shared registration until the user explicitly withdraws the topic.
 
 \begin{zed}
   FLAG ::= off | on \\
+  PREFERENCE ::= untouched | enabled | withdrawn \\
   SOCKET ::= absent | socketA | socketB \\
   PUSH ::= older | newer
 \end{zed}
 
 \begin{schema}{Recovery}
-  wanted, actual : FLAG \\
+  wanted : PREFERENCE \\ actual : FLAG \\
   owner : SOCKET \\
   latest, busy, eligible, used, uncertain : \power PUSH \\
   unsafe : FLAG
@@ -24,14 +26,15 @@ leave the current subscription unchanged.
 \begin{schema}{Init}
   Recovery'
 \where
-  wanted' = off \\ actual' = off \\ owner' = absent \\
+  wanted' = untouched \\ actual' = off \\ owner' = absent \\
   latest' = \emptyset \\ busy' = \emptyset \\ eligible' = \emptyset \\
   used' = \emptyset \\ uncertain' = \emptyset \\ unsafe' = off
 \end{schema}
 
 \begin{schema}{Choose}
-  \Delta Recovery \\ choice? : FLAG
+  \Delta Recovery \\ choice? : PREFERENCE
 \where
+  choice? \neq untouched \\
   wanted' = choice? \\ actual' = actual \\ owner' = owner \\
   latest' = latest \\ busy' = busy \\ eligible' = eligible \\
   used' = used \\ uncertain' = uncertain \\ unsafe' = unsafe
@@ -49,11 +52,40 @@ leave the current subscription unchanged.
   \Delta Recovery \\ writer? : SOCKET
 \where
   owner \neq absent \\ writer? \neq absent \\ writer? = owner \\
-  wanted' = wanted \\ actual' = wanted \\ owner' = owner \\
+  wanted' = wanted \\ owner' = owner \\
+  (wanted = untouched \land actual' = actual) \\
+  \quad~ \lor (wanted = enabled \land actual' = on) \\
+  \quad~ \lor (wanted = withdrawn \land actual' = off) \\
   latest' = latest \\ busy' = busy \\ eligible' = eligible \\
   used' = used \\ uncertain' = uncertain \\
   (writer? = owner \land unsafe' = unsafe)
     \lor (writer? \neq owner \land unsafe' = on)
+\end{schema}
+
+Another caller can register a topic on the same connection. Dispatch
+checks for explicit withdrawal even while the Hub still has the old
+subscription. A lost shared event or a delivered withdrawn event is unsafe.
+
+\begin{schema}{Share}
+  \Delta Recovery
+\where
+  owner \neq absent \\
+  wanted' = wanted \\ actual' = on \\ owner' = owner \\
+  latest' = latest \\ busy' = busy \\ eligible' = eligible \\
+  used' = used \\ uncertain' = uncertain \\ unsafe' = unsafe
+\end{schema}
+
+\begin{schema}{Dispatch}
+  \Delta Recovery \\ delivered! : FLAG
+\where
+  actual = on \\
+  (delivered! = on \iff wanted \neq withdrawn) \\
+  wanted' = wanted \\ actual' = actual \\ owner' = owner \\
+  latest' = latest \\ busy' = busy \\ eligible' = eligible \\
+  used' = used \\ uncertain' = uncertain \\
+  ((delivered! = off \iff wanted = withdrawn) \land unsafe' = unsafe) \\
+  \quad~ \lor (\lnot (delivered! = off \iff wanted = withdrawn)
+    \land unsafe' = on)
 \end{schema}
 
 One lock protects the latest push and its eligibility. Claiming a retry
@@ -104,5 +136,6 @@ or forgotten push. A definite refusal is the only retryable outcome.
 
 Check with \texttt{fuzz -t} and ProB \texttt{-model\_check -goal unsafe=on}.
 Removing the eligibility guard admits Start then Replay. Removing the
-writer guard admits Replace then Sync by another socket.
+writer guard admits Replace then Sync by another socket. Requiring a
+local subscription for delivery loses the first event after Share.
 \end{document}

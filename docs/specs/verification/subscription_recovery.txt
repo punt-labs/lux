@@ -1,0 +1,76 @@
+subscription_recovery: fuzz and ProB
+====================================
+
+$ fuzz -t docs/specs/subscription_recovery.tex
+(type-check clean: no diagnostics)
+(exit 0)
+
+$ probcli docs/specs/subscription_recovery.tex -model_check -bf -goal 'unsafe=on or (eligible /<: latest) or (eligible /\ busy /= {}) or (eligible /\ uncertain /= {}) or (actual=on & owner=absent)'
+ALL OPERATIONS COVERED
+States analysed: 480
+Transitions fired: 4741
+Breadth-first levels: 9
+No counter example found. ALL states visited.
+(exit 0)
+
+Fidelity checks: generate each faulty model from the checked source.
+The counterexamples below are expected. The ProB process exits 0 even
+when it reports goal_found; check the verdict and trace.
+
+$ mkdir -p .tmp/intent-proof
+$ sed 's/iff wanted \\neq withdrawn/iff wanted = enabled/' docs/specs/subscription_recovery.tex > .tmp/intent-proof/shared.tex
+$ probcli .tmp/intent-proof/shared.tex -model_check -bf -goal unsafe=on
+Found GOAL in state id 57
+States analysed: 57
+Transitions fired: 552
+*** COUNTER EXAMPLE FOUND ***
+goal_found
+*** TRACE (length=4):
+ 1: INITIALISATION(actual=off,busy={},eligible={},latest={},owner=absent,uncertain={},unsafe=off,used={},wanted=untouched)
+ 2: Replace(socketA)
+ 3: Share
+ 4: Dispatch-->off
+
+$ sed 's/iff wanted \\neq withdrawn/iff actual = on/' docs/specs/subscription_recovery.tex > .tmp/intent-proof/withdrawal.tex
+$ probcli .tmp/intent-proof/withdrawal.tex -model_check -bf -goal unsafe=on
+Found GOAL in state id 119
+States analysed: 119
+Transitions fired: 1164
+*** COUNTER EXAMPLE FOUND ***
+goal_found
+*** TRACE (length=5):
+ 1: INITIALISATION(actual=off,busy={},eligible={},latest={},owner=absent,uncertain={},unsafe=off,used={},wanted=untouched)
+ 2: Choose(withdrawn)
+ 3: Replace(socketA)
+ 4: Share
+ 5: Dispatch-->on
+
+$ sed 's/p? \\in eligible \\\\/p? \\in used \\\\/' docs/specs/subscription_recovery.tex > .tmp/intent-proof/replay.tex
+$ probcli .tmp/intent-proof/replay.tex -model_check -bf -goal unsafe=on
+Found GOAL in state id 25
+States analysed: 25
+Transitions fired: 260
+*** COUNTER EXAMPLE FOUND ***
+goal_found
+*** TRACE (length=3):
+ 1: INITIALISATION(actual=off,busy={},eligible={},latest={},owner=absent,uncertain={},unsafe=off,used={},wanted=untouched)
+ 2: Start(older)
+ 3: Replay(older)
+
+$ sed 's/writer? = owner \\\\/writer? \\neq absent \\\\/' docs/specs/subscription_recovery.tex > .tmp/intent-proof/stale.tex
+$ probcli .tmp/intent-proof/stale.tex -model_check -bf -goal unsafe=on
+Found GOAL in state id 15
+States analysed: 15
+Transitions fired: 156
+*** COUNTER EXAMPLE FOUND ***
+goal_found
+*** TRACE (length=3):
+ 1: INITIALISATION(actual=off,busy={},eligible={},latest={},owner=absent,uncertain={},unsafe=off,used={},wanted=untouched)
+ 2: Replace(socketA)
+ 3: Sync(socketB)
+
+Python checks for the shared writer and withdrawal cases:
+$ uv run --extra display pytest -m integration tests/client/test_ws_e2e.py -k shared_subscription
+1 passed, 7 deselected
+$ uv run --extra display pytest tests/client/test_topic_choices.py tests/client/test_hub_client.py tests/hub/test_ws_listen.py
+74 passed
