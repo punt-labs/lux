@@ -77,7 +77,17 @@ const catalog = z
       claude: host,
       pi: host,
       devin: host,
-      opencode: host.extend({ host_target: z.string(), node_minimum: z.string(), helpers: paths }),
+      opencode: host.extend({
+        host_target: z.string(),
+        node_minimum: z.string(),
+        helpers: paths,
+        verified_tier: z.literal(3).nullable(),
+        verified_environment: z.literal('linux-local-cli'),
+        verified_version: z.string(),
+        verified_delivery: z.tuple([z.literal('manual'), z.literal('opt-in-wake')]),
+        verified_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        evidence: z.literal('plugins/opencode/README.md#installed-evidence'),
+      }),
     }),
   })
   .parse(JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8')))
@@ -99,6 +109,15 @@ for (const [id, item] of Object.entries(catalog.harnesses)) {
   }
 }
 const native = catalog.harnesses.opencode
+if (native.verified_tier !== null) {
+  assert.equal(native.verified_version, native.host_target)
+  assert.equal(native.verified_tier, native.target_tier)
+  const evidence = readFileSync(join(packageRoot, 'README.md'), 'utf8')
+  assert.ok(evidence.includes(native.verified_sha256))
+  for (let i = 1; i <= 15; i++) {
+    assert.ok(evidence.includes(`| HOST-${i} |`))
+  }
+}
 assert.equal(pkg.engines.node, `>=${native.node_minimum}`)
 assert.equal(native.host_target, pkg.dependencies['@opencode/plugin'])
 assert.equal(native.source, relative(root, packageRoot))

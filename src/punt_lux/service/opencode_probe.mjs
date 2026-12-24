@@ -56,8 +56,9 @@ function parse(value) {
 /** Compare the loaded path with the receipt, discovery link and wheel digest.
  * Only report the source category; paths may contain private checkout names.
  * @param {string} folder
+ * @param {Row[]} sources
  */
-function sourceMatches(folder) {
+function sourceMatches(folder, sources) {
   const store = join(homedir(), '.local/share/punt-labs')
   const receipt = join(store, 'lux/registrations/opencode')
   const config =
@@ -66,7 +67,11 @@ function sourceMatches(folder) {
   const link = join(config, 'plugins/punt-lux')
   try {
     const stat = lstatSync(receipt, { throwIfNoEntry: false })
-    if (!stat) {
+    const manual = sources.some(({ info }) => {
+      const plugins = row(info ?? {}).plugins
+      return Array.isArray(plugins) && plugins.includes(folder)
+    })
+    if (!stat || (manual && resolve(folder) !== resolve(link))) {
       if (resolve(folder) === link) {
         return false
       }
@@ -159,7 +164,7 @@ function registration(registry) {
     return false
   }
   const folder = text(row(plugin.source).path)
-  if (!sourceMatches(folder)) {
+  if (!sourceMatches(folder, sources)) {
     report(
       false,
       'OpenCode installation source',
