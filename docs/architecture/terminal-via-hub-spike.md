@@ -1,9 +1,10 @@
 # Terminal bytes through the Hub: spike findings
 
-Status: spike result, for the operator to rule on. Throwaway code; only this
-document is meant to merge. Raw numbers are in
-`spikes/terminal-via-hub/results/`. Expectations were written before the runs:
-`spikes/terminal-via-hub/EXPECTATIONS.md`.
+Status: spike result, ruled on by the operator on 2026-12-24 (see Ruling). The
+spike's code is throwaway and stays on branch `docs/pty-hub-connection`; only
+this document merges. The paths under `spikes/terminal-via-hub/` below are on
+that branch: raw numbers in `results/`, and the expectations written before the
+runs in `EXPECTATIONS.md`.
 
 ## The question
 
@@ -20,9 +21,14 @@ socket on the daemon's host.
 
 ## Answer
 
-Yes, it is viable on one host, and the hop is cheap. Every number below was
-measured on a shared, loaded machine (load average 3 to 30 on 8 cores), direct
-and via-Hub runs interleaved.
+Yes, it is viable, on one host and across two, and the hop is cheap. Unless a
+section says otherwise, the numbers were measured on a shared, loaded machine
+(load average 3 to 30 on 8 cores), direct and via-Hub runs interleaved.
+
+- Across two hosts the network sets the keystroke latency and the Hub hop is
+  not visible in it: p50 19.8 ms on the direct socket and 19.8 ms via the Hub
+  over the same link. On a second, quiet machine the Hub adds at most 0.5 ms at
+  p95, quiet or under flood (section 11).
 
 - Keystroke round trip, quiet: p50 7.45 ms direct, 7.60 ms via the Hub (Unix),
   7.71 ms via the Hub (TLS). The hop adds about 0.15 to 0.3 ms at the median.
@@ -236,15 +242,8 @@ relay load there would be higher than measured here; the ceiling in 2b bounds it
 
 Results are in the rows above (the "TLS" legs): quiet p50 +0.26 ms; flood p50
 equal; throughput equal; ceiling 591 MB/s; attach +0.47 ms; hash-checked input
-intact. A true two-host run is out of reach from here. A two-host run would add:
-real round-trip time and jitter on every keystroke (one extra network round trip
-if the Display is remote from the daemon and Hub together, or two if all three
-are on different hosts); loss and head-of-line blocking on TCP; limited
-bandwidth against the flood; certificate trust and identity checks (loopback
-used a self-signed certificate and no client authentication); Hub-to-Display
-reconnect after a network drop. `stack.py` takes a bind host and `bench.py`
-takes `--host` and `--cert` so it can be repeated across machines; the direct
-leg exists only on the daemon's host.
+intact. Loopback used a self-signed certificate and no client authentication.
+Section 11 has the run across two hosts.
 
 ### 7a. Input: a large paste (added)
 
@@ -418,6 +417,55 @@ cheap version and costs wake-ups while idle (the loop already wakes 200 times a
 second). The source was not changed. The remaining 2.5 ms is the Python
 viewer, the two socket hops and the 2 ms pump budget.
 
+### 11. Two hosts
+
+Two machines on the same home network: `okinos` (24 cores, load 2 to 6) ran the
+spike build's luxd-pty and luxd-hub from a private clone and a private state
+directory; `pembroke` (8 cores, load 3 to 5) ran the viewer.
+
+#### 11a. Second machine, single host
+
+The same harness on okinos alone, as a second single-host data point on a quiet
+machine. Interleaved; 4 runs per leg quiet, 3 per leg at each key rate, 4 to 5
+per leg under flood (about 147 echoed probes of 500 per run).
+
+| Keystroke round trip on okinos | direct | Hub, Unix | Hub, TLS |
+|--------------------------------|--------|-----------|----------|
+| Quiet, p50 / p95 ms | 7.25 / 7.29 | 7.28 / 7.68 | 7.30 / 7.60 |
+| 100 keys per second, p50 / p95 ms | 7.26 / 7.31 | 7.21 / 7.38 | 7.33 / 7.47 |
+| 1000 keys per second, p50 / p95 ms | 3.10 / 4.12 | 3.16 / 4.11 | 3.18 / 4.14 |
+| Under output flood, p50 / p95 ms | 16.29 / 18.40 | 16.72 / 18.93 | 16.44 / 18.34 |
+
+Verdict: added p95 is 0.4 ms quiet and at most 0.5 ms under flood. Both pass
+lines hold on a second machine. The raw files are on okinos under
+`~/spike-pty-hub/lux/spikes/terminal-via-hub/results/okinos-local/`.
+
+#### 11b. Viewer on one host, daemon and Hub on the other
+
+- Method: 2000 quiet keystrokes per run, 6 runs per leg, interleaved. All three
+  legs cross the same network link through one ssh connection: the daemon's
+  socket (direct), the relay's Unix socket, and the relay's TLS port. The relay
+  port was not opened on the network, because the spike relay has no
+  authentication; so this measures the Hub hop across a network, not the Hub's
+  TLS listener exposed to it.
+- The link: a 100-packet ping during the runs measured 3.8 ms minimum, 34 ms
+  average, 230 ms maximum, 3 percent loss.
+
+| Leg | p50 ms | p95 ms | p99 ms | Keystrokes lost |
+|-----|--------|--------|--------|-----------------|
+| direct | 19.8 | 124.5 | 232.2 | 0 |
+| Hub, Unix | 19.8 | 125.3 | 241.8 | 0 |
+| Hub, TLS | 20.4 | 138.6 | 248.7 | 0 |
+
+Verdict: across a network the link sets the latency and the Hub hop is not
+visible in it (p50 +0.0 ms Unix, +0.6 ms TLS). Raw files:
+`spikes/terminal-via-hub/results/two-host/`.
+
+Not measured across hosts: the key-rate sweep (a third of its runs reported
+negative latencies, a fault in the harness's echo matching at this round-trip
+time; the files are kept and the numbers are not used), keystroke latency under
+flood (the probe timed out), and attach (the harness failed with `EINVAL`).
+
 ## Pass lines
 
 | Line | Result |
@@ -460,6 +508,15 @@ viewer, the two socket hops and the 2 ms pump budget.
 7. Daemon drops output under load (snapshot resets). Existing behaviour, same on
    all legs, but it makes "throughput" and flood-keystroke numbers harder to
    read; any production benchmark needs the real Display's consumer speed.
+
+## Ruling
+
+The operator ruled on 2026-12-24:
+
+- Terminal bytes go through the Hub.
+- A Hub restart is not a concern: the shells persist in the terminal daemon.
+- Authentication of the network leg is required in any case and is tracked as
+  the mutual TLS work.
 
 ## Recommendation
 
