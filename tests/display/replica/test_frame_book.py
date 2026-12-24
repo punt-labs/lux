@@ -176,7 +176,7 @@ class TestPopFrame:
         assert FrameBook().pop_frame("ghost") is None
 
 
-class TestFramedScenesAndClear:
+class TestFramedScenes:
     def test_framed_scenes_yields_every_held_scene(self) -> None:
         book = FrameBook()
         f1 = book.ensure(_scene(scene_id="s1"), owner_fd=10)
@@ -185,16 +185,6 @@ class TestFramedScenesAndClear:
         f2.scenes["s2"] = _scene(scene_id="s2", frame_id="f2")
         ids = {s.id for s in book.framed_scenes()}
         assert ids == {"s1", "s2"}
-
-    def test_clear_drops_everything(self) -> None:
-        book = FrameBook()
-        book.ensure(_scene(), owner_fd=10)
-        book.set_frame(_key("s1"), "f1")
-        book.record_owner(_key("s1"), 10)
-        book.clear()
-        assert not book.frames
-        assert not book.scene_to_frame
-        assert not book.scene_to_owner
 
 
 class TestMinimize:

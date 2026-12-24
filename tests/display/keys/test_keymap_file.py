@@ -137,6 +137,6 @@ def test_the_keys_panel_lists_the_chord_that_works(
 ) -> None:
     layout = _layout(tmp_path, '[keys]\nclose = "Mod+Q"\n', log)
     shown = {e.label: e.chord for g in layout.listing() for e in g.entries}
-    assert shown["Close"] == "Ctrl+Shift+Q"
-    assert shown["Float"] == "Ctrl+Shift+T"
+    assert shown["Close Frame"] == "Ctrl+Shift+Q"
+    assert shown["Float / Tile Frame"] == "Ctrl+Shift+T"
     assert layout.keymap().resolve(Chord.lux("Q")) is TileAction.CLOSE

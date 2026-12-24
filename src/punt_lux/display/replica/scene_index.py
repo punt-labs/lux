@@ -90,7 +90,3 @@ class SceneIndex:
     ) -> None:
         """Transfer ownership of this Hub's specified scenes between descriptors."""
         self._scene_to_owner.reassign_value(hub, departed_fd, heir_fd, scenes)
-
-    def clear(self) -> None:
-        self._scene_to_frame = HubScopedStore()
-        self._scene_to_owner = HubScopedStore()

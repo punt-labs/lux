@@ -67,6 +67,10 @@ class FrameModes:
         self._floating.add(frame)
         return True
 
+    def floating(self) -> list[HubScopedKey]:
+        """Return the frames that float now."""
+        return list(self._floating)
+
     def float_by_default(self, frame: HubScopedKey) -> None:
         """Float ``frame``, which its sender declared floating."""
         self._floating.add(frame)

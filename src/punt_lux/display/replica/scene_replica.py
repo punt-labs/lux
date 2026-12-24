@@ -128,6 +128,10 @@ class SceneReplica:
         """Return the frames the renderer paints."""
         return self._book.on_screen()
 
+    def all_frames(self) -> list[Frame]:
+        """Return every frame of every Hub, on screen or docked."""
+        return self._book.all()
+
     def docked_frames(self) -> list[Frame]:
         """Return the frames the dock bar shows a pill for."""
         return self._book.docked()
@@ -234,13 +238,6 @@ class SceneReplica:
         """Return a widget state for no scene yet, sharing the table records."""
         return self._widget_state.blank()
 
-    def clear_all(self) -> None:
-        """Remove all scenes, frames, and associated state."""
-        self._book.clear()
-        self._widget_state.clear()
-        self._owner_facts.clear()
-        self._settle_terminals()
-
     def _settle_terminals(self) -> None:
         """Report the terminal sessions the scenes still name.
 
@@ -258,11 +255,6 @@ class SceneReplica:
         for scene in self._book.framed_scenes():
             held |= walk.terminal_sessions(scene.elements)
         self._on_terminals_held(frozenset(held))
-
-    def dispose_all_frames(self) -> None:
-        """Throw out every frame by its own Hub, notifying stale ids per frame."""
-        for frame in list(self._book.frames.values()):
-            self.dispose_frame(frame.frame_id, frame.hub)
 
     def frame_ids(self) -> frozenset[str]:
         return frozenset(self._book.frames)

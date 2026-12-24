@@ -169,10 +169,6 @@ class PendingInteractions:
         sent = {o.key for o in outcomes if o.delivery == "sent"}
         return [h.event for h in self._events if h.key in sent]
 
-    def evict_all(self) -> Evictions:
-        """Discard the queued interactions so none can target a cleared display."""
-        return self._evicted(list(self._events))
-
     def discard_elements(self, retired: RetiredElements) -> Evictions:
         """Remove held interactions targeting a now-removed element.
 

@@ -177,7 +177,7 @@ class TestOneMenuTwoSurfaces:
         manager.replace_callback_menus([_VOXD_MENU])
         expected = tuple(s.label for s in manager.menu_model().sections)
 
-        assert expected == ("Lux", "Projects", "File", "Windows", "Help")
+        assert expected == ("Lux", "Projects", "File", "Frames", "Help")
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
             assert _sections_drawn(imgui) == expected
 
@@ -196,7 +196,7 @@ class TestOneMenuTwoSurfaces:
                 SEPARATOR,
                 "Opacity",
             )
-            assert imgui.line("Fit All").enabled
+            assert imgui.line("Dock All").enabled
             assert imgui.line("Quit").shortcut == "Cmd+Q"
 
 
@@ -232,7 +232,7 @@ class TestTheClientsMenu:
         manager.replace_callback_menus([_CLIENTS_MENU])
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
-            assert _sections_drawn(imgui) == ("Lux", "Projects", "Windows", "Help")
+            assert _sections_drawn(imgui) == ("Lux", "Projects", "Frames", "Help")
 
     def test_a_nested_leaf_click_routes_the_same_from_either_surface(self) -> None:
         sent: list[RemoteEventHandlerInvocation] = []
@@ -361,7 +361,7 @@ class TestAMenuThatCannotBeDrawn:
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
             drawn = _sections_drawn(imgui)
-            assert drawn == ("Lux", "Projects", "File", "Windows", "Help")
+            assert drawn == ("Lux", "Projects", "File", "Frames", "Help")
             assert imgui.labels_under("Projects", "voxd")[0] == "Music"
 
     def test_a_failing_action_still_closes_the_panels_window(

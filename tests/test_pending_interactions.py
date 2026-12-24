@@ -158,15 +158,7 @@ class TestExpire:
 
 
 class TestBulkEviction:
-    """Clear and stale-element sweeps evict held interactions for compensation."""
-
-    def test_evict_all_returns_everything_and_empties(self) -> None:
-        buf = PendingInteractions(max_age=3.0, max_count=128)
-        buf.admit([_event("a"), _event("b")], now=100.0)
-        evicted = buf.evict_all()  # the display was cleared
-        assert _ids(evicted.lost) == ["a", "b"]
-        assert _ids(evicted.compensable) == ["a", "b"]  # nothing survives to hold
-        assert buf.is_empty
+    """Stale-element sweeps evict held interactions for compensation."""
 
     def test_discard_elements_removes_matching_preserving_order(self) -> None:
         buf = PendingInteractions(max_age=3.0, max_count=128)

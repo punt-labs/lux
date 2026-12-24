@@ -32,7 +32,6 @@ from tests.display.inline_connections import depart, feed, identify, shutdown
 
 from .display_abstraction import (
     abstract,
-    abstract_clear_scene,
     abstract_disconnect_client,
     abstract_flush_events,
     abstract_init,
@@ -78,6 +77,12 @@ def _register_client(server: RenderLoop, sock: MagicMock) -> None:
 def _inject_scene(server: RenderLoop, scene: SceneMessage) -> None:
     """Install a scene into its frame (every scene is framed)."""
     server._scenes.handle_framed_scene(scene, owner_fd=0)
+
+
+def _dispose_every_frame(server: RenderLoop) -> None:
+    """Remove each frame through the per-frame disposal the display uses."""
+    for frame in server._scenes.all_frames():
+        server._scenes.dispose_frame(frame.frame_id, frame.hub)
 
 
 def _set_scene(server: RenderLoop, scene_id: str = "s1") -> None:
@@ -161,7 +166,7 @@ class TestRefinementReceiveScene:
             name="test-hub",
         )
         _set_scene(server, "s1")
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1",
                 action="b1",
@@ -295,47 +300,6 @@ class TestRefinementReceiveScene:
 
 
 # ---------------------------------------------------------------------------
-# ClearScene commutativity
-# ---------------------------------------------------------------------------
-
-
-class TestRefinementClearScene:
-    """abstract(clearScene(c)) = absClearScene(abstract(c))"""
-
-    def test_clear_scene_commutes(self):
-        server = _make_server()
-        _set_scene(server)
-        abs_before = abstract(server)
-
-        server._handle_clear()
-
-        abs_after = abstract_clear_scene(abs_before)
-        assert abstract(server) == abs_after
-
-    def test_clear_scene_with_events_commutes(self):
-        server = _make_server()
-        _set_scene(server)
-        server._event_queue.append(
-            RemoteEventHandlerInvocation(element_id="b1", action="b1", ts=1.0)
-        )
-        abs_before = abstract(server)
-
-        server._handle_clear()
-
-        abs_after = abstract_clear_scene(abs_before)
-        assert abstract(server) == abs_after
-
-    def test_clear_when_no_scene_commutes(self):
-        server = _make_server()
-        abs_before = abstract(server)
-
-        server._handle_clear()
-
-        abs_after = abstract_clear_scene(abs_before)
-        assert abstract(server) == abs_after
-
-
-# ---------------------------------------------------------------------------
 # DisconnectClient commutativity
 # ---------------------------------------------------------------------------
 
@@ -393,12 +357,12 @@ class TestRefinementFlushEvents:
         sock = _mock_sock(fd=10)
         _register_client(server, sock)
         _set_scene(server)
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         )
         abs_before = abstract(server)
 
-        server._flush_events()
+        server._outbox.flush()
 
         abs_after = abstract_flush_events(abs_before)
         assert abstract(server) == abs_after
@@ -409,7 +373,7 @@ class TestRefinementFlushEvents:
         _register_client(server, sock)
         abs_before = abstract(server)
 
-        server._flush_events()
+        server._outbox.flush()
 
         abs_after = abstract_flush_events(abs_before)
         assert abstract(server) == abs_after
@@ -419,7 +383,7 @@ class TestRefinementFlushEvents:
         sock = _mock_sock(fd=10)
         _register_client(server, sock)
         _set_scene(server)
-        server._event_queue.extend(
+        server._outbox._queue.extend(
             [
                 RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0),
                 RemoteEventHandlerInvocation(element_id="b1", action="click", ts=2.0),
@@ -427,7 +391,7 @@ class TestRefinementFlushEvents:
         )
         abs_before = abstract(server)
 
-        server._flush_events()
+        server._outbox.flush()
 
         abs_after = abstract_flush_events(abs_before)
         assert abstract(server) == abs_after
@@ -448,15 +412,15 @@ class TestRefinementShutdown:
         _register_client(server, sock1)
         _register_client(server, sock2)
         _set_scene(server)
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         )
         abs_before = abstract(server)
 
         # Concrete shutdown (partial — socket/file cleanup skipped)
         shutdown(server)
-        server._scenes.clear_all()
-        server._event_queue.clear()
+        _dispose_every_frame(server)
+        server._outbox._queue.clear()
 
         abs_after = abstract_shutdown(abs_before)
         assert abstract(server) == abs_after
@@ -466,8 +430,8 @@ class TestRefinementShutdown:
         abs_before = abstract(server)
 
         shutdown(server)
-        server._scenes.clear_all()
-        server._event_queue.clear()
+        _dispose_every_frame(server)
+        server._outbox._queue.clear()
 
         abs_after = abstract_shutdown(abs_before)
         assert abstract(server) == abs_after
@@ -567,26 +531,6 @@ class TestRefinementDrainMessages:
 
 class TestRefinementComposed:
     """Test sequences of operations maintain commutativity."""
-
-    def test_scene_then_clear_commutes(self):
-        server = _make_server()
-        sock = _mock_sock()
-        abs_state = abstract(server)
-
-        # Concrete: receive scene then clear
-        scene = SceneMessage(
-            id="s1", elements=[TextElement(id="t1", content="A")], frame_id="s1"
-        )
-        feed(server, sock, scene)
-        server._handle_clear()
-
-        # Abstract: same sequence
-        abs_state = abstract_receive_scene(
-            abs_state, "s1", frozenset({"t1"}), {"t1": "text"}
-        )
-        abs_state = abstract_clear_scene(abs_state)
-
-        assert abstract(server) == abs_state
 
     def test_connect_disconnect_is_identity(self):
         """AcceptConnection followed by DisconnectClient returns to start."""

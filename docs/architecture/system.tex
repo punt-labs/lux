@@ -1054,7 +1054,7 @@ split out of \texttt{SceneReplica} so each has one job.
 Left-clicking the docking background opens the World menu, which is the menu
 bar brought to where the user clicked.  Both render one menu model
 (\modpath{display/menus/model.py}) that \texttt{MenuReplica} composes each
-frame: the display's own Lux, Windows, and Help menus, then the bars agents
+frame: the display's own Lux, Frames, and Help menus, then the bars agents
 submit through \texttt{set\_menu}, then one submenu per live session that
 registered a callback.  Neither builds entries of its own
 (\texttt{MenuBar} and \texttt{WorldPanel} in

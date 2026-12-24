@@ -250,7 +250,7 @@ class _HeaderRig:
         ``EvictionCompensator.compensate``, and this drives that real
         method with the invocation the click really sent — so the wire
         ``event_kind`` the renderer stamped is the one the compensation is looked
-        up by. The scene id is the one the display's ``_emit_event`` stamps on the
+        up by. The scene id is the one the display's outbox stamps on the
         way out; the socket server is never reached on this path.
         """
         lost = dataclasses.replace(self._sent[-1], scene_id="scene")

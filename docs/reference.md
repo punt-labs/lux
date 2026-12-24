@@ -88,7 +88,7 @@ command.
 | `/lux:frame-end <frame>` | `lux frame end <frame>` | Ends a frame as its close button does: runs the end action the frame declared. Takes your own name for a frame or its Hub id (`frame_ls`). Refused as `rejected` for a frame whose end action is `none`, and as `not_found` for an unknown one. |
 
 In the window, the close button (×) on a frame ends its content, and the
-collapse triangle minimizes it.
+collapse triangle docks it.
 
 ## Run the Services
 
@@ -167,7 +167,7 @@ operations with `lux` commands or the [Python library](library.md).
 | `scene_clear(scene_id)`, `scene_clear_all()`, `frame_remove(frame_id)`, `frame_end(frame_id)` | see [Clean Up](#clean-up) | Remove your scenes or frames, or end a frame as its close button does. |
 | `scene_inspect(scene_id, want_geometry)`, `scene_ls(want_visibility)` | see [See What Is on Screen](#see-what-is-on-screen) | Read back what you showed. |
 | `scene_show`, `scene_update` as slash commands | `/lux:scene-show`, `/lux:scene-update` | The same tools, typed by hand. |
-| `frame_ls()` | --- (slash: `/lux:frame-ls`) | Lists the window's frames and whether each is on screen or minimized. Reads the live window, so it fails when no window is connected. |
+| `frame_ls()` | --- (slash: `/lux:frame-ls`) | Lists the window's frames and whether each is on screen or docked. Reads the live window, so it fails when no window is connected. |
 | `show_outcome(nonce, number)` | --- | Reports what became of a `scene_show` whose answer you stopped waiting for: `applied`, `dropped`, or `unknown`. Asking is final: a show that arrives later is refused. |
 
 <details>

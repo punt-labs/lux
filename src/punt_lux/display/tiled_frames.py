@@ -8,7 +8,6 @@ from punt_lux.display.dock_bar import DOCK_BAR_HEIGHT, DockBar
 from punt_lux.display.float_geometry import FloatGeometry
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
-from punt_lux.display.tiling.fit_grid import FitGrid
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.tiling.tile_layout import TileLayout
 from punt_lux.display.window_placement import WindowPlacement
@@ -29,12 +28,11 @@ __all__ = ["TiledFrames"]
 
 @final
 class TiledFrames:
-    """Own the tile layout, the selection and Fit All for one Display.
+    """Own the tile layout, the selection and Tile All for one Display.
 
     The render loop gives it events (frames on screen, a frame raised or clicked,
     the pointer, a menu toggle) and asks it for one ``WindowPlacement`` per pass.
-    Fit All is a floating-frame feature: it lays the frames out once, and only
-    while tiling is off.
+    Tile All undocks every docked frame and tiles every floating one, once.
     """
 
     _layout: TileLayout
@@ -42,14 +40,14 @@ class TiledFrames:
     _scenes: SceneReplica
     _fits: ContentFits
     _floats: FloatGeometry
-    _fit_pending: bool
+    _tile_pending: bool
     __slots__ = (
         "_driver",
-        "_fit_pending",
         "_fits",
         "_floats",
         "_layout",
         "_scenes",
+        "_tile_pending",
     )
 
     def __new__(
@@ -65,7 +63,7 @@ class TiledFrames:
         self._scenes = scenes
         self._fits = fits
         self._floats = FloatGeometry()
-        self._fit_pending = False
+        self._tile_pending = False
         return self
 
     @property
@@ -92,12 +90,26 @@ class TiledFrames:
         self._layout.apply(action)
 
     def toggle_tiling(self) -> None:
-        """Flip tiling, as the Windows menu does."""
+        """Flip tiling, as the Lux > Settings switch does."""
         self.set_tiling(on=not self.is_tiling)
 
-    def request_fit_all(self) -> None:
-        """Lay the floating frames into the Fit All grid on the next pass."""
-        self._fit_pending = True
+    @property
+    def has_floating(self) -> bool:
+        """Return whether any frame floats above the tiles."""
+        return self._layout.has_floating
+
+    @property
+    def can_tile_all(self) -> bool:
+        """Return whether Tile All has work: tiling is on and a frame is untiled."""
+        return self.is_tiling and (
+            bool(self._scenes.docked_frames()) or self.has_floating
+        )
+
+    def tile_all(self) -> None:
+        """Undock every docked frame and tile every floating one on the next pass."""
+        for frame in self._scenes.docked_frames():
+            frame.restore()
+        self._tile_pending = True
 
     def raised(self, frame: HubScopedKey) -> None:
         """Select ``frame``, which a menu or the Hub brought forward."""
@@ -119,10 +131,11 @@ class TiledFrames:
         keys = [HubScopedKey(f.hub, f.frame_id) for f in frames]
         self._layout.sync(keys, bounds)
         self._forget_departed(frames)
-        cells = self._fit_cells(keys, bounds)
+        if self._tile_pending:
+            self._tile_pending = False
+            self._layout.tile_all()
         placements = {
-            k: self._floats.decide(k, cells.get(k) or self._layout.placement(k))
-            for k in keys
+            k: self._floats.decide(k, self._layout.placement(k)) for k in keys
         }
         return WindowPlacement.for_pass(
             region,
@@ -188,13 +201,3 @@ class TiledFrames:
     def select_under_pointer(self, frame: Frame, imgui: Any) -> None:
         """Select the hovered frame on a click, or when the pointer moved onto it."""
         self._driver.select_under_pointer(frame, imgui)
-
-    def _fit_cells(
-        self, keys: Sequence[HubScopedKey], bounds: Rect
-    ) -> dict[HubScopedKey, Placement]:
-        """Return the Fit All cells for this pass, once, if frames are floating."""
-        pending, self._fit_pending = self._fit_pending, False
-        if not pending or self._layout.is_tiling:
-            return {}
-        grid = FitGrid(bounds).cells(keys)
-        return {k: Placement(Mode.FITTED, cell) for k, cell in grid.items()}

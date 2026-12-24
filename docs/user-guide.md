@@ -57,14 +57,15 @@ To configure a session by hand and check the connection, see
 - A **scene** is one piece of content an agent or program shows: a table, a
   chart, a form. It is a tree of elements, and its sender **owns** it; only the
   owner can change or remove it.
-- A **frame** is an inner window that holds scenes, one tab per scene. Showing
+- A **frame** is the box on screen that holds scenes, one tab per scene. Everything
+  on screen is a frame; "tiled" and "floating" are states a frame is in. Showing
   a scene with a new ID adds a tab; showing one with the same ID replaces that
   tab's content.
 - New content opens its frame if needed, without taking focus or moving,
   docking, or reopening other frames.
-- The collapse triangle **minimizes** a frame. A minimized frame keeps its
-  scenes, widget state, and selected tab; the dock, Expand All, and the Windows
-  menu bring it back as it was.
+- The collapse triangle **docks** a frame. A docked frame keeps its
+  scenes, widget state, and selected tab; the dock bar, Undock All, and the
+  Frames menu bring it back as it was.
 - The close button (**×**) **ends** a frame's content. The owner decides what ×
   does: by default it removes the content, an owner can be told instead, and
   some frames have no × at all. A frame can also be set to disappear after a
@@ -73,37 +74,49 @@ To configure a session by hand and check the connection, see
   width and 80% of its height, never smaller than 1200×800 unless the screen
   is. After that it reopens where you left it and at the size you gave it,
   kept in `~/.punt-labs/lux/window.json`, and always fits inside the monitor
-  it opens on. **Windows ▸ Reset Size** goes back to the opening size on the
-  monitor the window is on.
+  it opens on.
 - A terminal frame opens at 132 columns by 40 rows. Drag its edge or corner to
   resize it; the size you choose stays.
 - Clicks and value changes run their handlers in the background service, not
   in the window. When an agent asks you something in Lux, your answer reaches
   it this way.
 
-## Tiles and Their Names
+## Tiled Frames and Their Names
 
-By default Lux lays its frames out as **tiles** that fill the window. Each
-tile shows its name set into its top border, with no pointer over it and
-without taking a row from its content. The selected tile's name takes the
-border colour; the others are grey. A name too long for its tile ends in "…".
-A floating frame keeps its title bar and has no border name.
+By default Lux **tiles** its frames: each is a tiled frame, and together they
+fill the window. Each tiled frame shows its name set into its top border, with
+no pointer over it and without taking a row from its content. The selected
+frame's name takes the border colour; the others are grey. A name too long for
+its frame ends in "…". A floating frame keeps its title bar and has no border
+name. Float / Tile Frame (Ctrl+Shift+T, Cmd+T on macOS) lifts the selected
+frame out of the tiling and puts it back.
 
-Move the pointer over a tile and a small chip appears at its top right with
-three buttons: **i** opens the frame's info popup, **–** minimizes the frame,
-and **×** ends its content (only where the owner offers it). Full screen and
-float stay on their shortcuts and in the Windows menu. Every shortcut is
-listed in the **Keys panel**: press Ctrl+Shift+K (Cmd+K on macOS) or choose
-**Help ▸ Keys**. The panel floats above the tiles. Close it with its × button,
-by pressing the same shortcut again (from anywhere), or, while it has keyboard
-focus (click its title bar), with Escape or Close (Ctrl+Shift+W). Close then
-shuts the panel and leaves the selected tile alone; when the panel is open but
+Move the pointer over a tiled frame and a small chip appears at its top right
+with three buttons: **i** opens the frame's info popup, **–** docks the
+frame, and **×** ends its content (only where the owner offers it). Full screen
+and float are on their shortcuts only; the **Frames** menu does not list them.
+
+The **Frames** menu acts on all frames at once: **Dock All** sends every frame
+on screen to the dock, **Undock All** brings every docked frame back, **Tile
+All** undocks every docked frame and tiles every floating one (a frame that
+floats by default included). Below a rule comes one entry per frame, marked
+with a down arrow after its name ("Deploys ▾") when it is in the dock; choosing
+it focuses that frame, undocking it first. Dock All and Undock All go dim when
+there is nothing to do, and Tile All also while Tile Frames is off.
+
+Every shortcut is listed in the **Keys panel**: press Ctrl+Shift+K (Cmd+K on
+macOS) or choose **Help ▸ Keys**. The panel groups the shortcuts as Frames,
+Focus, Layout and Display, and floats above the tiled frames. Close it with its
+× button, by pressing the same shortcut again (from anywhere), or, while it has
+keyboard focus (click its title bar), with Escape or Close Frame (Ctrl+Shift+W,
+Cmd+W on macOS). Close then
+shuts the panel and leaves the selected frame alone; when the panel is open but
 another frame has focus, Close and Escape act on that frame as usual.
 Ctrl+Shift+N (Cmd+N) shows or hides the frame names.
 
 **Lux ▸ Settings** holds Theme, **Tile Frames**, **Frame Names**, Always on
 Top, Borderless and Opacity. Tile Frames turns tiling on or off. Frame Names
-shows or hides the names in the tile borders; both are on by default. Neither
+shows or hides the names in the frame borders; both are on by default. Neither
 setting is kept when the window restarts.
 
 ## Sessions, Applets, and the Projects Menu
@@ -117,8 +130,8 @@ with no repository is not a project. A machine-wide program such as vox's
 daemon is listed under the **Services** menu, in a submenu for its computer and
 then one named for itself, which is the friendly name the program declares or
 else its own name. The terminal service is there as **Terminals**. A menu with
-nothing in it is not shown, so the bar reads Lux, Projects, Services, Windows,
-Help only as far as each has entries. Which session a window belongs to stays in the window's title and its **i**
+nothing in it is not shown, so the bar reads Lux, Projects, Services, Frames,
+Help only as far as each has entries. Which session a frame belongs to stays in the frame's title and its **i**
 popup.
 
 A session's MCP connection answers only when the agent calls a tool; it cannot
@@ -135,9 +148,9 @@ each tool brings its own.
 An agent can still add its own menus. Their items either raise one of the
 agent's frames or send the agent an event it reads on its next turn.
 
-## The Performance Window
+## The Performance Panel
 
-**Help ▸ Performance** opens a small window that shows how smoothly the Lux
+**Help ▸ Performance** opens a small panel that shows how smoothly the Lux
 window has drawn the last 60 seconds. It refreshes about once a second. Close it
 with its close button; the menu entry opens it again.
 
@@ -157,7 +170,7 @@ It shows three lines of text:
 
 Below the text, a bar chart plots frames per second for each whole second, oldest
 on the left. A stalled second is a bar of zero height, so a hitch shows as a gap.
-With no frames recorded yet, the window says "No frames have been recorded yet."
+With no frames recorded yet, the panel says "No frames have been recorded yet."
 and shows no chart. `lux display perf` prints the same figures in a terminal; see
 the [reference](reference.md).
 
@@ -232,7 +245,7 @@ shell exits, and its close button (×) ends the shell.
 
 Shells keep running when the window restarts or closes; stopping the terminal
 service (`lux terminal uninstall` or `lux terminal restart`) ends them. Several
-windows can show the same shell, and the last one to type or resize it sets
+frames can show the same shell, and the last one to type or resize it sets
 its size. `lux terminal status` shows the service state without starting
 anything.
 

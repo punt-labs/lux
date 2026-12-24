@@ -20,7 +20,6 @@ from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import (
-    FakeChrome,
     FakeImGui,
     checked_menu,
     ignore,
@@ -283,19 +282,15 @@ class TestSubmenuContainerIdentity:
 
 
 class TestWindowsMenuReopenIdentity:
-    """Docked frames sharing a title stay distinct in the Windows menu."""
+    """Docked frames sharing a title stay distinct in the Frames menu."""
 
     def _windows(self, frames: dict[str, Frame]) -> WindowsMenu:
         return WindowsMenu(
-            get_frames=lambda: frames,
-            get_docked=lambda: [f for f in frames.values() if f.is_docked],
+            get_all=lambda: list(frames.values()),
             addressing=AddressRendering(),
-            on_clear_all=ignore,
-            on_fit_all=ignore,
-            is_tiling=lambda: False,
-            on_tile_action=ignore,
+            on_tile_all=ignore,
+            can_tile=lambda: False,
             on_raise_frame=ignore,
-            chrome=FakeChrome(),
         )
 
     def test_two_same_titled_frames_render_without_conflict(self) -> None:
@@ -307,9 +302,7 @@ class TestWindowsMenuReopenIdentity:
 
         self._windows(frames).section().render(imgui)  # no raise
 
-        reopen = [
-            raw for raw in imgui.raw_ids_under("Windows") if raw.startswith("Vox")
-        ]
+        reopen = [raw for raw in imgui.raw_ids_under("Frames") if raw.startswith("Vox")]
         assert len(reopen) == 2
         assert len(set(reopen)) == 2
 
@@ -317,21 +310,17 @@ class TestWindowsMenuReopenIdentity:
         frame = make_frame("f1", visibility=_DOCKED, title="Vox", hub=_HUB_A)
         frame.heading.relabel("lux (2)")
         windows = WindowsMenu(
-            get_frames=lambda: {"f1": frame},
-            get_docked=lambda: [frame],
+            get_all=lambda: [frame],
             addressing=AddressRendering(),
-            on_clear_all=ignore,
-            on_fit_all=ignore,
-            is_tiling=lambda: False,
-            on_tile_action=ignore,
+            on_tile_all=ignore,
+            can_tile=lambda: False,
             on_raise_frame=ignore,
-            chrome=FakeChrome(),
         )
         imgui = FakeImGui()
 
         windows.section().render(imgui)
 
-        assert imgui.line("lux (2) :: Vox").label == "lux (2) :: Vox"
+        assert imgui.line("lux (2) :: Vox ▾").label == "lux (2) :: Vox ▾"
 
     def test_the_reopen_entry_reads_the_frame_title(self) -> None:
         frame = make_frame("f1", visibility=_DOCKED, title="Vox", hub=_HUB_A)
@@ -339,7 +328,7 @@ class TestWindowsMenuReopenIdentity:
 
         self._windows({"f1": frame}).section().render(imgui)
 
-        assert imgui.line("Vox").label == "Vox"
+        assert imgui.line("Vox ▾").label == "Vox ▾"
 
 
 class TestWindowsMenuListsEveryHubsDockedFrame:
@@ -354,20 +343,16 @@ class TestWindowsMenuListsEveryHubsDockedFrame:
         )
         raised: list[tuple[str, HubId]] = []
         windows = WindowsMenu(
-            get_frames=lambda: {"board": frame_a},  # the flattened view keeps one
-            get_docked=lambda: [frame_a, frame_b],
+            get_all=lambda: [frame_a, frame_b],
             addressing=AddressRendering(),
-            on_clear_all=ignore,
-            on_fit_all=ignore,
-            is_tiling=lambda: False,
-            on_tile_action=ignore,
+            on_tile_all=ignore,
+            can_tile=lambda: False,
             on_raise_frame=lambda frame_id, hub: raised.append((frame_id, hub)),
-            chrome=FakeChrome(),
         )
 
-        windows.section().render(FakeImGui(("Beta",), strict_ids=True))
+        windows.section().render(FakeImGui(("Beta ▾",), strict_ids=True))
 
         assert raised == [("board", _HUB_B)]
         listed = FakeImGui(strict_ids=True)
         windows.section().render(listed)
-        assert {"Alpha", "Beta"} <= set(listed.labels_under("Windows"))
+        assert {"Alpha ▾", "Beta ▾"} <= set(listed.labels_under("Frames"))

@@ -85,45 +85,45 @@ def _hub_sock(server: RenderLoop) -> MagicMock:
 
 
 # -----------------------------------------------------------------------
-# P.1: _emit_event stamps scene_id and appends to queue (not recursion)
+# P.1: the outbox's emit stamps scene_id and appends to queue (not recursion)
 # -----------------------------------------------------------------------
 
 
 class TestEmitEvent:
     def test_stamps_scene_id_and_appends(self) -> None:
-        """_emit_event must stamp None scene_id and append to _event_queue."""
+        """the outbox must stamp None scene_id and queue the event."""
         server = _make_server()
-        server._current_scene = HubScopedKey(HubId.stub(), "s1")
+        server._outbox._current = HubScopedKey(HubId.stub(), "s1")
 
         event = RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         assert event.scene_id is None
 
-        server._emit_event(event)
+        server._outbox.emit(event)
 
-        assert len(server._event_queue) == 1
-        queued = server._event_queue[0]
+        assert len(server._outbox._queue) == 1
+        queued = server._outbox._queue[0]
         assert (queued.scene_id, queued.hub_token) == ("s1", HubId.stub().wire_token)
         assert queued.element_id == event.element_id
         assert queued.action == event.action
 
     def test_preserves_existing_scene_id(self) -> None:
-        """_emit_event must not overwrite a pre-set scene_id."""
+        """The outbox must not overwrite a pre-set scene_id."""
         server = _make_server()
-        server._current_scene = HubScopedKey(HubId.stub(), "s1")
+        server._outbox._current = HubScopedKey(HubId.stub(), "s1")
 
         event = RemoteEventHandlerInvocation(
             element_id="b1", action="click", ts=1.0, scene_id="s2"
         )
-        server._emit_event(event)
+        server._outbox.emit(event)
 
-        assert len(server._event_queue) == 1
-        assert server._event_queue[0].scene_id == "s2"
+        assert len(server._outbox._queue) == 1
+        assert server._outbox._queue[0].scene_id == "s2"
 
-    def test_framed_scene_render_updates_current_scene(self) -> None:
+    def test_framed_scene_render_names_the_scene_the_outbox_stamps(self) -> None:
         """Button clicks inside framed scenes were being stamped with
         stale or None scene_id because
         ``_render_framed_scene`` updated only the element renderer's view,
-        not ``RenderLoop._current_scene``.  The stamp source must
+        not the scene the outbox stamps.  The stamp source must
         track the scene actually being rendered, regardless of whether it
         lives in a frame or a top-level tab.
         """
@@ -148,10 +148,10 @@ class TestEmitEvent:
         )
         server._scenes._widget_state.open(HubScopedKey(HubId.stub(), "framed-1"))
 
-        # Pretend an earlier tab render set _current_scene to a stale value.
-        server._current_scene = HubScopedKey(HubId.stub(), "stale-tab")
+        # Pretend an earlier tab render named a stale value.
+        server._outbox._current = HubScopedKey(HubId.stub(), "stale-tab")
         server._render_framed_scene(frame, "framed-1")
-        assert server._current_scene == HubScopedKey(HubId.stub(), "framed-1")
+        assert server._outbox._current == HubScopedKey(HubId.stub(), "framed-1")
 
     def test_no_scene_is_being_painted_once_the_framed_scene_is_done(self) -> None:
         """A toggle fired outside a scene's paint must not go to the last scene."""
@@ -263,7 +263,7 @@ class TestEventQueueOnSceneChange:
 
         # Set up a scene via handle_message
         feed(server, sock, _make_scene())
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1",
                 action="b1",
@@ -273,13 +273,13 @@ class TestEventQueueOnSceneChange:
                 hub_token=HubId.stub().wire_token,
             )
         )
-        assert len(server._event_queue) == 1
+        assert len(server._outbox._queue) == 1
 
         # Receive a new scene (different ID) — events from s1 persist
         new_scene = _make_scene(scene_id="s2")
         feed(server, sock, new_scene)
 
-        assert len(server._event_queue) == 1
+        assert len(server._outbox._queue) == 1
         assert server._scenes.resolve_scene("s2") is not None
 
     def test_same_scene_id_drains_stale_events(self) -> None:
@@ -296,7 +296,7 @@ class TestEventQueueOnSceneChange:
         )
         feed(server, sock, first)
         # Event for b2 (will be removed in replacement)
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b2",
                 action="b2",
@@ -307,41 +307,25 @@ class TestEventQueueOnSceneChange:
             )
         )
         # Event for b1 (will survive in replacement)
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="b1", ts=1.0, value=True
             )
         )
-        assert len(server._event_queue) == 2
+        assert len(server._outbox._queue) == 2
 
         # Replace with scene that keeps t1, b1 but drops b2
         feed(server, sock, _make_scene())
 
-        assert len(server._event_queue) == 1
-        assert server._event_queue[0].element_id == "b1"
-
-    def test_clear_message_clears_event_queue(self) -> None:
-        server = _make_server()
-        sock = _hub_sock(server)
-
-        feed(server, sock, _make_scene())
-        server._event_queue.append(
-            RemoteEventHandlerInvocation(
-                element_id="b1", action="b1", ts=1.0, value=True
-            )
-        )
-
-        server._handle_clear()
-
-        assert len(server._event_queue) == 0
-        assert _scene_count(server) == 0
+        assert len(server._outbox._queue) == 1
+        assert server._outbox._queue[0].element_id == "b1"
 
     def test_ping_does_not_clear_events(self) -> None:
         server = _make_server()
         sock = _hub_sock(server)
 
         feed(server, sock, _make_scene())
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="b1", ts=1.0, value=True
             )
@@ -350,7 +334,7 @@ class TestEventQueueOnSceneChange:
         feed(server, sock, PingMessage(ts=1.0))
 
         # Ping should not affect event queue
-        assert len(server._event_queue) == 1
+        assert len(server._outbox._queue) == 1
 
     def test_menu_message_stores_agent_menus(self) -> None:
         server = _make_server()
@@ -417,29 +401,29 @@ def _report(server: RenderLoop, key: int, delivery: Delivery) -> None:
 class TestFlushEvents:
     def test_flush_clears_queue(self) -> None:
         server = _make_server()
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         )
 
-        server._flush_events()
+        server._outbox.flush()
 
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
 
     def test_flush_offers_each_event_once_until_it_is_reported(self) -> None:
         server = _make_server()
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         )
 
-        server._flush_events()
-        server._flush_events()  # the first is in flight: it is not offered again
+        server._outbox.flush()
+        server._outbox.flush()  # the first is in flight: it is not offered again
 
         assert [i.event.element_id for i in _offered(server)] == ["b1"]
 
     def test_flush_noop_when_no_events(self) -> None:
         server = _make_server()
 
-        server._flush_events()
+        server._outbox.flush()
 
         assert _offered(server) == []
 
@@ -448,23 +432,23 @@ class TestFlushEvents:
     ) -> None:
         """No scene, no declared Hub: offered naming no Hub, so never broadcast (W6)."""
         server = _make_server()
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(element_id="button_x", action="click", ts=1.0)
         )
 
-        server._flush_events()
+        server._outbox.flush()
         (offer,) = _offered(server)
         _report(server, offer.key, "dropped")
 
         assert offer.hub_token is None
-        assert server._pending.is_empty
+        assert server._outbox._pending.is_empty
 
     def test_a_menu_click_is_offered_naming_its_declared_hub(self) -> None:
         """A menu-bar click carries the Hub its menu was replicated from, so
         the connection thread names that one connection -- W6, never a broadcast."""
         server = _make_server()
         hub = HubId("voxd-host", 99)
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="voxd\x1fmusic",
                 action="menu",
@@ -474,7 +458,7 @@ class TestFlushEvents:
             )
         )
 
-        server._flush_events()
+        server._outbox.flush()
 
         assert [i.hub_token for i in _offered(server)] == [hub.wire_token]
 
@@ -499,7 +483,7 @@ class TestModalDismissRevertOnUndeliverable:
 
     @staticmethod
     def _queue_modal_closed(server: RenderLoop, scene_id: str, element_id: str) -> None:
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id=element_id,
                 action="changed",
@@ -516,15 +500,15 @@ class TestModalDismissRevertOnUndeliverable:
         server = _make_server()
         slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
-        server._flush_events()
+        server._outbox.flush()
         (offer,) = _offered(server)
 
         _report(server, offer.key, "deferred")
 
         # The modal stays dismissed -- the close is held for a reconnect, not lost.
         assert slot.state is PopupState.CLOSING
-        assert not server._pending.is_empty
-        assert len(server._event_queue) == 0
+        assert not server._outbox._pending.is_empty
+        assert len(server._outbox._queue) == 0
 
     def test_no_client_reverts_modal_dismiss_past_bound(self) -> None:
         """A close still undelivered past the buffer bound reverts to Hub truth."""
@@ -534,11 +518,11 @@ class TestModalDismissRevertOnUndeliverable:
         slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
 
-        server._flush_events()  # the close ages out before it is offered
+        server._outbox.flush()  # the close ages out before it is offered
 
         assert slot.state is PopupState.WAIT
-        assert server._pending.is_empty
-        assert len(server._event_queue) == 0
+        assert server._outbox._pending.is_empty
+        assert len(server._outbox._queue) == 0
 
     def test_a_deferred_close_is_offered_again_and_delivers_on_reconnect(
         self,
@@ -547,36 +531,36 @@ class TestModalDismissRevertOnUndeliverable:
         server = _make_server(PendingInteractions(retry_after=0.0))
         slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
-        server._flush_events()
+        server._outbox.flush()
         (first,) = _offered(server)
         _report(server, first.key, "deferred")  # no client: the close is held
 
-        server._flush_events()  # the Hub is back: the held close is offered again
+        server._outbox.flush()  # the Hub is back: the held close is offered again
         (second,) = _offered(server)
         _report(server, second.key, "sent")
 
         assert second.key == first.key
-        assert server._pending.is_empty
+        assert server._outbox._pending.is_empty
         assert slot.state is PopupState.CLOSING
 
     def test_delivered_modal_dismiss_is_not_reverted(self) -> None:
         server = _make_server()
         slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
-        server._flush_events()
+        server._outbox.flush()
         (offer,) = _offered(server)
 
         _report(server, offer.key, "sent")
 
         # Delivered: the Hub will re-push the removal, so the dismissal must hold.
         assert slot.state is PopupState.CLOSING
-        assert server._pending.is_empty
+        assert server._outbox._pending.is_empty
 
     def test_a_dropped_modal_close_reverts_to_hub_truth(self) -> None:
         server = _make_server()
         slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
-        server._flush_events()
+        server._outbox.flush()
         (offer,) = _offered(server)
 
         _report(server, offer.key, "dropped")
@@ -586,13 +570,13 @@ class TestModalDismissRevertOnUndeliverable:
     def test_non_modal_undelivered_event_leaves_latches_untouched(self) -> None:
         server = _make_server()
         slot = self._latch_modal(server, "s1", "m1")
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="click", scene_id="s1", ts=1.0
             )
         )
 
-        server._flush_events()  # offered, not yet reported
+        server._outbox.flush()  # offered, not yet reported
 
         assert slot.state is PopupState.CLOSING
 
@@ -603,7 +587,7 @@ class TestOfferedInteractions:
     @staticmethod
     def _queue_clicks(server: RenderLoop, hub: HubId, count: int) -> None:
         for i in range(count):
-            server._event_queue.append(
+            server._outbox._queue.append(
                 RemoteEventHandlerInvocation(
                     element_id=f"b{i}", action="click", ts=1.0, hub_token=hub.wire_token
                 )
@@ -613,7 +597,7 @@ class TestOfferedInteractions:
         server = _make_server()
         self._queue_clicks(server, HubId("slow-host", 1), 8)
 
-        server._flush_events()
+        server._outbox.flush()
 
         assert [i.event.element_id for i in _offered(server)] == [
             f"b{i}" for i in range(8)
@@ -623,12 +607,12 @@ class TestOfferedInteractions:
         """A full connection buffer refuses: every click stays held, none lost."""
         server = _make_server(PendingInteractions(retry_after=0.0))
         self._queue_clicks(server, HubId("slow-host", 1), 4)
-        server._flush_events()
+        server._outbox.flush()
         for offer in _offered(server):
             _report(server, offer.key, "refused")
 
-        held = [ev.element_id for ev in server._pending.pending_events()]
-        server._flush_events()
+        held = [ev.element_id for ev in server._outbox._pending.pending_events()]
+        server._outbox.flush()
 
         assert held == [f"b{i}" for i in range(4)]
         assert [i.event.element_id for i in _offered(server)] == held
@@ -636,11 +620,11 @@ class TestOfferedInteractions:
     def test_a_deferred_batch_stays_held_in_order_when_the_hub_is_absent(self) -> None:
         server = _make_server()
         self._queue_clicks(server, HubId("dead-host", 1), 4)
-        server._flush_events()
+        server._outbox.flush()
         for offer in _offered(server):
             _report(server, offer.key, "deferred")
 
-        held = [ev.element_id for ev in server._pending.pending_events()]
+        held = [ev.element_id for ev in server._outbox._pending.pending_events()]
 
         assert held == [f"b{i}" for i in range(4)]  # every click re-held, none lost
 
@@ -648,35 +632,10 @@ class TestOfferedInteractions:
 class TestPendingSurvivesRemoval:
     """Clearing or replacing UI must drop the held interactions that targeted it."""
 
-    def test_clear_evicts_held_interactions(self) -> None:
-        """A clear removes the UI, so its held clicks must not deliver later."""
-        server = _make_server()
-        server._pending.admit(
-            [RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)],
-            now=100.0,
-        )
-        assert not server._pending.is_empty
-
-        server._handle_clear()
-
-        assert server._pending.is_empty  # held clicks for the cleared UI are gone
-
-    def test_menu_clear_all_evicts_held_interactions(self) -> None:
-        """The menu's clear-all path drops held interactions too."""
-        server = _make_server()
-        server._pending.admit(
-            [RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)],
-            now=100.0,
-        )
-
-        server._clear_all()
-
-        assert server._pending.is_empty
-
     def test_stale_element_drops_its_held_interactions(self) -> None:
         """A replaced element's held clicks drop too, not just the queued ones."""
         server = _make_server()
-        server._pending.admit(
+        server._outbox._pending.admit(
             [
                 RemoteEventHandlerInvocation(
                     element_id="gone",
@@ -696,9 +655,9 @@ class TestPendingSurvivesRemoval:
             now=100.0,
         )
 
-        server._drain_stale_events(_retired("gone"))
+        server._outbox.drain_elements(_retired("gone"))
 
-        held = [ev.element_id for ev in server._pending.pending_events()]
+        held = [ev.element_id for ev in server._outbox._pending.pending_events()]
         assert held == ["keep"]  # only the removed element's held click dropped
 
     def test_stale_element_s_queued_toggle_gives_its_hold_up(self) -> None:
@@ -710,7 +669,7 @@ class TestPendingSurvivesRemoval:
         assert ws is not None
         pending = NodeOpenPending(ws, "t")
         pending.hold("a", is_open=True)
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="t",
                 action="toggled",
@@ -721,7 +680,7 @@ class TestPendingSurvivesRemoval:
             )
         )
 
-        server._drain_stale_events(_retired("t"))
+        server._outbox.drain_elements(_retired("t"))
 
         assert pending.confirm("a", authoritative=False) is False
 
@@ -777,19 +736,6 @@ class TestMultiScene:
         elem = scene.elements[0]
         assert isinstance(elem, TextElement)
         assert elem.content == "New"
-
-    def test_clear_removes_all_scenes(self) -> None:
-        """The World-menu clear removes all scenes and resets tab state."""
-        server = _make_server()
-        sock = _hub_sock(server)
-
-        feed(server, sock, _make_scene(scene_id="s1"))
-        feed(server, sock, _make_scene(scene_id="s2"))
-        server._handle_clear()
-
-        assert _scene_count(server) == 0
-        assert len(server._scenes.frames) == 0
-        assert server._scenes.widget_state_count == 0
 
     def test_widget_state_isolated_per_scene(self) -> None:
         """Each scene gets its own WidgetState instance."""
@@ -861,7 +807,7 @@ class TestMultiScene:
         )
 
         # Queue events for s1's elements
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="s1_btn",
                 action="s1_btn",
@@ -871,7 +817,7 @@ class TestMultiScene:
                 hub_token=HubId.stub().wire_token,
             )
         )
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="s1_txt",
                 action="s1_txt",
@@ -881,13 +827,13 @@ class TestMultiScene:
                 hub_token=HubId.stub().wire_token,
             )
         )
-        assert len(server._event_queue) == 2
+        assert len(server._outbox._queue) == 2
 
         # Dismiss s1 — its events should be drained
         _sm = server._scenes
         _sm.dismiss_framed_scene(_sm.frames["s1"], "s1")
 
-        assert len(server._event_queue) == 0
+        assert len(server._outbox._queue) == 0
 
     def test_dismiss_preserves_events_from_other_scenes(self) -> None:
         """Dismissing one scene does not drain events from other scenes."""
@@ -912,7 +858,7 @@ class TestMultiScene:
         )
 
         # Events from both scenes
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="btn_s1",
                 action="btn_s1",
@@ -922,7 +868,7 @@ class TestMultiScene:
                 hub_token=HubId.stub().wire_token,
             )
         )
-        server._event_queue.append(
+        server._outbox._queue.append(
             RemoteEventHandlerInvocation(
                 element_id="btn_s2",
                 action="btn_s2",
@@ -937,8 +883,8 @@ class TestMultiScene:
         _sm = server._scenes
         _sm.dismiss_framed_scene(_sm.frames["s1"], "s1")
 
-        assert len(server._event_queue) == 1
-        assert server._event_queue[0].element_id == "btn_s2"
+        assert len(server._outbox._queue) == 1
+        assert server._outbox._queue[0].element_id == "btn_s2"
 
     def test_dismiss_preserves_events_for_shared_element_ids(self) -> None:
         """Dismissing a scene keeps the clicks of another scene sharing its ids."""
@@ -973,7 +919,7 @@ class TestMultiScene:
             ("s1_only", "s1"),
             ("shared_btn", "s2"),
         ):
-            server._event_queue.append(
+            server._outbox._queue.append(
                 RemoteEventHandlerInvocation(
                     element_id=element_id,
                     action="click",
@@ -988,6 +934,6 @@ class TestMultiScene:
         _sm = server._scenes
         _sm.dismiss_framed_scene(_sm.frames["s1"], "s1")
 
-        assert [(e.element_id, e.scene_id) for e in server._event_queue] == [
+        assert [(e.element_id, e.scene_id) for e in server._outbox._queue] == [
             ("shared_btn", "s2")
         ]

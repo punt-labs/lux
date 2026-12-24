@@ -43,9 +43,11 @@ def _click_in(
     server: RenderLoop, hub: HubId, scene_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> RemoteEventHandlerInvocation:
     """Emit a click as the renderer does while painting ``scene_id`` of ``hub``."""
-    monkeypatch.setattr(server, "_current_scene", HubScopedKey(hub, scene_id))
-    server._emit_event(RemoteEventHandlerInvocation(element_id="files", action="click"))
-    return server._event_queue[-1]
+    server._outbox.painting(HubScopedKey(hub, scene_id))
+    server._outbox.emit(
+        RemoteEventHandlerInvocation(element_id="files", action="click")
+    )
+    return server._outbox._queue[-1]
 
 
 @pytest.fixture
@@ -66,14 +68,14 @@ class TestSceneClickNamesItsHub:
     def test_a_menu_click_keeps_its_own_token_and_no_scene(
         self, server: RenderLoop, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(server, "_current_scene", HubScopedKey(_HUB_A, "main"))
+        server._outbox.painting(HubScopedKey(_HUB_A, "main"))
         menu = RemoteEventHandlerInvocation(
             element_id="m", action="click", hub_token=_HUB_B.wire_token
         )
 
-        server._emit_event(menu)
+        server._outbox.emit(menu)
 
-        assert server._event_queue[-1] == menu
+        assert server._outbox._queue[-1] == menu
 
 
 class TestTaggedClickLeavesWithItsElement:
@@ -89,7 +91,7 @@ class TestTaggedClickLeavesWithItsElement:
 
         _show(server, _HUB_A, _FD_A, _scene("main", with_files=False))
 
-        assert server._event_queue == []
+        assert server._outbox._queue == []
 
     def test_other_hubs_click_survives_the_first_hubs_replacement(
         self, server: RenderLoop, monkeypatch: pytest.MonkeyPatch
@@ -100,7 +102,7 @@ class TestTaggedClickLeavesWithItsElement:
 
         _show(server, _HUB_A, _FD_A, _scene("main", with_files=False))
 
-        assert [e.hub_token for e in server._event_queue] == [_HUB_B.wire_token]
+        assert [e.hub_token for e in server._outbox._queue] == [_HUB_B.wire_token]
 
     def test_click_does_not_outlive_its_element_in_a_shared_scene_id(
         self, server: RenderLoop, monkeypatch: pytest.MonkeyPatch
@@ -111,7 +113,7 @@ class TestTaggedClickLeavesWithItsElement:
 
         _show(server, _HUB_A, _FD_A, _scene("main", with_files=False))
 
-        assert server._event_queue == []
+        assert server._outbox._queue == []
 
 
 class TestSurvivingClickRoutesToItsHub:
@@ -132,7 +134,7 @@ class TestSurvivingClickRoutesToItsHub:
             identify(server, fd, kind="hub", name=str(fd), hub_id=hub)
         event = _click_in(server, painter, "main", monkeypatch)
 
-        server._flush_events()
+        server._outbox.flush()
 
         offered = [
             i
@@ -156,7 +158,7 @@ class TestMoveKeepsItsClicks:
 
         _show(server, _HUB_A, _FD_A, _scene("main", with_files=True, frame="f2"))
 
-        assert len(server._event_queue) == 2
+        assert len(server._outbox._queue) == 2
 
 
 class TestEmptyPushLogsItsCause:

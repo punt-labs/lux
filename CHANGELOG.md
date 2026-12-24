@@ -30,10 +30,23 @@
 
 ### Changed
 
+- One word for the box on screen: the Windows menu is now **Frames**, so the bar
+  reads Lux, Projects, Services, Frames, Help. "Window" means only the Lux
+  window itself; "tile" is no longer a noun, so Lux shows tiled and floating
+  frames. The Frames menu no longer lists the keyboard commands (Close, Float,
+  Full Screen, Focus, Swap, Toggle Split); they work from the keyboard and the
+  Keys panel lists them, grouped as Frames, Focus, Layout and Display, with
+  Float / Tile Frame as one entry. The Frames menu is now Dock All, Undock All,
+  Tile All, a rule, then one entry per frame, docked ones marked with a down arrow
+  ("Deploys ▾"). Tile All replaces Fit All: it undocks every frame and tiles every floating
+  one, and Fit All's grid is gone. Clear All, Close All and Reset Size are
+  removed. Lux ▸ Settings keeps Tile Frames and Frame Names. The dock is
+  described as docking and undocking, not minimizing.
+
 - A floating Keys panel lists every Display shortcut, grouped, as you press it
   on your system. Open it with Ctrl+Shift+K (Cmd+K on macOS) or Help > Keys;
   press the shortcut again or Escape to close it. It reads the same key map as
-  the keys themselves, so a `keymap.toml` override shows there. The Windows
+  the keys themselves, so a `keymap.toml` override shows there. The Frames
   menu no longer shows a key beside its items. A new shortcut, Ctrl+Shift+N
   (Cmd+N), shows or hides the frame names; both new actions are named
   `toggle-keys` and `toggle-names` in `keymap.toml`. A `keymap.toml` that moves

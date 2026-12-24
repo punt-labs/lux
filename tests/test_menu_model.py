@@ -241,41 +241,41 @@ class TestMenuModel:
 
     def test_sections_render_in_order(self) -> None:
         imgui = FakeImGui()
-        model = MenuModel([Submenu("Lux", []), Submenu("Windows", [])])
+        model = MenuModel([Submenu("Lux", []), Submenu("Frames", [])])
 
         assert model.render(imgui) is False
-        assert imgui.labels_under() == ("Lux", "Windows")
-        assert tuple(s.label for s in model.sections) == ("Lux", "Windows")
+        assert imgui.labels_under() == ("Lux", "Frames")
+        assert tuple(s.label for s in model.sections) == ("Lux", "Frames")
 
     def test_a_click_in_any_section_is_reported(self) -> None:
         model = MenuModel(
             [
                 Submenu("Lux", [MenuItem("Quit", _nothing)]),
-                Submenu("Windows", [MenuItem("Clear All", _nothing)]),
+                Submenu("Frames", [MenuItem("Dock All", _nothing)]),
             ]
         )
 
-        assert model.render(FakeImGui(("Clear All",))) is True
+        assert model.render(FakeImGui(("Dock All",))) is True
 
     def test_every_section_renders_even_after_one_is_clicked(self) -> None:
         imgui = FakeImGui(("Quit",))
         model = MenuModel(
             [
                 Submenu("Lux", [MenuItem("Quit", _nothing)]),
-                Submenu("Windows", [MenuItem("Clear All", _nothing)]),
+                Submenu("Frames", [MenuItem("Dock All", _nothing)]),
             ]
         )
 
         model.render(imgui)
 
-        assert imgui.labels_under("Windows") == ("Clear All",)
+        assert imgui.labels_under("Frames") == ("Dock All",)
 
     def test_shut_menus_are_drawn_as_siblings(self) -> None:
         imgui = FakeImGui(menus_open=False)
 
-        MenuModel([Submenu("Lux", []), Submenu("Windows", [])]).render(imgui)
+        MenuModel([Submenu("Lux", []), Submenu("Frames", [])]).render(imgui)
 
-        assert imgui.labels_under() == ("Lux", "Windows")
+        assert imgui.labels_under() == ("Lux", "Frames")
 
     def test_an_empty_model_draws_nothing(self) -> None:
         imgui = FakeImGui()

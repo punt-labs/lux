@@ -78,11 +78,6 @@ class WidgetStateStore:
         self._by_scene.remove(key)
         self._popups.retire_scene(key)
 
-    def clear(self) -> None:
-        """Forget every scene's widget state and popups."""
-        self._by_scene = HubScopedStore()
-        self._popups.clear()
-
     def retire_elements(self, key: HubScopedKey, stale_ids: set[str]) -> None:
         """Drop departed elements' state and popup slots; reset session slots."""
         self._popups.retire(key, stale_ids)

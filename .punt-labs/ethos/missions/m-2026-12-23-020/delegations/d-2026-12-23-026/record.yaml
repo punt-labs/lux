@@ -1,0 +1,10 @@
+id: d-2026-12-23-026
+tier: B
+mission: m-2026-12-23-020
+parent_session: 9e84ef4b-76dd-4615-9bb5-5dc5837e1ef5
+agent_type: dna
+created_at: "2026-12-23T23:14:27Z"
+closed_at: "2026-12-24T03:17:48Z"
+verdict: pass
+prompt_hash: 45f057570159d1627400c3e4eae3bbabdaf50becc9502f4934d09f02ff040633
+bound_via: active_mission_sidecar_dispatch

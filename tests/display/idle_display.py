@@ -92,7 +92,7 @@ class IdleDisplay:
     def _drive(self) -> None:
         while True:
             self._loop._intake.begin_frame()
-            self._loop._flush_events()
+            self._loop._outbox.flush()
             if self._stop.wait(FRAME_PERIOD_SECONDS):
                 return
 

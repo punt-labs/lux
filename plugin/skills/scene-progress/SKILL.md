@@ -87,7 +87,7 @@ scene_update(
 ```
 
 Leave the frame open after the done line and close it only when the user asks.
-The user may want to read the result, and a window that vanishes on its own
+The user may want to read the result, and a frame that vanishes on its own
 loses it. When the user asks, end it with `frame_end` (`frame_id` defaults to the
 scene id, here `"progress"`):
 
@@ -114,7 +114,7 @@ scene_update(
 )
 ```
 
-## If the User Closes the Window
+## If the User Closes the Frame
 
 The default end action removes the scene when the user closes the frame. The next
 `scene_update` then fails as an unknown or inaccessible scene. Stop patching, do

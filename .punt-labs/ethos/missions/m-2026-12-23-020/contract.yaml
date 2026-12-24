@@ -1,0 +1,160 @@
+mission_id: m-2026-12-23-020
+status: closed
+type: implement
+created_at: "2026-12-23T23:14:19Z"
+updated_at: "2026-12-24T03:17:48Z"
+closed_at: "2026-12-24T03:17:48Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-23T23:14:19Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2434
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - docs/user-guide.md
+write_set:
+    - src/punt_lux/display/menus/
+    - src/punt_lux/display/keys/
+    - tests/display/menus/
+    - tests/display/keys/
+    - plugin/skills/
+    - docs/user-guide.md
+    - README.md
+    - DESIGN.md
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+extract_into:
+    - src/punt_lux/display/menus/
+    - src/punt_lux/display/keys/
+    - tests/display/menus/
+    - tests/display/keys/
+success_criteria:
+    - A test that fails on the code before the change and passes after, both outputs recorded
+    - The menu bar reads Lux, Projects, Services, Frames, Help in both projections (DES-059); menu_ls on the demo stack reports Frames
+    - The Keys panel groups are Frames, Focus, Layout with the item wording in the contract; the Frames menu uses the same wording, generated from the same source so the two cannot drift
+    - Tile is not used as a noun in any user-visible string, the user guide or the README; "tiled frame" and "floating frame" are used
+    - An inventory file in the PR lists every user-visible "window" and noun "tile" string found in the Display, the Hub's menus, the plugin skills and the docs, each marked renamed or kept with the reason; strings outside the write set are listed as found and reported to the leader, not edited
+    - An ADR appended to DESIGN.md records the vocabulary and amends DES-103, DES-117, DES-134 and DES-135 where they name the Windows menu, tiles as nouns, or the Keys panel groups
+    - Demo stack screenshots read back, absolute paths reported - the bar, the open Frames menu, the Keys panel
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output saved under .tmp/
+    - No wire or protocol change; the window element kind keeps its name; code identifiers keep tile and window (PL-2435 renames code later)
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: dc89e46fcc27bb17da57cd05540ffffd
+          round: 1
+          created_at: "2026-12-23T23:34:04Z"
+          author: claude
+          recommendation: continue
+        - id: 3a5447876ee8b2d46b36c09b1c952c1e
+          round: 2
+          created_at: "2026-12-24T00:26:42Z"
+          author: claude
+          recommendation: continue
+context: |
+    WORKTREE. Work only in <repo>/.claude/worktrees/frames-rename
+    (branch feat/frames-rename). Never touch <repo> itself. Never
+    prefix a command with bash; one command per Bash call (no &&, ;, |, $()); use absolute
+    paths or git -C. Run every gate as TMPDIR=/tmp nice make ... . Time box: 90 minutes,
+    first commit within 30. Another session is working in src/punt_lux/hub/ and
+    packages/punt-lux-client/: do not edit there. If a user-visible string that must change
+    lives outside the write set, list it in the inventory and tell the leader.
+
+    PROBLEM (Linear PL-2434, "One word for the box on screen: the Windows menu becomes
+    Frames; window means only the Lux window"). Operator rulings, 2026-12-23:
+    "Lux is a single operating window." Frame vs Tile as two nouns is confusing. One noun:
+    everything on screen is a FRAME. "Tiled" and "floating" are states of a frame, never
+    nouns. "Lux can Tile Frames or Float Frames": Tile and Float are the verbs.
+
+    REQUIRED BEHAVIOUR (user-visible strings only; code identifiers are not renamed).
+    1. The Windows menu is named Frames. The bar reads Lux, Projects, Services, Frames,
+       Help in both projections.
+    2. Keys panel groups and item labels, used identically by the Frames menu:
+         Frames: New Terminal, Close Frame, Float Frame / Tile Frame (one toggle, labelled
+                 for what it will do to the focused frame), Full Screen
+         Focus:  Focus Left, Focus Up, Focus Right, Focus Down
+         Layout: Swap Left, Swap Right, Swap Up, Swap Down, Toggle Split
+       The Keys panel also lists the Display actions Keys and Frame Names; put them where a
+       user would look (a short fourth group is acceptable; say which and why in the ADR).
+       In the Keys panel, which lists a fixed chord per action, the toggle reads
+       "Float / Tile Frame". In the menu it reads the one that applies now.
+    3. Lux > Settings keeps "Tile Frames" (switch, a verb) and "Frame Names" (switch).
+    4. "Window" in user-visible text means only the Lux operating-system window. Opacity,
+       Borderless and Always on Top are window settings and keep the word.
+    5. "Scene" does not appear in the user interface.
+    6. The window element kind keeps its name (wire change otherwise); name it in the ADR
+       as the known leftover. keymap.toml action names do not change.
+    7. Plugin skills and docs that call a frame a window, or use tile as a noun, are changed.
+
+    DO NOT add logic that hides, suppresses or rearranges any other feature. Do not persist
+    anything. Do not rename code identifiers, modules or tests beyond what a changed string
+    forces.
+
+    ADRS TO READ IN FULL AND CITE: DES-059 (two menu projections), DES-103 and DES-117
+    (they name the Windows menu), DES-129, DES-130, DES-132 (tiling, floating), DES-134
+    (Frame Names), DES-135 (Keys panel). grep '^## DES-' DESIGN.md for others. Append the
+    new ADR at the end of DESIGN.md; it amends, it does not rewrite the old entries.
+
+    OO RULES IN SCOPE (.claude/rules/python-*.md; cite IDs in your result): PY-OO-5
+    classes own data and behaviour; PY-OO-7 no helper functions beside a class; PY-CC-1
+    __new__ not __init__; PY-TS-14 justify every | None; no str with a comment listing
+    valid values (use Literal). BEFORE: the menu builds its item labels from one list of
+    strings and the Keys panel from another. AFTER: one object (the key catalogue or its
+    successor) answers "this action's label and group", and both the Frames menu and the
+    Keys panel ask it.
+
+    RATCHET (operator ruling 2026-12-23). A regression that stays inside the metric's
+    target on new behaviour is the leader's to bless: report the file, metric and numbers
+    to the leader and keep working. A metric over its target and rising needs real
+    restructuring by responsibility. Never extract a class only to move a number.
+
+    PROOF. The failing test first. Then on the demo stack from this worktree: two frames
+    with realistic content; screenshot the bar; open the Frames menu by demo_stack click,
+    screenshot; press ctrl+shift+k, screenshot; demo_stack menus or the Hub's menu listing
+    showing Frames. Read every PNG yourself and judge it as a user.
+
+    DOCS. docs/user-guide.md, README.md, plugin skills, CHANGELOG under Unreleased (reuse
+    the existing "### Changed" heading; never add a second one).
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities — a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first — is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all — it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... — they touch the operator's live
+    display.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send — realistic data, no hand-set frame_size — and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.

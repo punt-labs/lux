@@ -27,12 +27,12 @@ def test_every_action_is_listed_once_under_a_group() -> None:
     groups = KeyLayout.defaults(Platform.OTHER).listing()
     labels = [e.label for g in groups for e in g.entries]
     assert len(labels) == len(set(labels)) == len(KeyAction)
-    assert [g.title for g in groups] == ["Terminals", "Focus", "Tiles", "Display"]
+    assert [g.title for g in groups] == ["Frames", "Focus", "Layout", "Display"]
 
 
 def test_chords_are_shown_as_pressed_on_each_platform() -> None:
-    assert _shown(KeyLayout.defaults(Platform.OTHER))["Close"] == "Ctrl+Shift+W"
-    assert _shown(KeyLayout.defaults(Platform.MAC))["Close"] == "Cmd+W"
+    assert _shown(KeyLayout.defaults(Platform.OTHER))["Close Frame"] == "Ctrl+Shift+W"
+    assert _shown(KeyLayout.defaults(Platform.MAC))["Close Frame"] == "Cmd+W"
 
 
 def test_an_overridden_chord_is_listed_and_the_default_is_not() -> None:

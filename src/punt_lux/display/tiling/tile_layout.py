@@ -175,6 +175,22 @@ class TileLayout:
             self._arrange(frame, action)
         self._rects = self._tree.rects(self._region, self._gaps)
 
+    @property
+    def has_floating(self) -> bool:
+        """Return whether any frame floats above the tiles."""
+        return bool(self._modes.floating())
+
+    def tile_all(self) -> None:
+        """Tile every floating frame and leave full screen, so every frame shows.
+
+        Each floating frame is tiled as the float toggle does for the selected one.
+        """
+        self._modes.set_full(on=False)
+        for frame in self._modes.floating():
+            self._modes.toggle_float(frame)
+            self._insert(frame)
+        self._rects = self._tree.rects(self._region, self._gaps)
+
     # -- internals -----------------------------------------------------------
 
     def _arrange(self, frame: HubScopedKey, action: TileAction) -> None:
@@ -249,6 +265,8 @@ class TileLayout:
             self._tree.remove(frame)
             self._focus_request = frame
         else:
-            self._tree.insert(
-                self._split_target(frame), frame, self._region, self._gaps
-            )
+            self._insert(frame)
+
+    def _insert(self, frame: HubScopedKey) -> None:
+        """Put ``frame`` into the tree by splitting the latest tiled frame."""
+        self._tree.insert(self._split_target(frame), frame, self._region, self._gaps)

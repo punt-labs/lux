@@ -266,9 +266,10 @@ All elements with an id support an optional `"tooltip"`, shown on hover.
 - `frame_flags`: ImGui window flag keys, each true or false: `no_resize`,
   `no_collapse`, `auto_resize`, `no_title_bar`, `no_background`, `no_scrollbar`,
   and `floating`. `floating` is not an ImGui flag: it opens a small control
-  panel as a floating window at its size, above the tiles, instead of a tile.
-  It is read once when the frame first appears; Ctrl+Shift+T still toggles it.
-  Leave it off for terminals and markdown, which tile.
+  panel as a floating frame at its size, above the tiled frames, instead of a
+  tiled frame. It is read once when the frame first appears; Ctrl+Shift+T
+  (Cmd+T on macOS, Float / Tile Frame) still toggles it.
+  Leave it off for terminals and markdown, which stay tiled.
 - `frame_layout`: how multiple scenes share the frame. `"tab"` shows one at a
   time through a tab bar (default); `"stack"` stacks them with collapsing headers.
 - `frame_ttl_seconds`: a positive lifetime after which the Hub removes the frame
@@ -362,7 +363,7 @@ the table configuration is invalid or submission is denied.
   whatever their `table_id`. To show several tables, give each its own
   `scene_id` (they may share one frame), or compose `table` elements yourself in
   one `scene_show` call.
-- `title`: the window title.
+- `title`: the frame's title.
 - `frame`: the frame to show into, as one object. Omit it to frame the scene by
   its own id. Fields: `frame_id` (target frame for tab isolation, e.g.
   `"issues-lux"`), `frame_title` (display title, e.g. `"Issues: lux"`), `lifetime`

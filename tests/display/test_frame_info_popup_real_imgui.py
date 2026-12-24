@@ -233,7 +233,7 @@ class _HeadlessDisplay:
     def move_frame_to(
         self, pos: tuple[float, float], frame_id: str = _FRAME_ID
     ) -> None:
-        """Teleport the frame window, as a resize, Fit All, or raise would."""
+        """Teleport the frame window, as a resize, Tile All, or raise would."""
         name = self._window_name(frame_id)
         imgui.get_io().delta_time = 1 / 60
         imgui.new_frame()

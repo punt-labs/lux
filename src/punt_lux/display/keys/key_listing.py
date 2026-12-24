@@ -17,9 +17,9 @@ __all__ = ["KeyCatalogue", "KeyEntry", "KeyGroup", "KeyGroupRows"]
 class KeyGroup(Enum):
     """The headings the Keys panel groups shortcuts under, in display order."""
 
-    TERMINALS = "Terminals"
+    FRAMES = "Frames"
     FOCUS = "Focus"
-    TILES = "Tiles"
+    LAYOUT = "Layout"
     DISPLAY = "Display"
 
 
@@ -41,22 +41,22 @@ class KeyGroupRows:
 
 @final
 class KeyCatalogue:
-    """What the Keys panel calls each action, and the heading it lists it under."""
+    """What the Keys panel calls each action, and its group."""
 
     _ENTRIES: ClassVar[tuple[tuple[KeyGroup, KeyAction, str], ...]] = (
-        (KeyGroup.TERMINALS, KeyAction.NEW_TERMINAL, "New Terminal"),
-        (KeyGroup.TERMINALS, KeyAction.CLOSE, "Close"),
+        (KeyGroup.FRAMES, KeyAction.NEW_TERMINAL, "New Terminal"),
+        (KeyGroup.FRAMES, KeyAction.CLOSE, "Close Frame"),
+        (KeyGroup.FRAMES, KeyAction.TOGGLE_FLOAT, "Float / Tile Frame"),
+        (KeyGroup.FRAMES, KeyAction.TOGGLE_FULLSCREEN, "Full Screen"),
         (KeyGroup.FOCUS, KeyAction.FOCUS_LEFT, "Focus Left"),
         (KeyGroup.FOCUS, KeyAction.FOCUS_UP, "Focus Up"),
         (KeyGroup.FOCUS, KeyAction.FOCUS_RIGHT, "Focus Right"),
         (KeyGroup.FOCUS, KeyAction.FOCUS_DOWN, "Focus Down"),
-        (KeyGroup.TILES, KeyAction.SWAP_LEFT, "Swap Left"),
-        (KeyGroup.TILES, KeyAction.SWAP_RIGHT, "Swap Right"),
-        (KeyGroup.TILES, KeyAction.SWAP_UP, "Swap Up"),
-        (KeyGroup.TILES, KeyAction.SWAP_DOWN, "Swap Down"),
-        (KeyGroup.TILES, KeyAction.TOGGLE_SPLIT, "Toggle Split"),
-        (KeyGroup.TILES, KeyAction.TOGGLE_FULLSCREEN, "Full Screen"),
-        (KeyGroup.TILES, KeyAction.TOGGLE_FLOAT, "Float"),
+        (KeyGroup.LAYOUT, KeyAction.SWAP_LEFT, "Swap Left"),
+        (KeyGroup.LAYOUT, KeyAction.SWAP_RIGHT, "Swap Right"),
+        (KeyGroup.LAYOUT, KeyAction.SWAP_UP, "Swap Up"),
+        (KeyGroup.LAYOUT, KeyAction.SWAP_DOWN, "Swap Down"),
+        (KeyGroup.LAYOUT, KeyAction.TOGGLE_SPLIT, "Toggle Split"),
         (KeyGroup.DISPLAY, KeyAction.TOGGLE_KEYS, "Keys"),
         (KeyGroup.DISPLAY, KeyAction.TOGGLE_NAMES, "Frame Names"),
     )
