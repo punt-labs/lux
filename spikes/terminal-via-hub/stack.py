@@ -1,0 +1,127 @@
+"""SPIKE: start/stop a private Hub (+relay) and luxd-pty; no Display, no operator state.
+
+    python stack.py start ROOT      # prints JSON: sockets, ports, pids
+    python stack.py stop ROOT
+Everything lives under ROOT (under /tmp, short for AF_UNIX).  Every process runs
+with HOME=ROOT/home and XDG_RUNTIME_DIR=ROOT/run, under nice.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+BIN = Path(__file__).resolve().parents[2] / ".venv" / "bin"
+
+
+def env_for(root: Path) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("LUX_", "WAYLAND"))}
+    env.update(
+        HOME=str(root / "home"),
+        XDG_RUNTIME_DIR=str(root / "run"),
+        SHELL="/bin/sh",
+        PS1="$ ",
+    )
+    return env
+
+
+def start(root: Path) -> dict[str, object]:
+    os.umask(0o077)  # Lux refuses group-writable ancestors
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    root.chmod(0o700)
+    for d in ("home", "run", "pty"):
+        (root / d).mkdir(mode=0o700, parents=True, exist_ok=True)
+    env = env_for(root)
+    pty_sock = root / "pty" / "d.sock"
+    relay_unix = root / "pty" / "r.sock"
+    relay_tcp_port = int(os.environ.get("RELAY_TCP_PORT", "0")) or 18443
+    cert, key = root / "cert.pem", root / "key.pem"
+    if not cert.exists():
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout",
+             str(key), "-out", str(cert), "-days", "2", "-subj", "/CN=localhost",
+             "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1"],
+            check=True, capture_output=True,
+        )  # fmt: skip
+    pids: dict[str, int] = {}
+
+    def spawn(name: str, argv: list[str], extra: dict[str, str] | None = None) -> None:
+        with (root / f"{name}.log").open("wb") as log:
+            p = subprocess.Popen(
+                ["nice", "-n", "5", *argv],
+                env={**env, **(extra or {})},
+                cwd=root,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        pids[name] = p.pid
+
+    spawn("pty", [str(BIN / "luxd-pty"), "--socket", str(pty_sock)])
+    spawn(
+        "hub",
+        [str(BIN / "luxd-hub"), "--port", "0"],
+        {
+            "LUX_SPIKE_RELAY_UPSTREAM": str(pty_sock),
+            "LUX_SPIKE_RELAY_UNIX": str(relay_unix),
+            "LUX_SPIKE_RELAY_TCP": f"127.0.0.1:{relay_tcp_port}",
+            "LUX_SPIKE_RELAY_CERT": str(cert),
+            "LUX_SPIKE_RELAY_KEY": str(key),
+            "LUX_SPIKE_RELAY_STATS": str(root / "hub-stats.txt"),
+        },
+    )
+    port_file = root / "home" / ".punt-labs" / "lux" / "hub.port"
+    deadline = time.monotonic() + 40
+    while time.monotonic() < deadline:
+        if pty_sock.exists() and relay_unix.exists() and port_file.exists():
+            if port_file.read_text().strip().isdigit():
+                break
+        time.sleep(0.1)
+    else:
+        raise SystemExit(f"stack did not come up; see logs in {root}")
+    state = {
+        "root": str(root),
+        "pty_sock": str(pty_sock),
+        "relay_unix": str(relay_unix),
+        "relay_tcp": relay_tcp_port,
+        "cert": str(cert),
+        "hub_port": int(port_file.read_text().strip()),
+        "pids": pids,
+    }
+    (root / "state.json").write_text(json.dumps(state))
+    return state
+
+
+def _mine(root: Path, pid: int) -> bool:
+    """True when ``pid`` is a live process whose cwd is ``root`` (we set it)."""
+    try:
+        return Path(f"/proc/{pid}/cwd").readlink() == root
+    except OSError:
+        return False
+
+
+def stop(root: Path) -> None:
+    state = json.loads((root / "state.json").read_text())
+    for name, pid in state["pids"].items():
+        if _mine(root, pid):
+            os.killpg(pid, signal.SIGTERM)
+        else:
+            print(f"not signalling {name} pid {pid}: gone or not in {root}")
+    time.sleep(1.5)
+    for pid in state["pids"].values():
+        if _mine(root, pid):
+            os.killpg(pid, signal.SIGKILL)
+
+
+if __name__ == "__main__":
+    cmd, root = sys.argv[1], Path(sys.argv[2])
+    if cmd == "start":
+        print(json.dumps(start(root)))
+    else:
+        stop(root)
