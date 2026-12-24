@@ -1,29 +1,35 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  readFileSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+  symlinkSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import test from 'node:test'
 
 /** Exercise the wheel's standalone probe without a running host or Hub.
  * @param {string} input
+ * @param {string} [home]
  */
-function probe(input) {
+function probe(input, home, script = 'src/punt_lux/service/opencode_probe.mjs') {
   /** @type {unknown} */
   const pkg = JSON.parse(readFileSync('plugins/opencode/package.json', 'utf8'))
   assert.ok(pkg && typeof pkg === 'object' && 'version' in pkg && typeof pkg.version === 'string')
   const version = pkg.version
   const result = spawnSync(
     process.execPath,
-    [
-      '--import',
-      './plugins/test/probe-fetch.mjs',
-      'src/punt_lux/service/opencode_probe.mjs',
-      version,
-    ],
+    ['--import', './plugins/test/probe-fetch.mjs', script, version],
     {
       input,
       encoding: 'utf8',
       timeout: 5000,
-      env: { LUX_OPENCODE_URL: 'http://127.0.0.1:1/mcp' },
+      env: { HOME: home ?? '/nonexistent', LUX_OPENCODE_URL: 'http://127.0.0.1:1/mcp' },
     },
   )
   assert.ifError(result.error)
@@ -59,27 +65,91 @@ await test('doctor checks the registry location before trusting manual MCP setti
   )
 })
 
-await test('doctor reads the packaged catalog and reports failed diagnostic session cleanup', () => {
+/** @param {string} path */
+function inventory(path, manual = false) {
   const skills = JSON.stringify(
     Array.from({ length: 12 }, (_, i) => ({ name: i ? `lux/${i}` : 'lux/elements' })),
   )
-  const output = probe(
-    JSON.stringify({
-      version: '2.6.4',
-      'config.get': '[]',
-      'skill.list': skills,
-      'command.list': skills,
-      'plugin.list': JSON.stringify([
-        {
-          id: 'lux',
-          source: { path: 'plugins/opencode' },
-          state: { status: 'active' },
-          features: { server: true, rpc: true, tui: true },
-        },
-      ]),
-      'mcp.list': JSON.stringify([{ name: 'lux', status: { status: 'connected' } }]),
-    }),
+  return JSON.stringify({
+    version: '2.6.4',
+    'config.get': JSON.stringify(manual ? [{ info: { plugins: [path] } }] : []),
+    'skill.list': skills,
+    'command.list': skills,
+    'plugin.list': JSON.stringify([
+      {
+        id: 'lux',
+        source: { path },
+        state: { status: 'active' },
+        features: { server: true, rpc: true, tui: true },
+      },
+    ]),
+    'mcp.list': JSON.stringify([{ name: 'lux', status: { status: 'connected' } }]),
+  })
+}
+
+await test('doctor distinguishes a matching pin, managed installation and stale receipt', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'lux-wheel-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const store = join(home, '.local/share/punt-labs')
+  const digest = 'a'.repeat(64)
+  /** @type {unknown} */
+  const pkg = JSON.parse(readFileSync('plugins/opencode/package.json', 'utf8'))
+  assert.ok(pkg && typeof pkg === 'object' && 'version' in pkg && typeof pkg.version === 'string')
+  const version = pkg.version
+  const target = join(store, 'lux-opencode', `${version}-${digest}`)
+  const registrations = join(store, 'lux/registrations')
+  const config = join(home, '.config/opencode/plugins')
+  for (const dir of [
+    target,
+    registrations,
+    config,
+    join(home, 'service'),
+    join(home, 'installation'),
+  ]) {
+    mkdirSync(dir, { recursive: true })
+  }
+  const script = join(home, 'service/opencode_probe.mjs')
+  copyFileSync('src/punt_lux/service/opencode_probe.mjs', script)
+  writeFileSync(join(home, 'installation/bundles.json'), JSON.stringify({ opencode: digest }))
+  copyFileSync('plugins/opencode/package.json', join(target, 'package.json'))
+  symlinkSync(resolve('plugins/opencode/src'), join(target, 'src'), 'dir')
+  assert.match(probe(inventory(target), home, script), /manual version pin.*ok Display response/s)
+  const link = join(config, 'punt-lux')
+  symlinkSync(target, link, 'dir')
+  const receipt = join(registrations, 'opencode')
+  writeFileSync(receipt, target)
+  assert.match(
+    probe(inventory(link), home, script),
+    /managed plugins\/punt-lux.*ok Display response/s,
   )
+  writeFileSync(receipt, join(store, 'private-token'))
+  assert.match(
+    probe(inventory(target, true), home, script),
+    /manual version pin.*ok Display response/s,
+  )
+  assert.match(probe(inventory(link), home, script), /fail OpenCode installation source:/)
+})
+
+await test('doctor reports registration drift without printing paths or reading input', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'lux-doctor-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const registration = join(dir, '.local/share/punt-labs/lux/registrations')
+  mkdirSync(registration, { recursive: true })
+  const link = join(dir, '.config/opencode/plugins/punt-lux')
+  mkdirSync(join(dir, '.config/opencode/plugins'), { recursive: true })
+  symlinkSync(resolve('plugins/opencode'), link, 'dir')
+  writeFileSync(join(registration, 'opencode'), join(dir, 'private-token'))
+  const result = probe(inventory(link), dir)
+  assert.match(result, /fail OpenCode installation source:/)
+  assert.doesNotMatch(result, /ok Display response/)
+  const manual = probe(inventory(resolve('plugins/opencode'), true), dir)
+  assert.match(manual, /info OpenCode source: manual/)
+  assert.match(manual, /ok Display response/)
+})
+
+await test('doctor reads the packaged catalog and reports failed diagnostic session cleanup', () => {
+  const output = probe(inventory('plugins/opencode'))
+  assert.match(output, /info OpenCode source: manual/)
   assert.match(output, /^ok 28 packaged native commands$/m)
   assert.match(output, /^ok 12 OpenCode skills and slash commands$/m)
   assert.match(output, /^fail 30 Hub tools:/m)

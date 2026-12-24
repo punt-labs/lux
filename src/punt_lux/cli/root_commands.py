@@ -47,8 +47,6 @@ class RootCommands:
     def status(
         socket: str | None = typer.Option(None, "--socket", "-s", help="Socket path"),
         *,
-        # Accepted for surface parity; verbose/quiet not currently distinguished
-        # in this command, and its output has no JSON payload yet.
         json_out: JsonFlag = False,
         verbose: VerboseFlag = False,
         quiet: QuietFlag = False,
@@ -87,7 +85,9 @@ class RootCommands:
         RootCommands._environment(_check, socket)
         RootCommands._hosts(_check, host)
         _check(OPTIONAL, RepoCommands.status_line(), required=False)
-        if not quiet:
+        if json_out:
+            print(_check.render_json())
+        elif not quiet:
             print(_check.render())
         raise typer.Exit(code=int(_check.failed > 0))
 

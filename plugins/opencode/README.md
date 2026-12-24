@@ -211,6 +211,37 @@ fails the gate. Inspect the uncovered lines and add behavior tests. Raise
 the baseline with a demonstrated improvement; do not lower it to pass CI.
 The standalone doctor is exercised by separate process tests.
 
+## Installed evidence
+
+The core workflow is to show, inspect and clear a scene. The complete native
+workflow adds editing, forms, menus, subscriptions, user controls, delivery
+and recovery. Tier 3 applies to **OpenCode 2.6.4 on local Linux** with a
+trusted single-user server, Lux 0.38.0 and Node 22.23.2. Both manual receive
+and optional idle wake passed. The local wheel built from `f12aad198` carries
+`opencode.zip` SHA-256
+`78d391e75ec5ca64da8c278f33185e841c1db28966b9724d68dbd82a80d10c42`.
+The results below cover this artifact. Desktop, cloud, other versions and
+a published release remain unverified. The installed tests use a controlled
+model provider and real OpenCode, Hub and Display processes.
+
+| Standard | Target | Implementation | Passing evidence | Limits |
+| --- | --- | --- | --- | --- |
+| HOST-1 | Identify artifact | Wheel and catalog | Inventory checked entry points and dependencies | Local build |
+| HOST-2 | Stable source | `plugins/opencode` builds `opencode.zip` | Installed bundle loaded | Claude keeps `plugin/` |
+| HOST-3 | Upgrade | Stable discovery link | Two-wheel terminal test preserved checkout config and connection | Remove manual pins separately |
+| HOST-4 | Independent choices | Enable, connect and wake controls | Terminal disabled, enabled, connected and toggled wake separately | Disabled checkouts refuse access |
+| HOST-5 | Owner isolation | Host session metadata and verified checkout | Two conversations reused names; only the owner received Submit. Unit tests rejected missing metadata and spoofed arguments | Bare HTTP failed isolation and is unsupported |
+| HOST-6 | Safe retirement | Per-run owner and Hub lease | Fork, archive, restore, move, delete and crash tests preserved peers | Detached frames persist |
+| HOST-7 | Shared operations | Commands and tools call the Hub | Native test edited one shared scene and recorded one result without a turn | Skills use a model |
+| HOST-8 | Current sidebar | Hub notices and refresh | Display close cleared the sidebar without a turn; terminal resized and collapsed | No inbox contents shown |
+| HOST-9 | Private input | Manual receive or idle wake | Submit, tree, document and menu notified only the owner in manual mode | No next-prompt mode |
+| HOST-10 | Bounded automatic turns | Explicit consent and fresh checkpoint | Submit, document and menu each resumed once. Unit tests covered busy, revoked and uncertain submissions | Requires unattended permissions; model charges possible |
+| HOST-11 | Comparable evidence | Installed CLI and terminal | Four skills painted scenes; all twelve loaded in main and linked worktrees | No signed-in provider claim |
+| HOST-12 | Coexistence | Scoped scene and menu teardown | Direct and Code Mode runs preserved a Claude Code 2.1.358 peer; offline recovery restored subscriptions and respected off | No account pairing, remote users or applet service registration |
+| HOST-13 | Quality | Locked dependencies and `make check` | 169 plugin tests, 98.10% lines; 17 CI checks passed on [delivery](https://github.com/punt-labs/lux/pull/776) | Forced disconnects logged transport cleanup errors |
+| HOST-14 | Cumulative tiers | Guided, integrated and native workflows | Clean install, isolation, manual input, automatic turns, upgrade, reload and restart passed | Only the environment above |
+| HOST-15 | Independent diagnosis | [Doctor](../../docs/opencode-doctor.md) | 18 live checks passed; probe fixtures rejected drift and CLI returned JSON | Active owner and wake require conversation context |
+
 ## Verify in installed hosts
 
 From the repository root run `uv sync --locked --extra display`. In this

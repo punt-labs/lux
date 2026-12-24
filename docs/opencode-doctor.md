@@ -4,6 +4,15 @@ Run `lux doctor --host opencode` in the affected checkout. This selects
 OpenCode independently of Claude Code. Use `--host both` for both integrations,
 or `--host none` for local CLI and Display checks. The default is `claude`.
 
+`lux doctor --host opencode --json` returns `passed`, `failed` and `checks`.
+Each check has a `status` (`ok`, `fail` or `info`), `message` and `required`
+flag. A required failure sets exit status 1. `--quiet` preserves JSON.
+
+For a managed installation, the registered directory must resolve to the
+version and archive digest named by the wheel. The discovery link must match
+the installer receipt. This verifies the path, not every extracted file.
+For a manual registration, verify its source with `opencode plugin list`.
+
 The probe reads the OpenCode registry for the current directory. It checks
 the plugin version against the CLI, the server, terminal and RPC features,
 packaged commands, registered skills, MCP connection and Hub tool catalog.
