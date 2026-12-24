@@ -28,10 +28,11 @@ from punt_lux.display.terminal.buffer import (
     RenderState,
     Selection,
     TerminalBuffer,
-    TerminalTheme,
 )
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.sizing import ViewSizing
+from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.display.theme.terminal_colours import TerminalColours
 from punt_lux.terminal.ffi import (
     Terminal,
     ffi,
@@ -56,6 +57,7 @@ class TerminalView:
     _on_resize: Callable[[int, int], None]
     _sizing: ViewSizing
     _painter: Painter
+    _colours: TerminalColours
     _render_ms: float
     _closed: bool
 
@@ -66,13 +68,17 @@ class TerminalView:
         *,
         scrollback: int = 10_000,
         fixed_size: bool = False,
+        colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
     ) -> Self:
         self = super().__new__(cls)
-        self._buffer = TerminalBuffer.local(cols, rows, scrollback, self._send)
+        self._colours = colours or LuxTheme.black_is_black().terminal
+        self._buffer = TerminalBuffer.local(
+            (cols, rows), scrollback, self._send, self._colours
+        )
         self._on_input = lambda _data: None
         self._on_resize = lambda _cols, _rows: None
         self._sizing = ViewSizing((cols, rows), fixed=fixed_size)
-        self._painter = Painter()
+        self._painter = Painter(self._colours)
         self._render_ms = 0.0  # Python time of the last render(), for diagnostics
         self._closed = False
         return self
@@ -86,7 +92,7 @@ class TerminalView:
 
     def adopt(self, term: Terminal) -> None:
         """Install a daemon snapshot; replicas never answer program queries."""
-        replacement = TerminalBuffer(term, self._send)
+        replacement = TerminalBuffer(term, self._send, self._colours)
         self._buffer.close()
         self._buffer = replacement
         self._sizing.adopt(replacement.size)
@@ -94,6 +100,12 @@ class TerminalView:
     def resize_from_daemon(self, cols: int, rows: int) -> None:
         self._buffer.resize(cols, rows)
         self._sizing.accept((cols, rows))
+
+    def wear(self, colours: TerminalColours) -> None:
+        """Repaint in ``colours`` from the next frame; the program is not told."""
+        self._colours = colours
+        colours.install(self._buffer.term)
+        self._painter = Painter(colours)
 
     # -- data ----------------------------------------------------------------
     def feed(self, data: bytes) -> None:
@@ -313,6 +325,3 @@ class TerminalView:
     @render_ms.setter
     def render_ms(self, value: float) -> None:
         self._render_ms = value
-
-
-ANSI16 = TerminalTheme.ANSI16

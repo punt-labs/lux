@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, Self, get_args
 
 from punt_lux.wire.model.messages.callback_menu_message import CallbackMenuMessage
 
@@ -12,8 +12,23 @@ __all__ = [
     "CallbackMenuMessage",
     "MenuMessage",
     "ThemeMessage",
+    "ThemeName",
+    "UnknownThemeError",
     "register_codecs",
 ]
+
+
+ThemeName = Literal["black_is_black", "white_is_white"]
+
+
+class UnknownThemeError(ValueError):
+    """A theme was asked for that is not one of the themes there are."""
+
+    @classmethod
+    def refusing(cls, name: object) -> Self:
+        """Build the refusal of ``name``, naming every theme there is."""
+        listed = " and ".join(repr(k) for k in get_args(ThemeName))
+        return cls(f"unknown theme {name!r}: the themes are {listed}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,8 +43,12 @@ class MenuMessage:
 class ThemeMessage:
     """Set the display theme."""
 
-    theme: str  # snake_case theme name (e.g. "imgui_colors_light")
+    theme: ThemeName
     type: Literal["theme"] = "theme"
+
+    def __post_init__(self) -> None:
+        if self.theme not in get_args(ThemeName):
+            raise UnknownThemeError.refusing(self.theme)
 
 
 def _menu_to_dict(m: MenuMessage) -> dict[str, Any]:

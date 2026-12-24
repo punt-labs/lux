@@ -12,13 +12,17 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from typing import TYPE_CHECKING, Any, Self, cast, final
+from typing import TYPE_CHECKING, Self, cast, final
 
 from imgui_bundle import hello_imgui
 
 from punt_lux.display.glfw_window import GlfwWindow
+from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.wire.model.messages.menu import UnknownThemeError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.display.menus.window_preferences import NamedTheme
 
 logger = logging.getLogger(__name__)
@@ -30,11 +34,10 @@ __all__ = ["WindowSettings"]
 class _Preferences:
     """What the window is set to now; a change makes a new one."""
 
-    themes: tuple[Any, ...]  # hello_imgui's theme enum members, known once it is up
     decorated: bool
     opacity: float
     font_scale: float
-    current_theme: str
+    theme: LuxTheme
     tile_names_shown: bool
 
 
@@ -43,24 +46,28 @@ class WindowSettings:
     """The window's decoration, opacity, font scale, theme and tile names."""
 
     _prefs: _Preferences
-    __slots__ = ("_prefs",)
+    _on_theme: Callable[[LuxTheme], None]
+    __slots__ = ("_on_theme", "_prefs")
 
-    def __new__(cls) -> Self:
+    def __new__(
+        cls, on_theme: Callable[[LuxTheme], None] = lambda _theme: None
+    ) -> Self:
+        """Build the defaults; ``on_theme`` hears of each theme the window takes."""
         self = super().__new__(cls)
+        self._on_theme = on_theme
         self._prefs = _Preferences(
-            themes=(),
             decorated=True,
             opacity=1.0,
             font_scale=1.0,
-            current_theme="imgui_colors_dark",
+            theme=LuxTheme.black_is_black(),
             tile_names_shown=True,
         )
         return self
 
     @property
     def themes(self) -> list[NamedTheme]:
-        """The themes the window offers; none until :meth:`start`."""
-        return list(self._prefs.themes)
+        """The themes the window offers."""
+        return list(LuxTheme.offered())
 
     @property
     def decorated(self) -> bool:
@@ -80,7 +87,12 @@ class WindowSettings:
     @property
     def current_theme(self) -> str:
         """The snake_case name of the theme in force."""
-        return self._prefs.current_theme
+        return self._prefs.theme.name
+
+    @property
+    def theme(self) -> LuxTheme:
+        """The theme in force, which owns every colour it changes."""
+        return self._prefs.theme
 
     @property
     def tile_names_shown(self) -> bool:
@@ -99,12 +111,12 @@ class WindowSettings:
     def theme_report(self, **_kwargs: object) -> dict[str, object]:
         """Report the current theme and the switchable themes as bare names."""
         return {
-            "current": self._prefs.current_theme,
-            "available": [t.name for t in self._prefs.themes if t.name != "count"],
+            "current": self._prefs.theme.name,
+            "available": [t.name for t in LuxTheme.offered()],
         }
 
     def start(self) -> None:
-        """Once the window exists: learn its themes, and stop reshows stealing focus.
+        """Once the window exists: wear the theme, and stop reshows stealing focus.
 
         GLFW and HelloImGui cannot suppress the one focus grab macOS gives a
         freshly-created process's first show (a documented limit, not a defect this
@@ -112,9 +124,7 @@ class WindowSettings:
         reshows.
         """
         self._glfw_window().set_focus_on_show(focus=False)
-        self._prefs = dataclasses.replace(
-            self._prefs, themes=tuple(hello_imgui.ImGuiTheme_)
-        )
+        self._wear(self._prefs.theme)
 
     def set_decorated(self, *, decorated: bool) -> None:
         """Toggle the window's title bar."""
@@ -137,13 +147,18 @@ class WindowSettings:
         )
 
     def apply_theme(self, theme_name: str) -> None:
-        """Apply a theme by snake_case name (e.g. ``imgui_colors_light``)."""
-        for theme in self._prefs.themes:
-            if theme.name == theme_name:
-                hello_imgui.apply_theme(theme)
-                self._prefs = dataclasses.replace(self._prefs, current_theme=theme_name)
-                return
-        logger.warning("Unknown theme %r", theme_name)
+        """Take on the theme called ``theme_name``; refuse and log any other."""
+        try:
+            theme = LuxTheme.named(theme_name)
+        except UnknownThemeError as error:
+            logger.warning("%s", error)
+            return
+        self._wear(theme)
+
+    def _wear(self, theme: LuxTheme) -> None:
+        hello_imgui.apply_theme(getattr(hello_imgui.ImGuiTheme_, theme.name))
+        self._prefs = dataclasses.replace(self._prefs, theme=theme)
+        self._on_theme(theme)
 
     @staticmethod
     def _glfw_window() -> GlfwWindow:

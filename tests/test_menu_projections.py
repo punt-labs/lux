@@ -138,7 +138,7 @@ class TestOneMenuTwoSurfaces:
     """Whatever the model holds, both surfaces show."""
 
     def test_the_two_surfaces_draw_the_same_menu(self) -> None:
-        manager = make_menu_replica(get_themes=lambda: [FakeTheme("imgui_colors_dark")])
+        manager = make_menu_replica(get_themes=lambda: [FakeTheme("black_is_black")])
         manager.replace_agent_menus([_AGENT_MENU])
         manager.replace_callback_menus([_VOXD_MENU])
 

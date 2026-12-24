@@ -1,0 +1,179 @@
+results:
+    - mission: m-2026-12-24-014
+      round: 1
+      created_at: "2026-12-24T21:36:03Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/architecture/two-themes.md
+          added: 55
+          removed: 0
+        - path: docs/terminal-known-limitations.md
+          added: 1
+          removed: 1
+        - path: docs/user-guide.md
+          added: 6
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/menu.py
+          added: 21
+          removed: 2
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/theme.py
+          added: 2
+          removed: 29
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/display/menus/window_preferences.py
+          added: 10
+          removed: 0
+        - path: src/punt_lux/display/render_loop.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/display/setup.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/display/terminal/buffer.py
+          added: 12
+          removed: 10
+        - path: src/punt_lux/display/terminal/cell_style.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/terminal/cursor.py
+          added: 68
+          removed: 0
+        - path: src/punt_lux/display/terminal/legible_text.py
+          added: 70
+          removed: 0
+        - path: src/punt_lux/display/terminal/painter.py
+          added: 21
+          removed: 18
+        - path: src/punt_lux/display/terminal/remote.py
+          added: 9
+          removed: 2
+        - path: src/punt_lux/display/terminal/remote_pool.py
+          added: 11
+          removed: 1
+        - path: src/punt_lux/display/terminal/render_state.py
+          added: 6
+          removed: 25
+        - path: src/punt_lux/display/terminal/row_builder.py
+          added: 49
+          removed: 19
+        - path: src/punt_lux/display/terminal/theme.py
+          added: 0
+          removed: 35
+        - path: src/punt_lux/display/terminal/view.py
+          added: 16
+          removed: 7
+        - path: src/punt_lux/display/theme/lux_theme.py
+          added: 78
+          removed: 5
+        - path: src/punt_lux/display/theme/terminal_colours.py
+          added: 46
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 10
+          removed: 1
+        - path: src/punt_lux/display/window_placement.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/window_settings.py
+          added: 38
+          removed: 23
+        - path: src/punt_lux/terminal/snapshot_encoding.py
+          added: 3
+          removed: 0
+        - path: tests/cli/test_display.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_display_get_theme.py
+          added: 7
+          removed: 3
+        - path: tests/display/connection/test_peer_handler.py
+          added: 2
+          removed: 2
+        - path: tests/display/replica/test_menu_replica.py
+          added: 3
+          removed: 3
+        - path: tests/display/terminal/test_cursor.py
+          added: 84
+          removed: 0
+        - path: tests/display/terminal/test_legible_text.py
+          added: 158
+          removed: 0
+        - path: tests/display/terminal/test_theme_reaches_terminals.py
+          added: 96
+          removed: 0
+        - path: tests/display/test_arrival_applier.py
+          added: 2
+          removed: 2
+        - path: tests/display/test_render_loop.py
+          added: 10
+          removed: 8
+        - path: tests/display/test_window_settings.py
+          added: 35
+          removed: 38
+        - path: tests/display/theme/test_frame_chip.py
+          added: 1
+          removed: 1
+        - path: tests/display/theme/test_lux_theme.py
+          added: 2
+          removed: 2
+        - path: tests/display/theme/test_theme_contrast.py
+          added: 39
+          removed: 0
+        - path: tests/display/theme/test_tile_border.py
+          added: 12
+          removed: 6
+        - path: tests/menu_doubles.py
+          added: 8
+          removed: 0
+        - path: tests/operations/test_display_control_operations.py
+          added: 4
+          removed: 4
+        - path: tests/rest/test_display_routes.py
+          added: 4
+          removed: 2
+        - path: tests/test_menu_projections.py
+          added: 1
+          removed: 1
+        - path: tests/test_protocol.py
+          added: 8
+          removed: 3
+        - path: tests/tools/test_display_parts.py
+          added: 4
+          removed: 1
+      evidence:
+        - name: commit 1e9f44c682bde9403b2176189116250aa7b83125, pre-commit hook on
+          status: pass
+        - name: 'make test-integration on the final code: 220 passed (.tmp/integration.txt)'
+          status: pass
+        - name: make lint and make type on the final code (.tmp/lint.txt, .tmp/type.txt)
+          status: pass
+        - name: tests/display, tests/terminal, tests/pty on the final code (.tmp/rerun.txt)
+          status: pass
+        - name: make check-oo and check-coupling pass with the leader's baselines, run by the leader and the commit hook
+          status: pass
+        - name: 'last full test run, before the cursor, docstring, lambda and stub edits: 18060 passed, 1 failed (.tmp/make-check-all.txt)'
+          status: fail
+        - name: test_dial_cross_host_builds_a_connectable_display_link failed there on a connection reset and passed on rerun (.tmp/rerun.txt at the time)
+          status: pass
+        - name: 'failing first: .tmp/theme-fail.xml, legible-fail.txt, panels-fail.txt, review-fail.txt, cursor-fail.txt'
+          status: pass
+        - name: 'passing: .tmp/theme-pass.txt, legible-pass.txt, panels-pass.txt, review-pass.txt, rerun.txt'
+          status: pass
+        - name: 'screenshots .tmp/shots: theme-menu, black-panels, white-panels, black-blocks, white-blocks, black-cursor, white-cursor, white-chip, black-chip-selection, white-selection'
+          status: pass
+        - name: 200x50 htop-like row rebuild median 2.68 ms before the block-graphics change, 2.15 ms after; drawing not measured
+          status: pass
+      open_questions:
+        - The leader runs the full make check on the commit; the full run predates the cursor, docstring, lambda and type-stub edits.
+        - luxd-pty answers a program's background colour query without knowing the theme; fixing it needs a wire change.
+        - The terminal font has no Powerline arrow, so it draws as a missing glyph.
+        - The theme choice is not saved across Display restarts (PL-2431).
+        - The README line about 17 themes is the leader's to fix.
+      prose: |
+        Also committed outside the write set: typings/pyghostty/_ffi.pyi (six constants,
+        approved by the leader) and the .punt-labs/oo-ratchet files the leader wrote.
+        RenderState's cursor state moved into a new Cursor class.

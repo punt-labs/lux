@@ -41,4 +41,7 @@ class SnapshotEncoding(StrEnum):
             return restore_binary(data)
         term = tracked_terminal(cols, rows)
         term.feed(data)
+        # The repaint states the sender's 16 colours as program overrides;
+        # reset them so this terminal's own palette applies.
+        term.feed(b"\x1b]104\x1b\\")
         return term

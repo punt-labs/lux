@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Self
 import numpy as np
 
 from punt_lux.display.terminal.cell_layout import CellLayout, cell_layout
+from punt_lux.display.terminal.legible_text import LegibleText
 from punt_lux.display.terminal.model import RGB, BgSpan, CellStyle, Row, Run
 from punt_lux.terminal.ffi import ffi, init_sized, lib
 
@@ -55,6 +56,7 @@ class RowBuilder:
     _styles: dict[int, CellStyle]
     _fg: RGB
     _bg: RGB
+    _default: CellStyle
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -68,8 +70,7 @@ class RowBuilder:
         self._utf8_buf = ffi.new("GhosttyBuffer*")
         self._utf8_buf.ptr, self._utf8_buf.cap = self._utf8, len(self._utf8)
         self._styles = {}
-        self._fg = (204, 204, 204)  # the terminal's defaults, set per update
-        self._bg = (30, 30, 30)
+        self.set_defaults((204, 204, 204), (30, 30, 30))  # replaced per update
         return self
 
     def close(self) -> None:
@@ -97,7 +98,8 @@ class RowBuilder:
         )
         if plain:
             text = codepoints.tobytes().decode("utf-32-le").rstrip(" ")
-            return Row([Run(0, text, len(text), self._fg)] if text else [], [])
+            runs = self._runs(0, text, len(text), self._default, wide=False)
+            return Row(runs if text else [], [])
 
         lib.ghostty_render_state_row_get(
             row_iterator, lib.GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, self._cells
@@ -154,18 +156,18 @@ class RowBuilder:
         if kind == self._layout.tag_grapheme or is_wide:
             glyph = self._grapheme(start)
             if glyph.strip(" "):
-                runs.append(
-                    self._run(start, glyph, 2 if is_wide else 1, style, wide=is_wide)
+                runs += self._runs(
+                    start, glyph, 2 if is_wide else 1, style, wide=is_wide
                 )
             return
         text = codepoints[start:end].tobytes().decode("utf-32-le").rstrip(" ")
         if text:
-            runs.append(self._run(start, text, len(text), style, wide=False))
+            runs += self._runs(start, text, len(text), style, wide=False)
 
     def _cell_style(self, style_id: int, x: int) -> CellStyle:
         """Resolve a style id (cached for this row); 0 is the default style."""
         if style_id == 0:
-            return CellStyle(self._fg, None)
+            return self._default
         if (cached := self._styles.get(style_id)) is not None:
             return cached
         cells, get, st = (
@@ -181,9 +183,13 @@ class RowBuilder:
         bg = self._resolved(lib.GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR)
         if st.inverse:
             fg, bg = (bg or self._bg), fg
+        asked = fg
+        if LegibleText.is_themed(st):
+            fg = LegibleText.colour_for(fg, bg or self._bg)
         style = CellStyle(
             fg=fg,
             bg=bg,
+            graphic_fg=asked,
             bold=bool(st.bold),
             italic=bool(st.italic),
             underline=st.underline > 0,
@@ -211,27 +217,51 @@ class RowBuilder:
         raw: bytes = ffi.buffer(self._utf8, self._utf8_buf.len)[:]
         return raw.decode("utf-8", "replace")
 
+    def set_defaults(self, fg: RGB, bg: RGB) -> None:
+        """Take the terminal's default colours for the rows built from now on."""
+        self._fg, self._bg = fg, bg
+        self._default = CellStyle(LegibleText.colour_for(fg, bg), None, fg)
+
     @property
     def fg(self) -> RGB:
         return self._fg
-
-    @fg.setter
-    def fg(self, value: RGB) -> None:
-        self._fg = value
 
     @property
     def bg(self) -> RGB:
         return self._bg
 
-    @bg.setter
-    def bg(self, value: RGB) -> None:
-        self._bg = value
-
     @staticmethod
-    def _run(x: int, text: str, ncells: int, style: CellStyle, *, wide: bool) -> Run:
-        return Run(
-            x, text, ncells, style.fg, style.bold, style.italic, style.underline, wide
-        )
+    def _runs(
+        x: int, text: str, ncells: int, style: CellStyle, *, wide: bool
+    ) -> list[Run]:
+        """Make ``text`` into runs, block graphics apart in the colour asked for."""
+        parts = [text]
+        if style.graphic_fg != style.fg and LegibleText.GRAPHICS.search(text):
+            # A wide glyph or a cluster is one glyph and cannot be cut.
+            parts = (
+                ["", text]
+                if wide or len(text) != ncells
+                else LegibleText.GRAPHICS.split(text)
+            )
+        runs: list[Run] = []
+        for index, part in enumerate(parts):  # odd parts are the graphics
+            if part:
+                cells = ncells if len(parts) < 3 else len(part)
+                colour = style.graphic_fg if index % 2 else style.fg
+                runs.append(
+                    Run(
+                        x,
+                        part,
+                        cells,
+                        colour,
+                        style.bold,
+                        style.italic,
+                        style.underline,
+                        wide,
+                    )
+                )
+                x += cells
+        return runs
 
     @staticmethod
     def _add_bg(

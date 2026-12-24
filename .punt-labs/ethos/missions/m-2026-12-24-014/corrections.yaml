@@ -1,0 +1,12 @@
+entries:
+    - correction:
+        author: claude
+        claim: files_changed lists every file the commit changed
+        corrected: Commit 1e9f44c6 also changes typings/pyghostty/_ffi.pyi (six constants), outside the write set and approved by the leader during the mission, and four ratchet files the leader wrote. The result names the stub only in its prose.
+        kind: factual
+        mission: m-2026-12-24-014
+        round: 0
+      created_at: "2026-12-24T21:42:28Z"
+      id: c4b9de47522f43eec7b75601c00f201c
+mission: m-2026-12-24-014
+version: 1

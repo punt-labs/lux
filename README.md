@@ -123,7 +123,7 @@ program.
 - **Agents can read the screen** --- an agent can check exactly what Lux is showing, element by element, without a screenshot
 - **A tidy desktop** --- each result opens in its own frame; frames can be tabbed, docked, and closed, and new ones never steal focus
 - **Nothing lost on restart** --- if the window closes or crashes, everything comes back when it reopens
-- **Themes** --- 17 color themes, chosen from the menu
+- **Themes** --- Black is Black (the default) and White is White, chosen from the menu; open terminals follow
 
 ## What It Looks Like
 

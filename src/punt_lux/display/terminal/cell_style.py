@@ -13,6 +13,7 @@ class CellStyle:
 
     fg: RGB
     bg: RGB | None  # None: the terminal's default background
+    graphic_fg: RGB  # for glyphs whose colour is the content, never corrected
     bold: bool = False
     italic: bool = False
     underline: bool = False

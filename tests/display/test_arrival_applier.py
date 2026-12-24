@@ -129,11 +129,11 @@ class TestWhereEachArrivalGoes:
 
     def test_a_theme_is_applied_to_the_window_settings(self) -> None:
         parts = _Parts()
-        message = ThemeMessage(theme="light")
+        message = ThemeMessage(theme="white_is_white")
 
         parts.applier.apply(ThemeArrived(_HUB_A, message))
 
-        parts.settings.apply_theme.assert_called_once_with("light")
+        parts.settings.apply_theme.assert_called_once_with("white_is_white")
 
     def test_a_peer_that_identified_is_noted_for_addressing(self) -> None:
         parts = _Parts()
