@@ -17,6 +17,11 @@ if TYPE_CHECKING:
 
 def test_a_fresh_report_has_failed_nothing() -> None:
     assert DoctorReport().failed == 0
+    assert json.loads(DoctorReport().render_json()) == {
+        "checks": [],
+        "passed": 0,
+        "failed": 0,
+    }
 
 
 def test_json_distinguishes_required_failures_from_advisories() -> None:

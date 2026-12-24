@@ -71,8 +71,9 @@ function sourceMatches(folder, sources) {
       const plugins = row(info ?? {}).plugins
       return Array.isArray(plugins) && plugins.includes(folder)
     })
-    if (!stat || (manual && resolve(folder) !== resolve(link))) {
-      if (resolve(folder) === link) {
+    const managed = stat && (!manual || resolve(folder) === resolve(link))
+    if (!managed) {
+      if (resolve(folder) === resolve(link)) {
         return false
       }
       const pinned = dirname(resolve(folder)) === join(store, 'lux-opencode')
@@ -84,7 +85,7 @@ function sourceMatches(folder, sources) {
       if (!pinned) {
         return true
       }
-    } else if (!stat.isFile()) {
+    } else if (!stat?.isFile()) {
       return false
     }
     const target = realpathSync(folder)
@@ -99,7 +100,7 @@ function sourceMatches(folder, sources) {
     ) {
       return false
     }
-    if (stat) {
+    if (managed) {
       const recorded = readFileSync(receipt, 'utf8')
       if (readlinkSync(link) !== recorded || realpathSync(link) !== target) {
         return false

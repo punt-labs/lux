@@ -123,6 +123,10 @@ await test('doctor distinguishes a matching pin, managed installation and stale 
     /managed plugins\/punt-lux.*ok Display response/s,
   )
   writeFileSync(receipt, join(store, 'private-token'))
+  assert.match(
+    probe(inventory(target, true), home, script),
+    /manual version pin.*ok Display response/s,
+  )
   assert.match(probe(inventory(link), home, script), /fail OpenCode installation source:/)
 })
 
