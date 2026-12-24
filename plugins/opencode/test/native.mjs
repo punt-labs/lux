@@ -151,6 +151,16 @@ try {
           (m) => m.type === 'synthetic' && JSON.stringify(m).includes('Lux input is waiting'),
         )
       assert.equal(await wake(a, true), true)
+      await rpc.disconnect({ sessionID: a.id }, { location })
+      assert.equal(await wake(a), false)
+      assert.equal((await sidebar(a)).wakeRequested, true)
+      await connect(a)
+      assert.equal(await wake(a), true)
+      assert.deepEqual(await choices(a, 'topic'), ['build.test'])
+      assert.equal(await wake(b), false)
+      console.log(
+        'Explicit disconnect paused wake. Reconnect restored the topic and grant for its owner only.',
+      )
       assert.equal((await run('topic-publish', 'build.test {"job":"private result"}')).error, false)
       const deadline = AbortSignal.timeout(8000)
       while (!(await resumed(a)).length) {

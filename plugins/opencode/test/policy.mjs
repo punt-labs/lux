@@ -24,6 +24,8 @@ const repo = join(root, 'checkout')
 const other = join(root, 'linked')
 const location = { directory: join(repo, 'src') }
 const plugin = process.env.LUX_TEST_PLUGIN ?? fileURLToPath(new URL('../', import.meta.url))
+const wheel = process.env.LUX_TEST_CLI
+const previousWheel = process.env.LUX_TEST_PREVIOUS_CLI
 /** @type {NodeJS.ProcessEnv} */
 const env = {
   HOME: home,
@@ -38,6 +40,15 @@ if (process.env.LUX_TEST_SOCKET) {
 }
 /** @param {...string} args */
 const git = (...args) => execFileSync(executable('git'), args, { env, cwd: root })
+
+/** Exercise the installed CLI in the private home. @param {string} cli */
+function install(cli) {
+  execFileSync(cli, ['install', '--plugins', 'opencode', '--non-interactive'], {
+    env,
+    cwd: home,
+    timeout: 90000,
+  })
+}
 const hub = await connect(url)
 
 /** Keep the first successful observation so callers need not sample a changing screen twice.
@@ -228,6 +239,26 @@ async function terminal(id) {
     )
     await submit('connect')
     await until(() => screen().includes('Lux connected'), 'explicit connect before reload')
+    if (wheel && previousWheel) {
+      const link = join(home, '.config/opencode/plugins/punt-lux')
+      const old = await realpath(link)
+      const config = join(home, '.config/opencode/opencode.json')
+      const before = await readFile(config)
+      const prior = await owners()
+      install(wheel)
+      assert.notEqual(await realpath(link), old)
+      assert.deepEqual(await readFile(config), before)
+      tmux('respawn-pane', '-k', 'opencode', '--standalone', '--session', id)
+      await until(async () => {
+        const now = await owners()
+        return screen().includes('No scenes') && now.length === 1 && now[0] !== prior[0]
+      }, 'upgrade retained connection')
+      console.log(
+        'Installed upgrade preserved checkout configuration and restored the existing connection preference',
+      )
+    }
+    await submit('wake-on')
+    await until(() => screen().includes('Wake on'), 'explicit wake-on')
     const previous = await owners()
     tmux('send-keys', '/reload')
     await until(
@@ -247,14 +278,18 @@ async function terminal(id) {
         now[0] !== previous[0]
       )
     }, 'reload reconnects')
-    console.log('Reload kept Lux connected')
+    await until(() => screen().includes('Wake on'), 'reload restores wake')
+    console.log('Reload kept Lux connected and restored wake')
     const reloaded = await owners()
     tmux('respawn-pane', '-k', 'opencode', '--standalone', '--session', id)
     await until(async () => {
       const now = await owners()
       return screen().includes('No scenes') && now.length === 1 && now[0] !== reloaded[0]
     }, 'restart reconnects')
-    console.log('Terminal and server restart restored the connection under a fresh owner')
+    await until(() => screen().includes('Wake on'), 'restart restores wake')
+    await submit('wake-off')
+    await until(() => screen().includes('Wake off'), 'explicit wake-off')
+    console.log('Terminal and server restart restored connection and wake under a fresh owner')
     await picker()
     tmux('send-keys', 'Down', 'Down', 'Enter')
     await until(() => screen().includes('▶ Lux (idle)'), 'collapsed sidebar')
@@ -491,7 +526,7 @@ try {
   await writeFile(
     join(home, '.config/opencode/opencode.json'),
     JSON.stringify({
-      plugins: [plugin],
+      plugins: wheel ? [] : [plugin],
       model: 'probe/test',
       providers: {
         probe: {
@@ -504,6 +539,9 @@ try {
       },
     }),
   )
+  if (wheel) {
+    install(previousWheel ?? wheel)
+  }
   git('init', '-q', repo)
   await mkdir(location.directory)
   await mkdir(join(repo, '.claude'))

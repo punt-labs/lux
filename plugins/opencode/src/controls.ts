@@ -61,7 +61,7 @@ export function rows(width: number, compact: boolean, state?: Sidebar, aside = t
   const label = count === 1 ? '1 scene' : `${count} scenes`
   const connected = status === 'connected'
   const summary = connected
-    ? `${count ? label : 'idle'}${state?.wake ? ' · wake' : ''}`
+    ? `${count ? label : 'idle'}${state?.wake ? ' · wake' : state?.wakeRequested ? ' · wake paused' : ''}`
     : status === 'offline'
       ? 'display offline'
       : (status ?? '…')
@@ -114,18 +114,32 @@ export function rows(width: number, compact: boolean, state?: Sidebar, aside = t
     ],
     connected ? undefined : disabled ? 'enable' : 'connect',
   )
+  if (connected || status === 'offline' || state.wakeRequested) {
+    pair(
+      [
+        {
+          text: (state.wake
+            ? '  Wake on'
+            : state.wakeRequested
+              ? width < 18
+                ? '  Wake paused'
+                : '  Wake on · paused'
+              : '  Wake off'
+          ).slice(0, width),
+          tone: state.wake ? 'warning' : 'muted',
+        },
+      ],
+      'wake',
+    )
+  }
+  if (state.delivery) {
+    const full = `  Delivery ${state.delivery}`
+    const compact = `  ${state.delivery.charAt(0).toUpperCase()}${state.delivery.slice(1)}`
+    pair([{ text: (full.length > width ? compact : full).slice(0, width), tone: 'warning' }])
+  }
   if (!connected && status !== 'offline') {
     return result
   }
-  pair(
-    [
-      {
-        text: (state.wake ? '  Wake on' : '  Wake off').slice(0, width),
-        tone: state.wake ? 'warning' : 'muted',
-      },
-    ],
-    'wake',
-  )
   result.push({
     parts: [{ text: `  ${count ? label : 'No scenes'}`.slice(0, width), tone: 'muted' }],
   })
