@@ -3921,3 +3921,7 @@
 {"ts":"2026-12-24T16:32:58Z","commit":"a494ffcb","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-24T16:38:25Z","commit":"a494ffcb","source":null,"files_scored":1348,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/pty/server.py":{"module_size":[72.0,73.0]}},"removed":[]}
 {"ts":"2026-12-24T16:38:31Z","commit":"a494ffcb","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-24T21:33:57Z","commit":"f12aad19","source":null,"files_scored":1348,"files_improved":1,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/cli/root_commands.py":{"avg_complexity":[3.0,3.17],"module_size":[113.0,115.0]},"src/punt_lux/service/doctor_report.py":{"avg_params":[0.75,0.6],"max_complexity":[4.0,3.0],"avg_complexity":[1.75,1.8],"module_size":[31.0,38.0]}},"removed":[]}
+{"ts":"2026-12-24T21:34:00Z","commit":"f12aad19","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-24T21:35:00Z","commit":"f12aad19","source":null,"files_scored":1348,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/service/doctor_report.py":{"module_size":[38.0,40.0]}},"removed":[]}
+{"ts":"2026-12-24T21:35:01Z","commit":"f12aad19","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
