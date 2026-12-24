@@ -6,6 +6,23 @@ Node 22.23 or later on a trusted, single-user machine. Use the Hub and Display
 from the same Lux build. An older Hub without the `lux.mcp-inbox` WebSocket
 subprotocol cannot host the plugin's owned frames.
 
+## Install and upgrade
+
+Run `lux install --plugins opencode` after installing or upgrading the Lux CLI.
+From a source checkout, `make install-opencode` builds and installs the wheels
+and runs that command. Neither command restarts the Hub, Display or terminals.
+OpenCode discovers `~/.config/opencode/plugins/punt-lux` automatically.
+`OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` can relocate that directory. Use
+the same environment for every upgrade and uninstall. To move the registration,
+uninstall with the old environment first, then install with the new one.
+
+If you previously pinned a Lux directory in `opencode.json`, remove that one
+entry and any separate Lux skills path before switching. Leave other plugins
+and skills in place. Do not add the discovery link to the plugins list.
+Run `/reload`, `opencode plugin list` and `lux doctor --host opencode`.
+Upgrades change the link target, so checkouts need no version-specific paths.
+Use `lux uninstall --plugins opencode` to remove only the managed registration.
+
 ## Load from source
 
 Run `npm ci --ignore-scripts` in `plugins/opencode`. Add the absolute path to this directory
