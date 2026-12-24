@@ -57,12 +57,16 @@
       "verified_tier": null,
       "dependencies": ["punt-lux"],
       "delivery": "manual",
-      "source": "plugins/skills",
+      "source": "plugins/pi",
       "published_root": "pi.zip",
       "install": "wheel",
       "transport": "native-cli",
       "host_minimum": ["skills"],
-      "inputs": ["plugins/skills/lux/SKILL.md", "tools/opencode_release.py"],
+      "inputs": [
+        "plugins/pi/package.json",
+        "plugins/shared/skills/lux/SKILL.md",
+        "tools/opencode_release.py"
+      ],
       "features": ["cli-guidance"],
       "checks": ["plugins/test/bundle.test.mjs", "plugins/test/install.test.mjs"]
     },
@@ -77,8 +81,9 @@
       "transport": "streamable-http",
       "host_minimum": ["local-plugins", "http-mcp"],
       "inputs": [
+        "plugins/devin/plugin.json",
         "plugins/devin/mcp.json",
-        "plugins/skills/lux/SKILL.md",
+        "plugins/shared/skills/lux/SKILL.md",
         "tools/opencode_release.py"
       ],
       "features": ["cli-guidance", "mcp-tools"],
