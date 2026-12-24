@@ -27,7 +27,10 @@ One daemon had two names.
 3. A client with a repository is named by its project, as before.
 4. Two owners that declare one friendly name are numbered: `Terminals`,
    `Terminals (2)` (DES-064, DES-116).
-5. Only the shown text changes. Connection ids, hidden ImGui ids, menu group
+5. A connection that declares again with a new friendly name takes it, and its
+   scenes are sent again. The roster renames a shared name only when the
+   connection that first took it declares the change.
+6. Only the shown text changes. Connection ids, hidden ImGui ids, menu group
    keys and the declared identity are unchanged. `session_ls` and the info
    panel's "Declared name" row report the declared name, `luxd-pty`, because
    they report what the client declared, not what a frame is called.

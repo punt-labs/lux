@@ -11,8 +11,8 @@ one's.
 
 Repo is the declared path rather than ``menu_label``, so a headless applet
 (``repo=None``) with two siblings under one session still groups: its
-``menu_label`` falls back to the four-part ``name``, which differs between
-siblings.
+``menu_label`` falls back to its friendly name, else the four-part ``name``,
+which differs between siblings.
 """
 
 from __future__ import annotations

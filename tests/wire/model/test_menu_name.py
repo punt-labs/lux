@@ -155,6 +155,60 @@ class TestAHeldNameNeverChanges:
         assert names.labels() == {}
 
 
+class TestRebasingAHolder:
+    def test_it_takes_a_free_name_bare(self) -> None:
+        names = _held("a")
+
+        names.rebase(ConnectionId("a"), "vox")
+
+        assert names.labels() == {ConnectionId("a"): "vox"}
+
+    def test_a_base_someone_else_holds_is_numbered(self) -> None:
+        names = _held("a")
+        names.take(ConnectionId("b"), "vox")
+
+        names.rebase(ConnectionId("a"), "vox")
+
+        assert names.labels()[ConnectionId("a")] == "vox (2)"
+
+    def test_the_same_base_keeps_the_number_held(self) -> None:
+        names = _held("a", "b")
+        names.drop([ConnectionId("a")])
+        before = names.labels()
+
+        names.rebase(ConnectionId("b"), before[ConnectionId("b")].split(" ")[0])
+
+        assert names.labels() == before
+
+    def test_nobody_else_moves(self) -> None:
+        names = _held("a", "b", "c")
+        before = names.labels()
+
+        names.rebase(ConnectionId("a"), "vox")
+
+        after = names.labels()
+        assert [after[ConnectionId(h)] for h in ("b", "c")] == [
+            before[ConnectionId(h)] for h in ("b", "c")
+        ]
+
+    def test_the_freed_name_goes_to_the_next_newcomer(self) -> None:
+        names = _held("a", "b")
+        freed = names.labels()[ConnectionId("a")]
+        base = names.bases()[ConnectionId("a")]
+        names.rebase(ConnectionId("a"), "vox")
+
+        names.take(ConnectionId("c"), base)
+
+        assert names.labels()[ConnectionId("c")] == freed
+
+    def test_a_holder_with_no_name_is_given_none(self) -> None:
+        names = _held("a")
+
+        names.rebase(ConnectionId("never-took-one"), "vox")
+
+        assert ConnectionId("never-took-one") not in names.labels()
+
+
 class TestSyncingToWhatIsWanted:
     """A holder is never renamed; a literal colliding with a held one is numbered."""
 

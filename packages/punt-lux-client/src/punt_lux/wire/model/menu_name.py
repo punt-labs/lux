@@ -5,8 +5,8 @@ things that behave differently. The base is what the client *is* called -- the
 repository it works in, or what it calls itself. The ordinal exists only to
 separate clients that read the same way. :class:`MenuName` is that pair;
 :class:`MenuNames` is every name held at once. A name is held until its holder
-goes: a departure frees the number, a newcomer takes the lowest free one, and
-nobody is renamed to a freed plain name.
+goes or is given another base: either frees the number, a newcomer takes the
+lowest free one, and nobody else is renamed to a freed plain name.
 
 Nothing here knows what a holder is beyond something to key names by. Who is
 still connected, and when a holder has gone, belong to
@@ -73,9 +73,10 @@ class MenuName:
 
 @final
 class MenuNames[H]:
-    """The names held right now; a held name never changes while its holder stays.
+    """The names held right now; a held name changes only on its holder's account.
 
-    :meth:`take` hands out the lowest free name. :meth:`drop` frees a departed
+    :meth:`take` hands out the lowest free name. :meth:`rebase` renames the one
+    holder asked for when its base changes. :meth:`drop` frees a departed
     holder's name and moves nobody: with ``lux``, ``lux (2)`` and ``lux (3)`` held
     and ``lux`` dropped, ``lux (2)`` and ``lux (3)`` stay as they are, and the next
     ``lux`` to arrive takes the free ``lux``.
@@ -93,7 +94,7 @@ class MenuNames[H]:
         """Give *holder* the lowest free name for *base*, unless it holds one already.
 
         A holder's name is its own for as long as it keeps it, so this never
-        renames anybody: taking is the one operation that adds. *reserved* are
+        renames anybody: taking is the one operation that adds a holder. *reserved* are
         labels the holders still to be named arrived with; a number never lands
         on one, so a client's own ``lux (2)`` is not taken by the second ``lux``.
         A label already held is never reserved against its holder: a base equal
@@ -102,6 +103,19 @@ class MenuNames[H]:
         if holder not in self._names:
             avoid = self._labels() | (reserved - {base})
             self._names[holder] = MenuName.unheld(base, avoid)
+
+    def rebase(self, holder: H, base: str) -> None:
+        """Rename *holder* to the lowest free name for *base*; move nobody else.
+
+        Nothing happens when *base* is the one already held, so a number is never
+        reassigned by repeating it. A holder with no name is given none: adding
+        one is :meth:`take`'s work.
+        """
+        held = self._names.get(holder)
+        if held is None or held.base == base:
+            return
+        others = self._labels() - {held.label}
+        self._names[holder] = MenuName.unheld(base, others)
 
     def sync(self, wanted: Mapping[H, str]) -> dict[H, str]:
         """Make the holders exactly *wanted* and return each one's label.

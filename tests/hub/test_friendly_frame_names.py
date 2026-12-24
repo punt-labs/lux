@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Self, final
+
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
@@ -85,3 +87,109 @@ class TestTheFriendlyNameIsOnlyShown:
         rows = _info_rows(owned)
 
         assert (rows["Declared name"], rows["Connection"]) == ("luxd-pty", "pty")
+
+
+@final
+class _Hub:
+    """The Hub's store and lifecycle, recording which scenes it owes a resend."""
+
+    _factory: HubStoreFactory
+    _dirty: list[SceneId]
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        self._dirty = []
+        self._factory.lifecycle.present_as(self, lambda _connection: None)
+        return self
+
+    def mark_dirty(self, scene_id: SceneId) -> None:
+        self._dirty.append(scene_id)
+
+    def mark_menus(self) -> None:
+        """Menus are not what these tests watch."""
+
+    def declare(self, connection: str, identity: ClientIdentity) -> list[SceneId]:
+        """Identify *connection* and return the scenes that owes a resend."""
+        self._dirty.clear()
+        self._factory.lifecycle.identify(ConnectionId(connection), identity, UNOBSERVED)
+        return list(self._dirty)
+
+    def show(self, connection: str, scene: str) -> None:
+        self._factory.display.replace_scene(
+            Scope.in_process(ConnectionId(connection)),
+            SceneId(scene),
+            [TextElement(id="t1", content="hi")],
+        )
+
+    def depart(self, connection: str) -> None:
+        self._factory.lifecycle.depart(ConnectionId(connection))
+
+    def names(self) -> dict[str, str]:
+        """Return the name each connection's frames carry."""
+        named = self._factory.clients.named_sessions()
+        return {str(cid): named.name_of(cid, "?") for cid in named.sessions}
+
+
+def _app(name: str, friendly: str | None = None) -> ClientIdentity:
+    return ClientIdentity(kind="app", name=name, friendly=friendly)
+
+
+def _applet(program: str, friendly: str | None = None) -> ClientIdentity:
+    name = f"lux · lux · #1a · {program}"
+    return ClientIdentity(kind="applet", name=name, friendly=friendly)
+
+
+class TestARedeclaredFriendlyName:
+    def test_the_owners_frames_take_it_and_are_resent(self) -> None:
+        hub = _Hub()
+        hub.declare("v", _app("voxd"))
+        hub.show("v", "player")
+        assert hub.names() == {"v": "voxd"}
+
+        resent = hub.declare("v", _app("voxd", "Vox Player"))
+
+        assert (hub.names(), len(resent)) == ({"v": "Vox Player"}, 1)
+
+    def test_the_same_name_again_changes_nothing(self) -> None:
+        hub = _Hub()
+        hub.declare("a", _app("voxd", "Vox Player"))
+        hub.declare("b", _app("other", "Vox Player"))
+        hub.show("b", "player")
+        before = hub.names()
+
+        resent = hub.declare("b", _app("other", "Vox Player"))
+
+        assert (hub.names(), resent) == (before, [])
+
+    def test_other_holders_keep_their_numbers(self) -> None:
+        hub = _Hub()
+        hub.declare("a", _app("one", "Player"))
+        hub.declare("b", _app("two", "Player"))
+        hub.declare("c", _app("three", "Player"))
+        hub.names()
+
+        hub.declare("a", _app("one", "Radio"))
+
+        assert hub.names() == {"a": "Radio", "b": "Player (2)", "c": "Player (3)"}
+
+
+class TestAppletsThatShareOneName:
+    def test_they_keep_the_first_ones_name_however_often_it_is_read(self) -> None:
+        hub = _Hub()
+        hub.declare("first", _applet("beads", "Beads"))
+        hub.names()
+        hub.declare("second", _applet("vox", "Vox"))
+
+        reads = [hub.names(), hub.names()]
+
+        assert reads == [{"first": "Beads", "second": "Beads"}] * 2
+
+    def test_a_sibling_stays_shared_after_the_first_one_leaves(self) -> None:
+        hub = _Hub()
+        hub.declare("first", _applet("beads"))
+        hub.declare("second", _applet("vox"))
+        shared = hub.names()["second"]
+        hub.depart("first")
+
+        assert hub.names() == {"second": shared}

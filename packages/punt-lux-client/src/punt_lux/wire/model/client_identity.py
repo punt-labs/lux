@@ -245,7 +245,8 @@ class ClientIdentity(BaseModel):
         What the Projects menu groups by (DES-103): the full path, not its last
         directory, so two checkouts that share a directory name stay apart. A root
         path (``/``, ``//``, ``/.``) is the checkout ``/``, so sessions there group
-        like any other; its label still falls back to the name (``menu_label``).
+        like any other; its label still falls back as ``menu_label`` does with no
+        repository.
         """
         # None = headless client: it declared no repository.
         if self.repo is None:
