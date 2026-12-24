@@ -6,6 +6,7 @@ Each rep runs every leg once, in a rotating order, so no leg always goes first.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -15,7 +16,7 @@ LEGS = ["direct", "unix", "tls"]
 
 PHASES: dict[str, list[list[str]]] = {
     "latency_quiet": [["latency", "--n", "2000"]],
-    "latency_flood": [["latency", "--n", "2000", "--flood"]],
+    "latency_flood": [["latency", "--n", "500", "--flood"]],
     "throughput": [["throughput", "--megabytes", "200"]],
     "attach_empty": [["attach", "--n", "30"]],
     "attach_history": [["attach", "--n", "30", "--history"]],
@@ -46,8 +47,8 @@ def run_phase(state: str, phase: str, reps: int) -> None:
     legs = LEGS if phase.startswith(("latency", "throughput", "input", "keyrate", "ceiling")) else LEGS[:2]
     if phase.startswith("attach"):
         legs = LEGS
-    out = HERE / "results" / f"{phase}.jsonl"
-    out.parent.mkdir(exist_ok=True)
+    out = HERE / "results" / os.environ.get("RESULTS_SUBDIR", "") / f"{phase}.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
     py = str(HERE.parents[1] / ".venv" / "bin" / "python")
     for rep in range(reps):
         order = legs[rep % len(legs) :] + legs[: rep % len(legs)]

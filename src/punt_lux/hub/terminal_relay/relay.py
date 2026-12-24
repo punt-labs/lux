@@ -21,8 +21,9 @@ from typing import Self
 
 logger = logging.getLogger(__name__)
 
-CHUNK = 256 * 1024
-WRITE_HIGH_WATER = 256 * 1024
+# LUX_SPIKE_RELAY_BUF shrinks both the read size and the write high-water mark.
+CHUNK = int(os.environ.get("LUX_SPIKE_RELAY_BUF", 256 * 1024))
+WRITE_HIGH_WATER = CHUNK
 
 
 @dataclass(frozen=True, slots=True)

@@ -80,6 +80,11 @@ def start(root: Path, host: str = "127.0.0.1") -> dict[str, object]:
             "LUX_SPIKE_RELAY_CERT": str(cert),
             "LUX_SPIKE_RELAY_KEY": str(key),
             "LUX_SPIKE_RELAY_STATS": str(root / "hub-stats.txt"),
+            **(
+                {"LUX_SPIKE_RELAY_BUF": os.environ["LUX_SPIKE_RELAY_BUF"]}
+                if "LUX_SPIKE_RELAY_BUF" in os.environ
+                else {}
+            ),
         },
     )
     port_file = root / "home" / ".punt-labs" / "lux" / "hub.port"

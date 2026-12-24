@@ -231,22 +231,26 @@ def run_latency(args: argparse.Namespace, state: dict) -> None:
 
     v.data_hook = hook
     lat: list[float] = []
-    for i in range(args.n):
+    lost = 0
+    for _i in range(args.n):
         waiting.append(time.perf_counter_ns())
         v.type(ch, PROBE)
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + (2.0 if flood else 20.0)
         while waiting and time.monotonic() < deadline:
-            v.poll(0.5)
+            v.poll(0.2)
         if waiting:
-            raise TimeoutError(f"probe {i} never echoed")
+            # Under flood the daemon may replace skipped output with a snapshot,
+            # so the echo byte is never delivered as DATA: count it, move on.
+            waiting.clear()
+            lost += 1
+            continue
         lat.append(echoed[-1] / 1e6)
-        if not flood:
-            pass
-        else:
+        if flood:
             time.sleep(0.002)
     v.data_hook = None
     v.kill(name)
-    emit(args, meta(args, flood=flood, ms=pcts(lat), bytes_in=v.bytes_in, resets=v.resets))
+    emit(args, meta(args, flood=flood, ms=pcts(lat) if lat else None, lost=lost,
+                    probes=args.n, bytes_in=v.bytes_in, resets=v.resets))  # fmt: skip
 
 
 def run_throughput(args: argparse.Namespace, state: dict) -> None:
@@ -256,14 +260,16 @@ def run_throughput(args: argparse.Namespace, state: dict) -> None:
     total = args.megabytes * 1024 * 1024
     got = [0]
     seen: list[int] = []
+    last = [0]  # wall-clock ns of the last DATA frame
     tail = bytearray()
 
     def hook(c: int, payload: bytes, t_ns: int) -> None:
         got[0] += len(payload)
+        last[0] = time.time_ns()
         tail.extend(payload)
         del tail[:-64]
         if b"ENDMARK" in tail and not seen:
-            seen.append(time.time_ns())
+            seen.append(last[0])
 
     v.data_hook = hook
     cmd = (f"head -c {total} /dev/zero | tr '\\0' 'x'; "
@@ -272,15 +278,22 @@ def run_throughput(args: argparse.Namespace, state: dict) -> None:
     t0_wall = time.time_ns()
     v.type(ch, cmd.encode() + b"\n")
     end = time.monotonic() + 240
-    while not seen and time.monotonic() < end:
-        v.poll(1.0)
-    dt = time.perf_counter() - t0
+    # Done when the program has finished and the viewer has gone quiet: the
+    # marker text itself can be absorbed into a snapshot, so it is not required.
+    while time.monotonic() < end:
+        v.poll(0.2)
+        if stamp.exists() and last[0] and time.time_ns() - last[0] > 300_000_000:
+            break
+    if not stamp.exists():
+        raise TimeoutError(f"program did not finish; {got[0]} bytes seen")
+    seen = seen or [last[0]]
+    dt = (last[0] - t0_wall) / 1e9  # until the last byte reached the viewer
     done_ns = int(stamp.read_text())
     v.data_hook = None
     v.kill(name)
     emit(args, meta(args, bytes=got[0], seconds=dt, resets=v.resets,
                     snapshot_bytes=v.snapshot_bytes, mb_per_s=got[0] / dt / 1e6,
-                    drain_ms=(seen[0] - done_ns) / 1e6,
+                    drain_ms=max(0, last[0] - done_ns) / 1e6, marker_seen=bool(tail.endswith(b'ENDMARK\r\n') or b'ENDMARK' in tail),
                     program_done_after_s=(done_ns - t0_wall) / 1e9))  # fmt: skip
 
 
@@ -407,9 +420,15 @@ def run_many(args: argparse.Namespace, state: dict, *, count: int) -> None:
             echoed.append((t_ns - waiting.pop()) / 1e6)
 
     v.data_hook = hook
+    sent_at = 0.0
+    lost = 0
     while th.poll() is None:
+        if waiting and time.monotonic() - sent_at > 2.0:
+            waiting.clear()  # absorbed into a snapshot; count it and go on
+            lost += 1
         if args.latency and not waiting:
             waiting.append(time.perf_counter_ns())
+            sent_at = time.monotonic()
             v.type(probe_ch, PROBE)
         v.poll(0.01)
     out = json.loads(th.stdout.read())
@@ -421,7 +440,7 @@ def run_many(args: argparse.Namespace, state: dict, *, count: int) -> None:
         v.kill(n)
     emit(args, meta(args, terminals=count, seconds=elapsed, flood_mb_per_s=flood_mb_s,
                     show_ms=pcts(out["show"]), ping_ms=pcts(out["ping"]),
-                    echo_ms=pcts(echoed) if echoed else None,
+                    echo_ms=pcts(echoed) if echoed else None, echo_lost=lost, echo_n=len(echoed),
                     hub_cpu_s=cpu1 - cpu0, hub_cpu_pct=(cpu1 - cpu0) / elapsed * 100,
                     hub_rss_start=rss0, hub_rss_end=rss1))  # fmt: skip
 

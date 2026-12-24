@@ -1,0 +1,12 @@
+{"mode": "latency", "leg": "direct", "run": 0, "t": 1798091211.5964587, "load1_start": 7.4345703125, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 7.4345703125}
+{"mode": "latency", "leg": "unix", "run": 0, "t": 1798091233.2009888, "load1_start": 8.03857421875, "failed": "TimeoutError: probe 1 never echoed", "load1_end": 8.03857421875}
+{"mode": "latency", "leg": "tls", "run": 0, "t": 1798091254.8482008, "load1_start": 8.9052734375, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 8.9052734375}
+{"mode": "latency", "leg": "unix", "run": 1, "t": 1798091276.4715173, "load1_start": 9.455078125, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 9.455078125}
+{"mode": "latency", "leg": "tls", "run": 1, "t": 1798091298.4059694, "load1_start": 10.568359375, "failed": "TimeoutError: probe 1 never echoed", "load1_end": 10.568359375}
+{"mode": "latency", "leg": "direct", "run": 1, "t": 1798091320.0376844, "load1_start": 10.75146484375, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 10.75146484375}
+{"mode": "latency", "leg": "tls", "run": 2, "t": 1798091341.724028, "load1_start": 10.82275390625, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 10.82275390625}
+{"mode": "latency", "leg": "direct", "run": 2, "t": 1798091363.3575304, "load1_start": 10.22265625, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 10.22265625}
+{"mode": "latency", "leg": "unix", "run": 2, "t": 1798091384.988746, "load1_start": 9.736328125, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 9.736328125}
+{"mode": "latency", "leg": "direct", "run": 3, "t": 1798091406.5463698, "load1_start": 9.2763671875, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 9.2763671875}
+{"mode": "latency", "leg": "unix", "run": 3, "t": 1798091428.1502178, "load1_start": 8.8994140625, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 8.8994140625}
+{"mode": "latency", "leg": "tls", "run": 3, "t": 1798091449.700199, "load1_start": 8.77880859375, "failed": "TimeoutError: probe 0 never echoed", "load1_end": 8.77880859375}
