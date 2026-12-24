@@ -310,6 +310,12 @@ def test_a_subscribe_frame_round_trips_through_the_wire() -> None:
         frame.model_dump_json()
         == '{"kind":"subscribe","topics":["music.play","music.stop"]}'
     )
+    assert SubscribeFrame.model_validate_json(frame.model_dump_json()) == frame
+    removal = SubscribeFrame(topics=(), remove=("music.play",))
+    assert removal.model_dump_json() == (
+        '{"kind":"subscribe","topics":[],"remove":["music.play"]}'
+    )
+    assert SubscribeFrame.model_validate_json(removal.model_dump_json()) == removal
 
 
 def test_short_lived_connections_back_off_and_clear_live_identity(

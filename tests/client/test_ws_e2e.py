@@ -39,6 +39,7 @@ import uvicorn
 from punt_lux.client._rest_transport import _RestTransport
 from punt_lux.client.hub_client import LuxHubClient
 from punt_lux.client.rest_loopback import LoopbackTransport
+from punt_lux.client.topic_choices import AppTopics
 from punt_lux.hub.hub import hub
 from punt_lux.hub.luxd import build_app
 from punt_lux.hub.replicator_instance import hub_callback_router
@@ -137,6 +138,42 @@ def test_shared_subscription_delivers_until_local_withdrawal() -> None:
             assert hub.publish(conn, shared, {}) == 1
             await _until(lambda: len(received) == 3)
             assert received[-1] == shared
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    with _running_luxd() as port:
+        asyncio.run(drive(port))
+
+
+def test_withdrawal_before_delivery_on_a_running_listener(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    identity = ClientIdentity(kind="app", name="queued-withdrawal")
+    conn = identity.connection_id
+    seen: list[str] = []
+    listener = LuxHubClient.connect(
+        identity,
+        on_callback=lambda _key: None,
+        on_event=lambda topic, _payload: seen.append(topic),
+        renew_interval=15,
+    )
+    listener.subscribe("queued", "marker")
+
+    async def drive(port: int) -> None:
+        HubPaths().port_path.write_text(str(port))
+        task = asyncio.create_task(listener.listen())
+        try:
+            await _until(lambda: Topic("queued") in hub.topics_for(conn))
+            # The separate editor acts before yielding to the reader.
+            assert hub.publish(conn, Topic("queued"), {}) == 1
+            AppTopics(identity).change((), ("queued",))
+            assert hub.publish(conn, Topic("marker"), {}) == 1
+            await _until(lambda: "marker" in seen)
+            assert seen == ["marker"]
+            await _until(lambda: Topic("queued") not in hub.topics_for(conn))
         finally:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
