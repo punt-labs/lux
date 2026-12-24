@@ -1,7 +1,7 @@
 import { accessSync, constants, realpathSync, statSync } from 'node:fs'
 import { delimiter, dirname, isAbsolute, join, sep } from 'node:path'
 
-type Tool = 'git' | 'npm' | 'tar' | 'opencode' | 'claude' | 'tmux' | 'xdotool'
+type Tool = 'git' | 'npm' | 'tar' | 'opencode' | 'claude' | 'tmux' | 'xdotool' | 'uv' | 'curl'
 
 function trusted(path: string) {
   const { uid, gid, mode } = statSync(path)

@@ -79,7 +79,7 @@ function sourceMatches(folder, sources) {
       const pinned = dirname(resolve(folder)) === join(store, 'lux-opencode')
       info(
         pinned
-          ? 'OpenCode source: manual version pin. Use lux install --plugins opencode for managed upgrades.'
+          ? 'OpenCode source: manual version pin. Remove the pin and run sh install.sh --plugins opencode for managed upgrades.'
           : 'OpenCode source: manual registration.',
       )
       if (!pinned) {
@@ -160,7 +160,7 @@ function registration(registry) {
   const plugin = plugins[0]
   const active =
     plugins.length === 1 && plugin !== undefined && row(plugin.state).status === 'active'
-  report(active, 'OpenCode registration', 'run lux install --plugins opencode and /reload')
+  report(active, 'OpenCode registration', 'run sh install.sh --plugins opencode and /reload')
   if (!active) {
     return false
   }
@@ -169,7 +169,7 @@ function registration(registry) {
     report(
       false,
       'OpenCode installation source',
-      'check opencode plugin list, reinstall the matching Lux plugin and /reload',
+      'check opencode plugin list, run sh install.sh --plugins opencode and /reload',
     )
     return false
   }
@@ -179,7 +179,7 @@ function registration(registry) {
   report(
     pkg.name === '@punt-labs/lux-opencode' && pkg.version === version,
     `Lux plugin version ${version}`,
-    'install the matching plugin and CLI together',
+    'run sh install.sh --plugins opencode for matching CLI and plugin versions',
   )
   const features = row(plugin.features ?? {})
   report(

@@ -8,19 +8,10 @@
 [![Python](https://img.shields.io/pypi/pyversions/punt-lux)](https://pypi.org/project/punt-lux/)
 [![Working Backwards](https://img.shields.io/badge/Working%20Backwards-hypothesis-9E9E9E)](prfaq.pdf)
 
-Lux is one window on your desktop where coding agents run and show their work.
-Agents such as Claude Code run in Lux terminals. Next to them, agents and other
-programs draw charts, tables, forms, and control panels that stay live: they
-update while you watch, and your clicks go back to whoever drew them. In the
-picture below, one Claude Code session has charted a week of pull requests,
-and vox, a text-to-speech tool, has added its voice controls and music player.
-
-Lux is multi-host and multi-agent by design. The background service that holds
-what is shown, the window that draws it, and the service that runs the
-terminals are separate processes that talk over a protocol. One window shows
-agents and programs running on several of your machines at once, and any
-number of them can draw in it. Lux is not multi-user yet: it is one person's
-window.
+Lux puts your coding agents' terminals beside the charts, tables, and forms
+they create. Several agents can share one desktop window, and each click
+goes back to the program that drew the control. The picture shows Claude Code
+charting a week of pull requests beside voice controls and a music player.
 
 **Platforms:** macOS, Linux
 
@@ -30,70 +21,32 @@ window.
 
 ## Quick Start
 
+The published installer sets up **Claude Code**. For OpenCode, Pi, and Devin,
+see [Choose Your Harness](#choose-your-harness) for availability.
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/423bdf3d/install.sh | sh
 ```
 
-Restart Claude Code. The Lux window opens, and from then on you can ask the
-agent to show things there.
+Restart Claude Code. Ask it to “show a table in Lux with one row per changed
+file and a column for the number of lines added.”
 
 <details>
-<summary>Manual install (if you already have uv)</summary>
+<summary>Manual Install</summary>
 
-Install Lux:
-
-```bash
-uv tool install 'punt-lux[display]'
-```
-
-Start the background service:
-
-```bash
-lux hub install
-```
-
-Start the window:
-
-```bash
-lux display install
-```
-
-Add the Punt Labs plugin marketplace:
-
-```bash
-claude plugin marketplace add punt-labs/claude-plugins
-```
-
-Install the plugin:
-
-```bash
-claude plugin install lux@punt-labs
-```
-
-</details>
-
-<details>
-<summary>Verify before running</summary>
-
-Download the installer:
+Download the same pinned installer:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/423bdf3d/install.sh -o install.sh
 ```
 
-Print its checksum:
-
-```bash
-shasum -a 256 install.sh
-```
-
-Read it:
+Read it before running it:
 
 ```bash
 cat install.sh
 ```
 
-Run it:
+Install or upgrade Lux:
 
 ```bash
 sh install.sh
@@ -102,14 +55,26 @@ sh install.sh
 </details>
 
 <details>
-<summary>Homebrew (Apple Silicon Macs)</summary>
+<summary>Verify the Installer and Installation</summary>
+
+To check the downloaded file before running it, compare its checksum with
+one you trust for the same revision:
 
 ```bash
-brew install punt-labs/tap/lux
+shasum -a 256 install.sh
 ```
 
-Type the `punt-labs/tap/` prefix: `brew install lux` installs a different
-program.
+After installation, check the services and Claude Code plugin:
+
+```bash
+lux doctor
+```
+
+Check that the Display responds:
+
+```bash
+lux ping
+```
 
 </details>
 
@@ -119,10 +84,10 @@ program.
 - **Live graphics beside them** --- ask for a chart, a table, or a form and it appears next to the terminal, updating as the agent works
 - **You can answer back** --- buttons, checkboxes, sliders, text fields, and table rows you select all reach the agent
 - **Tables you can explore** --- search, filter, and open the details of a row without asking the agent again
-- **Apps from other tools** --- vox's voice controls and music player and z-spec's tutorials run in the same window
+- **Apps from other tools** --- voice controls, music players, and tutorials can share the window
 - **Agents can read the screen** --- an agent can check exactly what Lux is showing, element by element, without a screenshot
 - **A tidy desktop** --- each result opens in its own frame; frames can be tabbed, docked, and closed, and new ones never steal focus
-- **Nothing lost on restart** --- if the window closes or crashes, everything comes back when it reopens
+- **Display recovery** --- reopening the window restores scenes still held by the running Hub
 - **Themes** --- Black is Black (the default) and White is White, chosen from the menu; open terminals follow
 
 ## What It Looks Like
@@ -143,7 +108,7 @@ Everything in these pictures is drawn by Lux. An agent or program sends Lux a
 description of what to show, such as "a chart with these bars" or "a table with
 these rows", and Lux draws it.
 
-## Using Lux
+## Commands
 
 Ask your agent to show you something: "show me the open pull requests as a
 table I can filter", or "chart how long each test took, using Lux". The agent
@@ -152,25 +117,54 @@ that add their own frames are in the Lux window's menus: vox's music player
 under **Services**, a new terminal under **Services**, your computer,
 **Terminals**.
 
-### Select local hosts
+| Command | What it does |
+|---|---|
+| `lux status` | Shows whether Lux is on for this project and the window is running |
+| `lux doctor` | Checks the installation and Claude Code integration |
+| `lux ping` | Checks whether the Display responds |
+| `lux enable`, `lux disable` | Turns Lux on or off for this project |
+| `lux terminal install` | Adds **New terminal** to the menu on this computer |
 
-The multi-host installer requires a Lux wheel built with plugin bundles.
-The pinned Quick Start above installs the published Claude Code release.
-Check `lux install --help` for `--plugins` before using these commands.
+The [command and tool reference](docs/reference.md) lists every command and
+everything an agent can ask Lux to do.
+
+## Setup
+
+### Choose Your Harness
+
+You can run any shell in a Lux terminal. The integration available to an
+agent depends on its harness and which Lux installer you have.
+
+| Harness | Integration | Availability |
+| --- | --- | --- |
+| Claude Code | Marketplace plugin with `/lux:` commands, skills, and interactive scenes | Published [Quick Start](#quick-start) |
+| OpenCode | `/lux/` commands, skills, a sidebar, and optional automatic turns | Tested locally on Linux with the multi-host installer |
+| Pi | The `lux` skill guides the agent through the Lux CLI | Local package installation tested; requires the multi-host installer |
+| Devin | Local plugin with Lux tools and CLI guidance | Requires the multi-host installer and `devin auth login`; signed-in use remains unverified |
+
+### Select Local Hosts
+
+Use `install.sh` for installation and upgrades. The multi-host installer is
+unreleased. The Quick Start script above requires Claude Code and does not
+accept `--plugins`. If you have the multi-host script and matching build,
+preview the selection first:
 
 ```bash
-lux install --dry-run
-lux install --plugins opencode,pi
-lux install --plugins claude,devin --non-interactive
-lux uninstall --plugins pi
+sh install.sh --dry-run
 ```
 
-Omit `--plugins` to detect the host CLIs on PATH. Use `--plugins none` or
-`--no-plugin` for CLI only. `LUX_PLUGINS` supplies a default selection.
-Devin needs `devin auth login` and uses local scope. Pi installs a Lux CLI
-skill. Claude uses the Punt Labs marketplace. OpenCode loads a versioned
-server and terminal plugin from its user plugin directory. Restart each
-selected host after installation. Enable a checkout separately with `lux enable`.
+For example, to select only OpenCode:
+
+```bash
+sh install.sh --plugins opencode
+```
+
+Use a comma-separated list such as `--plugins opencode,pi` for multiple hosts.
+Omit `--plugins` to detect the host CLIs on PATH. `LUX_PLUGINS` supplies a
+default selection. `--plugins none` or `--no-plugin` installs the CLI and Hub
+without host plugins or Display setup. Upgrades can restart the Hub and Display.
+The selection names are `claude`, `opencode`, `pi`, and `devin`. Restart each
+selected host after installation. Enable a project separately with `lux enable`.
 See [OpenCode diagnostics](docs/opencode-doctor.md) for health checks and recovery.
 
 The installer keeps receipts in `~/.local/share/punt-labs/lux/registrations`
@@ -182,31 +176,22 @@ when its marketplace offers the matching release. Without a Lux receipt it
 remains user-owned: use `claude plugin uninstall lux@punt-labs --scope user`
 to remove it. Claude updates run last because its marketplace cannot restore
 an arbitrary prior version. If verification fails, check `claude plugin list`.
-Lux 0.38.0 also accepts the Claude marketplace plugin at 0.37.0. Both use
-the same HTTP MCP tools and checkout settings. Set `LUX_NO_PLUGIN=1` for
-CLI-only setup, or `0` for normal selection. Other values fail before setup.
+Set `LUX_NO_PLUGIN=1` to skip plugins or `0` for normal selection. Other
+values fail before setup.
 These receipts and their lock belong to the user across all checkouts,
-including installations outside Git. Ethos stores repository audit data
-separately. If a host manager is unavailable, automatic removal keeps its
+including installations outside Git. If a host manager is unavailable, automatic removal keeps its
 receipt for a later retry. The OpenCode link can be removed without its CLI.
-
-To build from a checkout, run `uv sync --locked`, then
-`uv run python tools/opencode_release.py` and `uv build --wheel --package punt-lux`.
-The builder reads the version from `pyproject.toml` and uses npm
-to install locked production dependencies with lifecycle scripts disabled.
 
 ### OpenCode
 
 The [native OpenCode plugin](plugins/opencode/README.md) gives each
 conversation its own Lux connection, including when two conversations run in
-the same directory. Install it from this checkout alongside a matching Lux
-Hub. A manually configured shared HTTP connection can mix up forms and
+the same directory. A manually configured shared HTTP connection can mix up forms and
 clicks between conversations.
 
 Use `/lux` or `/lux/status` to check activation, `/lux/enable` and
 `/lux/disable` to change it, and `/lux/ping` to check the Display. The
-plugin sends `integration: "opencode"` to the `enablement` tool to leave
-Claude Code permissions and guides untouched. Set `LUX_OPENCODE_URL` in
+plugin leaves Claude Code permissions and guides untouched. Set `LUX_OPENCODE_URL` in
 the OpenCode server environment for a different loopback Hub endpoint.
 
 Type `/lux/` for command and skill completion. OpenCode uses
@@ -215,20 +200,11 @@ share the same 28 command definitions and 12 skills. In OpenCode, native
 operations run immediately and skills such as `/lux/scene-form` ask the
 model to build the scene. The plugin includes the skills.
 
-## Commands
-
-You rarely need to type anything. These commands help when something looks
-wrong:
-
-| Command | What it does |
-|---|---|
-| `lux status` | Shows whether Lux is on for this project and the window is running |
-| `lux doctor` | Checks the installation |
-| `lux enable`, `lux disable` | Turns Lux on or off for this project |
-| `lux terminal install` | Adds **New terminal** to the menu on this computer |
-
-The [command and tool reference](docs/reference.md) lists every command and
-everything an agent can ask Lux to do.
+`/lux/connect` keeps the project connected for this terminal profile until
+`/lux/disconnect`. Use `/lux/topic-recv` to read input manually. To let new
+input start a model turn in this conversation, use `/lux/wake-on`. Model
+charges can apply. `/lux/wake-off` stops automatic turns. Lux remembers both
+choices across reloads and restarts.
 
 ## Terminals
 
@@ -252,11 +228,6 @@ Restart the Display after editing it. The
 [user guide](docs/user-guide.md#changing-the-keyboard-shortcuts) lists the
 actions and the rules.
 
-## Using Lux From Your Own Program
-
-Python programs can draw in Lux too. The
-[Python Library Guide](docs/library.md) shows how.
-
 ## How It Works
 
 ```text
@@ -277,7 +248,8 @@ Python programs can draw in Lux too. The
 Each machine runs its own background service, which holds everything its
 agents and programs have shown and runs their click handlers. One window
 shows them all, and a click goes back to the machine that drew what you
-clicked. Closing or restarting the window loses nothing. The
+clicked. The terminal service keeps shells running independently of the
+window. Lux trusts programs on your machines and is designed for one user. The
 [user guide](docs/user-guide.md) explains how sessions, menus, and services
 fit together.
 
@@ -309,15 +281,6 @@ rather than page code, so they can read back what is on screen and change one
 part of it, and several agents and programs share one window that they keep up
 to date.
 
-## Where Lux Is Going
-
-Lux, [vox](https://github.com/punt-labs/vox) (voice), and
-[biff](https://github.com/punt-labs/biff) (messaging between agents and people)
-are being integrated into one workspace for a team of agents. Agents will
-collaborate through shared, structured boards in Lux and messages in biff, and
-bring their questions to you by voice or on screen, across all of your
-machines. The [PR/FAQ](prfaq.pdf) describes that direction.
-
 ## Acknowledgements
 
 Lux draws with [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut,
@@ -328,6 +291,8 @@ agents.
 ## Documentation
 
 [User Guide](docs/user-guide.md) |
+[OpenCode](plugins/opencode/README.md) |
+[OpenCode Diagnostics](docs/opencode-doctor.md) |
 [Command and Tool Reference](docs/reference.md) |
 [Python Library Guide](docs/library.md) |
 [Docs Guide](docs/README.md) |

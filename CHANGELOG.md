@@ -10,7 +10,7 @@
   the sidebar toggle the saved choice directly. Reconnect restores this
   conversation's topic subscriptions and checks a fresh input boundary before
   enabling automatic turns. Disconnect pauses delivery without clearing settings.
-- `make install-opencode` installs a local build and updates OpenCode's
+- `sh install.sh --plugins opencode` installs Lux and updates OpenCode's
   `plugins/punt-lux` link. Checkouts no longer need a version-specific path.
 - `/lux/connect` remembers the checkout and terminal profile. Lux restores the
   connection after reloads and retries outages indefinitely with exponential
@@ -39,7 +39,7 @@
   or collapse the sidebar to one line.
 
 - Select local Claude Code, Pi, OpenCode and Devin integrations with
-  `lux install --plugins`, preview with `--dry-run`, and remove selected
+  `sh install.sh --plugins`, preview with `--dry-run`, and remove selected
   registrations with `lux uninstall --plugins`. Use `lux doctor --host opencode`
   to check the current checkout independently of Claude Code.
 

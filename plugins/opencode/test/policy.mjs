@@ -13,6 +13,7 @@ import { OpenCode } from '@opencode/client'
 import { connect, endpoint } from '../src/hub.ts'
 import { Lux } from '../src/rpc.ts'
 import { listing, roster } from './probe-data.mjs'
+import { installProduct } from './host/installer.mjs'
 
 const url = endpoint(process.env.LUX_OPENCODE_URL)
 assert.equal(url.hostname, '127.0.0.1')
@@ -24,8 +25,8 @@ const repo = join(root, 'checkout')
 const other = join(root, 'linked')
 const location = { directory: join(repo, 'src') }
 const plugin = process.env.LUX_TEST_PLUGIN ?? fileURLToPath(new URL('../', import.meta.url))
-const wheel = process.env.LUX_TEST_CLI
-const previousWheel = process.env.LUX_TEST_PREVIOUS_CLI
+const wheel = process.env.LUX_TEST_WHEELS
+const previousWheel = process.env.LUX_TEST_PREVIOUS_WHEELS
 /** @type {NodeJS.ProcessEnv} */
 const env = {
   HOME: home,
@@ -41,14 +42,6 @@ if (process.env.LUX_TEST_SOCKET) {
 /** @param {...string} args */
 const git = (...args) => execFileSync(executable('git'), args, { env, cwd: root })
 
-/** Exercise the installed CLI in the private home. @param {string} cli */
-function install(cli) {
-  execFileSync(cli, ['install', '--plugins', 'opencode', '--non-interactive'], {
-    env,
-    cwd: home,
-    timeout: 90000,
-  })
-}
 const hub = await connect(url)
 
 /** Keep the first successful observation so callers need not sample a changing screen twice.
@@ -245,7 +238,7 @@ async function terminal(id) {
       const config = join(home, '.config/opencode/opencode.json')
       const before = await readFile(config)
       const prior = await owners()
-      install(wheel)
+      await installProduct(wheel, home, url.href, env.LUX_SOCKET)
       assert.notEqual(await realpath(link), old)
       assert.deepEqual(await readFile(config), before)
       tmux('respawn-pane', '-k', 'opencode', '--standalone', '--session', id)
@@ -259,6 +252,12 @@ async function terminal(id) {
     }
     await submit('wake-on')
     await until(() => screen().includes('Wake on'), 'explicit wake-on')
+    if (wheel) {
+      const link = join(home, '.config/opencode/plugins/punt-lux')
+      const target = await realpath(link)
+      await installProduct(wheel, home, url.href, env.LUX_SOCKET)
+      assert.equal(await realpath(link), target)
+    }
     const previous = await owners()
     tmux('send-keys', '/reload')
     await until(
@@ -540,7 +539,7 @@ try {
     }),
   )
   if (wheel) {
-    install(previousWheel ?? wheel)
+    await installProduct(previousWheel ?? wheel, home, url.href, env.LUX_SOCKET)
   }
   git('init', '-q', repo)
   await mkdir(location.directory)

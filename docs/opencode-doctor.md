@@ -19,11 +19,13 @@ packaged commands, registered skills, MCP connection and Hub tool catalog.
 It opens a temporary connection to the loopback Hub and pings the Display.
 Set `LUX_OPENCODE_URL` in both environments for a non-default endpoint.
 
-- **No plugin:** Install the matching release with `lux install --plugins opencode`
+- **No plugin:** Use [the release installer](../README.md#select-local-hosts)
+  with `sh install.sh --plugins opencode`
   and reload OpenCode. Keep one registration. Remove a manual Lux MCP entry
   only after checking who owns it.
-- **Upgrade:** Install matching CLI and plugin versions together. To roll back,
-  reinstall the previous version and repeat the host installation.
+- **Upgrade:** Run the new release's `sh install.sh --plugins opencode`.
+  This can restart the Hub and Display. To roll back, use the previous
+  OpenCode-compatible release's installer with the same selection.
 - **Disabled checkout:** Use `/lux/enable` if you want to opt in. The diagnostic
   does not grant permissions or change activation.
 - **Attribution:** Run `/lux/ping` then `/lux/session-ls` in the conversation

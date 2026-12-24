@@ -47,7 +47,7 @@ jobs:
 
   installed:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -66,12 +66,20 @@ jobs:
           install -d -m 700 "$RUNNER_TEMP/lux-bin"
           install -m 755 "$RUNNER_TEMP/host/node_modules/@opencode/cli-$platform/bin/opencode" "$RUNNER_TEMP/lux-bin/opencode"
           echo "$RUNNER_TEMP/lux-bin" >> "$GITHUB_PATH"
+      - name: Build a distinct upgrade fixture and the candidate wheels
+        run: |
+          git checkout-index --all --prefix="$RUNNER_TEMP/fixture/"
+          printf '\n// Installer upgrade fixture\n' >> "$RUNNER_TEMP/fixture/plugins/opencode/src/version.ts"
+          python3 "$RUNNER_TEMP/fixture/tools/opencode_release.py"
+          uv build --directory "$RUNNER_TEMP/fixture" --wheel --all-packages
+          python3 tools/opencode_release.py
+          uv build --wheel --all-packages
+          echo "UV_CACHE_DIR=$(uv cache dir)" >> "$GITHUB_ENV"
       - working-directory: plugins/opencode
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npm run test:installed
-          python3 ../../tools/opencode_release.py
-          LUX_TEST_CLI="$GITHUB_WORKSPACE/.venv/bin/lux" npm run test:installed
+          npm run test:installed -- --packed
+          LUX_TEST_PREVIOUS_WHEELS="$RUNNER_TEMP/fixture/dist" npm run test:installed -- --tui
           npm run test:recovery
       - name: Exercise native commands and session lifecycle
         run: |
