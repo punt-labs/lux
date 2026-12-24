@@ -17,6 +17,9 @@ so it is gone too.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
+from unittest.mock import MagicMock
+
+from imgui_bundle import hello_imgui
 
 from punt_lux.display import RenderLoop
 from punt_lux.wire.model import (
@@ -237,26 +240,25 @@ class TestContentRejectionFromUnidentifiedFd:
     def test_theme_from_an_unidentified_fd_is_rejected(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        """An empty ``_themes`` list makes an applied theme log 'Unknown theme'."""
+        """A refused sender leaves the Display in the theme it wears."""
         server = _make_server()
         admit(server, 10)
 
         with caplog.at_level("WARNING"):
-            feed(server, 10, ThemeMessage(theme="imgui_colors_light"))
+            feed(server, 10, ThemeMessage(theme="white_is_white"))
 
-        assert not any("Unknown theme" in r.message for r in caplog.records)
-        assert server._settings.current_theme == "imgui_colors_dark"
+        assert server._settings.current_theme == "black_is_black"
 
     def test_theme_from_a_hub_kind_fd_still_applies(
-        self, caplog: pytest.LogCaptureFixture
+        self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        monkeypatch.setattr(hello_imgui, "apply_theme", MagicMock())
         server = _make_server()
         identify(server, 10, name="lux-mcp", hub_id=_HUB)
 
-        with caplog.at_level("WARNING"):
-            feed(server, 10, ThemeMessage(theme="imgui_colors_light"))
+        feed(server, 10, ThemeMessage(theme="white_is_white"))
 
-        assert any("Unknown theme" in r.message for r in caplog.records)
+        assert server._settings.current_theme == "white_is_white"
 
     def test_the_unidentified_menu_rejection_surfaces_via_list_errors(self) -> None:
         server = _make_server()

@@ -47,7 +47,7 @@ class WindowPlacement:
     shows_names: bool = True
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
-    theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.minimal)
+    theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.black_is_black)
 
     _FILL: ClassVar[float] = 0.75
     _CASCADE_BASE: ClassVar[tuple[float, float]] = (30.0, 40.0)
@@ -73,6 +73,7 @@ class WindowPlacement:
         shows_names: bool = True,
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
+        theme: LuxTheme | None = None,  # PY-TS-14 OK: None is the default theme
     ) -> Self:
         """Build the placement of one render pass over ``frames``.
 
@@ -91,6 +92,7 @@ class WindowPlacement:
             shows_names=shows_names,
             focus_target=focus_target,
             selected=selected,
+            theme=LuxTheme.black_is_black() if theme is None else theme,
         )
 
     def of(self, frame: Frame) -> Placement:

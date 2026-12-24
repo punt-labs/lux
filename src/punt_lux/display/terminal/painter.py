@@ -9,17 +9,16 @@ painter, the mouse code and the cursor all agree on where a cell is
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Self
 
 from imgui_bundle import ImVec2, imgui
 
 from punt_lux.display.terminal.model import RGB
 from punt_lux.display.terminal.render_state import RenderState
-from punt_lux.terminal.ffi import lib
+from punt_lux.display.theme.terminal_colours import TerminalColours
 
 __all__ = ["CellGrid", "Painter", "rgba"]
 
-SELECTION_TINT: RGB = (90, 120, 200)
-SELECTION_ALPHA = 0x70
 FAKE_BOLD_OFFSET = 0.6  # px; double-strike until a bold face is loaded
 
 
@@ -67,6 +66,14 @@ class CellGrid:
 class Painter:
     """Replays the cached rows, then the selection tint and the cursor."""
 
+    _colours: TerminalColours
+    __slots__ = ("_colours",)
+
+    def __new__(cls, colours: TerminalColours) -> Self:
+        self = super().__new__(cls)
+        self._colours = colours
+        return self
+
     def paint(self, state: RenderState, grid: CellGrid, *, focused: bool) -> None:
         dl = imgui.get_window_draw_list()
         self._fill_window(dl, state.bg)
@@ -75,9 +82,8 @@ class Painter:
                 self._rect(dl, grid, span.x, y, span.ncells, rgba(span.color))
             if (sel := state.selection.get(y)) is not None:
                 x0, x1 = sel
-                self._rect(
-                    dl, grid, x0, y, x1 - x0 + 1, rgba(SELECTION_TINT, SELECTION_ALPHA)
-                )
+                tint = rgba(self._colours.selection, self._colours.selection_alpha)
+                self._rect(dl, grid, x0, y, x1 - x0 + 1, tint)
             for run in row.runs:
                 pos, col = grid.top_left(run.x, y), rgba(run.fg)
                 dl.add_text(pos, col, run.text)
@@ -108,23 +114,20 @@ class Painter:
     def _cursor(
         dl: imgui.ImDrawList, state: RenderState, grid: CellGrid, *, focused: bool
     ) -> None:
-        cur = state.cursor
-        if not (cur.visible and cur.viewport_has_value):
+        cursor = state.cursor
+        if not cursor.visible:
             return
-        tl = grid.top_left(cur.viewport_x, cur.viewport_y)
+        tl = grid.top_left(*cursor.cell)
         w, h = grid.cell_w, grid.cell_h
-        col = rgba(state.fg, 0xC0)
-        style = cur.visual_style
-        if (
-            not focused
-            or style == lib.GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BLOCK_HOLLOW
-        ):
+        colour, shape = cursor.colour, cursor.shape
+        col = rgba(colour, 0xC0)
+        if not focused or shape == "hollow":
             dl.add_rect(tl, ImVec2(tl.x + w, tl.y + h), col)  # unfocused: outline
-        elif style == lib.GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BAR:
+        elif shape == "bar":
             dl.add_rect_filled(tl, ImVec2(tl.x + 2, tl.y + h), col)
-        elif style == lib.GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_UNDERLINE:
+        elif shape == "underline":
             dl.add_rect_filled(
                 ImVec2(tl.x, tl.y + h - 2), ImVec2(tl.x + w, tl.y + h), col
             )
         else:
-            dl.add_rect_filled(tl, ImVec2(tl.x + w, tl.y + h), rgba(state.fg, 0x90))
+            dl.add_rect_filled(tl, ImVec2(tl.x + w, tl.y + h), rgba(colour, 0x90))

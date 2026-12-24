@@ -15,6 +15,11 @@ class NamedTheme(Protocol):
         """The theme's snake_case name, which is what applies it."""
         ...
 
+    @property
+    def title(self) -> str:
+        """The name a person reads in the menu."""
+        ...
+
 
 class WindowPreferences(Protocol):
     """What the Lux menu needs of the window's settings, structurally.
@@ -27,6 +32,11 @@ class WindowPreferences(Protocol):
     @property
     def themes(self) -> list[NamedTheme]:
         """The themes the window offers."""
+        ...
+
+    @property
+    def current_theme(self) -> str:
+        """The snake_case name of the theme in force."""
         ...
 
     @property

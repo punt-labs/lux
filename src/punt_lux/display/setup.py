@@ -78,6 +78,8 @@ class DisplaySetup:
         options.show_menu_view_themes = False
         options.show_status_bar = False
         options.show_status_fps = False
+        options.tweaked_theme.theme = hello_imgui.ImGuiTheme_.black_is_black
+        options.remember_theme = False
         options.remember_status_bar_settings = False
         params.callbacks.load_additional_fonts = FontLoader().load
         params.fps_idling.fps_idle = 30.0

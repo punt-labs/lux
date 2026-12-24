@@ -223,7 +223,7 @@ class TestContent:
         [
             MenuMessage(menus=[]),
             CallbackMenuMessage(submenus=[]),
-            ThemeMessage(theme="imgui_colors_light"),
+            ThemeMessage(theme="white_is_white"),
         ],
     )
     def test_content_from_an_unidentified_client_is_dropped_and_recorded(
@@ -242,7 +242,7 @@ class TestContent:
         menus, callbacks, theme = (
             MenuMessage(menus=[]),
             CallbackMenuMessage(submenus=[]),
-            ThemeMessage(theme="imgui_colors_light"),
+            ThemeMessage(theme="white_is_white"),
         )
         arrivals = [
             peers.handler.handle(_A, message).arrivals[0]

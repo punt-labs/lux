@@ -59,11 +59,13 @@ def test_timeout_maps_to_504() -> None:
 
 
 def test_get_theme() -> None:
-    reply = DisplayReplied({"current": "darcula", "available": ["darcula", "cherry"]})
+    reply = DisplayReplied(
+        {"current": "black_is_black", "available": ["black_is_black", "white_is_white"]}
+    )
     client = make_client(display_port=StubPort(reply))
     resp = client.get("/display/theme")
     assert resp.status_code == 200
-    assert resp.json()["theme"] == "darcula"
+    assert resp.json()["theme"] == "black_is_black"
 
 
 def test_get_window_settings() -> None:

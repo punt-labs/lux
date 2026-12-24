@@ -119,6 +119,12 @@ Top, Borderless and Opacity. Tile Frames turns tiling on or off. Frame Names
 shows or hides the names in the frame borders; both are on by default. Neither
 setting is kept when the window restarts.
 
+Theme offers two: **Black is Black** (the default, light on black) and **White
+is White** (dark on white). The theme covers terminals too: their background,
+text, cursor, selection and 16 named colours change at once, and the shells keep
+running. Colours a program chooses itself (24-bit or 256-colour) stay as sent.
+The choice is not kept when the window restarts.
+
 ## Sessions, Applets, and the Projects Menu
 
 The **Projects** menu has one submenu per repository checkout. Every Claude

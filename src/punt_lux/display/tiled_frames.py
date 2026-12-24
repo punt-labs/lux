@@ -8,6 +8,7 @@ from punt_lux.display.dock_bar import DOCK_BAR_HEIGHT, DockBar
 from punt_lux.display.float_geometry import FloatGeometry
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
+from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.tiling.tile_layout import TileLayout
 from punt_lux.display.window_placement import WindowPlacement
@@ -24,6 +25,8 @@ if TYPE_CHECKING:
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
 __all__ = ["TiledFrames"]
+
+_DEFAULT_THEME = LuxTheme.black_is_black()
 
 
 @final
@@ -116,7 +119,12 @@ class TiledFrames:
         self._layout.select(frame)
 
     def begin_pass(
-        self, frames: Sequence[Frame], imgui: Any, *, shows_names: bool = True
+        self,
+        frames: Sequence[Frame],
+        imgui: Any,
+        *,
+        shows_names: bool = True,
+        theme: LuxTheme = _DEFAULT_THEME,
     ) -> WindowPlacement:
         """Reconcile the layout with ``frames`` and place each of them for this pass.
 
@@ -144,6 +152,7 @@ class TiledFrames:
             fits=self._fits,
             is_tiling=self._layout.is_tiling,
             shows_names=shows_names,
+            theme=theme,
             focus_target=self._driver.focus_for(imgui),
             selected=self._layout.selected,
         )
