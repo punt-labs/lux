@@ -379,7 +379,6 @@ async function terminal(id) {
     )
     console.log('Native /lux/disable: integration: off')
   } catch (error) {
-    console.error('Owners:', await owners())
     console.error(screen())
     throw error
   } finally {
@@ -562,5 +561,6 @@ try {
     await exit
   }
   await hub.close()
-  await rm(root, { recursive: true, force: true })
+  // The standalone TUI can finish writing its state after tmux exits.
+  await rm(root, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 })
 }
