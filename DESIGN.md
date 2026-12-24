@@ -11527,7 +11527,7 @@ Lux > Settings menu, the Keys panel.
 
 ## DES-139: Terminal Launchers: the Daemon Owns One List, Runs Each Through the User's Shell and Holds a Failed Frame
 
-**Status:** PROPOSED (PL-1253). Fixes the mechanism of DES-103 decision 9.
+**Status:** ACCEPTED (PL-1253). Fixes the mechanism of DES-103 decision 9.
 Builds on DES-087, DES-090, DES-106, DES-107, DES-109, DES-117, DES-122,
 DES-133, DES-136 and ADR-0007 and ADR-0008. Amends DES-106 and DES-103
 decision 9. Design:

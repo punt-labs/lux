@@ -40,8 +40,8 @@ on PATH is found. DES-103 makes `command` a full command line, which needs a
 shell anyway.
 
 A startup file that runs `exec bash`, `fish`, `zsh` or `tmux` replaces the shell
-and drops the command: the frame shows a shell, and `exit 3` never runs. Guard
-that line so it is skipped when a command was given:
+and drops the command, so the frame shows a shell. Guard that line so it is
+skipped when a command was given:
 
 ```sh
 [ -n "$BASH_EXECUTION_STRING" ] || exec fish
