@@ -9,7 +9,7 @@ from punt_lux.display.terminal.clipboard import ClipboardActions
 from punt_lux.display.terminal.input import Input, MouseFrame
 from punt_lux.display.terminal.render_state import RenderState
 from punt_lux.display.terminal.selection import Selection
-from punt_lux.display.terminal.theme import TerminalTheme as TerminalTheme
+from punt_lux.display.theme.terminal_colours import TerminalColours
 from punt_lux.terminal.ffi import Terminal
 from punt_lux.terminal.ffi_terminal import TerminalIO
 
@@ -19,7 +19,6 @@ __all__ = [
     "RenderState",
     "Selection",
     "TerminalBuffer",
-    "TerminalTheme",
 ]
 
 
@@ -33,8 +32,14 @@ class TerminalBuffer:
     _clipboard: ClipboardActions
     _closed: bool
 
-    def __new__(cls, term: Terminal, write: Callable[[bytes], None]) -> Self:
+    def __new__(
+        cls,
+        term: Terminal,
+        write: Callable[[bytes], None],
+        colours: TerminalColours,
+    ) -> Self:
         self = super().__new__(cls)
+        colours.install(term)
         self._io = TerminalIO(term)
         self._state = RenderState(term)
         self._input = Input(term, write)
@@ -46,16 +51,13 @@ class TerminalBuffer:
     @classmethod
     def local(
         cls,
-        cols: int,
-        rows: int,
+        size: tuple[int, int],
         scrollback: int,
         write: Callable[[bytes], None],
+        colours: TerminalColours,
     ) -> Self:
-        term = Terminal(
-            cols, rows, scrollback=scrollback, fg=TerminalTheme.FG, bg=TerminalTheme.BG
-        )
-        TerminalTheme.apply(term)
-        buffer = cls(term, write)
+        term = Terminal(*size, scrollback=scrollback)
+        buffer = cls(term, write, colours)
         buffer._io.on_reply(write)
         return buffer
 

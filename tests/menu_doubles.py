@@ -84,6 +84,10 @@ class FakeTheme:
 
     name: str
 
+    @property
+    def title(self) -> str:
+        return self.name.replace("_", " ").title()
+
 
 @dataclass(frozen=True, slots=True)
 class Vec2:
@@ -904,6 +908,10 @@ class FakeSettings:
     @property
     def themes(self) -> list[Any]:
         return list(self._hooks["get_themes"]())
+
+    @property
+    def current_theme(self) -> str:
+        return "black_is_black"
 
     @property
     def decorated(self) -> bool:

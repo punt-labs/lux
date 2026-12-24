@@ -174,7 +174,7 @@ def _paint(
         hovered=hovered,
         released=released,
     )
-    chip = FrameChip(cast("Any", imgui), LuxTheme.minimal())
+    chip = FrameChip(cast("Any", imgui), LuxTheme.black_is_black())
     return chip.paint(offers_end=offers_end), imgui
 
 

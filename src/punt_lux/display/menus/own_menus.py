@@ -169,8 +169,10 @@ class OwnMenus:
     def _theme_item(self, theme: NamedTheme) -> MenuItem:
         """Build one theme choice; selecting it applies that theme."""
         name = theme.name
-        return MenuItem(
-            name.replace("_", " ").title(), lambda: self._settings.apply_theme(name)
+        return MenuItem.toggle(
+            theme.title,
+            lambda: self._settings.apply_theme(name),
+            checked=self._settings.current_theme == name,
         )
 
     def _opacity_menu(self) -> Submenu:

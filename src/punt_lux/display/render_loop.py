@@ -113,7 +113,7 @@ class RenderLoop:
         from punt_lux.display.replica.address_rendering import AddressRendering
 
         self._addressing = AddressRendering()
-        self._settings = WindowSettings()
+        self._settings = WindowSettings(lambda theme: terminals.wear(theme.terminal))
         self._smoothness = FrameSmoothness.standard()
         self._content_fits = ContentFits()
         self._tiles = TiledFrames(self._scenes, self._outbox.emit, self._content_fits)
@@ -321,7 +321,10 @@ class RenderLoop:
         sm = self._scenes
         frames = sm.on_screen_frames()
         placement = self._tiles.begin_pass(
-            frames, imgui, shows_names=self._settings.tile_names_shown
+            frames,
+            imgui,
+            shows_names=self._settings.tile_names_shown,
+            theme=self._settings.theme,
         )
 
         minimized_frames: list[str] = []

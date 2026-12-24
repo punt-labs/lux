@@ -35,7 +35,7 @@ def _run(*, is_selected: bool) -> list[tuple[str, object]]:
     imgui = _Imgui()
     with TileBorder(
         cast("Any", imgui),
-        LuxTheme.minimal(),
+        LuxTheme.black_is_black(),
         is_selected=is_selected,
     ):
         pass
@@ -44,14 +44,20 @@ def _run(*, is_selected: bool) -> list[tuple[str, object]]:
 
 def test_selected_tile_gets_the_bright_two_pixel_square_border() -> None:
     calls = _run(is_selected=True)
-    assert calls[0] == ("colour", (5, LuxTheme.minimal().active_border.as_tuple()))
+    assert calls[0] == (
+        "colour",
+        (5, LuxTheme.black_is_black().active_border.as_tuple()),
+    )
     assert ("var", (1, 2.0)) in calls
     assert ("var", (2, 0.0)) in calls
 
 
 def test_other_tiles_get_the_dim_border() -> None:
     calls = _run(is_selected=False)
-    assert calls[0] == ("colour", (5, LuxTheme.minimal().inactive_border.as_tuple()))
+    assert calls[0] == (
+        "colour",
+        (5, LuxTheme.black_is_black().inactive_border.as_tuple()),
+    )
 
 
 def test_every_push_is_popped() -> None:
@@ -129,7 +135,7 @@ def _name(
     imgui = _NameImgui(tile_width)
     border = TileBorder(
         cast("Any", imgui),
-        LuxTheme.minimal(),
+        LuxTheme.black_is_black(),
         is_selected=is_selected,
     )
     border.paint_name(title)
@@ -159,10 +165,10 @@ def test_the_selected_name_takes_the_border_colour_and_others_stay_grey() -> Non
     other = _name("Build log", is_selected=False)
     assert selected.draw.texts[0][1] != other.draw.texts[0][1]
     assert selected.draw.texts[0][1] == selected.get_color_u32(
-        LuxTheme.minimal().active_border.as_tuple()
+        LuxTheme.black_is_black().active_border.as_tuple()
     )
     assert other.draw.texts[0][1] == other.get_color_u32(
-        LuxTheme.minimal().inactive_name.as_tuple()
+        LuxTheme.black_is_black().inactive_name.as_tuple()
     )
 
 

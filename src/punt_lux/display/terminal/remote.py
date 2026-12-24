@@ -12,6 +12,7 @@ from imgui_bundle import ImVec2, imgui
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.view import TerminalView
+from punt_lux.display.theme.terminal_colours import TerminalColours
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.terminal.transfer import SnapshotTransfer
 from punt_lux.wire.stream.attach import AttachRequest
@@ -37,11 +38,17 @@ class RemoteSession:
     # this window is hidden and must not pin the loop at full frame rate.
     _SHOWN_GRACE_S = 0.5
 
-    def __new__(cls, name: str, command: str, send: Callable[[Frame], None]) -> Self:
+    def __new__(
+        cls,
+        name: str,
+        command: str,
+        send: Callable[[Frame], None],
+        colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
+    ) -> Self:
         AttachRequest(1, name, command)  # apply the daemon's public boundary locally
         self = super().__new__(cls)
         self._name, self._command, self._send = name, command, send
-        self._view = TerminalView()
+        self._view = TerminalView(colours=colours)
         self._view.on_input = self.write
         self._view.on_resize = self.resize
         self._phase = RemotePhase.CONNECTING

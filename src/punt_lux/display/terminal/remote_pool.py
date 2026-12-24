@@ -23,10 +23,12 @@ from punt_lux.display.terminal.idling_decision import IdlingDecision
 from punt_lux.display.terminal.pool_link import PoolLink
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
+from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
+    from punt_lux.display.theme.terminal_colours import TerminalColours
 
 _DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
@@ -40,6 +42,7 @@ class RemotePool:
     _ids: count[int]
     _refused: tuple[RemoteSession, ...]  # sessions failed by the last refusal
     _last_output_at: float
+    _colours: TerminalColours
 
     def __new__(cls, handoff: Handoff) -> Self:
         self = super().__new__(cls)
@@ -50,6 +53,7 @@ class RemotePool:
         self._ids = count(1)
         self._refused = ()
         self._last_output_at = 0
+        self._colours = LuxTheme.black_is_black().terminal
         return self
 
     def pump_frame(self) -> IdlingDecision:
@@ -71,12 +75,18 @@ class RemotePool:
     def get(self, name: str, command: str) -> RemoteSession:
         if (existing := self._sessions.get(name)) is not None:
             return existing
-        session = RemoteSession(name, command, self._link.send)
+        session = RemoteSession(name, command, self._link.send, self._colours)
         self._sessions[name] = session
         self._link.want()
         if self._requests.ready:
             self._attach(session)
         return session
+
+    def wear(self, colours: TerminalColours) -> None:
+        """Repaint every replica, and dress the ones opened from now on."""
+        self._colours = colours
+        for session in self._sessions.values():
+            session.view.wear(colours)
 
     def retain_only(self, names: Collection[str]) -> None:
         """Release every replica whose element no longer names it.

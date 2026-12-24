@@ -1,9 +1,4 @@
-"""Theme name, the current-theme result, and the set-theme request.
-
-``ThemeName`` is the exact set of themes the display's renderer (hello_imgui)
-enumerates — the display handler answers with the bare enum name of each, so the
-model and the display agree by construction and neither drifts from the other.
-"""
+"""The current-theme result: which theme the display wears and which it offers."""
 
 from __future__ import annotations
 
@@ -11,35 +6,13 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from punt_lux.wire.model.messages.menu import ThemeName
 from punt_lux.wire.operations.common import OpError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
 __all__ = ["ThemeName", "ThemeState"]
-
-# The display renderer's real theme enumeration (hello_imgui.ImGuiTheme_), minus
-# the trailing "count" sentinel. The get_theme handler returns these bare names,
-# so this Literal is the display's own set, not a hand-kept parallel list.
-ThemeName = Literal[
-    "imgui_colors_classic",
-    "imgui_colors_dark",
-    "imgui_colors_light",
-    "material_flat",
-    "photoshop_style",
-    "gray_variations",
-    "gray_variations_darker",
-    "microsoft_style",
-    "cherry",
-    "darcula",
-    "darcula_darker",
-    "light_rounded",
-    "so_dark_accent_blue",
-    "so_dark_accent_yellow",
-    "so_dark_accent_red",
-    "black_is_black",
-    "white_is_white",
-]
 
 
 class ThemeState(BaseModel):

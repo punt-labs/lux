@@ -10,13 +10,13 @@ from punt_lux.display.theme.lux_theme import LuxTheme, Rgba
 
 
 def test_minimal_theme_has_omarchys_border_and_gaps() -> None:
-    theme = LuxTheme.minimal()
+    theme = LuxTheme.black_is_black()
     assert (theme.border_size, theme.rounding) == (2.0, 0.0)
     assert (theme.gaps.inner, theme.gaps.outer) == (5.0, 10.0)
 
 
 def test_selected_border_is_bright_and_the_rest_dim() -> None:
-    theme = LuxTheme.minimal()
+    theme = LuxTheme.black_is_black()
     assert theme.border_for(is_selected=True) == Rgba(0.2, 0.8, 1.0, 0.93)
     assert theme.border_for(is_selected=False).alpha < 0.7
     assert theme.border_for(is_selected=True) != theme.border_for(is_selected=False)
