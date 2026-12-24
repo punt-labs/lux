@@ -1,0 +1,5 @@
+{"t": 586895.024, "what": "up", "load": 4.2470703125, "xdisplay": ":2", "pty_socket": "/tmp/lxrd-relay/pty/r.sock", "display_pid": 1961663}
+{"t": 586896.568, "what": "linked", "load": 4.2470703125, "reply": "{\"hub_host\":\"pembroke\",\"hub_pid\":1961563,\"kind\":\"connected\",\"linkage\":\"connected_idle\",\"live_scene_count\":0}"}
+{"t": 586896.592, "what": "session", "load": 4.2470703125, "session": "t2e297d97.1"}
+{"t": 586902.273, "what": "evidence", "load": 4.9482421875, "relay_stats_before": "1798104613.381 1.036 117153792 1 413 4968 0", "relay_stats_after": "1798104615.891 1.051 117157888 1 1172 5437 0"}
+{"t": 586902.302, "what": "sockets", "load": 4.9482421875, "ss": ["d.sock (served by luxd-pty) <- client users:((\"luxd-hub\",pid=1961563,fd=18)) cmd=                           ", "d.sock (served by luxd-pty) <- client users:((\"python\",pid=1961566,fd=8)) cmd=reeman/Coding/punt-labs/lux/.c", "r.sock (served by luxd-hub) <- client users:((\"luxd-display\",pid=1961663,fd=19)) cmd=                       "]}

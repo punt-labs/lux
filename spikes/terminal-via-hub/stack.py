@@ -26,8 +26,23 @@ def env_for(root: Path) -> dict[str, str]:
         XDG_RUNTIME_DIR=str(root / "run"),
         SHELL="/bin/sh",
         PS1="$ ",
+        LUX_SOCKET=str(root / "run" / "display.sock"),
     )
     return env
+
+
+def _spawn(root: Path, name: str, argv: list[str], extra: dict[str, str] | None) -> int:
+    with (root / f"{name}.log").open("ab") as log:
+        p = subprocess.Popen(
+            ["nice", "-n", "5", *argv],
+            env={**env_for(root), **(extra or {})},
+            cwd=root,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    return p.pid
 
 
 def start(root: Path, host: str = "127.0.0.1") -> dict[str, object]:
@@ -52,41 +67,12 @@ def start(root: Path, host: str = "127.0.0.1") -> dict[str, object]:
     pids: dict[str, int] = {}
 
     def spawn(name: str, argv: list[str], extra: dict[str, str] | None = None) -> None:
-        with (root / f"{name}.log").open("wb") as log:
-            p = subprocess.Popen(
-                ["nice", "-n", "5", *argv],
-                env={**env, **(extra or {})},
-                cwd=root,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-        pids[name] = p.pid
+        pids[name] = _spawn(root, name, argv, extra)
 
     spawn("blaster", [sys.executable, str(Path(__file__).with_name("blaster.py")),
                       str(blast_sock)])  # fmt: skip
     spawn("pty", [str(BIN / "luxd-pty"), "--socket", str(pty_sock)])
-    spawn(
-        "hub",
-        [str(BIN / "luxd-hub"), "--host", host, "--port", "0"],
-        {
-            "LUX_SPIKE_RELAY_UPSTREAM": str(pty_sock),
-            "LUX_SPIKE_RELAY_UNIX": str(relay_unix),
-            "LUX_SPIKE_RELAY_TCP": f"{host}:{relay_tcp_port}",
-            "LUX_SPIKE_BLAST_UPSTREAM": str(blast_sock),
-            "LUX_SPIKE_BLAST_UNIX": str(blast_relay),
-            "LUX_SPIKE_BLAST_TCP": f"{host}:{relay_tcp_port + 1}",
-            "LUX_SPIKE_RELAY_CERT": str(cert),
-            "LUX_SPIKE_RELAY_KEY": str(key),
-            "LUX_SPIKE_RELAY_STATS": str(root / "hub-stats.txt"),
-            **(
-                {"LUX_SPIKE_RELAY_BUF": os.environ["LUX_SPIKE_RELAY_BUF"]}
-                if "LUX_SPIKE_RELAY_BUF" in os.environ
-                else {}
-            ),
-        },
-    )
+    spawn("hub", [str(BIN / "luxd-hub"), "--host", host, "--port", "0"], hub_env(root, host))
     port_file = root / "home" / ".punt-labs" / "lux" / "hub.port"
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
@@ -111,6 +97,54 @@ def start(root: Path, host: str = "127.0.0.1") -> dict[str, object]:
     }
     (root / "state.json").write_text(json.dumps(state))
     return state
+
+
+def hub_env(root: Path, host: str) -> dict[str, str]:
+    pty_sock = root / "pty" / "d.sock"
+    relay_unix = root / "pty" / "r.sock"
+    relay_tcp_port = int(os.environ.get("RELAY_TCP_PORT", "0")) or 18443
+    cert, key = root / "cert.pem", root / "key.pem"
+    blast_sock, blast_relay = root / "pty" / "b.sock", root / "pty" / "br.sock"
+    return {
+            "LUX_SPIKE_RELAY_UPSTREAM": str(pty_sock),
+            "LUX_SPIKE_RELAY_UNIX": str(relay_unix),
+            "LUX_SPIKE_RELAY_TCP": f"{host}:{relay_tcp_port}",
+            "LUX_SPIKE_BLAST_UPSTREAM": str(blast_sock),
+            "LUX_SPIKE_BLAST_UNIX": str(blast_relay),
+            "LUX_SPIKE_BLAST_TCP": f"{host}:{relay_tcp_port + 1}",
+            "LUX_SPIKE_RELAY_CERT": str(cert),
+            "LUX_SPIKE_RELAY_KEY": str(key),
+            "LUX_SPIKE_RELAY_STATS": str(root / "hub-stats.txt"),
+            **(
+                {"LUX_SPIKE_RELAY_BUF": os.environ["LUX_SPIKE_RELAY_BUF"]}
+                if "LUX_SPIKE_RELAY_BUF" in os.environ
+                else {}
+            ),
+    }
+
+
+def restart_hub(root: Path, hold: float = 0.0) -> dict[str, object]:
+    """Kill only the Hub (SIGTERM, then wait) and start a new one; return timings."""
+    state = json.loads((root / "state.json").read_text())
+    pid = state["pids"]["hub"]
+    port_file = root / "home" / ".punt-labs" / "lux" / "hub.port"
+    t0 = time.monotonic()
+    if _mine(root, pid):
+        os.killpg(pid, signal.SIGKILL)
+    while _mine(root, pid):
+        time.sleep(0.01)
+    t_down = time.monotonic()
+    port_file.unlink(missing_ok=True)
+    time.sleep(hold)
+    host = state["host"]
+    state["pids"]["hub"] = _spawn(
+        root, "hub", [str(BIN / "luxd-hub"), "--host", host, "--port", "0"], hub_env(root, host)
+    )
+    while not (port_file.exists() and port_file.read_text().strip().isdigit()):
+        time.sleep(0.02)
+    state["hub_port"] = int(port_file.read_text().strip())
+    (root / "state.json").write_text(json.dumps(state))
+    return {"killed_s": t_down - t0, "up_s": time.monotonic() - t_down, "t_up": time.monotonic()}
 
 
 def _mine(root: Path, pid: int) -> bool:
