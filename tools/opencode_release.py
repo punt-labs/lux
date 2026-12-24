@@ -16,12 +16,17 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 def build(root: Path, version: str | None = None) -> None:
     """Package the native plugin and CLI skills with the matching release."""
     source = root / "plugins/opencode"
+    skills = root / "plugins/shared/skills"
     target = root / "src/punt_lux/installation"
     for relative in (
         "LICENSE",
         "plugins",
-        "plugins/skills",
+        "plugins/shared",
+        "plugins/shared/skills",
+        "plugins/pi",
+        "plugins/pi/package.json",
         "plugins/devin",
+        "plugins/devin/plugin.json",
         "plugins/devin/mcp.json",
         "plugins/opencode",
         "plugins/opencode/src",
@@ -30,7 +35,7 @@ def build(root: Path, version: str | None = None) -> None:
     ):
         if (root / relative).is_symlink():
             raise SystemExit(f"Unexpected symlink: {relative}")
-    for tree in (source / "src", root / "plugins/skills"):
+    for tree in (source / "src", skills):
         if any(file.is_symlink() for file in tree.rglob("*")):
             raise SystemExit(f"Unexpected symlink under {tree}")
     package = json.loads((source / "package.json").read_text())
@@ -72,15 +77,17 @@ def build(root: Path, version: str | None = None) -> None:
         )
         for host in ("pi", "devin"):
             folder = work / host
-            shutil.copytree(root / "plugins/skills", folder / "skills", symlinks=True)
+            shutil.copytree(skills, folder / "skills", symlinks=True)
             if host == "pi":
                 path = folder / "package.json"
-                meta = {"name": "@punt-labs/lux-pi", "pi": {"skills": ["./skills"]}}
             else:
                 path = folder / ".devin-plugin/plugin.json"
                 path.parent.mkdir()
-                meta = {"name": "lux", "description": "Lux visual tools for Devin"}
                 shutil.copy(root / "plugins/devin/mcp.json", folder / ".mcp.json")
+            meta = json.loads((root / "plugins" / host / path.name).read_text())
+            expected = "@punt-labs/lux-pi" if host == "pi" else "lux"
+            if meta.get("name") != expected or "version" in meta:
+                raise SystemExit(f"Unexpected {host} manifest name or version")
             path.write_text(json.dumps({**meta, "version": version}) + "\n")
         for host in ("opencode", "pi", "devin"):
             folder = work / host
