@@ -64,6 +64,10 @@ class TerminalSession:
         """Whether the program ended or its IO failed: nothing more will be output."""
         return self._lifecycle.state in (SessionState.EXITED, SessionState.FAILED)
 
+    def wake_descriptors(self) -> tuple[int, ...]:
+        """Descriptors that should wake the daemon: only while this session reads."""
+        return self._process.wake_descriptors() if self.running else ()
+
     def pump(self) -> OutputChunk:
         """Keep parsing while no viewer is attached; output remains sequenced."""
         start = self._position

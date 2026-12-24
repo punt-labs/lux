@@ -25,6 +25,10 @@ class FakeProcess:
     reaped: bool = True
     refuse_pump: bool = False
     refuse_resize: bool = False
+    descriptors: tuple[int, ...] = ()
+
+    def wake_descriptors(self) -> tuple[int, ...]:
+        return self.descriptors
 
     def pump(self) -> bytes:
         if self.refuse_pump:

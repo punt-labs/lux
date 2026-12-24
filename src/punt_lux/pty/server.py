@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import select
+import socket
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Self
@@ -62,9 +63,13 @@ class PtyServer:
     def tick(self, timeout: float = 0.005) -> bool:
         self._clients.purge()
         listener = self._endpoint.listener
-        ready, writable, _ = select.select(
-            [listener, *self._clients.readers], self._clients.writers, [], timeout
-        )
+        # Program output wakes the loop; the pump below does the reading.
+        watched: list[socket.socket | int] = [
+            listener,
+            *self._clients.readers,
+            *self._core.wake_descriptors(),
+        ]
+        ready, writable, _ = select.select(watched, self._clients.writers, [], timeout)
         if listener in ready:
             self._clients.accept(listener)
         self._clients.service(ready, writable)

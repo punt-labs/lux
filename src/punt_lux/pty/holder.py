@@ -16,7 +16,7 @@ import struct
 import termios
 import time
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.environment import NO_EXTRA_ENVIRONMENT
 from punt_lux.pty.input_buffer import InputBuffer
@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 
 class PtyHolder:
     """Owned PTY resource with bounded, single-threaded IO operations."""
+
+    _COALESCE_S: ClassVar[float] = 0.0003
 
     _child: TerminalChild
     _fd: int
@@ -83,6 +85,14 @@ class PtyHolder:
     def exit_code(self) -> int | None:
         return self._child.exit_code
 
+    def wake_descriptors(self) -> tuple[int, ...]:
+        """Return the master while ``pump`` will still read it.
+
+        After EOF or close a master stays readable (hang-up) yet is never read
+        again, so offering it would turn the daemon's wait into a busy loop.
+        """
+        return (self._fd,) if self.alive else ()
+
     def pump(self) -> bytes:
         """Drain available output within byte/time bounds, even without viewers."""
         if self._closed:
@@ -95,7 +105,9 @@ class PtyHolder:
             left = deadline - time.monotonic()
             if left <= 0:
                 break
-            wait = min(0.002, left) if output else 0.0
+            # A short wait batches a burst into one frame; a long one delays an
+            # echo, and the daemon loop now wakes for whatever arrives later.
+            wait = min(self._COALESCE_S, left) if output else 0.0
             if not select.select([self._fd], [], [], wait)[0]:
                 break
             data = self._read(min(64 * 1024, self._budget - len(output)))
@@ -155,22 +167,6 @@ class PtyHolder:
                 if error.errno not in (errno.EIO, errno.EPIPE):
                     raise
                 self._input.clear()
-
-    @property
-    def budget(self) -> int:
-        return self._budget
-
-    @budget.setter
-    def budget(self, value: int) -> None:
-        self._budget = value
-
-    @property
-    def time_budget_s(self) -> float:
-        return self._time_budget_s
-
-    @time_budget_s.setter
-    def time_budget_s(self, value: float) -> None:
-        self._time_budget_s = value
 
     @staticmethod
     def _check_size(cols: int, rows: int) -> None:
