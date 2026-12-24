@@ -1,0 +1,174 @@
+mission_id: m-2026-12-24-014
+status: closed
+type: implement
+created_at: "2026-12-24T20:09:59Z"
+updated_at: "2026-12-24T21:39:28Z"
+closed_at: "2026-12-24T21:39:28Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-24T20:09:59Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2430
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - src/punt_lux/display/window_settings.py
+        - src/punt_lux/display/terminal/theme.py
+write_set:
+    - src/punt_lux/display/
+    - src/punt_lux/terminal/
+    - src/punt_lux/operations/display_control.py
+    - src/punt_lux/commands/display_get_theme.py
+    - src/punt_lux/tools/display_parts.py
+    - src/punt_lux/tools/read_tools.py
+    - src/punt_lux/rest/display.py
+    - src/punt_lux/cli/display.py
+    - packages/punt-lux-client/src/punt_lux/wire/operations/theme.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/menu.py
+    - packages/punt-lux-client/src/punt_lux/client/display.py
+    - packages/punt-lux-client/src/punt_lux/client/_rest_display.py
+    - tests/display/
+    - tests/render/
+    - tests/terminal/
+    - tests/test_dock_bar.py
+    - tests/menu_doubles.py
+    - tests/test_query.py
+    - tests/test_protocol.py
+    - tests/test_display_state.py
+    - tests/test_renderers_color.py
+    - tests/test_menu_projections.py
+    - tests/commands/
+    - tests/tools/test_display_parts.py
+    - tests/rest/test_display_routes.py
+    - tests/operations/test_display_connection.py
+    - tests/operations/test_display_query.py
+    - tests/operations/test_display_control_operations.py
+    - tests/cli/test_display.py
+    - tests/characterization/
+    - docs/user-guide.md
+    - docs/reference.md
+    - docs/library.md
+    - docs/terminal-known-limitations.md
+    - docs/architecture/two-themes.md
+    - plugin/commands/display-info.md
+success_criteria:
+    - A test that fails on the unfixed code and passes after, both outputs saved under .tmp/ and cited
+    - A fresh Display paints in Black is Black; the theme menu lists exactly Black is Black and White is White; screenshots of both
+    - A request for any other theme is refused with a message naming the two that exist, on every route
+    - Switching theme repaints open terminals at once without restarting the shell; 24-bit and 256-colour output is left as sent
+    - In White is White a shell prompt, ls --color and a full-screen program are readable dark on white; in Black is Black readable light on black; screenshots of each
+    - Tile border, tile name and hover chip are readable in both themes, with screenshots
+    - A draft of ADR DES-138 and a CHANGELOG line are in docs/architecture/two-themes.md
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/two-themes
+
+    TIME BOX: 120 minutes. First commit within 30 minutes.
+
+    PROBLEM. The Lux menu offers every theme the UI library ships and starts in the
+    library's dark theme. A theme has no effect on terminals: with White is White
+    the menu bar and gaps are white and every terminal stays black. Operator ruling
+    2026-12-23: only two themes for now, Black is Black (default) and White is
+    White, and terminals are part of the theme.
+
+    WANTED.
+    - The theme list holds exactly those two. The Display starts in Black is Black.
+    - Any other theme name is refused with a message naming the two.
+    - A terminal takes its default foreground and background, cursor, selection and
+      16-colour palette from the theme. Colours a program sets explicitly (24-bit,
+      256-colour) are left alone. Open terminals repaint at once, shells untouched.
+    - Tile borders, tile names and the hover chip are readable in both.
+
+    COMING NEXT on the same code, so leave room but do not build it: Lux's own
+    Light and Dark themes, where one theme object owns every colour on screen
+    including frame borders and terminals (PL-2406); saving settings across
+    restarts (PL-2431). One theme object that owns all its colours is the direction;
+    two parallel tables that must be kept in step is not.
+
+    The terminal daemon must not need a restart for this. If your design needs a
+    terminal wire or snapshot version change, stop and tell the leader first.
+
+    SHARED FILES. Do not edit DESIGN.md, CHANGELOG.md or .punt-labs/oo-ratchet/ (no
+    make update-oo, no make update-coupling): other missions are open on them. Put
+    your ADR text and CHANGELOG line in docs/architecture/two-themes.md, a draft the
+    leader moves into place before the PR. The leader writes the ratchet baselines,
+    so a gate that fails only because the baseline was not updated is reported, not
+    worked around. If you need a file outside the write set, ask the leader.
+
+    READ FIRST: DES-129 (section 7 is the current theme decision), DES-134, and the
+    terminal colour decisions in docs/adr/. Look at real screens after every change:
+    run a shell with `ls --color`, a full-screen program and a normal agent scene
+    side by side in both themes.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.
