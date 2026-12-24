@@ -43,6 +43,9 @@
 
 ### Changed
 
+- Lux has two themes, Black is Black (default) and White is White, and open
+  terminals follow the theme at once. The other library themes are removed.
+
 - One word for the box on screen: the Windows menu is now **Frames**, so the bar
   reads Lux, Projects, Services, Frames, Help. "Window" means only the Lux
   window itself; "tile" is no longer a noun, so Lux shows tiled and floating

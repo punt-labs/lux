@@ -11524,3 +11524,45 @@ command in it), `test_menu_replica.py` (entries, enablement, one entry per
 frame), `test_tiled_frames.py` and `test_tile_layout.py` (Tile All).
 Demo stack screenshots: the bar, the open Frames menu, Tile All's result, the
 Lux > Settings menu, the Keys panel.
+
+## DES-138: Two Themes, and Terminals Are Part of the Theme
+
+**Status.** ACCEPTED by operator ruling of 2026-12-23: two themes for now, Black
+is Black (default) and White is White, and terminals are part of the theme.
+Supersedes DES-129 section 7: `LuxTheme.minimal()`, and the sentence that keeps
+the other named themes selectable.
+
+**Problem.** The menu offered every HelloImGui theme and no theme reached a
+terminal, so White is White gave a white desktop with black terminals.
+
+**Decision.**
+
+1. `LuxTheme` owns every colour and size a theme changes: tile borders, names,
+   the hover chip, and a `TerminalColours` value (foreground, background,
+   cursor, selection, palette 0-15). `LuxTheme.offered()` is the list; there is
+   no second table. Widget colours come from the HelloImGui theme of the same
+   name.
+2. `ThemeName` (`wire/model/messages/menu.py`) is the two names. A
+   `ThemeMessage` for any other raises `UnknownThemeError`, naming both.
+3. The Display installs terminal colours as Ghostty *defaults* on its replica:
+   `WindowSettings` tells `RemotePool`, which repaints each view. Nothing goes
+   to `luxd-pty`: no wire or snapshot change, no daemon restart.
+4. Palette 16-255, 24-bit colour and OSC overrides by a program are untouched.
+5. Text in a default colour or one of the 16, below 4.5:1 against the background
+   it is drawn on, is drawn black or white, whichever contrasts more
+   (`LegibleText`, applied when a row is rebuilt). So plain white text on White
+   is White draws black. This includes colours a program set with OSC 4, 10 or
+   11. 24-bit and 256-colour text stays as sent.
+6. Block elements (U+2580-259F) and Powerline shapes (U+E0B0-E0D7) are not
+   corrected: their colour is what they show. Line drawing is.
+
+**Consequences.**
+
+- Programs paint panels with the named colours, so black is near black in both
+  themes and the two whites are light in White is White.
+- A visible-screen (VT) snapshot states `luxd-pty`'s palette as overrides. The
+  Display resets them (`OSC 104`) after restoring it, so the theme applies. A
+  program's own OSC 4 override does not survive that kind of snapshot.
+- `luxd-pty` answers colour queries without knowing the theme. Telling it needs
+  a terminal wire change.
+- The choice is not saved across Display restarts; PL-2431 saves it.
