@@ -108,7 +108,7 @@ class TopicChoices:
         self._changed.clear()
         if self._store:
             self._desired = self._store.load()
-        sent = frozenset() if fresh else self._sent
+        sent = frozenset[str]() if fresh else self._sent
         desired = self._desired
         if desired != sent:
             frame = SubscribeFrame(

@@ -1,0 +1,108 @@
+\documentclass{article}
+\usepackage{fuzz}
+\begin{document}
+\section{Subscription recovery and numbered push safety}
+One app identity, one topic, two sockets and two distinct numbered pushes
+to one frame. Each socket change runs under the Hub lifecycle lock. A
+choice commits before the next send. A lost socket clears its writer;
+the durable choice survives. A delayed edit by the replaced socket must
+leave the current subscription unchanged.
+
+\begin{zed}
+  FLAG ::= off | on \\
+  SOCKET ::= absent | socketA | socketB \\
+  PUSH ::= older | newer
+\end{zed}
+
+\begin{schema}{Recovery}
+  wanted, actual : FLAG \\
+  owner : SOCKET \\
+  latest, busy, eligible, used, uncertain : \power PUSH \\
+  unsafe : FLAG
+\end{schema}
+
+\begin{schema}{Init}
+  Recovery'
+\where
+  wanted' = off \\ actual' = off \\ owner' = absent \\
+  latest' = \emptyset \\ busy' = \emptyset \\ eligible' = \emptyset \\
+  used' = \emptyset \\ uncertain' = \emptyset \\ unsafe' = off
+\end{schema}
+
+\begin{schema}{Choose}
+  \Delta Recovery \\ choice? : FLAG
+\where
+  wanted' = choice? \\ actual' = actual \\ owner' = owner \\
+  latest' = latest \\ busy' = busy \\ eligible' = eligible \\
+  used' = used \\ uncertain' = uncertain \\ unsafe' = unsafe
+\end{schema}
+
+\begin{schema}{Replace}
+  \Delta Recovery \\ next? : SOCKET
+\where
+  wanted' = wanted \\ actual' = off \\ owner' = next? \\
+  latest' = latest \\ busy' = busy \\ eligible' = eligible \\
+  used' = used \\ uncertain' = uncertain \\ unsafe' = unsafe
+\end{schema}
+
+\begin{schema}{Sync}
+  \Delta Recovery \\ writer? : SOCKET
+\where
+  owner \neq absent \\ writer? \neq absent \\ writer? = owner \\
+  wanted' = wanted \\ actual' = wanted \\ owner' = owner \\
+  latest' = latest \\ busy' = busy \\ eligible' = eligible \\
+  used' = used \\ uncertain' = uncertain \\
+  (writer? = owner \land unsafe' = unsafe)
+    \lor (writer? \neq owner \land unsafe' = on)
+\end{schema}
+
+One lock protects the latest push and its eligibility. Claiming a retry
+precedes sending it. Finishing an older attempt cannot restore a replaced
+or forgotten push. A definite refusal is the only retryable outcome.
+
+\begin{schema}{Start}
+  \Delta Recovery \\ p? : PUSH
+\where
+  p? \notin used \\ used' = used \cup \{p?\} \\
+  latest' = \{p?\} \\ eligible' = \emptyset \\ busy' = busy \cup \{p?\} \\
+  uncertain' = uncertain \\ unsafe' = unsafe \\
+  wanted' = wanted \\ actual' = actual \\ owner' = owner
+\end{schema}
+
+\begin{schema}{Forget}
+  \Delta Recovery
+\where
+  latest' = \emptyset \\ eligible' = \emptyset \\ busy' = busy \\
+  used' = used \\ uncertain' = uncertain \\ unsafe' = unsafe \\
+  wanted' = wanted \\ actual' = actual \\ owner' = owner
+\end{schema}
+
+\begin{schema}{Finish}
+  \Delta Recovery \\ p? : PUSH \\ refused? : FLAG
+\where
+  p? \in busy \\ busy' = busy \setminus \{p?\} \\
+  (refused? = on \land latest' = latest
+    \land eligible' = eligible \cup (latest \cap \{p?\})
+    \land uncertain' = uncertain) \\
+  \quad~ \lor (refused? = off \land latest' = latest \setminus \{p?\}
+    \land eligible' = eligible
+    \land uncertain' = uncertain \cup \{p?\}) \\
+  used' = used \\ unsafe' = unsafe \\
+  wanted' = wanted \\ actual' = actual \\ owner' = owner
+\end{schema}
+
+\begin{schema}{Replay}
+  \Delta Recovery \\ p? : PUSH
+\where
+  p? \in latest \\ p? \in eligible \\
+  eligible' = eligible \setminus \{p?\} \\ busy' = busy \cup \{p?\} \\
+  (p? \in (busy \cup uncertain) \land unsafe' = on)
+    \lor (p? \notin (busy \cup uncertain) \land unsafe' = unsafe) \\
+  latest' = latest \\ used' = used \\ uncertain' = uncertain \\
+  wanted' = wanted \\ actual' = actual \\ owner' = owner
+\end{schema}
+
+Check with \texttt{fuzz -t} and ProB \texttt{-model\_check -goal unsafe=on}.
+Removing the eligibility guard admits Start then Replay. Removing the
+writer guard admits Replace then Sync by another socket.
+\end{document}

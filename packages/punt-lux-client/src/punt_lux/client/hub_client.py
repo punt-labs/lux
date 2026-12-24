@@ -354,7 +354,7 @@ class LuxHubClient:
             await self._await_maybe(self._on_event(frame.topic, frame.payload))
 
     async def _renew_loop(self, connection: ClientConnection) -> None:
-        """A failed writer must release the reader so the listener can reconnect."""
+        """Release the reader on write failure so the listener can reconnect."""
         try:
             while True:
                 if await self._topics.renewal_due(self._renew_interval):

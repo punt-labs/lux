@@ -233,7 +233,11 @@ def test_live_subscription_changes_are_sent_without_reconnecting(
 
 def test_no_queued_event_after_unsubscribe(monkeypatch: pytest.MonkeyPatch) -> None:
     received: list[str] = []
-    client = _client(on_event=lambda topic, payload: received.append(topic))
+
+    def record(topic: str, _payload: Mapping[str, object]) -> None:
+        received.append(topic)
+
+    client = _client(on_event=record)
     client.subscribe("play")
 
     class Queued(_FakeConnection):

@@ -24,6 +24,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable, Generator, Mapping
@@ -102,6 +104,35 @@ async def _drive(
         listen.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await listen
+
+
+def test_offline_topic_changes_survive_abrupt_process_exit(tmp_path: Path) -> None:
+    setup = """
+import os
+from punt_lux.client.hub_client import LuxHubClient
+from punt_lux.wire.model.client_identity import ClientIdentity
+client = LuxHubClient.connect(
+    ClientIdentity(kind='app', name='crash-demo'),
+    on_callback=lambda *_: None, on_event=lambda *_: None,
+)
+"""
+    for action, status in (
+        ("client.subscribe('saved'); os._exit(17)", 17),
+        (
+            """assert client.desired_topics == {'saved'}
+client.unsubscribe('saved')
+os._exit(18)""",
+            18,
+        ),
+        ("assert not client.desired_topics", 0),
+    ):
+        result = subprocess.run(
+            [sys.executable, "-c", setup + action],
+            env={**os.environ, "HOME": str(tmp_path)},
+            timeout=20,
+            check=False,
+        )
+        assert result.returncode == status
 
 
 def test_offline_app_recovers_and_withdraws_live_topics(
