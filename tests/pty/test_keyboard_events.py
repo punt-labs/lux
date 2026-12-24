@@ -160,3 +160,73 @@ def test_control_chord_without_text_under_kitty_protocol(
     finally:
         encoder.close()
         term.close()
+
+
+@pytest.mark.parametrize(
+    "key_name,flags,press,release",
+    [
+        ("GHOSTTY_KEY_DIGIT_1", b"", b"1", b""),
+        ("GHOSTTY_KEY_DIGIT_1", b"\x1b[>1u", b"1", b""),
+        ("GHOSTTY_KEY_DIGIT_1", b"\x1b[>3u", b"1", b"\x1b[49;1:3u"),
+        ("GHOSTTY_KEY_DIGIT_1", b"\x1b[>7u", b"1", b"\x1b[49;1:3u"),
+        ("GHOSTTY_KEY_DIGIT_1", b"\x1b[>15u", b"\x1b[49u", b"\x1b[49;1:3u"),
+        ("GHOSTTY_KEY_DIGIT_3", b"\x1b[>1u", b"3", b""),
+        ("GHOSTTY_KEY_DIGIT_3", b"\x1b[>15u", b"\x1b[51u", b"\x1b[51;1:3u"),
+    ],
+)
+def test_a_number_key_sends_what_a_choice_menu_reads(
+    key_name: str, flags: bytes, press: bytes, release: bytes
+) -> None:
+    term = Terminal(20, 4)
+    sent: list[bytes] = []
+    encoder = Input(term, sent.append)
+    text = key_name[-1]
+    try:
+        term.feed(flags)
+        key = getattr(lib, key_name)
+        encoder.key(key, 0, text, lib.GHOSTTY_KEY_ACTION_PRESS)
+        assert b"".join(sent) == press
+        sent.clear()
+        encoder.key(key, 0, None, lib.GHOSTTY_KEY_ACTION_RELEASE)
+        assert b"".join(sent) == release
+    finally:
+        encoder.close()
+        term.close()
+
+
+@pytest.mark.parametrize(
+    "flags,expected",
+    [
+        (b"", b"1"),
+        (b"\x1b[>1u", b"1"),
+        (b"\x1b[>3u", b"1\x1b[49;1:3u"),
+        (b"\x1b[>15u", b"\x1b[49u\x1b[49;1:3u"),
+    ],
+)
+def test_a_number_key_tap_reaches_the_program_once_through_imgui(
+    flags: bytes, expected: bytes
+) -> None:
+    context = imgui.create_context()
+    io = imgui.get_io()
+    io.set_ini_filename(None)
+    io.display_size = imgui.ImVec2(800.0, 600.0)
+    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    term = Terminal(20, 4)
+    sent: list[bytes] = []
+    encoder = Input(term, sent.append)
+    try:
+        term.feed(flags)
+        # A window system delivers the key, its character and a quick release
+        # in one batch; the digit must arrive as text exactly once.
+        io.add_key_event(imgui.Key._1, True)
+        io.add_input_character(ord("1"))
+        io.add_key_event(imgui.Key._1, False)
+        for _ in range(3):
+            imgui.new_frame()
+            encoder.poll_keyboard()
+            imgui.end_frame()
+        assert b"".join(sent) == expected
+    finally:
+        encoder.close()
+        term.close()
+        imgui.destroy_context(context)
