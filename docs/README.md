@@ -90,6 +90,9 @@ Current — what the code does:
   — the proposed lifecycle of a frame its owner ends (PL-2244).
 - [architecture/terminal-lifecycle.md](./architecture/terminal-lifecycle.md) —
   the terminal session lifecycle, namespace and menu.
+- [architecture/terminal-via-hub-spike.md](./architecture/terminal-via-hub-spike.md)
+  — measurements of carrying terminal bytes through the Hub against the direct
+  socket, on one host and across two, and the ruling (PL-2443).
 - [architecture/display-server.tex](./architecture/display-server.tex) →
   [pdf](./architecture/display-server.pdf) — a Z model of the Display's frame
   handling; refinement tests hold the Display code to it.

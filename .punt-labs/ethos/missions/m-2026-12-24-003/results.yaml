@@ -1,0 +1,44 @@
+results:
+    - mission: m-2026-12-24-003
+      round: 1
+      created_at: "2026-12-24T15:16:38Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/architecture/terminal-via-hub-spike.md
+          added: 184
+          removed: 57
+        - path: spikes/terminal-via-hub/run_buf.py
+          added: 70
+          removed: 0
+        - path: spikes/terminal-via-hub/run_tick.py
+          added: 54
+          removed: 0
+        - path: spikes/terminal-via-hub/tick_probe.py
+          added: 26
+          removed: 0
+        - path: spikes/terminal-via-hub/summarize_buf.py
+          added: 61
+          removed: 0
+      evidence:
+        - name: 'real luxd-display on own Xvfb, LUX_PTY_SOCKET=relay: screenshot shows ''via-relay-42''; ss shows luxd-display connected only to r.sock, never d.sock; relay byte counters rose 413->1172 up, 4968->5437 down'
+          status: pass
+        - name: 'Hub restart mid-stream, relay vs direct, hold 0 s and 3 s, 1 run each: session, scrollback and program survive; relay loses typed input and live output during the outage; frame returns 4.8-6.5 s after Hub up on both legs'
+          status: pass
+        - name: 'flood keystroke latency, 4 legs, 2 to 3 runs per leg (not 12; stopped by the leader): median added p95 +0.4 ms default, -0.9 ms 16 KiB, +0.4 ms 4 KiB, worst repetition +2.0 ms; passes 5 ms line; only about 13 percent of probes echoed'
+          status: pass
+        - name: 'quiet round trip: PtyServer.tick select timeout 5 ms (src/punt_lux/pty/server.py:62-66); patched in-process: p50 7.4 ms at 5 ms, 2.85 at 0.5 ms, 2.45 at 0.1 ms'
+          status: pass
+        - name: relay ceiling for 16 KiB and 4 KiB buffers (small-buffer throughput cost)
+          status: fail
+      open_questions:
+        - 'Small-buffer throughput cost not measured: the ceiling run failed with ''blaster closed'' for all three stacks; cause not diagnosed.'
+        - 'Flood runs: 2 to 3 per leg instead of 12; TLS leg not rerun.'
+        - Two-host section left to the leader.
+      prose: |
+        Screenshots: <repo>/.claude/worktrees/pty-hub-doc/spikes/terminal-via-hub/results/real-display/
+        relay-2-after-command.png (command output through the relay), relay-hold0-4-hub-down.png,
+        relay-hold3-4-hub-down.png (Hub down banner), direct-hold0-4-hub-down.png,
+        relay-hold0-6-final.png, direct-hold0-6-final.png.
+        Commits on docs/pty-hub-connection: three, one per item plus the findings update.
