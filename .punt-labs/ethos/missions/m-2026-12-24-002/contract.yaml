@@ -1,0 +1,127 @@
+mission_id: m-2026-12-24-002
+status: escalated
+type: implement
+created_at: "2026-12-24T05:15:56Z"
+updated_at: "2026-12-24T09:25:15Z"
+closed_at: "2026-12-24T09:25:15Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: kpz
+    pinned_at: "2026-12-24T05:15:56Z"
+    hash: eff95b3ffd205bd9ca88f836d6e29ace99e3eeb64f41d445ee11a52f85129f2e
+inputs:
+    ticket: PL-2443
+    references:
+        - docs/adr/0006-terminal-element-and-sessions.md
+        - docs/adr/0007-independent-terminal-owner-and-replicas.md
+        - docs/adr/0008-machine-enabled-terminal-menu-launcher.md
+        - docs/architecture/terminal-lifecycle.md
+        - docs/architecture/target/topology.md
+        - docs/architecture/target/crosshost.md
+        - DESIGN.md
+write_set:
+    - spikes/terminal-via-hub/
+    - docs/architecture/terminal-via-hub-spike.md
+    - src/punt_lux/pty/
+    - src/punt_lux/terminal/
+    - src/punt_lux/display/terminal/
+    - src/punt_lux/hub/terminal_relay/
+success_criteria:
+    - A terminal on a private stack shows a running shell whose output and input travel luxd-pty -> luxd-hub -> luxd-display, with the direct socket unused for that terminal
+    - Measurements 1 to 6 are recorded with expectation, method, raw numbers and load average, interleaved against the direct socket
+    - Each proposed pass line has a verdict backed by the numbers
+    - The open decisions and a recommendation are stated in docs/architecture/terminal-via-hub-spike.md
+    - Raw result files are committed under spikes/terminal-via-hub/results/
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    SPIKE. Throwaway code on branch docs/pty-hub-connection in the worktree
+    <repo>/.claude/worktrees/pty-hub-doc. Give every
+    command that path. The branch's code is never merged; only the findings
+    document is. The quality bar is the validity of the measurements, not the
+    code: no OO ratchet, no make check, no production tests.
+
+    Operator rulings, 2026-12-23: "we should figure out how luxd-pty communicates
+    via lux-hub first"; "It's not just a write-up."; "You need a spike to prove
+    viability and performance". Operator's answer on scope: build a throwaway
+    path luxd-pty -> Hub -> Display for terminal output and input, and measure it
+    against today's direct socket.
+
+    Today (terminal ADR-0007, docs/architecture/terminal-lifecycle.md): the
+    Display reads terminal bytes straight from luxd-pty over a local Unix socket
+    (display/terminal/remote_pool.py, terminal/connection.py); the Hub carries
+    only the scene. ADR-0007 rejected "Route bytes through Hub: would add a hop
+    to every keystroke and frame" with no measurement. The target topology is
+    Lux Client -- Lux Hub -- Lux Display, many clients per Hub and many Hubs per
+    Display, across hosts; a Display on another host cannot dial a Unix socket
+    on the daemon's host. Read ADR-0006, 0007, 0008, DES-057, DES-063, DES-089,
+    DES-106, DES-133, target/topology.md and target/crosshost.md in full first,
+    and cite the ones the findings rest on.
+
+    Question the spike answers: is carrying a terminal's output and input through
+    the Hub viable, and what does it cost?
+
+    Build the smallest thing that answers it. The daemon's stream protocol
+    (wire/stream/: framing, credit windows, snapshot, ACK) stays as it is; the
+    Hub relays frames between a daemon leg and a Display leg. You choose the
+    legs (the Hub's existing WebSocket /ws, the Hub-to-Display socket, a new
+    one) and say why. The relay must run inside the real luxd-hub process, on
+    its real event loop, so that its effect on other Hub work is measured.
+
+    Measure, direct socket versus via the Hub, same machine, same build, runs
+    interleaved A/B/A/B, with the machine's load average recorded for each run
+    (this machine is shared and often at load 10 to 20 on 8 cores):
+      1. Keystroke round trip: one input byte in at the Display leg to its echo
+         arriving at the Display leg. p50, p95, p99 over at least 2000
+         keystrokes, quiet, and again while the program floods output.
+      2. Output throughput: bytes per second delivered to the viewer for a
+         sustained flood (at least 200 MB), and time to drain.
+      3. Attach: time from attach request to adopted snapshot, for an empty
+         screen and for a full 10,000-line history.
+      4. Cost to the Hub: latency of an unrelated Hub operation (a scene show
+         and a ping) p50/p95 while a terminal floods through the relay, against
+         idle; Hub CPU and resident memory during the flood.
+      5. Many terminals: items 1 and 4 again with 8 terminals flooding at once.
+      6. The second transport: repeat 1 and 2 with the Display leg over TCP with
+         TLS on loopback, as a stand-in for another host. A true two-host run is
+         out of reach from here; say so, and list what it would add.
+    Write the expected result of each measurement down BEFORE running it.
+    Proposed pass lines, which the evaluator may challenge: added keystroke
+    latency p95 at most 2 ms quiet and 5 ms under flood; throughput via the Hub
+    at least half of direct; no unrelated Hub operation p95 above 50 ms during
+    a flood; no growth in Hub memory without bound.
+
+    Also record what breaks or needs a decision: back-pressure across two legs
+    (does the credit window still bound memory in the Hub?), what the Display
+    does when the Hub restarts mid-stream, authentication of the daemon leg,
+    and whether the direct socket should remain as a same-host fast path.
+
+    Deliver docs/architecture/terminal-via-hub-spike.md: the question, what was
+    built (files and message names), each measurement with its expectation,
+    method, raw numbers and load average, the verdict against each pass line,
+    the open decisions, and a recommendation the operator can rule on. Plain
+    English, short sentences, concrete nouns, tables for numbers. Keep the raw
+    result files under spikes/terminal-via-hub/results/.
+
+    Run on a demo stack (uv run --directory <worktree> --extra display python
+    -m tools.demo_stack start|stop) or on processes you start directly with a
+    private HOME and XDG_RUNTIME_DIR. A launcher that starts a private terminal
+    daemon in a stack's environment is at
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/demo_pty.py
+    (arguments: <stack root> <display>); copy and adapt it.
+
+    Forbidden: the operator's installed Lux (never run lux terminal ..., lux
+    display ..., lux hub ..., make restart, make reload; never signal a process
+    you did not start, and check a pid's HOME is your private root before you
+    do); push, PRs, branch switches, git stash, reset, restore, checkout --, rm
+    of tracked files, clean; MCP tools; ssh, curl, wget, sudo. One command per
+    shell call, no bash prefix, never wait behind sleep. Run long jobs under
+    nice. Stop every process you start. Commit locally, one logical step per
+    commit; first commit within 30 minutes; never more than 30 minutes of work
+    uncommitted.
