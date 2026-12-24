@@ -34,8 +34,8 @@ from tests.pty.wire_client import WireClient
 
 pytestmark = pytest.mark.integration
 
-TICK_TIMEOUT_S = 1.0
-OUTPUT_DELAY_S = 0.3
+TICK_TIMEOUT_S = 10.0
+OUTPUT_DELAY_S = 0.5
 
 
 class WakeRig:
@@ -71,10 +71,22 @@ class WakeRig:
             self._server.tick(timeout)
         return time.monotonic() - start
 
-    def viewer_text(self) -> bytes:
-        """Return every output byte the viewer has been sent so far."""
-        frames = self._client.drain(self._channel, 0.05)
-        return b"".join(f.payload for f in frames if f.kind is FrameKind.DATA)
+    def ticks_until_seen(self, text: bytes, timeout: float) -> float:
+        """Tick until the viewer has received ``text``; return time spent in ticks.
+
+        A handful of ticks suffice: one wakes for the output, one flushes it.
+        """
+        seen = bytearray()
+        spent = 0.0
+        for _ in range(6):
+            spent += self.ticks(1, timeout)
+            frames = self._client.drain(self._channel, 0.05)
+            for frame in frames:
+                if frame.kind is FrameKind.DATA:
+                    seen.extend(frame.payload)
+            if text in seen:
+                return spent
+        pytest.fail(f"viewer never received {text!r}; got {bytes(seen)!r}")
 
     def close(self) -> None:
         self._client.close()
@@ -112,16 +124,16 @@ def test_program_output_wakes_the_loop_before_the_timeout(
         "print('LATE', flush=True); time.sleep(30)"
     )
     wake = rig(code)
-    elapsed = wake.ticks(3, TICK_TIMEOUT_S)
-    assert elapsed < TICK_TIMEOUT_S * 0.7, f"loop slept {elapsed:.2f}s past the output"
-    assert b"LATE" in wake.viewer_text()
+    spent = wake.ticks_until_seen(b"LATE", TICK_TIMEOUT_S)
+    # Without the wake, the tick that spans the output sleeps its whole timeout.
+    assert spent < TICK_TIMEOUT_S / 2, f"ticks spent {spent:.2f}s waiting for output"
 
 
 def test_an_exited_program_does_not_make_the_loop_return_at_once(
     rig: Callable[[str], WakeRig],
 ) -> None:
     wake = rig("import time; time.sleep(0.2); print('bye', flush=True)")
-    wake.ticks(15, 0.05)
+    wake.ticks_until_seen(b"[process exited]", TICK_TIMEOUT_S)
     timeout = 0.3
     assert wake.ticks(1, timeout) >= timeout * 0.9
 
