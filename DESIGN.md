@@ -11529,7 +11529,8 @@ Lux > Settings menu, the Keys panel.
 
 **Status:** PROPOSED (PL-1253). Fixes the mechanism of DES-103 decision 9.
 Builds on DES-087, DES-090, DES-106, DES-107, DES-109, DES-117, DES-122,
-DES-133, DES-136 and ADR-0007 and ADR-0008. Amends DES-106 and DES-103. Design:
+DES-133, DES-136 and ADR-0007 and ADR-0008. Amends DES-106 and DES-103
+decision 9. Design:
 `docs/architecture/terminal-launchers.md`.
 
 **Problem.** A `new` request names a launcher, but the daemon refuses every name
@@ -11545,17 +11546,22 @@ vanish. Its PATH, set by systemd or launchd, lacks the user's own directories.
 2. A command runs as `$SHELL -l -i -c <command>`, so what works at the user's
    prompt works in a launcher.
 3. A launcher session whose program fails, or exits within 5 seconds, is held:
-   the frame and its output stay until the user closes it. This amends DES-106's
-   "exit removes the session".
-4. A broken file keeps the last good list and refuses runtime registration. A
-   broken entry is skipped alone. Both are shown in `launcher ls` and in the
-   Terminals menu.
+   the frame and its output stay until the user closes it. A shell (empty
+   command) and a program ended by Ctrl-C (SIGINT or status 130) are not held.
+   This amends DES-106's "exit removes the session".
+4. A broken file keeps the last good file entries; runtime entries do not
+   resolve and registration is refused until it reads. A broken entry is skipped
+   alone. Both are shown in `launcher ls` and in the Terminals menu.
 5. The daemon calls `stat` on the file at most once a second and tells watchers
    when the list changes.
 6. The file is refused when world-writable or owned by neither the user nor
    root. Group-writable is accepted, because a umask of 0002 creates such files.
 7. New terminal stays first through a `leading` flag on a menu callback, and a
    removed entry leaves through `callback unregister`.
+8. The terminal element's `command` field is deleted and a scene that sends it
+   is refused. This amends DES-103 decision 9, which renames it to `launcher`: a
+   scene only attaches to a running session (DES-106), so the field would do
+   nothing.
 
 **Why.** Held frames and visible file problems follow the product tenet that
 failures are visible and recoverable. The shell invocation follows DES-103's
