@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 const delivery = z.strictObject({ wake: z.boolean(), topics: z.array(z.string()) })
 type Choice = z.infer<typeof delivery>
-const record = delivery.extend({ revision: z.uuid().optional() })
+let lastRevision = 0
 
 /** One OpenCode storage namespace, checkout and conversation. No event data or live grants. */
 export class DeliverySettings {
@@ -13,6 +13,7 @@ export class DeliverySettings {
   readonly #saved: () => void
   #choice?: Choice
   #revision?: string
+  #next?: string
   #pending = false
   #timer?: ReturnType<typeof setTimeout>
   #tail = Promise.resolve()
@@ -21,9 +22,10 @@ export class DeliverySettings {
   /** Resolve storage using the verified worktree, not the project shared by linked worktrees. */
   constructor(storage: Plugin.Context['storage'], root: string, id: string, saved: () => void) {
     this.#storage = storage
-    this.#key = createHash('sha256')
-      .update(JSON.stringify(['lux-delivery', root, id]))
-      .digest('hex')
+    this.#key =
+      createHash('sha256')
+        .update(JSON.stringify(['lux-delivery', root, id]))
+        .digest('hex') + '-'
     this.#saved = saved
   }
 
@@ -35,16 +37,21 @@ export class DeliverySettings {
   /** Re-read before editing or granting delivery. Discard a retry superseded by another run. */
   async refresh(): Promise<Readonly<Choice>> {
     const before = this.#choice
-    const raw = await this.#storage.get(this.#key)
+    const entries = []
+    let after: string | undefined
+    do {
+      const page = await this.#storage.scan({ prefix: this.#key, after })
+      entries.push(...page.entries)
+      after = page.next
+    } while (after)
+    entries.sort((a, b) => a.key.localeCompare(b.key))
+    const latest = entries.pop()
     if (this.#choice && before !== this.#choice) {
       return this.#choice
     }
-    const stored = raw === undefined ? undefined : record.parse(raw)
-    if (!this.#choice || stored?.revision !== this.#revision) {
-      this.#choice = stored
-        ? { wake: stored.wake, topics: stored.topics }
-        : { wake: false, topics: [] }
-      this.#revision = stored?.revision
+    if (!this.#choice || latest?.key !== this.#revision) {
+      this.#choice = latest ? delivery.parse(latest.value) : { wake: false, topics: [] }
+      this.#revision = latest?.key
       this.#pending = false
       clearTimeout(this.#timer)
     }
@@ -62,6 +69,15 @@ export class DeliverySettings {
       const next = change(await this.refresh())
       clearTimeout(this.#timer)
       this.#choice = next
+      // Assign order before starting I/O. Concurrent plugin runs must never
+      // overwrite each other's records when a superseded write completes late.
+      const previous = Number(this.#revision?.slice(this.#key.length, this.#key.length + 16) ?? 0)
+      lastRevision = Math.max(
+        lastRevision + 1,
+        previous + 1,
+        Math.floor((performance.timeOrigin + performance.now()) * 1000),
+      )
+      this.#next = this.#key + String(lastRevision).padStart(16, '0') + '-' + randomUUID()
       this.#pending = true
       await this.#write(next, 500)
       return next
@@ -74,16 +90,25 @@ export class DeliverySettings {
   }
 
   async #write(choice: Choice, delay: number): Promise<void> {
-    if (this.#closed || choice !== this.#choice) {
+    if (this.#closed || choice !== this.#choice || !this.#next) {
       throw Error('Lux delivery settings closed or superseded.')
     }
     try {
       if (delay > 500 && choice !== (await this.refresh())) {
         return
       }
-      const revision = randomUUID()
-      await this.#storage.set(this.#key, { ...choice, revision })
+      const previous = this.#revision
+      const revision = this.#next
+      await this.#storage.set(revision, choice)
       this.#revision = revision
+      await this.refresh()
+      // Prune only the exact predecessor. A concurrent writer owns its own key.
+      const stale = this.#revision === revision ? previous : revision
+      if (stale) {
+        await this.#storage
+          .remove(stale)
+          .catch(() => console.warn('Lux could not retire an older delivery preference.'))
+      }
     } catch (error) {
       if (!this.#closed) {
         this.#timer = setTimeout(() => {

@@ -785,6 +785,11 @@ export class Sessions {
         }
         if (fresh) {
           await this.#restore(id, owner)
+        } else if (this.#delivery) {
+          const desired = await this.#delivery(id, repo).read()
+          if (desired.topics.includes(topic) !== owner.topics.has(topic)) {
+            this.#retryDelivery(id, owner)
+          }
         }
       }
       if (name === 'ping') {

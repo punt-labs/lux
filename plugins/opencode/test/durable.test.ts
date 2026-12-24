@@ -17,12 +17,26 @@ function fixture(t: TestContext) {
   const effects: string[] = []
   const denied = new Set<string>()
   const faults = {
+    onSubscribe: undefined as (() => Promise<void>) | undefined,
     write: false,
     read: false,
     subscription: false,
     block: undefined as (() => Promise<void>) | undefined,
   }
   const storage = {
+    async scan({ prefix }: { prefix: string }) {
+      if (faults.read) {
+        throw Error('unreadable')
+      }
+      return {
+        entries: [...values]
+          .filter(([key]) => key.startsWith(prefix))
+          .map(([key, value]) => ({ key, value })),
+      }
+    },
+    async remove(key: string) {
+      values.delete(key)
+    },
     async get(key: string) {
       if (faults.read) {
         throw Error('unreadable')
@@ -61,6 +75,9 @@ function fixture(t: TestContext) {
         close: async () => undefined,
         call: async (name, args) => {
           effects.push(name)
+          if (name === 'topic_subscribe') {
+            await faults.onSubscribe?.()
+          }
           if (name.startsWith('topic_') && faults.subscription) {
             return { content: [], isError: true }
           }
@@ -280,6 +297,52 @@ test('a retry that fires during another restore cannot strand a failed subscript
   t.mock.timers.tick(1000)
   await setImmediate()
   assert.doesNotMatch(JSON.stringify(await next.invoke('sidebar')), /retrying/)
+})
+
+test('a write already in flight cannot revive wake after a newer run commits off', async (t) => {
+  const { storage } = fixture(t)
+  const old = new DeliverySettings(storage, '/repo', id, () => undefined)
+  const current = new DeliverySettings(storage, '/repo', id, () => undefined)
+  const hold = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  const save = storage.set
+  let first = true
+  t.mock.method(storage, 'set', async (...args: Parameters<typeof save>) => {
+    if (first) {
+      first = false
+      started.resolve()
+      await hold.promise
+    }
+    await save(...args)
+  })
+  const pending = old.edit(() => ({ wake: true, topics: [] }))
+  await started.promise
+  await current.edit(() => ({ wake: false, topics: ['new'] }))
+  hold.resolve()
+  await pending
+  const reloaded = new DeliverySettings(storage, '/repo', id, () => undefined)
+  assert.deepEqual(await reloaded.read(), { wake: false, topics: ['new'] })
+})
+
+test('a late subscription reply cannot override the final unsubscribe', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { run, faults } = fixture(t)
+  const owner = await run()
+  await owner.invoke('connect')
+  const hold = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  faults.onSubscribe = async () => {
+    started.resolve()
+    await hold.promise
+  }
+  const subscribing = owner.topic(true)
+  await started.promise
+  await owner.topic(false)
+  hold.resolve()
+  await subscribing
+  t.mock.timers.tick(500)
+  await setImmediate()
+  assert.equal(owner.sessions.restoring(id, []), false)
 })
 
 test('a newer choice supersedes a pending write and closing cancels retries', async (t) => {
