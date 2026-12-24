@@ -19,6 +19,13 @@
 
 ### Added
 
+- Terminal launchers. List programs in `~/.punt-labs/lux/terminals.toml`, one
+  `[[launcher]]` table each with a `name`, a `command` and an optional `cwd`.
+  They appear at Services, your host, Terminals, after New terminal, and clicking
+  one opens a terminal running it. The menu picks up new entries
+  while Lux runs. A file with a mistake keeps the last good list, and a bad entry
+  is skipped alone.
+
 - OpenCode's Lux sidebar shows connection status, wake and this conversation's
   scenes. Closing a frame in Display removes its scenes from the owner's
   sidebar. Click the heading to collapse it. Use `/lux/connect` to connect
