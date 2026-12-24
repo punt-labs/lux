@@ -6,7 +6,7 @@ import asyncio
 import logging
 from typing import Self
 
-from punt_lux.client.end_server import EndServer
+from punt_lux.client.retry_delay import RetryDelay
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.menu_clients import TerminalClients
@@ -26,6 +26,7 @@ class TerminalMenu:
     _keeper: TerminalKeeper
     _requests: TerminalRequests
     _service: ServiceRegistration
+    _retry: RetryDelay
 
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
@@ -34,6 +35,7 @@ class TerminalMenu:
         self._keeper = TerminalKeeper.for_clients(daemon, clients)
         self._requests = TerminalRequests(daemon)
         self._service = ServiceRegistration(TerminalRequests.SERVICE)
+        self._retry = RetryDelay(2.0, 30.0)
         return self
 
     @classmethod
@@ -41,7 +43,7 @@ class TerminalMenu:
         """Serve the daemon this helper was started by, over the normal Hub."""
         daemon = DaemonExchange.local()
         remover = WindowRemover()
-        clients = TerminalClients(EndServer(TerminalEnds(daemon, remover).end))
+        clients = TerminalClients.for_handler(TerminalEnds(daemon, remover).end)
         remover.bind(clients)
         return cls(clients, daemon)
 
@@ -74,14 +76,12 @@ class TerminalMenu:
             except ProgrammerError:
                 raise
             except OSError:
-                logger.debug(
-                    "Terminal launcher Hub unavailable; retrying", exc_info=True
-                )
+                logger.warning("Terminal launcher Hub unavailable; retrying")
             except Exception:
                 logger.exception("Terminal launcher listener failed; retrying")
             finally:
                 self._service.cancel()  # its connection is gone
-            await asyncio.sleep(2)
+            await asyncio.sleep(self._retry.advance())
 
     async def _clicked(self, callback: str) -> None:
         try:
@@ -92,6 +92,7 @@ class TerminalMenu:
             logger.exception("Terminal menu click failed; PTY owner remains live")
 
     async def _connected(self) -> None:
+        self._retry.reset()
         # A restarted Hub holds none of the scenes the keeper showed.
         self._keeper.resync()
         self._service.start(self._clients.client().service.register)

@@ -3,7 +3,7 @@
 The Hub's relayed ``frame.end`` requests arrive on the owner's listen leg and are
 served as tasks, one each, so the receive loop keeps reading and renewing the lease.
 When a handshake's owed end could not be handled, the owner leaves the leg and
-retries; this object also keeps count of those failures, so the wait between
+retries; this object also paces those failures, so the wait between
 attempts grows instead of looping.
 """
 
@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, Self, final
 
 from punt_lux.client.request_server import RequestServer
+from punt_lux.client.retry_delay import RetryDelay
 
 if TYPE_CHECKING:
     from punt_lux.client.request_server import RequestHandler
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 __all__ = ["EndLeg", "Sender"]
 
 # The wait after a handshake whose owed end failed doubles from the first to the cap.
-_BASE_RETRY_SECONDS = 0.1
+_BASE_RETRY_SECONDS = 0.2
 _MAX_RETRY_SECONDS = 5.0
 
 
@@ -37,13 +38,13 @@ class EndLeg:
     """Serve relayed end requests, and pace the retries of a failed handshake."""
 
     _requests: RequestServer
-    _failures: int
-    __slots__ = ("_failures", "_requests")
+    _retry: RetryDelay
+    __slots__ = ("_requests", "_retry")
 
     def __new__(cls, serve: RequestHandler) -> Self:
         self = super().__new__(cls)
         self._requests = RequestServer(serve)
-        self._failures = 0
+        self._retry = RetryDelay(_BASE_RETRY_SECONDS, _MAX_RETRY_SECONDS)
         return self
 
     def bind(self, connection: Sender) -> None:
@@ -60,9 +61,8 @@ class EndLeg:
 
     def retry_delay(self) -> float:
         """Count a handshake whose owed end failed; return the wait before the next."""
-        self._failures += 1
-        return float(min(_BASE_RETRY_SECONDS * 2**self._failures, _MAX_RETRY_SECONDS))
+        return self._retry.advance()
 
     def settled(self) -> None:
         """Note that every owed end of a handshake was handled."""
-        self._failures = 0
+        self._retry.reset()

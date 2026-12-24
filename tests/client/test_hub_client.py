@@ -14,6 +14,7 @@ from collections.abc import Callable, Mapping
 import pytest
 import websockets
 
+from punt_lux.client.end_server import EndServer
 from punt_lux.client.hub_client import LuxHubClient
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.wire.model.client_identity import ClientIdentity
@@ -156,6 +157,17 @@ def test_a_non_ready_first_frame_is_a_protocol_error() -> None:
         client._ready(CallbackFrame(callback_id="notes").model_dump_json())
 
 
+def test_end_retry_survives_a_prolonged_outage() -> None:
+    ends = EndServer(None)
+    assert ends.retry_delay() == 0.2
+    assert ends.retry_delay() == 0.4
+    for _ in range(2048):
+        assert ends.retry_delay() <= 5.0
+    assert ends.retry_delay() == 5.0
+    asyncio.run(ends.settled(()))
+    assert ends.retry_delay() == 0.2
+
+
 def test_subscribe_accumulates_topics_for_the_next_connect() -> None:
     client = _client()
     client.subscribe("music.play", "music.stop")
@@ -188,6 +200,35 @@ def test_a_subscribe_frame_round_trips_through_the_wire() -> None:
         frame.model_dump_json()
         == '{"kind":"subscribe","topics":["music.play","music.stop"]}'
     )
+
+
+def test_short_lived_connections_back_off_and_clear_live_identity(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    delays: list[float] = []
+    attempts = 0
+    client = _client()
+
+    def connect(*args: object, **kwargs: object) -> _FakeConnection:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 9:
+            client.stop()
+        if attempts % 2 == 0:
+            raise OSError("private endpoint")
+        return _FakeConnection()
+
+    async def pause(self: LuxHubClient, seconds: float) -> None:
+        delays.append(seconds)
+        assert not self.connection_id
+
+    monkeypatch.setattr(websockets, "connect", connect)
+    monkeypatch.setattr(LuxHubClient, "_backoff", pause)
+    asyncio.run(client.listen())
+    assert delays == [0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 5, 5]
+    assert not client.connection_id
+    assert "retry" in caplog.text
+    assert "private endpoint" not in caplog.text
 
 
 def test_on_connect_fires_after_the_first_connect_and_again_after_a_reconnect(

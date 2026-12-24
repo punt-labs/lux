@@ -32,6 +32,7 @@ import websockets
 from punt_lux.client.end_server import END_SERVICE, EndServer
 from punt_lux.client.request_server import RequestHandler, RequestServer
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.client.retry_delay import RetryDelay
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.identity_headers import ClientHeaders
@@ -68,7 +69,7 @@ type EventHandler = Callable[[str, Mapping[str, object]], Awaitable[None] | None
 type ConnectHandler = Callable[[], Awaitable[None] | None]
 """Restore app state after each handshake, synchronously or as a coroutine."""
 
-# Reconnect backoff: start fast, double to a ceiling, reset on a clean session, so a
+# Reconnect backoff: start fast, double to a ceiling, reset on lease renewal, so a
 # briefly-down Hub is rejoined at once and a long-down one is retried at a sane rate.
 _BASE_BACKOFF_SECONDS = 0.1
 _MAX_BACKOFF_SECONDS = 5.0
@@ -90,6 +91,7 @@ class LuxHubClient:
     _requests: RequestServer
     _ends: EndServer
     _renew_interval: float
+    _retry: RetryDelay
     _topics: set[str]
     _stopped: asyncio.Event
     _connection_id: str
@@ -103,6 +105,7 @@ class LuxHubClient:
         "_renew_interval",
         "_requests",
         "_reresolve",
+        "_retry",
         "_stopped",
         "_topics",
         "_url",
@@ -136,6 +139,7 @@ class LuxHubClient:
         self._requests = RequestServer(on_request)
         self._ends = EndServer(None) if ends is None else ends
         self._renew_interval = renew_interval
+        self._retry = RetryDelay(_BASE_BACKOFF_SECONDS, _MAX_BACKOFF_SECONDS)
         self._topics = set()
         self._stopped = asyncio.Event()
         self._connection_id = ""
@@ -205,7 +209,7 @@ class LuxHubClient:
 
     @property
     def connection_id(self) -> str:
-        """The connection id the Hub bound this client to, set at each handshake."""
+        """The current handshake's connection id, empty while disconnected."""
         return self._connection_id
 
     def subscribe(self, *topics: str) -> None:
@@ -222,35 +226,34 @@ class LuxHubClient:
         Each dropped connection backs off and rejoins, re-declaring identity in the
         handshake headers and re-subscribing, so the app sees one continuous stream.
         """
-        backoff = _BASE_BACKOFF_SECONDS
         while not self._stopped.is_set():
+            delay = await self._attempt()
+            if self._stopped.is_set():
+                return
+            logger.warning("Hub listener disconnected; retry in %gs", delay)
+            await self._backoff(delay)
+
+    async def _attempt(self) -> float:
+        """Return one wait even for a clean EOF or an aborted handshake."""
+        try:
             url = self._current_url()
             if url is None:
-                # luxd is down or mid-restart (its port file is gone). Keep the
-                # loop alive and back off until the port reappears, rather than
-                # exiting or hammering a dead endpoint.
-                await self._backoff(backoff)
-                backoff = min(backoff * 2, _MAX_BACKOFF_SECONDS)
-                continue
-            try:
-                async with websockets.connect(
-                    url, additional_headers=self._headers
-                ) as connection:
-                    backoff = _BASE_BACKOFF_SECONDS
-                    await self._run_session(connection)
-            except (OSError, websockets.WebSocketException):
-                if self._stopped.is_set():
-                    return
-                await self._backoff(backoff)
-                backoff = min(backoff * 2, _MAX_BACKOFF_SECONDS)
+                return self._retry.advance()
+            async with websockets.connect(
+                url, additional_headers=self._headers
+            ) as connection:
+                return await self._run_session(connection)
+        except (OSError, websockets.WebSocketException):
+            return self._retry.advance()
+        finally:
+            self._connection_id = ""
 
     async def _backoff(self, seconds: float) -> None:
         """Sleep the current backoff, unless a stop was requested meanwhile."""
-        if self._stopped.is_set():
-            return
-        await asyncio.sleep(seconds)
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self._stopped.wait(), seconds)
 
-    async def _run_session(self, connection: ClientConnection) -> None:
+    async def _run_session(self, connection: ClientConnection) -> float:
         """Read the handshake, subscribe, re-register, then dispatch frames."""
         ready = self._parse_ready(await connection.recv())
         self._connection_id = ready.connection_id
@@ -269,8 +272,7 @@ class LuxHubClient:
             # Hub does not treat the owner as connected while it waits.
             logger.error("an owed end was not handled; leaving the leg to retry")
             await connection.close()
-            await self._backoff(self._ends.retry_delay())
-            return
+            return self._ends.retry_delay()
         # The Hub reports the frames it kept after an absence: the owner holds
         # them before it runs, so an update lands where the frame is.
         await self._ends.settled(ready.kept_frames)
@@ -286,6 +288,7 @@ class LuxHubClient:
             renew.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await renew
+        return self._retry.advance()
 
     async def _fire_on_connect(self) -> None:
         """Run the app's per-connection setup after a handshake, isolated from the loop.
@@ -345,6 +348,7 @@ class LuxHubClient:
         while True:
             await asyncio.sleep(self._renew_interval)
             await connection.send(RenewFrame().model_dump_json())
+            self._retry.reset()
 
     @staticmethod
     async def _await_maybe(result: Awaitable[None] | None) -> None:

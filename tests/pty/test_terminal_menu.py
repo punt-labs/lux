@@ -52,6 +52,22 @@ class MenuDoubles:
         return TerminalProjection(factory, cast("DaemonExchange", daemon)), client
 
 
+def test_missing_hub_paces_terminal_reconnects(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    menu, _client = MenuDoubles.menu(FakeDaemon())
+    with (
+        patch.object(menu._clients, "listener", side_effect=HubUnavailableError()),
+        patch.object(
+            asyncio, "sleep", side_effect=[None] * 6 + [asyncio.CancelledError]
+        ) as wait,
+        pytest.raises(asyncio.CancelledError),
+    ):
+        asyncio.run(menu._listen())
+    assert wait.await_args_list == [call(n) for n in (2, 4, 8, 16, 30, 30, 30)]
+    assert "retry" in caplog.text
+
+
 def test_registration_names_the_entry_and_starts_no_shell() -> None:
     daemon = FakeDaemon()
     projection, client = MenuDoubles.projection(daemon)

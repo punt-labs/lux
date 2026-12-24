@@ -37,6 +37,7 @@ from punt_lux.applets.runner import ServiceRunner
 from punt_lux.applets.underway import Underway
 from punt_lux.client.hub_client import LuxHubClient
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.client.retry_delay import RetryDelay
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.operations import OpError
 
@@ -55,6 +56,7 @@ __all__ = ["AppletLeg"]
 # where there is nothing to connect to yet, so it need only be prompt in human
 # terms, not tight.
 _HUB_RETRY_SECONDS = 2.0
+_MAX_RETRY_SECONDS = 30.0
 
 
 @final
@@ -65,7 +67,8 @@ class AppletLeg:
     _runner: ServiceRunner
     _service: AppletService
     _underway: Underway
-    __slots__ = ("_identity", "_runner", "_service", "_underway")
+    _retry: RetryDelay
+    __slots__ = ("_identity", "_retry", "_runner", "_service", "_underway")
 
     def __new__(cls, identity: ClientIdentity, service: AppletService) -> Self:
         self = super().__new__(cls)
@@ -73,6 +76,7 @@ class AppletLeg:
         self._service = service
         self._runner = ServiceRunner(identity, service)
         self._underway = Underway()
+        self._retry = RetryDelay(_HUB_RETRY_SECONDS, _MAX_RETRY_SECONDS)
         return self
 
     async def serve(self) -> None:
@@ -85,7 +89,9 @@ class AppletLeg:
         """
         while True:
             await self._listen_once()
-            await asyncio.sleep(_HUB_RETRY_SECONDS)
+            delay = self._retry.advance()
+            logger.warning("Applet disconnected from luxd; retry in %gs", delay)
+            await asyncio.sleep(delay)
 
     async def _listen_once(self) -> None:
         """Build the leg and run it until it ends; report why rather than dying.
@@ -97,7 +103,7 @@ class AppletLeg:
         try:
             await self._client().listen()
         except HubUnavailableError:
-            logger.debug("luxd is not running yet; the applet will retry")
+            return  # The caller reports the outage and next attempt.
         except ProgrammerError:
             raise
         except Exception:
@@ -131,6 +137,7 @@ class AppletLeg:
         if isinstance(result, OpError):
             logger.error("this session's menu entry was refused: %s", result.reason)
             return
+        self._retry.reset()
         self._start_prefetch()
 
     def _start_prefetch(self) -> None:

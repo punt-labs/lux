@@ -26,6 +26,8 @@ import threading
 from collections import deque
 from typing import TYPE_CHECKING, Self, final
 
+import pytest
+
 from punt_lux.applets.leg import AppletLeg
 from punt_lux.applets.menu_entry import MenuEntry
 from punt_lux.applets.runner import ServiceRunner
@@ -36,8 +38,6 @@ from punt_lux.wire.model.messages.listen import CallbackFrame, ReadyFrame
 from punt_lux.wire.operations import Ok, OpError
 
 if TYPE_CHECKING:
-    import pytest
-
     from punt_lux.applets.board_ops import BoardOps
     from punt_lux.applets.latency import ClickLatency
 
@@ -50,6 +50,33 @@ _IDENTITY = ClientIdentity(kind="mcp-session", name="lux · lux · #1", repo="/w
 # a failure, and how often it looks. Long enough that a loaded machine cannot
 # trip it; short enough that a genuine hang fails the run rather than holding it.
 _POLL_SECONDS = 0.01
+
+
+def test_applet_retries_until_cancelled_and_resets_after_registration(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    delays: list[float] = []
+    leg = AppletLeg(_IDENTITY, _OrderedService())
+    _patch_rest(monkeypatch, _AcceptingClient())
+
+    def unavailable(self: AppletLeg) -> LuxHubClient:
+        raise HubUnavailableError("private endpoint")
+
+    async def wait(seconds: float) -> None:
+        delays.append(seconds)
+        if len(delays) == 7:
+            await leg._register()
+            await leg._underway.drained()
+        if len(delays) == 8:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(AppletLeg, "_client", unavailable)
+    monkeypatch.setattr(asyncio, "sleep", wait)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(leg.serve())
+    assert delays == [2, 4, 8, 16, 30, 30, 30, 2]
+    assert "retry" in caplog.text
+    assert "private endpoint" not in caplog.text
 
 
 async def _clicked(leg: AppletLeg, callback_id: str = "notes") -> None:
