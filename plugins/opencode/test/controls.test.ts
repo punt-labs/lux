@@ -30,6 +30,8 @@ test('expanded and collapsed summaries show just the owner’s controls and titl
 
 test('empty, unavailable and narrow summaries preserve the right recovery action', () => {
   assert.deepEqual(text(rows(30, false)), ['▼ Lux'])
+  assert.match(text(rows(30, false, { ...state, status: 'permission' }))[1] ?? '', /Allow Lux ping/)
+  assert.match(text(rows(30, false, { ...state, status: 'reconnecting' }))[1] ?? '', /Reconnecting/)
   assert.deepEqual(text(rows(30, true, undefined, false)), ['Lux (…)'])
   assert.deepEqual(text(rows(30, true, { ...state, status: 'offline' })), [
     '▶ Lux (display offline)',

@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import type { Plugin } from '@opencode/plugin'
 import plugin from '../src/index.ts'
+import { ReconnectDenied } from '../src/permission.ts'
 import { names, registerManager } from '../src/manager.ts'
 import { Sessions } from '../src/sessions.ts'
 
@@ -24,13 +25,20 @@ function server(existing?: object, directory = process.cwd()) {
     set: (name: string, config: { command: string[] }) => registered.push(name, ...config.command),
   }
   const transform = (apply: (editor: object) => void) => apply(editor)
+  let evaluate!: (event: { action: string; effect: string; metadata?: object }) => void
   const ctx = {
     location: { directory, project: { id: 'test' } },
+    storage: { get: async () => undefined, set: async () => undefined },
     session: { get: async () => session },
     mcp: { transform },
     skill: { transform },
     command: { transform },
     tool: { hook: () => undefined },
+    permission: {
+      hook: (_: string, fn: typeof evaluate) => {
+        evaluate = fn
+      },
+    },
     rpc: {
       register: (_: unknown, methods: Actions) => {
         actions = methods
@@ -48,16 +56,34 @@ function server(existing?: object, directory = process.cwd()) {
   } as unknown as Plugin.Context
   const invoke = (name: string) =>
     actions[name]!({ sessionID: 'ses_test' }, { signal: AbortSignal.timeout(3000) })
-  return { ctx, registered, commands, session, invoke, events }
+  return {
+    ctx,
+    registered,
+    commands,
+    session,
+    invoke,
+    events,
+    evaluate: (event: Parameters<typeof evaluate>[0]) => evaluate(event),
+  }
 }
 
 test('the real server rejects a moved session before activation or transport', async (t) => {
   const root = await mkdtemp('/tmp/lux-server-')
   t.after(() => rm(root, { recursive: true, force: true }))
   execFileSync(executable('git'), ['init', '-q'], { cwd: root })
-  const { ctx, session, invoke, events } = server(undefined, root)
+  const { ctx, session, invoke, events, evaluate } = server(undefined, root)
   const close = await plugin.setup(ctx)
   try {
+    for (const [action, automatic, effect, expected] of [
+      ['lux', true, 'ask', 'deny'],
+      ['lux', false, 'ask', 'ask'],
+      ['lux', true, 'allow', 'allow'],
+      ['other', true, 'ask', 'ask'],
+    ] as const) {
+      const event = { action, metadata: { luxReconnect: automatic }, effect }
+      evaluate(event)
+      assert.equal(event.effect, expected)
+    }
     assert.deepEqual(await invoke('sidebar'), { status: 'disabled', wake: false, scenes: [] })
     await assert.rejects(invoke('connect'), /off in this checkout/)
     session.projectID = 'other'
@@ -138,6 +164,146 @@ test('a shared listing yields only local names for the selected owner', () => {
 })
 
 type Actions = Record<string, (input: object, options: { signal: AbortSignal }) => Promise<unknown>>
+test('remember intent before the Hub starts and keep it scoped to the checkout and terminal profile', async (t) => {
+  const values = new Map<string, unknown>()
+  let handlers!: Actions
+  let root = '/one'
+  let offline = true
+  let denied = false
+  let failure = false
+  const methods: string[] = []
+  const ctx = {
+    location: {
+      project: { directory: '/shared-project' },
+    },
+    storage: {
+      get: async (k: string) => values.get(k),
+      set: async (k: string, v: unknown) => {
+        if (failure) {
+          throw Error('storage offline')
+        }
+        values.set(k, v)
+      },
+    },
+    rpc: {
+      register: (_: unknown, actions: Actions) => {
+        handlers = actions
+        return { events: { emit: async () => undefined } }
+      },
+    },
+  } as unknown as Plugin.Context
+  async function setup() {
+    const sessions = new Sessions({
+      verify: async () => root,
+      authorize: async (_id, _op, _signal, _manager, automatic) => {
+        if (denied && automatic) {
+          throw new ReconnectDenied('ping')
+        }
+      },
+      connect: async () => {
+        if (offline) {
+          throw Error('Hub unavailable')
+        }
+        return {
+          close: async () => undefined,
+          call: async (name) => {
+            methods.push(name)
+            return { content: [{ type: 'text', text: 'pong' }] }
+          },
+        }
+      },
+    })
+    await registerManager(ctx, sessions)
+    t.after(() => sessions.close())
+    return sessions
+  }
+  const first = await setup()
+  const profile = crypto.randomUUID()
+  const connect = (automatic: boolean, key = profile) =>
+    handlers.connect!(
+      { sessionID: 'ses_owner', profile: key, automatic },
+      { signal: AbortSignal.timeout(5000) },
+    )
+  const disconnect = () =>
+    handlers.disconnect!({ sessionID: 'ses_owner', profile }, { signal: AbortSignal.timeout(5000) })
+  const down = { status: 'disconnected', scenes: [], wake: false }
+  assert.deepEqual(await connect(true), down)
+  await assert.rejects(connect(false), /Hub unavailable|connection lost/)
+  await first.close()
+  const second = await setup()
+  offline = false
+  assert.deepEqual(await connect(true, crypto.randomUUID()), down)
+  root = '/two'
+  assert.deepEqual(await connect(true), down)
+  root = '/one'
+  denied = true
+  assert.deepEqual(await connect(true), { ...down, status: 'permission' })
+  denied = false
+  assert.deepEqual(await connect(true), { ...down, status: 'connected' })
+  assert.deepEqual(methods, ['session_identify', 'ping'])
+  assert.deepEqual(await connect(true), { ...down, status: 'connected' })
+  assert.equal(methods.length, 2)
+  await disconnect()
+  assert.deepEqual(await second.sidebar('ses_owner'), down)
+  await assert.rejects(
+    second.call('ses_owner', 'ping', {}, AbortSignal.timeout(1000)),
+    /lux\/connect/,
+  )
+  const third = await setup()
+  assert.deepEqual(await connect(true), down)
+  await assert.rejects(
+    third.call('ses_owner', 'ping', {}, AbortSignal.timeout(1000)),
+    /lux\/connect/,
+  )
+  assert.equal(methods.length, 2)
+  await connect(false)
+  assert.deepEqual(methods.slice(-3), ['session_identify', 'ping', 'scene_ls'])
+  const other = crypto.randomUUID()
+  await connect(false, other)
+  await disconnect()
+  assert.deepEqual(
+    await connect(true, other),
+    down,
+    'a different terminal must not undo disconnect',
+  )
+  assert.deepEqual(await connect(false), { ...down, status: 'connected' })
+  const started = Promise.withResolvers<void>()
+  const finish = Promise.withResolvers<void>()
+  const read = ctx.storage.get
+  t.mock.method(ctx.storage, 'get', async (k: string) => {
+    started.resolve()
+    await finish.promise
+    return read(k)
+  })
+  await third.remove('ses_owner')
+  const delayed = connect(true)
+  await started.promise
+  await assert.rejects(connect(true), /in progress/)
+  await disconnect()
+  finish.resolve()
+  await delayed.catch((err: unknown) =>
+    assert.ok(err instanceof Error && err.name === 'AbortError'),
+  )
+  assert.deepEqual(await third.sidebar('ses_owner'), down)
+  failure = true
+  await assert.rejects(connect(false), /storage offline/)
+  failure = false
+  await connect(false)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  failure = true
+  await assert.rejects(disconnect(), /storage offline/)
+  assert.deepEqual(await connect(true), down)
+  await assert.rejects(
+    third.call('ses_owner', 'ping', {}, AbortSignal.timeout(1000)),
+    /lux\/connect/,
+  )
+  failure = false
+  t.mock.timers.tick(500)
+  await new Promise((resolve) => setImmediate(resolve))
+  await setup()
+  assert.deepEqual(await connect(true), down)
+})
+
 test('manager records one summary without a turn and never exposes the shared roster', async () => {
   let handlers!: Actions
   let archived = false
@@ -147,6 +313,7 @@ test('manager records one summary without a turn and never exposes the shared ro
   const history: unknown[] = []
   const ctx = {
     location: { directory: '/test', project: { id: 'p' } },
+    storage: { get: async () => undefined, set: async () => undefined },
     rpc: {
       register: (_: unknown, actions: Actions) => {
         handlers = actions

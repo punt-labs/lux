@@ -42,6 +42,21 @@ Click **Lux** to collapse or expand the sidebar. When disabled, choose
 and load this conversation’s scenes. This requests `ping` and `scene_ls`
 permissions. Running it again keeps a healthy connection and refreshes the list.
 
+Use `/lux/connect` once per checkout and terminal profile. Lux remembers the
+choice even when the Hub is down. Opening another conversation connects it
+under its own identity. Reloading OpenCode or restarting the server restores
+the connection. Automatic connections use `ping` without an interactive prompt.
+Allow `ping` in the OpenCode policy for conversations that should reconnect.
+
+While the Hub is unavailable, **Reconnecting…** means Lux is still trying.
+Retries start at half a second and double up to 30 seconds, then continue
+every 30 seconds until success or `/lux/disconnect`. No failed command is
+replayed. A disabled checkout stays inactive until enabled again.
+
+`/lux/disconnect` ends this conversation's connection and turns off automatic
+connection for this checkout and terminal profile. Other live conversations
+stay connected. Use `/lux/connect` to reverse an explicit disconnect.
+
 The sidebar lists this conversation's scenes. Closing a frame in Display
 removes its scenes from the list without starting a turn or reading input.
 The Hub sends the owner each scene's local ID and title over the negotiated

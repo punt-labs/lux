@@ -7,6 +7,7 @@ import { usage, type Verb } from './arguments.ts'
 import { present, registerActivityUI } from './presentation.ts'
 import { options, pick, type Control } from './controls.ts'
 import { panel } from './panel.ts'
+import { Reconnect } from './reconnect.ts'
 
 const entries = [
   ['lux', 'Show or change Lux checkout integration', true],
@@ -44,9 +45,54 @@ export default Plugin.define({
       return route.type === 'session' ? route.sessionID : undefined
     }
     const location = () => ctx.location ?? ctx.data.location.default()
-    const view = panel(ctx, current, async (sessionID, signal) =>
-      rpc.sidebar({ sessionID }, { location: location(), signal }),
+    const [profile, saveProfile] = ctx.storage.store<{ id?: string }>('connection-profile', {
+      initial: {},
+    })
+    const manual = new Map<string, AbortController>()
+    const reconnect = new Reconnect(
+      current,
+      (sessionID, signal) =>
+        rpc.connect(
+          { sessionID, profile: profile.id, automatic: true },
+          { location: location(), signal },
+        ),
+      (id) => {
+        void view.changed(id)
+      },
     )
+    const view = panel(
+      ctx,
+      current,
+      async (sessionID, signal) => {
+        let state
+        try {
+          state = await rpc.sidebar({ sessionID }, { location: location(), signal })
+        } catch (error) {
+          if (!profile.id || manual.has(sessionID) || signal.aborted) {
+            throw error
+          }
+          state = { status: 'disconnected' as const, wake: false, scenes: [] }
+        }
+        return profile.id && !manual.has(sessionID) && !signal.aborted
+          ? reconnect.observe(sessionID, state)
+          : state
+      },
+      () => reconnect.reset(),
+    )
+    const refreshConnection = () => {
+      reconnect.reset()
+      const id = current()
+      if (id) {
+        void view.changed(id)
+      }
+    }
+    const online = ctx.data.on('server.connected', refreshConnection)
+    const reloaded = ctx.data.on('location.shutdown', refreshConnection)
+    const transport = ctx.data.on('mcp.status.changed', (event) => {
+      if (event.data.server === 'lux') {
+        refreshConnection()
+      }
+    })
     const updates = rpc.events.on('changed', ({ data }) => {
       void view.changed(data.sessionID)
     })
@@ -244,7 +290,7 @@ export default Plugin.define({
     })
     commands.push({
       id: 'lux.connect',
-      title: 'Connect this conversation to Lux',
+      title: 'Connect to Lux and remember this checkout',
       group: 'Lux',
       palette: true,
       slash: { name: 'lux/connect' },
@@ -254,12 +300,27 @@ export default Plugin.define({
         if (!sessionID) {
           return warn('Open an OpenCode conversation first.')
         }
+        manual.get(sessionID)?.abort()
+        reconnect.reset()
+        const attempt = new AbortController()
+        manual.set(sessionID, attempt)
         try {
+          if (!profile.id) {
+            await saveProfile((draft) => {
+              draft.id ??= crypto.randomUUID()
+            })
+          }
+          if (attempt.signal.aborted || !profile.id) {
+            return
+          }
           const state = await rpc.connect(
-            { sessionID },
-            { location: location(), signal: AbortSignal.timeout(45000) },
+            { sessionID, profile: profile.id },
+            {
+              location: location(),
+              signal: AbortSignal.any([attempt.signal, AbortSignal.timeout(45000)]),
+            },
           )
-          if (current() !== sessionID) {
+          if (current() !== sessionID || attempt.signal.aborted) {
             return
           }
           if (state.status === 'connected') {
@@ -272,11 +333,55 @@ export default Plugin.define({
             )
           }
         } catch {
-          if (current() === sessionID) {
+          if (current() === sessionID && !attempt.signal.aborted) {
             warn('Check /lux/status, the Hub and permissions for ping and scene_ls.')
           }
         } finally {
-          void view.changed(sessionID)
+          if (manual.get(sessionID) === attempt) {
+            manual.delete(sessionID)
+            void view.changed(sessionID)
+          }
+        }
+      },
+    })
+    commands.push({
+      id: 'lux.disconnect',
+      title: 'Disconnect Lux and stop automatic connection',
+      group: 'Lux',
+      palette: true,
+      slash: { name: 'lux/disconnect' },
+      /** Cancel recovery before releasing the current session. */
+      async run() {
+        const sessionID = current()
+        if (!sessionID) {
+          return warn('Open an OpenCode conversation first.')
+        }
+        manual.get(sessionID)?.abort()
+        reconnect.reset()
+        const attempt = new AbortController()
+        manual.set(sessionID, attempt)
+        try {
+          await rpc.disconnect(
+            { sessionID, profile: profile.id },
+            {
+              location: location(),
+              signal: AbortSignal.any([attempt.signal, AbortSignal.timeout(15000)]),
+            },
+          )
+          if (current() === sessionID && manual.get(sessionID) === attempt) {
+            ctx.ui.toast.show({ variant: 'info', message: 'Lux disconnected' })
+          }
+        } catch {
+          if (current() === sessionID && manual.get(sessionID) === attempt) {
+            warn(
+              'Lux could not confirm disconnect. Unsaved settings retry automatically. Restarting before they save may restore the prior choice.',
+            )
+          }
+        } finally {
+          if (manual.get(sessionID) === attempt) {
+            manual.delete(sessionID)
+            void view.changed(sessionID)
+          }
         }
       },
     })
@@ -347,6 +452,11 @@ export default Plugin.define({
                 description: 'Check the Display and reload scenes',
               },
               {
+                title: '/lux/disconnect',
+                value: 'disconnect',
+                description: 'Stop automatic connections for this checkout',
+              },
+              {
                 title: '/lux/wake',
                 value: 'wake',
                 description: view.waking() === id ? 'Wake on' : 'Wake off',
@@ -385,6 +495,14 @@ export default Plugin.define({
         wait.abort()
       }
       waits.clear()
+      for (const attempt of manual.values()) {
+        attempt.abort()
+      }
+      manual.clear()
+      online()
+      reloaded()
+      transport()
+      reconnect.dispose()
       unsubscribe()
       updates()
       view.dispose()

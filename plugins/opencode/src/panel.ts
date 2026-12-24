@@ -15,6 +15,7 @@ export function panel(
   ctx: Context,
   current: () => string | undefined,
   read: (id: string, signal: AbortSignal) => Promise<Sidebar>,
+  switched?: () => void,
 ) {
   const [sidebar, setSidebar] = createSignal<string>()
   const [saved, save] = createSignal<{ id: string; state: Sidebar }>()
@@ -62,6 +63,7 @@ export function panel(
   const route = createMemo(current)
   createEffect(() => {
     const id = route()
+    switched?.()
     lookup?.abort()
     lookup = undefined
     save(undefined)
