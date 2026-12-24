@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { checkout } from './checkout.ts'
 import { ConnectionSettings } from './connection-settings.ts'
+import { DeliverySettings } from './delivery-settings.ts'
 import { ReconnectDenied } from './permission.ts'
 import { Lux, operation, type Action, type Response, type Selection } from './rpc.ts'
 import { Refusal, type Sessions } from './sessions.ts'
@@ -114,6 +115,27 @@ export async function registerManager(
       .digest('hex')
   let writes = Promise.resolve()
   const settings = new ConnectionSettings(ctx.storage, stop)
+  const plans = new Map<string, DeliverySettings>()
+  const plan = (id: string, root: string) => {
+    const name = JSON.stringify([root, id])
+    let saved = plans.get(name)
+    if (!saved) {
+      saved = new DeliverySettings(ctx.storage, root, id, () => sessions.saved(id, root))
+      plans.set(name, saved)
+    }
+    return saved
+  }
+  sessions.onPreferences(plan)
+  stop?.addEventListener(
+    'abort',
+    () => {
+      for (const saved of plans.values()) {
+        saved.close()
+      }
+      plans.clear()
+    },
+    { once: true },
+  )
   const attempts = new Map<string, AbortController>()
   const sessionKey = (id: string) => `connection-${id}`
   sessions.onDisconnected(async (id) => {
@@ -134,7 +156,25 @@ export async function registerManager(
   const rpc = await ctx.rpc.register(Lux, {
     /** Read local status without requesting a shared listing. */
     async sidebar({ sessionID }) {
-      return sessions.sidebar(sessionID)
+      const state = await sessions.sidebar(sessionID)
+      const saved = plan(sessionID, await sessions.root(sessionID))
+      try {
+        const { wake, topics } = await saved.read()
+        if (wake && !state.wake) {
+          state.wakeRequested = true
+        }
+        if (saved.pending) {
+          state.delivery = 'saving'
+        } else if ((wake && !state.wake) || sessions.restoring(sessionID, topics)) {
+          state.delivery =
+            state.status === 'disabled' || (await settings.read(sessionKey(sessionID))) === false
+              ? 'paused'
+              : 'retrying'
+        }
+      } catch {
+        state.delivery = 'unavailable'
+      }
+      return state
     },
     /** Persist explicit intent before dialing, including when the Hub is down. */
     async connect({ sessionID, profile, automatic }, { signal }) {
@@ -153,10 +193,13 @@ export async function registerManager(
           if (state.status !== 'disconnected' && state.status !== 'offline') {
             return state
           }
+          const enabled = await settings.read(sessionKey(sessionID))
+          const saved = plan(sessionID, await sessions.root(sessionID))
+          const desired = await saved.read()
           if (
-            !profile ||
-            (await settings.read(await key(profile, sessionID))) !== true ||
-            (await settings.read(sessionKey(sessionID))) === false
+            enabled === false ||
+            (!(desired.wake || desired.topics.length) &&
+              (!profile || (await settings.read(await key(profile, sessionID))) !== true))
           ) {
             // The automatic request has no saved intent. Leave the actual
             // sidebar status (including an offline Display) to the passive read.
@@ -190,17 +233,60 @@ export async function registerManager(
     },
     /** Query or change wake consent. On refusal return the remaining grant state alongside the error. */
     async wake({ sessionID, enabled }, { signal }) {
+      signal.throwIfAborted()
+      if (enabled === false) {
+        await sessions.wake(sessionID, false, signal)
+      }
+      const root = await sessions.root(sessionID)
+      const saved = plan(sessionID, root)
+      let requested: boolean | undefined
       try {
-        const active = await sessions.wake(sessionID, enabled, signal)
+        if (enabled === undefined) {
+          const desired = await saved.read()
+          return {
+            enabled: !!sessions.grant(sessionID),
+            ...(desired.wake && !sessions.grant(sessionID) && { requested: true }),
+          }
+        }
+        const choice = await saved.edit((current) => {
+          requested = enabled === 'toggle' ? !current.wake : enabled
+          if (!requested) {
+            void sessions.wake(sessionID, false, signal)
+          }
+          return { ...current, wake: requested }
+        })
+        signal.throwIfAborted()
+        if (choice !== (await saved.read())) {
+          return { enabled: !!sessions.grant(sessionID) }
+        }
+        if (!choice.wake) {
+          return { enabled: false }
+        }
+        if (sessions.grant(sessionID)) {
+          return { enabled: true }
+        }
+        if ((await settings.read(sessionKey(sessionID))) === false) {
+          return { enabled: false, requested: true, error: 'Wake on · paused until /lux/connect.' }
+        }
+        const active = await sessions.wake(sessionID, true, signal)
         return { enabled: active }
       } catch (error) {
         if (signal.aborted) {
+          if (requested && !saved.pending) {
+            sessions.saved(sessionID, root)
+          }
           throw error
+        }
+        if (requested && !saved.pending) {
+          sessions.saved(sessionID, root)
         }
         return {
           enabled: !!sessions.grant(sessionID),
-          error:
-            error instanceof Refusal ? error.message : 'Lux wake unavailable. Try /lux/connect.',
+          error: saved.pending
+            ? 'Lux is retrying the save. Restarting before it succeeds may restore the previous wake choice.'
+            : error instanceof Refusal
+              ? error.message
+              : 'Lux wake unavailable. Try /lux/connect.',
         }
       } finally {
         if (enabled !== undefined) {
