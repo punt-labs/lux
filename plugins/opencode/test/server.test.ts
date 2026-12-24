@@ -28,7 +28,11 @@ function server(existing?: object, directory = process.cwd()) {
   let evaluate!: (event: { action: string; effect: string; metadata?: object }) => void
   const ctx = {
     location: { directory, project: { id: 'test' } },
-    storage: { get: async () => undefined, set: async () => undefined },
+    storage: {
+      get: async () => undefined,
+      set: async () => undefined,
+      scan: async () => ({ entries: [] }),
+    },
     session: { get: async () => session },
     mcp: { transform },
     skill: { transform },
@@ -177,6 +181,7 @@ test('remember intent before the Hub starts and keep it scoped to the checkout a
       project: { directory: '/shared-project' },
     },
     storage: {
+      scan: async () => ({ entries: [] }),
       get: async (k: string) => values.get(k),
       set: async (k: string, v: unknown) => {
         if (failure) {
@@ -311,9 +316,23 @@ test('manager records one summary without a turn and never exposes the shared ro
   let refusal = false
   let hidden = false
   const history: unknown[] = []
+  const preferences = new Map<string, unknown>()
   const ctx = {
     location: { directory: '/test', project: { id: 'p' } },
-    storage: { get: async () => undefined, set: async () => undefined },
+    storage: {
+      get: async (key: string) => preferences.get(key),
+      set: async (key: string, value: unknown) => {
+        preferences.set(key, value)
+      },
+      remove: async (key: string) => {
+        preferences.delete(key)
+      },
+      scan: async ({ prefix }: { prefix: string }) => ({
+        entries: [...preferences]
+          .filter(([key]) => key.startsWith(prefix))
+          .map(([key, value]) => ({ key, value })),
+      }),
+    },
     rpc: {
       register: (_: unknown, actions: Actions) => {
         handlers = actions

@@ -328,6 +328,8 @@ async function exercise(mode, plugin) {
           HOME: home,
           PATH: process.env.PATH,
           LUX_TEST_PLUGIN: plugin,
+          LUX_TEST_CLI: process.env.LUX_TEST_CLI,
+          LUX_TEST_PREVIOUS_CLI: process.env.LUX_TEST_PREVIOUS_CLI,
           LUX_OPENCODE_URL: url,
           LUX_TEST_SOCKET: join(root, 'run/display.sock'),
         },

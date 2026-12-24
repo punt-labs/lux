@@ -32,10 +32,15 @@ for (const negotiated of ['lux.mcp-inbox.scenes', 'lux.mcp-inbox.notify', 'lux.m
       const address = server.address()
       assert.ok(address && typeof address !== 'string')
       const incoming = once(server, 'connection')
+      t.mock.timers.enable({ apis: ['setInterval'] })
       const opening = listen(new URL(`http://127.0.0.1:${address.port}/mcp`), identity)
       const [socket] = (await incoming) as [import('ws').WebSocket]
       socket.send(JSON.stringify({ kind: 'ready', connection_id: '0123456789abcdef' }))
       const listener = await opening
+      const renewal = once(socket, 'message')
+      t.mock.timers.tick(15000)
+      const [renew] = (await renewal) as [Buffer]
+      assert.deepEqual(JSON.parse(renew.toString()), { kind: 'renew' })
       assert.equal(listener.mcp.searchParams.get('session_key'), '0123456789abcdef')
       if (negotiated.endsWith('.scenes')) {
         assert.ok(listener.scenes)

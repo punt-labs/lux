@@ -164,7 +164,8 @@ async function exercise({ session, client, location, crash }) {
   })
   assert.match(uncertain, /Delivery is uncertain/)
   assert.match(await a.call('scene_inspect', scene), /not_found/)
-  assert.equal(await wake(), false)
+  assert.equal(await wake(), true, 'a fresh owner must restore the saved wake choice')
+  assert.equal(await a.call('topic_recv'), 'none', 'the saved subscription is active again')
   console.log(
     'Hub crash with pending form: explicit connection loss, no replay, fresh owner sees not_found',
   )
@@ -185,9 +186,19 @@ async function exercise({ session, client, location, crash }) {
     (await client.rpc(Lux).connect({ ...lateRequest, automatic: true }, { location })).status,
     'disconnected',
   )
-  assert.match(await a.call('topic_recv'), /never subscribed|session ended/)
+  assert.equal(await wake(), true)
+  assert.equal(await a.call('topic_recv'), 'none')
+  assert.equal(await wake(false), false)
+  assert.equal(await a.call('topic_publish', topic), 'delivered:1')
+  assert.match(await a.call('topic_recv'), /event:form.reconnect/)
+  assert.match(await a.call('topic_unsubscribe', topic), /unsubscribed/)
+  await client.rpc(Lux).disconnect(request, { location })
+  await client.rpc(Lux).connect(request, { location })
   assert.equal(await wake(), false)
-  console.log('Hub disconnect and OpenCode reload retired wake consent and the old subscription')
+  assert.equal(await a.call('topic_publish', topic), 'delivered:0')
+  console.log(
+    'Hub crash and OpenCode reload restored wake and topics. Explicit off and unsubscribe survived reconnect.',
+  )
   assert.match(await a.call('topic_subscribe', topic), /subscribed/)
   assert.equal(await a.call('topic_recv'), 'none')
   const health = z.object({ sessions: z.int().nonnegative() })

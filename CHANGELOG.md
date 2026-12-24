@@ -4,6 +4,12 @@
 
 ### OpenCode
 
+- `/lux/wake-on` and `/lux/wake-off` set wake explicitly. `/lux/wake` and
+  the sidebar toggle the saved choice directly. Reconnect restores this
+  conversation's topic subscriptions and checks a fresh input boundary before
+  enabling automatic turns. Disconnect pauses delivery without clearing settings.
+- `make install-opencode` installs a local build and updates OpenCode's
+  `plugins/punt-lux` link. Checkouts no longer need a version-specific path.
 - `/lux/connect` remembers the checkout and terminal profile. Lux restores the
   connection after reloads and retries outages indefinitely with exponential
   backoff capped at 30 seconds. `/lux/disconnect` stops automatic connection

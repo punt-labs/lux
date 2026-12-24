@@ -73,7 +73,10 @@ export default Plugin.define({
           }
           state = { status: 'disconnected' as const, wake: false, scenes: [] }
         }
-        return profile.id && !manual.has(sessionID) && !signal.aborted
+        return state.delivery !== 'paused' &&
+          (profile.id || state.wakeRequested || state.delivery === 'retrying') &&
+          !manual.has(sessionID) &&
+          !signal.aborted
           ? reconnect.observe(sessionID, state)
           : state
       },
@@ -252,42 +255,48 @@ export default Plugin.define({
         },
       }),
     )
-    commands.push({
-      id: 'lux.wake',
-      title: 'Toggle automatic Lux turns',
-      group: 'Lux',
-      palette: true,
-      slash: { name: 'lux/wake' },
-      /** Toggle consent and refresh the panel even after a timeout. */
-      async run() {
-        const sessionID = current()
-        if (!sessionID) {
-          return warn('Open an OpenCode conversation first.')
-        }
-        try {
-          const result = await rpc.wake(
-            { sessionID, enabled: 'toggle' },
-            { location: location(), signal: AbortSignal.timeout(45000) },
-          )
-          if (current() !== sessionID) {
-            return
+    for (const [verb, enabled, title] of [
+      ['wake', 'toggle', 'Toggle automatic Lux turns'],
+      ['wake-on', true, 'Enable automatic Lux turns (model charges may apply)'],
+      ['wake-off', false, 'Turn off automatic Lux turns'],
+    ] as const) {
+      commands.push({
+        id: `lux.${verb}`,
+        title,
+        group: 'Lux',
+        palette: true,
+        slash: { name: `lux/${verb}` },
+        /** Toggle consent and refresh the panel even after a timeout. */
+        async run() {
+          const sessionID = current()
+          if (!sessionID) {
+            return warn('Open an OpenCode conversation first.')
           }
-          if (result.error) {
-            return warn(result.error)
+          try {
+            const result = await rpc.wake(
+              { sessionID, enabled },
+              { location: location(), signal: AbortSignal.timeout(45000) },
+            )
+            if (current() !== sessionID) {
+              return
+            }
+            if (result.error) {
+              return warn(result.error)
+            }
+            ctx.ui.toast.show({
+              variant: 'info',
+              message: result.enabled ? 'Lux wake on · Model charges may apply' : 'Lux wake off',
+            })
+          } catch {
+            if (current() === sessionID) {
+              warn('Lux wake did not answer. Check the sidebar.')
+            }
+          } finally {
+            void view.changed(sessionID)
           }
-          ctx.ui.toast.show({
-            variant: 'info',
-            message: result.enabled ? 'Lux wake on · Model charges may apply' : 'Lux wake off',
-          })
-        } catch {
-          if (current() === sessionID) {
-            warn('Lux wake did not answer. Check the sidebar.')
-          }
-        } finally {
-          void view.changed(sessionID)
-        }
-      },
-    })
+        },
+      })
+    }
     commands.push({
       id: 'lux.connect',
       title: 'Connect to Lux and remember this checkout',

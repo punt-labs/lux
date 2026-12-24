@@ -6,6 +6,23 @@ Node 22.23 or later on a trusted, single-user machine. Use the Hub and Display
 from the same Lux build. An older Hub without the `lux.mcp-inbox` WebSocket
 subprotocol cannot host the plugin's owned frames.
 
+## Install and upgrade
+
+Run `lux install --plugins opencode` after installing or upgrading the Lux CLI.
+From a source checkout, `make install-opencode` builds and installs the wheels
+and runs that command. Neither command restarts the Hub, Display or terminals.
+OpenCode discovers `~/.config/opencode/plugins/punt-lux` automatically.
+`OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` can relocate that directory. Use
+the same environment for every upgrade and uninstall. To move the registration,
+uninstall with the old environment first, then install with the new one.
+
+If you previously pinned a Lux directory in `opencode.json`, remove that one
+entry and any separate Lux skills path before switching. Leave other plugins
+and skills in place. Do not add the discovery link to the plugins list.
+Run `/reload`, `opencode plugin list` and `lux doctor --host opencode`.
+Upgrades change the link target, so checkouts need no version-specific paths.
+Use `lux uninstall --plugins opencode` to remove only the managed registration.
+
 ## Load from source
 
 Run `npm ci --ignore-scripts` in `plugins/opencode`. Add the absolute path to this directory
@@ -79,11 +96,24 @@ precedence. Preferences apply to this conversation for the current terminal
 run. Use **Collapse sidebar** for one line. When the
 sidebar is hidden, Lux appears above the prompt.
 
-**Automatic wake is off by default.** Run `/lux/wake` or click the wake row
-to let new Lux input start a model turn in this conversation. Model charges
-can apply. The panel shows **Wake on**. Repeat the action to cancel pending
-delivery. A turn already submitted may still run. A disconnect, reload or
-checkout disable ends consent. Older Hubs support manual receive only.
+**Automatic wake starts off.** `/lux/wake-on` lets new Lux input start a
+model turn in this conversation. Model charges can apply. `/lux/wake-off`
+cancels pending delivery immediately. A turn already submitted may still run.
+`/lux/wake` and the clickable wake row toggle the saved choice directly.
+
+Lux saves wake and topic subscriptions for this conversation in its checkout.
+Other conversations, forks and linked worktrees have separate choices. On
+reconnect, Lux restores subscriptions, rechecks permissions and obtains a
+fresh Hub checkpoint. No stored input is replayed. Allow `ping`, `wake`,
+`topic_recv`, `topic_subscribe` and `session_ls` for unattended delivery.
+Use `/lux/topic-unsubscribe` to stop following a topic.
+
+**Wake on · paused** means the choice is saved but there is no active grant.
+`/lux/disconnect` pauses delivery until `/lux/connect`. A disabled checkout
+must be enabled again. **Delivery retrying** means restoration is pending.
+**Delivery saving** means a storage write failed. Lux retries with exponential
+backoff up to 30 seconds. Restarting before a save succeeds may bring back
+the older setting. Older Hubs support manual receive only.
 
 Wake applies to new input after you enable it. It never replays a queued
 event from before consent. Use `/lux/topic-recv` for earlier input. One
@@ -127,8 +157,8 @@ endings require a service application.
 Forking creates an independent owner. Archive, delete, move or plugin
 shutdown releases the old owner. Restore and reconnect start fresh. A
 connection failure can lose queued input. Check what remains before retrying
-a write. Re-subscribe before showing a new form and ask for confirmation if
-the original submission is uncertain. An abrupt crash can leave a lease
+a write. Verify any interrupted form before showing it again. Restoring a topic
+cannot recreate its old inbox, scenes or a previous submission. An abrupt crash can leave a lease
 until the Hub expires it. A conversation ID is a routing value; the plugin
 assumes a trusted local OpenCode service and Hub.
 

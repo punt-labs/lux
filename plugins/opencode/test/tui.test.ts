@@ -37,7 +37,7 @@ async function terminal(location: { directory: string } | null = { directory: '/
   let enabled: (() => boolean) | undefined
   const notices = new Map<string, Notice>()
   const reads: string[] = []
-  const dataEvents = new Map<string, () => void>()
+  const dataEvents = new Map<string, (event?: { data: { server: string } }) => void>()
   const prompts: string[] = []
   const selections: (string | number | undefined)[] = []
   const dispatched: string[] = []
@@ -178,6 +178,12 @@ test('the terminal scopes commands to the visible conversation and unsubscribes 
     await run('wake')
     assert.deepEqual(calls, [{ sessionID: 'ses_owner', enabled: 'toggle' }])
     assert.match(messages.at(-1) ?? '', /wake on/)
+    await run('wake-on')
+    await run('wake-off')
+    assert.deepEqual(calls.splice(1), [
+      { sessionID: 'ses_owner', enabled: true },
+      { sessionID: 'ses_owner', enabled: false },
+    ])
     await run('connect')
     await run('refresh')
     await run('ping')
@@ -240,6 +246,34 @@ test('server reconnection refreshes the visible session and disconnect failures 
   dataEvents.get('server.connected')!()
   await run('disconnect')
   assert.match(messages.at(-1) ?? '', /Open an OpenCode/)
+})
+
+test('a failed sidebar read is retried on Lux transport changes but not unrelated traffic', async (t) => {
+  const { dispose, rpc, run, dataEvents } = await terminal()
+  t.after(async () => {
+    await dispose?.()
+  })
+  let reads = 0
+  let attempts = 0
+  rpc.sidebar = async () => {
+    reads++
+    throw Error('offline')
+  }
+  dataEvents.get('mcp.status.changed')!({ data: { server: 'other' } })
+  assert.equal(reads, 0)
+  dataEvents.get('mcp.status.changed')!({ data: { server: 'lux' } })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(reads, 1)
+  rpc.connect = async () => {
+    attempts++
+    return { status: 'disconnected' }
+  }
+  await run('connect')
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(attempts, 2)
+  dataEvents.get('location.shutdown')!()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(attempts, 3)
 })
 
 test('switching conversations during an explicit connection still restores the new one', async (t) => {
