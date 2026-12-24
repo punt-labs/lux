@@ -257,6 +257,53 @@ actions and the rules.
 Python programs can draw in Lux too. The
 [Python Library Guide](docs/library.md) shows how.
 
+### Listen for app events
+
+`LuxHubClient.connect` builds a listener for the local Hub. An app can change
+its subscriptions while the Hub is down. Run `listen()` to connect and keep
+reconnecting. For example, these are the handlers and controls for a build
+monitor:
+
+```python
+from punt_lux.client.hub_client import LuxHubClient
+from punt_lux.wire.model.client_identity import ClientIdentity
+
+listener = LuxHubClient.connect(
+    ClientIdentity(kind="app", name="build-monitor"),
+    on_callback=lambda key: print("Menu click:", key),
+    on_event=lambda topic, payload: print(topic, payload),
+)
+
+def set_build_notifications(enabled: bool) -> None:
+    if enabled:
+        listener.subscribe("build.finished")
+    else:
+        listener.unsubscribe("build.finished")
+
+def status() -> None:
+    print("Live connection:", listener.connection_id or "offline")
+    print("Requested topics:", sorted(listener.desired_topics))
+```
+
+Call `set_build_notifications` when the user changes the setting. Start
+`await listener.listen()` in your app's async entry point. The listener
+restores the saved choices automatically. Calling `subscribe` unconditionally
+at startup would override a saved opt-out.
+
+- `connection_id` is empty while disconnected. `desired_topics` reports what
+  the app requested, including offline changes. It does not confirm delivery.
+- `unsubscribe` also silences queued events and topics another caller registered
+  under the same identity. `subscribe` restores delivery. `stop()` ends retries
+  after the current socket closes and leaves these choices intact.
+- Local `kind="app"` listeners use a private SQLite database under
+  `~/.punt-labs/lux/` per identity. Keep the same app name, host and repository
+  to recover choices after restart. Session listeners and clients constructed
+  with a fixed WebSocket URL keep choices in memory only.
+- If saving fails, changes take effect in the running app. Lux logs a warning
+  and retries automatically, doubling the delay from 0.1 seconds up to 5 seconds.
+  A restart before the save succeeds may restore the earlier choice. If warnings
+  persist, check free space and write access to the Lux directory.
+
 ## How It Works
 
 ```text

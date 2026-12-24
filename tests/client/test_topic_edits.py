@@ -36,3 +36,20 @@ def test_an_edit_updates_only_the_topics_it_names() -> None:
     pending.record((), ("a",), 2)
     assert pending.topics(enabled=True) == ("b",)
     assert pending.topics(enabled=False) == ("a",)
+
+
+def test_two_offline_editors_converge_regardless_of_retry_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for order in ("old-first", "new-first"):
+        store = AppTopics(ClientIdentity(kind="app", name=order))
+        older, newer = TopicEdits(), TopicEdits()
+        base = store.load().revision
+        older.record(("off",), ("on",), base)
+        newer.record(("on",), ("off",), base)
+        first, second = (older, newer) if order == "old-first" else (newer, older)
+        store.save(first)
+        store.save(second)
+        assert store.load().desired == {"on"}
+        assert store.load().withdrawn == {"off"}
