@@ -221,7 +221,7 @@ class TestLifecycleRobustness:
 
 
 class TestADetailsFrameTitle:
-    """The Hub titles a Details frame with the program; the Display qualifies it."""
+    """An applet's Details title is its program; the Display qualifies it."""
 
     def test_a_lone_details_frame_reads_as_the_program(self) -> None:
         rendering = _rendering((_PEMBROKE_1, "c1"))

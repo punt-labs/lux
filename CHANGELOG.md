@@ -81,7 +81,8 @@
 
 - Frame names use the friendly name a daemon declares: a terminal is named
   `Terminals :: Terminal 1`, not `luxd-pty :: Terminal 1`. When a daemon
-  declares a new name, its open frames take it.
+  declares a new name, its open frames take it. A daemon's Details frame is
+  named `Terminals :: Details`, not `Terminals :: luxd-pty`.
 - A key typed into a Lux terminal echoes sooner: the terminal daemon now wakes
   the moment a program prints instead of waiting out its 5 ms poll. Idle CPU is
   unchanged because a finished or closed program no longer wakes the daemon.

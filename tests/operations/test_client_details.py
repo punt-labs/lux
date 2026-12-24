@@ -127,6 +127,17 @@ def _rows(store: HubDisplay, owner: str, scene_id: str) -> dict[str, str]:
     return {str(row[0]): str(row[1]) for row in root.rows}
 
 
+def _details_title(identity: ClientIdentity) -> str | None:
+    """Show one client's Details and return the title its frame was given."""
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    _named(factory.lifecycle, factory.clients, "c1", identity)
+    details, _marks = _wired(factory.display, factory.clients, Hub())
+    result = details.show_client_details(ConnectionId("c1"))
+    assert isinstance(result, SceneShown)
+    scene = _scoped("c1", result.scene_id)
+    return factory.display.frames.presentation_for(scene).frame_title
+
+
 class TestWhatDetailsReports:
     """The Hub's record of one connection, rendered."""
 
@@ -324,6 +335,38 @@ class TestHowItIsShown:
         assert isinstance(result, SceneShown)
         presentation = store.frames.presentation_for(_scoped("c1", result.scene_id))
         assert presentation.frame_title == "lux-notes"  # the program; Display qualifies
+
+    def test_a_client_named_on_its_own_account_is_titled_details(self) -> None:
+        own = (
+            ClientIdentity.terminal_daemon(60.0),
+            ClientIdentity(kind="app", name="voxd"),
+            ClientIdentity(kind="cli", name="lux-cli"),
+        )
+        assert [_details_title(identity) for identity in own] == ["Details"] * 3
+
+    def test_a_client_with_a_repository_is_titled_with_its_program(self) -> None:
+        identity = ClientIdentity(kind="cli", name="lux-cli", repo="/Users/someone/lux")
+
+        assert _details_title(identity) == "lux-cli"
+
+    def test_an_applet_with_no_repository_is_titled_with_its_program(self) -> None:
+        identity = ClientIdentity(kind="applet", name="lux · lux · #4b97 · lux-notes")
+
+        assert _details_title(identity) == "lux-notes"
+
+    def test_an_anonymous_session_is_titled_with_its_name(self) -> None:
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        clients = factory.clients
+        factory.lifecycle.arrive(ConnectionId("c1"), UNOBSERVED)
+        details, _marks = _wired(factory.display, clients, Hub())
+        named = clients.named_sessions().named(ConnectionId("c1"), "client")
+
+        result = details.show_client_details(ConnectionId("c1"))
+
+        assert named is not None
+        assert isinstance(result, SceneShown)
+        scene = _scoped("c1", result.scene_id)
+        assert factory.display.frames.presentation_for(scene).frame_title == named.name
 
     def test_two_clients_details_are_two_scenes(self) -> None:
         factory = HubStoreFactory(GraceSetting(GracePeriod.default()))

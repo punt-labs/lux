@@ -11557,6 +11557,11 @@ One daemon had two names.
    keys and the declared identity are unchanged. `session_ls` and the info
    panel's "Declared name" row report the declared name, `luxd-pty`, because
    they report what the client declared, not what a frame is called.
+7. The Details frame of a client with no repository that is not an applet is
+   labelled `Details`: `Terminals :: Details`, `voxd :: Details`. Such a client
+   owns its frames under its own name, so its program would repeat that name or
+   expose a program name beside a friendly one. Applets and clients with a
+   repository share an owner name, so their Details frames keep the program.
 
 **Known limit.** Applets of one session with no repository share one name. If
 one of them declared a friendly name and then changed it, only its own frames
@@ -11565,6 +11570,7 @@ shared name. No applet declares a friendly name.
 
 **Verification.** Tests: `test_friendly_frame_names.py` (names, numbering,
 re-declaration), `test_menu_name.py` (one holder renamed, nobody else moved),
-`test_presence_writes_only_through_lifecycle.py` (only enrolment renames).
+`test_presence_writes_only_through_lifecycle.py` (only enrolment renames),
+`test_client_details.py` (Details labels).
 Demo stack screenshots: tile border, floating title bar, Frames menu, dock bar,
 info panel, and one open frame before and after its owner renamed itself.
