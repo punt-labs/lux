@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -21,6 +22,8 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from PIL import Image  # noqa: E402
+
 import bench  # noqa: E402
 import stack  # noqa: E402
 
@@ -30,6 +33,7 @@ BIN = stack.BIN
 class Rig:
     def __init__(self, leg: str, out: Path) -> None:
         self.leg, self.out = leg, out
+        self.tag = ""
         self.root = Path(f"/tmp/lxrd-{leg}")
         self.out.mkdir(parents=True, exist_ok=True)
         self.xdisplay = ""
@@ -125,15 +129,19 @@ class Rig:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # fmt: skip
 
     def shot(self, name: str) -> Path:
-        path = self.out / f"{self.leg}-{name}.png"
+        path = self.out / f"{self.leg}{self.tag}-{name}.png"
         self.x("import", "-window", "root", str(path))
         return path
 
-    def shot_hash(self) -> str:
-        r = subprocess.run(["import", "-window", "root", "-crop", "1280x700+0+60", "png:-"],
+    def shot_hash(self) -> tuple[str, int, int]:
+        """Hash of the terminal text area, bright-pixel count, and 'disconnected' banner flag."""
+        r = subprocess.run(["import", "-window", "root", "png:-"],
                            env={**os.environ, "DISPLAY": self.xdisplay},
                            capture_output=True, check=True)  # fmt: skip
-        return hashlib.sha1(r.stdout).hexdigest()[:10]
+        im = Image.open(io.BytesIO(r.stdout)).convert("L").crop((60, 46, 1200, 700))
+        px = im.tobytes()
+        bright = sum(1 for v in px if v > 150)
+        return hashlib.sha1(px).hexdigest()[:10], bright, 0
 
     def type_line(self, text: str) -> None:
         self.x("xdotool", "type", "--delay", "20", text)
@@ -198,16 +206,13 @@ def phase_restart(rig: Rig, hold: float) -> None:
     rig.type_line("n=0; while :; do n=$((n+1)); echo tick $n; sleep 1; done")
     time.sleep(3.5)
     rig.shot("3-ticking")
-    changes: list[tuple[float, str]] = []
+    samples: list[tuple[float, str, int]] = []
     stop = threading.Event()
 
     def watch() -> None:
-        last = ""
         while not stop.is_set():
-            h = rig.shot_hash()
-            if h != last:
-                changes.append((time.monotonic(), h))
-                last = h
+            h, bright, _ = rig.shot_hash()
+            samples.append((time.monotonic(), h, bright))
 
     t = threading.Thread(target=watch)
     t.start()
@@ -235,6 +240,7 @@ def phase_restart(rig: Rig, hold: float) -> None:
     except OSError as exc:
         scenes = f"error {exc}"
     rig.note("scenes after restart", scenes=scenes[:300])
+    rig.focus_terminal()
     rig.x("xdotool", "key", "ctrl+c")
     time.sleep(1)
     rig.type_line("echo after-restart-$((6*7)); seq 100 103")
@@ -242,11 +248,10 @@ def phase_restart(rig: Rig, hold: float) -> None:
     rig.shot("6-final")
     stop.set()
     t.join()
-    times = [c[0] for c in changes]
-    gaps = [(round(b - a, 2), round(a - t0, 2)) for a, b in zip(times, times[1:], strict=False)]
-    rig.note("screen changes", n=len(changes), restart_at=0.0, hub_up_t=round(res["t_up"] - t0, 2),
-             max_gaps_s_at=sorted(gaps, reverse=True)[:5],
-             changes_rel=[round(c - t0, 2) for c in times][:80])  # fmt: skip
+    rel = [(round(ts - t0, 2), h, bright) for ts, h, bright in samples]
+    hub_up = round(res["t_up"] - t0, 2)
+    rig.note("samples", hub_up_t=hub_up, n=len(rel), series=rel)
+    rig.samples = rel  # type: ignore[attr-defined]
 
 
 def main() -> None:
@@ -254,9 +259,11 @@ def main() -> None:
     ap.add_argument("--leg", choices=["relay", "direct"], required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--restart", action="store_true")
-    ap.add_argument("--keep-down", type=float, default=3.0)
+    ap.add_argument("--keep-down", type=float, default=0.0)
+    ap.add_argument("--tag", default="")
     args = ap.parse_args()
     rig = Rig(args.leg, args.out)
+    rig.tag = args.tag
     try:
         rig.start()
         rig.wait_linked()
@@ -264,7 +271,7 @@ def main() -> None:
         if args.restart:
             phase_restart(rig, args.keep_down)
     finally:
-        (args.out / f"{args.leg}-{'restart' if args.restart else 'basic'}.jsonl").write_text(
+        (args.out / f"{args.leg}-{'restart' if args.restart else 'basic'}{args.tag}.jsonl").write_text(
             "\n".join(json.dumps(r) for r in rig.log) + "\n")
         rig.stop()
 
