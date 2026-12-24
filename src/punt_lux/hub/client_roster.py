@@ -1,9 +1,9 @@
 """ClientRoster — the names the menu calls the display's clients.
 
 A client's menu name is what a person would call it: the repository it works in,
-or what it calls itself when it works in none. Two submenus that read the same
-way are told apart with a number, so the second is ``lux (2)`` and the third
-``lux (3)``.
+or, when it works in none, the friendly name it declares, else what it calls
+itself. Two submenus that read the same way are told apart with a number, so the
+second is ``lux (2)`` and the third ``lux (3)``.
 
 Naming is per submenu, not per connection. Two applet connections in one Claude
 Code session — two tools' own applets under the same process —
@@ -12,9 +12,13 @@ submenu (DES-067). Every other kind is its own submenu, keyed by connection
 id. The DES-064 collision-numbering still fires between two DIFFERENT sessions
 in the same repo, which are still ``lux`` and ``lux (2)``.
 
-A held number never changes while its submenu stays: releasing a group frees
-its number for the next newcomer and moves no survivor, because a menu entry that
-renamed itself under the pointer would be worse than the gap it leaves.
+The connection that first takes a name is the one whose re-declaration changes
+it, so siblings sharing a name never rename each other.
+
+A held number never changes while its submenu stays under one name: releasing a
+group frees its number for the next newcomer and moves no survivor, because a
+menu entry that renamed itself under the pointer would be worse than the gap it
+leaves.
 
 Departure is told to the roster, never inferred by it, and only through a
 :class:`RosterRelease`. A release frees names, which changes the Projects
@@ -22,9 +26,11 @@ menu's labels, so it is presence and the presence writes' alone: the roster hand
 :class:`RosterRelease` away exactly once (:meth:`ClientRoster.take_release`), the
 release is the only way to ask for the write (the roster does it, on state it
 alone holds), and what the registry hands its readers is
-a :class:`RosterNames`, which can only name. Nothing a reader is given can take a name
-away. The roster holds no lock and needs none; the registry owns it
-and calls it under its own lock.
+a :class:`RosterNames`, which names and reads names but cannot release a
+connection. Naming can rename: when the connection that first named a group has
+declared another label, the group takes it and its old name is freed, while every
+other group keeps its own. The roster holds no lock and needs none; the registry
+owns it and calls it under its own lock.
 """
 
 from __future__ import annotations
@@ -65,13 +71,15 @@ class ClientRoster:
 
     _names: MenuNames[MenuGroupKey]
     _key_of: dict[ConnectionId, MenuGroupKey]
+    _named_by: dict[MenuGroupKey, ConnectionId]
     _release_taken: bool
-    __slots__ = ("_key_of", "_names", "_release_taken")
+    __slots__ = ("_key_of", "_named_by", "_names", "_release_taken")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._names = MenuNames()
         self._key_of = {}
+        self._named_by = {}
         self._release_taken = False
         return self
 
@@ -80,11 +88,11 @@ class ClientRoster:
     ) -> dict[ConnectionId, str]:
         """Return the menu name of every given connection, assigning the new ones.
 
-        A connection already known keeps its group's name; a new one is placed
-        in its :class:`MenuGroupKey`, and a new group takes the lowest free
-        name for its label. Applet siblings in one session share a group, so
-        they return the same name (DES-067). Iteration order decides who gets
-        the unnumbered name when several arrive together.
+        A new connection is placed in its :class:`MenuGroupKey`, and a new group
+        takes the lowest free name for its label. A held name stays until the
+        connection that gave it declares another label. Applet siblings in one
+        session share a group, so they return the same name (DES-067). Iteration
+        order decides who gets the unnumbered name when several arrive together.
         """
         for connection_id, identity in identities.items():
             self._enrol(connection_id, identity)
@@ -123,10 +131,14 @@ class ClientRoster:
         return RosterRelease(self._release_departed)
 
     def _enrol(self, cid: ConnectionId, identity: ClientIdentity) -> None:
-        """Place *cid* in its group and take a name for that group if it is new."""
+        """Place *cid* in its group and name the group, anew if its namer renamed."""
         key = MenuGroupKey.of(cid, identity)
         self._key_of.setdefault(cid, key)
-        self._names.take(key, identity.menu_label)
+        label = identity.menu_label
+        namer = self._named_by.setdefault(key, cid)
+        if namer == cid:
+            self._names.rebase(key, label)
+        self._names.take(key, label)
 
     def _release_departed(
         self, departed: Iterable[ConnectionId]
@@ -142,7 +154,10 @@ class ClientRoster:
         freed = {
             k for cid in departed if (k := self._key_of.pop(cid, None)) is not None
         }
-        self._names.drop(freed - set(self._key_of.values()))
+        unheld = freed - set(self._key_of.values())
+        self._names.drop(unheld)
+        for key in unheld:
+            del self._named_by[key]
         # A name now held that was not held before: the pairs that moved.
         return frozenset(cid for cid, _ in self.held().items() - before.items())
 

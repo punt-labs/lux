@@ -1,0 +1,26 @@
+results:
+    - mission: m-2026-12-24-013
+      round: 1
+      created_at: "2026-12-24T21:33:03Z"
+      author: gvr
+      verdict: escalate
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: 'commit 81472420: frames are named by the declared friendly name'
+          status: pass
+        - name: 'commit bbce277c: a new friendly name retitles open frames'
+          status: pass
+        - name: 'make -k check before the baselines, .tmp/rebase-check.txt: 18037 passed, 2 skipped, only check-oo failed; the leader reports check-oo and check-coupling pass with the written baselines'
+          status: pass
+        - name: 'make test-integration, .tmp/rebase-integration.txt: 220 passed'
+          status: pass
+        - name: 'make lint, .tmp/rebase-lint.txt; affected tests, .tmp/rebase-affected.txt: 1271 passed'
+          status: pass
+      open_questions:
+        - 'Add to the write set: packages/punt-lux-client/src/punt_lux/wire/model/menu_name.py'
+        - 'Add to the write set: tests/wire/model/test_menu_name.py'
+        - 'Add to the write set: tests/wire/model/test_presence_writes_only_through_lifecycle.py'
+      prose: |
+        The leader allowed these three files by message, but a mission's write set
+        cannot be widened, so the pass result belongs to a replacement mission.

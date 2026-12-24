@@ -12,8 +12,11 @@ rather than the name), by taking it from the registry, or by holding the
 lifecycle's own handle on it; the registry's session state is written only by the
 writes. The roster's renumbering is held by what exists, not by who is seen calling
 it: the write is the one method of ``RosterRelease``, built once, handed away once to
-the writes, and what readers are given can only name. The lifecycle
-uses its handle on the writes only as the receiver of a call, never handing it on.
+the writes, and what readers are given cannot release a connection. A rename is
+not a departure: naming can rename a group whose first namer declared another
+label, through ``MenuNames.rebase``, which only the roster's enrolment calls. The
+lifecycle uses its handle on the writes only as the receiver of a call, never
+handing it on.
 Each rule is exercised on planted source to prove it can fail.
 """
 
@@ -248,6 +251,21 @@ def _methods_that_name(source: str, cls_name: str, attribute: str) -> set[str]:
     }
 
 
+def _rebasers(source: str, scope: str = "") -> set[str]:
+    """The dotted scopes in ``source`` that read ``<expr>.rebase``."""
+    found: set[str] = set()
+    for node in ast.iter_child_nodes(ast.parse(source)):
+        if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            inner = f"{scope}.{node.name}" if scope else node.name
+            body = "\n".join(map(ast.unparse, node.body))
+            found |= _rebasers(body, inner)
+        elif any(
+            isinstance(n, ast.Attribute) and n.attr == "rebase" for n in ast.walk(node)
+        ):
+            found.add(scope or "<module>")
+    return found
+
+
 def _constructions_of(source: str, name: str) -> int:
     return ClassReferences(source, name).constructions()
 
@@ -355,6 +373,12 @@ def test_only_the_roster_drops_a_name_and_in_one_private_method() -> None:
 
     assert _classes_that_drop_names(source) == {"ClientRoster"}
     assert _methods_that_drop_names(source, "ClientRoster") == {_ROSTER_DROP}
+
+
+def test_only_enrolment_renames_a_held_name() -> None:
+    renaming = {(rel, scope) for rel, text in _files(_SRC) for scope in _rebasers(text)}
+
+    assert renaming == {(_ROSTER_REL, "ClientRoster._enrol")}
 
 
 def test_the_roster_s_drop_is_reached_only_through_the_release_it_hands_away() -> None:
@@ -588,6 +612,32 @@ class TestTheRulesCanFail:
 
         assert _classes_that_drop_names(source) == {"ClientRoster", "RosterRelease"}
         assert _methods_that_drop_names(source, "ClientRoster") == {"evict"}
+
+    @pytest.mark.parametrize(
+        ("source", "scope"),
+        [
+            (
+                (
+                    "class ClientRoster:\n"
+                    "    def evict(self, key):\n"
+                    "        self._names.rebase(key, 'x')\n"
+                ),
+                "ClientRoster.evict",
+            ),
+            (
+                (
+                    "class RosterRelease:\n"
+                    "    def release(self, key):\n"
+                    "        if key:\n"
+                    "            self._names.rebase(key, 'x')\n"
+                ),
+                "RosterRelease.release",
+            ),
+            ("rename = names.rebase\n", "<module>"),
+        ],
+    )
+    def test_a_rename_outside_enrolment_is_found(self, source: str, scope: str) -> None:
+        assert _rebasers(source) == {scope}
 
     def test_a_planted_roster_method_enters_the_derived_set(self) -> None:
         source = (
