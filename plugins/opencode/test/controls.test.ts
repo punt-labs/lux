@@ -28,6 +28,17 @@ test('expanded and collapsed summaries show just the owner’s controls and titl
   }
 })
 
+test('wake intent stays visible when the grant is paused and while the save retries', () => {
+  const paused = { ...state, wake: false, wakeRequested: true, delivery: 'retrying' as const }
+  assert.match(text(rows(40, false, paused)).join(' '), /Wake on · paused.*Delivery retrying/)
+  const offline = { ...paused, status: 'disconnected' as const, delivery: 'saving' as const }
+  assert.match(text(rows(40, false, offline)).join(' '), /Wake on · paused.*Delivery saving/)
+  assert.equal(rows(40, false, offline)[2]?.action, 'wake')
+  assert.ok(text(rows(16, false, offline)).every((line) => widthOf(line) <= 16))
+  assert.match(text(rows(16, false, offline)).join(' '), /Wake paused.*Saving/)
+  assert.match(text(rows(50, true, paused))[0] ?? '', /wake paused/)
+})
+
 test('empty, unavailable and narrow summaries preserve the right recovery action', () => {
   assert.deepEqual(text(rows(30, false)), ['▼ Lux'])
   assert.match(text(rows(30, false, { ...state, status: 'permission' }))[1] ?? '', /Allow Lux ping/)
