@@ -106,6 +106,46 @@ async def _drive(
             await listen
 
 
+def test_shared_subscription_delivers_until_local_withdrawal() -> None:
+    identity = ClientIdentity(kind="app", name="shared-subscription")
+    shared = Topic("shared")
+    conn = identity.connection_id
+    received: list[str] = []
+
+    async def drive(port: int) -> None:
+        client = LuxHubClient(
+            f"ws://127.0.0.1:{port}/ws",
+            identity,
+            on_callback=lambda _key: None,
+            on_event=lambda topic, _payload: received.append(topic),
+        )
+        client.subscribe("local")
+        task = asyncio.create_task(client.listen())
+        try:
+            await _until(lambda: Topic("local") in hub.topics_for(conn))
+            hub.subscribe(conn, shared)
+            assert hub.publish(conn, shared, {}) == 1
+            assert hub.publish(conn, Topic("local"), {}) == 1
+            await _until(lambda: "local" in received)
+            assert received == ["shared", "local"]
+            assert client.desired_topics == {"local"}
+            client.unsubscribe(shared)
+            await _until(lambda: shared not in hub.topics_for(conn))
+            assert hub.publish(conn, shared, {}) == 0
+            client.subscribe(shared)
+            await _until(lambda: shared in hub.topics_for(conn))
+            assert hub.publish(conn, shared, {}) == 1
+            await _until(lambda: len(received) == 3)
+            assert received[-1] == shared
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    with _running_luxd() as port:
+        asyncio.run(drive(port))
+
+
 def test_offline_topic_changes_survive_abrupt_process_exit(tmp_path: Path) -> None:
     setup = """
 import os

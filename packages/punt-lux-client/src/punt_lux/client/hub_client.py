@@ -350,7 +350,7 @@ class LuxHubClient:
 
     async def _deliver(self, frame: EventFrame) -> None:
         """Ignore events queued before a withdrawal, including on older Hubs."""
-        if frame.topic in self._topics.desired:
+        if self._topics.accepts(frame.topic):
             await self._await_maybe(self._on_event(frame.topic, frame.payload))
 
     async def _renew_loop(self, connection: ClientConnection) -> None:
