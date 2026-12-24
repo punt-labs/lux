@@ -13398,10 +13398,10 @@
   },
   "src/punt_lux/pty/core.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.0,
+    "avg_params": 1.07,
     "max_complexity": 5.0,
-    "avg_complexity": 2.33,
-    "module_size": 121.0,
+    "avg_complexity": 2.4,
+    "module_size": 127.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13493,10 +13493,10 @@
   },
   "src/punt_lux/pty/holder.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.0,
+    "avg_params": 1.08,
     "max_complexity": 8.0,
     "avg_complexity": 2.85,
-    "module_size": 133.0,
+    "module_size": 134.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13523,6 +13523,36 @@
     "max_complexity": 4.0,
     "module_size": 57.0,
     "public_attr_violations": 0.0
+  },
+  "src/punt_lux/pty/launcher.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.2,
+    "max_complexity": 5.0,
+    "avg_complexity": 3.6,
+    "module_size": 54.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/pty/launcher_catalogue.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.6,
+    "max_complexity": 4.0,
+    "avg_complexity": 2.2,
+    "module_size": 44.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/pty/launcher_file.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.67,
+    "max_complexity": 8.0,
+    "avg_complexity": 3.5,
+    "module_size": 72.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/leader_status.py": {
     "avg_complexity": 2.33,
@@ -13564,17 +13594,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/live_sessions.py": {
-    "avg_complexity": 1.55,
-    "avg_params": 0.64,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.73,
     "max_complexity": 3.0,
-    "method_ratio": 1.0,
+    "avg_complexity": 1.55,
     "module_size": 48.0,
-    "public_attr_violations": 0.0
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/menu_clients.py": {
     "encapsulation_ratio": 1.0,
@@ -13706,7 +13733,7 @@
     "avg_params": 1.0,
     "max_complexity": 1.0,
     "avg_complexity": 1.0,
-    "module_size": 16.0,
+    "module_size": 20.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13762,10 +13789,10 @@
   },
   "src/punt_lux/pty/pty_spawn.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.5,
+    "avg_params": 2.0,
     "max_complexity": 3.0,
-    "avg_complexity": 2.25,
-    "module_size": 45.0,
+    "avg_complexity": 2.2,
+    "module_size": 57.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13828,7 +13855,7 @@
     "avg_params": 0.5,
     "max_complexity": 3.0,
     "avg_complexity": 1.5,
-    "module_size": 73.0,
+    "module_size": 78.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13890,17 +13917,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/session_labels.py": {
-    "avg_complexity": 1.86,
-    "avg_params": 0.43,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
+    "avg_params": 0.71,
+    "max_complexity": 6.0,
+    "avg_complexity": 2.43,
+    "module_size": 34.0,
     "init_violations": 0.0,
-    "max_complexity": 3.0,
-    "method_ratio": 1.0,
-    "module_size": 33.0,
-    "public_attr_violations": 0.0
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/session_lifecycle.py": {
     "avg_complexity": 1.33,
@@ -13956,7 +13980,7 @@
     "avg_params": 0.0,
     "max_complexity": 2.0,
     "avg_complexity": 1.2,
-    "module_size": 30.0,
+    "module_size": 31.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

@@ -15,6 +15,8 @@ from punt_lux.pty.daemon_exchange import (
     TERMINAL_MARKER_ENVIRONMENT,
 )
 from punt_lux.pty.dispatch import SessionDispatch
+from punt_lux.pty.launcher_catalogue import LauncherCatalogue
+from punt_lux.pty.launcher_file import LauncherFile
 from punt_lux.pty.peer_book import PeerBook
 from punt_lux.terminal.daemon_claim import DaemonClaim
 from punt_lux.terminal.local_endpoint import LocalEndpoint
@@ -23,6 +25,7 @@ from punt_lux.terminal.local_endpoint import LocalEndpoint
 class PtyServer:
     _claim: DaemonClaim
     _endpoint: LocalEndpoint
+    _catalogue: LauncherCatalogue
     _core: SessionCore
     _dispatch: SessionDispatch
     _clients: PeerBook
@@ -36,7 +39,8 @@ class PtyServer:
             unwind.callback(self._claim.close)
             self._endpoint = LocalEndpoint(path)
             unwind.callback(self._endpoint.close)
-            self._core = SessionCore()
+            self._catalogue = LauncherCatalogue(LauncherFile.default())
+            self._core = SessionCore(catalogue=self._catalogue)
             self._dispatch = SessionDispatch(self._core)
             self._clients = PeerBook(self._dispatch, idle_timeout)
             unwind.pop_all()
@@ -62,6 +66,7 @@ class PtyServer:
 
     def tick(self, timeout: float = 0.005) -> bool:
         self._clients.purge()
+        self._catalogue.refresh()
         listener = self._endpoint.listener
         # Program output wakes the loop; the pump below does the reading.
         watched: list[socket.socket | int] = [

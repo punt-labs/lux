@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from punt_lux.pty.environment import user_environment
 from punt_lux.pty.holder import PtyHolder
 
 if TYPE_CHECKING:
@@ -15,11 +16,14 @@ type ProcessCreator = Callable[[SessionSpec], ProcessPort]
 
 
 class ProcessFactory:
-    """Start the login shell; a request names a launcher, never a command line."""
+    """Run the session's launcher; a request names one, never a command line."""
 
     @staticmethod
     def start(spec: SessionSpec) -> ProcessPort:
+        account = user_environment()
         return PtyHolder(
+            spec.launcher.argv(account["SHELL"]),
+            directory=spec.launcher.directory(account["HOME"]),
             cols=spec.cols,
             rows=spec.rows,
             environment=spec.shell_environment,

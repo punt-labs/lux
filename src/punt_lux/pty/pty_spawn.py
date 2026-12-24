@@ -15,25 +15,43 @@ from punt_lux.pty.terminal_child import TerminalChild
 class PtySpawn:
     @staticmethod
     def start(
-        argv: Sequence[str] | None,
+        argv: Sequence[str],
         environment: Mapping[str, str] = NO_EXTRA_ENVIRONMENT,
+        directory: str = "",
     ) -> tuple[TerminalChild, int]:
         env = user_environment(environment)
-        command = list(argv) if argv else [env["SHELL"], "-l"]
+        command = list(argv)
         pid, fd = pty.fork()
         if pid == 0:
-            PtySpawn._exec(command, env)
+            PtySpawn._exec(command, env, directory)
         return TerminalChild(pid), fd
 
     @staticmethod
-    def _exec(argv: list[str], env: dict[str, str]) -> Never:
+    def _exec(argv: list[str], env: dict[str, str], directory: str = "") -> Never:
         try:
-            PtySpawn._enter_home(env)
+            if directory:
+                PtySpawn._enter(directory, env)
+            else:
+                PtySpawn._enter_home(env)
             os.execvpe(argv[0], argv, env)  # noqa: S606 -- explicitly requested argv
         except (OSError, ValueError, TypeError) as error:
             PtySpawn._warn(f"exec failed: {error}")
         finally:
             os._exit(127)
+
+    @staticmethod
+    def _enter(directory: str, env: dict[str, str]) -> None:
+        """Start in ``directory`` or not at all.
+
+        A program started in the wrong directory can act on the wrong files, so
+        a failure here ends the child with status 127.
+        """
+        try:
+            os.chdir(directory)
+        except OSError as error:
+            PtySpawn._warn(f"cannot start in {directory}: {error.strerror}")
+            os._exit(127)
+        env["PWD"] = directory
 
     @staticmethod
     def _enter_home(env: dict[str, str]) -> None:
