@@ -1,0 +1,64 @@
+results:
+    - mission: m-2026-12-24-016
+      round: 1
+      created_at: "2026-12-24T21:33:33Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/architecture/friendly-frame-names.md
+          added: 43
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/client_identity.py
+          added: 6
+          removed: 5
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/menu_name.py
+          added: 19
+          removed: 5
+        - path: src/punt_lux/hub/client_roster.py
+          added: 28
+          removed: 15
+        - path: src/punt_lux/hub/menu_group_key.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_friendly_frame_names.py
+          added: 195
+          removed: 0
+        - path: tests/wire/model/test_menu_name.py
+          added: 54
+          removed: 0
+        - path: tests/wire/model/test_presence_writes_only_through_lifecycle.py
+          added: 50
+          removed: 1
+      evidence:
+        - name: 'First fix red: .tmp/friendly-red.txt; 3 of the 4 failures showed the defect, the fourth (KeyError ''Name'') was a bug in an earlier version of the test'
+          status: pass
+        - name: 'First fix green: .tmp/friendly-green.txt, .tmp/friendly-check.txt (18022 passed), .tmp/friendly-integration.txt (220 passed)'
+          status: pass
+        - name: 'Rename red: .tmp/rename-red.txt (2 failed, 3 passed)'
+          status: pass
+        - name: Final code, affected tests .tmp/rebase-affected.txt (1271 passed) and lint .tmp/rebase-lint.txt (the guard file was reformatted before this passing run)
+          status: pass
+        - name: 'Final code, make -k check .tmp/rebase-check.txt, before the baselines: 18037 passed, 2 skipped; only check-oo failed'
+          status: pass
+        - name: 'check-oo: the leader blessed client_roster.py max_complexity 4 to 5 and wrote the baselines; check-oo and check-coupling pass per the leader, and commit bbce277c passed the hook'
+          status: pass
+        - name: Commits 81472420 and bbce277c
+          status: pass
+        - name: 'Final code, make test-integration .tmp/rebase-integration.txt: 220 passed'
+          status: pass
+        - name: Demo screenshots .tmp/demo-tiled.png, demo-frames-menu.png, demo-dock.png, demo-floating.png, demo-info.png show Terminals; demo-rename-before.png and demo-rename-after.png show voxd then Vox Player (taken before rebase replaced the drop)
+          status: pass
+      prose: |
+        Commit 81472420 names a daemon's frames by its declared friendly name. Commit bbce277c
+        retitles frames when a client declares a new one.
+
+        session ls shows name luxd-pty and friendly Terminals because it lists what the
+        client declared, not what a frame is called.
+
+        The Details frame is titled with the program name because
+        operations/details_scene.py passes ClientIdentity.program as the frame title,
+        apart from the owner name. It was left unchanged as instructed. From reading the
+        code, the menu offers Details only for a connection with no commands.
+
+        One command was denied before the leader's rule: env -C ... uv run ... pytest.
