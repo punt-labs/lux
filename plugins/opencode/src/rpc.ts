@@ -83,6 +83,8 @@ const sidebar = z.strictObject({
     'permission',
   ]),
   wake: z.boolean(),
+  wakeRequested: z.boolean().optional(),
+  delivery: z.enum(['saving', 'retrying', 'unavailable', 'paused']).optional(),
   scenes: z.array(z.string()),
 })
 /** Passive view of checkout status, wake consent and cached scene titles for one conversation. */
@@ -113,7 +115,11 @@ export const Lux = Rpc.define({
         sessionID,
         enabled: z.union([z.boolean(), z.literal('toggle')]).optional(),
       }),
-      output: z.strictObject({ enabled: z.boolean(), error: z.string().optional() }),
+      output: z.strictObject({
+        enabled: z.boolean(),
+        requested: z.boolean().optional(),
+        error: z.string().optional(),
+      }),
     },
     pending: {
       input: z.strictObject({ sessionID }),

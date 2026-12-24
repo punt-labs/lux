@@ -7,6 +7,7 @@ import type { Identity } from './listener.ts'
 import type { Notices } from './notices.ts'
 import { SceneIndex } from './scene-index.ts'
 import type { Sidebar } from './rpc.ts'
+import type { DeliverySettings } from './delivery-settings.ts'
 
 /** Host services needed to verify a conversation and act on its behalf. */
 export interface Host {
@@ -34,6 +35,10 @@ class ActivationPending extends Refusal {}
 
 /** Resources for one generation of a conversation, retired together on loss of ownership. */
 class Owner {
+  readonly topics = new Set<string>()
+  retry?: ReturnType<typeof setTimeout>
+  recovering?: Promise<void>
+  recoveryDelay = 500
   scenes = new SceneIndex()
   offline = false
   readonly stop = new AbortController()
@@ -60,6 +65,7 @@ class Owner {
 
   /** Abort outstanding work and release the Hub even if the handshake is still running. */
   async close(): Promise<void> {
+    clearTimeout(this.retry)
     this.scenes.close()
     this.unwatch?.()
     this.stop.abort()
@@ -96,6 +102,7 @@ export class Sessions {
   readonly #admin = new Map<string, Owner>()
   readonly #changing = new Set<string>()
   #disconnected?: (id: string) => Promise<boolean>
+  #delivery?: (id: string, root: string) => DeliverySettings
   #notify?: (id: string) => Promise<void>
   #deliver?: (id: string) => void
   #update?: (id: string) => Promise<void>
@@ -105,6 +112,106 @@ export class Sessions {
   /** Start with no owners. Connections open on demand after host authorization. */
   constructor(host: Host) {
     this.#host = host
+  }
+
+  /** Use durable delivery settings when the host supplies persistent storage. */
+  onPreferences(get: (id: string, root: string) => DeliverySettings) {
+    this.#delivery = get
+  }
+
+  /** Report a difference between the requested subscriptions and this live run. */
+  restoring(id: string, topics: readonly string[]) {
+    const owner = this.#owners.get(id)
+    return (
+      !!owner?.retry ||
+      (owner?.topics.size ?? 0) !== topics.length ||
+      topics.some((topic) => !owner?.topics.has(topic))
+    )
+  }
+
+  /** Reconcile an active connection once a delayed preference save completes. */
+  saved(id: string, root: string) {
+    const owner = this.#owners.get(id)
+    if (owner?.repo === root && owner.established) {
+      void this.#restore(id, owner)
+    }
+    this.#publish(id)
+  }
+
+  #retryDelivery(id: string, owner: Owner) {
+    if (owner.retry || owner.stop.signal.aborted || owner.lost?.aborted) {
+      return
+    }
+    owner.retry = setTimeout(() => {
+      owner.retry = undefined
+      void this.#restore(id, owner)
+    }, owner.recoveryDelay)
+    owner.retry.unref()
+    owner.recoveryDelay = Math.min(30000, owner.recoveryDelay * 2)
+    this.#publish(id)
+  }
+
+  /** Retry only idempotent subscription changes and fresh checkpoint acquisition. */
+  async #restore(id: string, owner: Owner) {
+    if (!this.#delivery || !owner.repo || owner.stop.signal.aborted || owner.lost?.aborted) {
+      return
+    }
+    if (owner.recovering) {
+      await owner.recovering
+      if (!owner.retry) {
+        this.#retryDelivery(id, owner)
+      }
+      return
+    }
+    const settings = this.#delivery(id, owner.repo)
+    clearTimeout(owner.retry)
+    owner.retry = undefined
+    const signal = AbortSignal.any([owner.stop.signal, AbortSignal.timeout(15000)])
+    owner.recovering = (async () => {
+      const desired = await settings.refresh()
+      if (!desired.wake && this.grant(id)) {
+        await this.wake(id, false, signal)
+      }
+      if (settings.pending) {
+        return
+      }
+      for (const topic of new Set([...owner.topics, ...desired.topics])) {
+        const subscribe = desired.topics.includes(topic)
+        if (subscribe === owner.topics.has(topic)) {
+          continue
+        }
+        if (desired !== (await settings.read())) {
+          throw Error('Delivery choice changed')
+        }
+        const result = await this.call(
+          id,
+          subscribe ? 'topic_subscribe' : 'topic_unsubscribe',
+          { topic },
+          signal,
+          true,
+          true,
+        )
+        if (result.isError) {
+          throw Error('Subscription unavailable')
+        }
+      }
+      signal.throwIfAborted()
+      if (
+        desired.wake &&
+        !owner.requesting &&
+        !this.grant(id) &&
+        desired === (await settings.read())
+      ) {
+        await this.wake(id, true, signal, true)
+      }
+      owner.recoveryDelay = 500
+    })()
+      .catch(() => this.#retryDelivery(id, owner))
+      .finally(() => {
+        owner.recovering = undefined
+        this.#publish(id)
+      })
+    return owner.recovering
   }
 
   /** Check for an explicit disconnect before a tool can open a new session. */
@@ -180,10 +287,14 @@ export class Sessions {
 
   /** Recheck activation and require both wake and receive permissions before automatic delivery. */
   async authorizeWake(id: string, signal: AbortSignal) {
-    await this.#host.verify(id, false)
+    const root = await this.#host.verify(id, false)
+    if (this.#delivery && !(await this.#delivery(id, root).refresh()).wake) {
+      await this.wake(id, false, signal)
+      throw new Refusal('Lux wake is off.')
+    }
     signal.throwIfAborted()
-    await this.#host.authorize(id, 'wake', signal, true)
-    await this.#host.authorize(id, 'topic_recv', signal, true)
+    await this.#host.authorize(id, 'wake', signal, true, true)
+    await this.#host.authorize(id, 'topic_recv', signal, true, true)
   }
 
   /**
@@ -204,7 +315,12 @@ export class Sessions {
    * pending request. Enabling requires permission and a Hub checkpoint so
    * earlier hints cannot start a turn. Unsupported or changed sessions reject.
    */
-  async wake(id: string, enabled: boolean | 'toggle' | undefined, signal: AbortSignal) {
+  async wake(
+    id: string,
+    enabled: boolean | 'toggle' | undefined,
+    signal: AbortSignal,
+    automatic = false,
+  ) {
     if (enabled === undefined) {
       return !!this.grant(id)
     }
@@ -240,7 +356,10 @@ export class Sessions {
         }
       }
       cancel.throwIfAborted()
-      await this.#host.authorize(id, 'wake', cancel, true)
+      await this.#host.authorize(id, 'wake', cancel, true, automatic)
+      if (automatic) {
+        await this.#host.authorize(id, 'topic_recv', cancel, true, true)
+      }
       cancel.throwIfAborted()
       if (!owner.established) {
         await this.call(id, 'ping', {}, cancel, true)
@@ -587,7 +706,24 @@ export class Sessions {
       }
     }
     cancel.addEventListener('abort', abandon, { once: true })
+    let topicEdited = false
     try {
+      const topic = typeof args.topic === 'string' ? args.topic : undefined
+      const changingTopic =
+        topic !== undefined && (name === 'topic_subscribe' || name === 'topic_unsubscribe')
+      if (!automatic && changingTopic && this.#delivery && !topic.startsWith('lux.')) {
+        await this.#delivery(id, repo).edit((current) => {
+          const topics = new Set(current.topics)
+          if (name === 'topic_subscribe') {
+            topics.add(topic)
+          } else {
+            topics.delete(topic)
+          }
+          return { ...current, topics: [...topics] }
+        })
+        topicEdited = true
+        signal.throwIfAborted()
+      }
       owner.opening ??= this.#open(id, repo, owner).catch((error) => {
         // An aborted waiter may already have gone away. Never cache a failed
         // handshake, even if all callers were cancelled while it was opening.
@@ -618,6 +754,10 @@ export class Sessions {
       }
       owner.established = true
       owner.connectionID = hub.connectionID
+      if (fresh && !changingTopic) {
+        await this.#restore(id, owner)
+        signal.throwIfAborted()
+      }
       // The Hub can commit registration even if its reply is cancelled.
       // Arm after authorization and before sending either request.
       if (!owner.notices && hub.notices && (name === 'topic_subscribe' || name === 'menu_set')) {
@@ -636,6 +776,22 @@ export class Sessions {
       const before = owner.scenes.version
       const result = await hub.call(name, args, signal)
       signal.throwIfAborted()
+      if (changingTopic && !result.isError) {
+        topicEdited = false
+        if (name === 'topic_subscribe') {
+          owner.topics.add(topic)
+        } else {
+          owner.topics.delete(topic)
+        }
+        if (fresh) {
+          await this.#restore(id, owner)
+        } else if (this.#delivery) {
+          const desired = await this.#delivery(id, repo).read()
+          if (desired.topics.includes(topic) !== owner.topics.has(topic)) {
+            this.#retryDelivery(id, owner)
+          }
+        }
+      }
       if (name === 'ping') {
         owner.offline =
           !!result.isError ||
@@ -662,9 +818,12 @@ export class Sessions {
         throw error
       }
       throw new Refusal(
-        'Lux connection lost. Delivery is uncertain. Check state before retrying; the next call opens a fresh session. Re-subscribe and recover any lost form explicitly.',
+        'Lux connection lost. Delivery is uncertain. Check state before retrying; the next call opens a fresh session. Verify any interrupted form.',
       )
     } finally {
+      if (topicEdited && owner.established) {
+        this.#retryDelivery(id, owner)
+      }
       cancel.removeEventListener('abort', abandon)
       if (!cancel.aborted) {
         owner.waiting--
