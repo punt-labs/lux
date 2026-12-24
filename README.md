@@ -274,11 +274,13 @@ listener = LuxHubClient.connect(
     on_event=lambda topic, payload: print(topic, payload),
 )
 
+
 def set_build_notifications(enabled: bool) -> None:
     if enabled:
         listener.subscribe("build.finished")
     else:
         listener.unsubscribe("build.finished")
+
 
 def status() -> None:
     print("Live connection:", listener.connection_id or "offline")
