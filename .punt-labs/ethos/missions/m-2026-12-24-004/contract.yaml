@@ -1,0 +1,140 @@
+mission_id: m-2026-12-24-004
+status: closed
+type: implement
+created_at: "2026-12-24T16:02:30Z"
+updated_at: "2026-12-24T18:37:55Z"
+closed_at: "2026-12-24T18:37:55Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-24T16:02:30Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2490
+    references:
+        - docs/architecture/terminal-via-hub-spike.md
+        - docs/architecture/terminal-lifecycle.md
+        - docs/WORKFLOW.md
+        - .claude/rules/python-oo-design-requirements.md
+        - .claude/rules/python-encapsulation.md
+        - .claude/rules/python-error-handling.md
+write_set:
+    - src/punt_lux/pty/
+    - tests/pty/
+    - .punt-labs/oo-ratchet/
+    - CHANGELOG.md
+success_criteria:
+    - A test that fails on the unfixed code and passes after proves program output wakes the daemon loop without waiting for the tick timeout; both outputs are saved under .tmp/ and cited
+    - A test proves a paused session with unread output does not make tick return early
+    - Quiet keystroke round trip p50 is under 3 ms on a real daemon, measured before and after, with the method reported
+    - Idle daemon CPU does not rise, measured before and after
+    - The server obtains wake descriptors through methods on the owning objects, with no access to another object's private state
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, with the output files cited
+    - CHANGELOG.md has an entry under Unreleased
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/pty-hub-findings
+    on branch perf/pty-wake-on-output. Give every command that path. Never
+    prefix a command with bash; one command per Bash call.
+
+    TIME BOX: 60 minutes. First commit within 30 minutes.
+
+    PROBLEM. A key typed into a Lux terminal comes back in about 7.4 ms on a
+    quiet machine. The terminal daemon (luxd-pty) causes most of that: its loop,
+    PtyServer.tick in src/punt_lux/pty/server.py, waits in select() on the
+    listener and the client sockets only, with a 5 ms timeout. A program's
+    output on a PTY does not wake the loop; it is read when a client event or
+    the timeout does. Section 10 of docs/architecture/terminal-via-hub-spike.md
+    has the measurements: timeout 5 ms gives p50 7.4 ms, 0.5 ms gives 2.85 ms,
+    0.1 ms gives 2.45 ms.
+
+    WANTED. Program output wakes the loop: each live session's PTY master
+    descriptor is in the select() read set. The 5 ms timeout stays as the idle
+    heartbeat (purge, idle expiry). A shorter timeout is NOT the fix.
+
+    INVARIANTS.
+    - No busy loop. A descriptor that is readable but that the daemon will not
+      read this tick (output paused by a viewer's flow control, the pump's byte
+      or time budget spent, the reader closed, the child exited) must not make
+      select() return at once tick after tick. Find every such case in the code
+      and keep those descriptors out of the read set until they will be read.
+    - Idle CPU of the daemon does not rise.
+    - Behaviour on the wire is unchanged: same frames, same order.
+    - The server does not reach through objects for the descriptors. Each layer
+      that owns sessions answers "which descriptors should wake you" itself
+      (PY-OO-5: the object that owns the data owns the operation; PY-EN-2: no
+      outside access to _private state). BEFORE: server code reading
+      core._sessions[i]._holder._master_fd. AFTER: a method on the owner, e.g.
+      the session answers its own wake descriptors and the core aggregates.
+      You decide the names and where they live.
+
+    PROOF, tests first.
+    - A test that fails on the unfixed code and passes after: with a session
+      running, bytes written by the child reach an attached client without
+      waiting for the tick timeout (drive tick with a long timeout, for example
+      1 s, and assert the output arrives in well under it).
+    - A test for the no-busy-loop invariant: with a session whose output is
+      paused by flow control and unread bytes pending, tick(timeout=T) blocks
+      for about T instead of returning at once.
+    - Record the failing output and the passing output under .tmp/ and cite
+      the files.
+    - Measure the quiet keystroke round trip before and after (p50, p95) with a
+      real daemon. The spike's harness is on origin/docs/pty-hub-connection
+      under spikes/terminal-via-hub/ (bench.py, tick_probe.py); read it with
+      git show, do not check that branch out. Report the numbers and how you
+      got them. Also report the idle daemon's CPU before and after (one idle
+      session, 30 s).
+
+    Gates: TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make
+    test-integration, output saved to files under .tmp/, never piped through
+    head, tail or grep. A within-target ratchet regression on new behaviour:
+    report it and keep working; the leader decides the bless.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.
