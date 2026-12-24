@@ -3,6 +3,23 @@ import test from 'node:test'
 import type { Plugin } from '@opencode/plugin'
 import { authorize } from '../src/permission.ts'
 
+test('a background ping marks its request and reports denial without interrupting the session', async () => {
+  let automatic = false
+  const ctx = {
+    permission: {
+      assert: async (input: { metadata: { luxReconnect: boolean } }) => {
+        automatic = input.metadata.luxReconnect
+        throw Error('denied')
+      },
+    },
+  } as unknown as Plugin.Context
+  await assert.rejects(
+    authorize(ctx, 'ses_one', 'ping', AbortSignal.timeout(1000), true, true),
+    /Allow Lux ping/,
+  )
+  assert.equal(automatic, true)
+})
+
 test('a declined agent call interrupts only its own turn; terminal calls never interrupt', async () => {
   const interrupted: unknown[] = []
   let reason = 'Permission.DeclinedError'

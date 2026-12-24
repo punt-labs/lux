@@ -74,7 +74,14 @@ const snapshot = z.strictObject({
 export type Snapshot = z.infer<typeof snapshot>
 
 const sidebar = z.strictObject({
-  status: z.enum(['connected', 'disconnected', 'disabled', 'offline']),
+  status: z.enum([
+    'connected',
+    'disconnected',
+    'disabled',
+    'offline',
+    'reconnecting',
+    'permission',
+  ]),
   wake: z.boolean(),
   scenes: z.array(z.string()),
 })
@@ -89,7 +96,18 @@ export const Lux = Rpc.define({
   },
   methods: {
     sidebar: { input: z.strictObject({ sessionID }), output: sidebar },
-    connect: { input: z.strictObject({ sessionID }), output: sidebar },
+    connect: {
+      input: z.strictObject({
+        sessionID,
+        profile: z.uuid().optional(),
+        automatic: z.boolean().optional(),
+      }),
+      output: sidebar,
+    },
+    disconnect: {
+      input: z.strictObject({ sessionID, profile: z.uuid().optional() }),
+      output: z.boolean(),
+    },
     wake: {
       input: z.strictObject({
         sessionID,

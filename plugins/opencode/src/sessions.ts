@@ -13,7 +13,13 @@ export interface Host {
   /** Resolve the live conversation's checkout or reject. Admin calls may inspect disabled checkouts. */
   verify(id: string, admin: boolean): Promise<string>
   /** Require permission for one operation, distinguishing terminal requests from agent turns. */
-  authorize(id: string, operation: string, signal: AbortSignal, manager: boolean): Promise<void>
+  authorize(
+    id: string,
+    operation: string,
+    signal: AbortSignal,
+    manager: boolean,
+    automatic?: boolean,
+  ): Promise<void>
   /** Open a caller-owned session. Omit identity for a temporary administrative connection. */
   connect(identity?: Identity): Promise<Hub>
   /** Recheck local activation without contacting the Hub. An unreadable policy may reject. */
@@ -89,6 +95,7 @@ export class Sessions {
   readonly #owners = new Map<string, Owner>()
   readonly #admin = new Map<string, Owner>()
   readonly #changing = new Set<string>()
+  #disconnected?: (id: string) => Promise<boolean>
   #notify?: (id: string) => Promise<void>
   #deliver?: (id: string) => void
   #update?: (id: string) => Promise<void>
@@ -98,6 +105,11 @@ export class Sessions {
   /** Start with no owners. Connections open on demand after host authorization. */
   constructor(host: Host) {
     this.#host = host
+  }
+
+  /** Check for an explicit disconnect before a tool can open a new session. */
+  onDisconnected(check: (id: string) => Promise<boolean>) {
+    this.#disconnected = check
   }
 
   /** Replace the inbox observer. Notifications can coalesce, so recheck `pending` on receipt. */
@@ -130,9 +142,14 @@ export class Sessions {
     }
   }
 
+  /** Resolve the actual checkout, including a linked worktree sharing the project ID. */
+  async root(id: string) {
+    return this.#host.verify(id, true)
+  }
+
   /** Verify the checkout and return cached state without opening a connection or requesting permissions. */
   async sidebar(id: string): Promise<Sidebar> {
-    const root = await this.#host.verify(id, true)
+    const root = await this.root(id)
     if (this.#host.active && !(await this.#host.active(root))) {
       return { status: 'disabled', wake: false, scenes: [] }
     }
@@ -148,13 +165,14 @@ export class Sessions {
   }
 
   /** Replace a lost connection, ping the Display and reload owned scenes if the Display responds. */
-  async connect(id: string, signal: AbortSignal) {
+  async connect(id: string, signal: AbortSignal, automatic = false) {
     if (this.#owners.get(id)?.lost?.aborted) {
       await this.#retire(this.#owners, id)
     }
-    await this.call(id, 'ping', {}, signal, true)
+    signal.throwIfAborted()
+    await this.call(id, 'ping', {}, signal, true, automatic)
     const owner = this.#owners.get(id)
-    if (owner && !owner.offline) {
+    if (!automatic && owner && !owner.offline) {
       await this.call(id, 'scene_ls', {}, signal, true)
     }
     return this.sidebar(id)
@@ -425,6 +443,7 @@ export class Sessions {
     args: Args,
     cancel: AbortSignal,
     manager = false,
+    automatic = false,
   ): Promise<CallToolResult> {
     if (this.#closed || !/^ses_[\w-]{1,124}$/.test(id)) {
       throw new Refusal('Inactive OpenCode conversation.')
@@ -444,6 +463,10 @@ export class Sessions {
       return repo
     }
     const repo = await verify()
+    if (!admin && !owner.established && this.#disconnected && (await this.#disconnected(id))) {
+      throw new Refusal('Lux disconnected. Use /lux/connect.')
+    }
+    signal.throwIfAborted()
     if (owner.repo && owner.repo !== repo) {
       if (map.get(id) === owner) {
         await this.#retire(map, id)
@@ -501,7 +524,7 @@ export class Sessions {
       owner.approvals++
     }
     try {
-      await this.#host.authorize(id, operation, signal, manager)
+      await this.#host.authorize(id, operation, signal, manager, automatic)
       if (!admin && (await verify()) !== repo) {
         throw new Refusal('Checkout changed during authorization.')
       }

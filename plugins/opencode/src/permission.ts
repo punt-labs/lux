@@ -4,6 +4,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { Plugin } from '@opencode/plugin'
 import { Refusal } from './sessions.ts'
 
+/** Background ping needs a permission rule before the next attempt can succeed. */
+export class ReconnectDenied extends Refusal {}
+
 /**
  * Ask the host to authorize one operation. A decline interrupts the requesting
  * agent turn but leaves an independent manager command's conversation running.
@@ -16,6 +19,7 @@ export async function authorize(
   operation: string,
   signal: AbortSignal,
   manager: boolean,
+  automatic = false,
 ): Promise<void> {
   signal.throwIfAborted()
   const token = randomUUID()
@@ -45,9 +49,12 @@ export async function authorize(
       sessionID,
       action: 'lux',
       resources: [operation],
-      metadata: { token },
+      metadata: { token, ...(automatic && { luxReconnect: true }) },
     })
   } catch (error) {
+    if (automatic && !signal.aborted) {
+      throw new ReconnectDenied('Allow Lux ping to reconnect.')
+    }
     if (error instanceof Error && error.name === 'Tool.Error') {
       throw new Refusal(error.message)
     }

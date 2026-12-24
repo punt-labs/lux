@@ -43,7 +43,8 @@ export default Plugin.define({
         }
         return root
       },
-      authorize: (id, operation, signal, manager) => authorize(ctx, id, operation, signal, manager),
+      authorize: (id, operation, signal, manager, automatic) =>
+        authorize(ctx, id, operation, signal, manager, automatic),
     })
     const server = await serve(sessions, async () => {
       const hub = await connect(url)
@@ -58,9 +59,19 @@ export default Plugin.define({
       await Promise.all([server.close(), sessions.close()])
     }
     try {
+      await ctx.permission.hook('evaluate', (event) => {
+        if (
+          event.action === 'lux' &&
+          event.metadata?.luxReconnect === true &&
+          event.effect === 'ask'
+        ) {
+          event.effect = 'deny'
+          event.message = 'Automatic Lux connection needs permission for ping. Use /lux/connect.'
+        }
+      })
       await registerSkills(ctx, (id) => !!sessions.grant(id))
       await registerActivity(ctx)
-      await registerManager(ctx, sessions)
+      await registerManager(ctx, sessions, stop.signal)
       await ctx.mcp.transform((editor) => {
         const existing = editor.get('lux')
         if (existing?.disabled) {

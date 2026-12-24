@@ -29,6 +29,7 @@ const env = {
   HOME: home,
   PATH: process.env.PATH,
   OPENCODE_DISABLE_MODELS_FETCH: '1',
+  PROBE_API_KEY: 'local-only',
   LUX_OPENCODE_URL: url.href,
   PUNT_TELEMETRY: 'off',
 }
@@ -203,8 +204,16 @@ async function terminal(id) {
     }
     await switchTo('PeerControls')
     await until(
-      () => screen().includes('Disconnected') && screen().includes('/lux/connect'),
-      'fresh peer',
+      async () =>
+        screen().includes('No scenes') &&
+        screen().includes('Wake off') &&
+        (await owners()).length === 2,
+      'remembered connection for a new conversation',
+    )
+    await submit('disconnect')
+    await until(
+      async () => screen().includes('Disconnected') && (await owners()).length === 1,
+      'disconnect keeps peer connected',
     )
     await switchTo('MainControls')
     await until(
@@ -214,7 +223,38 @@ async function terminal(id) {
     await picker()
     tmux('send-keys', 'Enter')
     await until(() => screen().includes('0 pending'), 'fresh check on return')
-    console.log('Session switch kept connection status separate')
+    console.log(
+      'New conversation connected automatically. Disconnect left the original owner connected.',
+    )
+    await submit('connect')
+    await until(() => screen().includes('Lux connected'), 'explicit connect before reload')
+    const previous = await owners()
+    tmux('send-keys', '/reload')
+    await until(
+      () =>
+        screen()
+          .split('\n')
+          .filter((line) => line.includes('/reload')).length >= 2,
+      'reload completion',
+    )
+    tmux('send-keys', 'Enter')
+    await until(async () => {
+      const now = await owners()
+      return (
+        !screen().includes('/reload') &&
+        screen().includes('No scenes') &&
+        now.length === 1 &&
+        now[0] !== previous[0]
+      )
+    }, 'reload reconnects')
+    console.log('Reload kept Lux connected')
+    const reloaded = await owners()
+    tmux('respawn-pane', '-k', 'opencode', '--standalone', '--session', id)
+    await until(async () => {
+      const now = await owners()
+      return screen().includes('No scenes') && now.length === 1 && now[0] !== reloaded[0]
+    }, 'restart reconnects')
+    console.log('Terminal and server restart restored the connection under a fresh owner')
     await picker()
     tmux('send-keys', 'Down', 'Down', 'Enter')
     await until(() => screen().includes('▶ Lux (idle)'), 'collapsed sidebar')
@@ -339,6 +379,7 @@ async function terminal(id) {
     )
     console.log('Native /lux/disable: integration: off')
   } catch (error) {
+    console.error('Owners:', await owners())
     console.error(screen())
     throw error
   } finally {
@@ -450,7 +491,19 @@ try {
   await mkdir(join(home, '.config/opencode'), { recursive: true })
   await writeFile(
     join(home, '.config/opencode/opencode.json'),
-    JSON.stringify({ plugins: [plugin] }),
+    JSON.stringify({
+      plugins: [plugin],
+      model: 'probe/test',
+      providers: {
+        probe: {
+          name: 'Probe',
+          package: '@opencode/ai/providers/openai-compatible',
+          env: ['PROBE_API_KEY'],
+          settings: { baseURL: 'http://127.0.0.1:1/v1' },
+          models: { test: { name: 'Test' } },
+        },
+      },
+    }),
   )
   git('init', '-q', repo)
   await mkdir(location.directory)
