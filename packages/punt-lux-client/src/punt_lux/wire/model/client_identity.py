@@ -229,19 +229,6 @@ class ClientIdentity(BaseModel):
         return match["program"] if match else self.name
 
     @property
-    def details_label(self) -> str:
-        """What this client's Details frame is called, after its owner's name.
-
-        A client with no repository that is not an applet owns its frames under
-        its own name, so its program would repeat that name, or show a program
-        name beside a friendly one: the label is ``Details``. Every other client
-        shares its owner name, so its program tells its frame apart.
-        """
-        if self.repo is None and self.kind != "applet":
-            return "Details"
-        return self.program
-
-    @property
     def menu_label(self) -> str:
         """The name a human calls this client where a menu or a frame names it.
 

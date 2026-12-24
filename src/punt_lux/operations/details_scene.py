@@ -49,11 +49,11 @@ class DetailsScene:
         return self._frame.raw_id
 
     def submission(self) -> SceneSubmission:
-        """Offer the table in its own frame, titled for its client."""
+        """Offer the table in its own frame, titled with the program."""
         facts = ClientIdentityFacts(self._facts, self._named.name).build()
         return SceneSubmission.of(
             ClientDetailsComposition.build(facts, element_id=DetailsFrame.TABLE_ID),
             self.scene_id,
-            self._frame.presentation(self._named.details_label),
+            self._frame.presentation(self._named.program),
             None,
         )

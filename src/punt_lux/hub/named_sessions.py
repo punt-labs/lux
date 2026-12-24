@@ -127,12 +127,6 @@ class NamedSession:
         return self._name.label if identity is None else identity.program
 
     @property
-    def details_label(self) -> str:
-        """What this client's Details frame is called; anonymous, its own name."""
-        identity = self._session.identity
-        return self._name.label if identity is None else identity.details_label
-
-    @property
     def callbacks(self) -> tuple[SessionCallback, ...]:
         """The commands this client registered, in registration order."""
         return self._session.callbacks
