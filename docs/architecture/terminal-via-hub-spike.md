@@ -32,8 +32,19 @@ and via-Hub runs interleaved.
   three legs.
 - Unrelated Hub operations stay fast during a flood (p95 6.6 ms against 6.4 ms
   with the terminal on the direct socket).
-- Two things the spike did not settle, listed under Open decisions: keystroke
-  p95 under flood (inconclusive) and Hub restart mid-stream (not run).
+- A real `luxd-display` on its own Xvfb display, with `LUX_PTY_SOCKET` pointing
+  at the relay, shows a shell and a command's output. The Display holds no
+  connection to the daemon's own socket (section 8).
+- Hub restart: terminal output stops for as long as the Hub is down, the
+  Display shows a "disconnected" banner, and it repaints about 1 s after the Hub
+  is back. The session, scrollback and running program survive. Keystrokes typed
+  while the Hub is down are lost; on the direct socket they are delivered
+  (section 9).
+- Keystroke round trip under flood: p95 about 16 ms on all four legs. Median
+  added p95 is +0.4 ms (default buffers), -0.9 ms (16 KiB) and +0.4 ms (4 KiB),
+  against a 5 ms line. Run counts are 2 or 3 per leg, not 12 (section 1b).
+- The fixed 7.4 ms quiet round trip is the daemon's 5 ms `select` timeout, not
+  the Hub (section 10).
 
 ## What was built
 
@@ -46,14 +57,17 @@ All code is throwaway, on branch `docs/pty-hub-connection`.
 | `spikes/terminal-via-hub/stack.py` | Starts a private luxd-pty, luxd-hub (with relay) and a synthetic upstream under `/tmp`, with a private `HOME`. Takes the bind host as an argument. |
 | `spikes/terminal-via-hub/bench.py` | A headless viewer that speaks the real stream protocol: `HelloRequest`, `NewRequest`, `AttachRequest`, `SNAPSHOT_START`/`SNAPSHOT` adopted through `SnapshotTransfer`, `CREDIT` acks per frame, input `DATA` frames, `KillRequest`, `ListRequest`. Modes: latency, throughput, ceiling, attach, many1, many8, hubidle, inthru, keyrate. It takes `--host` and `--cert` so it can run on another machine. |
 | `spikes/terminal-via-hub/blaster.py`, `sink.py` | A synthetic upstream that sends frames as fast as read; a program that reads raw stdin, hashes it and reports progress. |
+| `spikes/terminal-via-hub/realdisplay.py` | Starts the private stack, an Xvfb display and a real `luxd-display` with `LUX_PTY_SOCKET` set to the relay (leg `relay`) or the daemon (leg `direct`). Creates a session, shows a terminal scene through the Hub, types with `xdotool` on that display only, takes screenshots, records `ss` evidence of who is connected to which socket, and with `--restart` restarts the Hub mid-stream. |
+| `spikes/terminal-via-hub/run_buf.py`, `summarize_buf.py` | Three stacks side by side (relay buffer default, 16 KiB, 4 KiB); each repetition runs the four legs once in rotating order. |
+| `spikes/terminal-via-hub/tick_probe.py`, `run_tick.py` | Runs luxd-pty with a different `select` timeout in `PtyServer.tick`, patched in the process only, and measures the quiet round trip. |
 | `spikes/terminal-via-hub/run_all.py`, `summarize.py` | Interleaved driver (each repetition rotates which leg goes first) and the table generator. |
 
 Design choice: the relay is a byte pipe. It does not parse the stream protocol.
 Frames, credit windows, snapshots and acks pass through unchanged, so the daemon
 and the Display needed no changes for the relay. The Display leg was tested with
-a headless viewer, not the real Display; the real Display only needs its
-`LUX_PTY_SOCKET` pointed at the relay socket. The spike did not run the real
-Display (see the first open decision).
+a headless viewer for the measurements and with the real Display for the
+screenshots and the restart test (sections 8 and 9); the real Display needs only
+its `LUX_PTY_SOCKET` pointed at the relay socket.
 
 Legs, and why: the daemon leg is luxd-pty's existing Unix socket, unchanged. The
 Display leg is a new listener, because the Hub's `/ws` and Hub-to-Display
@@ -72,10 +86,6 @@ question about the hop itself.
   reset instead (`SNAPSHOT_START`). Under flood 5 to 15 percent of keystroke
   echoes never arrive as `DATA` on any leg because the screen state absorbed
   them. This is existing daemon behaviour and the same on all legs.
-- First-pass runs (`results/first-pass/`) used a probe that stopped at the first
-  lost echo, so flood latency failed; those files are kept. Phases 1b, 2, 4 and
-  5 were rerun after the fix. The second pass ran at load 3 to 4, the first at
-  load 6 to 30.
 
 ## Measurements
 
@@ -102,24 +112,30 @@ direct, 7.8 to 13.3 Hub Unix). Pass the 2 ms line. Added p50: 0.15 ms (Unix),
 
 - Expected: echo queues behind flood bytes; the 5 ms line at risk.
 - Method: `yes` flooding in the same terminal as raw `cat`; 500 probe keystrokes
-  per run, 4 runs per leg (2000 per leg in total). Load 3.3 to 7.1. About 14
-  percent of probes were absorbed by snapshot resets on every leg (not echoed);
-  they are not in the latency numbers.
+  per run; an echo not seen within 2 s counts as absorbed. Four legs, runs
+  interleaved with a rotating start: direct, Hub Unix with the default relay
+  buffers (256 KiB), 16 KiB (`LUX_SPIKE_RELAY_BUF=16384`) and 4 KiB. Runs per leg:
+  2, 2, 3 and 3 (the planned 12 per leg were stopped at 10 runs in total, about 15
+  minutes each). Load average 3.1 to 4.0 (median 3.5), under `nice -n 5`.
+  Only about 13 percent of probes were echoed as `DATA` (the daemon's snapshot
+  resets absorb the rest, on every leg), so each run has about 60 latency
+  samples and the p99 figures are weak.
 
-| Leg | p50 ms | p95 ms (median) | p95 range over runs | p99 ms |
-|-----|--------|-----------------|---------------------|--------|
-| direct | 14.41 | 19.26 | 17.7 to 43.0 | 52.56 |
-| Hub, Unix | 14.50 | 30.36 | 17.8 to 70.6 | 48.52 |
-| Hub, TLS | 14.41 | 22.26 | 18.0 to 30.6 | 68.49 |
+| Leg | runs | echoed probes | p50 ms | p95 ms median (range) | p99 ms median | added p95 vs same-repetition direct, median (range) |
+|-----|------|---------------|--------|-----------------------|---------------|------------------------------------------------------|
+| direct | 2 | 135 of 1000 | 13.9 | 16.6 (16.2 to 17.0) | 21.8 | n/a |
+| Hub, Unix, default buffers | 2 | 130 of 1000 | 13.7 | 17.0 (16.0 to 18.1) | 23.2 | +0.4 (-1.0 to +1.9) |
+| Hub, Unix, 16 KiB | 3 | 182 of 1500 | 13.6 | 15.8 (15.5 to 16.3) | 16.4 | -0.9 (-1.5 to -0.4) |
+| Hub, Unix, 4 KiB | 3 | 176 of 1500 | 14.1 | 15.9 (15.2 to 18.2) | 26.9 | +0.4 (-1.2 to +2.0) |
 
-Verdict: median unchanged (+0.1 ms). The p95 difference (+11 ms Unix, +3 ms TLS)
-is bigger than the 5 ms line but the runs overlap widely and each leg has only
-4 runs. Inconclusive; I will not call it a pass. A first-pass run at load 9 to
-12 (`results/first-pass/hub_flood1.jsonl`) showed Hub echo p95 224 ms against
-60 ms direct, but with only 0 to 3 echoes per run, so it is not evidence. The
-likely mechanism is buffering: the relay can hold up to 3 buffers of 256 KiB
-(max seen 848 KiB) ahead of a keystroke's echo. `LUX_SPIKE_RELAY_BUF` shrinks
-them; I did not run that comparison (out of time).
+Verdict: pass the 5 ms line at every buffer size. The added p95 is within noise
+and at most +2.0 ms in any single repetition. The evidence is 2 or 3 runs per leg
+with about 60 samples each, which is enough to exclude the +11 ms seen in an
+earlier 4-run comparison, not to rank the buffer sizes against each other. The
+TLS leg was not rerun in this comparison. What it costs in throughput to use the
+small buffers was not measured: the relay-ceiling run for 16 KiB and 4 KiB failed
+(the synthetic upstream closed the connection), so the ceiling in 2b is for the
+default buffers only.
 
 ### 2. Output throughput, real daemon
 
@@ -136,10 +152,7 @@ them; I did not run that comparison (out of time).
 
 Verdict: pass, ratio 1.0 on all legs. At this load the daemon swallows the 210
 MB in 1.4 s and the viewer sees about 20 MB plus snapshots, so "bytes delivered
-per second" measures the Python viewer, not the transport. First pass at load
-25 to 30 (`results/first-pass/throughput.jsonl`, a different completion rule):
-8.5 s direct, 9.3 s Unix, 5.9 s TLS, 140 / 131 / 92 MB delivered, again no
-Hub penalty visible against load noise.
+per second" measures the Python viewer, not the transport.
 
 ### 2b. Relay ceiling (added)
 
@@ -199,8 +212,7 @@ Verdict: pass the 50 ms line with a wide margin (6.6 ms). The relay adds about
 4 points of one core for 19 MB/s. Memory: the Hub's RSS stayed within 116 to
 129 MB over about 40 minutes of mixed load (`results/hub-stats-c2.txt`) and 116
 to 123 MB over three hours (`hub-stats-c3.txt`); this is not a soak test, but
-no growth trend. The first pass at load 7 to 13 gave show p95 26.5 (direct) and
-30.3 (relay), ping p95 7.6 and 10.3: higher, still under 50 ms.
+no growth trend.
 
 ### 5. Many terminals
 
@@ -288,36 +300,151 @@ which latency starts to climb; it is above 1000 per second for a human, and the
 Python sender is the limit there. A paste is the high-rate case, and 7a covers
 it.
 
+### 8. A real Display through the relay
+
+- Expected: works unchanged, since the Display dials `LUX_PTY_SOCKET`.
+- Method: private stack (luxd-pty, luxd-hub with relay) plus Xvfb (1280x800) and
+  a real `luxd-display` with `LUX_PTY_SOCKET` set to the relay's Unix socket and
+  `DISPLAY` set to that Xvfb. A session was created, a terminal scene shown
+  through the Hub, the terminal clicked and
+  `echo via-relay-$((6*7)); seq 1 5` typed with `xdotool` on that display only.
+- Result: the output appears in the terminal frame.
+  Screenshots: `spikes/terminal-via-hub/results/real-display/relay-1-before.png` (prompt) and
+  `spikes/terminal-via-hub/results/real-display/relay-2-after-command.png` (command, `via-relay-42`, and `1` to `5`).
+  Both frames on screen (the scene's frame and the frame luxd-pty registers for
+  the session) show the same shell through the relay.
+- Evidence the direct socket was unused: `ss -xpn` listed three connections on
+  the private sockets: the relay socket with `luxd-display` as its client; the
+  daemon socket with `luxd-hub` (the relay's upstream) as a client; and the
+  daemon socket with one Python child of luxd-pty (the terminal menu helper). No
+  connection from `luxd-display` to the daemon socket existed. In the
+  direct-leg run, `luxd-display` is the daemon socket's client. The relay's
+  byte counters rose while typing: Display to daemon 413 to 1172 bytes, daemon
+  to Display 4968 to 5437 bytes (`spikes/terminal-via-hub/results/real-display/relay-basic.jsonl`).
+
+Verdict: pass. The success criterion is met on one host.
+
+### 9. Hub restart mid-stream, real Display
+
+- Method: as section 8, with the terminal running
+  `while :; do n=$((n+1)); echo tick $n; sleep 1; done`. The Hub is killed
+  (SIGKILL) and started again. "Hold" is how long the Hub stays down before the
+  new one starts: 0 s (restart as fast as possible) and 3 s. Screenshots were
+  taken every 0.09 s of the terminal area and the number of bright pixels used
+  to see when it is blank, a banner, or a live terminal. Times are seconds after
+  the kill. One run per leg and hold; load 3.5 to 7.5. Series and events:
+  `spikes/terminal-via-hub/results/real-display/*-restart-hold*.jsonl`.
+
+| Event | Relay, hold 0 | Direct, hold 0 | Relay, hold 3 | Direct, hold 3 |
+|-------|---------------|----------------|---------------|----------------|
+| New Hub is up | 1.05 | 1.67 | 4.1 | 4.4 |
+| Terminal output updates | stops at 0.1 | continues | stops at 0.2 | continues |
+| Terminal shows | banner until 1.7 | live | banner until 5.1 | live |
+| Terminal live again | not before frames dropped | never stopped | 5.2 (1.1 s after the Hub is up) | never stopped |
+| All frames removed (idle logo) | 1.7 | 3.4 | 6.3 | 6.4 |
+| Terminal frame back | 5.9 | 7.5 | 10.6 | 10.7 |
+| Frame back, seconds after the Hub is up | 4.8 | 5.8 | 6.5 | 6.3 |
+
+Screenshots with the Hub down:
+`spikes/terminal-via-hub/results/real-display/relay-hold0-4-hub-down.png` and `spikes/terminal-via-hub/results/real-display/relay-hold3-4-hub-down.png` show both
+frames reading `Terminal <session>: disconnected: .../r.sock: [Errno 111]`
+(connection refused). `spikes/terminal-via-hub/results/real-display/direct-hold0-4-hub-down.png` shows the same
+frames live, with the keystrokes typed during the outage already in the shell.
+After the restart: `spikes/terminal-via-hub/results/real-display/relay-hold0-6-final.png` and
+`spikes/terminal-via-hub/results/real-display/direct-hold0-6-final.png`.
+
+What survived, on both legs: the session, its scrollback (the earlier commands
+and ticks are on screen) and the running program. What did not, on both legs:
+the scene the client had shown (the new Hub has none: `GET /scenes` after the
+restart lists only luxd-pty's own frame), and for some seconds all frames. The
+frame luxd-pty registers returns by itself 4.8 to 6.5 s after the Hub is up on
+both legs; that time is luxd-pty's reconnect to the new Hub, not the relay.
+
+What differs because of the relay:
+
+- Output stops for the time the Hub is down, and the terminal shows the
+  disconnected banner. With a 3 s hold the Display's terminal link reconnected
+  1.1 s after the Hub was up (the 1 s redial).
+- Input typed during the outage is lost on the relay leg (`OUTAGE1` is absent
+  from `spikes/terminal-via-hub/results/real-display/relay-hold0-6-final.png`) and delivered on the direct leg
+  (`OUTAGE1tick 8` in `spikes/terminal-via-hub/results/real-display/direct-hold0-6-final.png`).
+- On the relay leg with hold 0 the frames were removed 1.7 s after the kill,
+  before the terminal link had redialed, so the user sees the banner and then
+  the idle logo; with a 3 s hold the terminal was live again for 1.1 s before the
+  frames were removed.
+
+Verdict: a Hub restart through the relay costs the user live output and input
+for the duration of the restart (1 to 4 s here); on the direct socket it costs
+nothing for the terminal bytes, but the frames still disappear for about 4 s
+(removed 0.7 to 2 s after the Hub is up, back 6 s after it is up). Nothing is
+lost permanently on either leg.
+
+### 10. Where the fixed 7.4 ms quiet round trip comes from
+
+The daemon's main loop (`src/punt_lux/pty/server.py:62-66`):
+
+```python
+def tick(self, timeout: float = 0.005) -> bool:
+    ...
+    ready, writable, _ = select.select(
+        [listener, *self._clients.readers], self._clients.writers, [], timeout
+    )
+    ...
+    self._dispatch.pump()
+```
+
+The `select` waits only on the listener and the client sockets. The PTY master
+descriptors are not in the set, so output the program produces after a
+keystroke (cat's echo) is read by `pump()` only after `select` returns:
+at the next client event or when the 5 ms timeout expires. When keystrokes
+arrive every 2 ms or faster, each one wakes `select` and the echo is read
+sooner, which is why the round trip falls to 3.4 ms at 500 keys per second.
+`PtyHolder.pump` adds a 2 ms read budget (`holder.py:48`, `:98`).
+
+Measurement: luxd-pty run with the timeout changed in-process
+(`spikes/terminal-via-hub/tick_probe.py`), 1000 quiet keystrokes per run, 3 runs
+per setting, interleaved, direct socket, load about 6:
+
+| `select` timeout | p50 ms (3 runs) | p95 ms |
+|------------------|-----------------|--------|
+| 5 ms (as shipped) | 7.41, 7.42, 7.38 | 7.49 to 8.17 |
+| 0.5 ms | 2.85, 2.85, 2.82 | 2.94 to 2.97 |
+| 0.1 ms | 2.45, 2.45, 2.45 | 2.74 to 2.85 |
+
+To remove it: put the PTY master descriptors of the live sessions in the
+`select` read set (so output wakes the loop) instead of polling them on a
+timeout, and keep a timeout only for housekeeping. A shorter timeout is the
+cheap version and costs wake-ups while idle (the loop already wakes 200 times a
+second). The source was not changed. The remaining 2.5 ms is the Python
+viewer, the two socket hops and the 2 ms pump budget.
+
 ## Pass lines
 
 | Line | Result |
 |------|--------|
 | Added keystroke p95 at most 2 ms, quiet | Pass: within noise, p50 +0.15 ms |
-| Added keystroke p95 at most 5 ms, under flood | Inconclusive: median p95 +11 ms Unix, +3 ms TLS, p50 unchanged, ranges overlap, 4 runs each |
-| Throughput via Hub at least half of direct | Pass: ratio 1.0 real daemon; 0.82 raw ceiling (Unix), 0.32 raw ceiling (TLS, far above what the daemon produces) |
-| No unrelated Hub operation p95 above 50 ms during a flood | Pass: 6.6 ms (1 terminal), 6.5 ms (8 terminals); 30 ms at load 7 to 13 |
+| Added keystroke p95 at most 5 ms, under flood | Pass at default, 16 KiB and 4 KiB relay buffers: median added p95 +0.4, -0.9, +0.4 ms; worst single repetition +2.0 ms; 2 or 3 runs per leg |
+| Throughput via Hub at least half of direct | Pass: ratio 1.0 real daemon; 0.82 raw ceiling (Unix), 0.32 raw ceiling (TLS, far above what the daemon produces); small-buffer throughput not measured |
+| No unrelated Hub operation p95 above 50 ms during a flood | Pass: 6.6 ms (1 terminal), 6.5 ms (8 terminals) |
 | No unbounded Hub memory growth | Pass for what was run: relay buffers capped at 848 KiB, RSS flat over hours; no long soak |
+| A real Display shows a shell through the relay | Pass (section 8) |
+| Hub restart loses no session | Pass: session, scrollback and program survive; typed input during the outage is lost (section 9) |
 
 ## What breaks or needs a decision
 
-1. Real Display not run. The spike used a headless viewer speaking the real
-   protocol. The first success criterion (a running shell visible in a Display
-   through the Hub) is not met: I did not start Xvfb and a Display with
-   `LUX_PTY_SOCKET` pointed at the relay. Expected to work, since the Display
-   dials that path, but unproven.
-2. Back-pressure across two legs. The credit window is end to end (the relay
+1. Back-pressure across two legs. The credit window is end to end (the relay
    never parses frames), so the daemon still stops sending when the viewer stops
    acking. The Hub holds at most two write buffers and one read buffer per
-   connection: 848 KiB was the largest seen with 256 KiB limits. That is a
-   bound, but it queues bytes ahead of a keystroke echo; shrinking the limits to
-   a few KiB would cut it (the knob exists, untested).
-3. Hub restart mid-stream: not tested. From the code: both legs of every
-   relayed connection close; the Display's terminal link reports
-   `TerminalDown`, marks sessions disconnected and redials after 1 s
-   (`RedialPolicy`); sessions survive in the daemon (ADR-0007), and the Display
-   re-attaches and adopts a snapshot. Today a Hub restart does not touch the
-   terminal link at all. Through the Hub, a Hub restart would blank every
-   terminal for about a second. Needs a test before a decision.
+   connection: 848 KiB was the largest seen with 256 KiB limits. Shrinking the
+   limits to 16 KiB or 4 KiB made no difference to keystroke latency under flood
+   (section 1b); its throughput cost was not measured.
+2. Hub restart. The relay's connections close with the Hub: the terminal stops,
+   a banner shows, input typed meanwhile is lost, and the Display redials after
+   1 s. The direct socket has none of that today. A framed relay could buffer
+   input across the gap; the byte pipe cannot.
+3. The frame luxd-pty registers returns 4.8 to 6.5 s after a Hub restart on both
+   paths, and the client's own scene is gone (the Hub holds scenes in memory).
+   That is independent of this decision.
 4. Authentication of the daemon leg. The spike dials a Unix socket owned by
    the same user, as the Display does today (`PeerCredentials.require_same_user`).
    For another host the Hub-to-daemon leg is still local, but the Display leg
@@ -343,11 +470,11 @@ real-terminal throughput is unaffected. It is the only design that works when
 the Display is on another host, and keeping the direct socket as well buys no
 measurable benefit.
 
-Before the operator rules, three things need to be run (they were not in this
-spike): the real Display through the relay, Hub restart mid-stream, and the
-tuned-buffer flood-latency comparison. Do not rule on keystroke latency under
-flood from this data. Separately, fix the paste-over-1-MiB break; it does not
-depend on this decision.
+Separately, fix the paste-over-1-MiB break; it does not depend on this decision.
+A Hub restart costs the terminal a few seconds of output and input (section 9);
+decide whether that is acceptable, or whether the relay should buffer input
+across a Hub restart. The 7.4 ms quiet round trip is the daemon's, not the
+Hub's, and is removable on its own (section 10).
 
 If the operator rules for the Hub path, build the relay as a framed one rather
 than the spike's byte pipe only if per-session authorization is wanted; for

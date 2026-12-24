@@ -1,0 +1,4 @@
+{"mode": "ceiling", "leg": "unix", "run": 0, "t": 1798125292.2298052, "load1_start": 5.4716796875, "failed": "EOFError: blaster closed", "load1_end": 5.4716796875}
+{"mode": "ceiling", "leg": "unix", "run": 1, "t": 1798125293.235735, "load1_start": 5.4716796875, "failed": "EOFError: blaster closed", "load1_end": 5.4716796875}
+{"mode": "ceiling", "leg": "unix", "run": 2, "t": 1798125295.7537675, "load1_start": 5.193359375, "failed": "EOFError: blaster closed", "load1_end": 5.193359375}
+{"mode": "ceiling", "leg": "unix", "run": 3, "t": 1798125296.719595, "load1_start": 5.193359375, "failed": "EOFError: blaster closed", "load1_end": 5.193359375}

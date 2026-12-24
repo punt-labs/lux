@@ -235,7 +235,7 @@ def run_latency(args: argparse.Namespace, state: dict) -> None:
     for _i in range(args.n):
         waiting.append(time.perf_counter_ns())
         v.type(ch, PROBE)
-        deadline = time.monotonic() + (2.0 if flood else 20.0)
+        deadline = time.monotonic() + (args.lost_timeout if flood else 20.0)
         while waiting and time.monotonic() < deadline:
             v.poll(0.2)
         if waiting:
@@ -623,6 +623,7 @@ def main() -> None:
     p.add_argument("--run", type=int, default=0)
     p.add_argument("--n", type=int, default=2000)
     p.add_argument("--flood", action="store_true")
+    p.add_argument("--lost-timeout", type=float, default=2.0, help="flood: seconds before an echo counts as absorbed")
     p.add_argument("--megabytes", type=int, default=200)
     p.add_argument("--history", action="store_true")
     p.add_argument("--seconds", type=float, default=20.0)
