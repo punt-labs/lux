@@ -13,6 +13,7 @@ from punt_lux.hub.display_workers import display_workers
 from punt_lux.hub.expiry_sweep import ExpirySweep
 from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
 from punt_lux.hub.peripherals import peripherals
+from punt_lux.hub.terminal_relay import RelayConfig, TerminalRelay
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.usage import capture_usage
 
@@ -25,6 +26,32 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
+
+
+def _spike_stats_dump(relay: TerminalRelay) -> None:
+    """SPIKE: write relay counters plus Hub RSS/CPU to a file every 0.5 s."""
+    path = os.environ.get("LUX_SPIKE_RELAY_STATS")
+    if not path:
+        return
+
+    async def loop() -> None:
+        import time
+
+        while True:
+            s = relay.stats
+            cpu = time.process_time()
+            rss = 0
+            with open("/proc/self/statm") as f:
+                rss = int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+            line = (
+                f"{time.time():.3f} {cpu:.3f} {rss} {s.live} {s.bytes_up} "
+                f"{s.bytes_down} {s.max_buffered}\n"
+            )
+            with open(path, "a") as out:
+                out.write(line)
+            await asyncio.sleep(0.5)
+
+    asyncio.get_running_loop().create_task(loop())
 
 
 class _PeriodicSweep(Protocol):
@@ -93,6 +120,11 @@ class HubLifespan:
         peripherals.start()
         expiry = ExpirySweep(hub_display.frames, display_workers.replicator)
         lease_reap = LeaseReapSweep(hub_lifecycle)
+        spike_config = RelayConfig.from_env()  # SPIKE: env-gated, throwaway
+        spike_relay = TerminalRelay(spike_config) if spike_config else None
+        if spike_relay is not None:
+            await spike_relay.start()
+            _spike_stats_dump(spike_relay)
         try:
             # Both sweeps are cancelled and awaited on exit, before the
             # replicator stops; the lease reap has no dependency on it, so
@@ -103,6 +135,8 @@ class HubLifespan:
             ):
                 yield
         finally:
+            if spike_relay is not None:
+                await spike_relay.stop()
             peripherals.stop()
             self._remove_port_file()
             self._paths.pid_path.unlink(missing_ok=True)
