@@ -1,0 +1,180 @@
+mission_id: m-2026-12-25-010
+status: closed
+type: implement
+created_at: "2026-12-25T09:24:29Z"
+updated_at: "2026-12-25T15:02:24Z"
+closed_at: "2026-12-25T15:02:24Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-25T09:24:29Z"
+    hash: 62d7f7bf222fa5a677102c719879617d6c43309f4b453ca5a6c28959673ec3b2
+inputs:
+    ticket: PL-1253
+    references:
+        - docs/architecture/terminal-launchers.md
+        - DESIGN.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/pty/
+    - src/punt_lux/terminal/
+    - src/punt_lux/commands/
+    - src/punt_lux/cli/
+    - src/punt_lux/tools/
+    - src/punt_lux/rest/
+    - src/punt_lux/operations/
+    - src/punt_lux/hub/
+    - packages/punt-lux-client/src/punt_lux/client/
+    - packages/punt-lux-client/src/punt_lux/wire/operations/
+    - packages/punt-lux-client/src/punt_lux/wire/ops/
+    - packages/punt-lux-client/src/punt_lux/wire/stream/
+    - tests/pty/
+    - tests/terminal/
+    - tests/commands/
+    - tests/cli/
+    - tests/tools/
+    - tests/rest/
+    - tests/client/
+    - tests/operations/
+    - tests/characterization/
+    - tests/wire/
+    - tests/hub/test_call_outcomes.py
+    - tests/test_terminal_launcher_doors.py
+    - tests/test_tools.py
+    - tests/test_package_isolation.py
+    - tests/test_root_module_moves.py
+    - plugin/commands/
+    - plugin/skills/
+    - docs/architecture/
+    - docs/user-guide.md
+success_criteria:
+    - With allow_runtime_launchers unset or false, launcher add is refused as rejected at the daemon socket, and the reason names the key and ~/.punt-labs/lux/terminals.toml; the test fails first
+    - With the key true, lux terminal launcher add puts the program in the Terminals menu, clicking it starts the program, ls lists it, and remove takes it out of the menu; proven on a private stack with screenshots
+    - add prints the [[launcher]] table to paste; pasted into terminals.toml it loads as the same launcher
+    - add of a name in the file is refused, remove of a file entry is refused and says to edit the file, and setting the key to false drops every runtime entry
+    - A [[launcher]] with hosts is offered only on the hosts it names; without hosts it is offered everywhere
+    - launcher add, ls and remove exist on the CLI, MCP, REST and the library with one shared command class each and the same results
+    - The terminal wire version is 8
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/launcher-commands
+    (branch feat/launcher-commands). Work only there. It starts from the branch of
+    the previous slice, which is in review; the leader moves your work onto main.
+
+    TIME BOX: 180 minutes. First commit within 30 minutes of starting to write.
+
+    WHAT A USER GETS. Today a launcher is added only by editing terminals.toml. After
+    this, a person or an agent can add one from a command, see the list, and remove
+    it, when the user has allowed it in the file. This is slice 3 of
+    docs/architecture/terminal-launchers.md. Its sections "Runtime registration",
+    "Who owns what", "A broken file or entry", "Permissions" and "Routes that start a
+    terminal" are settled; follow them. How to split the code is yours to decide.
+
+    TWO COMMITS, in this order.
+    1. The daemon: add, ls, remove on its own socket, the gate, and the hosts key.
+       LauncherCatalogue is the one place that enforces the gate, so a client on the
+       socket meets the same rule as everyone else. Raise the terminal wire version
+       from 7 to 8.
+    2. The doors: command classes in commands/ used by CLI, MCP, REST and the library
+       (DES-087), relayed by the Hub to the helper, which passes them to the daemon
+       (DES-107). ls takes a host, because a later host picker reads it per host.
+
+    THE USER'S CHOICE STAYS IN FORCE. allow_runtime_launchers is the user's switch.
+    Off takes effect at once and drops every runtime entry. Each refusal says what
+    was refused, why, and what the user can do. When the terminal daemon is not
+    running or not enabled, each command says so and names the command that starts it.
+
+    An MCP tool description is one paragraph of at most 500 characters (DES-112).
+    Command wording: a person reads it once, in a hurry.
+
+    Before writing, read DES-087, DES-103, DES-107, DES-112 and DES-139 in full, and
+    the design document above. Report any place where they disagree.
+
+    Correct docs/user-guide.md and plugin/skills where they describe launchers.
+    plugins/opencode/src/skills.generated.ts belongs to another mission: if you
+    change a skill, say in your report that the copy is due, and expect the test that
+    compares them to fail until the leader regenerates it. Another mission holds
+    tests/hub/test_ws_listen.py; do not edit it.
+    docs/architecture/system.tex: correct the text and do not build the PDF.
+
+    PROVE IT on this worktree's demo stack with its own private terminal daemon and
+    its own HOME. Never write to the real ~/.punt-labs.
+
+    If you need a file outside the write set, ask the leader. Do not edit
+    CHANGELOG.md, DESIGN.md or .punt-labs/oo-ratchet/ baselines by hand: give the
+    CHANGELOG line, any design-decision text and the ratchet numbers in your
+    report. Do not run any model checker, by any target or script. You may call
+    the biff plan tool once, because the edit hook needs it; no other MCP tool.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.
