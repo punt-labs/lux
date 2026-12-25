@@ -129,9 +129,12 @@ class TerminalKeeper:
             self._on_launchers()  # an edit made while not watching
             listing = await asyncio.to_thread(watch.listing)
             await self._windows.refresh()
+            drained = watch.drain()
+            if LaunchersChanged() in drained:  # it may postdate the ask above
+                self._on_launchers()
             plan = SyncPlan.reconcile(
                 listing.running,
-                (e for e in watch.drain() if isinstance(e, SessionEvent)),
+                (e for e in drained if isinstance(e, SessionEvent)),
                 self._windows.shown,
             )
             await self._windows.apply(plan)

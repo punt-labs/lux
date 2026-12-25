@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.daemon_exchange import DaemonUnreachableError, SessionRefusedError
 from punt_lux.pty.notice_frame import NoticeFrame
+from punt_lux.pty.service_failure import ServiceFailure
 
 if TYPE_CHECKING:
     from punt_lux.pty.menu_clients import TerminalClients
@@ -38,18 +39,13 @@ class RefusalFrame:
         elif isinstance(failure, DaemonUnreachableError):
             title = self._NOT_STARTED
             lines = (
-                f"{what} did not start: the terminal service cannot be reached.",
+                f"{what} did not start: {ServiceFailure(failure).reason}.",
                 "Run lux terminal status to check it, then try again.",
             )
         else:  # sent, and no answer came back
             title = self._UNSURE
-            reason = (
-                "did not answer in time"
-                if isinstance(failure, TimeoutError)
-                else "closed the connection"
-            )
             lines = (
-                f"{what} may not have started: the terminal service {reason}.",
+                f"{what} may not have started: {ServiceFailure(failure).reason}.",
                 self._LOOK,
             )
         await self._frame.show(title, lines)

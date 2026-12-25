@@ -15,6 +15,7 @@ from punt_lux.pty.launcher_menu import LauncherMenu
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.session_watch import SessionWatch
 from punt_lux.wire.stream.launcher_requests import LauncherListing, LauncherListRequest
+from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.session_events import LaunchersChanged
 from punt_lux.wire.stream.session_requests import ListRequest
 
@@ -64,3 +65,14 @@ def test_a_click_on_a_removed_entry_is_not_found_and_starts_nothing(
 
     assert refused.value.code == "not_found"
     assert exchange.ask(ListRequest(3)).result["sessions"] == []
+
+
+def test_a_refused_name_leaves_its_retry_token_unused(daemon: Path) -> None:
+    exchange = DaemonExchange(daemon)
+    with pytest.raises(SessionRefusedError) as refused:
+        exchange.ask(NewRequest(2, launcher="nope", token="retry-1"))
+    assert refused.value.code == "not_found"
+
+    reply = exchange.ask(NewRequest(3, token="retry-1"))
+
+    assert reply.result["session"]

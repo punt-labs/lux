@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import stat
 import tomllib
@@ -95,7 +96,9 @@ class LauncherFile:
             ValueError: It is not a regular file, is owned by someone else, or
                 is world-writable, or is over ``MAX_BYTES``.
         """
-        with os.fdopen(os.open(self._path, os.O_RDONLY | os.O_NONBLOCK), "rb") as file:
+        # The opener keeps the descriptor the file object's own, so a path that
+        # cannot be read as a file (a directory) is closed, not leaked.
+        with io.BufferedReader(io.FileIO(self._path, opener=self._nonblocking)) as file:
             found = os.fstat(file.fileno())
             if not stat.S_ISREG(found.st_mode):
                 raise ValueError("not a regular file; replace it with a text file")
@@ -107,6 +110,10 @@ class LauncherFile:
         if len(data) > self.MAX_BYTES:
             raise ValueError("larger than 16 KiB; remove some launchers or comments")
         return data.decode()
+
+    @staticmethod
+    def _nonblocking(path: str, flags: int) -> int:
+        return os.open(path, flags | os.O_NONBLOCK)
 
     def _parse(self, stamp: tuple[int, ...], text: str) -> FileReading:
         """Return the usable entries of ``text`` and what is wrong with the rest.

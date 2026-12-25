@@ -152,7 +152,7 @@ class LauncherMenu:
                 launcher is gone) or answered nonsense.
         """
         if callback == self._PROBLEMS_ID:
-            await self._problems.show(await self._listing())
+            await self._problems.open(self._listing)
             return
         if callback == self._SHELL_ID:
             launcher = ""

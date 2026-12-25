@@ -261,3 +261,21 @@ def test_a_click_the_daemon_may_have_taken_says_so(error: OSError, reason: str) 
 
     assert "Terminal may not have started" in shown
     assert f"htop may not have started: the terminal service {reason}." in shown
+
+
+def test_a_problems_click_with_no_daemon_says_they_could_not_be_read(
+    tmp_path: Path,
+) -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), DaemonExchange(tmp_path / "none.sock")
+    )
+
+    with pytest.raises(OSError, match="unreachable"):
+        asyncio.run(menu.clicked("terminals-problems"))
+
+    shown = surface.get("/scenes/terminals-problems").text
+    assert "The problems could not be read: the terminal service cannot be" in shown

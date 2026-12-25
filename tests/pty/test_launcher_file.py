@@ -244,3 +244,15 @@ def test_the_report_names_the_file_from_the_users_home(
     monkeypatch.setenv("HOME", str(tmp_path))
     listed = Listed(tmp_path, "[[launcher]]\n")
     assert listed.catalogue.report().path == "~/terminals.toml"
+
+
+def test_a_directory_in_its_place_leaks_no_descriptor(tmp_path: Path) -> None:
+    listed = Listed(tmp_path)
+    listed.path.unlink()
+    listed.path.mkdir()
+    before = len(list(Path("/dev/fd").iterdir()))
+    for change in range(5):  # each change to the directory is a new version
+        (listed.path / str(change)).touch()
+        listed.names()
+    assert len(list(Path("/dev/fd").iterdir())) == before
+    assert "cannot be read" in listed.catalogue.problems[0]

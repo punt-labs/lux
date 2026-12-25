@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from punt_lux.pty.daemon_exchange import SessionRefusedError
 from punt_lux.pty.notice_frame import NoticeFrame
+from punt_lux.pty.service_failure import ServiceFailure
+from punt_lux.wire.stream.launcher_requests import LauncherListing
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from punt_lux.pty.menu_clients import TerminalClients
-    from punt_lux.wire.stream.launcher_requests import LauncherListing
 
 
 class ProblemsFrame:
@@ -25,6 +29,27 @@ class ProblemsFrame:
         self._frame = NoticeFrame(clients, cls.SCENE)
         self._shown = None
         return self
+
+    async def open(self, fetch: Callable[[], Awaitable[LauncherListing]]) -> None:
+        """Show what ``fetch`` returns, or that the problems could not be read.
+
+        Raises:
+            OSError: The daemon or the Hub is unreachable.
+            SessionRefusedError: The daemon refused to list.
+            ValueError: The daemon's list could not be read.
+        """
+        try:
+            listing = await fetch()
+        except (OSError, SessionRefusedError, ValueError) as failure:
+            lines = (
+                f"The problems could not be read: {ServiceFailure(failure).reason}.",
+                "Run lux terminal status to check it, then try again.",
+            )
+            await self._frame.show("terminals.toml", lines)
+            # What is on screen, so the next list read replaces it.
+            self._shown = LauncherListing((), problems=lines)
+            raise
+        await self.show(listing)
 
     async def show(self, listing: LauncherListing) -> None:
         """Put ``listing``'s problems on screen.
