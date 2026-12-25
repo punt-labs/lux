@@ -19,8 +19,9 @@ class ProgramExit:
 
     The terminal may close before the program's status can be read, or stay
     open after it because a child of the program holds it. The session still
-    runs until the other follows or ``STATUS_WAIT_S`` passes, and nothing is
-    signalled before then, since a hang-up would replace the status.
+    runs until the other follows or ``STATUS_WAIT_S`` passes. This class does
+    not close the terminal before the status is known, since the hang-up would
+    replace the status.
     """
 
     STATUS_WAIT_S: ClassVar[float] = 1.0

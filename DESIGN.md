@@ -11637,7 +11637,9 @@ vanish. Its PATH, set by systemd or launchd, lacks the user's own directories.
    A session that never started is always held, a shell included: its directory
    cannot be entered or its shell cannot be run. A program has ended when its
    status is known, even if a job it left in the background keeps the terminal
-   open; that job survives and its later output is not shown. This amends
+   open. A job in the program's own process group is hung up with it; one in a
+   group of its own, as an interactive shell gives each job, survives, and its
+   later output is not shown. This amends
    DES-106's "exit removes the session".
 4. A broken file keeps the last good file entries; runtime entries do not
    resolve and registration is refused until it reads. A broken entry is skipped

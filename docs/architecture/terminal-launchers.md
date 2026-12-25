@@ -76,8 +76,10 @@ because a shell that did start can also end with status 127.
 A program can end while a child it started still holds the terminal. One
 second after its status is known, the session ends by the same rule. The time
 alive is measured to when the status was first seen. Output from that second
-is shown; later output of the background job is lost, and the job is not
-hunted down.
+is shown; later output of a background job is lost. A job the program left in
+its own process group is ended: the group gets SIGHUP as soon as the program
+exits, and SIGKILL 0.3 seconds later. A job in a group of its own, as an
+interactive shell gives each job, survives.
 
 The daemon decides only once it has the child's status, and signals nothing
 before that: hanging up first would replace the status with SIGHUP. Today
