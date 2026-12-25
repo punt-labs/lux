@@ -18,11 +18,11 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, ClassVar, Self
 
-from punt_lux.pty.entry_report import EntryReport
 from punt_lux.pty.environment import NO_EXTRA_ENVIRONMENT
 from punt_lux.pty.input_buffer import InputBuffer
 from punt_lux.pty.pty_spawn import PtySpawn
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
+from punt_lux.pty.start_report import StartReport
 
 if TYPE_CHECKING:
     from punt_lux.pty.terminal_child import TerminalChild
@@ -34,7 +34,7 @@ class PtyHolder:
     _COALESCE_S: ClassVar[float] = 0.0003
 
     _child: TerminalChild
-    _entry: EntryReport
+    _start: StartReport
     _fd: int
     _input: InputBuffer
     _reader_open: bool
@@ -60,15 +60,15 @@ class PtyHolder:
         self._closed = False
         self._budget = budget
         self._time_budget_s = time_budget_s
-        self._entry = EntryReport()
+        self._start = StartReport()
         try:
             self._child, self._fd = PtySpawn.start(
-                argv, environment, directory, self._entry.refuse
+                argv, environment, directory, self._start.fail
             )
         except BaseException:
-            self._entry.close()
+            self._start.close()
             raise
-        self._entry.listen()
+        self._start.listen()
         try:
             os.set_blocking(self._fd, False)
             self.resize(cols, rows)
@@ -97,9 +97,9 @@ class PtyHolder:
         return self._child.exit_code
 
     @property
-    def directory_refused(self) -> bool:
-        """Whether the child could not enter its directory, so ran nothing."""
-        return self._entry.refused()
+    def never_started(self) -> bool:
+        """Whether the child could not start its program, so ran nothing."""
+        return self._start.never_started()
 
     def wake_descriptors(self) -> tuple[int, ...]:
         """Return the master while ``pump`` will still read it.
@@ -155,7 +155,7 @@ class PtyHolder:
             self._closed = True
             self._reader_open = False
             self._input.clear()
-            self._entry.close()
+            self._start.close()
             with contextlib.suppress(OSError):
                 os.close(self._fd)
         return self._child.stop(until=until)

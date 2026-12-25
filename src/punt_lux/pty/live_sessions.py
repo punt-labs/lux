@@ -40,7 +40,7 @@ class LiveSessions:
         return name in self._sessions
 
     def finished(self) -> tuple[TerminalSession, ...]:
-        """Return the held sessions whose program ended or whose IO failed."""
+        """Return the sessions whose program ended or whose IO failed."""
         return tuple(s for s in self._sessions.values() if s.finished)
 
     def live_session(self, name: str) -> TerminalSession | None:
@@ -49,7 +49,7 @@ class LiveSessions:
         return session if session is not None and session.live else None
 
     def spec(self, request: NewRequest, launcher: Launcher) -> SessionSpec:
-        """Name a session about to start: a fresh id and a label no live one holds."""
+        """Name a session about to start: a fresh id and a label no other one holds."""
         label = self._labels.unique(request.label, launcher.name)
         return SessionSpec(self._ids.next(), label, request, launcher)
 
@@ -63,7 +63,7 @@ class LiveSessions:
         return self._sessions[name]
 
     def running(self, name: str) -> TerminalSession:
-        """Return ``name`` while it runs; a finished or unknown id is refused."""
+        """Return ``name`` while it is live; a finished or unknown id is refused."""
         session = self._sessions.get(name)
         if session is None or session.finished:
             raise SessionNotFoundError(f"unknown session {name}")

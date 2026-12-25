@@ -13,7 +13,7 @@
 %   src/punt_lux/display/terminal/remote_pool.py   RemotePool.get
 %   src/punt_lux/display/terminal/attachment_requests.py
 %
-% Type-check:  fuzz -t docs/specs/terminal_lifecycle.tex
+% Type-check:  fuzz -t docs/specs/terminal_lifecycle_held_reconcile_buggy.tex
 % Model-check (see Section "Verification"):
 %   scripts/verify_terminal_model.sh
 %
@@ -830,7 +830,7 @@ the stalled viewer pins the session, and its slot, forever.
 \label{sec:inv}
 
 None is placed in \texttt{Sys}: a predicate there would disable the very
-transition that breaks it.  Each is checked as an unreachable goal.
+transition that breaks it.  Each must be an unreachable goal.
 
 \paragraph{I1 --- visible implies attachable or being removed.}
 Every scene names a running shell on the daemon, or a removal notice for
@@ -902,21 +902,24 @@ is enabled for it, and \texttt{DaemonRemove} is not:
   \forall n : \dom daemon @ dstate~n = exited \land n \in stalled
     \implies \mathrm{enabled}(\mathit{FinishDeadline}~n)
 \]
-It is checked as the CTL formula $\mathrm{AG}(P \Rightarrow
+It is written as the CTL formula $\mathrm{AG}(P \Rightarrow
 \mathrm{EF}\,\mathrm{enabled}(\mathit{FinishDeadline}))$, where $P$ says that
-a finished session is held by a stalled viewer.  $P$ is reachable, so the
+a finished session is held by a stalled viewer.  $P$ must be reachable, so that the
 formula is not vacuous.
 
 \section{Verification}
 \label{sec:verify}
 
+The goals below have not been checked on this model. It models neither a
+session that never started nor a program that ends while a child of it still
+holds the terminal.
 \begin{verbatim}
   scripts/verify_terminal_model.sh
 \end{verbatim}
 
 \section{Fidelity}
 
-Four buggy variants sit beside this file; each must make a goal reachable
+Six buggy variants sit beside this file; each must make a goal reachable
 that the intact model cannot reach (see \texttt{scripts/verify\_terminal\_model.sh}
 in the repository for the exact commands).
 \begin{itemize}
@@ -924,14 +927,20 @@ in the repository for the exact commands).
     reused and a replica is never released (no \texttt{DropReplica}, no
     release when the scene goes).  This is the Display's immortal
     \texttt{RemotePool} cache, the user's ``exit, then nothing ever''.
-    I6 is reachable.
+    I6 must be reachable.
   \item \texttt{terminal\_lifecycle\_exit\_leak\_buggy.tex}: the helper
-    ignores the ended notice.  I1 is reachable.
+    ignores the ended notice.  I1 must be reachable.
   \item \texttt{terminal\_lifecycle\_swap\_buggy.tex}: a resume attaches by
-    name alone and names are reusable.  I2 and I6 are reachable.
+    name alone and names are reusable.  I2 and I6 must be reachable.
   \item \texttt{terminal\_lifecycle\_no\_deadline\_buggy.tex}: the
     guard of \texttt{FinishDeadline} is false.  A viewer that stops taking
-    output pins a finished session and its slot forever.  L1 fails.
+    output pins a finished session and its slot forever.  L1 must fail.
+  \item \texttt{terminal\_lifecycle\_held\_reconcile\_buggy.tex}: the reconcile
+    treats a held session as not running.  H3 must be reachable.
+  \item \texttt{terminal\_lifecycle\_early\_sweep\_buggy.tex}: the sweep acts
+    once the PTY closes, before the status is known.  A held session that has
+    been sent \texttt{CLOSE} must be reachable.
 \end{itemize}
+The first four variants model the lifecycle without \texttt{held}.
 
 \end{document}

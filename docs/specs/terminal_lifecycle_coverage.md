@@ -11,8 +11,10 @@ never fires, because scene removal releases replicas in the same step. That run
 checks deadlock and the state types only. None of the goals below has been
 checked: each is a claim the model is built to test, not a result.
 
-The model does not cover a directory that cannot be entered. The daemon holds
-such a session even when it has no command; the model never holds one without.
+The model does not cover a session that never started: its directory cannot be
+entered, or its shell cannot be run. The daemon holds such a session even when
+it has no command; the model never holds one without. Nor does it model a
+program that ends while a child of it still holds the terminal.
 
 ## Commands
 

@@ -1,4 +1,4 @@
-"""A forked child's word that it could not enter its directory."""
+"""A forked child's word that its program never started."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import os
 from typing import Self
 
 
-class EntryReport:
-    """Carry one refusal from the child to the daemon through a pipe.
+class StartReport:
+    """Carry one failure to start from the child to the daemon through a pipe.
 
     The exit status cannot carry it: a shell that did start also ends with 127
     when the user mistypes a command and leaves. Both ends close on exec, and
@@ -17,17 +17,17 @@ class EntryReport:
 
     _read_fd: int  # -1 once the answer is in
     _write_fd: int  # -1 once the daemon has let go of it
-    _refused: bool
+    _failed: bool
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._read_fd, self._write_fd = os.pipe()
         os.set_blocking(self._read_fd, False)
-        self._refused = False
+        self._failed = False
         return self
 
-    def refuse(self) -> None:
-        """Say, in the child, that the directory could not be entered."""
+    def fail(self) -> None:
+        """Say, in the child, that the program could not be started."""
         with contextlib.suppress(OSError):
             os.write(self._write_fd, b"!")
 
@@ -37,20 +37,20 @@ class EntryReport:
             os.close(self._write_fd)
             self._write_fd = -1
 
-    def refused(self) -> bool:
-        """Say whether the child reported that it could not enter."""
+    def never_started(self) -> bool:
+        """Say whether the child reported that it ran no program."""
         if self._read_fd >= 0:
             try:
-                self._refused = bool(os.read(self._read_fd, 1))
+                self._failed = bool(os.read(self._read_fd, 1))
             except BlockingIOError:
                 return False  # the child has neither run its program nor failed
             self._shut()
-        return self._refused
+        return self._failed
 
     def close(self) -> None:
         """Release the pipe, keeping any answer already sent."""
         self.listen()
-        self.refused()
+        self.never_started()
         self._shut()
 
     def _shut(self) -> None:

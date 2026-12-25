@@ -11,7 +11,8 @@ from typing import ClassVar
 class HoldRule:
     """Decide from the command, the status and the time alive.
 
-    A directory that could not be entered is always held, since nothing ran.
+    A program that never started, for a directory that could not be entered or
+    a shell that could not be run, is always held, since nothing ran.
     Otherwise a shell (an empty command) is never held, nor is a program ended
     by Ctrl-C: killed by SIGINT, or status 130 from the shell that ran a
     pipeline.
@@ -24,12 +25,14 @@ class HoldRule:
         {-signal.SIGINT, 128 + signal.SIGINT}
     )
 
-    def holds(self, status: int, alive_s: float, *, refused: bool = False) -> bool:
+    def holds(
+        self, status: int, alive_s: float, *, never_started: bool = False
+    ) -> bool:
         """Say whether a program that ended with ``status`` is held.
 
         ``status`` is negative for a death by signal.
         """
-        if refused:
+        if never_started:
             return True
         if not self.command or status in self.INTERRUPTED:
             return False

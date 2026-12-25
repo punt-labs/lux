@@ -13559,16 +13559,6 @@
     "module_size": 39.0,
     "public_attr_violations": 0.0
   },
-  "src/punt_lux/pty/entry_report.py": {
-    "encapsulation_ratio": 1.0,
-    "avg_params": 0.0,
-    "max_complexity": 3.0,
-    "avg_complexity": 1.67,
-    "module_size": 37.0,
-    "init_violations": 0.0,
-    "public_attr_violations": 0.0,
-    "future_annotations": 1.0
-  },
   "src/punt_lux/pty/entry_runtime.py": {
     "avg_complexity": 1.25,
     "avg_params": 1.5,
@@ -13623,7 +13613,7 @@
     "avg_params": 1.5,
     "max_complexity": 5.0,
     "avg_complexity": 3.0,
-    "module_size": 19.0,
+    "module_size": 21.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13930,10 +13920,10 @@
   },
   "src/punt_lux/pty/program_exit.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.67,
-    "max_complexity": 8.0,
-    "avg_complexity": 3.67,
-    "module_size": 49.0,
+    "avg_params": 1.5,
+    "max_complexity": 6.0,
+    "avg_complexity": 3.5,
+    "module_size": 58.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13943,7 +13933,7 @@
     "avg_params": 2.6,
     "max_complexity": 3.0,
     "avg_complexity": 2.2,
-    "module_size": 66.0,
+    "module_size": 68.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -14215,6 +14205,16 @@
     "max_complexity": 1.0,
     "module_size": 21.0,
     "public_attr_violations": 0.0
+  },
+  "src/punt_lux/pty/start_report.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.0,
+    "max_complexity": 3.0,
+    "avg_complexity": 1.67,
+    "module_size": 37.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/stop_signals.py": {
     "encapsulation_ratio": 1.0,

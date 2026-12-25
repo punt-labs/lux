@@ -67,7 +67,8 @@ slot, it takes no input but still resizes, and a restarted Display may attach
 to it (\texttt{docs/architecture/terminal-launchers.md}, DES-139). It is
 entered when the child's status is failing, or zero within 5 seconds of the
 start, or when the child is hung up for outliving its terminal by 1 second. A
-shell, and a program ended by Ctrl-C, are never held. The two clocks are
+shell, and a program ended by Ctrl-C, are never held. A shell that never
+started is held, and this model does not cover that case. The two clocks are
 abstracted to the values of \texttt{STATUS}. Resize and input change no state
 of this model.
 \texttt{exited} is the daemon's draining state: the program has ended
@@ -845,7 +846,7 @@ the stalled viewer pins the session, and its slot, forever.
 \label{sec:inv}
 
 None is placed in \texttt{Sys}: a predicate there would disable the very
-transition that breaks it.  Each is checked as an unreachable goal.
+transition that breaks it.  Each must be an unreachable goal.
 
 \paragraph{I1 --- visible implies attachable or being removed.}
 Every scene names a live session (running, awaiting or held) on the daemon, or
@@ -917,14 +918,14 @@ is enabled for it, and \texttt{DaemonRemove} is not:
   \forall n : \dom daemon @ dstate~n = exited \land n \in stalled
     \implies \mathrm{enabled}(\mathit{FinishDeadline}~n)
 \]
-It is checked as the CTL formula $\mathrm{AG}(P \Rightarrow
+It is written as the CTL formula $\mathrm{AG}(P \Rightarrow
 \mathrm{EF}\,\mathrm{enabled}(\mathit{FinishDeadline}))$, where $P$ says that
-a finished session is held by a stalled viewer.  $P$ is reachable, so the
+a finished session is held by a stalled viewer.  $P$ must be reachable, so that the
 formula is not vacuous.
 
 \subsection{Held sessions}
 
-Each of H1--H5 is an unreachable state.
+The model must show each of H1--H5 unreachable.
 \begin{description}
   \item[H1] A shell, a Ctrl-C ending or a late clean exit is never held.
   \item[H2] Labels and slots belong to sessions the daemon holds, and to no
@@ -942,6 +943,9 @@ The way out is a CTL property for each name $n$: $\mathrm{AG}(n~\mbox{held}
 \section{Verification}
 \label{sec:verify}
 
+The goals below have not been checked on this model. It models neither a
+session that never started nor a program that ends while a child of it still
+holds the terminal.
 \begin{verbatim}
   scripts/verify_terminal_model.sh
 \end{verbatim}
@@ -956,19 +960,19 @@ in the repository for the exact commands).
     reused and a replica is never released (no \texttt{DropReplica}, no
     release when the scene goes).  This is the Display's immortal
     \texttt{RemotePool} cache, the user's ``exit, then nothing ever''.
-    I6 is reachable.
+    I6 must be reachable.
   \item \texttt{terminal\_lifecycle\_exit\_leak\_buggy.tex}: the helper
-    ignores the ended notice.  I1 is reachable.
+    ignores the ended notice.  I1 must be reachable.
   \item \texttt{terminal\_lifecycle\_swap\_buggy.tex}: a resume attaches by
-    name alone and names are reusable.  I2 and I6 are reachable.
+    name alone and names are reusable.  I2 and I6 must be reachable.
   \item \texttt{terminal\_lifecycle\_no\_deadline\_buggy.tex}: the
     guard of \texttt{FinishDeadline} is false.  A viewer that stops taking
-    output pins a finished session and its slot forever.  L1 fails.
+    output pins a finished session and its slot forever.  L1 must fail.
   \item \texttt{terminal\_lifecycle\_held\_reconcile\_buggy.tex}: the reconcile
-    treats a held session as not running.  H3 is reachable.
+    treats a held session as not running.  H3 must be reachable.
   \item \texttt{terminal\_lifecycle\_early\_sweep\_buggy.tex}: the sweep acts
     once the PTY closes, before the status is known.  A held session that has
-    been sent \texttt{CLOSE} is reachable.
+    been sent \texttt{CLOSE} must be reachable.
 \end{itemize}
 The first four variants model the lifecycle without \texttt{held}.
 

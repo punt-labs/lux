@@ -2,7 +2,7 @@
 
 Governed by DES-106 (the daemon's sessions) and DES-109 (what a frame's ×
 does). Formal model: [`docs/specs/terminal_lifecycle.tex`](../specs/terminal_lifecycle.tex), with
-four fidelity variants beside it.
+six fidelity variants beside it.
 
 ## Abstract
 
@@ -57,8 +57,9 @@ Session states in the daemon: `running`, then `held` or `exited`, then removed.
 
 A `held` session is one whose launcher's program failed. It keeps its frame and
 screen until the user closes it. It exits non-zero, or within 5 seconds of
-starting, or is hung up for outliving its terminal by 1 second, or when its
-directory cannot be entered. Apart from that last case, a shell (a
+starting, or is hung up for outliving its terminal by 1 second, or when it
+never started (its directory cannot be entered, or its shell cannot be run).
+Apart from that last case, a shell (a
 session with no command) is never held, nor is a program ended by Ctrl-C.
 `held` sends no `CLOSE` and no `ended`, takes no input, still resizes, keeps its
 label, counts toward the 16 sessions and can be attached to.
@@ -70,6 +71,7 @@ label, counts toward the 16 sessions and can be attached to.
 | resume | Display (re)attaches by id | daemon | Attach a viewer to the running or held session; send a snapshot. Refuses an unknown, exited or failed id. Never spawns. | A refusal is not retried: the replica shows the failure until its scene goes. |
 | PTY closes | The program's terminal closes | daemon | Nothing is signalled and nobody is told; the session still reads `running` until the status is known, at most 1 second. | None. |
 | exit | The status is known and the session is not held, or `kill` | daemon | State `exited`; the screen ends with `[process exited]`; every viewer gets `CLOSE{reason: exited}`; watchers get `ended`. | Replica goes `EXITED`; the helper acts next. |
+| exit or hold, terminal open | The status has been known for 1 second and a child of the program still holds the terminal | daemon | The same rule applies. Output from that second is shown first; the child is not hunted down. | As for exit or hold. |
 | hold | The status is known and the program failed | daemon | State `held`; the screen ends with `[process exited: status N]`, or `[process exited]` for a hang-up. A death by signal reads as a shell reports it (128 + the signal). | Viewers see the notice as output. |
 | remove window | `ended` event | helper | Clear scene `terminal-<id>`; DES-056 removes the frame. | Hub pushes the removal; the Display drops the replica (section 5). |
 | remove session | Every viewer has been sent `CLOSE`, or has gone, or 30 s have passed | daemon | Delete from the session map; the label is free. Does not wait for the helper. | Nobody needs to learn: the id is dead. |
@@ -223,8 +225,8 @@ Goals, each an unreachable bad state in the intact model:
   property, not an unreachable state:
   `AG({#n.(n:dom(daemon) & dstate(n)=exited & n:stalled)} => EF(e(FinishDeadline)))`.
   The state it guards (`#n.(n:dom(daemon) & dstate(n)=exited & n:stalled)`) is
-  reachable in the intact model, so the property is not vacuous; the deadline
-  is the only transition that releases it.
+  meant to be reachable in the intact model, so that the property is not
+  vacuous; the deadline is the only transition that releases it.
 
 I8 is a safety check because scene removal and replacement release replicas
 atomically in this model. It catches an orphan without waiting for name reuse;
@@ -236,6 +238,8 @@ atomically in this model. It catches an orphan without waiting for name reuse;
 | `terminal_lifecycle_exit_leak_buggy.tex` | Helper clears scene on `ended` | I1 |
 | `terminal_lifecycle_swap_buggy.tex` | Resume checks the shell, and the never-reuse guard | I2 and I6 |
 | `terminal_lifecycle_no_deadline_buggy.tex` | `FinishDeadline` (its guard is false) | L1 |
+| `terminal_lifecycle_held_reconcile_buggy.tex` | Reconcile counts a held session as live | H3 |
+| `terminal_lifecycle_early_sweep_buggy.tex` | The sweep waits for the status | A held session sent `CLOSE` |
 
 The intact model is meant to reach none of I1, I2, I3, I6, I7 and I8 and to
 satisfy L1, each variant to reach its goal, and no file to deadlock. The

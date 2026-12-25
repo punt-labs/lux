@@ -70,3 +70,23 @@ def test_output_left_in_the_alternate_screen_stays_on_screen() -> None:
 
     assert "Traceback: boom" in term.text()
     assert NOTICE in term.text()
+
+
+def test_the_exit_line_leaves_no_half_row_behind_it() -> None:
+    drawing = "".join(
+        f"\x1b[{n};1Hrow {n}: a full-screen drawing line" for n in (1, 2, 3, 4)
+    )
+    term = _screen_after(f"\x1b[?1049h\x1b[H{drawing}\x1b[2;1H".encode())
+
+    rows = [row.rstrip() for row in term.text().splitlines()]
+
+    assert rows[:4] == [
+        "row 1: a full-screen drawing line",
+        "row 2: a full-screen drawing line",
+        NOTICE,
+        "row 4: a full-screen drawing line",
+    ]
+
+
+def test_a_held_screen_shows_no_cursor() -> None:
+    assert not _screen_after(b"\x1b[?25h").get("cursor_visible", "bool")

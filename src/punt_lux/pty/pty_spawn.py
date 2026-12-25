@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import os
 import pty
+import signal
 from collections.abc import Callable, Mapping, Sequence
 from typing import Never
 
@@ -18,14 +19,14 @@ class PtySpawn:
         argv: Sequence[str],
         environment: Mapping[str, str] = NO_EXTRA_ENVIRONMENT,
         directory: str = "",
-        refused: Callable[[], None] = lambda: None,
+        failed: Callable[[], None] = lambda: None,
     ) -> tuple[TerminalChild, int]:
-        """Fork ``argv`` on a PTY; the child calls ``refused`` if it cannot enter."""
+        """Fork ``argv`` on a PTY; the child calls ``failed`` if it runs nothing."""
         env = user_environment(environment)
         command = list(argv)
         pid, fd = pty.fork()
         if pid == 0:
-            PtySpawn._exec(command, env, directory, refused)
+            PtySpawn._exec(command, env, directory, failed)
         return TerminalChild(pid), fd
 
     @staticmethod
@@ -33,23 +34,25 @@ class PtySpawn:
         argv: list[str],
         env: dict[str, str],
         directory: str = "",
-        refused: Callable[[], None] = lambda: None,
+        failed: Callable[[], None] = lambda: None,
     ) -> Never:
         try:
             if directory:
-                PtySpawn._enter(directory, env, refused)
+                PtySpawn._enter(directory, env, failed)
             else:
                 PtySpawn._enter_home(env)
+            # Python ignores these two, and the program would inherit that.
+            signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+            signal.signal(signal.SIGXFSZ, signal.SIG_DFL)
             os.execvpe(argv[0], argv, env)  # noqa: S606 -- explicitly requested argv
         except (OSError, ValueError, TypeError) as error:
+            failed()  # the fork keeps the pipe read, so no SIGPIPE here
             PtySpawn._warn(f"exec failed: {error}")
         finally:
             os._exit(127)
 
     @staticmethod
-    def _enter(
-        directory: str, env: dict[str, str], refused: Callable[[], None]
-    ) -> None:
+    def _enter(directory: str, env: dict[str, str], failed: Callable[[], None]) -> None:
         """Start in ``directory`` or not at all.
 
         A program started in the wrong directory can act on the wrong files, so
@@ -58,7 +61,7 @@ class PtySpawn:
         try:
             os.chdir(directory)
         except OSError as error:
-            refused()
+            failed()
             PtySpawn._warn(f"cannot start in {directory}: {error.strerror}")
             os._exit(127)
         env["PWD"] = directory

@@ -67,7 +67,7 @@ class SessionWatch:
         return watch
 
     def listing(self) -> SessionListing:
-        """Ask for the running sessions, on the connection that is watching.
+        """Ask for the live sessions, on the connection that is watching.
 
         Raises:
             OSError: The connection was lost or the daemon did not answer.

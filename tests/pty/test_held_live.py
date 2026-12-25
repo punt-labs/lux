@@ -136,16 +136,13 @@ def configure(terminals_file: Path) -> Iterator[Callable[..., None]]:
 def test_an_idle_daemon_notices_the_ending_unasked(
     daemon: Path,
     configure: Callable[..., None],
-    tmp_path: Path,
     ending: str,
     notice: bytes,
 ) -> None:
-    stamp = tmp_path / "ended-at"
-    configure(f"sleep 0.5; date +%s.%N > {stamp}; {ending}")
+    configure(f"sleep 0.5; {ending}")
     viewer = Viewer(daemon, Viewer.launch(daemon))
     try:
         viewer.read_until(notice)
-        print(f"notice after {time.time() - float(stamp.read_text()):.3f} s")
     finally:
         viewer.close()
 

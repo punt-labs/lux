@@ -17,9 +17,10 @@ if TYPE_CHECKING:
 class ProgramExit:
     """Move a session from running to exited or held when its program is gone.
 
-    The terminal closes before the program's status can be read. Until then the
-    session still runs and nothing is signalled, since a hang-up would replace
-    the status.
+    The terminal may close before the program's status can be read, or stay
+    open after it because a child of the program holds it. The session still
+    runs until the other follows or ``STATUS_WAIT_S`` passes, and nothing is
+    signalled before then, since a hang-up would replace the status.
     """
 
     STATUS_WAIT_S: ClassVar[float] = 1.0
@@ -38,6 +39,7 @@ class ProgramExit:
     _rule: HoldRule
     _started: float
     _closed_at: float  # infinite while the program's terminal is open
+    _status_at: float  # infinite until the program's status is known
 
     def __new__(
         cls, process: ProcessPort, lifecycle: SessionLifecycle, rule: HoldRule
@@ -45,29 +47,40 @@ class ProgramExit:
         self = super().__new__(cls)
         self._process, self._lifecycle, self._rule = process, lifecycle, rule
         self._started = time.monotonic()
-        self._closed_at = math.inf
+        self._closed_at = self._status_at = math.inf
         return self
 
     def notice(self) -> bytes:
         """Return the screen notice once the program's ending is known."""
-        if self._process.alive or self._lifecycle.state is not SessionState.RUNNING:
+        if self._lifecycle.state is not SessionState.RUNNING:
             return b""
-        now = time.monotonic()
-        self._closed_at = min(self._closed_at, now)
         status = self._process.exit_code
-        if status is None and now - self._closed_at < self.STATUS_WAIT_S:
+        if not self._is_over(status):
             return b""
         self._process.close()  # retain the screen, not an exhausted master FD
         if status is None:  # it outlived its terminal and is hung up
             return self._end("", held=self._rule.holds_hung_up())
-        alive_s = self._closed_at - self._started
-        refused = self._process.directory_refused
-        held = self._rule.holds(status, alive_s, refused=refused)
+        alive_s = self._status_at - self._started
+        never = self._process.never_started
+        held = self._rule.holds(status, alive_s, never_started=never)
         # A death by signal reads as shells report it.
         shown = status if status >= 0 else 128 - status
         return self._end(f": status {shown}" if held else "", held=held)
 
+    def _is_over(self, status: int | None) -> bool:
+        """Say whether to decide now, with the output given its time to arrive."""
+        now = time.monotonic()
+        if status is not None:
+            self._status_at = min(self._status_at, now)
+        if self._process.alive:
+            return now - self._status_at >= self.STATUS_WAIT_S
+        self._closed_at = min(self._closed_at, now)
+        return status is not None or now - self._closed_at >= self.STATUS_WAIT_S
+
     def _end(self, detail: str, *, held: bool) -> bytes:
         self._lifecycle.state = SessionState.HELD if held else SessionState.EXITED
-        line = f"\r\n\x1b[?2026l\x1b[2m[process exited{detail}]\x1b[0m"
+        # Erase what the program had on the rest of the line's row.
+        line = f"\r\n\x1b[?2026l\x1b[2m[process exited{detail}]\x1b[0m\x1b[K"
+        if held:  # it takes no input, so it shows no cursor
+            line += "\x1b[?25l"
         return self.PLAIN + line.encode()
