@@ -4,6 +4,9 @@
 
 ### OpenCode
 
+- `sh install.sh --plugins opencode --no-display` updates the Hub and plugin
+  without registering or restarting a local Display. Use it with an existing
+  SSH forward. `lux doctor` recognizes OpenCode 2.6.6 alongside 2.6.4.
 - `lux doctor --host opencode` reports registration drift. Use `--json` for
   check results, required flags and totals, including when a check fails.
 - `/lux/wake-on` and `/lux/wake-off` set wake explicitly. `/lux/wake` and

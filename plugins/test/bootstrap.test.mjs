@@ -71,6 +71,25 @@ function bootstrap(t) {
   return { dir, stub, invoke }
 }
 
+await test('a forwarded Display permits a Hub upgrade without touching the Display service', (t) => {
+  const { dir, stub, invoke } = bootstrap(t)
+  stub('lux', 'echo "$@" >> "$HOME/calls"\necho --plugins')
+  for (const cmd of ['pgrep', 'curl', 'opencode']) {
+    stub(cmd, 'exit 0')
+  }
+  const args = ['--plugins', 'opencode', '--no-display']
+  const preview = invoke(...args, '--dry-run')
+  assert.equal(preview.status, 0, preview.stderr)
+  assert.match(preview.stdout, /skip local Display/)
+  const result = invoke(...args)
+  assert.equal(result.status, 0, result.stderr)
+  const calls = readFileSync(join(dir, 'calls'), 'utf8')
+  assert.match(calls, /hub install\nhub restart/)
+  assert.doesNotMatch(calls, /display (install|restart)/)
+  assert.match(calls, /install --plugins opencode --non-interactive/)
+  assert.match(calls, /doctor --host opencode/)
+})
+
 await test('old wheel keeps automatic Claude setup but rejects explicit unsupported hosts', (t) => {
   const { dir, stub, invoke } = bootstrap(t)
   stub('lux', 'echo "$@" >> "$HOME/calls"')

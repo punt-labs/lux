@@ -29,6 +29,7 @@ selection=${LUX_PLUGINS-}
 explicit=0
 automatic=0
 dry=0
+local_display=1
 legacy=${LUX_NO_PLUGIN-0}
 case "$legacy" in 0|1) ;; *) invalid 'Set LUX_NO_PLUGIN to 0 or 1' ;; esac
 while [ "$#" -gt 0 ]; do
@@ -44,10 +45,12 @@ while [ "$#" -gt 0 ]; do
         selection=${1#--plugins=}
       fi ;;
     --no-plugin) legacy=1 ;;
+    --no-display) local_display=0 ;;
     --dry-run) dry=1 ;;
     --non-interactive) export GIT_TERMINAL_PROMPT=0 UV_NO_PROGRESS=1 ;;
     -h|--help)
-      printf '%s\n' 'install.sh [--plugins claude,pi,opencode,devin|none] [--no-plugin] [--dry-run] [--non-interactive]'
+      printf '%s\n' 'install.sh [--plugins claude,pi,opencode,devin|none] [--no-plugin] [--no-display] [--dry-run] [--non-interactive]' \
+        '  --no-display  Skip local Display setup when using a forwarded Display.'
       exit 0 ;;
     *) invalid "Unknown option: $1" ;;
   esac
@@ -74,6 +77,9 @@ elif [ "$selection" != none ]; then
     case "$seen" in *",$host,"*) invalid "Duplicate plugin: $host" ;; esac
     seen=$seen$host,
   done
+fi
+if [ "$local_display" = 0 ]; then
+  info 'Using an external Display: skip local Display installation and restart.'
 fi
 if [ "$dry" = 1 ]; then
   info "Lux $VERSION · plugins: $selection"
@@ -181,7 +187,7 @@ if pgrep -x luxd-hub >/dev/null 2>&1; then
 fi
 
 display_was_running=0
-if pgrep -x luxd-display >/dev/null 2>&1; then
+if [ "$local_display" = 1 ] && pgrep -x luxd-display >/dev/null 2>&1; then
   display_was_running=1
 fi
 
@@ -193,12 +199,12 @@ fi
 
 # --- Step 5b: Register the display service ---
 
-if [ "$selection" != none ]; then
-info "Registering display service..."
-"$BINARY" display install || fail "Failed to register display service -- the window will not appear until it runs"
-if [ "$display_was_running" = "1" ]; then
-  "$BINARY" display restart || fail "Failed to restart the display -- the running window still holds the previous bytecode"
-fi
+if [ "$selection" != none ] && [ "$local_display" = 1 ]; then
+  info "Registering display service..."
+  "$BINARY" display install || fail "Failed to register display service -- the window will not appear until it runs"
+  if [ "$display_was_running" = "1" ]; then
+    "$BINARY" display restart || fail "Failed to restart the display -- the running window still holds the previous bytecode"
+  fi
 fi
 
 # --- Step 6: Health-check luxd ---

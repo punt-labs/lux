@@ -159,6 +159,14 @@ For example, to select only OpenCode:
 sh install.sh --plugins opencode
 ```
 
+If this machine connects to a Display over SSH, establish the forward first.
+On the remote machine, include `--no-display` on each install and upgrade.
+This updates the Hub and plugins while leaving the forwarded socket alone.
+
+```bash
+sh install.sh --plugins opencode --no-display
+```
+
 Use a comma-separated list such as `--plugins opencode,pi` for multiple hosts.
 Omit `--plugins` to detect the host CLIs on PATH. `LUX_PLUGINS` supplies a
 default selection. `--plugins none` or `--no-plugin` installs the CLI and Hub
