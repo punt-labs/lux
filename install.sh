@@ -19,7 +19,7 @@ MARKETPLACE_REPO="https://github.com/punt-labs/claude-plugins.git"
 PLUGIN_NAME="lux"
 PACKAGE="punt-lux"
 EXTRAS="display"
-VERSION="0.38.0"
+VERSION="0.39.0"
 BINARY="lux"
 
 # --- Step 1: Prerequisites ---
