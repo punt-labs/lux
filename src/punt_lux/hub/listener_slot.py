@@ -99,6 +99,13 @@ class ListenerSlot:
         """Whether the occupant registered a callback under ``callback_id``."""
         return callback_id in self._callbacks
 
+    def without_callback(self, callback_id: str) -> ListenerSlot:
+        """Return the slot no longer owning ``callback_id``; absent is no change."""
+        if callback_id not in self._callbacks:
+            return self
+        kept = {k: v for k, v in self._callbacks.items() if k != callback_id}
+        return ListenerSlot(self._listener, kept)
+
     def with_callback(self, callback: SessionCallback) -> ListenerSlot:
         """Return the slot also owning ``callback``, replacing any entry of its id."""
         return ListenerSlot(self._listener, {**self._callbacks, callback.id: callback})

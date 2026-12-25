@@ -12,10 +12,13 @@ from punt_lux.pty.listed_session import ListedSession
 from punt_lux.pty.session_watch import SessionWatch
 from punt_lux.pty.sync_plan import SyncPlan
 from punt_lux.pty.terminal_windows import TerminalWindows, WindowRefusedError
-from punt_lux.wire.stream.session_events import SessionEvent
+from punt_lux.wire.stream.session_events import LaunchersChanged, SessionEvent
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.pty.menu_clients import TerminalClients
+    from punt_lux.wire.stream.session_events import DaemonEvent
 
 logger = logging.getLogger(__name__)
 
@@ -36,17 +39,29 @@ class TerminalKeeper:
     _daemon: DaemonExchange
     _windows: TerminalWindows
     _stale: asyncio.Event
+    _on_launchers: Callable[[], None]
 
-    def __new__(cls, daemon: DaemonExchange, windows: TerminalWindows) -> Self:
+    def __new__(
+        cls,
+        daemon: DaemonExchange,
+        windows: TerminalWindows,
+        on_launchers: Callable[[], None] = lambda: None,
+    ) -> Self:
         self = super().__new__(cls)
         self._daemon, self._windows = daemon, windows
         self._stale = asyncio.Event()
+        self._on_launchers = on_launchers
         return self
 
     @classmethod
-    def for_clients(cls, daemon: DaemonExchange, clients: TerminalClients) -> Self:
+    def for_clients(
+        cls,
+        daemon: DaemonExchange,
+        clients: TerminalClients,
+        on_launchers: Callable[[], None],
+    ) -> Self:
         """Keep the windows ``clients`` shows equal to ``daemon``'s sessions."""
-        return cls(daemon, TerminalWindows(clients))
+        return cls(daemon, TerminalWindows(clients), on_launchers)
 
     def resync(self) -> None:
         """Ask for a reconcile at the next opportunity; the Hub may have lost scenes."""
@@ -111,10 +126,16 @@ class TerminalKeeper:
         watch = await asyncio.to_thread(SessionWatch.open, self._daemon)
         try:
             self._stale.clear()
+            self._on_launchers()  # an edit made while not watching
             listing = await asyncio.to_thread(watch.listing)
             await self._windows.refresh()
+            drained = watch.drain()
+            if LaunchersChanged() in drained:  # it may postdate the ask above
+                self._on_launchers()
             plan = SyncPlan.reconcile(
-                listing.running, watch.drain(), self._windows.shown
+                listing.running,
+                (e for e in drained if isinstance(e, SessionEvent)),
+                self._windows.shown,
             )
             await self._windows.apply(plan)
             while not self._stale.is_set():
@@ -123,8 +144,10 @@ class TerminalKeeper:
         finally:
             watch.close()
 
-    async def _follow(self, event: SessionEvent) -> None:
-        if event.kind == "ended":
+    async def _follow(self, event: DaemonEvent) -> None:
+        if isinstance(event, LaunchersChanged):
+            self._on_launchers()
+        elif event.kind == "ended":
             await self._windows.close(event.session)
         else:
             await self._windows.open(

@@ -6,6 +6,8 @@ from typing import Self
 
 from punt_lux.pty.daemon_exchange import RetryableRefusalError, SessionRefusedError
 from punt_lux.wire.stream.control import ControlRequest
+from punt_lux.wire.stream.failure_code import FailureCode
+from punt_lux.wire.stream.launcher_requests import LauncherListing, LauncherListRequest
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
@@ -19,19 +21,23 @@ class FakeDaemon:
     _killed: list[str]
     _refusal: str
     _retryable: bool
+    _code: FailureCode
     _kill_refusal: SessionRefusedError | None
     _new_result: dict[str, object] | None
     _failure: BaseException | None
     _requests: list[NewRequest]
     running: bool
+    launchers: tuple[str, ...]
+    problems: tuple[str, ...]
 
     def __new__(cls, *sessions: str) -> Self:
         self = super().__new__(cls)
         self._sessions = list(sessions) or ["t0.1"]
         self._started, self._killed, self._refusal = [], [], ""
-        self._retryable = False
+        self._retryable, self._code = False, "fault"
         self._kill_refusal = None
         self.running = True
+        self.launchers, self.problems = (), ()
         self._new_result, self._failure, self._requests = None, None, []
         return self
 
@@ -55,8 +61,10 @@ class FakeDaemon:
     def killed(self) -> list[str]:
         return self._killed
 
-    def refuse(self, reason: str, *, retryable: bool = False) -> None:
-        self._refusal, self._retryable = reason, retryable
+    def refuse(
+        self, reason: str, *, retryable: bool = False, code: FailureCode = "fault"
+    ) -> None:
+        self._refusal, self._retryable, self._code = reason, retryable, code
 
     def refuse_kill(self, reason: str, *, retryable: bool = False) -> None:
         self._kill_refusal = (
@@ -70,9 +78,16 @@ class FakeDaemon:
         if self._failure is not None:
             raise self._failure
         if self._refusal:
-            raise (RetryableRefusalError if self._retryable else SessionRefusedError)(
-                self._refusal
+            refusal = RetryableRefusalError if self._retryable else SessionRefusedError
+            raise refusal.coded(self._refusal, self._code)
+        if isinstance(request, LauncherListRequest):
+            listing = LauncherListing(
+                self.launchers,
+                "/home/u/terminals.toml" if self.problems else "",
+                len(self.problems),
+                self.problems,
             )
+            return SuccessReply(2, listing.to_result())
         if isinstance(request, NewRequest):
             self._requests.append(request)
             if self._new_result is not None:

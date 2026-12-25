@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-24-023
+      round: 1
+      created_at: "2026-12-25T02:50:21Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/tools/__init__.py
+          added: 2
+          removed: 0
+        - path: tests/characterization/build_corpus.py
+          added: 9
+          removed: 0
+        - path: tests/characterization/snapshots/unregister-callback-no-listen-leg.json
+          added: 14
+          removed: 0
+      evidence:
+        - name: '.tmp/check-fixes.txt: 18183 passed, 2 skipped, 269 deselected in 894.81s, exit 0'
+          status: pass
+        - name: '.tmp/integration-fixes.txt: 229 passed, 18225 deselected in 255.69s, exit 0'
+          status: pass

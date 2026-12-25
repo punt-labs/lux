@@ -31,7 +31,10 @@ if TYPE_CHECKING:
         UpdateRequest,
         WindowSettings,
     )
-    from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+    from punt_lux.wire.operations.callbacks import (
+        RegisterCallbackRequest,
+        UnregisterCallbackRequest,
+    )
     from punt_lux.wire.operations.display_probe import Screenshot
     from punt_lux.wire.operations.identity import Identified
     from punt_lux.wire.operations.menu_results import SetMenuRequest
@@ -123,17 +126,23 @@ class SessionOps(Protocol):
 
 @runtime_checkable
 class CallbackRegisterOps(Protocol):
-    """The ops surface :mod:`punt_lux.commands.callback_register` reads.
+    """The writes to a session's menu callbacks: registering and withdrawing one.
 
-    Split from the pending-invocations read (below): ``register_callback``
-    has a REST route, but ``pending_callbacks``'s delivery is the listen
-    leg's ``take`` drain, which a stateless REST request cannot bind to.
+    One lifecycle over one store, and both have a REST route. The pending read
+    (below) has none: its delivery is the listen leg's ``take`` drain, which a
+    stateless REST request cannot bind to.
     """
 
     def register_callback(
         self, request: RegisterCallbackRequest | OpError, *, scope: Scope
     ) -> Ok | OpError:
         """Register a menu callback for the caller's session."""
+        ...
+
+    def unregister_callback(
+        self, request: UnregisterCallbackRequest | OpError, *, scope: Scope
+    ) -> Ok | OpError:
+        """Withdraw one of the caller's menu callbacks."""
         ...
 
 

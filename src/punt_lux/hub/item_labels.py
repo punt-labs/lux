@@ -1,6 +1,7 @@
 """ItemLabels: the order and numbering of the commands inside one project's submenu.
 
-Commands sort by label. Two that read the same are told apart with a number,
+Leading commands come first, and commands sort by label. Two that read the same
+are told apart with a number,
 ``Notes`` then ``Notes (2)``, and a command keeps its number for as long as it is
 listed: a later command never takes a label an earlier one holds, and one that
 leaves frees its label without renaming the rest (DES-064, DES-103).
@@ -21,7 +22,8 @@ if TYPE_CHECKING:
 
 __all__ = ["ItemLabels"]
 
-_LABEL = attrgetter("label")
+# Leading commands first, then by label.
+_PLACE = attrgetter("trailing", "label")
 
 
 @final
@@ -37,14 +39,14 @@ class ItemLabels:
         return self
 
     def numbered(self, actions: Iterable[MenuAction]) -> list[MenuAction]:
-        """Return *actions* in label order, equal labels numbered by arrival.
+        """Return *actions* leading first, then by label, equal labels numbered.
 
         A command is known by its id: the one that held ``Notes`` last read holds
         it again, whatever else registered or left in between.
         """
         listed = list(actions)
         labels = self._names.sync(self._bases(listed))
-        return sorted(map(partial(self._relabelled, labels), listed), key=_LABEL)
+        return sorted(map(partial(self._relabelled, labels), listed), key=_PLACE)
 
     @staticmethod
     def _bases(actions: list[MenuAction]) -> dict[str, str]:

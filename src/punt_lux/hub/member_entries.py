@@ -51,6 +51,7 @@ class MemberEntries:
                 label=callback.label,
                 frame_id=frames.of(callback),
                 shortcut=callback.menu_shortcut,
+                leading=callback.leading,
             )
             for callback in member.callbacks
         ]

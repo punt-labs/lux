@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    [
+      "callback_id",
+      "notes"
+    ]
+  ],
+  "response": "unregistered:notes",
+  "setup": {
+    "display_running": false,
+    "session_key": "corpus-unregister-callback-no-listen-leg"
+  },
+  "tool": "unregister_callback"
+}

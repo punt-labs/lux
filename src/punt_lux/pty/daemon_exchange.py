@@ -52,6 +52,10 @@ class RetryableRefusalError(SessionRefusedError):
     """The daemon refused, and said the same request may succeed later."""
 
 
+class DaemonUnreachableError(ConnectionError):
+    """No connection was made, so the request was never sent."""
+
+
 class DaemonExchange:
     """Send one request to the daemon at ``path`` and decode its one reply."""
 
@@ -88,7 +92,7 @@ class DaemonExchange:
         """Connect and complete the hello exchange; the caller closes the peer.
 
         Raises:
-            OSError: The daemon is unreachable, hung up or did not answer in time.
+            DaemonUnreachableError: No connection could be made or greeted.
             SessionRefusedError: The daemon refused the hello or answered nonsense.
         """
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -98,6 +102,9 @@ class DaemonExchange:
             PeerCredentials.require_same_user(sock)
             peer = Peer(sock)
             self._converse(peer, HelloVersions.current().hello(1))
+        except OSError as error:
+            sock.close()
+            raise DaemonUnreachableError(f"luxd-pty unreachable: {error}") from error
         except BaseException:
             sock.close()
             raise

@@ -1,0 +1,50 @@
+results:
+    - mission: m-2026-12-24-012
+      round: 1
+      created_at: "2026-12-24T20:13:50Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/architecture/terminal-launchers.md
+          added: 202
+          removed: 0
+        - path: DESIGN.md
+          added: 52
+          removed: 0
+      evidence:
+        - name: 'npx markdownlint-cli2 DESIGN.md docs/architecture/terminal-launchers.md: 0 issues'
+          status: pass
+        - name: local commit c4483bc1 on feat/launchers, not pushed
+          status: pass
+      open_questions:
+        - 'Under DES-106 a scene cannot start a terminal, so a launcher field on the terminal element does nothing. Delete the command field instead of renaming it? Recommended: delete.'
+      prose: |
+        Design only. No code was run, so the claim that a login interactive shell
+        finds user-installed programs is untested; slice 1 has a test for it.
+    - mission: m-2026-12-24-012
+      round: 2
+      created_at: "2026-12-24T20:19:53Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.88
+      files_changed:
+        - path: docs/architecture/terminal-launchers.md
+          added: 75
+          removed: 40
+        - path: DESIGN.md
+          added: 12
+          removed: 6
+      evidence:
+        - name: 'npx markdownlint-cli2 DESIGN.md docs/architecture/terminal-launchers.md: 0 issues'
+          status: pass
+        - name: 'PTY probe of bash -l -i -c: exit 3 gives 3; exec bash in rc drops the command; the BASH_EXECUTION_STRING guard restores it; Ctrl-C gives SIGINT for tail -f, 130 for a pipeline, 1 for tail -f; true'
+          status: pass
+        - name: TerminalElement.from_dict silently drops an unknown key
+          status: pass
+        - name: local commit 9ce1f3b6 on feat/launchers, not pushed
+          status: pass
+      prose: |
+        All twelve review items applied. zsh and fish behaviour is unverified.
+        Slice 1's write set also gained client/_callback_ops.py, cli/callback.py,
+        ops/callbacks.py and hub/item_labels.py.

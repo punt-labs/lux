@@ -9,6 +9,9 @@ from punt_lux.wire.stream.attach import AttachRequest as AttachRequest
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.control_json import ControlJson
 from punt_lux.wire.stream.hello import HelloRequest as HelloRequest
+from punt_lux.wire.stream.launcher_requests import (
+    LauncherListRequest as LauncherListRequest,
+)
 from punt_lux.wire.stream.new_request import NewRequest as NewRequest
 from punt_lux.wire.stream.session_events import (
     SessionEvent as SessionEvent,
@@ -19,12 +22,18 @@ from punt_lux.wire.stream.session_requests import (
     ListRequest as ListRequest,
 )
 
-# Attach resumes only, sessions start with ``new``, and a failure reply names its
-# ``code``.
-WIRE_VERSION = 5
+# Attach resumes only, sessions start with ``new``, a failure reply names its
+# ``code``, and watchers are told when the launcher list changes.
+WIRE_VERSION = 6
 
 type Request = (
-    HelloRequest | AttachRequest | ListRequest | KillRequest | NewRequest | WatchRequest
+    HelloRequest
+    | AttachRequest
+    | ListRequest
+    | KillRequest
+    | NewRequest
+    | WatchRequest
+    | LauncherListRequest
 )
 
 
@@ -55,6 +64,7 @@ class ControlCodec:
         "kill": KillRequest.from_dict,
         "new": NewRequest.from_dict,
         "watch": WatchRequest.from_dict,
+        "launcher_ls": LauncherListRequest.from_dict,
     }
 
     @classmethod

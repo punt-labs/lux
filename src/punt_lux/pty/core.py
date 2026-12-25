@@ -6,6 +6,8 @@ import time
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.fault import SessionFault
+from punt_lux.pty.launcher_catalogue import LauncherCatalogue
+from punt_lux.pty.launcher_file import LauncherFile
 from punt_lux.pty.live_sessions import LiveSessions
 from punt_lux.pty.process_factory import ProcessCreator, ProcessFactory
 from punt_lux.pty.process_retirement import ProcessRetirement
@@ -31,6 +33,7 @@ class SessionCore:
     _birth: SessionBirth
     _ledger: TokenLedger
     _limit: int
+    _catalogue: LauncherCatalogue
 
     def __new__(
         cls,
@@ -38,6 +41,7 @@ class SessionCore:
         *,
         limit: int = 16,
         token_cap: int = 256,
+        catalogue: LauncherCatalogue | None = None,  # None: the user's own file
     ) -> Self:
         if limit < 1:
             raise ValueError("session limit must be positive")
@@ -47,7 +51,13 @@ class SessionCore:
         self._birth = SessionBirth(factory, self._pending)
         self._ledger = TokenLedger(token_cap)
         self._limit = limit
+        self._catalogue = catalogue or LauncherCatalogue(LauncherFile.default())
         return self
+
+    @property
+    def launchers(self) -> LauncherCatalogue:
+        """The list every ``new`` resolves its launcher name against."""
+        return self._catalogue
 
     def repeat(self, request: NewRequest) -> dict[str, object] | None:
         """Return the terminal ``request``'s token already started, if it did.
@@ -62,10 +72,18 @@ class SessionCore:
         return self._ledger.repeat(request, self._live, self._pending)
 
     def create(self, request: NewRequest) -> TerminalSession:
-        """Start a new session under a fresh id and a unique label."""
+        """Start a new session under a fresh id and a unique label.
+
+        Raises:
+            SessionNotFoundError: Nothing lists the request's launcher. It is
+                resolved first, so a refused name holds no retry token.
+        """
+        launcher = self._catalogue.resolve(request.launcher)
         if len(self._live) + len(self._pending) >= self._limit:
-            raise SessionError("terminal session limit reached")
-        spec = self._live.spec(request)
+            raise SessionError(
+                "terminal session limit reached; close a terminal, then try again"
+            )
+        spec = self._live.spec(request, launcher)
         try:
             session = self._birth.start(spec, self._ledger.admit(request))
         except Exception:

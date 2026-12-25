@@ -1,0 +1,53 @@
+mission_id: m-2026-12-24-018
+status: closed
+type: implement
+created_at: "2026-12-24T22:42:59Z"
+updated_at: "2026-12-24T23:25:49Z"
+closed_at: "2026-12-24T23:25:49Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-24T22:42:59Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-1253
+    references:
+        - docs/architecture/terminal-launchers.md
+        - docs/WORKFLOW.md
+write_set:
+    - packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+    - tests/client/test_hub_client.py
+    - tests/rest/test_menu_routes.py
+success_criteria:
+    - 'A test that fails today and passes after: a callback registered through the client library with leading=True and the label New terminal is listed before one labelled Aider in the Hub''s menu; both outputs saved under .tmp/ and cited'
+    - Callers that do not pass leading behave as before
+    - TMPDIR=/tmp nice make check exits 0 on the commit that contains it, output file cited
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/launchers
+
+    TIME BOX: 30 minutes. This is the part of commit 2 of mission
+    m-2026-12-24-017 that falls outside that mission's write set, because the
+    leader left the file out. It lands in the same commit as the rest of
+    commit 2.
+
+    THE DEFECT. The Hub sorts leading commands first, and SessionCallback,
+    CallbackFields and MenuAction carry `leading`. Nothing sets it: the REST
+    transport builds CallbackFields without it, and LauncherMenu registers New
+    terminal without it. A launcher named Aider is therefore listed above New
+    terminal. The present screenshots hide this, because a capital N sorts
+    before lowercase names.
+
+    THE CHANGE HERE. The transport's register_callback accepts `leading` and
+    passes it on by keyword. client/callback.py, client/_callback_ops.py and
+    pty/launcher_menu.py are changed under mission m-2026-12-24-017.
+
+    The rules of mission m-2026-12-24-017 apply unchanged, including its standing
+    worker contract, how to run things, and what is forbidden.

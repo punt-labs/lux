@@ -9,8 +9,8 @@ from typing import Self
 from punt_lux.client.end_server import EndServer
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
+from punt_lux.pty.launcher_menu import LauncherMenu
 from punt_lux.pty.menu_clients import TerminalClients
-from punt_lux.pty.menu_projection import TerminalProjection
 from punt_lux.pty.service_registration import ServiceRegistration
 from punt_lux.pty.terminal_ends import TerminalEnds
 from punt_lux.pty.terminal_keeper import TerminalKeeper
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 class TerminalMenu:
     _clients: TerminalClients
-    _projection: TerminalProjection
+    _entries: LauncherMenu
     _keeper: TerminalKeeper
     _requests: TerminalRequests
     _service: ServiceRegistration
@@ -30,8 +30,10 @@ class TerminalMenu:
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
         self._clients = clients
-        self._projection = TerminalProjection(clients, daemon)
-        self._keeper = TerminalKeeper.for_clients(daemon, clients)
+        self._entries = LauncherMenu(clients, daemon)
+        self._keeper = TerminalKeeper.for_clients(
+            daemon, clients, self._entries.refresh
+        )
         self._requests = TerminalRequests(daemon)
         self._service = ServiceRegistration(TerminalRequests.SERVICE)
         return self
@@ -46,23 +48,26 @@ class TerminalMenu:
         return cls(clients, daemon)
 
     async def serve(self) -> None:
-        """Serve clicks and windows together; the menu is only up while both are.
+        """Serve clicks, windows and entries together; all are up or none is.
 
         Raises:
-            ProgrammerError: Either task ended on a bug; the menu goes down with
+            ProgrammerError: A task ended on a bug; the menu goes down with
                 it instead of offering terminals that get no window.
         """
-        keeper = asyncio.create_task(self._keeper.serve())
-        listening = asyncio.create_task(self._listen())
+        tasks = [
+            asyncio.create_task(self._keeper.serve()),
+            asyncio.create_task(self._listen()),
+            asyncio.create_task(self._entries.serve()),
+        ]
         try:
-            await asyncio.wait({keeper, listening}, return_when=asyncio.FIRST_COMPLETED)
-            for task in (keeper, listening):
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in tasks:
                 if task.done() and not task.cancelled():
                     task.result()
         finally:
-            keeper.cancel()
-            listening.cancel()
-            await asyncio.gather(keeper, listening, return_exceptions=True)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _listen(self) -> None:
         while True:
@@ -81,23 +86,19 @@ class TerminalMenu:
                 logger.exception("Terminal launcher listener failed; retrying")
             finally:
                 self._service.cancel()  # its connection is gone
+                self._entries.disconnected()
             await asyncio.sleep(2)
 
     async def _clicked(self, callback: str) -> None:
         try:
-            await self._projection.clicked(callback)
+            await self._entries.clicked(callback)
         except SessionRefusedError as error:
             logger.warning("Terminal not started: %s", error)
-        except OSError:
+        except (OSError, ValueError):  # unreachable, or a reply nobody can read
             logger.exception("Terminal menu click failed; PTY owner remains live")
 
     async def _connected(self) -> None:
         # A restarted Hub holds none of the scenes the keeper showed.
         self._keeper.resync()
         self._service.start(self._clients.client().service.register)
-        try:
-            await self._projection.connected()
-        except (OSError, SessionRefusedError):
-            logger.exception(
-                "Terminal launcher registration failed; listener remains live"
-            )
+        self._entries.connected()

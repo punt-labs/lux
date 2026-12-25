@@ -232,6 +232,16 @@ class ClientSession:
             self._hosts,
         )
 
+    def unregistering(self, callback_id: str) -> ClientSession:
+        """Return this session no longer owning ``callback_id``."""
+        return ClientSession(
+            self._connected_at,
+            self._identity,
+            self._lease,
+            self._slot.without_callback(callback_id),
+            self._hosts,
+        )
+
     def registering(
         self, callback: SessionCallback, now: float
     ) -> ClientSession | None:  # None == decline (unidentified/lapsed), a normal case

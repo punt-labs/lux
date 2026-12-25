@@ -46,6 +46,7 @@ _EXPECTED_TOOLS = frozenset(
     {
         "callback_pending",
         "callback_register",
+        "callback_unregister",
         "display_info",
         "display_screenshot",
         "enablement",

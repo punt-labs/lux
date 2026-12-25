@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import chain, count
 from typing import Protocol, Self
 
 from punt_lux.pty.session_refusal import SessionRejectedError
@@ -27,15 +28,15 @@ class SessionLabels:
         self._live = {}
         return self
 
-    def unique(self, requested: str) -> str:
+    def unique(self, requested: str, launcher: str = "") -> str:
         """Return the label a new session will carry.
 
-        An empty request picks ``Terminal N`` with the lowest N no live
-        session holds. A
-        requested label that a live session already holds is refused.
+        An empty request takes the launcher's name, then ``name (2)``; a plain
+        shell takes ``Terminal N``. Either way the lowest number no live session
+        holds is used. A requested label that a live session holds is refused.
         """
         if not requested:
-            return self._next_default()
+            return self._next_default(launcher)
         if requested in self._live:
             raise SessionRejectedError(f"label {requested!r} is already in use")
         return requested
@@ -52,8 +53,9 @@ class SessionLabels:
             label: owner for label, owner in self._live.items() if owner != session
         }
 
-    def _next_default(self) -> str:
-        number = 1
-        while f"Terminal {number}" in self._live:
-            number += 1
-        return f"Terminal {number}"
+    def _next_default(self, launcher: str) -> str:
+        first = launcher or "Terminal 1"
+        # Joined, not formatted: a launcher's name may hold braces.
+        stem, end = (f"{launcher} (", ")") if launcher else ("Terminal ", "")
+        numbered = (f"{stem}{number}{end}" for number in count(2))
+        return next(it for it in chain((first,), numbered) if it not in self._live)

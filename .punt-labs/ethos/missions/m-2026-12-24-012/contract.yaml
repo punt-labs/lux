@@ -1,0 +1,158 @@
+mission_id: m-2026-12-24-012
+status: closed
+type: design
+created_at: "2026-12-24T20:09:21Z"
+updated_at: "2026-12-24T20:20:57Z"
+closed_at: "2026-12-24T20:20:57Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-24T20:09:21Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-1253
+    references:
+        - DESIGN.md
+        - docs/architecture/terminal-lifecycle.md
+        - docs/adr/0008-machine-enabled-terminal-menu-launcher.md
+        - docs/WORKFLOW.md
+write_set:
+    - docs/architecture/terminal-launchers.md
+    - DESIGN.md
+success_criteria:
+    - The design states which class owns the launcher list, the file, name resolution and the runtime gate, and the write set each slice needs
+    - Every route that can start a terminal is listed with what it carries and where an unknown launcher is refused
+    - Each of the open points in the context has one answer with its reason, citing the ADR or ruling it rests on
+    - The work is cut into slices that each merge on their own; the first is a program added to terminals.toml appearing in the menu and starting
+    - Before and after of what the user sees is given for the menu, a missing program, a broken file and a refused registration
+    - The test list names the failing test each slice starts from, and says whether any part needs a z-spec model and why
+    - ADR DES-139 is drafted and cites the entries it builds on or amends
+    - npx markdownlint-cli2 passes on the changed files
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 4fed539d0f9d5337c5129a8b90e05c03
+          round: 1
+          created_at: "2026-12-24T20:16:59Z"
+          author: claude
+          recommendation: continue
+context: |
+    Worktree: <repo>/.claude/worktrees/launchers
+
+    TIME BOX: 60 minutes. First commit within 30 minutes.
+
+    DESIGN MISSION, first stage of the standard pipeline. No code. The target is
+    settled by DES-103 decision 9; this design fixes the mechanism against today's
+    code and cuts it into slices.
+
+    PROBLEM. The operator wants to start more than a shell in a Lux terminal:
+    `claude`, `htop`, `lazygit`, `tail -f build.log`. A request already names a
+    launcher and never carries a command line, but SessionSpec refuses every name
+    except the empty one, there is no list, no file and no menu.
+
+    SETTLED, do not reopen.
+    - One file per machine, ~/.punt-labs/lux/terminals.toml, `[[launcher]]` tables
+      with name, command, optional cwd and hosts. Lux never writes or creates it.
+      Read at start and when it changes; no restart needed to see a new entry.
+    - Only luxd-pty resolves a name to a command. No request that starts a terminal
+      carries a command line. An unknown name starts nothing, on every route.
+    - Runtime registration is refused on every route unless the file sets
+      allow_runtime_launchers = true; the check is in luxd-pty. Held in memory only.
+    - Four surfaces for launcher add, ls and remove: CLI, MCP, REST, library, each
+      through one command class and the Hub relay (DES-087, DES-107).
+    - The terminal element's `command` field becomes `launcher`; no shim.
+    - Menu: Services > host > Terminals, under the friendly name (DES-133). New
+      terminal stays first and keeps its shortcut, Mod+Return.
+    - A launcher sets only the last part of the frame's name (ruling 2026-12-24):
+      `host :: Terminals :: claude`; a second one is told apart as labels are today.
+    - A picker listing hosts and each host's launchers comes next (PL-2412). Say
+      what it will read, so it needs no second list.
+    - Product tenets: the user's file is authoritative; failures are visible and
+      recoverable; a broken file never stops luxd-pty or its open terminals.
+
+    OPEN, answer each.
+    1. How the command line runs. luxd-pty is started by systemd or launchd, whose
+       PATH lacks ~/.local/bin and Homebrew, so a bare `claude` may not be found.
+    2. What the user sees when the program is missing or exits at once. A frame that
+       flashes and vanishes is not acceptable.
+    3. What a broken file or a broken entry does, where the user reads about it, and
+       whether the last good list stays.
+    4. How a file change is noticed cheaply in the daemon loop (it wakes on
+       descriptors with a 5 ms heartbeat; idle CPU must not rise).
+    5. What the terminal wire and snapshot versions do, and what that means for
+       installing it. A daemon restart ends the operator's open terminals, so say
+       which slices need one.
+    6. Whether file permissions on terminals.toml are checked, against which
+       concrete threat (proportionate safeguards; security must preserve usability).
+
+    READ FIRST, in full: DES-087, DES-103, DES-107, DES-109, DES-117, DES-122,
+    DES-133, docs/adr/0006, 0007 and 0008. Then src/punt_lux/pty/ and
+    packages/punt-lux-client/src/punt_lux/wire/stream/.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.

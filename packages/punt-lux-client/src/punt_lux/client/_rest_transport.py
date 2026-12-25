@@ -47,7 +47,10 @@ from punt_lux.wire.operations import (
     SceneShown,
 )
 from punt_lux.wire.operations.callback_fields import CallbackFields
-from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+from punt_lux.wire.operations.callbacks import (
+    RegisterCallbackRequest,
+    UnregisterCallbackRequest,
+)
 from punt_lux.wire.operations.frame_end import FrameEndResult
 
 if TYPE_CHECKING:
@@ -238,6 +241,8 @@ class _RestTransport:
         label: str,
         frame_id: str | None = None,
         shortcut: str = "",
+        *,
+        leading: bool = False,
     ) -> Ok | OpError:
         """Register a menu callback through ``POST /menus/callbacks``.
 
@@ -246,11 +251,19 @@ class _RestTransport:
         is applet-only -- see :meth:`CallbackAccessor.register`.
         """
         request = RegisterCallbackRequest.parse(
-            CallbackFields(callback_id, label, frame_id, shortcut)
+            CallbackFields(callback_id, label, frame_id, shortcut, leading=leading)
         )
         if isinstance(request, OpError):
             return request
         call = HttpCall.post("/menus/callbacks", request, self._headers)
+        return RestReply(self._transport.request(call)).read(Ok)
+
+    def unregister_callback(self, callback_id: str) -> Ok | OpError:
+        """Withdraw a menu callback through ``POST /menus/callbacks/unregister``."""
+        request = UnregisterCallbackRequest.parse(callback_id)
+        if isinstance(request, OpError):
+            return request
+        call = HttpCall.post("/menus/callbacks/unregister", request, self._headers)
         return RestReply(self._transport.request(call)).read(Ok)
 
     def ping(self, wait: float | None = None) -> Pong | OpError:

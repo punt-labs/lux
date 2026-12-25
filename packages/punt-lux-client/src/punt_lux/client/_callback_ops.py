@@ -17,7 +17,7 @@ __all__ = ["CallbackConvenienceOps"]
 
 @runtime_checkable
 class CallbackConvenienceOps(Protocol):
-    """The bare-args ``register_callback`` shape every production caller depends on.
+    """The bare-args callback shape every production caller depends on.
 
     Distinct from :class:`~punt_lux.wire.ops.CallbackRegisterOps`, whose
     Protocol shape is ``register_callback(request, *, scope)`` for the
@@ -38,4 +38,8 @@ class CallbackConvenienceOps(Protocol):
 
         See :meth:`CallbackAccessor.register`.
         """
+        ...
+
+    def unregister_callback(self, callback_id: str) -> Ok | OpError:
+        """Withdraw a menu callback this identity registered."""
         ...

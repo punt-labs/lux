@@ -40,6 +40,8 @@ def daemon() -> Iterator[Path]:
         environment = dict(os.environ)
         environment[ENVIRONMENT_KEY] = str(Path(temporary.name) / "launchers.json")
         environment["PYTHONPATH"] = str(Path(__file__).parents[2])
+        # The daemon reads terminals.toml under HOME: never the developer's own.
+        environment["HOME"] = str(Path(temporary.name) / "home")
         with logs.out_path.open("wb") as out, logs.err_path.open("wb") as err:
             process = subprocess.Popen(
                 [
@@ -84,6 +86,14 @@ def _stop(process: subprocess.Popen[bytes], logs: DaemonLogs) -> None:
         )
         pytest.fail(f"daemon outlived SIGTERM by 5 s; {masks}; its stacks:\n{dump}")
     assert process.returncode == 0, logs.stderr
+
+
+@pytest.fixture
+def terminals_file(daemon: Path) -> Path:
+    """Where the ``daemon`` fixture's daemon looks for its launchers."""
+    path = daemon.parent.parent / "home" / ".punt-labs" / "lux" / "terminals.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 @pytest.fixture

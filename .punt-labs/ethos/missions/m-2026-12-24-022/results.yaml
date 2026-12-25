@@ -1,0 +1,159 @@
+results:
+    - mission: m-2026-12-24-022
+      round: 1
+      created_at: "2026-12-25T02:50:21Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/architecture/terminal-launchers.md
+          added: 7
+          removed: 0
+        - path: docs/library.md
+          added: 1
+          removed: 1
+        - path: docs/reference.md
+          added: 1
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/_callback_ops.py
+          added: 5
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 12
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/client/callback.py
+          added: 4
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/callbacks.py
+          added: 18
+          removed: 2
+        - path: packages/punt-lux-client/src/punt_lux/wire/ops/__init__.py
+          added: 14
+          removed: 5
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/launcher_requests.py
+          added: 55
+          removed: 12
+        - path: plugin/hooks/suppress-output.sh
+          added: 1
+          removed: 1
+        - path: src/punt_lux/cli/callback.py
+          added: 89
+          removed: 38
+        - path: src/punt_lux/commands/callback_unregister.py
+          added: 62
+          removed: 0
+        - path: src/punt_lux/hub/client_lifecycle.py
+          added: 12
+          removed: 0
+        - path: src/punt_lux/hub/client_session.py
+          added: 10
+          removed: 0
+        - path: src/punt_lux/hub/listener_slot.py
+          added: 7
+          removed: 0
+        - path: src/punt_lux/hub/presence_writes.py
+          added: 16
+          removed: 0
+        - path: src/punt_lux/operations/callbacks.py
+          added: 19
+          removed: 1
+        - path: src/punt_lux/operations/facade.py
+          added: 11
+          removed: 1
+        - path: src/punt_lux/pty/core.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/pty/daemon_exchange.py
+          added: 8
+          removed: 1
+        - path: src/punt_lux/pty/launcher.py
+          added: 11
+          removed: 7
+        - path: src/punt_lux/pty/launcher_catalogue.py
+          added: 15
+          removed: 0
+        - path: src/punt_lux/pty/launcher_file.py
+          added: 57
+          removed: 13
+        - path: src/punt_lux/pty/launcher_menu.py
+          added: 38
+          removed: 14
+        - path: src/punt_lux/pty/notice_frame.py
+          added: 54
+          removed: 0
+        - path: src/punt_lux/pty/problems_frame.py
+          added: 92
+          removed: 0
+        - path: src/punt_lux/pty/refusal_frame.py
+          added: 67
+          removed: 0
+        - path: src/punt_lux/pty/service_failure.py
+          added: 27
+          removed: 0
+        - path: src/punt_lux/pty/session_roster.py
+          added: 8
+          removed: 7
+        - path: src/punt_lux/pty/terminal_keeper.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/pty/terminal_start.py
+          added: 58
+          removed: 0
+        - path: src/punt_lux/rest/menus.py
+          added: 29
+          removed: 1
+        - path: src/punt_lux/tools/subscribe_tools.py
+          added: 21
+          removed: 1
+        - path: tests/cli/test_callback.py
+          added: 20
+          removed: 7
+        - path: tests/commands/_family_stubs.py
+          added: 14
+          removed: 1
+        - path: tests/commands/test_callback_unregister.py
+          added: 16
+          removed: 0
+        - path: tests/hub/test_callback_unregister.py
+          added: 58
+          removed: 0
+        - path: tests/pty/fake_daemon.py
+          added: 19
+          removed: 9
+        - path: tests/pty/stream_fakes.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_keeper_launcher_changes.py
+          added: 39
+          removed: 0
+        - path: tests/pty/test_launcher_file.py
+          added: 81
+          removed: 0
+        - path: tests/pty/test_launcher_menu_live.py
+          added: 35
+          removed: 2
+        - path: tests/pty/test_terminal_menu.py
+          added: 1
+          removed: 0
+        - path: tests/rest/test_menu_routes.py
+          added: 150
+          removed: 2
+        - path: tests/service/test_suppress_output.py
+          added: 1
+          removed: 0
+        - path: tests/wire/model/test_presence_writes_only_through_lifecycle.py
+          added: 1
+          removed: 0
+      evidence:
+        - name: '.tmp/check-fixes.txt: 18183 passed, 2 skipped, 269 deselected in 894.81s, exit 0'
+          status: pass
+        - name: '.tmp/integration-fixes.txt: 229 passed, 18225 deselected in 255.69s, exit 0'
+          status: pass
+        - name: 'failing tests first: .tmp/unregister-red.txt, problems-red.txt, refused-red.txt, unreachable-red.txt, fixes-red.txt, keeper-red.txt'
+          status: pass
+      prose: |
+        Commits 2f845006, 324a2123, a59844ae and 7b3dd9b3. The click race is
+        proven by tests on each side of the removal, not by hand on the demo.
+        A launcher with a missing cwd still starts and exits at once; held
+        frames cover it. Ratchet blesses and baselines were the leader's.
+        The design table gained the row for an oversized terminals.toml.

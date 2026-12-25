@@ -1,0 +1,18 @@
+results:
+    - mission: m-2026-12-25-002
+      round: 1
+      created_at: "2026-12-25T02:50:21Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: tests/hub/test_mcp_transport.py
+          added: 1
+          removed: 0
+      evidence:
+        - name: '.tmp/check-fixes.txt: 18183 passed, 2 skipped, 269 deselected in 894.81s, exit 0'
+          status: pass
+        - name: '.tmp/integration-fixes.txt: 229 passed, 18225 deselected in 255.69s, exit 0'
+          status: pass
+      prose: |
+        Commit 4fc332fb adds the one tool name and changes nothing else.

@@ -504,6 +504,15 @@ CALLBACK_SCENARIOS: tuple[Scenario, ...] = (
         },
     ),
     Scenario(
+        name="unregister-callback-no-listen-leg",
+        tool="unregister_callback",
+        inputs={"callback_id": "notes"},
+        setup={
+            "display_running": False,
+            "session_key": "corpus-unregister-callback-no-listen-leg",
+        },
+    ),
+    Scenario(
         name="pending-callbacks-empty",
         tool="pending_callbacks",
         inputs={},
