@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-25
+
 ### OpenCode
 
 - `sh install.sh --plugins opencode --no-display` updates the Hub and plugin
