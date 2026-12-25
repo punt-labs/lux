@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Self
 
 import numpy as np
 
+from punt_lux.display.terminal.cell_graphics import CellGraphics
 from punt_lux.display.terminal.cell_layout import CellLayout, cell_layout
 from punt_lux.display.terminal.legible_text import LegibleText
 from punt_lux.display.terminal.model import RGB, BgSpan, CellStyle, Row, Run
@@ -231,7 +232,7 @@ class RowBuilder:
     def _runs(
         x: int, text: str, ncells: int, style: CellStyle, *, wide: bool
     ) -> list[Run]:
-        """Make ``text`` into runs, block graphics apart in the colour asked for."""
+        """Make ``text`` into runs: graphics in the colour asked for, blocks apart."""
         parts = [text]
         if LegibleText.GRAPHICS.fullmatch(text):
             parts = ["", text]
@@ -247,18 +248,17 @@ class RowBuilder:
             if part:
                 cells = ncells if len(parts) < 3 else len(part)
                 colour = style.graphic_fg if index % 2 else style.fg
-                runs.append(
-                    Run(
-                        x,
-                        part,
-                        cells,
-                        colour,
-                        style.bold,
-                        style.italic,
-                        style.underline,
-                        wide,
-                    )
+                run = Run(
+                    x,
+                    part,
+                    cells,
+                    colour,
+                    style.bold,
+                    style.italic,
+                    style.underline,
+                    wide,
                 )
+                runs += CellGraphics.apart(run)
                 x += cells
         return runs
 
