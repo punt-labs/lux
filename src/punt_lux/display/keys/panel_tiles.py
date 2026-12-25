@@ -13,7 +13,12 @@ __all__ = ["ClosingPanel", "PanelTiles"]
 
 
 class ClosingPanel(Protocol):
-    """A panel that can take a Close for itself."""
+    """A panel that can hold the keyboard and take a Close for itself."""
+
+    @property
+    def has_focus(self) -> bool:
+        """Return whether the panel reads the keyboard."""
+        ...
 
     def take_close(self) -> bool:
         """Shut and return True if the panel has focus, else say no."""
@@ -42,5 +47,8 @@ class PanelTiles:
     def apply(self, action: TileAction) -> None:
         """Do what ``action`` asks, unless the panel takes it."""
         if action is TileAction.CLOSE and self._panel.take_close():
+            return
+        # A focused panel means no frame has focus, so there is none to dock.
+        if action is TileAction.DOCK_FRAME and self._panel.has_focus:
             return
         self._tiles.apply(action)

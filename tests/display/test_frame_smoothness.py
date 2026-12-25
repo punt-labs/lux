@@ -40,7 +40,7 @@ def test_opening_the_window_through_the_owner_shows_it(
     imgui = FakeImGui()
 
     smoothness.open_window()
-    smoothness.render_window(imgui)
+    smoothness.render(imgui)
 
     assert imgui.titles == ["Performance###performance"]
 
@@ -57,7 +57,7 @@ def test_the_standard_window_shows_the_frames_the_turn_swapped(
     turn.after_swap()
     turn.after_swap()
     smoothness.open_window()
-    smoothness.render_window(imgui)
+    smoothness.render(imgui)
 
     assert "2 frames in the last" in imgui.texts[0]
 

@@ -27,6 +27,7 @@ def test_every_action_but_the_hub_and_display_ones_is_a_tile_action() -> None:
         KeyAction.PICK_TERMINAL,
         KeyAction.TOGGLE_KEYS,
         KeyAction.TOGGLE_NAMES,
+        KeyAction.UNDOCK_FRAME,
     }
     tiles = {a.target for a in KeyAction if a not in others}
     assert tiles == set(TileAction)

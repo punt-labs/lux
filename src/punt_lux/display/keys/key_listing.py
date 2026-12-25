@@ -47,6 +47,8 @@ class KeyCatalogue:
         (KeyGroup.FRAMES, KeyAction.NEW_TERMINAL, "New Terminal"),
         (KeyGroup.FRAMES, KeyAction.PICK_TERMINAL, "New Terminal On..."),
         (KeyGroup.FRAMES, KeyAction.CLOSE, "Close Frame"),
+        (KeyGroup.FRAMES, KeyAction.DOCK_FRAME, "Dock Frame"),
+        (KeyGroup.FRAMES, KeyAction.UNDOCK_FRAME, "Undock Frame"),
         (KeyGroup.FRAMES, KeyAction.TOGGLE_FLOAT, "Float / Tile Frame"),
         (KeyGroup.FRAMES, KeyAction.TOGGLE_FULLSCREEN, "Full Screen"),
         (KeyGroup.FOCUS, KeyAction.FOCUS_LEFT, "Focus Left"),

@@ -110,6 +110,16 @@ class TerminalPicker:
         self._is_started = False
         self._window.open()
 
+    @property
+    def has_focus(self) -> bool:
+        """Return whether the panel reads the keyboard."""
+        return self._window.has_focus
+
+    @property
+    def raised_at(self) -> int:
+        """Return when the panel was last opened or clicked."""
+        return self._window.raised_at
+
     def take_close(self) -> bool:
         """Shut the panel and return True if it has focus; else leave it and say no."""
         return self._window.take_close()

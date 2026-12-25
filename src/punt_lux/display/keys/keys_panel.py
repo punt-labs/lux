@@ -35,6 +35,16 @@ class KeysPanel:
         """Return whether the panel is showing."""
         return self._window.is_open
 
+    @property
+    def has_focus(self) -> bool:
+        """Return whether the panel reads the keyboard."""
+        return self._window.has_focus
+
+    @property
+    def raised_at(self) -> int:
+        """Return when the panel was last opened or clicked."""
+        return self._window.raised_at
+
     def open(self) -> None:
         """Show the panel, in front of everything else."""
         self._window.open()

@@ -11,7 +11,7 @@ from punt_lux.display.keys.key_dispatch import KeyDispatch, TileSink
 from punt_lux.display.keys.key_drain import KeyDrain
 from punt_lux.display.keys.keys_panel import KeysPanel
 from punt_lux.display.keys.keys_table import KeysTable
-from punt_lux.display.keys.panel_tiles import PanelTiles
+from punt_lux.display.keys.panel_tiles import ClosingPanel, PanelTiles
 from punt_lux.display.keys.shortcut_index import HubMenus
 from punt_lux.display.picker.terminal_picker import (
     SelectedFrame,
@@ -31,6 +31,10 @@ __all__ = ["DisplayKeys", "DisplayMenus", "DisplayTiles"]
 class DisplayTiles(TileSink, SelectedFrame, Protocol):
     """The tiles: what a key acts on, and which frame is selected."""
 
+    def undock_last(self) -> None:
+        """Bring back the frame docked latest."""
+        ...
+
 
 class DisplayMenus(HubMenus, TerminalMenus, Protocol):
     """The Hubs' menus, as the key dispatch and the terminal panel read them."""
@@ -38,6 +42,19 @@ class DisplayMenus(HubMenus, TerminalMenus, Protocol):
     @property
     def callback_menus(self) -> tuple[WireMenu, ...]:
         """Return the composed tree, the same tuple until a Hub changes it."""
+        ...
+
+
+class DisplayPanel(ClosingPanel, Protocol):
+    """A window the Display draws itself, raised as it is drawn."""
+
+    @property
+    def raised_at(self) -> int:
+        """Return when the panel was last opened or clicked; higher is later."""
+        ...
+
+    def render(self, imgui: Any) -> None:
+        """Draw the panel while it is open."""
         ...
 
 
@@ -53,14 +70,29 @@ class DisplayKeys:
     _toggle_names: Callable[[], None]
     _panel: KeysPanel
     _picker: TerminalPicker
+    _performance: DisplayPanel
     _dispatch: KeyDispatch
     _drain: KeyDrain
-    __slots__ = ("_dispatch", "_drain", "_layout", "_panel", "_picker", "_toggle_names")
+    __slots__ = (
+        "_dispatch",
+        "_drain",
+        "_layout",
+        "_panel",
+        "_performance",
+        "_picker",
+        "_toggle_names",
+    )
 
-    def __new__(cls, layout: KeyLayout, toggle_names: Callable[[], None]) -> Self:
+    def __new__(
+        cls,
+        layout: KeyLayout,
+        toggle_names: Callable[[], None],
+        performance: DisplayPanel,
+    ) -> Self:
         self = super().__new__(cls)
         self._layout = layout
         self._toggle_names = toggle_names
+        self._performance = performance
         self._panel = KeysPanel(KeysTable(layout.listing()))
         return self
 
@@ -68,23 +100,39 @@ class DisplayKeys:
         """Show the Keys panel, in front of everything else."""
         self._panel.open()
 
+    @property
+    def panel_has_focus(self) -> bool:
+        """Return whether a panel read the keyboard when last drawn."""
+        panels = (self._performance, self._panel, self._picker)
+        return any(panel.has_focus for panel in panels)
+
     def render_panel(self, imgui: Any) -> None:
-        """Draw the panels while they are open. Call it after the tiles."""
-        self._panel.render(imgui)
-        self._picker.render(imgui)
+        """Draw the panels while they are open. Call it after the tiles.
+
+        The one opened or clicked last is drawn last, so it is in front.
+        """
+        panels: tuple[DisplayPanel, ...] = (
+            self._performance,
+            self._panel,
+            self._picker,
+        )
+        for panel in sorted(panels, key=lambda p: p.raised_at):
+            panel.render(imgui)
 
     def bind(self, tiles: DisplayTiles, menus: DisplayMenus) -> None:
         """Wire the key dispatch to the tiles and the Hub menus it acts on."""
         self._picker = TerminalPicker(menus, tiles)
         self._drain = KeyDrain(self._picker, KeyClaims.shared())
+        behind = PanelTiles(self._performance, tiles)
         self._dispatch = KeyDispatch.standard(
             keys=self._layout.keymap(),
-            tiles=PanelTiles(self._picker, PanelTiles(self._panel, tiles)),
+            tiles=PanelTiles(self._picker, PanelTiles(self._panel, behind)),
             commands=DisplayCommands(
                 {
                     DisplayCommand.PICK_TERMINAL: self._pick_terminal,
                     DisplayCommand.SHOW_KEYS: self._panel.toggle,
                     DisplayCommand.TOGGLE_NAMES: self._toggle_names,
+                    DisplayCommand.UNDOCK_FRAME: tiles.undock_last,
                 }
             ),
             menus=menus,

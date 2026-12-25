@@ -64,8 +64,10 @@ To configure a session by hand and check the connection, see
 - New content opens its frame if needed, without taking focus or moving,
   docking, or reopening other frames.
 - The collapse triangle **docks** a frame. A docked frame keeps its
-  scenes, widget state, and selected tab; the dock bar, Undock All, and the
-  Frames menu bring it back as it was.
+  scenes, widget state, and selected tab, and floats again if it floated; the
+  dock bar, Undock All, and the Frames menu bring it back as it was. From the
+  keyboard, Ctrl+Shift+Alt+S (Cmd+Option+S on macOS) docks the focused frame, and
+  Ctrl+Shift+S (Cmd+S) brings back the last one docked, then the one before it.
 - The close button (**×**) **ends** a frame's content. The owner decides what ×
   does: by default it removes the content, an owner can be told instead, and
   some frames have no × at all. A frame can also be set to disappear after a
@@ -111,7 +113,9 @@ Focus, Layout and Display, and floats above the tiled frames. Close it with its
 keyboard focus (click its title bar), with Escape or Close Frame (Ctrl+Shift+W,
 Cmd+W on macOS). Close then
 shuts the panel and leaves the selected frame alone; when the panel is open but
-another frame has focus, Close and Escape act on that frame as usual.
+another frame has focus, Close and Escape act on that frame as usual. Dock Frame
+does nothing while a panel has focus. Among open panels, the one opened or clicked
+last is in front.
 Ctrl+Shift+N (Cmd+N) shows or hides the frame names.
 
 **Lux ▸ Settings** holds Theme, **Tile Frames**, **Frame Names**, Always on
@@ -197,8 +201,10 @@ agent's frames or send the agent an event it reads on its next turn.
 ## The Performance Panel
 
 **Help ▸ Performance** opens a small panel that shows how smoothly the Lux
-window has drawn the last 60 seconds. It refreshes about once a second. Close it
-with its close button; the menu entry opens it again.
+window has drawn the last 60 seconds. It refreshes about once a second and stays
+above your frames. Close it with its close button, or with Escape or Close Frame
+while it has keyboard focus; the menu entry opens it again, or brings it to the
+front.
 
 It shows three lines of text:
 
@@ -368,6 +374,7 @@ and could never see them pressed. A key is a letter, a digit, one of
 `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`,
 `Backspace`, `Delete`, `Insert` or `F1` to `F12`. The actions are `new-terminal`,
 `pick-terminal` (the New terminal panel, `Mod+Alt+Return`), `close`,
+`dock-frame` (`Mod+Alt+S`), `undock-frame` (the last one docked, `Mod+S`),
 `focus-left`, `focus-up`, `focus-right`, `focus-down`, `swap-left`,
 `swap-right`, `swap-up`, `swap-down`, `toggle-split`, `toggle-fullscreen`,
 `toggle-float`, `toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names`

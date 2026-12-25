@@ -41,6 +41,8 @@ class KeyAction(Enum):
     NEW_TERMINAL = "new-terminal"
     PICK_TERMINAL = "pick-terminal"
     CLOSE = "close"
+    DOCK_FRAME = "dock-frame"
+    UNDOCK_FRAME = "undock-frame"
     FOCUS_LEFT = "focus-left"
     FOCUS_UP = "focus-up"
     FOCUS_RIGHT = "focus-right"
@@ -73,6 +75,8 @@ class KeyAction(Enum):
             return DisplayCommand.PICK_TERMINAL
         if self is KeyAction.TOGGLE_KEYS:
             return DisplayCommand.SHOW_KEYS
+        if self is KeyAction.UNDOCK_FRAME:
+            return DisplayCommand.UNDOCK_FRAME
         if self is KeyAction.TOGGLE_NAMES:
             return DisplayCommand.TOGGLE_NAMES
         return TileAction(self.value.replace("-", "_"))

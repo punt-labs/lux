@@ -22,6 +22,8 @@ class DefaultChords:
         KeyAction.NEW_TERMINAL: "Return",
         KeyAction.PICK_TERMINAL: "Return",
         KeyAction.CLOSE: "W",
+        KeyAction.DOCK_FRAME: "S",
+        KeyAction.UNDOCK_FRAME: "S",
         KeyAction.FOCUS_LEFT: "Left",
         KeyAction.FOCUS_UP: "Up",
         KeyAction.FOCUS_RIGHT: "Right",
@@ -37,7 +39,9 @@ class DefaultChords:
         KeyAction.TOGGLE_NAMES: "N",
     }
     # Actions that take Alt beside the Lux modifier.
-    _WITH_ALT: ClassVar[frozenset[KeyAction]] = frozenset({KeyAction.PICK_TERMINAL})
+    _WITH_ALT: ClassVar[frozenset[KeyAction]] = frozenset(
+        {KeyAction.PICK_TERMINAL, KeyAction.DOCK_FRAME}
+    )
     __slots__ = ()
 
     @classmethod

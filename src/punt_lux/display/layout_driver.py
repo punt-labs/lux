@@ -23,7 +23,8 @@ class LayoutDriver:
     _layout: TileLayout
     _claimed: tuple[HubScopedKey | None, HubScopedKey | None]  # (owner, selected)
     _claims_left: int
-    __slots__ = ("_claimed", "_claims_left", "_layout")
+    _selected: HubScopedKey | None  # PY-TS-14 OK: no frames, no selection
+    __slots__ = ("_claimed", "_claims_left", "_layout", "_selected")
 
     def __new__(cls, layout: TileLayout) -> Self:
         """Build a driver for ``layout``."""
@@ -31,10 +32,11 @@ class LayoutDriver:
         self._layout = layout
         self._claimed = (None, None)
         self._claims_left = 0
+        self._selected = None
         return self
 
     def focus_for(
-        self, imgui: Any
+        self, imgui: Any, *, panel_held: bool = False
     ) -> HubScopedKey | None:  # PY-TS-14 OK: absence is no focus to assert
         """Return the frame whose window must take ImGui focus this pass, if any.
 
@@ -43,30 +45,48 @@ class LayoutDriver:
         input owner holds it so typed keys still reach it. The owner claims it once
         when the owner or the selection changes, not on every pass: a claim lands on
         the clicked window's release frame and clears its active widget. It also
-        waits while a button is down or was just released.
+        waits while a button is down or was just released. When the selected frame
+        leaves, the next one takes focus, unless ``panel_held`` says a panel had it.
         """
         if self._popup_open(imgui):
             return None
         requested = self._layout.take_focus_request()
-        owner = self._layout.input_owner
-        if requested is not None and self._wants_window_focus(requested):
-            return requested
-        if not self._layout.is_tiling or owner == self._layout.selected:
-            self._claimed = (owner, self._layout.selected)
-            self._claims_left = 0
+        left = self._take_departure()
+        if left and panel_held:
+            self._settle_claim()
             return None
-        return self._owner_claim(owner, imgui)
+        if requested is not None and (left or self._wants_window_focus(requested)):
+            return requested
+        return self._owner_claim(imgui)
+
+    def _take_departure(self) -> bool:
+        """Return whether the selected frame left since the last pass.
+
+        ImGui then hands its focus to whatever is in front, such as a panel, so
+        the next frame must take it, keys or no keys.
+        """
+        left = self._selected is not None and not self._layout.holds(self._selected)
+        self._selected = self._layout.selected
+        return left
+
+    def _settle_claim(self) -> None:
+        """Count the current owner and selection as claimed, with no passes left."""
+        self._claimed = (self._layout.input_owner, self._layout.selected)
+        self._claims_left = 0
 
     def _owner_claim(
-        self,
-        owner: HubScopedKey | None,
-        imgui: Any,  # PY-TS-14 OK: no frame may read keys
+        self, imgui: Any
     ) -> HubScopedKey | None:  # PY-TS-14 OK: absence is no focus to assert
-        """Claim focus for ``owner`` on the two passes after a change.
+        """Claim focus for the input owner on the two passes after a change.
 
+        Nothing is claimed untiled, or when the selected frame reads keys itself.
         The second pass lets a window ImGui focused on its own first appearance
         hand focus back.
         """
+        owner = self._layout.input_owner
+        if not self._layout.is_tiling or owner == self._layout.selected:
+            self._settle_claim()
+            return None
         key = (owner, self._layout.selected)
         if key != self._claimed:
             self._claimed = key

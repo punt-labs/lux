@@ -19,6 +19,8 @@ def test_the_frames_group_names_the_frame_actions() -> None:
         "New Terminal",
         "New Terminal On...",
         "Close Frame",
+        "Dock Frame",
+        "Undock Frame",
         "Float / Tile Frame",
         "Full Screen",
     ]

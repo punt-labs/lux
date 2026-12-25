@@ -127,7 +127,9 @@ class RenderLoop:
             self._scenes, self._outbox.emit, self._content_fits, self._settings.tiling
         )
         layout = DisplaySetup.layout(handoff.log.record_error)
-        self._keys = DisplaySetup.keys(layout, self._settings.toggle_tile_names)
+        self._keys = DisplaySetup.keys(
+            layout, self._settings.toggle_tile_names, self._smoothness
+        )
         self._menus = MenuReplica(
             emit_event=self._outbox.emit,
             on_raise_frame=self._raise_frame,
@@ -315,13 +317,12 @@ class RenderLoop:
         # World menu: background click to toggle, floating panel.
         self._menus.check_world_menu_background_click(imgui)
         self._menus.render_world_panel(imgui)
-        self._smoothness.render_window(imgui)
 
         # Every scene renders inside a frame (workspace model); there is no
         # unframed scene surface — the Hub frames every scene at the boundary.
         self._render_frames(imgui)
 
-        # The Keys panel floats above the tiles: it is drawn after them.
+        # Display-owned windows float above the frames: they are drawn after them.
         self._keys.render_panel(imgui)
 
         # Info popup in ImGui's popup layer, above its frame: after the frames, so
@@ -341,6 +342,7 @@ class RenderLoop:
             imgui,
             shows_names=self._settings.tile_names_shown,
             theme=self._settings.theme,
+            panel_held=self._keys.panel_has_focus,
         )
 
         minimized_frames: list[str] = []

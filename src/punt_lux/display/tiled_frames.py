@@ -90,6 +90,10 @@ class TiledFrames:
         """Turn tiling on or off; frames keep their place in the tree either way."""
         self._layout.set_tiling(on=on)
 
+    def undock_last(self) -> None:
+        """Bring back the frame docked latest, tiled or floating as it was."""
+        self._scenes.restore_last_docked()
+
     def apply(self, action: TileAction) -> None:
         """Do what ``action`` asks to the selected frame."""
         self._layout.apply(action)
@@ -127,10 +131,12 @@ class TiledFrames:
         *,
         shows_names: bool = True,
         theme: LuxTheme = _DEFAULT_THEME,
+        panel_held: bool = False,
     ) -> WindowPlacement:
         """Reconcile the layout with ``frames`` and place each of them for this pass.
 
-        ``shows_names`` says whether each tile paints its name into its border.
+        ``shows_names`` says whether each tile paints its name into its border,
+        and ``panel_held`` whether a panel of the Display's own had focus.
         """
         # The viewport's work area is what the menu bar leaves.
         viewport = imgui.get_main_viewport()
@@ -141,7 +147,8 @@ class TiledFrames:
             docked=bool(self._scenes.docked_frames()),
         )
         keys = [HubScopedKey(f.hub, f.frame_id) for f in frames]
-        self._layout.sync(keys, bounds)
+        docked = {HubScopedKey(f.hub, f.frame_id) for f in self._scenes.docked_frames()}
+        self._layout.sync(keys, bounds, docked)
         self._forget_departed(frames)
         if self._tile_pending:
             self._tile_pending = False
@@ -157,7 +164,7 @@ class TiledFrames:
             is_tiling=self._layout.is_tiling,
             shows_names=shows_names,
             theme=theme,
-            focus_target=self._driver.focus_for(imgui),
+            focus_target=self._driver.focus_for(imgui, panel_held=panel_held),
             selected=self._layout.selected,
         )
 

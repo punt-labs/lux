@@ -11860,3 +11860,51 @@ launcher, needed the mouse: Services, host, Terminals, launcher.
 that could disagree with the menu. *A Hub-owned scene:* keys would cross to the
 Hub and back for each move. *A message when no service runs:* it reports on
 services in a place meant for choosing.
+
+## DES-143: Two Keys Dock a Frame and Bring the Last One Back
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-25
+
+**Tracker:** PL-2522, PL-2515
+
+**Builds on:** DES-129 (tiling and its keys), DES-131 (`keymap.toml`), DES-135
+(the Keys panel), DES-142 (`PanelWindow`).
+
+**Context.** Docking needed the mouse. Help > Performance fell behind a tiled
+frame at the first click on one.
+
+**Decision.**
+
+1. *Hyprland's scratchpad keys, moved to the Lux modifier.* Super+Alt+S becomes
+   Ctrl+Shift+Alt+S and docks the focused frame. Super+S becomes Ctrl+Shift+S and
+   brings one back.
+2. *Last in, first out.* Undock brings back the frame docked latest, then the one
+   before it. Every way of docking counts: the key, the chip, the triangle, Close
+   on a frame that cannot end, and Dock All. The order is one count shared by all
+   frames, held by each frame's placement, so nothing has to be kept in step.
+3. *A frame comes back as it was.* `FloatingFrames` remembers whether a docked frame
+   floated and forgets it when the frame ends in the dock.
+4. *Dock acts on what has focus.* A panel the Display draws itself is not a frame,
+   so while one has focus Dock does nothing, rather than docking the frame behind.
+5. *Performance is a panel.* It uses `PanelWindow`, as the Keys panel and the New
+   terminal panel do: drawn after the frames, raised each frame, shut by Escape or
+   Close while it has focus. An open menu or popup stays above every panel. Among
+   panels, the one opened or clicked last is drawn last, so it is in front.
+6. *The next frame takes the focus.* When the selected frame leaves, `LayoutDriver`
+   gives ImGui focus to the frame selected next, even one that reads no keys.
+   Otherwise an open panel would get it, and the border and the keys would name
+   different windows. A panel that already had focus keeps it.
+
+**Consequences.**
+
+- Both keys work with Tile Frames off.
+- The dock's contents and order are not saved across a Display restart, as where
+  frames sit is not.
+- `TiledArea` owns one set of tiles and the region they fill, apart from the
+  selection and the floating frames, so there can be more than one.
+
+**Alternatives rejected.** *One key that toggles:* with several docked frames it
+could not say which to bring back. *A list of docked frames kept beside the
+frames:* a second record that each way of docking would have to update.

@@ -13,3 +13,4 @@ class DisplayCommand(Enum):
     PICK_TERMINAL = "pick-terminal"
     SHOW_KEYS = "show-keys"
     TOGGLE_NAMES = "toggle-names"
+    UNDOCK_FRAME = "undock-frame"

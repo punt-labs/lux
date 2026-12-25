@@ -1091,7 +1091,8 @@ registered a callback.  Neither builds entries of its own
 the two cannot show different menus, and a click on a leaf sends the same
 \texttt{RemoteEventHandlerInvocation} whichever one it came from.  A
 minimized frame appears as a button in a bottom dock bar; clicking it
-restores the frame.
+restores the frame.  Each docking takes the next number from one count shared by
+all frames, so \texttt{FrameBook} can bring back the latest first (DES-143).
 
 % ===================================================================
 \section{Identity and Multi-Hub Addressing}\label{sec:addressing}

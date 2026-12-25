@@ -43,6 +43,20 @@ class FrameSmoothness:
         """Show the Performance window."""
         self._window.open()
 
-    def render_window(self, imgui: Any) -> None:
+    @property
+    def has_focus(self) -> bool:
+        """Return whether the Performance window reads the keyboard."""
+        return self._window.has_focus
+
+    def take_close(self) -> bool:
+        """Shut the Performance window if it has focus and say whether it did."""
+        return self._window.take_close()
+
+    @property
+    def raised_at(self) -> int:
+        """Return when the Performance window was last opened or clicked."""
+        return self._window.raised_at
+
+    def render(self, imgui: Any) -> None:
         """Draw the Performance window while it is open."""
         self._window.render(imgui)

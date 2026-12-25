@@ -28,6 +28,16 @@ class _Ignored:
         """Accept a line."""
 
 
+class _Internal:
+    """The internal window calls a Display-owned window makes, ignored."""
+
+    def get_current_window(self) -> None:
+        """Return no window."""
+
+    def bring_window_to_display_front(self, _window: object) -> None:
+        """Accept a raise."""
+
+
 class FloatBorderCalls:
     """What a floating frame's border asks of ImGui, accepted and ignored."""
 
@@ -78,11 +88,42 @@ class FloatBorderCalls:
 class FakeImGui:
     """The slice of ImGui the window uses; records text and the window stack."""
 
-    Cond_ = SimpleNamespace(first_use_ever=SimpleNamespace(value=4))
+    Cond_ = SimpleNamespace(
+        first_use_ever=SimpleNamespace(value=4), always=SimpleNamespace(value=1)
+    )
     WindowFlags_ = SimpleNamespace(
         no_collapse=SimpleNamespace(value=32),
         always_auto_resize=SimpleNamespace(value=64),
     )
+    PopupFlags_ = SimpleNamespace(any_popup_id=SimpleNamespace(value=128))
+    Key = SimpleNamespace(escape=SimpleNamespace(value=526))
+    internal = _Internal()
+    HoveredFlags_ = SimpleNamespace(child_windows=SimpleNamespace(value=1))
+    MouseButton_ = SimpleNamespace(left=0)
+
+    def is_window_hovered(self, _flags: int = 0) -> bool:
+        return False
+
+    def is_mouse_clicked(self, _button: int) -> bool:
+        return False
+
+    def is_popup_open(self, _label: str, _flags: int = 0) -> bool:
+        return False
+
+    def is_window_focused(self) -> bool:
+        return False
+
+    def is_key_pressed(self, _key: Any) -> bool:
+        return False
+
+    def set_next_window_focus(self) -> None:
+        pass
+
+    def set_next_window_pos(self, _pos: Any, _cond: int, _pivot: Any) -> None:
+        pass
+
+    def get_main_viewport(self) -> Any:
+        return SimpleNamespace(pos=_point(0.0, 0.0), size=_point(800.0, 600.0))
 
     def __init__(self, *, close_button: bool = False) -> None:
         self.depth = 0
