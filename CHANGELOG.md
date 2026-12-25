@@ -115,6 +115,10 @@
 
 ### Fixed
 
+- Solid box lines, blocks and shades in a terminal join cleanly at every font size and
+  desktop scale. Borders, side bars and logos no longer show gaps, notches or
+  clipped edges.
+
 - A terminal ends when its program does, even if a background job still holds
   it open. The frame used to look alive and ignore typing.
 
