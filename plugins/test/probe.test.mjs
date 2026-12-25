@@ -50,6 +50,13 @@ await test('doctor reports damaged registry input without exposing the payload',
   }
 })
 
+await test('doctor directs missing OpenCode installations to the product installer', () => {
+  const output = probe(
+    JSON.stringify({ version: '2.6.4', 'config.get': '[]', 'plugin.list': '[]' }),
+  )
+  assert.match(output, /fail OpenCode registration: .*sh install\.sh --plugins opencode/)
+})
+
 await test('doctor checks the registry location before trusting manual MCP settings', () => {
   const data = [{ info: { mcp: { servers: { lux: { type: 'local', token: 'private-token' } } } } }]
   /** @param {string} directory */

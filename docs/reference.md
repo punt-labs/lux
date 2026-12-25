@@ -13,7 +13,7 @@ menu; the [user guide](user-guide.md) explains that and how Lux works.
 | `/lux disable [local\|project]` | `lux disable [--scope local\|project]` | Turns Lux off in that scope. |
 | --- | `lux display mode on\|off --repo <path>` | Turns your own display preference on or off. Changes nothing for the repository and starts or stops no service. |
 | --- | `lux doctor` | Checks the installation: Python, the window packages, fonts, the window's socket, the Claude Code plugin, and this checkout's Lux state. Exits 1 only when Python is older than 3.13; the other checks are advisory. |
-| --- | `lux install`, `lux uninstall` | Installs or removes the Claude Code plugin. |
+| --- | `sh install.sh --plugins opencode`, `lux uninstall --plugins opencode` | Install or upgrade Lux for OpenCode, or remove its managed registration. See [host selection](../README.md#select-local-hosts). |
 | --- | `lux version` | Prints the version. |
 
 <details>

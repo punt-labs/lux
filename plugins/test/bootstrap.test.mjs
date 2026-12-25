@@ -7,6 +7,23 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 const script = fileURLToPath(new URL('../../install.sh', import.meta.url))
+await test('README gives each harness a setup path and keeps developer builds separate', () => {
+  const guide = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+  for (const name of ['Claude Code', 'OpenCode', 'Pi', 'Devin']) {
+    assert.ok(guide.includes(`| ${name} |`), `Missing ${name} guidance`)
+  }
+  assert.doesNotMatch(guide, /uv build|uv tool install|make install|brew install/)
+  for (const block of guide.matchAll(/```(?:bash|sh)\n([\s\S]*?)\n```/g)) {
+    assert.equal(block[1]?.split('\n').length, 1)
+  }
+})
+await test('user guides and diagnostics use the same OpenCode installer command', () => {
+  for (const path of ['README.md', 'plugins/opencode/README.md', 'docs/opencode-doctor.md']) {
+    const guide = readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
+    assert.match(guide, /sh install\.sh --plugins opencode\b/, path)
+    assert.doesNotMatch(guide, /\b(?:make install-opencode|lux install --plugins)\b/, path)
+  }
+})
 /** Run only with a synthetic PATH. A timeout must never count as an expected rejection.
  * @param {string[]} args @param {NodeJS.ProcessEnv} env
  */

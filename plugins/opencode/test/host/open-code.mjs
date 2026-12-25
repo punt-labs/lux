@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { OpenCode } from '@opencode/client'
 import { z } from 'zod'
 import { providerURL, requestBody, toolOutput } from './provider.mjs'
+import { installProduct } from './installer.mjs'
 
 /** @import { Args } from '../../src/hub.ts' */
 /** @typedef {ReturnType<typeof OpenCode.make>} Client */
@@ -187,12 +188,9 @@ export async function withHost({ root, url, plugin, direct }, run) {
   let child
   try {
     const baseURL = `${providerURL(provider)}/v1`
-    const wheel = plugin && process.env.LUX_TEST_CLI
+    const wheel = plugin && process.env.LUX_TEST_WHEELS
     if (wheel) {
-      execFileSync(wheel, ['install', '--plugins', 'opencode', '--non-interactive'], {
-        ...options,
-        timeout: 90000,
-      })
+      await installProduct(wheel, root, url)
     }
     const config = wheel
       ? {}

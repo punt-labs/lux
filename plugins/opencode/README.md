@@ -8,9 +8,12 @@ subprotocol cannot host the plugin's owned frames.
 
 ## Install and upgrade
 
-Run `lux install --plugins opencode` after installing or upgrading the Lux CLI.
-From a source checkout, `make install-opencode` builds and installs the wheels
-and runs that command. Neither command restarts the Hub, Display or terminals.
+Use the [Lux installer](../../README.md#select-local-hosts) from a release
+that includes OpenCode. The pinned Claude-only release lacks this integration.
+For a fresh install or an upgrade, run `sh install.sh --plugins opencode`.
+This installs the CLI and plugin together, registers the Hub and Display,
+and runs diagnostics. Upgrades can restart both services. Finish pending
+interactions first.
 OpenCode discovers `~/.config/opencode/plugins/punt-lux` automatically.
 `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` can relocate that directory. Use
 the same environment for every upgrade and uninstall. To move the registration,
@@ -23,7 +26,7 @@ Run `/reload`, `opencode plugin list` and `lux doctor --host opencode`.
 Upgrades change the link target, so checkouts need no version-specific paths.
 Use `lux uninstall --plugins opencode` to remove only the managed registration.
 
-## Load from source
+## Developer testing from source
 
 Run `npm ci --ignore-scripts` in `plugins/opencode`. Add the absolute path to this directory
 to the `plugins` list in `~/.config/opencode/opencode.json` or the project's
@@ -228,7 +231,7 @@ model provider and real OpenCode, Hub and Display processes.
 | --- | --- | --- | --- | --- |
 | HOST-1 | Identify artifact | Wheel and catalog | Inventory checked entry points and dependencies | Local build |
 | HOST-2 | Stable source | `plugins/opencode` builds `opencode.zip` | Installed bundle loaded | Claude keeps `plugin/` |
-| HOST-3 | Upgrade | Stable discovery link | Two-wheel terminal test preserved checkout config and connection | Remove manual pins separately |
+| HOST-3 | Upgrade | Stable discovery link | `install.sh` preserved OpenCode settings and connection across two builds; reinstall preserved wake | Private services; service manager calls simulated |
 | HOST-4 | Independent choices | Enable, connect and wake controls | Terminal disabled, enabled, connected and toggled wake separately | Disabled checkouts refuse access |
 | HOST-5 | Owner isolation | Host session metadata and verified checkout | Two conversations reused names; only the owner received Submit. Unit tests rejected missing metadata and spoofed arguments | Bare HTTP failed isolation and is unsupported |
 | HOST-6 | Safe retirement | Per-run owner and Hub lease | Fork, archive, restore, move, delete and crash tests preserved peers | Detached frames persist |
@@ -244,13 +247,10 @@ model provider and real OpenCode, Hub and Display processes.
 
 ## Verify in installed hosts
 
-From the repository root run `uv sync --locked --extra display`. In this
-directory run `npm run check`, `npm test`, `npm run test:skills` and
-`npm run test:installed -- --tui`. Terminal checks require tmux.
-The installed check needs Linux, Xvfb, xdotool, ImageMagick and OpenCode on
-PATH. It packs the plugin and uses a temporary home, a scripted model, real
-OpenCode sessions and an independent MCP client. Screenshots go to
-`.tmp/opencode/` under the repository root.
+See [contributor instructions](../../CONTRIBUTING.md#opencode-installer-acceptance)
+for the isolated `install.sh` checks. They use local wheels, a scripted model,
+real OpenCode sessions and a private Hub and Display. They intercept service
+registration and restart requests to protect the desktop running the tests.
 
 To run Claude Code itself as the third participant, use
 `npm run test:installed -- --claude`. This optional check runs the CLI in

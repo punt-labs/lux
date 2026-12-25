@@ -25,6 +25,19 @@ const stack = z.object({
 /** @typedef {Awaited<ReturnType<typeof inspect>>} PaintedForm */
 
 const repo = resolve(import.meta.dirname, '../../..')
+const packedOnly = process.argv.includes('--packed')
+if (packedOnly) {
+  assert.ok(
+    !process.env.LUX_TEST_WHEELS && !process.env.LUX_TEST_PREVIOUS_WHEELS,
+    'Choose packed or installer testing',
+  )
+} else {
+  process.env.LUX_TEST_WHEELS = resolve(process.env.LUX_TEST_WHEELS ?? join(repo, 'dist'))
+  assert.ok(
+    !process.env.LUX_TEST_PREVIOUS_WHEELS || process.argv.includes('--tui'),
+    'Upgrade testing requires --tui',
+  )
+}
 const artifacts = join(repo, '.tmp/opencode')
 mkdirSync(artifacts, { recursive: true })
 const home = mkdtempSync(join(artifacts, 'private-'))
@@ -323,13 +336,15 @@ async function exercise(mode, plugin) {
       execFileSync(process.execPath, ['--experimental-strip-types', 'test/policy.mjs', '--tui'], {
         cwd: join(repo, 'plugins/opencode'),
         stdio: 'inherit',
-        timeout: 240000,
+        timeout: 540000,
         env: {
           HOME: home,
           PATH: process.env.PATH,
           LUX_TEST_PLUGIN: plugin,
-          LUX_TEST_CLI: process.env.LUX_TEST_CLI,
-          LUX_TEST_PREVIOUS_CLI: process.env.LUX_TEST_PREVIOUS_CLI,
+          LUX_TEST_WHEELS: process.env.LUX_TEST_WHEELS,
+          LUX_TEST_PREVIOUS_WHEELS: process.env.LUX_TEST_PREVIOUS_WHEELS,
+          UV_CACHE_DIR: process.env.UV_CACHE_DIR,
+          UV_OFFLINE: process.env.UV_OFFLINE,
           LUX_OPENCODE_URL: url,
           LUX_TEST_SOCKET: join(root, 'run/display.sock'),
         },
@@ -358,7 +373,8 @@ try {
   if (!process.argv.includes('--visual-only')) {
     await exercise('raw')
   }
-  const plugin = install()
+  const plugin = packedOnly ? install() : process.env.LUX_TEST_WHEELS
+  assert.ok(plugin)
   if (!process.argv.includes('--visual-only')) {
     await exercise('direct', plugin)
     await exercise('code', plugin)

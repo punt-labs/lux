@@ -195,8 +195,37 @@ testing:
 claude --plugin-dir plugin
 ```
 
-The wheel ships `src/punt_lux` only; no plugin file is in it, so installing
-the CLI (`uv tool install`, `install.sh`, or `pip`) installs no plugin.
+The wheel bundles OpenCode, Pi and Devin. Claude Code uses the marketplace.
+Users install and upgrade through `install.sh`. `make install` and
+`make install-opencode` are developer tools for testing a local build.
+
+### OpenCode Installer Acceptance
+
+Use Linux with Xvfb, xdotool, ImageMagick, tmux and OpenCode on PATH. From
+the repository root, build the three wheels for `install.sh` in `dist/`:
+
+```bash
+uv sync --locked --extra display
+```
+
+```bash
+uv run --locked python tools/opencode_release.py
+```
+
+```bash
+uv build --wheel --all-packages
+```
+
+```bash
+npm --prefix plugins/opencode run test:installed -- --tui
+```
+
+The test uses `UV_CONSTRAINT` to select the local packages for the version
+pinned by `install.sh`. Set `LUX_TEST_PREVIOUS_WHEELS` to an absolute directory
+with a distinct build of the same version to test a changed discovery target.
+CI uses a build with an extra source comment for this check. The test also
+reinstalls the candidate with wake enabled. Screenshots go to `.tmp/opencode/`.
+Use `--packed` separately for the npm package test.
 
 ### Visual Verification
 
