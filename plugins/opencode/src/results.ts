@@ -104,6 +104,10 @@ export async function formatResult(name: string, result: CallToolResult): Promis
   const { text, error } = detail
   if (name === 'display_screenshot') {
     if (error) {
+      // The Hub refused the Display and named the fix. Its text can hold words tested below.
+      if (/`lux [a-z]+ restart`/.test(text)) {
+        return failure(text)
+      }
       if (/already waiting|busy/i.test(text)) {
         return failure('Display busy: a capture is already waiting for a frame.')
       }

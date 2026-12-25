@@ -122,15 +122,16 @@ class TestDisplayCompatibility:
         client, display = socket.socketpair()
         with client, display, patch.object(connector, "_connect_message") as identity:
             display.sendall(encode_frame(raw))
-            with pytest.raises(DisplayNotConnectedError, match="Restart luxd-display"):
+            with pytest.raises(DisplayNotConnectedError, match=r"lux \w+ restart"):
                 connector.complete_handshake(client, "old-display", 1)
             identity.assert_not_called()
             assert client.fileno() == -1
             display.settimeout(1)
             assert display.recv(1) == b""
-        assert "protocol 0.11" in caplog.text
-        assert "make restart" in caplog.text
-        assert "lux display restart" in caplog.text
+        assert "the Hub speaks 0.11" in caplog.text
+        assert ("lux hub restart" if version == "9.0" else "lux display restart") in (
+            caplog.text
+        )
 
     def test_the_current_display_is_accepted(self) -> None:
         connector = HandshakeConnector(name="lux", kind="test")
@@ -175,9 +176,9 @@ class TestDisplayCompatibility:
                             side_effect=AssertionError("must reuse the live Display"),
                         ),
                         pytest.raises(
-                            DisplayNotConnectedError, match="Restart luxd-display"
+                            DisplayNotConnectedError, match=r"lux \w+ restart"
                         ),
                     ):
                         connector.dial(1)
                     assert future.result(timeout=5) == [b"", b""]
-        assert "Restart luxd-display" in caplog.text
+        assert "lux display restart" in caplog.text

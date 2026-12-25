@@ -79,8 +79,9 @@
 
 - A terminal that cannot connect because Lux and the terminal daemon are on
   different versions names the command that fixes it, and the message wraps instead
-  of being cut off. When the Hub refuses a Display on another version, agents and
-  the CLI get that reason and the command, not "not running".
+  of being cut off. When the Hub refuses a Display on another version, agents, the
+  CLI and `lux display restart` say which side is older and what to run, not "not
+  running". The installer also says when it left a running Display on the old version.
 
 - Lux has its own two themes, **Dark** (default) and **Light**, under Lux >
   Settings > Theme. Every part of the window follows them, open terminals

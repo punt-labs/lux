@@ -7,28 +7,40 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 _VERIFY = "# --- Step 10: Verify ---"
+_SERVICES = "# --- Step 5: Register luxd service ---"
+_HEALTH = "# --- Step 6: Health-check luxd ---"
+_DISPLAY_WARNING = (
+    "The Display was not restarted. Run `lux display restart` to update it."
+)
 _SETTINGS_END = 'MARKETPLACE_REPO="'
 
 
 def _run_install_tail(
-    tmp_path: Path, *, doctor_exit: int, running: str = ""
+    tmp_path: Path, *, doctor_exit: int, running: str = "", options: str = ""
 ) -> subprocess.CompletedProcess[str]:
     """Run the shipped shell options, helpers and verify-to-done steps.
 
     The preamble (``set -eu``, colors, ``info``/``fail``) and the tail from the
     verify step to the end are the script's own text, run by ``sh`` as shipped.
+    ``options`` sets ``selection`` and ``local_display`` as the script's argument
+    parser does, and then the service steps run too, before the verify step.
     """
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
-    for marker in (_SETTINGS_END, _VERIFY):
+    for marker in (_SETTINGS_END, _SERVICES, _HEALTH, _VERIFY):
         # Without both markers the split would run the whole real installer.
         assert marker in script, f"install.sh lost the marker {marker!r}"
     preamble = script.split(_SETTINGS_END, 1)[0]
     tail = script.split(_VERIFY, 1)[1]
+    if options:
+        services = script.split(_SERVICES, 1)[1].split(_HEALTH, 1)[0]
+        tail = f"{options}\n{services}\n{tail}"
     binary = tmp_path / "lux"
     binary.write_text(
-        f'#!/bin/sh\n[ "$1" = doctor ] && exit {doctor_exit}\nexit 0\n',
+        f'#!/bin/sh\necho "ran: $*"\n[ "$1" = doctor ] && exit {doctor_exit}\nexit 0\n',
         encoding="utf-8",
     )
     binary.chmod(0o755)
@@ -89,3 +101,43 @@ def test_no_terminal_daemon_means_no_terminal_warning(tmp_path: Path) -> None:
 def test_the_installer_never_restarts_the_terminal_daemon() -> None:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     assert '"$BINARY" terminal' not in script
+
+
+@pytest.mark.parametrize(
+    "options",
+    ["selection=none; local_display=1", "selection=claude; local_display=0"],
+    ids=["no-plugin", "no-display"],
+)
+def test_a_display_left_running_is_named_with_its_restart_command(
+    tmp_path: Path, options: str
+) -> None:
+    result = _run_install_tail(
+        tmp_path, doctor_exit=0, running="luxd-display", options=options
+    )
+    assert result.returncode == 0, result.stderr
+    assert "ran: display" not in result.stdout
+    assert _DISPLAY_WARNING in result.stdout.split("is ready!", 1)[1]
+
+
+def test_a_display_the_installer_restarted_gets_no_warning(tmp_path: Path) -> None:
+    result = _run_install_tail(
+        tmp_path,
+        doctor_exit=0,
+        running="luxd-display",
+        options="selection=claude; local_display=1",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "ran: display restart" in result.stdout
+    assert _DISPLAY_WARNING not in result.stdout
+
+
+@pytest.mark.parametrize("selection", ["none", "claude"])
+def test_no_running_display_means_no_display_warning(
+    tmp_path: Path, selection: str
+) -> None:
+    result = _run_install_tail(
+        tmp_path, doctor_exit=0, options=f"selection={selection}; local_display=1"
+    )
+    assert result.returncode == 0, result.stderr
+    assert "ran: display restart" not in result.stdout
+    assert _DISPLAY_WARNING not in result.stdout

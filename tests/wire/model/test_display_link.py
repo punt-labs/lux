@@ -692,7 +692,7 @@ class TestErrorHandling:
             )
             with (
                 caplog.at_level("WARNING", logger="punt_lux.hub.handshake_connector"),
-                pytest.raises(RuntimeError, match="Expected ReadyMessage"),
+                pytest.raises(RuntimeError, match="not a ReadyMessage"),
             ):
                 client.connect()
             assert any(
