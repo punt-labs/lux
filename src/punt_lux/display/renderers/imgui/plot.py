@@ -26,6 +26,7 @@ from imgui_bundle import ImVec2, imgui, implot
 
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.renderers.imgui.plot_axis_setup import PlotAxisSetup
+from punt_lux.display.renderers.imgui.plot_ink import PlotInk
 from punt_lux.display.renderers.imgui.plot_viewport import PlotViewport
 from punt_lux.wire.model.elements.plot import PlotElement
 
@@ -48,7 +49,8 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         elem = self._elem
         imgui.push_id(elem.id)
         try:
-            self._paint_plot(elem)
+            with PlotInk(imgui, implot).worn():
+                self._paint_plot(elem)
         finally:
             imgui.pop_id()
 

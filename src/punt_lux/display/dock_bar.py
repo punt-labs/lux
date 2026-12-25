@@ -13,19 +13,18 @@ from typing import TYPE_CHECKING, Any, Self, final
 from imgui_bundle import ImVec2
 
 from punt_lux.display.dock_pill import DockPill
+from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.display.theme.scale import Scale
 
 if TYPE_CHECKING:
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
 
-__all__ = ["DOCK_BAR_HEIGHT", "DockBar"]
+__all__ = ["DockBar"]
 
-# Height of the strip. The World panel hit-tests before the bar is painted, so it
-# rejects this region by hand and needs the same number.
-DOCK_BAR_HEIGHT = 28.0
-
-_PILL_PAD = 6.0
-_PILL_GAP = 4.0
+_PILL_SIDE = 10.0  # from the bar's ends
+_PILL_TOP = 5.0  # leaves a 20 px chip in the 30 px bar
+_PILL_GAP = 6.0
 
 
 @final
@@ -45,6 +44,11 @@ class DockBar:
     _scenes: SceneReplica
     _addressing: AddressRendering
     __slots__ = ("_addressing", "_imgui", "_scenes")
+
+    @staticmethod
+    def height() -> float:
+        """Return the bar's height at the worn scale."""
+        return Scale.px(LuxTheme.BAR_HEIGHT)
 
     def __new__(
         cls, imgui: Any, scenes: SceneReplica, addressing: AddressRendering
@@ -66,12 +70,12 @@ class DockBar:
         if not docked:
             return
         viewport = self._imgui.get_main_viewport()
-        top = viewport.pos.y + viewport.size.y - DOCK_BAR_HEIGHT
+        top = viewport.pos.y + viewport.size.y - self.height()
         self._paint_chrome(left=viewport.pos.x, top=top, width=viewport.size.x)
         self._paint_pills(
             docked,
-            ImVec2(viewport.pos.x + _PILL_PAD, top + _PILL_PAD),
-            viewport.pos.x + viewport.size.x - _PILL_PAD,
+            ImVec2(viewport.pos.x + Scale.px(_PILL_SIDE), top + Scale.px(_PILL_TOP)),
+            viewport.pos.x + viewport.size.x - Scale.px(_PILL_SIDE),
             clickable=self._clickable(any_frame_hovered=any_frame_hovered),
         )
 
@@ -96,14 +100,14 @@ class DockBar:
         style = imgui.get_style()
         draw.add_rect_filled(
             ImVec2(left, top),
-            ImVec2(left + width, top + DOCK_BAR_HEIGHT),
-            imgui.get_color_u32(style.color_(imgui.Col_.title_bg)),
+            ImVec2(left + width, top + self.height()),
+            imgui.get_color_u32(style.color_(imgui.Col_.menu_bar_bg)),
         )
-        draw.add_line(
+        # A filled strip, not a line: a line is smoothed across two pixel rows.
+        draw.add_rect_filled(
             ImVec2(left, top),
-            ImVec2(left + width, top),
-            imgui.get_color_u32(style.color_(imgui.Col_.border)),
-            1.0,
+            ImVec2(left + width, top + Scale.px(1.0)),
+            imgui.get_color_u32(style.color_(imgui.Col_.separator)),
         )
 
     def _paint_pills(
@@ -112,7 +116,7 @@ class DockBar:
         """Lay pills out left to right, ellipsizing once they run out of room."""
         imgui = self._imgui
         draw = imgui.get_foreground_draw_list()
-        height = DOCK_BAR_HEIGHT - _PILL_PAD * 2.0
+        height = self.height() - Scale.px(_PILL_TOP) * 2.0
         pill_x = anchor.x
 
         for frame in docked:
@@ -130,7 +134,7 @@ class DockBar:
             pill.paint(draw, hovered=hovered)
             if hovered and clickable:
                 pill.restore(self._scenes)
-            pill_x = pill.right + _PILL_GAP
+            pill_x = pill.right + Scale.px(_PILL_GAP)
 
     def _paint_ellipsis(self, draw: Any, anchor: ImVec2, height: float) -> None:
         """Say that pills were left out, where the next one would have gone."""

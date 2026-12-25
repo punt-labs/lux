@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.keys.chord import Platform
 from punt_lux.display.menus.entries import MenuItem, MenuSeparator
 from punt_lux.display.menus.help_menu import HelpMenu
 from punt_lux.display.menus.model import Submenu
@@ -126,7 +127,11 @@ class OwnMenus:
                 MenuItem("Increase Font", lambda: self._step_font(_FONT_STEP)),
                 MenuItem("Decrease Font", lambda: self._step_font(-_FONT_STEP)),
                 MenuSeparator(),
-                MenuItem("Quit", self._chrome.quit, shortcut="Cmd+Q"),
+                MenuItem(
+                    "Quit",
+                    self._chrome.quit,
+                    shortcut=Platform.current().quit_shortcut,
+                ),
             ],
         )
 

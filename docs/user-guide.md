@@ -119,10 +119,13 @@ Top, Borderless and Opacity. Tile Frames turns tiling on or off. Frame Names
 shows or hides the names in the frame borders; both are on by default. Neither
 setting is kept when the window restarts.
 
-Theme offers two: **Black is Black** (the default, light on black) and **White
-is White** (dark on white). The theme covers terminals too: their background,
-text, cursor, selection and 16 named colours change at once, and the shells keep
-running. Colours a program chooses itself (24-bit or 256-colour) stay as sent.
+Theme offers two: **Dark** (the default, light on dark) and **Light**
+(dark on white). One choice changes the bars, menus, frames, widgets and
+terminals together: a terminal's background, text, cursor, selection and 16 named
+colours change at once, and the shells keep running. The selected frame has a
+solid border in the text's ink colour. Terminal text that would be hard to
+read on its background, whatever colour the program chose, is darkened or
+lightened in the same hue until it reads; block and Powerline shapes stay as sent.
 The choice is not kept when the window restarts.
 
 ## Sessions, Applets, and the Projects Menu

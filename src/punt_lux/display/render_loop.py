@@ -225,8 +225,8 @@ class RenderLoop:
         from imgui_bundle import immapp
 
         runner_params = DisplaySetup.parameters()
-        runner_params.callbacks.show_menus = self._menus.show_menus
         runner_params.callbacks.post_init = self._on_post_init
+        runner_params.callbacks.setup_imgui_style = self._settings.restyle
         runner_params.callbacks.show_gui = functools.partial(
             self._turn.run,
             self._intake.begin_frame,
@@ -290,8 +290,11 @@ class RenderLoop:
     def _render_scene(self) -> None:
         from imgui_bundle import imgui
 
-        imgui.get_style().font_scale_main = self._settings.font_scale
+        style = imgui.get_style()
+        style.font_scale_main = self._settings.font_scale
+        self._settings.hold_sizes(style)
 
+        self._menus.render_bar(imgui)
         DisplaySetup.background(imgui)
         self._imgui_renderer_factory.popups.begin_frame()
         self._keys.run()

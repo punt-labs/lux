@@ -12,10 +12,14 @@ from punt_lux.display.theme.tile_border import TileBorder
 class _Imgui:
     def __init__(self) -> None:
         self.calls: list[tuple[str, object]] = []
-        self.Col_ = SimpleNamespace(border=SimpleNamespace(value=5))
+        self.Col_ = SimpleNamespace(
+            border=SimpleNamespace(value=5), window_bg=SimpleNamespace(value=6)
+        )
         self.StyleVar_ = SimpleNamespace(
             window_border_size=SimpleNamespace(value=1),
-            window_rounding=SimpleNamespace(value=2),
+            window_padding=SimpleNamespace(value=2),
+            frame_padding=SimpleNamespace(value=3),
+            item_spacing=SimpleNamespace(value=4),
         )
 
     def push_style_color(self, which: int, colour: object) -> None:
@@ -24,18 +28,18 @@ class _Imgui:
     def push_style_var(self, which: int, value: float) -> None:
         self.calls.append(("var", (which, value)))
 
-    def pop_style_var(self, count: int) -> None:
+    def pop_style_var(self, count: int = 1) -> None:
         self.calls.append(("pop_var", count))
 
-    def pop_style_color(self) -> None:
-        self.calls.append(("pop_colour", 1))
+    def pop_style_color(self, count: int = 1) -> None:
+        self.calls.append(("pop_colour", count))
 
 
 def _run(*, is_selected: bool) -> list[tuple[str, object]]:
     imgui = _Imgui()
     with TileBorder(
         cast("Any", imgui),
-        LuxTheme.black_is_black(),
+        LuxTheme.dark(),
         is_selected=is_selected,
     ):
         pass
@@ -46,23 +50,23 @@ def test_selected_tile_gets_the_bright_two_pixel_square_border() -> None:
     calls = _run(is_selected=True)
     assert calls[0] == (
         "colour",
-        (5, LuxTheme.black_is_black().active_border.as_tuple()),
+        (5, LuxTheme.dark().palette.ink.as_tuple()),
     )
     assert ("var", (1, 2.0)) in calls
-    assert ("var", (2, 0.0)) in calls
+    assert ("colour", (6, LuxTheme.dark().palette.frame.as_tuple())) in calls
 
 
 def test_other_tiles_get_the_dim_border() -> None:
     calls = _run(is_selected=False)
     assert calls[0] == (
         "colour",
-        (5, LuxTheme.black_is_black().inactive_border.as_tuple()),
+        (5, LuxTheme.dark().palette.border.as_tuple()),
     )
 
 
 def test_every_push_is_popped() -> None:
     calls = _run(is_selected=True)
-    assert calls[-2:] == [("pop_var", 2), ("pop_colour", 1)]
+    assert calls[-2:] == [("pop_var", 2), ("pop_colour", 2)]
 
 
 _Point = tuple[float, float]
@@ -98,6 +102,7 @@ class _NameImgui:
 
     ImVec2 = staticmethod(_vec2)
     Col_ = SimpleNamespace(window_bg="window_bg")
+    StyleVar_ = SimpleNamespace(item_spacing=SimpleNamespace(value=4))
 
     def __init__(self, tile_width: float = 400.0) -> None:
         self.draw = _DrawList()
@@ -125,6 +130,12 @@ class _NameImgui:
     def dummy(self, _size: object) -> None:
         self.layout_calls += 1
 
+    def push_style_var(self, _which: int, _value: object) -> None:
+        return None
+
+    def pop_style_var(self) -> None:
+        return None
+
 
 def _name(
     title: str,
@@ -135,7 +146,7 @@ def _name(
     imgui = _NameImgui(tile_width)
     border = TileBorder(
         cast("Any", imgui),
-        LuxTheme.black_is_black(),
+        LuxTheme.dark(),
         is_selected=is_selected,
     )
     border.paint_name(title)
@@ -160,15 +171,15 @@ def test_the_name_breaks_the_border_line_behind_it() -> None:
     assert high[0] > imgui.draw.texts[0][0][0] + 7.0 * len("Build log")
 
 
-def test_the_selected_name_takes_the_border_colour_and_others_stay_grey() -> None:
+def test_the_selected_name_is_in_full_text_and_others_are_dim() -> None:
     selected = _name("Build log", is_selected=True)
     other = _name("Build log", is_selected=False)
     assert selected.draw.texts[0][1] != other.draw.texts[0][1]
     assert selected.draw.texts[0][1] == selected.get_color_u32(
-        LuxTheme.black_is_black().active_border.as_tuple()
+        LuxTheme.dark().palette.text.as_tuple()
     )
     assert other.draw.texts[0][1] == other.get_color_u32(
-        LuxTheme.black_is_black().inactive_name.as_tuple()
+        LuxTheme.dark().palette.dim.as_tuple()
     )
 
 
@@ -179,3 +190,21 @@ def test_a_long_name_is_elided_to_the_tile_width() -> None:
     assert text.endswith("\u2026")
     assert title.startswith(text.removesuffix("\u2026"))
     assert pos[0] + 7.0 * len(text) <= 100.0 + 120.0
+
+
+def test_a_selected_name_bolds_only_its_last_part() -> None:
+    imgui = _name("lux :: Vox", is_selected=True)
+    theme = LuxTheme.dark()
+
+    drawn = [(text, colour) for _, colour, text in imgui.draw.texts]
+
+    assert drawn == [
+        ("lux :: ", hash(theme.name_for(is_selected=False).as_tuple()) & 0xFFFF),
+        ("Vox", hash(theme.name_for(is_selected=True).as_tuple()) & 0xFFFF),
+    ]
+
+
+def test_an_unselected_name_is_drawn_in_one_piece() -> None:
+    imgui = _name("lux :: Vox", is_selected=False)
+
+    assert [text for _, _, text in imgui.draw.texts] == ["lux :: Vox"]

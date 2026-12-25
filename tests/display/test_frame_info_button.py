@@ -21,12 +21,14 @@ from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.menus.frame_info_glyph import FrameInfoGlyph
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.window_hints import WindowHints
+from punt_lux.display.theme.float_border import FloatBorder
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import SceneMessage, TextElement
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
+from tests.display.imgui_doubles import FloatBorderCalls
 from tests.geometry_doubles import fake_imgui_internal
 
 if TYPE_CHECKING:
@@ -43,7 +45,7 @@ _PLACEMENT = WindowPlacement(
 # [(463.5, 103.75), (476.0, 116.25)].
 _ON_BUTTON = (470.0, 110.0)
 _OFF_BUTTON = (0.0, 0.0)
-_EXPECTED_ANCHOR = (463.5, 103.75)
+_EXPECTED_ANCHOR = (457.0, 104.5)
 
 
 def _make_server() -> RenderLoop:
@@ -104,6 +106,9 @@ class _DrawList:
     texts: list[tuple[float, float, str]]
     __slots__ = ("rects", "texts")
 
+    def add_line(self, *_args: object, **_kwargs: object) -> None:
+        """Accept the title rule, which this double does not record."""
+
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.rects = []
@@ -129,6 +134,7 @@ class _Colors:
     button = "button"
     button_hovered = "button_hovered"
     text = "text"
+    border = SimpleNamespace(value=5)
 
 
 class _Buttons:
@@ -145,9 +151,15 @@ class _Style:
         return name
 
 
-class _FakeImgui:
+class _FakeImgui(FloatBorderCalls):
     """A minimal ImGui stand-in scripting ``begin`` plus the button surface."""
 
+    StyleVar_ = SimpleNamespace(
+        window_border_size=SimpleNamespace(value=1),
+        window_padding=SimpleNamespace(value=2),
+        frame_padding=SimpleNamespace(value=3),
+        item_spacing=SimpleNamespace(value=4),
+    )
     Cond_ = SimpleNamespace(
         always=SimpleNamespace(value=0), first_use_ever=SimpleNamespace(value=0)
     )
@@ -297,7 +309,7 @@ def test_the_disc_is_painted_where_the_title_floor_reserves_it(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=False)
     window_right = fake.get_window_pos().x + fake.get_window_size().x
-    band = fake.get_frame_height()
+    band = FloatBorder.title_band()
 
     server._painter.paint(_frame(), fake, _PLACEMENT)
 
@@ -412,7 +424,8 @@ def test_a_frame_without_a_title_bar_draws_no_glyph(
 
     server._painter.paint(frame, fake, _PLACEMENT)
 
-    assert not fake.draw.rects
+    # The float's shadow is all large rects; the glyph's disc would be a small one.
+    assert not [r for r in fake.draw.rects if r[2] - r[0] < 50.0]
     assert not fake.draw.texts
 
 

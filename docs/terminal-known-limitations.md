@@ -45,7 +45,7 @@ terminal; P2 is polish.
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
-| 3.1 | Programs are not told the theme | P2 | partial | Terminals follow Black is Black and White is White. `luxd-pty` answers a program's background-colour query without knowing the theme, so a program that asks may pick colours for the wrong background. |
+| 3.1 | Programs are not told the theme | P2 | partial | Terminals follow Dark and Light. `luxd-pty` answers a program's background-colour query without knowing the theme, so a program that asks may pick colours for the wrong background. |
 | 3.2 | No font size control for the terminal | P1 | missing | The font is fixed at 14 px (times Lux's UI scale). Needs zoom (Cmd +/-/0) and a setting. ImGui 1.92 loads glyphs on demand at any size, so this is cheap. |
 | 3.3 | Font choice is fixed (Inconsolata) | P2 | missing | Let users pick an installed monospace font. |
 | 3.4 | Bold and italic are faked | P1 | partial | Bold is drawn twice, slightly offset; italic isn't drawn. Load the font's real bold, italic and bold-italic faces. |

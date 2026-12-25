@@ -25,6 +25,11 @@ class Platform(Enum):
         return cls.MAC if sys.platform == "darwin" else cls.OTHER
 
     @property
+    def quit_shortcut(self) -> str:
+        """Return Quit's key as a menu names it; empty where the system has none."""
+        return "Cmd+Q" if self is Platform.MAC else ""
+
+    @property
     def absorbed_by_lux(self) -> frozenset[Modifier]:
         """Return the modifiers a press reports as the Lux modifier, never alone.
 

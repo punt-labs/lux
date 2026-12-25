@@ -9,10 +9,13 @@ from unittest.mock import MagicMock
 import pytest
 from imgui_bundle import hello_imgui
 
+from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 from punt_lux.display.window_settings import WindowSettings
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from punt_lux.display.theme.lux_theme import LuxTheme
 
 
 @pytest.fixture
@@ -30,11 +33,11 @@ class TestDefaults:
         assert settings.decorated is True
         assert settings.opacity == 1.0
         assert settings.font_scale == 1.0
-        assert settings.current_theme == "black_is_black"
+        assert settings.current_theme == "dark"
         assert settings.tile_names_shown is True
         assert [t.title for t in settings.themes] == [
-            "Black is Black",
-            "White is White",
+            "Dark",
+            "Light",
         ]
 
 
@@ -87,52 +90,56 @@ class TestTileNames:
 
 
 @pytest.fixture
-def applied(monkeypatch: pytest.MonkeyPatch) -> list[object]:
-    """The HelloImGui themes put on the window."""
-    themes: list[object] = []
-    monkeypatch.setattr(hello_imgui, "apply_theme", themes.append)
+def applied(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The names of the themes written into ImGui's style."""
+    themes: list[str] = []
+
+    def write(_writer: ImGuiStyleWriter, theme: LuxTheme) -> None:
+        themes.append(theme.name)
+
+    monkeypatch.setattr(ImGuiStyleWriter, "write", write)
     return themes
 
 
 class TestThemes:
     def test_starting_wears_black_and_stops_later_reshows_stealing_focus(
-        self, window: MagicMock, applied: list[object]
+        self, window: MagicMock, applied: list[str]
     ) -> None:
         WindowSettings().start()
 
-        assert applied == [hello_imgui.ImGuiTheme_.black_is_black]
+        assert applied == ["dark"]
         window.set_focus_on_show.assert_called_once_with(focus=False)
 
     def test_a_known_theme_is_applied_remembered_and_passed_on(
-        self, applied: list[object]
+        self, applied: list[str]
     ) -> None:
         heard: list[str] = []
         settings = WindowSettings(lambda theme: heard.append(theme.name))
 
-        settings.apply_theme("white_is_white")
+        settings.apply_theme("light")
 
-        assert applied == [hello_imgui.ImGuiTheme_.white_is_white]
-        assert settings.current_theme == "white_is_white"
-        assert heard == ["white_is_white"]
+        assert applied == ["light"]
+        assert settings.current_theme == "light"
+        assert heard == ["light"]
 
     def test_any_other_theme_is_refused_naming_the_two(
-        self, caplog: pytest.LogCaptureFixture, applied: list[object]
+        self, caplog: pytest.LogCaptureFixture, applied: list[str]
     ) -> None:
         settings = WindowSettings()
 
         with caplog.at_level("WARNING"):
             settings.apply_theme("darcula")
 
-        assert settings.current_theme == "black_is_black"
+        assert settings.current_theme == "dark"
         assert applied == []
-        assert "'black_is_black' and 'white_is_white'" in caplog.text
+        assert "'dark' and 'light'" in caplog.text
 
 
 class TestReports:
     def test_the_theme_report_names_the_current_theme_and_both_themes(self) -> None:
         assert WindowSettings().theme_report() == {
-            "current": "black_is_black",
-            "available": ["black_is_black", "white_is_white"],
+            "current": "dark",
+            "available": ["dark", "light"],
         }
 
     def test_the_window_report_carries_every_setting_and_the_idle_rate(

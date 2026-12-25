@@ -12,7 +12,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self, final
 
-from punt_lux.display.dock_bar import DOCK_BAR_HEIGHT
+from punt_lux.display.dock_bar import DockBar
+from punt_lux.display.menus.bar_ink import BarInk
+from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.display.theme.scale import Scale
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -31,13 +34,57 @@ _PANEL_WIDTH = 220.0
 
 @final
 class MenuBar:
-    """Show the menu model as the application menu bar."""
+    """Show the menu model as the application menu bar.
+
+    Menu names are dim; the Lux menu and the open one are in full text.
+    """
 
     __slots__ = ()
 
     def render(self, imgui: Any, menu: Callable[[], MenuModel]) -> None:
         """Render every menu in the model as a top-level bar menu."""
-        menu().render(imgui)
+        style = imgui.get_style()
+        padding = (Scale.px(LuxTheme.BAR_HEIGHT) - imgui.get_font_size()) / 2.0
+        imgui.push_style_var(
+            imgui.StyleVar_.frame_padding.value, (style.frame_padding.x, padding)
+        )
+        # No border: the bar has a hairline on one side only.
+        imgui.push_style_var(imgui.StyleVar_.window_border_size.value, 0.0)
+        # The first name's text lands 19 px in: 10 of bar and 9 of its own.
+        imgui.push_style_var(
+            imgui.StyleVar_.window_padding.value, Scale.pair(14.0, 8.0)
+        )
+        opened = imgui.begin_main_menu_bar()
+        imgui.pop_style_var(3)
+        if not opened:
+            return
+        try:
+            self._rule(imgui)
+            ink = BarInk(imgui)
+            sections = menu().sections
+            # A bar parts its names by twice this: 9 px each and 4 between.
+            imgui.push_style_var(
+                imgui.StyleVar_.item_spacing.value, Scale.pair(11.0, 8.0)
+            )
+            try:
+                for section in sections:
+                    section.render(imgui, ink=ink)
+            finally:
+                imgui.pop_style_var()
+        finally:
+            imgui.end_main_menu_bar()
+
+    @staticmethod
+    def _rule(imgui: Any) -> None:
+        """Draw the hairline on the side of the bar that faces the frames."""
+        origin = imgui.get_window_pos()
+        y = origin.y + imgui.get_window_height() - 0.5
+        imgui.get_window_draw_list().add_line(
+            (origin.x, y),
+            (origin.x + imgui.get_window_width(), y),
+            imgui.get_color_u32(imgui.get_style().color_(imgui.Col_.separator)),
+            1.0,
+        )
 
 
 @final
@@ -123,7 +170,7 @@ class WorldPanel:
         if not any(frame.is_docked for frame in self._get_frames().values()):
             return False
         viewport = imgui.get_main_viewport()
-        bar_top = viewport.pos.y + viewport.size.y - DOCK_BAR_HEIGHT
+        bar_top = viewport.pos.y + viewport.size.y - DockBar.height()
         return bool(imgui.get_mouse_pos().y >= bar_top)
 
     def _place(self, imgui: Any) -> None:

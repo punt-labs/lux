@@ -191,13 +191,13 @@ class TestTheDisplaysOwnItems:
     def test_choosing_a_theme_applies_it(self) -> None:
         chosen: list[str] = []
         manager = _manager(
-            get_themes=lambda: [FakeTheme("white_is_white")],
+            get_themes=lambda: [FakeTheme("light")],
             on_theme_selected=chosen.append,
         )
 
-        manager.render_bar(FakeImGui(("White Is White",)))
+        manager.render_bar(FakeImGui(("Light",)))
 
-        assert chosen == ["white_is_white"]
+        assert chosen == ["light"]
 
     def test_increasing_the_font_steps_up_and_stops_at_the_ceiling(self) -> None:
         scales: list[float] = []

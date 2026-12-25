@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self, final
 
+from punt_lux.display.menus.name_ink import PlainInk
+from punt_lux.display.menus.popup_frame import PopupFrame
 from punt_lux.display.menus.wire_decode import WireMenuDecoder
 
 if TYPE_CHECKING:
@@ -30,9 +32,12 @@ if TYPE_CHECKING:
     from punt_lux.display.keys.key_map import MenuBinding
     from punt_lux.display.menus.entries import MenuEntry
     from punt_lux.display.menus.menu_click import MenuHandlers
+    from punt_lux.display.menus.name_ink import NameInk
     from punt_lux.display.menus.wire import WireMenu
 
 __all__ = ["MenuModel", "Submenu"]
+
+_PLAIN = PlainInk()
 
 
 @final
@@ -80,15 +85,21 @@ class Submenu:
         for entry in self._entries:
             yield from entry.bindings()
 
-    def render(self, imgui: Any, id_suffix: str = "") -> bool:
+    def render(self, imgui: Any, id_suffix: str = "", ink: NameInk = _PLAIN) -> bool:
         """Render the menu, reporting any entry activation.
 
-        *id_suffix* (never shown) separates the two surfaces' ImGui ids.
+        *id_suffix* (never shown) separates the two surfaces' ImGui ids; *ink*
+        colours the menu's own name, not its entries.
         """
-        if not imgui.begin_menu(f"{self._label}{id_suffix}"):
+        imgui_id = f"{self._label}{id_suffix}"
+        frame = PopupFrame(imgui)
+        with frame.opening(), ink.over(self.label, imgui_id):
+            opened = imgui.begin_menu(imgui_id)
+        if not opened:
             return False
         try:
-            return self._render_entries(self._entries, imgui)
+            with frame.items():
+                return self._render_entries(self._entries, imgui)
         finally:
             imgui.end_menu()
 

@@ -28,6 +28,7 @@ from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
+from tests.display.imgui_doubles import FloatBorderCalls
 from tests.geometry_doubles import fake_imgui_internal
 
 if TYPE_CHECKING:
@@ -64,9 +65,16 @@ def _frame(end_action: EndAction = "hub_remove") -> Frame:
     )
 
 
-class _FakeImgui:
+class _FakeImgui(FloatBorderCalls):
     """A minimal ImGui stand-in scripting ``begin`` and the docked state."""
 
+    Col_ = SimpleNamespace(border=SimpleNamespace(value=5))
+    StyleVar_ = SimpleNamespace(
+        window_border_size=SimpleNamespace(value=1),
+        window_padding=SimpleNamespace(value=2),
+        frame_padding=SimpleNamespace(value=3),
+        item_spacing=SimpleNamespace(value=4),
+    )
     _expanded: bool
     _docked: bool
     _order: list[str]

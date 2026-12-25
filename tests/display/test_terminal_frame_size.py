@@ -13,6 +13,8 @@ from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
 from punt_lux.display.terminal.painter import CellGrid
+from punt_lux.display.theme.float_border import FloatBorder
+from punt_lux.display.theme.scale import Scale
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import GroupElement, SceneMessage, TextElement
@@ -61,13 +63,13 @@ def _terminal_frame(initial_size: tuple[int, int] | None = None) -> Frame:
 
 def test_size_is_132_columns_by_40_rows_plus_the_frame_chrome(context: None) -> None:
     grid = CellGrid.for_current_font(imgui.ImVec2(0.0, 0.0))
-    style = imgui.get_style()
+    pad_x, pad_y = FloatBorder.content_pad()
 
     width, height = TerminalFrameSize.measure(imgui)
 
-    assert width == pytest.approx(132 * grid.cell_w + 2 * style.window_padding.x)
+    assert width == pytest.approx(132 * grid.cell_w + 2 * pad_x)
     assert height == pytest.approx(
-        40 * grid.cell_h + imgui.get_frame_height() + 2 * style.window_padding.y
+        40 * grid.cell_h + FloatBorder.title_band() + 2 * pad_y
     )
 
 
@@ -133,6 +135,46 @@ def test_a_terminal_frame_opens_at_132_by_40_through_real_imgui(
     expected = TerminalFrameSize.measure(imgui)
 
     assert _settled_size(_terminal_frame(), (300.0, 200.0), 6) == expected
+
+
+@pytest.fixture(params=[1.0, 1.25])
+def scaled(request: pytest.FixtureRequest) -> Iterator[None]:
+    """A context whose desktop scale is set before its first frame."""
+    imgui.create_context()
+    io = imgui.get_io()
+    io.set_ini_filename(None)
+    io.display_size = imgui.ImVec2(2000.0, 1400.0)
+    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    style = imgui.get_style()
+    style.font_scale_dpi = request.param
+    Scale.follow(style)
+    imgui.new_frame()
+    yield
+    imgui.end_frame()
+    style.font_scale_dpi = 1.0
+    Scale.follow(style)
+    imgui.destroy_context()
+
+
+def test_a_floating_terminal_has_room_for_132_by_40_inside_its_border(
+    scaled: None,
+) -> None:
+    frame = _terminal_frame()
+    placement = WindowPlacement(
+        placements={}, max_size=(2000.0, 1400.0), fits=ContentFits(), frames=()
+    )
+    room, cell = imgui.ImVec2(0.0, 0.0), (0.0, 0.0)
+    for _ in range(4):
+        imgui.end_frame()
+        imgui.new_frame()
+        placement.begin(frame, imgui, "f1", p_open=True, flags=0)
+        placement.keep_fitted(frame, imgui)
+        room = imgui.get_content_region_avail()
+        grid = CellGrid.for_current_font(imgui.ImVec2(0.0, 0.0))
+        cell = (grid.cell_w, grid.cell_h)
+        imgui.end()
+
+    assert (room.x // cell[0], room.y // cell[1]) == (132.0, 40.0)
 
 
 def test_a_terminal_frame_does_not_chase_its_grid(context: None) -> None:

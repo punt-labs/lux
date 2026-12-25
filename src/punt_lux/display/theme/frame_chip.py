@@ -8,6 +8,8 @@ if TYPE_CHECKING:
     from punt_lux.display.frame_presentation import Gesture
     from punt_lux.display.theme.lux_theme import LuxTheme
 
+from punt_lux.display.theme.scale import Scale
+
 __all__ = ["FrameChip"]
 
 
@@ -33,8 +35,8 @@ class FrameChip:
         _DOCK: "minimized",
         _END: "ended",
     }
-    _PAD_Y = 2.0
-    _EDGE = 1.0
+    _BUTTON: ClassVar[tuple[float, float]] = (26.0, 22.0)
+    _EDGE = 1.0  # the hairline at the chip's left and bottom
 
     _imgui: Any  # imgui_bundle ships no type stubs
     _theme: LuxTheme
@@ -53,29 +55,25 @@ class FrameChip:
         Returns ``info``, ``minimized`` or ``ended`` when a button was pressed.
         """
         imgui = self._imgui
-        style = imgui.get_style()
-        pad = style.frame_padding.x
-        spacing = style.item_spacing.x
         labels: tuple[str, ...] = (self._INFO, self._DOCK)
         if offers_end:
             labels = (*labels, self._END)
-        buttons = sum(self._button_width(label) for label in labels)
-        buttons += spacing * len(labels)
-        height = imgui.get_font_size() + 2.0 * (self._PAD_Y + self._EDGE)
+        edge = Scale.px(self._EDGE)
+        height = Scale.px(self._BUTTON[1]) + edge
         origin = imgui.get_window_pos()
         tile_width = imgui.get_window_width()
-        inset = self._theme.border_size
+        inset = Scale.px(self._theme.TILE_BORDER)
         strip_high = imgui.ImVec2(origin.x + tile_width, origin.y + inset + height)
         if not self._is_wanted(imgui.ImVec2(origin.x, origin.y), strip_high):
             return "none"
-        frame = 2.0 * (pad + self._EDGE)
-        width = min(frame + buttons, tile_width - 2.0 * inset)
+        buttons = Scale.px(self._BUTTON[0]) * len(labels)
+        width = min(edge + buttons, tile_width - 2.0 * inset)
         imgui.set_next_window_pos(
             imgui.ImVec2(origin.x + tile_width - width - inset, origin.y + inset)
         )
         imgui.set_next_window_size(imgui.ImVec2(width, height))
         tile_name = str(imgui.internal.get_current_window().name)
-        return self._window(labels, pad, tile_name)
+        return self._window(labels, tile_name)
 
     def _is_wanted(self, low: Any, high: Any) -> bool:
         """Return whether the pointer is in the strip ``low``..``high`` on our window.
@@ -95,7 +93,7 @@ class FrameChip:
             hovered.name == self._NAME or hovered.root_window == tile.root_window
         )
 
-    def _window(self, labels: tuple[str, ...], pad: float, tile_name: str) -> Gesture:
+    def _window(self, labels: tuple[str, ...], tile_name: str) -> Gesture:
         imgui = self._imgui
         theme = self._theme
         flags = imgui.WindowFlags_
@@ -106,34 +104,75 @@ class FrameChip:
             | flags.no_focus_on_appearing.value
             | flags.no_nav.value
         )
-        imgui.push_style_var(imgui.StyleVar_.window_padding.value, (pad, self._PAD_Y))
+        imgui.push_style_var(imgui.StyleVar_.window_padding.value, (0.0, 0.0))
         # ImGui's default minimum window size would make the chip taller than a line.
         imgui.push_style_var(imgui.StyleVar_.window_min_size.value, (1.0, 1.0))
-        imgui.push_style_var(imgui.StyleVar_.window_border_size.value, self._EDGE)
-        imgui.push_style_var(imgui.StyleVar_.window_rounding.value, theme.rounding)
+        imgui.push_style_var(imgui.StyleVar_.window_border_size.value, 0.0)
+        imgui.push_style_var(imgui.StyleVar_.item_spacing.value, (0.0, 0.0))
+        imgui.push_style_var(imgui.StyleVar_.frame_padding.value, (0.0, 0.0))
+        imgui.push_style_var(imgui.StyleVar_.frame_border_size.value, 0.0)
+        hover = theme.palette.hover.as_tuple()
+        imgui.push_style_color(imgui.Col_.window_bg.value, hover)
+        imgui.push_style_color(imgui.Col_.button.value, hover)
         imgui.push_style_color(
-            imgui.Col_.border.value, theme.inactive_border.as_tuple()
+            imgui.Col_.button_hovered.value, theme.palette.hairline.as_tuple()
         )
-        imgui.push_style_color(
-            imgui.Col_.window_bg.value, theme.chip_background.as_tuple()
-        )
-        imgui.push_style_color(imgui.Col_.text.value, theme.chip_text.as_tuple())
+        imgui.push_style_color(imgui.Col_.text.value, theme.palette.dim.as_tuple())
         imgui.begin(self._NAME, None, mask)
         # A click on the tile raises it over the chip; the chip takes its place back.
         imgui.internal.bring_window_to_display_front(
             imgui.internal.get_current_window()
         )
+        edge = Scale.px(self._EDGE)
+        gesture = self._buttons(labels, edge)
+        self._rule(edge)
+        self._hand_focus_back(tile_name)
+        imgui.end()
+        imgui.pop_style_color(4)
+        imgui.pop_style_var(6)
+        return gesture
+
+    def _buttons(self, labels: tuple[str, ...], edge: float) -> Gesture:
+        """Lay the buttons right of the rule, the hovered one's glyph in full."""
+        imgui = self._imgui
+        size = imgui.ImVec2(*Scale.pair(*self._BUTTON))
         gesture: Gesture = "none"
+        imgui.set_cursor_pos(imgui.ImVec2(edge, 0.0))
         for index, label in enumerate(labels):
             if index:
                 imgui.same_line()
-            if imgui.small_button(label):
+            if imgui.button(label, size):
                 gesture = self._GESTURES[label]
-        self._hand_focus_back(tile_name)
-        imgui.end()
-        imgui.pop_style_color(3)
-        imgui.pop_style_var(4)
+            if imgui.is_item_hovered():
+                self._brighten(label)
         return gesture
+
+    def _brighten(self, label: str) -> None:
+        imgui = self._imgui
+        shown = label.split("##")[0]
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        text = imgui.calc_text_size(shown)
+        at = imgui.ImVec2(
+            (low.x + high.x - text.x) / 2.0, (low.y + high.y - text.y) / 2.0
+        )
+        colour = imgui.get_color_u32(self._theme.palette.text.as_tuple())
+        imgui.get_window_draw_list().add_text(at, colour, shown)
+
+    def _rule(self, edge: float) -> None:
+        """Draw the 1 px grey line down the chip's left side and along its bottom."""
+        imgui = self._imgui
+        origin = imgui.get_window_pos()
+        right = origin.x + imgui.get_window_width()
+        bottom = origin.y + imgui.get_window_height()
+        colour = imgui.get_color_u32(self._theme.palette.border.as_tuple())
+        draw = imgui.get_window_draw_list()
+        corner = imgui.ImVec2(origin.x + edge, bottom)
+        draw.add_rect_filled(imgui.ImVec2(origin.x, origin.y), corner, colour)
+        draw.add_rect_filled(
+            imgui.ImVec2(origin.x, bottom - edge),
+            imgui.ImVec2(right, bottom),
+            colour,
+        )
 
     def _hand_focus_back(self, tile_name: str) -> None:
         """Give keyboard focus back to the tile when a click ends on the chip.
@@ -145,10 +184,3 @@ class FrameChip:
         imgui = self._imgui
         if imgui.is_window_hovered() and imgui.is_mouse_released(0):
             imgui.set_window_focus(tile_name)
-
-    def _button_width(self, label: str) -> float:
-        imgui = self._imgui
-        shown = label.split("##")[0]
-        return float(
-            imgui.calc_text_size(shown).x + 2.0 * imgui.get_style().frame_padding.x
-        )

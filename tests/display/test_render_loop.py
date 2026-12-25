@@ -19,9 +19,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 from unittest.mock import MagicMock
 
-from imgui_bundle import hello_imgui
-
 from punt_lux.display import RenderLoop
+from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 from punt_lux.wire.model import (
     CallbackMenuMessage,
     HubManifestMessage,
@@ -245,20 +244,20 @@ class TestContentRejectionFromUnidentifiedFd:
         admit(server, 10)
 
         with caplog.at_level("WARNING"):
-            feed(server, 10, ThemeMessage(theme="white_is_white"))
+            feed(server, 10, ThemeMessage(theme="light"))
 
-        assert server._settings.current_theme == "black_is_black"
+        assert server._settings.current_theme == "dark"
 
     def test_theme_from_a_hub_kind_fd_still_applies(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(hello_imgui, "apply_theme", MagicMock())
+        monkeypatch.setattr(ImGuiStyleWriter, "write", MagicMock())
         server = _make_server()
         identify(server, 10, name="lux-mcp", hub_id=_HUB)
 
-        feed(server, 10, ThemeMessage(theme="white_is_white"))
+        feed(server, 10, ThemeMessage(theme="light"))
 
-        assert server._settings.current_theme == "white_is_white"
+        assert server._settings.current_theme == "light"
 
     def test_the_unidentified_menu_rejection_surfaces_via_list_errors(self) -> None:
         server = _make_server()

@@ -7,7 +7,9 @@ from typing import ClassVar, Self
 
 from imgui_bundle import ImVec4, imgui
 
+from punt_lux.display.menus.popup_frame import PopupFrame
 from punt_lux.display.renderers._color import parse_hex_color
+from punt_lux.display.theme.worn_palette import WornPalette
 from punt_lux.wire.model.elements.text import TextElement
 
 __all__ = ["TextRenderer"]
@@ -19,10 +21,11 @@ type _Rgba = tuple[float, float, float, float]
 class TextRenderer:
     """Render a TextElement, honouring style + color + tooltip semantics."""
 
-    _STYLE_COLORS: ClassVar[dict[str, _Rgba]] = {
-        "caption": (0.6, 0.6, 0.6, 1.0),
-        "success": (0.2, 0.8, 0.2, 1.0),
-        "error": (0.9, 0.2, 0.2, 1.0),
+    # The palette role each coloured text style is drawn in.
+    _STYLE_ROLES: ClassVar[dict[str, str]] = {
+        "caption": "dim",
+        "success": "ok",
+        "error": "error",
     }
 
     def __new__(cls) -> Self:
@@ -46,7 +49,8 @@ class TextRenderer:
             if color is not None:
                 imgui.pop_style_color()
         if imgui.is_item_hovered(imgui.HoveredFlags_.for_tooltip.value):
-            imgui.set_tooltip(elem.tooltip or "")
+            with PopupFrame(imgui).edged():
+                imgui.set_tooltip(elem.tooltip or "")
 
     def _render_styled(self, elem: TextElement, color: _Rgba | None) -> None:
         if color is not None:
@@ -62,7 +66,7 @@ class TextRenderer:
         if style == "heading":
             imgui.separator_text(elem.content)
             return
-        if style in self._STYLE_COLORS:
+        if style in self._STYLE_ROLES:
             self._emit_style_colored(elem.content, style, color)
             return
         if style == "code":
@@ -78,7 +82,7 @@ class TextRenderer:
         if color is not None or style is None:
             imgui.text_wrapped(content)
             return
-        rgba = self._STYLE_COLORS[style]
+        rgba = getattr(WornPalette.current(), self._STYLE_ROLES[style]).as_tuple()
         imgui.push_style_color(imgui.Col_.text.value, ImVec4(*rgba))
         try:
             imgui.text_wrapped(content)

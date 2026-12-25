@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ def test_runner_defaults_and_font_callback(
     monkeypatch.setattr(MonitorWorkArea, "all_monitors", classmethod(lambda _c: ()))
     params = DisplaySetup.parameters()
     assert params.app_window_params.window_title == "Lux"
-    assert params.imgui_window_params.show_menu_bar
+    assert not params.imgui_window_params.show_menu_bar  # the surfaces draw it
     assert not params.imgui_window_params.show_status_bar
     assert params.fps_idling.fps_idle == 30.0
     assert isinstance(params.callbacks.load_additional_fonts.__self__, FontLoader)
@@ -37,36 +38,41 @@ def test_addons_include_plots_and_markdown() -> None:
     assert addons.with_markdown_options is not None or addons.with_markdown
 
 
-def test_background_installs_dockspace_before_drawing_idle(
+def test_background_fills_the_desktop_then_docks_then_draws_idle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     events: list[str] = []
 
-    class FakeFlag:
-        value = 7
-
-    class FakeDockFlags:
-        passthru_central_node = FakeFlag()
-
-    class FakeColor:
-        w = 0.94
-
-    class FakeStyle:
+    class FakeDrawList:
         @staticmethod
-        def color_(_index: object) -> FakeColor:
-            return FakeColor()
+        def add_rect_filled(*_args: object) -> None:
+            events.append("desktop")
 
-    class FakeCol:
-        window_bg = title_bg = title_bg_active = title_bg_collapsed = 0
-        menu_bar_bg = popup_bg = 0
+    def color_(_index: int) -> tuple[float, float, float, float]:
+        return (0.0, 0.0, 0.0, 1.0)
 
     class FakeImgui:
-        DockNodeFlags_ = FakeDockFlags
-        Col_ = FakeCol
+        DockNodeFlags_ = SimpleNamespace(passthru_central_node=SimpleNamespace(value=7))
+        Col_ = SimpleNamespace(docking_empty_bg=0)
 
         @staticmethod
-        def get_style() -> FakeStyle:
-            return FakeStyle()
+        def get_main_viewport() -> object:
+            return SimpleNamespace(
+                pos=SimpleNamespace(x=0.0, y=0.0),
+                size=SimpleNamespace(x=800.0, y=600.0),
+            )
+
+        @staticmethod
+        def get_style() -> object:
+            return SimpleNamespace(color_=color_)
+
+        @staticmethod
+        def get_color_u32(_colour: object) -> int:
+            return 0
+
+        @staticmethod
+        def get_window_draw_list() -> FakeDrawList:
+            return FakeDrawList()
 
         @staticmethod
         def dock_space_over_viewport(*, flags: int) -> None:
@@ -78,4 +84,4 @@ def test_background_installs_dockspace_before_drawing_idle(
 
     monkeypatch.setattr("punt_lux.display.setup.render_idle", render_idle)
     DisplaySetup.background(FakeImgui)
-    assert events == ["dock", "idle"]
+    assert events == ["desktop", "dock", "idle"]

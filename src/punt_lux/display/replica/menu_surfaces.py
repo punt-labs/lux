@@ -42,12 +42,6 @@ class MenuSurfaces:
         self._world = GuardedMenu(self._panel, menu_model)
         return self
 
-    def show_menus(self) -> None:
-        """Render the menu bar; the ImGui runner's per-frame callback."""
-        from imgui_bundle import imgui
-
-        self._bar.draw(imgui)
-
     def render_bar(self, imgui: Any) -> None:
         """Render the menu model as the application menu bar."""
         self._bar.draw(imgui)

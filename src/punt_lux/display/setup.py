@@ -13,7 +13,6 @@ from punt_lux.display.keys.display_keys import DisplayKeys
 from punt_lux.display.keys.keymap_file import KeymapFile
 from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_host import MarkdownHost
-from punt_lux.display.opaque_surfaces import OpaqueSurfaces
 from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
 from punt_lux.wire.model.elements.markdown_option_groups import (
     MarkdownDialect,
@@ -72,13 +71,14 @@ class DisplaySetup:
         params.app_window_params.window_title = "Lux"
         WindowGeometryKeeper.at_home().configure(params)
         options = params.imgui_window_params
-        options.show_menu_bar = True
+        # The menu surfaces draw the bar themselves, at the theme's height.
+        options.show_menu_bar = False
         options.show_menu_app = False
         options.show_menu_view = False
         options.show_menu_view_themes = False
         options.show_status_bar = False
         options.show_status_fps = False
-        options.tweaked_theme.theme = hello_imgui.ImGuiTheme_.black_is_black
+        options.tweaked_theme.theme = hello_imgui.ImGuiTheme_.imgui_colors_dark
         options.remember_theme = False
         options.remember_status_bar_settings = False
         params.callbacks.load_additional_fonts = FontLoader().load
@@ -112,12 +112,14 @@ class DisplaySetup:
 
     @staticmethod
     def background(imgui: Any) -> None:
-        """Native docking host and ambient background for the current frame.
-
-        Frame surfaces are made opaque each frame, so it holds after any theme
-        change.
-        """
-        OpaqueSurfaces.apply(imgui)
+        """Paint the desktop, then the docking host and the ambient background."""
+        viewport = imgui.get_main_viewport()
+        desktop = imgui.get_style().color_(imgui.Col_.docking_empty_bg)
+        imgui.get_window_draw_list().add_rect_filled(
+            viewport.pos,
+            (viewport.pos.x + viewport.size.x, viewport.pos.y + viewport.size.y),
+            imgui.get_color_u32(desktop),
+        )
         imgui.dock_space_over_viewport(
             flags=imgui.DockNodeFlags_.passthru_central_node.value,
         )

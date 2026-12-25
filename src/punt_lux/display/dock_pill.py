@@ -19,15 +19,16 @@ from imgui_bundle import ImVec2
 if TYPE_CHECKING:
     from punt_lux.display.replica import Frame, SceneReplica
 
+from punt_lux.display.theme.scale import Scale
+
 __all__ = ["DockPill"]
 
 _TEXT_PAD = 8.0
-_ROUNDING = 4.0
 
 
 @final
 class DockPill:
-    """A minimized frame drawn as a rounded button, sized to its own title."""
+    """A docked frame drawn as a bordered chip, sized to its own title."""
 
     _imgui: Any  # the caller's imgui module; imgui_bundle ships no type stubs
     _frame: Frame
@@ -57,7 +58,7 @@ class DockPill:
         starts without building this one first — which is why overflow is
         decided against :attr:`right` rather than computed ahead of the layout.
         """
-        width = imgui.calc_text_size(title).x + _TEXT_PAD * 2.0
+        width = imgui.calc_text_size(title).x + Scale.px(_TEXT_PAD) * 2.0
         return cls(
             imgui, frame, title, anchor, ImVec2(anchor.x + width, anchor.y + height)
         )
@@ -76,16 +77,17 @@ class DockPill:
         )
 
     def paint(self, draw: Any, *, hovered: bool) -> None:
-        """Fill the pill in theme colours and write its title down the middle."""
+        """Outline the chip, fill it while hovered, and write its title."""
         imgui = self._imgui
         style = imgui.get_style()
-        fill = imgui.Col_.button_hovered if hovered else imgui.Col_.button
-        draw.add_rect_filled(
-            self._low, self._high, imgui.get_color_u32(style.color_(fill)), _ROUNDING
-        )
+        if hovered:
+            fill = style.color_(imgui.Col_.header_hovered)
+            draw.add_rect_filled(self._low, self._high, imgui.get_color_u32(fill))
+        edge = style.color_(imgui.Col_.border)
+        draw.add_rect(self._low, self._high, imgui.get_color_u32(edge))
         text = imgui.calc_text_size(self._title)
         draw.add_text(
-            ImVec2(self._low.x + _TEXT_PAD, self._middle(text.y)),
+            ImVec2(self._low.x + Scale.px(_TEXT_PAD), self._middle(text.y)),
             imgui.get_color_u32(style.color_(imgui.Col_.text)),
             self._title,
         )

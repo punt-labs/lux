@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
-from punt_lux.display.renderers.imgui.title_bar_width import TitleBarWidth
+from punt_lux.display.renderers.imgui.modal_window import ModalWindow
 from punt_lux.wire.model.dialog_interaction import DialogClosed
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 
@@ -56,14 +56,9 @@ class ImGuiDialogRenderer:
             report=self._report_dismissed,
         ):
             return False
-        # The title bar is not content, so floor the width at the title's width;
-        # wider content still grows the popup (unbounded max).
-        imgui.set_next_window_size_constraints(
-            (TitleBarWidth.measure(self._elem.title or self._elem.id).minimum(), 0.0),
-            (imgui.FLT_MAX, imgui.FLT_MAX),
+        return ModalWindow(imgui).begin(
+            popup_name, title=self._elem.title or self._elem.id, least_width=0.0
         )
-        visible, _p_open = imgui.begin_popup_modal(popup_name, True)  # noqa: FBT003
-        return visible
 
     def paint(self) -> None:
         """Paint no body widget because the dialog body consists of children.

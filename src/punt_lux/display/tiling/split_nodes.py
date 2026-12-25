@@ -12,6 +12,7 @@ from punt_lux.wire.model.geometry import Rect
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.display.tiling.gaps import Gaps
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["EmptyNode", "Leaf", "Node", "Orientation", "Split"]
@@ -34,14 +35,16 @@ class Orientation(Enum):
             return Orientation.STACKED
         return Orientation.SIDE_BY_SIDE
 
-    def halves(self, rect: Rect, gap: float) -> tuple[Rect, Rect]:
-        """Return the first and second half of ``rect``, ``gap`` apart."""
+    def halves(self, rect: Rect, gaps: Gaps) -> tuple[Rect, Rect]:
+        """Return the first and second half of ``rect``, parted as ``gaps`` say."""
         if self is Orientation.SIDE_BY_SIDE:
+            gap = gaps.side
             w = max((rect.width - gap) / 2.0, 0.0)
             return (
                 Rect(rect.x, rect.y, w, rect.height),
                 Rect(rect.x + w + gap, rect.y, w, rect.height),
             )
+        gap = gaps.stacked
         h = max((rect.height - gap) / 2.0, 0.0)
         return (
             Rect(rect.x, rect.y, rect.width, h),
@@ -59,8 +62,8 @@ class Node(ABC):
         """Return the tiles under this node, first to second."""
 
     @abstractmethod
-    def place(self, region: Rect, gap: float, out: dict[HubScopedKey, Rect]) -> None:
-        """Write each tile's rect into ``out``, ``gap`` apart."""
+    def place(self, region: Rect, gaps: Gaps, out: dict[HubScopedKey, Rect]) -> None:
+        """Write each tile's rect into ``out``, ``gaps`` apart."""
 
     @abstractmethod
     def replaced(self, key: HubScopedKey, node: Node) -> Node:
@@ -90,7 +93,7 @@ class EmptyNode(Node):
         return ()
 
     @override
-    def place(self, region: Rect, gap: float, out: dict[HubScopedKey, Rect]) -> None:
+    def place(self, region: Rect, gaps: Gaps, out: dict[HubScopedKey, Rect]) -> None:
         """Write each tile's rect into ``out``; an empty tree has none."""
 
     @override
@@ -127,7 +130,7 @@ class Leaf(Node):
         return (self.key,)
 
     @override
-    def place(self, region: Rect, gap: float, out: dict[HubScopedKey, Rect]) -> None:
+    def place(self, region: Rect, gaps: Gaps, out: dict[HubScopedKey, Rect]) -> None:
         """Write this tile's rect into ``out``."""
         out[self.key] = region
 
@@ -167,11 +170,11 @@ class Split(Node):
         return self.first.frames() + self.second.frames()
 
     @override
-    def place(self, region: Rect, gap: float, out: dict[HubScopedKey, Rect]) -> None:
+    def place(self, region: Rect, gaps: Gaps, out: dict[HubScopedKey, Rect]) -> None:
         """Divide ``region`` between the two subtrees and place each."""
-        first, second = self.orientation.halves(region, gap)
-        self.first.place(first, gap, out)
-        self.second.place(second, gap, out)
+        first, second = self.orientation.halves(region, gaps)
+        self.first.place(first, gaps, out)
+        self.second.place(second, gaps, out)
 
     @override
     def replaced(self, key: HubScopedKey, node: Node) -> Node:

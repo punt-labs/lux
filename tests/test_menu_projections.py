@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
+from punt_lux.display.keys.chord import Platform
 from punt_lux.display.menus import MenuBar, MenuModel, MenuSurface, WorldPanel
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.wire.model import RemoteEventHandlerInvocation
@@ -138,7 +139,7 @@ class TestOneMenuTwoSurfaces:
     """Whatever the model holds, both surfaces show."""
 
     def test_the_two_surfaces_draw_the_same_menu(self) -> None:
-        manager = make_menu_replica(get_themes=lambda: [FakeTheme("black_is_black")])
+        manager = make_menu_replica(get_themes=lambda: [FakeTheme("dark")])
         manager.replace_agent_menus([_AGENT_MENU])
         manager.replace_callback_menus([_VOXD_MENU])
 
@@ -197,7 +198,8 @@ class TestOneMenuTwoSurfaces:
                 "Opacity",
             )
             assert imgui.line("Dock All").enabled
-            assert imgui.line("Quit").shortcut == "Cmd+Q"
+            mac = Platform.current() is Platform.MAC
+            assert imgui.line("Quit").shortcut == ("Cmd+Q" if mac else "")
 
 
 class TestTheClientsMenu:

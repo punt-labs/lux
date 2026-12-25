@@ -25,11 +25,11 @@ _HUB = HubId.stub()
 class _Imgui:
     """A scripted ImGui: a region at the origin and a pointer that never moves."""
 
-    def get_cursor_screen_pos(self) -> Any:
-        return SimpleNamespace(x=0.0, y=20.0)
-
-    def get_content_region_avail(self) -> Any:
-        return SimpleNamespace(x=1000.0, y=600.0)
+    def get_main_viewport(self) -> Any:
+        return SimpleNamespace(
+            work_pos=SimpleNamespace(x=0.0, y=20.0),
+            work_size=SimpleNamespace(x=1000.0, y=600.0),
+        )
 
     def is_popup_open(self, *_args: object) -> bool:
         return False

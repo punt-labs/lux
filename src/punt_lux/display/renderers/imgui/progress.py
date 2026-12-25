@@ -6,8 +6,9 @@ progress bar has no style/color sub-renderer to reuse, so drawing here keeps the
 ABC path self-contained (fork, don't mix). ImGui places a bar's own overlay at the
 fill edge, where it straddles the filled and empty colours, so the bar is drawn
 without one and the label (the percentage when no label is set) is centred on the
-bar's rect. ``LeafRenderer`` adds the shared tooltip pass and the geometry capture
-around it.
+bar's rect, in the text colour over the empty part and in the colour drawn on ink
+over the filled part. ``LeafRenderer`` adds the shared tooltip pass and the
+geometry capture around it.
 """
 
 from __future__ import annotations
@@ -20,9 +21,6 @@ from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.wire.model.elements.progress import ProgressElement
 
 __all__ = ["ImGuiProgressRenderer"]
-
-_SHADOW_OFFSET = 1.0
-_SHADOW_COLOR = 0xB0000000  # translucent black, ABGR; keeps text legible on both fills
 
 
 @final
@@ -52,12 +50,17 @@ class ImGuiProgressRenderer(LeafRenderer[ProgressElement]):
             max(lo.x + imgui.get_style().frame_padding.x, centred_x),
             lo.y + (hi.y - lo.y - size.y) / 2,
         )
+        filled = lo.x + (hi.x - lo.x) * min(max(self._elem.fraction, 0.0), 1.0)
         draw = imgui.get_window_draw_list()
-        draw.push_clip_rect(lo, hi, intersect_with_current_clip_rect=True)
-        draw.add_text(
-            ImVec2(pos.x + _SHADOW_OFFSET, pos.y + _SHADOW_OFFSET),
-            _SHADOW_COLOR,
-            text,
-        )
-        draw.add_text(pos, imgui.get_color_u32(imgui.Col_.text), text)
-        draw.pop_clip_rect()
+        # The check mark's colour is the theme's colour for what is drawn on ink.
+        for left, right, colour in (
+            (lo.x, filled, imgui.Col_.check_mark),
+            (filled, hi.x, imgui.Col_.text),
+        ):
+            draw.push_clip_rect(
+                ImVec2(left, lo.y),
+                ImVec2(right, hi.y),
+                intersect_with_current_clip_rect=True,
+            )
+            draw.add_text(pos, imgui.get_color_u32(colour), text)
+            draw.pop_clip_rect()
