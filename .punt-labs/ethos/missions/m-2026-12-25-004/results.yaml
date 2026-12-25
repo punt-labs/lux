@@ -1,0 +1,133 @@
+results:
+    - mission: m-2026-12-25-004
+      round: 1
+      created_at: "2026-12-25T05:15:45Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/architecture/system.pdf
+          added: 0
+          removed: 0
+        - path: docs/architecture/system.tex
+          added: 7
+          removed: 0
+        - path: docs/architecture/terminal-lifecycle.md
+          added: 38
+          removed: 20
+        - path: docs/specs/terminal_lifecycle.tex
+          added: 350
+          removed: 43
+        - path: docs/specs/terminal_lifecycle_coverage.md
+          added: 93
+          removed: 0
+        - path: docs/specs/terminal_lifecycle_early_sweep_buggy.tex
+          added: 939
+          removed: 0
+        - path: docs/specs/terminal_lifecycle_held_reconcile_buggy.tex
+          added: 937
+          removed: 0
+        - path: scripts/verify_terminal_model.sh
+          added: 37
+          removed: 4
+        - path: src/punt_lux/pty/core.py
+          added: 5
+          removed: 5
+        - path: src/punt_lux/pty/entry_report.py
+          added: 59
+          removed: 0
+        - path: src/punt_lux/pty/hold_rule.py
+          added: 40
+          removed: 0
+        - path: src/punt_lux/pty/holder.py
+          added: 17
+          removed: 1
+        - path: src/punt_lux/pty/listed_session.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/pty/live_sessions.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/pty/process_port.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/pty/program_exit.py
+          added: 49
+          removed: 9
+        - path: src/punt_lux/pty/pty_spawn.py
+          added: 15
+          removed: 5
+        - path: src/punt_lux/pty/session.py
+          added: 8
+          removed: 1
+        - path: src/punt_lux/pty/session_listing.py
+          added: 14
+          removed: 14
+        - path: src/punt_lux/pty/session_state.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/pty/sync_plan.py
+          added: 5
+          removed: 5
+        - path: src/punt_lux/pty/terminal_keeper.py
+          added: 2
+          removed: 2
+        - path: tests/pty/fake_process.py
+          added: 6
+          removed: 0
+        - path: tests/pty/test_core_lifecycle.py
+          added: 3
+          removed: 3
+        - path: tests/pty/test_exit_line.py
+          added: 72
+          removed: 0
+        - path: tests/pty/test_held_live.py
+          added: 222
+          removed: 0
+        - path: tests/pty/test_held_sessions.py
+          added: 93
+          removed: 0
+        - path: tests/pty/test_hold_rule.py
+          added: 67
+          removed: 0
+        - path: tests/pty/test_keeper_launcher_changes.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_listed_session.py
+          added: 10
+          removed: 3
+        - path: tests/pty/test_owned_windows.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_session_core.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_session_listing.py
+          added: 12
+          removed: 14
+        - path: tests/pty/test_session_roster.py
+          added: 3
+          removed: 3
+        - path: tests/pty/test_session_watch.py
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'red then green: .tmp/held-red.txt, held2-red.txt, held4-red.txt and their green runs'
+          status: pass
+        - name: 'lint, type, check-plugins, test: 18217 passed, 2 skipped (.tmp/check-held4-rest.txt)'
+          status: pass
+        - name: 'test-integration: 238 passed (.tmp/integration-held4.txt)'
+          status: pass
+        - name: score checks run by the leader (.tmp/ratchet-held4.txt); layer check passed before a docstring-only change
+          status: pass
+        - name: demo stack screenshots .tmp/held-mistyped.png, held-output.png, held-closed.png; taken at commit 2
+          status: pass
+        - name: 'model check of the held specification: not run, by operator ruling'
+          status: skip
+      open_questions:
+        - The specification is unproven, and does not cover a directory that cannot be entered.
+        - A program that dies in the alternate screen with the cursor mid-screen gets the exit line written over part of that row.
+        - A held frame still draws a cursor block after the notice.
+      prose: |
+        docs/architecture/terminal-launchers.md and the score files are also committed,
+        at the leader's direction; both are outside the write set.
