@@ -390,11 +390,11 @@ class TestMessages:
         assert restored.menus == menus
 
     def test_theme_message_roundtrip(self):
-        original = ThemeMessage(theme="white_is_white")
+        original = ThemeMessage(theme="light")
         d = message_to_dict(original)
         restored = message_from_dict(d)
         assert isinstance(restored, ThemeMessage)
-        assert restored.theme == "white_is_white"
+        assert restored.theme == "light"
 
     def test_callback_menu_roundtrip(self):
         submenus: list[dict[str, Any]] = [
@@ -725,7 +725,7 @@ class TestSerialization:
                 ),
                 id="MenuMessage",
             ),
-            pytest.param(ThemeMessage(theme="black_is_black"), id="ThemeMessage"),
+            pytest.param(ThemeMessage(theme="dark"), id="ThemeMessage"),
             pytest.param(
                 ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0"),
                 id="ConnectMessage",
@@ -1631,5 +1631,5 @@ class TestMessageRegistry:
 
 
 def test_a_theme_message_for_any_other_theme_is_refused_naming_the_two() -> None:
-    with pytest.raises(ValueError, match="'black_is_black' and 'white_is_white'"):
+    with pytest.raises(ValueError, match="'dark' and 'light'"):
         message_from_dict({"type": "theme", "theme": "darcula"})

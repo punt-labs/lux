@@ -10,8 +10,10 @@ fires sends exactly one ``ModalClosed`` through the element's handler registry.
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, cast
+from typing import cast
 from unittest.mock import MagicMock
+
+import pytest
 
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.markdown_host import MarkdownHost
@@ -22,18 +24,29 @@ from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
+from punt_lux.display.theme.drop_shadow import DropShadow
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
+from tests.display.imgui_doubles import FloatBorderCalls
 from tests.render.imgui_metrics_double import imgui_with_metrics
 
-if TYPE_CHECKING:
-    import pytest
+
+@pytest.fixture(autouse=True)
+def _no_shadow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The shadow is painted on a real window; the real-ImGui tests pin it."""
+    monkeypatch.setattr(DropShadow, "paint", _paint_nothing)
 
 
-class _FakeImgui:
+def _paint_nothing(_shadow: DropShadow) -> None: ...
+
+
+class _FakeImgui(FloatBorderCalls):
     """Record the order of the ImGui calls the adapter makes."""
+
+    StyleVar_ = MagicMock()
+    Col_ = MagicMock()
 
     FLT_MAX = 3.4028234663852886e38
     Key = SimpleNamespace(escape=526)

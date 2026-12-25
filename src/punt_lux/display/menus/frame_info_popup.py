@@ -20,7 +20,9 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, Self, final
 
+from punt_lux.display.menus.popup_frame import PopupFrame
 from punt_lux.display.menus.popup_site import PopupSite
+from punt_lux.display.theme.drop_shadow import DropShadow
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -121,10 +123,13 @@ class FrameInfoPopup:
             self._close_because("its frame is gone")
             return
         self._site.place(imgui, self._POPUP_ID)
-        if not imgui.begin_popup(self._POPUP_ID, self._site.flags(imgui)):
+        with PopupFrame(imgui).edged():
+            shown = imgui.begin_popup(self._POPUP_ID, self._site.flags(imgui))
+        if not shown:
             self._close_because("dismissed by imgui")
             return
         try:
+            DropShadow(imgui).paint()
             self._render_body(imgui)
         finally:
             imgui.end_popup()

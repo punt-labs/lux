@@ -8,6 +8,7 @@ from imgui_bundle import ImVec2
 
 from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.terminal.painter import CellGrid
+from punt_lux.display.theme.float_border import FloatBorder
 
 __all__ = ["TerminalFrameSize"]
 
@@ -28,16 +29,16 @@ class TerminalFrameSize:
 
     @classmethod
     def measure(cls, imgui: Any, *, has_tabs: bool = False) -> tuple[float, float]:
-        """Return the frame's ``(width, height)`` in pixels for the current style.
+        """Return the floating frame's ``(width, height)`` in pixels.
 
         Args:
             imgui: The ImGui module, or its scripted stand-in.
             has_tabs: Whether the frame shows a tab bar above the terminal.
         """
         cell = cls._cell(imgui)
-        style = imgui.get_style()
+        pad_x, _ = FloatBorder.content_pad()
         return (
-            cls.COLS * cell.cell_w + 2.0 * style.window_padding.x,
+            cls.COLS * cell.cell_w + 2.0 * pad_x,
             cls.ROWS * cell.cell_h + cls._chrome(imgui, has_tabs=has_tabs),
         )
 
@@ -55,9 +56,10 @@ class TerminalFrameSize:
 
     @staticmethod
     def _chrome(imgui: Any, *, has_tabs: bool) -> float:
-        """Return the height the frame adds around its terminal rows."""
-        style = imgui.get_style()
-        chrome: float = float(imgui.get_frame_height()) + 2.0 * style.window_padding.y
+        """Return the height a floating frame adds around its terminal rows."""
+        _, pad_y = FloatBorder.content_pad()
+        chrome = FloatBorder.title_band() + 2.0 * pad_y
         if has_tabs:
-            chrome += float(imgui.get_frame_height()) + style.item_spacing.y
+            spacing = imgui.get_style().item_spacing.y
+            chrome += float(imgui.get_frame_height()) + spacing
         return chrome

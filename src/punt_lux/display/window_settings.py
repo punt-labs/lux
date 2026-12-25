@@ -12,18 +12,22 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+from importlib import import_module
 from typing import TYPE_CHECKING, Self, cast, final
 
 from imgui_bundle import hello_imgui
 
 from punt_lux.display.glfw_window import GlfwWindow
 from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.display.theme.scale import Scale
+from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 from punt_lux.wire.model.messages.menu import UnknownThemeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.menus.window_preferences import NamedTheme
+    from punt_lux.display.theme.scale import ScaledStyle
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +51,8 @@ class WindowSettings:
 
     _prefs: _Preferences
     _on_theme: Callable[[LuxTheme], None]
-    __slots__ = ("_on_theme", "_prefs")
+    _is_styled: bool  # a theme has been written into ImGui's style
+    __slots__ = ("_is_styled", "_on_theme", "_prefs")
 
     def __new__(
         cls, on_theme: Callable[[LuxTheme], None] = lambda _theme: None
@@ -55,11 +60,12 @@ class WindowSettings:
         """Build the defaults; ``on_theme`` hears of each theme the window takes."""
         self = super().__new__(cls)
         self._on_theme = on_theme
+        self._is_styled = False
         self._prefs = _Preferences(
             decorated=True,
             opacity=1.0,
             font_scale=1.0,
-            theme=LuxTheme.black_is_black(),
+            theme=LuxTheme.dark(),
             tile_names_shown=True,
         )
         return self
@@ -126,6 +132,24 @@ class WindowSettings:
         self._glfw_window().set_focus_on_show(focus=False)
         self._wear(self._prefs.theme)
 
+    def restyle(self) -> None:
+        """Write the theme in force into ImGui's style again.
+
+        HelloImGui styles the window from its own theme while it sets up, so the
+        theme is written once that is done.
+        """
+        self._wear(self._prefs.theme)
+
+    def hold_sizes(self, style: ScaledStyle) -> None:
+        """Take the scale of ``style``, then write the theme's sizes at it.
+
+        HelloImGui scales the whole style once more after it reads the desktop's
+        scale, which would leave every size scaled twice.
+        """
+        Scale.follow(style)
+        if self._is_styled:
+            ImGuiStyleWriter(import_module("imgui_bundle.imgui")).resize()
+
     def set_decorated(self, *, decorated: bool) -> None:
         """Toggle the window's title bar."""
         self._prefs = dataclasses.replace(self._prefs, decorated=decorated)
@@ -156,8 +180,9 @@ class WindowSettings:
         self._wear(theme)
 
     def _wear(self, theme: LuxTheme) -> None:
-        hello_imgui.apply_theme(getattr(hello_imgui.ImGuiTheme_, theme.name))
+        ImGuiStyleWriter(import_module("imgui_bundle.imgui")).write(theme)
         self._prefs = dataclasses.replace(self._prefs, theme=theme)
+        self._is_styled = True
         self._on_theme(theme)
 
     @staticmethod

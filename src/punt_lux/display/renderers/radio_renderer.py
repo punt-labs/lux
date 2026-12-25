@@ -15,6 +15,7 @@ from typing import Self
 
 from imgui_bundle import imgui
 
+from punt_lux.display.theme.worn_palette import WornPalette
 from punt_lux.wire.model.elements.radio import RadioElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ValueChanged
@@ -44,6 +45,10 @@ class RadioRenderer:
         current = elem.selected
         if label:
             imgui.text(label)
+        # The dot is drawn on the input fill, where the checkbox's mark colour
+        # (drawn on ink) would not show: it takes the ink itself.
+        ink = WornPalette.current().ink.as_tuple()
+        imgui.push_style_color(imgui.Col_.check_mark.value, ink)
         for i, item in enumerate(items):
             if imgui.radio_button(f"{item}##{eid}_{i}", current == i) and current != i:
                 elem.fire(
@@ -56,3 +61,4 @@ class RadioRenderer:
                 )
             if i < len(items) - 1:
                 imgui.same_line()
+        imgui.pop_style_color()

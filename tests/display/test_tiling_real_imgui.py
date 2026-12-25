@@ -169,7 +169,7 @@ def test_a_click_on_the_chip_body_leaves_typing_with_the_tile(
     chip = next(w for w in LiveContext().windows if "frame_chip" in w.name)
     assert display.focused_window_name().endswith("\x1ffa")
 
-    io.add_mouse_pos_event(chip.pos.x + 1, chip.pos.y + chip.size.y / 2)
+    io.add_mouse_pos_event(chip.pos.x, chip.pos.y + chip.size.y / 2)
     display.frames(2)
     io.add_mouse_button_event(0, True)
     display.frames(2)

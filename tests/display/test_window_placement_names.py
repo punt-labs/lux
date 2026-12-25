@@ -10,6 +10,7 @@ from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from tests.display.imgui_doubles import FloatBorderCalls
 
 if TYPE_CHECKING:
     from punt_lux.display.content_fits import ContentFits
@@ -23,8 +24,9 @@ class _DrawList:
     def __init__(self) -> None:
         self.texts: list[str] = []
         self.fills = 0
+        self.rules = 0
 
-    def push_clip_rect(self, *_args: object) -> None:
+    def push_clip_rect(self, *_args: object, **_kwargs: object) -> None:
         return None
 
     def pop_clip_rect(self) -> None:
@@ -36,23 +38,34 @@ class _DrawList:
     def add_text(self, _pos: object, _colour: int, text: str) -> None:
         self.texts.append(text)
 
+    def add_line(self, *_args: object) -> None:
+        self.rules += 1
+
 
 def _vec2(x: float, y: float) -> Any:
     return SimpleNamespace(x=x, y=y)
 
 
-class _Imgui:
+class _Imgui(FloatBorderCalls):
+    StyleVar_ = SimpleNamespace(item_spacing=SimpleNamespace(value=4))
+
     ImVec2 = staticmethod(_vec2)
     Col_ = SimpleNamespace(window_bg="window_bg")
 
     def __init__(self) -> None:
         self.draw = _DrawList()
 
+    def dummy(self, _size: object) -> None:
+        return None
+
     def get_window_draw_list(self) -> _DrawList:
         return self.draw
 
     def get_window_pos(self) -> Any:
         return SimpleNamespace(x=0.0, y=0.0)
+
+    def get_frame_height(self) -> float:
+        return 18.0
 
     def get_window_width(self) -> float:
         return 400.0
@@ -70,7 +83,10 @@ class _NoFits:
 
 
 def _frame() -> Frame:
-    return cast("Frame", SimpleNamespace(hub=_HUB, frame_id="f1"))
+    return cast(
+        "Frame",
+        SimpleNamespace(hub=_HUB, frame_id="f1", hints=SimpleNamespace(flags={})),
+    )
 
 
 def _placement(mode: Mode, *, shows_names: bool) -> WindowPlacement:

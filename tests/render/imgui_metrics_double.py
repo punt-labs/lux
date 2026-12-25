@@ -14,6 +14,7 @@ __all__ = [
     "FONT_PX",
     "FRAME_PAD",
     "INNER_SPACING",
+    "WINDOW_BORDER",
     "imgui_with_metrics",
     "install_imgui_metrics",
 ]
@@ -22,6 +23,7 @@ CHAR_PX = 8.0
 FONT_PX = 14.0
 FRAME_PAD = 4.0
 INNER_SPACING = 4.0
+WINDOW_BORDER = 1.0
 
 _IMGUI_USERS = (
     "punt_lux.display.renderers.imgui.dialog.imgui",
@@ -51,6 +53,7 @@ def imgui_with_metrics() -> MagicMock:
     imgui.get_style.return_value = SimpleNamespace(
         frame_padding=SimpleNamespace(x=FRAME_PAD, y=3.0),
         item_inner_spacing=SimpleNamespace(x=INNER_SPACING, y=4.0),
+        window_border_size=WINDOW_BORDER,
     )
     return imgui
 

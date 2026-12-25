@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import imgui
 
-from punt_lux.display.renderers.imgui.title_bar_width import TitleBarWidth
+from punt_lux.display.renderers.imgui.modal_window import ModalWindow
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 
@@ -64,15 +64,11 @@ class ImGuiModalRenderer:
         ):
             return False
 
-        # Floor the width before the popup is created: the fixed floor, or the
-        # title bar's width when the title is longer (see ``_MIN_WIDTH``).
-        title_width = TitleBarWidth.measure(self._elem.title or self._elem.id)
-        imgui.set_next_window_size_constraints(
-            (max(self._MIN_WIDTH, title_width.minimum()), 0.0),
-            (imgui.FLT_MAX, imgui.FLT_MAX),
+        return ModalWindow(imgui).begin(
+            popup_name,
+            title=self._elem.title or self._elem.id,
+            least_width=self._MIN_WIDTH,
         )
-        visible, _p_open = imgui.begin_popup_modal(popup_name, True)  # noqa: FBT003
-        return visible
 
     def paint(self) -> None:
         """Paint no body widget because the modal body consists of children.

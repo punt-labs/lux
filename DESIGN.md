@@ -11668,3 +11668,65 @@ DES-107 decision 7.
   live only in the daemon (DES-103).
 - *Drop the listen leg to remove a menu entry.* It also withdraws the terminal
   service and fails its pending calls (DES-107 decision 3).
+
+## DES-140: Light and Dark, Lux's Own Themes
+
+**Status.** ACCEPTED by operator rulings of 2026-12-24: Lux has its own two
+themes, named Light and Dark, and they match the approved mockup. Supersedes
+DES-138 decision 1's rule that widget colours come from a HelloImGui theme,
+DES-138 decision 5 (which terminal text is corrected), and DES-134 decision 2's
+accent colour. The rest of both stands.
+
+**Problem.** Lux coloured its frames and borrowed every widget colour from a
+HelloImGui theme, so buttons, fields, plots and menus followed a different
+design from the frames around them. Sizes were written in raw pixels, so bars
+and borders stayed thin on a scaled desktop. Terminal text in a program's own
+24-bit colour could be unreadable on a white background.
+
+**Decision.**
+
+1. *Names.* The themes are `dark` (default) and `light`, shown as Dark and Light.
+   The earlier names are refused; there is no alias.
+2. *One palette per theme.* `Palette` holds one colour for each role on screen.
+   `ImGuiStyleWriter` writes every ImGui colour from it, so none is left from
+   another theme, and the sizes the design sets. `WornPalette` holds the palette in force for colours ImGui has
+   no slot for, such as success, warning and error. Themes differ in colour only;
+   sizes are the same in both.
+3. *Selection is ink.* The selected frame's border is near black in Light and
+   near white in Dark. In a selected tile's name only the last part is bold and in
+   the text colour; the host and owner before it are dim. An unselected tile's
+   name is all dim.
+4. *Sizes scale.* `Scale` multiplies a size designed at scale 1 by the desktop's
+   scale and Lux's font size, and rounds to whole pixels. HelloImGui scales the
+   style once more at startup, so `WindowSettings.hold_sizes` writes the sizes
+   again each frame; without that they are scaled twice until the theme changes.
+5. *Controls have a visible edge.* The edge of a field, button or box contrasts
+   at least 3:1 with what is behind it, which the mockup's lighter grey did not.
+6. *Floating things cast a shadow.* `DropShadow` draws it outside the window, for
+   floating frames, menus, dialogs and modals.
+7. *Library colours without a setting are repainted.* rich_md offers no link
+   colour and its code editor takes no palette, so `VertexInk` replaces those
+   colours in the drawn vertices: links, a code block's plain text, and any syntax
+   colour below 4.5:1, which keeps its hue. The other syntax colours stay the
+   library's. A block's background is filled from the palette's `code` role, and
+   the library's current-line highlight is erased. Inline code has no background,
+   because rich_md offers none. A build with another vertex layout
+   keeps the library's colours.
+8. *Terminal text is always readable.* Any text below 4.5:1 on its background,
+   whatever colour form the program used, moves towards black or white only as far
+   as it must, so it keeps its hue. Block elements and Powerline shapes stay as
+   sent.
+9. *The theme owns the idle logo's colours.* Its rays and glow are palette roles.
+
+**Consequences.**
+
+- A program that draws for a dark terminal stays readable in Light, but its own
+  background colours are kept, so a dark panel stays dark.
+- Lux does not draw dim (SGR 2) terminal text dimmer than normal text.
+- A program in a terminal is not told which theme is worn; PL-2509 adds that.
+- The choice is not saved across Display restarts; PL-2431 saves it.
+
+**Alternatives rejected.** *Tune a HelloImGui theme:* its colours are derived
+from a few inputs, so single roles could not match the mockup. *Turn unreadable
+text black or white:* it loses the colour the program used to carry meaning.
+*Leave 24-bit colours alone:* that is where the unreadable text was.

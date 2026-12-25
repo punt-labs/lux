@@ -22,6 +22,7 @@ from tests.render.imgui_metrics_double import (
     FONT_PX,
     FRAME_PAD,
     INNER_SPACING,
+    WINDOW_BORDER,
     install_imgui_metrics,
 )
 
@@ -67,7 +68,9 @@ def test_dialog_popup_width_leaves_room_for_close_button_and_padding(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     title = "Delete file?"
-    expected = CHAR_PX * len(title) + FONT_PX + INNER_SPACING + 2 * FRAME_PAD
+    expected = (
+        CHAR_PX * len(title) + FONT_PX + INNER_SPACING + 2 * (FRAME_PAD + WINDOW_BORDER)
+    )
     assert _requested_min_width(monkeypatch, title) == expected
 
 
@@ -95,7 +98,7 @@ def test_title_bar_width_sums_text_button_and_padding() -> None:
     width = TitleBarWidth(
         text_width=100.0,
         close_button_width=14.0,
-        frame_padding_x=4.0,
+        end_inset_x=4.0,
         inner_spacing_x=4.0,
     )
     assert width.minimum() == 126.0
@@ -114,11 +117,11 @@ def test_measure_reads_live_font_and_style(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     install_imgui_metrics(monkeypatch)
-    expected = CHAR_PX * 5 + FONT_PX + INNER_SPACING + 2 * FRAME_PAD
+    expected = CHAR_PX * 5 + FONT_PX + INNER_SPACING + 2 * (FRAME_PAD + WINDOW_BORDER)
     assert TitleBarWidth.measure("Hello").minimum() == expected
 
 
-_FIELDS = ["text_width", "close_button_width", "frame_padding_x", "inner_spacing_x"]
+_FIELDS = ["text_width", "close_button_width", "end_inset_x", "inner_spacing_x"]
 
 
 @pytest.mark.parametrize("bad", [-1.0, math.nan, math.inf, -math.inf])

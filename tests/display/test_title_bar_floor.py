@@ -10,14 +10,14 @@ from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
 _CHAR = 8.0
-_PAD = 4.0
+_PAD = 10.0  # the floating title bar's own room at each end
 _INNER = 4.0
 _FONT = 14.0
-_BAND = 20.0
+_BAND = 24.0  # a floating frame's title bar
 _CAP = 600.0
-# Disc footprint: band 20 + gap 4 + disc 0.625 * 20, plus the margin
-# (padding + two inner spacings = 12).
-_RESERVED = 36.5 + 12.0
+# Disc footprint: band 24 + gap 4 + disc 0.625 * 24, plus the margin
+# (padding + two inner spacings = 18).
+_RESERVED = 43.0 + 18.0
 
 
 class _Imgui:
@@ -78,7 +78,7 @@ def _width(
 
 def test_left_aligned_title_needs_arrow_text_and_disc_footprint() -> None:
     left = _PAD + _FONT + _INNER
-    assert _width("Save") == left + _CHAR * 4 + _RESERVED + 0.5  # rounded up
+    assert _width("Save") == left + _CHAR * 4 + _RESERVED
 
 
 def test_a_frame_with_no_title_bar_needs_no_width() -> None:
@@ -93,8 +93,8 @@ def test_a_close_button_leaves_room_for_the_title_to_centre() -> None:
     with_close = _width("Save", align=0.5, frame=_frame(closable=True))
     without_close = _width("Save", align=0.5, frame=_frame(closable=False))
 
-    assert with_close == 129.0
-    assert without_close == 147.0
+    assert with_close == 154.0
+    assert without_close == 172.0
 
 
 def test_text_after_double_hash_is_not_measured() -> None:

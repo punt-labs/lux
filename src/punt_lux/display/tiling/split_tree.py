@@ -55,12 +55,13 @@ class SplitTree:
     ) -> dict[HubScopedKey, Rect]:  # PY-TS-14 OK: None means the minimal spacing
         """Return each tile's rect inside ``region``.
 
-        The tiled area is ``region`` inset by the outer gap; neighbours sit
-        ``2 * inner`` apart. A tile's border lies inside its rect.
+        The tiled area is ``region`` inset by the outer gaps; neighbours sit
+        ``side`` apart left and right and ``stacked`` apart one above the other.
+        A tile's border lies inside its rect.
         """
-        gaps = Gaps.minimal() if gaps is None else gaps
+        gaps = (Gaps.minimal() if gaps is None else gaps).scaled()
         out: dict[HubScopedKey, Rect] = {}
-        self._root.place(gaps.inset(region), gaps.between, out)
+        self._root.place(gaps.inset(region), gaps, out)
         return out
 
     def insert(

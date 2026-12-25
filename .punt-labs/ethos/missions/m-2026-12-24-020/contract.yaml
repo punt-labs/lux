@@ -1,0 +1,194 @@
+mission_id: m-2026-12-24-020
+status: closed
+type: implement
+created_at: "2026-12-24T23:19:27Z"
+updated_at: "2026-12-25T03:49:58Z"
+closed_at: "2026-12-25T03:49:58Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-24T23:19:27Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2406
+    references:
+        - docs/WORKFLOW.md
+        - docs/user-guide.md
+write_set:
+    - src/punt_lux/display/
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/menu.py
+    - tests/display/
+    - tests/commands/test_display_get_theme.py
+    - tests/operations/test_display_control_operations.py
+    - tests/cli/test_display.py
+    - tests/tools/test_display_parts.py
+    - tests/rest/test_display_routes.py
+    - tests/test_protocol.py
+    - tests/test_menu_projections.py
+    - tests/menu_doubles.py
+    - docs/user-guide.md
+    - docs/terminal-known-limitations.md
+    - README.md
+success_criteria:
+    - Lux > Settings > Theme lists exactly Lux Dark (default) and Lux Light; Black is Black and White is White are gone from the code
+    - Every colour in the palette table is on screen where the table says, in both themes, read from a demo-stack screenshot by pixel, not judged by eye alone
+    - The selected frame, tiled or floating, has a solid border in the theme's ink colour; no blue border remains
+    - Terminals, tables, forms, markdown, logs, plots, menus and the Keys panel are readable in both themes; the contrast tests cover both
+    - 'Refit: a test that opens a content-fit frame with a table and markdown notes, switches theme, and shows no scrollbar and nothing cut; it is run against the unfixed code first and both outputs are saved'
+    - Demo-stack screenshots of the same realistic screen in Lux Dark and Lux Light, plus a floating frame, an open menu and a docked frame in each
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/lux-dark-light
+
+    TIME BOX: 180 minutes. First commit within 30 minutes: the two themes with the
+    palette below on tiles, terminals and the menu bar, with their tests.
+
+    WHAT THE USER GETS. Two themes made for Lux, Lux Dark (default) and Lux Light.
+    One choice under Lux > Settings > Theme changes everything on screen together:
+    bars, menus, frames, widgets and terminals. The two themes share every size and
+    rule; only the colours differ. They replace Black is Black and White is White.
+
+    THE MOCKUP IS THE VISUAL SPEC (operator ruling, 2026-12-24). Where it and the
+    product differ on look, the mockup wins. Where they differ on behaviour (menus,
+    keys, names), the product wins. Its values, dark then light:
+
+      desktop behind the frames      #0d0d0d   #e9e9e9
+      menu bar and dock bar          #141414   #f8f8f8
+      tiled frame and terminal       #161616   #ffffff
+      floating frame, menu, popup    #1f1f1f   #ffffff
+      title bar of a floating frame  #262626   #f0f0f0
+      text                           #ececec   #111111
+      dim text                       #9c9c9c   #555555
+      hairline, separators           #2c2c2c   #e5e5e5
+      unselected border              #3a3a3a   #c4c4c4
+      ink: selected border, accent   #f2f2f2   #111111
+      text on ink                    #111111   #ffffff
+      hover, buttons, hover chip     #262626   #f0f0f0
+      table header                   #1f1f1f   #f8f8f8
+      code background                #0d0d0d   #f0f0f0
+      alternate table row            #1a1a1a   #fafafa
+      ok / green                     #7fd18c   #1a7f37
+      warning / yellow               #e0b15a   #8a5a00
+      link / blue                    #8ab4f8   #0b57d0
+      error / red                    #ff8a80   #b3261e
+
+    Its rules, the same in both themes:
+      - Square corners everywhere, dock pills included.
+      - Menu bar and dock bar share one style: 30 px high, a 1 px hairline on the
+        side facing the frames. Menu names are dim text; "Lux" is full text; an
+        open menu's name is full text on the hover colour.
+      - A tile's border is 2 px. Its name sits in the top border, on the tile's own
+        colour: dim when unselected, full text and semibold when selected.
+      - Tiles are 8 px apart and 10 px from the edge of the region.
+      - A floating frame has a 1 px border, unselected or ink, and a title bar in
+        the title colour with a hairline below.
+      - A docked frame is a bordered chip: 1 px unselected border, no fill, full
+        text.
+      - A menu is on the floating colour with a 1 px unselected border.
+      - A primary fill (progress bar, checked box, slider grab) is ink, with text
+        on ink over it.
+
+    NOT IN THIS UNIT: Rooms, renaming, the Hub and Display panels, the picker,
+    saving the choice across restarts, telling luxd-pty the theme. The dock bar
+    still appears only when a frame is docked. The animated idle logo stays exactly
+    as it is, with no logic to hide it.
+
+    TERMINAL COLOURS. Choose the 16 named colours from the palette's green,
+    yellow, blue and red plus a magenta and a cyan of the same weight, readable on
+    the tile colour. DES-138 decisions 3 to 6 stay: defaults on the Display's
+    replica, LegibleText, nothing sent to luxd-pty.
+
+    REFIT (PL-2349: a frame keeps its old size after a theme change, so content is
+    clipped). It was reported with stock themes of different padding. Reproduce it
+    first. If two themes with the same sizes make it impossible, prove that with
+    the test and say so; do not add refit code nothing can reach.
+
+    DESIGN BOUNDS. Read in full: DES-127, DES-129, DES-130, DES-132, DES-134,
+    DES-136, DES-138. LuxTheme owns every colour and size a theme changes;
+    LuxTheme.offered() is the only list. This unit supersedes DES-138 decision 1's
+    "widget colours come from the HelloImGui theme of the same name": the theme now
+    sets every ImGui style colour itself. It supersedes DES-134 decision 2's accent
+    colour: a selected name is text, its border is ink. The leader writes the
+    DESIGN.md entry; give your decisions in the report.
+
+    Find colours fixed in code that a theme should own (idle caption, log levels,
+    progress shadow, plots, markdown code) and bring them into the theme where they
+    are unreadable or off-palette in either one. Colours an agent sent are data;
+    leave them.
+
+    If you need a file outside the write set, ask the leader. Do not edit
+    DESIGN.md, CHANGELOG.md or .punt-labs/oo-ratchet/: give the CHANGELOG line and
+    the ratchet numbers in your report.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a command is denied, name it
+    in your report and do not retry it in another form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole
+    file. Screenshots must not show a user name or shell prompt with one.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking a theme and reading its fields to set a style.
+    AFTER: a method on the theme, or on the object that wears it, which does it.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.

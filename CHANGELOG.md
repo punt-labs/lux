@@ -61,8 +61,18 @@
 
 ### Changed
 
-- Lux has two themes, Black is Black (default) and White is White, and open
-  terminals follow the theme at once. The other library themes are removed.
+- Lux has its own two themes, **Dark** (default) and **Light**, under Lux >
+  Settings > Theme. Every part of the window follows them, open terminals
+  included: menus, tables, forms, plots, markdown and logs. The other library
+  themes are removed.
+- The menu bar, the dock, borders and spacing grow with your desktop's scale and
+  Lux's font size.
+- Floating frames, menus and dialogs cast a soft shadow, and fields and buttons
+  have a clear edge.
+- Terminal text too close to its background is darkened or lightened until it
+  reads, and keeps its hue. This now covers every colour a program can set.
+- A tile's name is dim up to its last part, which is bold on the selected tile.
+  The selected border is black in Light and white in Dark.
 
 - One word for the box on screen: the Windows menu is now **Frames**, so the bar
   reads Lux, Projects, Services, Frames, Help. "Window" means only the Lux
@@ -91,8 +101,7 @@
   terminal is at Services, your host, Terminals. A daemon that declares no
   friendly name shows its program name.
 - A tile shows its name set into its top border line, always visible and taking
-  no row from its content. The selected tile's name takes the border colour and
-  the others are grey. The hover chip now holds info, minimize and close, and no
+  no row from its content. The hover chip now holds info, minimize and close, and no
   name; info opens the same popup a floating frame shows.
 - Frame Names is a switch, on by default, that shows or hides the names in the
   tile borders. It and Tile Frames now live under Lux > Settings; Tile Frames
@@ -123,6 +132,7 @@
 - A tile floated with Ctrl+Shift+T now opens fitted to its content, as a frame
   shown floating does, instead of at a centred 60 percent of the window. A frame
   you moved or resized while floating still returns to the rect you gave it.
+- A frame sized to its content fits again after you change the theme.
 
 ## [0.38.0] - 2026-12-22
 

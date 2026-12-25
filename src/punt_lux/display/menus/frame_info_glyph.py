@@ -16,6 +16,7 @@ from imgui_bundle import ImVec2
 from punt_lux.display.menus.glyph_hit import GlyphHit
 from punt_lux.display.menus.glyph_painter import GlyphPainter
 from punt_lux.display.menus.glyph_reading import GlyphReading
+from punt_lux.display.theme.float_border import FloatBorder
 
 if TYPE_CHECKING:
     from punt_lux.display.menus.glyph_canvas import GlyphCanvas
@@ -74,7 +75,7 @@ class FrameInfoGlyph:
         imgui = canvas.imgui
         pos, size = imgui.get_window_pos(), imgui.get_window_size()
         far = ImVec2(pos.x + size.x, pos.y + size.y)
-        band = imgui.get_frame_height()
+        band = FloatBorder.title_band()
         glyph = self._diameter(band)
         high = ImVec2(far.x - self._right_inset(band), pos.y + (band + glyph) / 2)
         low = ImVec2(high.x - glyph, high.y - glyph)

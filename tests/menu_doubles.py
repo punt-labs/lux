@@ -176,9 +176,24 @@ class MouseButton:
 class Col:
     """ImGui's ``Col_`` enum, narrowed to the title-bar glyph's colors."""
 
+    border = Flag(5)
+
     button = Flag(21)
     button_hovered = Flag(22)
     text = Flag(0)
+    text_disabled = Flag(1)
+    check_mark = Flag(18)
+    separator = Flag(28)
+
+
+@final
+class StyleVar:
+    """ImGui's ``StyleVar_`` enum, narrowed to what the menu bar pushes."""
+
+    frame_padding = Flag(11)
+    window_border_size = Flag(4)
+    window_padding = Flag(2)
+    item_spacing = Flag(14)
 
 
 @final
@@ -207,17 +222,31 @@ class FakeStyle:
 
 @final
 class FakeDrawList:
-    """A draw list whose primitive calls only need to be accepted."""
+    """A draw list that accepts primitives and reports a menu rule being drawn."""
 
-    __slots__ = ()
+    _on_rule: Callable[[], None]
+    __slots__ = ("_on_rule",)
 
-    def __new__(cls) -> Self:
-        return super().__new__(cls)
+    def __new__(cls, on_rule: Callable[[], None]) -> Self:
+        self = super().__new__(cls)
+        self._on_rule = on_rule
+        return self
 
-    def add_rect_filled(
-        self, _low: Vec2, _high: Vec2, _color: int, _rounding: float = 0.0
-    ) -> None:
+    def add_rect_filled(self, *_args: object) -> None:
         """Accept a filled-rect request."""
+
+    def push_clip_rect_full_screen(self) -> None:
+        """Record a rule: only a menu separator draws across the padding."""
+        self._on_rule()
+
+    def add_line(
+        self,
+        _low: tuple[float, float],
+        _high: tuple[float, float],
+        _color: int,
+        _thickness: float,
+    ) -> None:
+        """Accept a line request."""
 
     def add_text(self, _pos: Vec2, _color: int, _text: str) -> None:
         """Accept a text-draw request."""
@@ -279,6 +308,7 @@ class FakeImGui:
     HoveredFlags_ = HoveredFlags
     TableColumnFlags_ = TableColumnFlags
     Col_ = Col
+    StyleVar_ = StyleVar
     Key = Key
 
     _escape: bool
@@ -436,6 +466,49 @@ class FakeImGui:
         return found[0]
 
     # -- the ImGui surface the menus call -----------------------------------
+
+    def begin_main_menu_bar(self) -> bool:
+        """Open the application's menu bar, which is always there."""
+        return True
+
+    def end_main_menu_bar(self) -> None:
+        """Close the menu bar."""
+
+    def is_popup_open(self, _label: str) -> bool:
+        """Report no menu as open: the double has no popup stack to ask."""
+        return False
+
+    def push_style_var(self, _var: Flag, _value: object) -> None:
+        """Accept a style-var push."""
+
+    def pop_style_var(self, _count: int = 1) -> None:
+        """Accept a style-var pop."""
+
+    def push_style_color(self, _which: int, _color: Vec2) -> None:
+        """Accept a style-color push."""
+
+    def pop_style_color(self, _count: int = 1) -> None:
+        """Accept a style-color pop."""
+
+    @staticmethod
+    def get_window_width() -> float:
+        """Return the current window's width."""
+        return 1200.0
+
+    @staticmethod
+    def get_window_height() -> float:
+        """Return the current window's height."""
+        return 30.0
+
+    def get_cursor_pos_y(self) -> float:
+        """Return where the next item would go."""
+        return 0.0
+
+    def set_cursor_pos_y(self, _y: float) -> None:
+        """Accept a move of the next item."""
+
+    def set_next_window_size_constraints(self, _low: object, _high: object) -> None:
+        """Accept a popup's least width."""
 
     def begin_menu(self, label: str) -> bool:
         """Open a menu, recording it as a line of its parent.
@@ -732,7 +805,7 @@ class FakeImGui:
 
     def get_window_draw_list(self) -> FakeDrawList:
         """Return the draw list the title-bar glyph paints onto."""
-        return FakeDrawList()
+        return FakeDrawList(self.separator)
 
     def get_color_u32(self, _color: Any) -> int:
         """Return a packed color; the value is unused by the recording double."""
@@ -911,7 +984,7 @@ class FakeSettings:
 
     @property
     def current_theme(self) -> str:
-        return "black_is_black"
+        return "dark"
 
     @property
     def decorated(self) -> bool:

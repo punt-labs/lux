@@ -16,25 +16,26 @@ class TitleBarWidth:
 
     ImGui sizes a popup to its content and ignores the title bar, so a title
     wider than the content is clipped. The popup must be at least as wide as
-    the title text, the close button, and the padding around them.
+    the title text, the close button, and the inset at each end: ImGui lays a
+    title bar out inside the window's border, then pads it.
     """
 
     _text_width: float
     _close_button_width: float
-    _frame_padding_x: float
+    _end_inset_x: float
     _inner_spacing_x: float
 
     def __new__(
         cls,
         text_width: float,
         close_button_width: float,
-        frame_padding_x: float,
+        end_inset_x: float,
         inner_spacing_x: float,
     ) -> Self:
         for name, value in (
             ("text_width", text_width),
             ("close_button_width", close_button_width),
-            ("frame_padding_x", frame_padding_x),
+            ("end_inset_x", end_inset_x),
             ("inner_spacing_x", inner_spacing_x),
         ):
             if not math.isfinite(value) or value < 0.0:
@@ -43,7 +44,7 @@ class TitleBarWidth:
         self = super().__new__(cls)
         self._text_width = text_width
         self._close_button_width = close_button_width
-        self._frame_padding_x = frame_padding_x
+        self._end_inset_x = end_inset_x
         self._inner_spacing_x = inner_spacing_x
         return self
 
@@ -57,14 +58,14 @@ class TitleBarWidth:
         return cls(
             text_width=imgui.calc_text_size(title, hide_text_after_double_hash=True).x,
             close_button_width=imgui.get_font_size(),
-            frame_padding_x=style.frame_padding.x,
+            end_inset_x=style.frame_padding.x + style.window_border_size,
             inner_spacing_x=style.item_inner_spacing.x,
         )
 
     def minimum(self) -> float:
         """Return the smallest popup width that does not clip the title."""
         return (
-            2.0 * self._frame_padding_x
+            2.0 * self._end_inset_x
             + self._text_width
             + self._inner_spacing_x
             + self._close_button_width

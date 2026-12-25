@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.menus.popup_frame import PopupFrame
+
 if TYPE_CHECKING:
     from punt_lux.wire.model import Element
 
@@ -34,7 +36,8 @@ class TooltipPainter:
             return
         tooltip = getattr(elem, "tooltip", None)
         if tooltip and imgui.is_item_hovered(imgui.HoveredFlags_.for_tooltip.value):
-            imgui.set_tooltip(tooltip)
+            with PopupFrame(imgui).edged():
+                imgui.set_tooltip(tooltip)
 
     @staticmethod
     def _is_text_with_inline_tooltip(elem: Element) -> bool:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Self
 
+from punt_lux.display.theme.scale import Scale
 from punt_lux.wire.model.geometry import Rect
 
 __all__ = ["Gaps"]
@@ -12,31 +13,41 @@ __all__ = ["Gaps"]
 
 @dataclass(frozen=True, slots=True)
 class Gaps:
-    """Tile spacing: ``outer`` from the region edge, ``2 * inner`` between tiles."""
+    """Tile spacing: between neighbours, and from the region's edges.
 
-    inner: float
-    outer: float
+    ``side`` parts tiles left and right, ``stacked`` one above the other: the
+    lower tile's name sits on its top border and needs the room.
+    """
+
+    side: float
+    stacked: float
+    edge: float  # left, right and bottom
+    top: float
 
     @classmethod
     def minimal(cls) -> Self:
-        """Return the minimal look's spacing: 5 inside, 10 outside."""
-        return cls(inner=5.0, outer=10.0)
+        """Return the minimal look's spacing."""
+        return cls(side=8.0, stacked=13.0, edge=10.0, top=15.0)
 
     @classmethod
     def none(cls) -> Self:
         """Return no spacing: tiles fill the region exactly."""
-        return cls(inner=0.0, outer=0.0)
+        return cls(side=0.0, stacked=0.0, edge=0.0, top=0.0)
 
-    @property
-    def between(self) -> float:
-        """Return the distance between two neighbouring tiles."""
-        return 2.0 * self.inner
+    def scaled(self) -> Gaps:
+        """Return these gaps at the worn scale."""
+        return Gaps(
+            Scale.px(self.side),
+            Scale.px(self.stacked),
+            Scale.px(self.edge),
+            Scale.px(self.top),
+        )
 
     def inset(self, region: Rect) -> Rect:
-        """Return ``region`` shrunk by the outer gap on every side."""
+        """Return ``region`` shrunk by the gaps at its edges."""
         return Rect(
-            region.x + self.outer,
-            region.y + self.outer,
-            max(region.width - 2.0 * self.outer, 0.0),
-            max(region.height - 2.0 * self.outer, 0.0),
+            region.x + self.edge,
+            region.y + self.top,
+            max(region.width - 2.0 * self.edge, 0.0),
+            max(region.height - self.top - self.edge, 0.0),
         )

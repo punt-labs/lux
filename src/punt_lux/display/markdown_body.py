@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display.live_context import LiveContext
+from punt_lux.display.markdown_code_ink import CodeInk
+from punt_lux.display.markdown_link_ink import LinkInk
+from punt_lux.display.theme.worn_palette import WornPalette
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from punt_lux.display.heading_folds import HeadingFolds
     from punt_lux.display.markdown_texts import MarkdownTexts
     from punt_lux.wire.model.elements.markdown import MarkdownElement
@@ -47,10 +53,31 @@ class MarkdownBody:
             options.start_folded = features.fold.start_folded
             options.fold_on_click_elsewhere = features.fold.fold_on_click_elsewhere
             options.animation_seconds = features.fold.animation_seconds
-            rich_md.render_folding(self._elem.id, text, options)
+            with self._dressed():
+                rich_md.render_folding(self._elem.id, text, options)
         else:
-            rich_md.render_raw(text)
+            with self._dressed():
+                rich_md.render_raw(text)
             self._fold_headings()
+
+    @staticmethod
+    @contextmanager
+    def _dressed() -> Generator[None]:
+        """Hold around a rich_md call: links, code and task ticks take the palette.
+
+        A task list's box sits on the page, so its tick is drawn in ink, not in
+        the colour a filled box draws its tick in.
+        """
+        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        from imgui_bundle.imgui_color_text_edit import TextEditor
+
+        with LinkInk(imgui, rich_md).over(), CodeInk(imgui, TextEditor).over():
+            ink = WornPalette.current().ink.as_tuple()
+            imgui.push_style_color(imgui.Col_.check_mark.value, ink)
+            try:
+                yield
+            finally:
+                imgui.pop_style_color()
 
     @staticmethod
     def _fitted_height(lines: int) -> float:
@@ -85,5 +112,6 @@ class MarkdownBody:
         options.foldable_headings = self._elem.features.dialect.is_foldable
         height = self._fitted_height(settings.lines)
         with rich_md.document(self._elem.id, imgui.ImVec2(0.0, height), options):
-            rich_md.render_raw(text)
+            with self._dressed():
+                rich_md.render_raw(text)
             self._fold_headings()

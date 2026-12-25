@@ -18,6 +18,7 @@ from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.renderers.imgui.log_filter import LogFilter
 from punt_lux.display.renderers.imgui.log_follow import LogFollow
 from punt_lux.display.renderers.imgui.log_palette import LogPalette
+from punt_lux.display.theme.worn_palette import WornPalette
 from punt_lux.wire.model.elements.log import LogElement
 
 if TYPE_CHECKING:
@@ -47,12 +48,17 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
         self._paint_filter_row(elem.id, log_filter)
         visible = log_filter.visible(elem.lines)
         self._paint_status(log_filter, len(visible), len(elem.lines))
-        if not imgui.begin_child(
+        # A box of lines is not a control: it takes the frames' border.
+        edge = WornPalette.current().border
+        imgui.push_style_color(imgui.Col_.border, edge.as_tuple())
+        is_open = imgui.begin_child(
             f"##log_{elem.id}",
             self._size(elem, room_below=self._factory.arrival.log_room.fills(elem)),
             imgui.ChildFlags_.borders.value,
             imgui.WindowFlags_.horizontal_scrollbar.value,
-        ):
+        )
+        imgui.pop_style_color()
+        if not is_open:
             imgui.end_child()
             return
         try:
@@ -108,8 +114,13 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
 
     @staticmethod
     def _asks_for_width() -> bool:
-        """Report whether no parent has given this view a width: it is in no table."""
-        return not LiveContext().is_in_table
+        """Report whether nothing has given this view a width.
+
+        A table cell gives one, and so does a window that is not sizing itself to
+        its content: a tile is as wide as the layout made it.
+        """
+        context = LiveContext()
+        return context.is_fitting_content and not context.is_in_table
 
     @staticmethod
     def _natural_width() -> float:

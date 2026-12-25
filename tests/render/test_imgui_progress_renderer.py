@@ -9,10 +9,7 @@ import pytest
 
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
-from punt_lux.display.renderers.imgui.progress import (
-    _SHADOW_COLOR,
-    ImGuiProgressRenderer,
-)
+from punt_lux.display.renderers.imgui.progress import ImGuiProgressRenderer
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
@@ -47,9 +44,19 @@ def _imgui_double() -> MagicMock:
     return imgui
 
 
+def _same_slot(slot: object) -> object:
+    return slot
+
+
 def _paint(monkeypatch: pytest.MonkeyPatch, fraction: float, label: str) -> MagicMock:
-    """Paint a bar and return the draw list the label was drawn on."""
-    imgui = _imgui_double()
+    """Paint a bar and return the imgui double it was drawn through."""
+    return _paint_with(_imgui_double(), monkeypatch, fraction, label)
+
+
+def _paint_with(
+    imgui: MagicMock, monkeypatch: pytest.MonkeyPatch, fraction: float, label: str
+) -> MagicMock:
+    """Paint a bar through ``imgui`` and return it."""
     monkeypatch.setattr("punt_lux.display.renderers.imgui.progress.imgui", imgui)
     factory = ImGuiRendererFactory(
         widget_state=WidgetState(TableStates()),
@@ -81,17 +88,20 @@ def test_label_is_centred_on_the_bar_at_any_fraction(
     )
 
 
-def test_shadow_is_drawn_before_the_text_offset_by_one_pixel(
+def test_label_is_drawn_in_one_colour_per_side_of_the_fill_edge(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    draw = _draw(_paint(monkeypatch, 0.5, "Step 3/4"))
-    shadow, text = draw.add_text.call_args_list
-    assert (
-        (shadow.args[0].x - text.args[0].x, shadow.args[0].y - text.args[0].y),
-        shadow.args[1],
-        shadow.args[2],
-        text.args[2],
-    ) == ((1.0, 1.0), _SHADOW_COLOR, "Step 3/4", "Step 3/4")
+    imgui = _imgui_double()
+    imgui.get_color_u32.side_effect = _same_slot
+    draw = _draw(_paint_with(imgui, monkeypatch, 0.5, "Step 3/4"))
+    filled, empty = draw.add_text.call_args_list
+    assert (filled.args[1], empty.args[1]) == (imgui.Col_.check_mark, imgui.Col_.text)
+    edge = (BAR_MIN[0] + BAR_MAX[0]) / 2
+    clips = [c.args for c in draw.push_clip_rect.call_args_list]
+    assert [(low.x, high.x) for low, high, *_ in clips] == [
+        (BAR_MIN[0], edge),
+        (edge, BAR_MAX[0]),
+    ]
 
 
 def test_bar_itself_draws_no_overlay(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -114,11 +124,12 @@ def test_label_wider_than_the_bar_is_clipped_to_the_bar(
     assert [c[0] for c in draw.method_calls] == [
         "push_clip_rect",
         "add_text",
-        "add_text",
         "pop_clip_rect",
-    ]
+    ] * 2
     assert len(texts) == 2
-    assert [(v.x, v.y) for v in pushed[:2]] == [BAR_MIN, BAR_MAX]
+    # The two halves meet at the fill edge and together cover the bar.
+    last = draw.push_clip_rect.call_args_list[-1].args
+    assert [(v.x, v.y) for v in (pushed[0], last[1])] == [BAR_MIN, BAR_MAX]
     assert clip[0].kwargs == {"intersect_with_current_clip_rect": True}
 
 
