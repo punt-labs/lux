@@ -25,7 +25,7 @@ The published installer sets up **Claude Code**. For OpenCode, Pi, and Devin,
 see [Choose Your Harness](#choose-your-harness) for availability.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/423bdf3d/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/f9fceaf8/install.sh | sh
 ```
 
 Restart Claude Code. Ask it to “show a table in Lux with one row per changed
@@ -37,7 +37,7 @@ file and a column for the number of lines added.”
 Download the same pinned installer:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/423bdf3d/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/f9fceaf8/install.sh -o install.sh
 ```
 
 Read it before running it:
