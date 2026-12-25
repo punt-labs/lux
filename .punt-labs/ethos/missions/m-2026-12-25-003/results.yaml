@@ -1,0 +1,19 @@
+results:
+    - mission: m-2026-12-25-003
+      round: 1
+      created_at: "2026-12-25T03:48:00Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: tests/tools/test_demo_class.py
+          added: 2
+          removed: 1
+      evidence:
+        - name: 'make check, .tmp/final-check.txt: 18206 passed, 2 skipped, 260 deselected in 676.61s (0:11:16), exit 0'
+          status: pass
+        - name: 'make test-integration, .tmp/final-integration.txt: 220 passed, 18248 deselected in 229.53s (0:03:49), exit 0'
+          status: pass
+        - name: tests/tools/test_demo_class.py run alone, all passed
+          status: pass
+      prose: Commit b2374277. The begin_popup_modal case now names modal_window.py; dialog.py keeps a case with reason calls fire().

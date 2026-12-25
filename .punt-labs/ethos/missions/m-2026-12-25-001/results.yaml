@@ -1,0 +1,33 @@
+results:
+    - mission: m-2026-12-25-001
+      round: 1
+      created_at: "2026-12-25T03:47:59Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: tests/render/imgui_metrics_double.py
+          added: 3
+          removed: 0
+        - path: tests/render/test_imgui_dialog_title_width.py
+          added: 7
+          removed: 4
+        - path: tests/render/test_imgui_modal_renderer.py
+          added: 17
+          removed: 4
+        - path: tests/render/test_imgui_progress_renderer.py
+          added: 29
+          removed: 18
+        - path: tests/render/test_radio_renderer.py
+          added: 9
+          removed: 0
+        - path: tests/test_dock_bar.py
+          added: 29
+          removed: 8
+        - path: tests/test_frame_geometry_timing.py
+          added: 9
+          removed: 1
+      evidence:
+        - name: 'make check, .tmp/final-check.txt: 18206 passed, 2 skipped, 260 deselected in 676.61s (0:11:16), exit 0'
+          status: pass
+      prose: Commit b2374277 carries these tests with the code they cover. No test was removed to make them pass.

@@ -1,0 +1,341 @@
+results:
+    - mission: m-2026-12-24-020
+      round: 1
+      created_at: "2026-12-25T03:47:59Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: README.md
+          added: 1
+          removed: 1
+        - path: docs/terminal-known-limitations.md
+          added: 1
+          removed: 1
+        - path: docs/user-guide.md
+          added: 7
+          removed: 4
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/menu.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/dock_bar.py
+          added: 22
+          removed: 18
+        - path: src/punt_lux/display/dock_pill.py
+          added: 11
+          removed: 9
+        - path: src/punt_lux/display/idle_screen.py
+          added: 7
+          removed: 10
+        - path: src/punt_lux/display/keys/chord.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/markdown_body.py
+          added: 31
+          removed: 3
+        - path: src/punt_lux/display/markdown_code_ink.py
+          added: 117
+          removed: 0
+        - path: src/punt_lux/display/markdown_link_ink.py
+          added: 44
+          removed: 0
+        - path: src/punt_lux/display/menus/bar_ink.py
+          added: 48
+          removed: 0
+        - path: src/punt_lux/display/menus/entries.py
+          added: 27
+          removed: 1
+        - path: src/punt_lux/display/menus/frame_info_glyph.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/display/menus/frame_info_popup.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/display/menus/model.py
+          added: 15
+          removed: 4
+        - path: src/punt_lux/display/menus/name_ink.py
+          added: 34
+          removed: 0
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/display/menus/popup_frame.py
+          added: 79
+          removed: 0
+        - path: src/punt_lux/display/menus/projections.py
+          added: 51
+          removed: 4
+        - path: src/punt_lux/display/opaque_surfaces.py
+          added: 0
+          removed: 31
+        - path: src/punt_lux/display/render_loop.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/display/renderers/imgui/dialog.py
+          added: 3
+          removed: 8
+        - path: src/punt_lux/display/renderers/imgui/log.py
+          added: 15
+          removed: 4
+        - path: src/punt_lux/display/renderers/imgui/log_palette.py
+          added: 7
+          removed: 4
+        - path: src/punt_lux/display/renderers/imgui/modal.py
+          added: 5
+          removed: 9
+        - path: src/punt_lux/display/renderers/imgui/modal_window.py
+          added: 40
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/plot.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/renderers/imgui/plot_ink.py
+          added: 67
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/progress.py
+          added: 16
+          removed: 13
+        - path: src/punt_lux/display/renderers/imgui/title_bar_width.py
+          added: 8
+          removed: 7
+        - path: src/punt_lux/display/renderers/radio_renderer.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/renderers/text_renderer.py
+          added: 11
+          removed: 7
+        - path: src/punt_lux/display/renderers/tooltip_painter.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/replica/menu_replica.py
+          added: 0
+          removed: 4
+        - path: src/punt_lux/display/replica/menu_surfaces.py
+          added: 0
+          removed: 6
+        - path: src/punt_lux/display/setup.py
+          added: 11
+          removed: 9
+        - path: src/punt_lux/display/terminal/cell_style.py
+          added: 12
+          removed: 2
+        - path: src/punt_lux/display/terminal/frame_size.py
+          added: 9
+          removed: 7
+        - path: src/punt_lux/display/terminal/legible_text.py
+          added: 41
+          removed: 21
+        - path: src/punt_lux/display/terminal/remote_pool.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/row_builder.py
+          added: 6
+          removed: 7
+        - path: src/punt_lux/display/terminal/view.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/theme/drop_shadow.py
+          added: 77
+          removed: 0
+        - path: src/punt_lux/display/theme/float_border.py
+          added: 124
+          removed: 0
+        - path: src/punt_lux/display/theme/frame_chip.py
+          added: 65
+          removed: 33
+        - path: src/punt_lux/display/theme/lux_theme.py
+          added: 37
+          removed: 64
+        - path: src/punt_lux/display/theme/palette.py
+          added: 153
+          removed: 0
+        - path: src/punt_lux/display/theme/scale.py
+          added: 54
+          removed: 0
+        - path: src/punt_lux/display/theme/style_writer.py
+          added: 154
+          removed: 0
+        - path: src/punt_lux/display/theme/tile_border.py
+          added: 26
+          removed: 40
+        - path: src/punt_lux/display/theme/tile_name.py
+          added: 107
+          removed: 0
+        - path: src/punt_lux/display/theme/worn_palette.py
+          added: 30
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 7
+          removed: 5
+        - path: src/punt_lux/display/tiling/gaps.py
+          added: 27
+          removed: 16
+        - path: src/punt_lux/display/tiling/split_nodes.py
+          added: 13
+          removed: 10
+        - path: src/punt_lux/display/tiling/split_tree.py
+          added: 5
+          removed: 4
+        - path: src/punt_lux/display/title_bar_floor.py
+          added: 8
+          removed: 5
+        - path: src/punt_lux/display/vertex_ink.py
+          added: 69
+          removed: 0
+        - path: src/punt_lux/display/window_placement.py
+          added: 26
+          removed: 11
+        - path: src/punt_lux/display/window_settings.py
+          added: 28
+          removed: 3
+        - path: tests/cli/test_display.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_display_get_theme.py
+          added: 3
+          removed: 7
+        - path: tests/display/connection/test_peer_handler.py
+          added: 2
+          removed: 2
+        - path: tests/display/imgui_doubles.py
+          added: 68
+          removed: 1
+        - path: tests/display/real_imgui_popups.py
+          added: 8
+          removed: 0
+        - path: tests/display/replica/test_menu_replica.py
+          added: 3
+          removed: 3
+        - path: tests/display/terminal/test_cursor.py
+          added: 1
+          removed: 1
+        - path: tests/display/terminal/test_legible_text.py
+          added: 72
+          removed: 16
+        - path: tests/display/terminal/test_theme_reaches_terminals.py
+          added: 12
+          removed: 9
+        - path: tests/display/test_arrival_applier.py
+          added: 2
+          removed: 2
+        - path: tests/display/test_display_setup.py
+          added: 26
+          removed: 20
+        - path: tests/display/test_frame_info_button.py
+          added: 17
+          removed: 4
+        - path: tests/display/test_frame_opacity_real_imgui.py
+          added: 9
+          removed: 11
+        - path: tests/display/test_log_in_tile_real_imgui.py
+          added: 35
+          removed: 0
+        - path: tests/display/test_markdown_code_ink_real_imgui.py
+          added: 209
+          removed: 0
+        - path: tests/display/test_markdown_link_ink_real_imgui.py
+          added: 76
+          removed: 0
+        - path: tests/display/test_menu_rules.py
+          added: 75
+          removed: 0
+        - path: tests/display/test_modal_window_real_imgui.py
+          added: 103
+          removed: 0
+        - path: tests/display/test_popup_edges_real_imgui.py
+          added: 79
+          removed: 0
+        - path: tests/display/test_popup_shadow_real_imgui.py
+          added: 68
+          removed: 0
+        - path: tests/display/test_render_loop.py
+          added: 6
+          removed: 7
+        - path: tests/display/test_style_sizes_real_imgui.py
+          added: 55
+          removed: 0
+        - path: tests/display/test_terminal_frame_size.py
+          added: 45
+          removed: 3
+        - path: tests/display/test_theme_refit_real_imgui.py
+          added: 83
+          removed: 0
+        - path: tests/display/test_tile_fill_real_imgui.py
+          added: 37
+          removed: 0
+        - path: tests/display/test_tiled_frames.py
+          added: 5
+          removed: 5
+        - path: tests/display/test_tiling_real_imgui.py
+          added: 1
+          removed: 1
+        - path: tests/display/test_title_bar_floor.py
+          added: 8
+          removed: 8
+        - path: tests/display/test_window_placement_names.py
+          added: 19
+          removed: 3
+        - path: tests/display/test_window_settings.py
+          added: 26
+          removed: 19
+        - path: tests/display/theme/test_drop_shadow.py
+          added: 120
+          removed: 0
+        - path: tests/display/theme/test_float_edges.py
+          added: 69
+          removed: 0
+        - path: tests/display/theme/test_frame_chip.py
+          added: 49
+          removed: 6
+        - path: tests/display/theme/test_lux_theme.py
+          added: 25
+          removed: 10
+        - path: tests/display/theme/test_plot_series_colours.py
+          added: 37
+          removed: 0
+        - path: tests/display/theme/test_scale.py
+          added: 65
+          removed: 0
+        - path: tests/display/theme/test_style_writer.py
+          added: 91
+          removed: 0
+        - path: tests/display/theme/test_theme_contrast.py
+          added: 58
+          removed: 6
+        - path: tests/display/theme/test_tile_border.py
+          added: 43
+          removed: 14
+        - path: tests/display/tiling/test_split_tree.py
+          added: 2
+          removed: 2
+        - path: tests/menu_doubles.py
+          added: 82
+          removed: 9
+        - path: tests/operations/test_display_control_operations.py
+          added: 4
+          removed: 4
+        - path: tests/rest/test_display_routes.py
+          added: 2
+          removed: 4
+        - path: tests/test_menu_projections.py
+          added: 4
+          removed: 2
+        - path: tests/test_protocol.py
+          added: 4
+          removed: 4
+        - path: tests/tools/test_display_parts.py
+          added: 2
+          removed: 2
+      evidence:
+        - name: 'make check, .tmp/final-check.txt: 18206 passed, 2 skipped, 260 deselected in 676.61s (0:11:16), exit 0'
+          status: pass
+        - name: 'make test-integration, .tmp/final-integration.txt: 220 passed, 18248 deselected in 229.53s (0:03:49), exit 0'
+          status: pass
+        - name: refit test before and after, .tmp/refit-unfixed.txt and .tmp/refit-fixed.txt
+          status: pass
+        - name: demo-stack screenshots at scale 1.25 under .tmp/scene/, read back
+          status: pass
+      open_questions:
+        - The faint line under a shadow seen on the software renderer needs a look on a real GPU after install.
+      prose: 'Commit b2374277. Themes are named Light and Dark, per the later user ruling. Review fixes: black 0.28 dialog dimming, code background, popup edges, ten plot series, task ticks, floating terminal 132x40, no shadow on see-through frames, readable syntax colours, flat code block. Inline code has no background: rich_md offers no colour for it.'
