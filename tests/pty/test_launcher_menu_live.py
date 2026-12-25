@@ -30,7 +30,7 @@ def test_an_edit_reaches_a_watcher_and_the_listing(
         watch.close()
 
 
-def test_a_change_is_announced_once_and_a_new_problem_not_at_all(
+def test_a_change_of_list_or_problems_is_announced_once(
     daemon: Path, terminals_file: Path
 ) -> None:
     listed = '[[launcher]]\nname = "htop"\ncommand = "htop"\n'
@@ -40,6 +40,7 @@ def test_a_change_is_announced_once_and_a_new_problem_not_at_all(
         assert watch.events(3.0) == [LaunchersChanged()]
         assert watch.events(2.5) == []  # several looks later
         terminals_file.write_text(listed + '[[launcher]]\ncommand = "nameless"\n')
+        assert watch.events(3.0) == [LaunchersChanged()]
         assert watch.events(2.5) == []
     finally:
         watch.close()

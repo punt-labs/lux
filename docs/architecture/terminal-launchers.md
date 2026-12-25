@@ -97,6 +97,7 @@ never retry, before the daemon knows whether to hold it.
 |---|---|
 | Not TOML, unreadable, wrong owner, world-writable | The last good file entries stay. Runtime entries do not resolve, and `add` and `remove` are refused, until the file reads. At daemon start the list is the shell alone. |
 | One bad entry: unknown key, bad or duplicate name, wrong type | That entry is skipped. The others load. |
+| Over 16 KiB, or names too long to list together | As above; the file is refused as a file problem, without being read whole. |
 | File deleted | The list is empty and the gate is off. This is the user's choice, not a fault. |
 
 Unknown keys are refused because a misspelled `command` would otherwise start a

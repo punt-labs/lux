@@ -10,6 +10,7 @@ from typing import ClassVar, Self
 from punt_lux.pty.launcher import Launcher
 from punt_lux.pty.launcher_file import FileReading, LauncherFile
 from punt_lux.pty.session_refusal import SessionNotFoundError
+from punt_lux.wire.stream.launcher_requests import LauncherListing
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,11 @@ class LauncherCatalogue:
         """The launchers of the last look; reading this does not look."""
         return self._reading.entries
 
+    @property
+    def problems(self) -> tuple[str, ...]:
+        """What was wrong with the file at the last look."""
+        return self._reading.problems
+
     def refresh(self) -> None:
         """Look at the file if the last look is a second old."""
         if self._clock() - self._looked_at >= self.INTERVAL_S:
@@ -64,6 +70,15 @@ class LauncherCatalogue:
         """Return the listed launchers as the file stands now."""
         self._look()
         return self._reading.entries
+
+    def report(self) -> LauncherListing:
+        """Return the names and the problems as the file stands now."""
+        names = tuple(entry.name for entry in self.listing())
+        if not self.problems:
+            return LauncherListing(names)
+        return LauncherListing(
+            names, self._file.shown_path, len(self.problems), self.problems
+        )
 
     def _look(self) -> None:
         self._looked_at = self._clock()

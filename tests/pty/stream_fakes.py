@@ -131,7 +131,7 @@ class QueuedCore:
     @property
     def launchers(self) -> SimpleNamespace:
         """A list that never changes."""
-        return SimpleNamespace(entries=())
+        return SimpleNamespace(entries=(), problems=())
 
     def enqueue(self, name: str, data: bytes) -> None:
         self._queued.append(self._sessions[name].emit(data))

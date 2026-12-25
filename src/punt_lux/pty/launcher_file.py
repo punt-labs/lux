@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import ClassVar, Self, cast
 
 from punt_lux.pty.launcher import Launcher, LauncherEntryError
+from punt_lux.wire.stream.launcher_requests import LauncherListing
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class LauncherFile:
     _TOP_KEYS: ClassVar[frozenset[str]] = frozenset(
         {"launcher", "allow_runtime_launchers"}
     )
+    MAX_BYTES: ClassVar[int] = 16 * 1024  # so the list fits one control reply
 
     _path: Path
 
@@ -47,6 +49,14 @@ class LauncherFile:
     @property
     def path(self) -> Path:
         return self._path
+
+    @property
+    def shown_path(self) -> str:
+        """The path as a person writes it: ``~`` for their home."""
+        home = Path.home()
+        if not self._path.is_relative_to(home):
+            return str(self._path)
+        return f"~/{self._path.relative_to(home)}"
 
     def read(self, last: FileReading) -> FileReading:
         """Return ``last`` while the file is unchanged, else what it says now.
@@ -66,8 +76,13 @@ class LauncherFile:
             return last
         try:
             return self._parse(stamp, self._trusted_text())
-        except (OSError, ValueError, RecursionError) as error:
-            return replace(last, stamp=stamp, problems=(str(error),))
+        except tomllib.TOMLDecodeError as error:
+            reason = f"not valid TOML: {error}"
+        except OSError as error:
+            reason = f"cannot be read: {error.strerror}"
+        except (ValueError, RecursionError) as error:
+            reason = str(error)
+        return replace(last, stamp=stamp, problems=(reason,))
 
     def _trusted_text(self) -> str:
         """Return the file's text, if no other local user could have written it.
@@ -78,39 +93,61 @@ class LauncherFile:
         Raises:
             OSError: The file cannot be opened or read.
             ValueError: It is not a regular file, is owned by someone else, or
-                is world-writable.
+                is world-writable, or is over ``MAX_BYTES``.
         """
         with os.fdopen(os.open(self._path, os.O_RDONLY | os.O_NONBLOCK), "rb") as file:
             found = os.fstat(file.fileno())
             if not stat.S_ISREG(found.st_mode):
-                raise ValueError("not a regular file")
+                raise ValueError("not a regular file; replace it with a text file")
             if found.st_uid not in (0, os.getuid()):
-                raise ValueError("owned by another user")
+                raise ValueError("owned by another user; make the file yours")
             if found.st_mode & stat.S_IWOTH:
-                raise ValueError("world-writable")
-            return file.read().decode()
+                raise ValueError("anyone can write it; run chmod o-w on it")
+            data = file.read(self.MAX_BYTES + 1)
+        if len(data) > self.MAX_BYTES:
+            raise ValueError("larger than 16 KiB; remove some launchers or comments")
+        return data.decode()
 
     def _parse(self, stamp: tuple[int, ...], text: str) -> FileReading:
         """Return the usable entries of ``text`` and what is wrong with the rest.
 
         Raises:
-            ValueError: The text is not TOML, or ``launcher`` is not a list.
+            ValueError: The text is not TOML, ``launcher`` is not a list, or
+                the names are too long to list together.
         """
         document = tomllib.loads(text)
         tables = document.get("launcher", [])
         if not isinstance(tables, list):
-            raise ValueError("launcher must be written as [[launcher]] tables")
+            raise ValueError("write each launcher as a [[launcher]] table")
         problems = [
-            f"unknown key {key!r}" for key in sorted(set(document) - self._TOP_KEYS)
+            f"unknown key {key}; put launchers in [[launcher]] tables"
+            for key in sorted(set(document) - self._TOP_KEYS)
         ]
         entries: dict[str, Launcher] = {}
         for number, table in enumerate(cast("list[object]", tables), start=1):
             try:
                 entry = Launcher.from_table(table)
                 if entry.name in entries:
-                    raise LauncherEntryError(f"duplicate name {entry.name!r}")
+                    raise LauncherEntryError("this name is used twice; rename one")
             except LauncherEntryError as error:
-                problems.append(f"launcher {number}: {error}")
+                problems.append(f"{self._label(number, table)}: {error}")
             else:
                 entries[entry.name] = entry
+        if (
+            LauncherListing.encoded_size(tuple(entries))
+            > LauncherListing.MAX_NAME_BYTES
+        ):
+            raise ValueError("the names are too long together; shorten some")
         return FileReading(stamp, tuple(entries.values()), tuple(problems))
+
+    @staticmethod
+    def _label(number: int, table: object) -> str:
+        """Say which entry: its place in the file, and its name when it has one."""
+        name = (
+            cast("dict[str, object]", table).get("name")
+            if isinstance(table, dict)
+            else None
+        )
+        if isinstance(name, str) and name:
+            return f"launcher {number} {name[: Launcher.MAX_NAME]!r}"
+        return f"launcher {number}"

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
+from punt_lux.pty.problems_frame import ProblemsFrame
 from punt_lux.pty.retry_pacing import RetryPacing
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.stream.launcher_requests import LauncherListing, LauncherListRequest
@@ -26,12 +27,13 @@ class MenuRefusedError(RuntimeError):
 
 
 class LauncherMenu:
-    """Keep the menu entries equal to the daemon's list and start what is clicked.
+    """Keep the menu entries equal to the daemon's list and act on a click.
 
     Each entry's callback id ties its registration to its clicks. Entries are
     registered on every Hub handshake and every change of the list, and retried
     until the Hub takes them. The window of each new terminal is the keeper's to
-    show, not an entry's.
+    show, not an entry's. While the file has problems, one more entry counts
+    them and opens the frame that lists them.
     """
 
     FIRST_DELAY_S: ClassVar[float] = 0.5
@@ -39,6 +41,7 @@ class LauncherMenu:
     REPEAT_EVERY: ClassVar[int] = 10  # attempts between reminders once capped
     _SHELL_ID: ClassVar[str] = "terminal"
     _LAUNCHER_PREFIX: ClassVar[str] = "launcher:"  # so no name can replace it
+    _PROBLEMS_ID: ClassVar[str] = ProblemsFrame.SCENE
     # The Lux modifier plus Return, which the Display spells for its platform.
     _SHORTCUT: ClassVar[str] = "Mod+Return"
 
@@ -46,7 +49,8 @@ class LauncherMenu:
     _daemon: DaemonExchange
     _stale: asyncio.Event
     _is_connected: bool
-    _registered: set[str]  # launcher entries the Hub may be holding
+    _registered: set[str]  # entries after New terminal the Hub may be holding
+    _problems: ProblemsFrame
 
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
@@ -54,6 +58,7 @@ class LauncherMenu:
         self._stale = asyncio.Event()
         self._is_connected = False
         self._registered = set()
+        self._problems = ProblemsFrame(clients)
         return self
 
     def connected(self) -> None:
@@ -120,25 +125,31 @@ class LauncherMenu:
                 self._SHELL_ID, "New terminal", shortcut=self._SHORTCUT, leading=True
             )
         )
-        reply = await asyncio.to_thread(self._daemon.ask, LauncherListRequest(2))
-        names = LauncherListing.from_result(reply.result).names
-        listed = {self._LAUNCHER_PREFIX + name: name for name in names}
+        listing = await self._listing()
+        listed = {self._LAUNCHER_PREFIX + name: name for name in listing.names}
+        if count := listing.problem_count:
+            noun = "problem" if count == 1 else "problems"
+            listed[self._PROBLEMS_ID] = f"terminals.toml: {count} {noun}"
         for gone in self._registered - listed.keys():
             self._require(await callbacks.unregister(gone))
             self._registered.discard(gone)
-        for entry, name in listed.items():
+        for entry, label in listed.items():
             # Noted first: a register that fails late may still have landed.
             self._registered.add(entry)
-            self._require(await callbacks.register(entry, name))
+            self._require(await callbacks.register(entry, label))
+        await self._problems.follow(listing)
 
     async def clicked(self, callback: str) -> None:
-        """Start a new terminal on the daemon for each click on an entry.
+        """Start a new terminal for each click, or show the file's problems.
 
         Raises:
             OSError: The daemon is unreachable, hung up or did not answer in time.
             SessionRefusedError: The daemon refused (the limit is reached, or the
                 launcher is gone) or answered nonsense.
         """
+        if callback == self._PROBLEMS_ID:
+            await self._problems.show(await self._listing())
+            return
         if callback == self._SHELL_ID:
             launcher = ""
         elif callback.startswith(self._LAUNCHER_PREFIX):
@@ -151,6 +162,10 @@ class LauncherMenu:
         if not isinstance(session, str) or not session:
             raise SessionRefusedError("luxd-pty answered new without a session")
         logger.info("Terminal %s started", session)
+
+    async def _listing(self) -> LauncherListing:
+        reply = await asyncio.to_thread(self._daemon.ask, LauncherListRequest(2))
+        return LauncherListing.from_result(reply.result)
 
     @classmethod
     def _pacing(cls) -> RetryPacing:

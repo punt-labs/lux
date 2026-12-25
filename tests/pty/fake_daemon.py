@@ -6,7 +6,7 @@ from typing import Self
 
 from punt_lux.pty.daemon_exchange import RetryableRefusalError, SessionRefusedError
 from punt_lux.wire.stream.control import ControlRequest
-from punt_lux.wire.stream.launcher_requests import LauncherListRequest
+from punt_lux.wire.stream.launcher_requests import LauncherListing, LauncherListRequest
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
@@ -26,6 +26,7 @@ class FakeDaemon:
     _requests: list[NewRequest]
     running: bool
     launchers: tuple[str, ...]
+    problems: tuple[str, ...]
 
     def __new__(cls, *sessions: str) -> Self:
         self = super().__new__(cls)
@@ -34,7 +35,7 @@ class FakeDaemon:
         self._retryable = False
         self._kill_refusal = None
         self.running = True
-        self.launchers = ()
+        self.launchers, self.problems = (), ()
         self._new_result, self._failure, self._requests = None, None, []
         return self
 
@@ -77,7 +78,13 @@ class FakeDaemon:
                 self._refusal
             )
         if isinstance(request, LauncherListRequest):
-            return SuccessReply(2, {"launchers": list(self.launchers)})
+            listing = LauncherListing(
+                self.launchers,
+                "/home/u/terminals.toml" if self.problems else "",
+                len(self.problems),
+                self.problems,
+            )
+            return SuccessReply(2, listing.to_result())
         if isinstance(request, NewRequest):
             self._requests.append(request)
             if self._new_result is not None:

@@ -40,10 +40,11 @@ class Launcher:
                 the name is missing, reserved or unusable.
         """
         if not isinstance(table, Mapping):
-            raise LauncherEntryError("not a table")
+            raise LauncherEntryError("write it as a [[launcher]] table")
         fields = cast("Mapping[str, object]", table)  # TOML keys are strings
         if unknown := sorted(set(fields) - cls.KEYS):
-            raise LauncherEntryError(f"unknown key {unknown[0]!r}")
+            msg = f"unknown key {unknown[0]}; use name, command or cwd"
+            raise LauncherEntryError(msg)
         name, command, cwd = (cls._text(fields, k) for k in ("name", "command", "cwd"))
         cls._check_name(name)
         return cls(name, command, cwd)
@@ -72,20 +73,23 @@ class Launcher:
 
     @classmethod
     def _check_name(cls, name: str) -> None:
-        if not name or name == cls.RESERVED:
-            raise LauncherEntryError(f"name {name!r} is reserved")
+        if not name:
+            raise LauncherEntryError('it has no name; add name = "..."')
+        if name == cls.RESERVED:
+            raise LauncherEntryError(f'"{name}" is taken; use another name')
         if len(name) > cls.MAX_NAME:
-            raise LauncherEntryError(f"name is longer than {cls.MAX_NAME}")
+            msg = f"the name is over {cls.MAX_NAME} characters; shorten it"
+            raise LauncherEntryError(msg)
         try:
             MenuName(name, "name")
         except ControlError as error:
-            raise LauncherEntryError(str(error)) from error
+            raise LauncherEntryError(f"{error}; use plain text") from error
 
     @staticmethod
     def _text(table: Mapping[str, object], key: str) -> str:
         value = table.get(key, "")
         if not isinstance(value, str) or "\0" in value:
-            raise LauncherEntryError(f"{key} must be a string without NUL")
+            raise LauncherEntryError(f"{key} must be plain text in quotes")
         return value
 
 

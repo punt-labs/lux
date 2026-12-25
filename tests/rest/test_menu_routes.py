@@ -147,3 +147,52 @@ def test_a_launcher_that_left_the_list_leaves_the_menu() -> None:
     daemon.launchers = ("htop", "git ui")  # one renamed, one deleted
     asyncio.run(menu.publish())
     assert sorted(_command_labels(surface)) == ["New terminal", "git ui", "htop"]
+
+
+def test_problems_in_the_file_show_in_the_menu_and_open_a_frame() -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    daemon = FakeDaemon()
+    daemon.launchers = ("htop",)
+    daemon.problems = ('launcher 2 "logs": unknown key "comand"', "launcher 3: x")
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+
+    async def publish_and_click() -> None:
+        await menu.publish()
+        await menu.clicked("terminals-problems")
+
+    asyncio.run(publish_and_click())
+    assert "terminals.toml: 2 problems" in _command_labels(surface)
+    assert "comand" in surface.get("/scenes/terminals-problems").text
+
+    daemon.problems = ()
+    asyncio.run(menu.publish())
+    assert sorted(_command_labels(surface)) == ["New terminal", "htop"]
+    assert "No problems" in surface.get("/scenes/terminals-problems").text
+
+
+def test_a_problems_frame_the_user_closed_stays_closed() -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    client = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    clients.client.return_value = client
+    daemon = FakeDaemon()
+    daemon.problems = ("launcher 1: x",)
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+
+    async def close_then_edit() -> None:
+        await menu.publish()
+        await menu.clicked("terminals-problems")
+        await client.scene.clear("terminals-problems")
+        daemon.problems = ("launcher 1: x", "launcher 2: y")
+        await menu.publish()
+
+    asyncio.run(close_then_edit())
+    assert surface.get("/scenes").json()["scenes"] == []

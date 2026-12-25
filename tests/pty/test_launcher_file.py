@@ -14,6 +14,8 @@ from punt_lux.pty.launcher import Launcher
 from punt_lux.pty.launcher_catalogue import LauncherCatalogue
 from punt_lux.pty.launcher_file import LauncherFile
 from punt_lux.pty.session_refusal import SessionNotFoundError
+from punt_lux.wire.stream.launcher_requests import LauncherListing
+from punt_lux.wire.stream.reply_envelope import ReplyEnvelope
 
 GOOD = '[[launcher]]\nname = "claude"\ncommand = "claude"\ncwd = "~/Coding"\n'
 HTOP = '[[launcher]]\nname = "htop"\ncommand = "htop"\n'
@@ -175,3 +177,70 @@ def test_resolving_looks_at_once(tmp_path: Path) -> None:
 )
 def test_the_directory_is_taken_from_the_users_home(cwd: str, expected: str) -> None:
     assert Launcher("x", "x", cwd).directory("/home/u") == expected
+
+
+def test_a_file_over_16_kib_is_a_problem_and_is_not_read_whole(
+    tmp_path: Path,
+) -> None:
+    listed = Listed(tmp_path)
+    listed.path.write_text(GOOD + "#" * (1024 * 1024))
+    assert listed.names() == ["claude"]
+    (problem,) = listed.catalogue.problems
+    assert "larger than 16 KiB" in problem
+
+
+def _inline(names: list[str]) -> str:
+    """Return the densest way to list ``names``, filled to the file's limit."""
+    entries: list[str] = []
+    size = len("launcher=[]")
+    for name in names:
+        entry = f"{{name='{name}'}},"
+        size += len(entry.encode())
+        if size > LauncherFile.MAX_BYTES:
+            break
+        entries.append(entry)
+    return f"launcher=[{''.join(entries)}]"
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        [f"{n:x}" for n in range(3000)],
+        [f"{n:059d}" for n in range(3000)],
+        [f"{n:04d}" + "\U0001f600" * 55 for n in range(3000)],
+    ],
+    ids=["many-short", "long", "four-byte"],
+)
+def test_the_longest_list_a_file_can_hold_fits_one_reply(
+    tmp_path: Path, names: list[str]
+) -> None:
+    listed = Listed(tmp_path, _inline(names))
+    report = listed.catalogue.report()
+    assert report.problem_count == 0
+    assert len(report.names) > 50
+    assert ReplyEnvelope.encode({"id": 2, "ok": True, "result": report.to_result()})
+
+
+def test_names_too_long_to_list_together_are_a_file_problem(tmp_path: Path) -> None:
+    # A backslash is one byte in the file and two in the reply.
+    listed = Listed(tmp_path, _inline([f"{n:04d}" + "\\" * 55 for n in range(3000)]))
+    assert listed.names() == []
+    assert "too long together" in listed.catalogue.problems[0]
+
+
+def test_more_problems_than_fit_are_counted_in_full(tmp_path: Path) -> None:
+    listed = Listed(tmp_path, "[[launcher]]\n" * 1000)
+    report = listed.catalogue.report()
+    reply = ReplyEnvelope.encode({"id": 2, "ok": True, "result": report.to_result()})
+    sent = LauncherListing.from_result(report.to_result())
+    assert sent.problem_count == 1000
+    assert 0 < len(sent.problems) < 1000
+    assert len(reply) <= 16 * 1024
+
+
+def test_the_report_names_the_file_from_the_users_home(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    listed = Listed(tmp_path, "[[launcher]]\n")
+    assert listed.catalogue.report().path == "~/terminals.toml"
