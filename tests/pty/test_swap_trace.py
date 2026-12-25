@@ -65,7 +65,7 @@ def test_swap_trace_windows_do_not_exchange_content_after_reconnect(
     kept = launch.session(_program("KEPT"))
     first = TerminalRig(daemon)
     try:
-        windows = {name: first.get(name, "") for name in (ended, kept)}
+        windows = {name: first.get(name) for name in (ended, kept)}
         _pump_until(
             first, lambda: all(w.phase is RemotePhase.READY for w in windows.values())
         )
@@ -76,9 +76,9 @@ def test_swap_trace_windows_do_not_exchange_content_after_reconnect(
     assert fresh not in (ended, kept), "a session id was reused"
     second = TerminalRig(daemon)
     try:
-        stale = second.get(ended, "")  # the scene still names the ended shell
-        survivor = second.get(kept, "")
-        newcomer = second.get(fresh, "")
+        stale = second.get(ended)  # the scene still names the ended shell
+        survivor = second.get(kept)
+        newcomer = second.get(fresh)
         _pump_until(
             second,
             lambda: (

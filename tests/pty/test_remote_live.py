@@ -65,7 +65,7 @@ def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
     name = launch.session(shlex.join([sys.executable, "-u", "-c", code]))
     first = TerminalRig(daemon)
     try:
-        session = first.get(name, "")
+        session = first.get(name)
         PoolWait.until(
             first,
             lambda: (
@@ -81,7 +81,7 @@ def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
     time.sleep(0.05)
     second = TerminalRig(daemon)
     try:
-        session = second.get(name, "")
+        session = second.get(name)
         PoolWait.until(second, lambda: session.phase is RemotePhase.READY)
         assert PoolWait.pid(daemon) == original_pid
         assert "ECHO:hello" in session.view.term.text()
@@ -102,7 +102,7 @@ def test_exited_program_is_removed_and_a_new_replica_is_refused(
     name = launch.session(shlex.join([sys.executable, "-u", "-c", code]))
     first = TerminalRig(daemon)
     try:
-        session = first.get(name, "")
+        session = first.get(name)
         PoolWait.until(first, lambda: session.phase is RemotePhase.READY)
         session.write(b"go\n")
         PoolWait.until(first, lambda: session.phase is RemotePhase.EXITED)
@@ -111,7 +111,7 @@ def test_exited_program_is_removed_and_a_new_replica_is_refused(
         first.close()
     second = TerminalRig(daemon)
     try:
-        replica = second.get(name, "")
+        replica = second.get(name)
         PoolWait.until(second, lambda: replica.phase is RemotePhase.FAILED)
         assert "unknown session" in replica.status
     finally:

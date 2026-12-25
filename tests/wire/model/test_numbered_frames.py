@@ -87,7 +87,7 @@ class TestNumberedArrivals:
 
     def test_a_connect_message_carries_the_protocol_it_declares(self) -> None:
         reader, frames = _frames()
-        connect = ConnectMessage(name="n", kind="hub", hub_id="h", protocol="0.10")
+        connect = ConnectMessage(name="n", kind="hub", hub_id="h", protocol="0.11")
         reader.feed(encode_message(connect, seq=1))
         (arrival,) = _arrivals(frames)
         assert arrival == Numbered(1, connect)

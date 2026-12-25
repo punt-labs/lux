@@ -173,7 +173,7 @@ redial under the existing expiry.
 
 ## 6. Every Hub message is accepted, once, by sequence number
 
-Wire version 0.10 (`PROTOCOL_VERSION`,
+Wire version 0.11 (`PROTOCOL_VERSION`,
 `wire/model/messages/lifecycle.py`). The rule covers every message the Hub
 sends the Display: scenes, menus, callback menus, theme, the manifest,
 `ConnectMessage`, pings and queries.
@@ -208,8 +208,8 @@ sends the Display: scenes, menus, callback menus, theme, the manifest,
 A hidden window that idles at 1 fps accepts within one pass of the connection
 loop, so the stuck rule does not depend on frame rate.
 
-**An old peer.** A 0.10 Hub refuses a 0.9 Display at `ReadyHandshake`
-(`hub/ready_handshake.py`), and a 0.9 Hub refuses a 0.10 Display the same way.
+**An old peer.** A 0.11 Hub refuses a 0.10 Display at `ReadyHandshake`
+(`hub/ready_handshake.py`), and a 0.10 Hub refuses a 0.11 Display the same way.
 Nothing is negotiated; `lux display restart` brings the Display to the
 installed version.
 
@@ -321,8 +321,8 @@ sequenceDiagram
     Note over RT: window hidden, idling near 1 fps
     HEL->>HLT: start replicator and keepalive
     HLT->>CT: dial the Unix socket
-    CT->>HLT: Ready, protocol 0.10
-    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.10
+    CT->>HLT: Ready, protocol 0.11
+    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.11
     CT->>HLT: Accepted seq 1
     CT->>CT: identify the peer, check identity gates
     CT->>RT: inbox ClientIdentified, wake the loop

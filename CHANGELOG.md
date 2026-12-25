@@ -72,6 +72,16 @@
 
 ### Changed
 
+- The Hub to Display protocol is 0.11 and the terminal wire version is 7. After
+  upgrading, run `lux terminal restart`; until then no terminal connects. It ends
+  the programs in your open terminals, so the installer reminds you instead of
+  doing it. In a source checkout, `make restart` restarts every part.
+
+- A terminal that cannot connect because Lux and the terminal daemon are on
+  different versions names the command that fixes it, and the message wraps instead
+  of being cut off. When the Hub refuses a Display on another version, agents and
+  the CLI get that reason and the command, not "not running".
+
 - Lux has its own two themes, **Dark** (default) and **Light**, under Lux >
   Settings > Theme. Every part of the window follows them, open terminals
   included: menus, tables, forms, plots, markdown and logs. The other library
@@ -118,7 +128,20 @@
   tile borders. It and Tile Frames now live under Lux > Settings; Tile Frames
   moved there from the Windows menu.
 
+### Removed
+
+- The terminal element's `command` field. It started nothing. A scene that sends
+  it is now refused, with a message that says to add a `[[launcher]]` to
+  `~/.punt-labs/lux/terminals.toml`.
+
 ### Fixed
+
+- A frame, tab or stacked title that contains `##` shows in full. Everything
+  after the `##` used to be hidden.
+
+- A floating frame stays where you put it when its title changes. It used to jump
+  back to the top left. A renamed tab stays selected and a renamed stacked section
+  stays folded.
 
 - Solid box lines, blocks and shades in a terminal join cleanly at every font size and
   desktop scale. Borders, side bars and logos no longer show gaps, notches or

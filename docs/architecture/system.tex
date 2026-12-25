@@ -526,13 +526,15 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.10}
+The Hub-to-Display protocol version is \texttt{0.11}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
 and \texttt{heading\_clicked} there), the two-state frame visibility, the frame
 generation on every scene, and a sequence number on every Hub-to-Display
-frame. A Display on a different
+frame. A terminal element names a
+running session and carries no command line; a scene that sends one is refused.
+A Display on a different
 version is refused before scenes are sent, with an error directing the
 operator to restart \texttt{luxd-display}.
 

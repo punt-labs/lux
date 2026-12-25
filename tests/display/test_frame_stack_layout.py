@@ -1,4 +1,4 @@
-"""Check that the render walk skips collapsed scenes.
+"""Check the stack walk skips collapsed scenes and section labels show whole titles.
 
 The outer scene walk in stack layout already gates every per-scene render
 cost — element painting, the widget-state swap, the paint-clock stamp, the
@@ -11,6 +11,8 @@ property in against regression.
 from __future__ import annotations
 
 from unittest.mock import MagicMock
+
+import pytest
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.replica.frame import Frame
@@ -101,3 +103,70 @@ class TestStackLayoutOuterWalk:
         server._body.render_stack(frame, FakeStackImgui(open_scene_ids=set()))
 
         elements["s2"].render.assert_called_once()  # unchanged — no second call
+
+
+class _LabelRecorder(FakeStackImgui):
+    """Record tab and header labels; every section reports itself closed."""
+
+    def __init__(self) -> None:
+        super().__init__(open_scene_ids=set())
+        self.labels: list[str] = []
+
+    def begin_tab_bar(self, _label: str) -> bool:
+        return True
+
+    def begin_tab_item(self, label: str, _closable: bool) -> tuple[bool, bool]:
+        self.labels.append(label)
+        return False, True
+
+    def end_tab_bar(self) -> None:
+        pass
+
+    def collapsing_header(self, label: str, *, flags: int = 0) -> bool:
+        self.labels.append(label)
+        return super().collapsing_header(label, flags=flags)
+
+    @property
+    def shown(self) -> list[str]:
+        """What ImGui draws for each label, without the guard's zero widths."""
+        return [
+            label.split("##", 1)[0].replace(chr(0x200B), "") for label in self.labels
+        ]
+
+
+def _titled_frame(titles: list[str]) -> Frame:
+    scene_ids = [f"s{number}" for number, _ in enumerate(titles)]
+    frame, _ = _stack_frame(scene_ids)
+    for scene_id, title in zip(scene_ids, titles, strict=True):
+        frame.scenes[scene_id] = SceneMessage(
+            id=scene_id, elements=[], frame_id="f1", title=title
+        )
+    return frame
+
+
+class TestSceneTitleCarryingImGuiIdSyntax:
+    """Dear ImGui hides all of a label after ``##``; a scene title may hold one."""
+
+    @pytest.mark.parametrize("title", ["notes ## draft", "a ### b", "c#"])
+    def test_a_tab_shows_the_whole_title(self, title: str) -> None:
+        imgui = _LabelRecorder()
+
+        _make_server()._body.render_tabs(_titled_frame([title, "other"]), imgui)
+
+        assert imgui.shown == [title, "other"]
+
+    @pytest.mark.parametrize("title", ["notes ## draft", "a ### b", "c#"])
+    def test_a_stacked_header_shows_the_whole_title(self, title: str) -> None:
+        imgui = _LabelRecorder()
+
+        _make_server()._body.render_stack(_titled_frame([title, "other"]), imgui)
+
+        assert imgui.shown == [title, "other"]
+
+    def test_scenes_sharing_a_title_keep_separate_ids(self) -> None:
+        imgui = _LabelRecorder()
+        frame = _titled_frame(["notes ## draft", "notes ## draft"])
+
+        _make_server()._body.render_tabs(frame, imgui)
+
+        assert len(set(imgui.labels)) == 2

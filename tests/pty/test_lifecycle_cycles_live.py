@@ -58,7 +58,7 @@ class LifecycleCycle:
         name = launch.session(COMMAND)
         first = TerminalRig(path)
         try:
-            session = first.get(name, "")
+            session = first.get(name)
             PoolWait.until(
                 first,
                 lambda: (
@@ -77,7 +77,7 @@ class LifecycleCycle:
             first.close()
         second = TerminalRig(path)
         try:
-            replica = second.get(name, "")
+            replica = second.get(name)
             if exited:
                 PoolWait.until(second, lambda: replica.phase is RemotePhase.FAILED)
                 assert "unknown session" in replica.status

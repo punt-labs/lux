@@ -24,7 +24,6 @@ STATUS_LIMIT = 300  # the longest daemon text shown on a terminal's status line
 
 class RemoteSession:
     _name: str
-    _command: str
     _view: TerminalView
     _send: Callable[[Frame], None]
     _phase: RemotePhase
@@ -41,13 +40,12 @@ class RemoteSession:
     def __new__(
         cls,
         name: str,
-        command: str,
         send: Callable[[Frame], None],
         colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
     ) -> Self:
-        AttachRequest(1, name, command)  # apply the daemon's public boundary locally
+        AttachRequest(1, name)  # apply the daemon's public boundary locally
         self = super().__new__(cls)
-        self._name, self._command, self._send = name, command, send
+        self._name, self._send = name, send
         self._view = TerminalView(colours=colours)
         self._view.on_input = self.write
         self._view.on_resize = self.resize
@@ -93,7 +91,7 @@ class RemoteSession:
 
     def request(self, request_id: int) -> AttachRequest:
         cols, rows = self._view.size
-        return AttachRequest(request_id, self._name, self._command, cols, rows)
+        return AttachRequest(request_id, self._name, cols, rows)
 
     def begin(self, metadata: dict[str, object]) -> None:
         self._transfer.begin(metadata)
@@ -147,7 +145,9 @@ class RemoteSession:
         if self._phase in (RemotePhase.READY, RemotePhase.EXITED):
             self._view.render_in_child(label, size)
         else:
+            imgui.push_text_wrap_pos(0.0)
             imgui.text_unformatted(f"Terminal {self._name}: {self.status}")
+            imgui.pop_text_wrap_pos()
 
     def _collect(self, data: bytes) -> None:
         if self._phase is not RemotePhase.SNAPSHOT:

@@ -108,8 +108,7 @@ class _HeadlessDisplay:
         frame = next(
             f for f in self._server._scenes.on_screen_frames() if f.frame_id == frame_id
         )
-        addressing = self._server._addressing
-        return f"{addressing.frame_title(frame)}##{addressing.frame_window_id(frame)}"
+        return self._server._addressing.frame_window_label(frame)
 
     @property
     def hovered_window_is_popup(self) -> bool:

@@ -24,7 +24,7 @@ def _idling_after_pump(
     now = 100.0 + quiet_for
     pool = RemotePool(Handoff.detached())
     if phase is not None:
-        session = pool.get("t1", "sh")
+        session = pool.get("t1")
         session._phase = phase
         with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=now):
             session.mark_shown()  # on screen this frame
@@ -88,7 +88,7 @@ def test_hidden_session_stops_pinning_full_frame_rate() -> None:
     removed; without the shown-recency gate a shell sitting at a prompt would
     hold the display at full frame rate forever.
     """
-    session = RemoteSession("t1", "sh", lambda _frame: None)
+    session = RemoteSession("t1", lambda _frame: None)
     session._phase = RemotePhase.READY
     with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=100.0):
         session.mark_shown()  # painted at t=100
@@ -99,7 +99,7 @@ def test_hidden_session_stops_pinning_full_frame_rate() -> None:
 
 def test_recently_shown_but_not_yet_live_session_does_not_pin() -> None:
     """A CONNECTING session on screen must not pin: no output can arrive yet."""
-    session = RemoteSession("t1", "sh", lambda _frame: None)  # phase CONNECTING
+    session = RemoteSession("t1", lambda _frame: None)  # phase CONNECTING
     with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=100.0):
         session.mark_shown()
     assert not session.pins_frame_rate(100.1)
@@ -107,7 +107,7 @@ def test_recently_shown_but_not_yet_live_session_does_not_pin() -> None:
 
 def test_hidden_session_lets_the_pool_idle() -> None:
     pool = RemotePool(Handoff.detached())
-    session = pool.get("t1", "sh")
+    session = pool.get("t1")
     session._phase = RemotePhase.READY
     with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=100.0):
         session.mark_shown()  # last painted at t=100

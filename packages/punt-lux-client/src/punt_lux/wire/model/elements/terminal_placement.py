@@ -14,20 +14,14 @@ class TerminalPlacement(Element):
     @abstractmethod
     def session(self) -> str: ...
 
-    @property
-    @abstractmethod
-    def command(self) -> str: ...
-
     @staticmethod
-    def checked(session: str, command: str) -> tuple[str, str]:
-        fields = ControlFields({"session": session, "command": command})
-        fields.session()
-        fields.text("command")
-        return session, command
+    def checked(session: str) -> str:
+        ControlFields({"session": session}).session()
+        return session
 
     def validate(self) -> tuple[ValidationError, ...]:
         try:
-            self.checked(self.session, self.command)
+            self.checked(self.session)
         except ControlError as error:
             return (ValidationError(self.id, "terminal", str(error)),)
         return ()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,7 +13,7 @@ _SETTINGS_END = 'MARKETPLACE_REPO="'
 
 
 def _run_install_tail(
-    tmp_path: Path, *, doctor_exit: int
+    tmp_path: Path, *, doctor_exit: int, running: str = ""
 ) -> subprocess.CompletedProcess[str]:
     """Run the shipped shell options, helpers and verify-to-done steps.
 
@@ -31,12 +32,17 @@ def _run_install_tail(
         encoding="utf-8",
     )
     binary.chmod(0o755)
+    # Stands in for the real pgrep, so no test sees this machine's daemons.
+    pgrep = tmp_path / "pgrep"
+    pgrep.write_text(f'#!/bin/sh\n[ "$2" = "{running}" ]\n', encoding="utf-8")
+    pgrep.chmod(0o755)
     program = f'{preamble}\nPLUGIN_NAME="lux"\nBINARY="{binary}"\n{tail}'
     return subprocess.run(
         [shutil.which("sh") or "/bin/sh", "-c", program],
         capture_output=True,
         text=True,
         check=False,
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ.get('PATH', '')}"},
     )
 
 
@@ -61,3 +67,25 @@ def test_version_failure_does_not_fail_the_install() -> None:
 def test_verify_step_still_calls_doctor() -> None:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     assert '"$BINARY" doctor' in script.split(_VERIFY, 1)[1]
+
+
+def test_a_running_terminal_daemon_is_named_with_its_restart_command(
+    tmp_path: Path,
+) -> None:
+    result = _run_install_tail(tmp_path, doctor_exit=0, running="luxd-pty")
+    assert result.returncode == 0
+    last = result.stdout.rstrip().splitlines()[-1]
+    assert "was not restarted" in last
+    assert "Run `lux terminal restart` to update it." in last
+    assert "This ends the programs in your open terminals." in last
+
+
+def test_no_terminal_daemon_means_no_terminal_warning(tmp_path: Path) -> None:
+    result = _run_install_tail(tmp_path, doctor_exit=0, running="luxd-hub")
+    assert result.returncode == 0
+    assert "terminal" not in result.stdout
+
+
+def test_the_installer_never_restarts_the_terminal_daemon() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    assert '"$BINARY" terminal' not in script

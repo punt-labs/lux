@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self, final
 
+from punt_lux.display.menus.hidden_id import MenuHiddenId
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -56,9 +58,9 @@ class FrameBody:
             return
         closed_tabs: list[str] = []
         for scene_id in list(frame.scene_order):
-            label = frame.scenes[scene_id].title or scene_id
+            label = self._scene_label(frame, scene_id)
             closable = True
-            selected, tab_open = imgui.begin_tab_item(f"{label}##{scene_id}", closable)
+            selected, tab_open = imgui.begin_tab_item(label, closable)
             if selected:
                 frame.active_tab = scene_id
                 self._paint_scene(frame, scene_id)
@@ -76,9 +78,19 @@ class FrameBody:
         managed programmatically, not dismissed by the user.
         """
         for scene_id in list(frame.scene_order):
-            label = frame.scenes[scene_id].title or scene_id
+            label = self._scene_label(frame, scene_id)
             flags = imgui.TreeNodeFlags_.default_open.value
-            if imgui.collapsing_header(f"{label}##{scene_id}", flags=flags):
+            if imgui.collapsing_header(label, flags=flags):
                 imgui.push_id(scene_id)
                 self._paint_scene(frame, scene_id)
                 imgui.pop_id()
+
+    @staticmethod
+    def _scene_label(frame: Frame, scene_id: str) -> str:
+        """Combine a scene's visible title and its ImGui ID.
+
+        Only the scene id is hashed, so a renamed scene keeps its tab or its
+        section's fold.
+        """
+        title = frame.scenes[scene_id].title or scene_id
+        return MenuHiddenId.compose_renamable(title, scene_id)

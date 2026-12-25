@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.commands import Ctx, PingOps, ping
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.operations import OpError, Pong
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 
 if TYPE_CHECKING:
     from punt_lux.commands._result import CommandResult
@@ -100,7 +101,7 @@ def test_ping_wait_none_forwards_none_to_ops() -> None:
 def test_ping_display_unavailable_renders_not_running() -> None:
     """The shipped MCP tool's ``not running`` line is preserved through the command."""
     code: OpErrorCode = "display_unavailable"
-    result, _ = _run(OpError(code=code, reason="display down"))
+    result, _ = _run(OpError(code=code, reason=DISPLAY_NOT_RUNNING))
 
     assert result.text == "not running"
     assert result.error is True

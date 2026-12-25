@@ -39,7 +39,7 @@ def test_snapshot_must_complete_before_live_bytes() -> None:
     source.feed(b"snapshot text")
     data = encode_binary(source)
     sent: list[Frame] = []
-    session = RemoteSession("shell", "", sent.append)
+    session = RemoteSession("shell", sent.append)
     try:
         begin(session, data)
         session.receive(Frame(1, FrameKind.SNAPSHOT, data[:10]))
@@ -58,7 +58,7 @@ def test_snapshot_must_complete_before_live_bytes() -> None:
 def test_replica_never_sends_automatic_query_replies() -> None:
     data = encode_binary(tracked_terminal(20, 4))
     sent: list[Frame] = []
-    session = RemoteSession("shell", "", sent.append)
+    session = RemoteSession("shell", sent.append)
     try:
         begin(session, data)
         session.receive(Frame(1, FrameKind.SNAPSHOT, data))
@@ -75,7 +75,7 @@ def test_replica_never_sends_automatic_query_replies() -> None:
 def test_resize_waits_for_authoritative_announcement() -> None:
     data = encode_binary(tracked_terminal(20, 4))
     sent: list[Frame] = []
-    session = RemoteSession("shell", "", sent.append)
+    session = RemoteSession("shell", sent.append)
     try:
         begin(session, data)
         session.receive(Frame(1, FrameKind.SNAPSHOT, data))
@@ -102,7 +102,7 @@ def test_resize_waits_for_authoritative_announcement() -> None:
 def test_view_close_never_queues_session_kill_or_input() -> None:
     data = encode_binary(tracked_terminal(20, 4))
     sent: list[Frame] = []
-    session = RemoteSession("shell", "", sent.append)
+    session = RemoteSession("shell", sent.append)
     begin(session, data)
     session.receive(Frame(1, FrameKind.SNAPSHOT, data))
     sent.clear()
@@ -115,7 +115,7 @@ def test_view_close_never_queues_session_kill_or_input() -> None:
 @pytest.mark.parametrize("kind", [FrameKind.CREDIT, FrameKind.RESIZE])
 def test_unexpected_daemon_stream_direction_is_rejected(kind: FrameKind) -> None:
     sent: list[Frame] = []
-    session = RemoteSession("shell", "", sent.append)
+    session = RemoteSession("shell", sent.append)
     try:
         with pytest.raises(ValueError, match="unsupported daemon stream"):
             session.receive(Frame(1, kind, b""))

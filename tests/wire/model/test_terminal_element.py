@@ -21,7 +21,6 @@ def test_terminal_round_trip_keeps_every_public_property() -> None:
     elem = TerminalElement(
         id="term-1",
         session="shell-1",
-        command="/bin/zsh -l",
         height=240.0,
         tooltip="Interactive shell",
     )
@@ -38,7 +37,6 @@ def test_terminal_defaults_everything_but_the_session() -> None:
         {"kind": "terminal", "id": "term-2", "session": "s-2"}
     )
     assert elem.session == "s-2"
-    assert elem.command == ""
     assert elem.height == 0
     assert elem.tooltip is None
     assert "terminal" in DEFAULT_ABC_REGISTRY.all_kinds
@@ -133,3 +131,16 @@ def test_show_rejects_a_malformed_terminal_wire_before_submission() -> None:
         asks.return_value.is_connected = True
         show("terminal-scene", [{"kind": "terminal", "id": "t", "session": "../bad"}])
     asks.return_value.show.assert_not_called()
+
+
+@pytest.mark.parametrize("command", ["claude", "", None])
+def test_a_scene_sending_command_is_refused_and_told_what_to_do(
+    command: str | None,
+) -> None:
+    with pytest.raises(PatchValueError, match="command") as refusal:
+        TerminalElement.from_dict(
+            {"kind": "terminal", "id": "t", "session": "s", "command": command}
+        )
+    message = str(refusal.value)
+    assert "[[launcher]]" in message
+    assert "~/.punt-labs/lux/terminals.toml" in message

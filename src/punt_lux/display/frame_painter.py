@@ -70,7 +70,7 @@ class FramePainter:
         gesture = FramePresentation.gesture(imgui, expanded=expanded, open_=still_open)
         if gesture == "none":
             self._paint_body(frame, imgui, placement, expanded=expanded)
-            gesture = self._paint_chrome(frame, imgui, placement, label)
+            gesture = self._paint_chrome(frame, imgui, placement)
         if gesture == "none":
             # Record the painted rect after contents lay out, so an auto-resized
             # frame captures its final size, not a stale one. Display-local, never
@@ -92,10 +92,10 @@ class FramePainter:
             self._body.render(frame, imgui)
 
     def _paint_chrome(
-        self, frame: Frame, imgui: Any, placement: WindowPlacement, label: str
+        self, frame: Frame, imgui: Any, placement: WindowPlacement
     ) -> Gesture:
         """Paint the border name and the hover chip; return the chip's gesture."""
-        placement.paint_name(frame, imgui, label.split("##")[0])
+        placement.paint_name(frame, imgui, self._addressing.frame_title(frame))
         chip = placement.paint_chip(frame, imgui)
         if chip == "info":
             mouse = imgui.get_mouse_pos()

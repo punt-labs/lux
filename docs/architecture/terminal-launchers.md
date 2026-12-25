@@ -162,9 +162,9 @@ single place an unknown name is refused.
 No row carries a command line. `launcher add` is the one request that does, and
 it starts nothing.
 
-The element's `command` field is deleted, not renamed: it could start nothing.
-A scene that still sends it is refused. The decoder ignores unknown keys, so it
-must refuse this one by name.
+The element has no `command` field, since one could start nothing. A scene that
+sends it is refused. The decoder ignores unknown keys, so it refuses this one by
+name.
 
 ## Runtime registration
 

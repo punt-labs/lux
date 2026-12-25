@@ -267,3 +267,8 @@ printf '%b%b%s is ready!%b\n\n' "$GREEN" "$BOLD" "$PLUGIN_NAME" "$NC"
 if [ "${selection:-none}" != none ]; then
   printf 'Restart selected hosts to activate Lux: %s\n' "$selection"
 fi
+# Never restarted here: a restart ends the programs in the user's terminals.
+if pgrep -x luxd-pty >/dev/null 2>&1; then
+  # shellcheck disable=SC2016
+  warn 'The terminal daemon was not restarted. Run `lux terminal restart` to update it. This ends the programs in your open terminals.'
+fi

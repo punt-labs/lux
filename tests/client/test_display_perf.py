@@ -7,6 +7,7 @@ from typing import cast
 
 from punt_lux.client.display import DisplayAccessor, _DisplayOps
 from punt_lux.wire.operations import OpError, Scope
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 from punt_lux.wire.operations.display_perf import DisplayPerf
 
 _PERF = DisplayPerf(
@@ -45,7 +46,7 @@ def test_perf_returns_the_readout_the_port_gave() -> None:
 
 
 def test_perf_returns_a_fault_rather_than_an_empty_readout() -> None:
-    fault = OpError(code="display_unavailable", reason="down")
+    fault = OpError(code="display_unavailable", reason=DISPLAY_NOT_RUNNING)
 
     assert asyncio.run(_accessor(_Ops(fault)).perf()) == fault
 

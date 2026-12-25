@@ -5,7 +5,10 @@ from __future__ import annotations
 import logging
 import socket
 
-from punt_lux.hub.handshake_outcome import DisplayNotConnectedError
+from punt_lux.hub.display_not_connected import (
+    DisplayNotConnectedError,
+    DisplayRefusedError,
+)
 from punt_lux.wire.model import PROTOCOL_VERSION, ReadyMessage, recv_message
 from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 
@@ -53,4 +56,4 @@ class ReadyHandshake:
             "Handshake mismatch: %s",
             msg,
         )
-        raise DisplayNotConnectedError(msg)
+        raise DisplayRefusedError(msg)

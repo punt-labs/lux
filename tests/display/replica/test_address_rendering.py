@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import pytest
+from imgui_bundle import imgui
+
 from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -146,7 +149,7 @@ class TestFrameWindowLabel:
         rendering = _rendering((_PEMBROKE_1, "c1"))
         frame = _frame(_PEMBROKE_1, "vox", "Vox", "lux")
         assert rendering.frame_window_label(frame) == (
-            f"lux :: Vox##{_PEMBROKE_1.wire_token}{ID_SEPARATOR}vox"
+            f"lux :: Vox###{_PEMBROKE_1.wire_token}{ID_SEPARATOR}vox"
         )
 
     def test_a_label_arriving_changes_the_title_but_never_the_id_part(self) -> None:
@@ -157,7 +160,7 @@ class TestFrameWindowLabel:
         frame.heading.relabel("lux")
         after = rendering.frame_window_label(frame)
 
-        assert before.partition("##")[2] == after.partition("##")[2]
+        assert imgui.internal.im_hash_str(before) == imgui.internal.im_hash_str(after)
         assert before.partition("##")[0] == "Vox"
         assert after.partition("##")[0] == "lux :: Vox"
 
@@ -165,7 +168,7 @@ class TestFrameWindowLabel:
 class TestWindowIdStabilityAcrossAmbiguity:
     """The visible title may change with Hub count; the ImGui window id may not.
 
-    ImGui keys a window on the ``##``-suffix -- ``frame_window_id`` -- while the
+    ImGui keys a window on the ``###``-suffix -- ``frame_window_id`` -- while the
     label before it (``frame_title``) is cosmetic. If the id shifted when a
     second Hub flipped a title from plain to prefixed, ImGui would see a new
     window and lose its position, scroll, and collapse state. The id derives
@@ -234,3 +237,27 @@ class TestADetailsFrameTitle:
         frame = _frame(_PEMBROKE_1, "c1\x1flux.client-details.c1", "z-spec")
 
         assert rendering.frame_title(frame) == "pembroke :: z-spec"
+
+
+class TestTitleCarryingImGuiIdSyntax:
+    """Dear ImGui hides all of a window label after ``##``; a name may hold one."""
+
+    @staticmethod
+    def _shown(label: str) -> str:
+        """Return what ImGui draws for ``label``, without the guard's zero widths."""
+        return label.split("##", 1)[0].replace(chr(0x200B), "")
+
+    @pytest.mark.parametrize("title", ["notes ## draft", "a ### b", "c#"])
+    def test_the_window_label_shows_the_whole_title(self, title: str) -> None:
+        rendering = _rendering((_PEMBROKE_1, "c1"))
+        frame = _frame(_PEMBROKE_1, "t", title)
+
+        assert self._shown(rendering.frame_window_label(frame)) == title
+
+    def test_titles_differing_after_the_separator_stay_separate_windows(self) -> None:
+        rendering = _rendering((_PEMBROKE_1, "c1"))
+        draft = rendering.frame_window_label(_frame(_PEMBROKE_1, "a", "notes ## draft"))
+        final = rendering.frame_window_label(_frame(_PEMBROKE_1, "b", "notes ## final"))
+
+        assert self._shown(draft) != self._shown(final)
+        assert draft.split("##", 1)[1] != final.split("##", 1)[1]

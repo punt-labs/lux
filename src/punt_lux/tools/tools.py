@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from punt_lux.commands._faults import render_fault
 from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.tools.server import _session_key, current_client_host
@@ -88,20 +89,6 @@ def _format_update(result: SceneShown | OpError) -> str:
     return f"error: scene not updated — {result.reason}"
 
 
-def _fault_line(err: OpError) -> str:
-    """Render a proxied operation's ``OpError`` as its legacy status line.
-
-    A display that is not running reads ``"not running"`` and a bounded round-trip
-    that elapsed reads ``"timeout"``, matching the two short-circuits the display
-    tools returned before; every other cause reads ``"error: <reason>"``.
-    """
-    if err.code == "display_unavailable":
-        return "not running"
-    if err.code == "timeout":
-        return "timeout"
-    return f"error: {err.reason}"
-
-
 def _fault_or[T](result: T | OpError, render: Callable[[T], str]) -> str:
     """Render ``result`` with ``render``, or as its fault line when it is an error."""
-    return _fault_line(result) if isinstance(result, OpError) else render(result)
+    return render_fault(result).text if isinstance(result, OpError) else render(result)

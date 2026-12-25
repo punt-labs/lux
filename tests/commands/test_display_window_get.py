@@ -6,6 +6,7 @@ import asyncio
 
 from punt_lux.commands import Ctx, WindowOps, display_window_get
 from punt_lux.wire.operations import OpError, WindowSettings
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 from tests.commands._family_stubs import StubWindowOps
 from tests.commands._scene_stub import identity
 
@@ -24,7 +25,9 @@ def test_success_renders_window_line() -> None:
 
 
 def test_display_unavailable_renders_shared_fault_line() -> None:
-    ops = StubWindowOps(get_result=OpError(code="display_unavailable", reason="down"))
+    ops = StubWindowOps(
+        get_result=OpError(code="display_unavailable", reason=DISPLAY_NOT_RUNNING)
+    )
     ctx: Ctx[WindowOps] = Ctx(ops=ops, identity=identity())
 
     result = asyncio.run(display_window_get(ctx))

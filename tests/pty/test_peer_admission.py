@@ -16,6 +16,11 @@ from punt_lux.pty.peer_admission import PeerAdmission
 from punt_lux.terminal.hello_versions import HelloVersions
 from punt_lux.wire.stream.hello import HelloRequest
 
+_RESTART_TERMINAL = (
+    "Run `lux terminal restart` on the terminal daemon's host. "
+    "This ends the programs in its open terminals. "
+)
+
 
 @contextmanager
 def _peer() -> Generator[Peer]:
@@ -52,8 +57,9 @@ def test_refusal_logs_one_warning_naming_the_peer_and_both_version_pairs(
         _refuse(admission, HelloRequest(1, 5, "snap-client"))
     expected = (
         f"terminal client refused (advisory pid {os.getpid()}): "
+        f"{_RESTART_TERMINAL}"
         "wire/model/snapshot mismatch: client speaks wire 5, snapshot 'snap-client', "
-        "server speaks wire 4, snapshot 'snap-daemon'; restart client and daemon"
+        "server speaks wire 4, snapshot 'snap-daemon'"
     )
     assert _warnings(caplog) == [expected]
 
@@ -64,8 +70,9 @@ def test_refusal_text_names_both_version_pairs() -> None:
         HelloRequest(1, 5, "snap-client"),
     )
     assert str(error) == (
+        f"{_RESTART_TERMINAL}"
         "wire/model/snapshot mismatch: client speaks wire 5, snapshot 'snap-client', "
-        "server speaks wire 4, snapshot 'snap-daemon'; restart client and daemon"
+        "server speaks wire 4, snapshot 'snap-daemon'"
     )
 
 

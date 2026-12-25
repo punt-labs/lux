@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Literal
 
-from punt_lux.wire.operations.common import OpError
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING, OpError
 from punt_lux.wire.operations.hub_connection import HubConnection
 
 __all__ = [
@@ -45,19 +45,24 @@ class DisplayReplied:
 
 @dataclass(frozen=True, slots=True)
 class DisplayErrored:
-    """The display answered, but with an error sentence instead of a result."""
+    """The display answered, but with an error sentence instead of a result.
+
+    ``display_unavailable`` marks a display the Hub refused to talk to: it runs,
+    but no operation can reach it.
+    """
 
     message: str
+    code: Literal["rejected", "display_unavailable"] = "rejected"
 
     def resolve(self) -> OpError:
-        """Convert a display-reported error to a rejected operation."""
-        return OpError(code="rejected", reason=self.message)
+        """Convert the error sentence to its operation error."""
+        return OpError(code=self.code, reason=self.message)
 
 
 class DisplayFault(Enum):
     """The two failures to obtain an answer, with their operation errors."""
 
-    UNAVAILABLE = ("display_unavailable", "display is not running")
+    UNAVAILABLE = ("display_unavailable", DISPLAY_NOT_RUNNING)
     TIMEOUT = ("timeout", "display did not respond in time")
     _value_: tuple[Literal["display_unavailable", "timeout"], str]
 

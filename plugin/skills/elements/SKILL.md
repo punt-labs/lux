@@ -249,9 +249,10 @@ Modal:        {"kind": "modal", "id": "m1", "title": "Notice",
 
 A terminal shows a running terminal session. `session` is required and names a
 session the terminal service already holds: letters, digits, `_`, `.` and `-`,
-at most 128 characters. `command` is an optional command line sent when the
-terminal attaches. `height` is in points; `0`, the default, fills the remaining
-space.
+at most 128 characters. `height` is in points; `0`, the default, fills the
+remaining space. A scene starts no program, so `command` is refused: to start
+one, add a `[[launcher]]` to `~/.punt-labs/lux/terminals.toml` and pick it from
+the Terminals menu.
 
 ```text
 Terminal:     {"kind": "terminal", "id": "term1", "session": "build-1"}

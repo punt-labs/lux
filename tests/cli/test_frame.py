@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from punt_lux.cli.__main__ import app
 from punt_lux.wire.operations import Ok, OpError
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 from punt_lux.wire.operations.frame_end import FrameEndResult
 
 runner = CliRunner()
@@ -43,7 +44,9 @@ class TestFrameRemove:
 
     def test_remove_maps_display_unavailable_to_exit_1(self) -> None:
         client = _FrameClient(
-            remove_result=OpError(code="display_unavailable", reason="down"),
+            remove_result=OpError(
+                code="display_unavailable", reason=DISPLAY_NOT_RUNNING
+            ),
         )
         with patch(
             "punt_lux.client.facade.LuxClient.for_identity", return_value=client
