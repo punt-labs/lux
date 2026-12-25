@@ -112,8 +112,8 @@ class LauncherMenu:
     async def publish(self) -> None:
         """Make the entries New terminal and the listed launchers; start none.
 
-        No entry carries a frame id: a frame id would make the display raise an
-        existing frame locally, and a repeat click would never reach here.
+        No entry carries a frame id: the display would raise that frame on every
+        click, showing an old notice for a click that may start a terminal.
 
         Raises:
             OSError: The Hub or the daemon could not be reached.

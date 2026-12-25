@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self, cast
 
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.menu_name import MenuName
 
@@ -43,7 +44,8 @@ class Launcher:
             raise LauncherEntryError("write it as a [[launcher]] table")
         fields = cast("Mapping[str, object]", table)  # TOML keys are strings
         if unknown := sorted(set(fields) - cls.KEYS):
-            msg = f"unknown key {unknown[0]}; use name, command or cwd"
+            key = PeerText(unknown[0]).logged()
+            msg = f"unknown key {key}; use name, command or cwd"
             raise LauncherEntryError(msg)
         name, command, cwd = (cls._text(fields, k) for k in ("name", "command", "cwd"))
         cls._check_name(name)

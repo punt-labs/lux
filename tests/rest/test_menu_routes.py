@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
@@ -279,3 +280,99 @@ def test_a_problems_click_with_no_daemon_says_they_could_not_be_read(
 
     shown = surface.get("/scenes/terminals-problems").text
     assert "The problems could not be read: the terminal service cannot be" in shown
+
+
+def _frame_of(surface: TestClient, scene: str) -> str:
+    """Return the frame the Hub holds ``scene`` in."""
+    (found,) = [
+        entry
+        for entry in surface.get("/scenes").json()["scenes"]
+        if entry["local_id"] == scene
+    ]
+    return str(found["frame_id"])
+
+
+@pytest.mark.parametrize(
+    ("click", "scene"),
+    [
+        ("launcher:htop", "terminals-refused"),
+        ("terminals-problems", "terminals-problems"),
+    ],
+    ids=["refused", "problems"],
+)
+def test_each_click_answers_in_a_new_frame_a_refresh_does_not(
+    click: str, scene: str
+) -> None:
+    """A frame the user docked stays docked; only a new one comes on screen."""
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    daemon = FakeDaemon()
+    daemon.problems = ("launcher 1: x",)
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+
+    async def click_once() -> str:
+        daemon.refuse("unknown launcher 'htop'" if scene.endswith("refused") else "")
+        with contextlib.suppress(SessionRefusedError):
+            await menu.clicked(click)
+        return _frame_of(surface, scene)
+
+    async def twice_then_refresh() -> tuple[str, str, str]:
+        first, second = await click_once(), await click_once()
+        daemon.refuse("")
+        daemon.problems = ("launcher 1: x", "launcher 2: y")
+        await menu.publish()
+        return first, second, _frame_of(surface, scene)
+
+    first, second, refreshed = asyncio.run(twice_then_refresh())
+
+    assert first != second
+    assert refreshed == second
+    assert len(surface.get("/scenes").json()["scenes"]) == 1
+
+
+def test_a_restarted_helper_redraws_the_open_problems_frame_where_it_is() -> None:
+    surface = make_client(listening=True)
+
+    def helper(daemon: FakeDaemon) -> LauncherMenu:
+        rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+        clients = Mock(spec=TerminalClients)
+        clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+        return LauncherMenu(
+            cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+        )
+
+    daemon = FakeDaemon()
+    daemon.problems = ('launcher 1: unknown key "comand"',)
+
+    async def old_helper() -> None:
+        menu = helper(daemon)
+        await menu.publish()
+        await menu.clicked("terminals-problems")
+
+    asyncio.run(old_helper())
+    before = _frame_of(surface, "terminals-problems")
+    daemon.problems = ()
+    asyncio.run(helper(daemon).publish())  # a restarted service, a fixed file
+
+    assert "No problems" in surface.get("/scenes/terminals-problems").text
+    assert _frame_of(surface, "terminals-problems") == before
+
+
+def test_a_new_helper_opens_no_problems_frame_of_its_own() -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    daemon = FakeDaemon()
+    daemon.problems = ("launcher 1: x",)
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+
+    asyncio.run(menu.publish())
+
+    assert surface.get("/scenes").json()["scenes"] == []

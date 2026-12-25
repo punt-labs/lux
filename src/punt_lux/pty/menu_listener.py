@@ -94,7 +94,7 @@ class TerminalMenu:
             await self._entries.clicked(callback)
         except SessionRefusedError as error:
             logger.warning("Terminal not started: %s", error)
-        except OSError:
+        except (OSError, ValueError):  # unreachable, or a reply nobody can read
             logger.exception("Terminal menu click failed; PTY owner remains live")
 
     async def _connected(self) -> None:

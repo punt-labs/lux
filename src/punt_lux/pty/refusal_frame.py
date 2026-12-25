@@ -48,7 +48,7 @@ class RefusalFrame:
                 f"{what} may not have started: {ServiceFailure(failure).reason}.",
                 self._LOOK,
             )
-        await self._frame.show(title, lines)
+        await self._frame.answer(title, lines)
 
     def _refused(
         self, what: str, refusal: SessionRefusedError, *, listed: bool

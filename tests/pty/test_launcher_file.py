@@ -6,13 +6,14 @@ import logging
 import os
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
 from punt_lux.pty.launcher import Launcher
 from punt_lux.pty.launcher_catalogue import LauncherCatalogue
-from punt_lux.pty.launcher_file import LauncherFile
+from punt_lux.pty.launcher_file import FileReading, LauncherFile
 from punt_lux.pty.session_refusal import SessionNotFoundError
 from punt_lux.wire.stream.launcher_requests import LauncherListing
 from punt_lux.wire.stream.reply_envelope import ReplyEnvelope
@@ -256,3 +257,59 @@ def test_a_directory_in_its_place_leaks_no_descriptor(tmp_path: Path) -> None:
         listed.names()
     assert len(list(Path("/dev/fd").iterdir())) == before
     assert "cannot be read" in listed.catalogue.problems[0]
+
+
+def test_a_file_made_yours_again_is_read(tmp_path: Path) -> None:
+    """A change of owner alone leaves time, size, inode and mode as they were."""
+    listed = Listed(tmp_path)
+    listed.names()
+    listed.path.write_text(HTOP)
+    real = listed.path.stat()
+    fields = ("st_mtime_ns", "st_size", "st_ino", "st_mode")
+    theirs = SimpleNamespace(
+        st_uid=real.st_uid + 1, **{name: getattr(real, name) for name in fields}
+    )
+    reader = LauncherFile(listed.path)
+    other_user = patch("punt_lux.pty.launcher_file.os.getuid", return_value=-1)
+    with patch.object(Path, "stat", return_value=theirs), other_user:
+        refused = reader.read(FileReading())
+    fixed = reader.read(refused)
+
+    assert refused.problems
+    assert [entry.name for entry in fixed.entries] == ["htop"]
+
+
+def test_a_link_to_a_missing_file_keeps_the_entries_and_says_so(
+    tmp_path: Path,
+) -> None:
+    listed = Listed(tmp_path)
+    assert listed.names() == ["claude"]
+    listed.path.unlink()
+    listed.path.symlink_to(tmp_path / "gone.toml")
+    reader = LauncherFile(listed.path)
+
+    reading = reader.read(FileReading((1,), (Launcher("claude"),)))
+
+    assert [entry.name for entry in reading.entries] == ["claude"]
+    assert reading.problems == (
+        "it links to a file that does not exist; fix the link or remove it",
+    )
+    assert reader.read(reading) is reading
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '"a\\u001bb" = 1\n',
+        '[[launcher]]\nname = "x"\n"a\\u001bb" = 1\n',
+    ],
+    ids=["top", "entry"],
+)
+def test_a_control_character_in_a_key_is_escaped(tmp_path: Path, text: str) -> None:
+    path = tmp_path / "terminals.toml"
+    path.write_text(text)
+
+    (problem,) = LauncherFile(path).read(FileReading()).problems
+
+    assert "\x1b" not in problem
+    assert "a\\x1bb" in problem

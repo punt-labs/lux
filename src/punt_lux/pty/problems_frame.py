@@ -21,13 +21,16 @@ class ProblemsFrame:
     SCENE: ClassVar[str] = "terminals-problems"
 
     _frame: NoticeFrame
-    # None until the frame is shown, and again once the user has closed it.
+    # None while nothing this helper knows of is on screen.
     _shown: LauncherListing | None
+    # A frame an earlier helper opened may still be up until the first follow.
+    _has_looked: bool
 
     def __new__(cls, clients: TerminalClients) -> Self:
         self = super().__new__(cls)
         self._frame = NoticeFrame(clients, cls.SCENE)
         self._shown = None
+        self._has_looked = False
         return self
 
     async def open(self, fetch: Callable[[], Awaitable[LauncherListing]]) -> None:
@@ -45,19 +48,11 @@ class ProblemsFrame:
                 f"The problems could not be read: {ServiceFailure(failure).reason}.",
                 "Run lux terminal status to check it, then try again.",
             )
-            await self._frame.show("terminals.toml", lines)
+            await self._frame.answer("terminals.toml", lines)
             # What is on screen, so the next list read replaces it.
             self._shown = LauncherListing((), problems=lines)
             raise
-        await self.show(listing)
-
-    async def show(self, listing: LauncherListing) -> None:
-        """Put ``listing``'s problems on screen.
-
-        Raises:
-            OSError: The Hub is unreachable or refused the frame.
-        """
-        await self._frame.show("terminals.toml", self._lines(listing))
+        await self._frame.answer("terminals.toml", self._lines(listing))
         self._shown = listing
 
     async def follow(self, listing: LauncherListing) -> None:
@@ -66,12 +61,16 @@ class ProblemsFrame:
         Raises:
             OSError: The Hub is unreachable or refused the query or the frame.
         """
-        if self._shown is None or self._same(self._shown, listing):
+        if self._has_looked and (
+            self._shown is None or self._same(self._shown, listing)
+        ):
             return
         if await self._frame.is_open():
-            await self.show(listing)
+            await self._frame.show("terminals.toml", self._lines(listing))
+            self._shown = listing
         else:
             self._shown = None
+        self._has_looked = True
 
     @staticmethod
     def _same(left: LauncherListing, right: LauncherListing) -> bool:

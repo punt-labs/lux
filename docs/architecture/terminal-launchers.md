@@ -112,8 +112,8 @@ frame. No problem stops the daemon or an open terminal.
 ## Noticing a change
 
 `LauncherCatalogue.refresh` runs from the daemon loop and calls `stat` at most
-once a second. It compares mtime in nanoseconds, size, inode and mode, and
-parses only on a difference. `new`, `ls`, `add` and `remove` check at once. Idle cost is
+once a second. It compares mtime in nanoseconds, size, inode, mode and owner,
+and parses only on a difference. `new`, `ls`, `add` and `remove` check at once. Idle cost is
 one `stat` a second, with no thread and no platform watcher.
 
 On a change the daemon sends watchers `{"event": "launchers"}`. The helper then
@@ -173,7 +173,8 @@ gate.
 New terminal stays first and keeps `Mod+Return`. Its callback id stays
 `terminal`; a launcher's is `launcher:<name>`, so none can replace it.
 Launchers follow in label order, the existing rule for commands. `SessionCallback` gains `leading`
-(default false); a leading entry sorts before the rest.
+(default false); a leading entry sorts before the rest. Only the library and the
+REST route can set it; the CLI and the MCP tool have no option for it.
 
 A removed launcher must leave the menu, and the Hub has no way to remove one
 callback. `callback unregister <id>` is added beside `callback register`, as a
@@ -212,7 +213,7 @@ both raise the terminal wire version. Paths: `pty/` is `src/punt_lux/pty/`;
 
 | Slice | Write set | Starts from this failing test |
 |---|---|---|
-| 1. A program in the file appears and starts; early or failed exit is held | new `pty/launcher.py`, `launcher_file.py`, `launcher_catalogue.py`, `launcher_menu.py` (replaces `menu_projection.py`); `pty/` `session_spec`, `core`, `live_sessions`, `session_labels`, `session_state`, `session_lifecycle`, `session_watchers`, `process_factory`, `holder`, `pty_spawn`, `program_exit`, `session`, `session_roster`, `control_dispatch`, `server`, `session_watch`, `terminal_keeper`, `menu_listener`, `sync_plan`, `listed_session`, `session_listing`; `stream/control.py`, `session_events.py` (the `launchers` event fails `SessionEvent.from_dict`), new `launcher_requests.py`; for `leading`: `model/session_callback.py`, `menu_action.py`, `ops/callbacks.py`, `callback_fields.py`, `commands/callback_register.py`, `client/callback.py`, `_callback_ops.py`, `cli/callback.py`, `rest/menus.py`, `hub/member_entries.py`, `item_labels.py`; `docs/specs/terminal_lifecycle.tex`; `docs/architecture/terminal-lifecycle.md`, `system.tex` | A private daemon with one `[[launcher]]` added after start: `new` naming it runs the program. Today it is `not_found`. |
+| 1. A program in the file appears and starts; early or failed exit is held | new `pty/launcher.py`, `launcher_file.py`, `launcher_catalogue.py`, `launcher_menu.py` (replaces `menu_projection.py`); `pty/` `session_spec`, `core`, `live_sessions`, `session_labels`, `session_state`, `session_lifecycle`, `session_watchers`, `process_factory`, `holder`, `pty_spawn`, `program_exit`, `session`, `session_roster`, `control_dispatch`, `server`, `session_watch`, `terminal_keeper`, `menu_listener`, `sync_plan`, `listed_session`, `session_listing`; `stream/control.py`, `session_events.py` (the `launchers` event fails `SessionEvent.from_dict`), new `launcher_requests.py`; for `leading`: `model/session_callback.py`, `menu_action.py`, `ops/callbacks.py`, `callback_fields.py`, `client/callback.py`, `_callback_ops.py`, `rest/menus.py`, `hub/member_entries.py`, `item_labels.py`; `docs/specs/terminal_lifecycle.tex`; `docs/architecture/terminal-lifecycle.md`, `system.tex` | A private daemon with one `[[launcher]]` added after start: `new` naming it runs the program. Today it is `not_found`. |
 | 2. Removed entries leave the menu; problems and refused clicks are shown | `commands/callback_unregister.py` and its four doors; `hub/client_lifecycle.py`, `presence_writes.py`, `listener_slot.py`; `pty/launcher_menu.py`, `terminal_scenes.py` | An entry deleted from the file is gone from `menu_ls`. |
 | 4. The element's `command` field is deleted | `model/elements/terminal.py`, `terminal_placement.py`; `stream/attach.py`, `control.py`; `display/terminal/`; `PROTOCOL_VERSION`; plugin skills | A scene that sends `command` is refused. |
 | 3. `launcher add`, `ls`, `remove`, and `hosts` | new `commands/terminal_launcher_*.py`, `ops/launcher_requests.py`; `cli/terminal.py`, `tools/`, `rest/`, `client/`; `pty/launcher.py`, `launcher_catalogue.py`, `relayed_request.py`, `terminal_requests.py`, `control_dispatch.py`; `stream/launcher_requests.py`, `control.py` | `add` with the gate off is `rejected` at the daemon socket. |

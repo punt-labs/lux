@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import io
 import os
 import stat
@@ -10,6 +11,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar, Self, cast
 
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.pty.launcher import Launcher, LauncherEntryError
 from punt_lux.wire.stream.launcher_requests import LauncherListing
 
@@ -68,11 +70,17 @@ class LauncherFile:
         try:
             found = self._path.stat()
         except FileNotFoundError:
-            return FileReading() if last.stamp else last
+            return self._missing(last)
         except OSError as error:
-            broken = replace(last, stamp=(error.errno or 0,), problems=(str(error),))
-            return last if broken.stamp == last.stamp else broken
-        stamp = (found.st_mtime_ns, found.st_size, found.st_ino, found.st_mode)
+            return self._unreachable(last, error.errno or 0, str(error))
+        # The owner too: making the file yours changes nothing else here.
+        stamp = (
+            found.st_mtime_ns,
+            found.st_size,
+            found.st_ino,
+            found.st_mode,
+            found.st_uid,
+        )
         if stamp == last.stamp:
             return last
         try:
@@ -84,6 +92,20 @@ class LauncherFile:
         except (ValueError, RecursionError) as error:
             reason = str(error)
         return replace(last, stamp=stamp, problems=(reason,))
+
+    def _missing(self, last: FileReading) -> FileReading:
+        """Empty the list for a deleted file, but not for a link to nothing."""
+        if self._path.is_symlink():
+            reason = "it links to a file that does not exist; fix the link or remove it"
+            return self._unreachable(last, errno.ENOENT, reason)
+        return FileReading() if last.stamp else last
+
+    @staticmethod
+    def _unreachable(last: FileReading, code: int, reason: str) -> FileReading:
+        """Keep ``last``'s entries and say why the file cannot be looked at."""
+        if last.stamp == (code,):
+            return last
+        return replace(last, stamp=(code,), problems=(reason,))
 
     def _trusted_text(self) -> str:
         """Return the file's text, if no other local user could have written it.
@@ -127,7 +149,8 @@ class LauncherFile:
         if not isinstance(tables, list):
             raise ValueError("write each launcher as a [[launcher]] table")
         problems = [
-            f"unknown key {key}; put launchers in [[launcher]] tables"
+            f"unknown key {PeerText(key).logged()}; "
+            "put launchers in [[launcher]] tables"
             for key in sorted(set(document) - self._TOP_KEYS)
         ]
         entries: dict[str, Launcher] = {}

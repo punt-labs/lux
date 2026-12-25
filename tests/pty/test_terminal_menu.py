@@ -38,6 +38,7 @@ class MenuDoubles:
         client.callback.register = AsyncMock(return_value=Mock())
         client.service.register = AsyncMock(return_value=Mock())
         client.scene.show = AsyncMock(return_value=Mock())
+        client.scene.ls = AsyncMock(return_value=Mock(scenes=[]))
         factory = Mock(spec=TerminalClients)
         factory.client.return_value = client
         return cast("TerminalClients", factory), client
@@ -157,6 +158,14 @@ def test_a_refused_start_is_logged_and_the_menu_survives() -> None:
     menu, _client = MenuDoubles.menu(daemon)
     asyncio.run(menu._clicked("terminal"))
     assert daemon.started == []
+
+
+def test_a_list_that_cannot_be_read_does_not_end_the_listen_leg() -> None:
+    daemon = FakeDaemon()
+    daemon.problems = ("",)  # the reply fails validation
+    menu, client = MenuDoubles.menu(daemon)
+    asyncio.run(menu._clicked("terminals-problems"))
+    client.scene.show.assert_awaited_once()
 
 
 def test_a_click_refused_at_the_limit_warns_without_a_traceback(
