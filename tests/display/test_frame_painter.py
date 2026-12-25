@@ -76,7 +76,10 @@ class _Recorder:
         self.recorded: list[str] = []
 
     def frame_window_label(self, _frame: object) -> str:
-        return "Build log##f1"
+        return "notes #\u200b#\u200b draft##f1"
+
+    def frame_title(self, _frame: object) -> str:
+        return "notes ## draft"
 
     def painted(self, *_args: object, **_kwargs: object) -> None:
         return None
@@ -140,10 +143,10 @@ def test_the_body_comes_first_then_the_name_then_the_chip() -> None:
     assert rig.order == ["painted", "body", "name", "chip", "end"]
 
 
-def test_the_name_painted_is_the_label_without_its_hidden_id() -> None:
+def test_the_name_painted_is_the_title_as_typed() -> None:
     rig = _Rig()
     rig.paint()
-    assert rig.placement.names == ["Build log"]
+    assert rig.placement.names == ["notes ## draft"]  # the title, not the label
 
 
 def test_the_rect_is_recorded_after_the_contents_and_before_the_window_ends() -> None:

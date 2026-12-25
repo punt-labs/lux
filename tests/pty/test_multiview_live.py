@@ -47,7 +47,7 @@ def test_two_viewers_share_screen_and_resize_without_respawn(
     name = launch.session(shlex.join([sys.executable, "-u", "-c", code]))
     first, second = TerminalRig(daemon), TerminalRig(daemon)
     try:
-        a, b = first.get(name, ""), second.get(name, "")
+        a, b = first.get(name), second.get(name)
         BothPools.until(
             first,
             second,

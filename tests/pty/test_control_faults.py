@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 from typing import TYPE_CHECKING, Never
 
@@ -18,6 +19,7 @@ from punt_lux.pty.stream_output import StreamPublisher
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.wire.stream.attach import AttachRequest
 from punt_lux.wire.stream.control import ControlCodec, KillRequest
+from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.frames import Frame, FrameDecoder, FrameKind
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec
@@ -156,6 +158,25 @@ def test_attach_failures_distinguish_unknown_ids_from_resource_limits(
         reply = ReplyCodec.decode(frame.payload)
         assert isinstance(reply, FailureReply)
         assert reply.retryable is transient
+    finally:
+        peer.close()
+        client.close()
+        core.close()
+
+
+def test_an_attach_that_sends_command_is_refused() -> None:
+    """The daemon drops a peer whose request raises, so no viewer is bound."""
+    core = SessionCore(FakeFactory())
+    name = core.create(NewRequest(1, "one")).name
+    client, owned = socket.socketpair()
+    peer = Peer(owned)
+    peer.mark_ready()
+    raw = {**AttachRequest(2, name).to_dict(), "command": "claude"}
+    try:
+        with pytest.raises(ControlError, match="fields must be"):
+            Controls.input(core, ViewerBindings()).receive(
+                peer, Frame(0, FrameKind.DATA, json.dumps(raw).encode())
+            )
     finally:
         peer.close()
         client.close()

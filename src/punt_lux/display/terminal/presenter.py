@@ -19,7 +19,7 @@ class TerminalPresenter:
     @staticmethod
     def paint(elem: TerminalElement) -> None:
         try:
-            session = RemoteSessions.get(elem.session, elem.command)
+            session = RemoteSessions.get(elem.session)
             session.mark_shown()  # this frame paints it: keep the loop awake
             TerminalPresenter._render(elem, session)
         except ControlError as error:

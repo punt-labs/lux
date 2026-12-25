@@ -6,7 +6,10 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.hub.connection_closed import ConnectionClosedError
 from punt_lux.hub.display_busy import DisplayBusyError
-from punt_lux.hub.display_not_connected import DisplayNotConnectedError
+from punt_lux.hub.display_not_connected import (
+    DisplayNotConnectedError,
+    DisplayRefusedError,
+)
 from punt_lux.operations.display_reply import (
     DisplayErrored,
     DisplayFault,
@@ -32,10 +35,14 @@ class DisplayQuery:
         self._clients = clients
         return self
 
-    def exchange[T](self, call: Callable[[DisplayRequests], T]) -> T | DisplayFault:
+    def exchange[T](
+        self, call: Callable[[DisplayRequests], T]
+    ) -> T | DisplayErrored | DisplayFault:
         """Pin before calling; a failure retires only the dial that failed."""
         try:
             port = self._clients.asks()
+        except DisplayRefusedError as refusal:
+            return DisplayErrored(message=str(refusal), code="display_unavailable")
         except (DisplayNotConnectedError, ConnectionClosedError):
             return DisplayFault.UNAVAILABLE
         except OSError:

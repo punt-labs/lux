@@ -39,8 +39,8 @@ class _Calls:
         )
         self.raised: list[str] = []
         self.windows = {
-            name: SimpleNamespace(name=name, focus_order=order)
-            for name, order in (("tile", 9), ("back", 2), ("front", 5))
+            name: SimpleNamespace(name=f"created as {name}", id_=window_id, key=name)
+            for name, window_id in (("tile", 9), ("back", 2), ("front", 5))
         }
         self.internal = SimpleNamespace(
             find_window_by_name=self.windows.get,
@@ -53,7 +53,7 @@ class _Calls:
         return SimpleNamespace(windows=[self.windows[n] for n in self._display_order])
 
     def _raise(self, window: SimpleNamespace) -> None:
-        self.raised.append(str(window.name))
+        self.raised.append(str(window.key))
 
     def set_next_window_pos(self, pos: object, cond: object) -> None:
         self.calls.append(("pos", pos, cond))
@@ -147,6 +147,7 @@ def _raised_after(
     tile_mode: Mode,
     float_placement: Placement,
     display_order: tuple[str, ...] = ("back", "front", "tile"),
+    windowless: tuple[str, ...] = (),
 ) -> list[str]:
     """Return the windows lifted to the front, in order, for tile/back/front."""
     placements = {
@@ -159,6 +160,8 @@ def _raised_after(
         for name in ("tile", "front", "back")
     ]
     imgui = _Calls(display_order)
+    for name in windowless:
+        del imgui.windows[name]
     _placement(placements).raise_floats(
         cast("Any", imgui), frames, lambda f: f.frame_id
     )
@@ -183,6 +186,19 @@ def test_lifted_floats_keep_the_order_they_already_have() -> None:
     floating = Placement(Mode.FLOATING, Rect(0, 0, 1, 1))
     order = ("front", "back", "tile")
     assert _raised_after(Mode.TILED, floating, order) == ["front", "back"]
+
+
+@pytest.mark.parametrize(
+    ("windowless", "lifted"),
+    [("back", ["front"]), ("front", ["back"]), ("tile", [])],
+)
+def test_a_frame_without_a_window_is_left_out_of_the_lift(
+    windowless: str, lifted: list[str]
+) -> None:
+    floating = Placement(Mode.FLOATING, Rect(0, 0, 1, 1))
+    order = tuple(name for name in ("back", "front", "tile") if name != windowless)
+
+    assert _raised_after(Mode.TILED, floating, order, (windowless,)) == lifted
 
 
 def _float_flags(*, focus: str | None, selected: str | None) -> int:

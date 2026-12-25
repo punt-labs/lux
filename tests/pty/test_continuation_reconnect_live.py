@@ -64,7 +64,7 @@ def test_reconnect_mid_sequence_attaches_via_visible_repaint_and_follows_the_pro
         owner.close()
     pool = TerminalRig(daemon)
     try:
-        session = pool.get(name, "")
+        session = pool.get(name)
         was_disconnected = False
         deadline = time.monotonic() + 6
         while time.monotonic() < deadline:

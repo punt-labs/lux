@@ -50,8 +50,8 @@ biff, a distributed blackboard, a remote transport or an agent API.
 ### Attach and flow
 
 - Normal attach requires matching wire generation and Ghostty snapshot version.
-  The current wire generation is `WIRE_VERSION` 4
-  (`wire/stream/control.py`); failure replies identify retryable
+  The wire generation is `WIRE_VERSION` in
+  `wire/stream/control.py`; failure replies identify retryable
   operation faults separately from permanently invalid requests. A binary native snapshot carries both
   screens, bounded history and parser continuation. Its cut precedes all live
   tail bytes sent to that viewer.

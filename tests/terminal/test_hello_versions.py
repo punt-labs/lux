@@ -78,4 +78,24 @@ def test_a_normal_refusal_reads_with_plain_quotes_after_line_clipping() -> None:
         mine.require_peer(HelloVersions(5, "snap-client"))
     shown = PeerText(str(caught.value)).line(300)
     assert "snapshot 'snap-daemon'" in shown
-    assert shown.endswith("restart client and daemon")
+    assert shown.startswith("Run `lux terminal restart` ")
+
+
+def test_a_refusal_names_the_restart_command_of_the_older_side() -> None:
+    daemon = HelloVersions(7, "snap-x")
+    with pytest.raises(ValueError) as older_daemon:
+        daemon.require_peer(HelloVersions(8, "snap-x"))
+    with pytest.raises(ValueError) as older_display:
+        daemon.require_peer(HelloVersions(6, "snap-x"))
+    assert "lux display restart" not in str(older_daemon.value)
+    assert str(older_daemon.value).startswith("Run `lux terminal restart` ")
+    assert "lux terminal restart" not in str(older_display.value)
+    assert str(older_display.value).startswith("Run `lux display restart` ")
+
+
+def test_a_snapshot_refusal_names_both_commands_because_neither_side_is_known() -> None:
+    with pytest.raises(ValueError) as caught:
+        HelloVersions(7, "snap-x").require_peer(HelloVersions(7, "snap-y"))
+    shown = PeerText(str(caught.value)).line(300)
+    assert "`lux terminal restart`" in shown
+    assert "`lux display restart`" in shown

@@ -14,7 +14,7 @@ def _free(_name: str) -> bool:
 
 @pytest.fixture
 def session() -> RemoteSession:
-    return RemoteSession("shell", "", lambda _frame: None)
+    return RemoteSession("shell", lambda _frame: None)
 
 
 def test_failures_back_off_to_cap_and_due_consumes_once(session: RemoteSession) -> None:
@@ -54,7 +54,7 @@ def test_clear_removes_deadlines_and_backoff(session: RemoteSession) -> None:
 def test_sessions_have_independent_deadlines_and_repeated_failure_replaces_deadline(
     session: RemoteSession,
 ) -> None:
-    other = RemoteSession("other", "", lambda _frame: None)
+    other = RemoteSession("other", lambda _frame: None)
     schedule = RetrySchedule()
     schedule.failed(session, 0.0)
     schedule.failed(other, 0.0)
@@ -75,7 +75,7 @@ def test_a_held_session_is_due_once_its_name_is_free(session: RemoteSession) -> 
 def test_a_blocked_name_does_not_hold_back_other_sessions(
     session: RemoteSession,
 ) -> None:
-    other = RemoteSession("other", "", lambda _frame: None)
+    other = RemoteSession("other", lambda _frame: None)
     schedule = RetrySchedule()
     schedule.hold(session)
     schedule.hold(other)

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.replica.address_book import AddressBook
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
@@ -72,11 +73,14 @@ class AddressRendering:
     def frame_window_label(self, frame: Frame) -> str:
         """Combine the visible title and unique window ID for ImGui.
 
-        ImGui keys a window on what follows ``##``, so the visible title may move
+        ImGui keys a window on what follows ``###``, so the visible title may move
         (a label arrives, a second Hub appears) without the window losing its
-        position, scroll or collapse state.
+        position, scroll or collapse state. The title is guarded, so a ``#`` in it
+        is read as text rather than as the start of the ID.
         """
-        return f"{self.frame_title(frame)}##{self.frame_window_id(frame)}"
+        return MenuHiddenId.compose_renamable(
+            self.frame_title(frame), self.frame_window_id(frame)
+        )
 
     def frame_window_id(self, frame: Frame) -> str:
         """Return the frame's ImGui ID, unique across Hubs."""

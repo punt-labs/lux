@@ -27,8 +27,8 @@ class RemoteSessions:
         cls._pool = pool
 
     @classmethod
-    def get(cls, name: str, command: str) -> RemoteSession:
-        return cls._pool.get(name, command)
+    def get(cls, name: str) -> RemoteSession:
+        return cls._pool.get(name)
 
     @classmethod
     def retain_only(cls, names: Collection[str]) -> None:

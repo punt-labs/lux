@@ -61,7 +61,7 @@ def test_display_reconnect_keeps_three_running_terminals_attached(
             shows = len(hub.shows)
             first = TerminalRig(daemon)
             try:
-                replicas = {name: first.get(name, "") for name in tags}
+                replicas = {name: first.get(name) for name in tags}
                 await _until(
                     lambda: all(
                         r.phase is RemotePhase.READY
@@ -83,7 +83,7 @@ def test_display_reconnect_keeps_three_running_terminals_attached(
                 first.close()  # the Display goes away and comes back
             second = TerminalRig(daemon)
             try:
-                again = {name: second.get(name, "") for name in tags}
+                again = {name: second.get(name) for name in tags}
                 await _until(
                     lambda: all(r.phase is RemotePhase.READY for r in again.values()),
                     second,

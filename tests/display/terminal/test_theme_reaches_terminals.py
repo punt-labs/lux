@@ -31,7 +31,7 @@ def test_an_open_terminal_turns_white_with_light(
     )
     loop = RenderLoop("/tmp/test-lux-theme.sock")
     loop._settings.start()
-    view = RemoteSessions.get("shell-1", "shell").view
+    view = RemoteSessions.get("shell-1").view
     view.feed(b"$ ")
     view.state.update()
 
@@ -77,7 +77,7 @@ def test_a_terminal_opened_after_the_change_wears_it() -> None:
     white = LuxTheme.light().terminal
     pool.wear(white)
 
-    view = pool.get("shell-2", "shell").view
+    view = pool.get("shell-2").view
     view.state.update()
 
     assert view.state.bg == white.background

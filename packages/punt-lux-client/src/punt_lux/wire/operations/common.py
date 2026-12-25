@@ -10,11 +10,16 @@ if TYPE_CHECKING:
     from pydantic import ValidationError
     from pydantic_core import ErrorDetails
 
-__all__ = ["OpError", "OpErrorCode"]
+__all__ = ["DISPLAY_NOT_RUNNING", "OpError", "OpErrorCode"]
+
+# The reason of a ``display_unavailable`` error when the Hub has no display to talk to:
+# none is running, or it could not be reached, did not answer or closed the connection.
+# A display the Hub refused gets its own reason under the same code.
+DISPLAY_NOT_RUNNING = "display is not running"
 
 # The closed set a caller branches on; the reason is the human sentence.
 OpErrorCode = Literal[
-    "display_unavailable",  # the display process is not running
+    "display_unavailable",  # no display is running, or the Hub refused it
     "timeout",  # a proxied round-trip exceeded its bound
     "rejected",  # the engine refused the caller's request
     "invalid_request",  # the request itself did not type-check

@@ -72,10 +72,10 @@ class RemotePool:
         now = time.monotonic()
         return any(s.pins_frame_rate(now) for s in self._sessions.values())
 
-    def get(self, name: str, command: str) -> RemoteSession:
+    def get(self, name: str) -> RemoteSession:
         if (existing := self._sessions.get(name)) is not None:
             return existing
-        session = RemoteSession(name, command, self._link.send, self._colours)
+        session = RemoteSession(name, self._link.send, self._colours)
         self._sessions[name] = session
         self._link.want()
         if self._requests.ready:

@@ -51,6 +51,23 @@ test('typed failures, text failures, malformed and empty responses do not report
   }
 })
 
+test('a screenshot refusal that names a restart command reaches the user', async () => {
+  const refusals = [
+    "error: Run `lux display restart` on the Display's host. The Display speaks protocol 0.10; the Hub speaks 0.11.",
+    "error: Run `lux hub restart` on the Hub's host. The Display speaks protocol 0.12; the Hub speaks 0.11.",
+    "error: Run `lux display restart` on the Display's host. malformed Ready frame from busy: timeout",
+  ]
+  for (const refusal of refusals) {
+    const result = await formatResult('display_screenshot', reply(refusal))
+    assert.equal(result.error, true)
+    assert.equal(result.text, refusal)
+    assert.equal(result.history, 'display screenshot failed')
+  }
+  const other = await formatResult('display_screenshot', reply('error: /private/x is full'))
+  assert.match(other.text, /Check the Display/)
+  assert.doesNotMatch(other.text, /private/)
+})
+
 test('structured results preserve Unicode and strip terminal controls without changing MCP output', async () => {
   const input = { ...reply('duplicate'), structuredContent: { scenes: ['私👩‍💻', 'x'.repeat(5000)] } }
   const before = structuredClone(input)

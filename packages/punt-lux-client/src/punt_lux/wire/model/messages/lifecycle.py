@@ -25,18 +25,9 @@ __all__ = [
 ]
 
 
-# 0.6: scene elements cross as per-kind JSON, not pickles (DES-111).
-# 0.7: a modal carries its show generation and its close echoes it (DES-115).
-# 0.8: a tree declares node_toggled and a markdown block declares link_clicked in
-#      remote_handlers; a Display that predates either event refuses the scene.
-# 0.9: every Hub-to-Display frame carries ``seq`` and the Display answers each with
-#      ``accepted`` or ``rejected``; ``ConnectMessage`` declares ``protocol``; the
-#      per-scene ``ack`` is gone.
-# 0.10: a markdown block declares wikilink_clicked and heading_clicked in
-#      remote_handlers beside link_clicked, and carries feature fields (dialect,
-#      document, fold, sources, fenced, selectable, sizes); a Display that
-#      predates either refuses the scene.
-PROTOCOL_VERSION = "0.10"
+# The Hub and the Display must speak the same version: each refuses a peer that
+# declares another one.
+PROTOCOL_VERSION = "0.11"
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],

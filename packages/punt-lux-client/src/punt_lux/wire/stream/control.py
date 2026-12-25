@@ -24,7 +24,7 @@ from punt_lux.wire.stream.session_requests import (
 
 # Attach resumes only, sessions start with ``new``, a failure reply names its
 # ``code``, and watchers are told when the launcher list changes.
-WIRE_VERSION = 6
+WIRE_VERSION = 7
 
 type Request = (
     HelloRequest

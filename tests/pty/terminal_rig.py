@@ -49,8 +49,8 @@ class TerminalRig:
     def pool(self) -> RemotePool:
         return self._pool
 
-    def get(self, name: str, command: str) -> RemoteSession:
-        return self._pool.get(name, command)
+    def get(self, name: str) -> RemoteSession:
+        return self._pool.get(name)
 
     def retain_only(self, names: set[str]) -> None:
         self._pool.retain_only(names)

@@ -46,8 +46,8 @@ class TestRemotePoolReplies:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, _handoff = pool_and_peers
-        first = pool.get("first", "sh")
-        second = pool.get("second", "sh")
+        first = pool.get("first")
+        second = pool.get("second")
 
         def ready_reply(data: bytes) -> None:
             requests.ready = True
@@ -62,7 +62,7 @@ class TestRemotePoolReplies:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, handoff = pool_and_peers
-        pool.get("first", "sh")
+        pool.get("first")
 
         def ready_reply(data: bytes) -> None:
             requests.ready = True
@@ -76,7 +76,7 @@ class TestRemotePoolReplies:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff], ready: bool
     ) -> None:
         pool, requests, handoff = pool_and_peers
-        pool.get("shell", "sh")
+        pool.get("shell")
         requests.ready = ready
         requests.receive.return_value = None
         pool.apply(
@@ -98,7 +98,7 @@ class TestRemotePoolReplies:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, _handoff = pool_and_peers
-        session = pool.get("shell", "sh")
+        session = pool.get("shell")
         requests.ready = True
         requests.receive.return_value = session
         output = Frame(3, FrameKind.DATA, b"output")
@@ -119,8 +119,8 @@ class TestRemotePoolReplies:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, handoff = pool_and_peers
-        existing = pool.get("existing", "sh")
-        pending = pool.get("pending", "sh")
+        existing = pool.get("existing")
+        pending = pool.get("pending")
         requests.ready = True
         requests.receive.side_effect = [existing, pending]
         output = Frame(3, FrameKind.DATA, b"output")
@@ -156,7 +156,7 @@ class TestRemotePoolReplies:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, handoff = pool_and_peers
-        pool.get("shell", "sh")
+        pool.get("shell")
         requests.receive.side_effect = ValueError("invalid")
         pool.apply(TerminalFrames(1, (Frame(0, FrameKind.DATA, b"invalid"),)))
         assert TerminalDropped(2, "invalid", False) in handoff.outbox.drain()
@@ -165,7 +165,7 @@ class TestRemotePoolReplies:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, _handoff = pool_and_peers
-        session = pool.get("shell", "sh")
+        session = pool.get("shell")
         pool.apply(TerminalDown(1, "/run/pty.sock: luxd-pty disconnected"))
         requests.disconnect.assert_called_once_with(
             (session,), "/run/pty.sock: luxd-pty disconnected"
@@ -175,7 +175,7 @@ class TestRemotePoolReplies:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, _handoff = pool_and_peers
-        pool.get("shell", "sh")
+        pool.get("shell")
         pool.apply(TerminalFrames(99, (Frame(0, FrameKind.DATA, b"late"),)))
         requests.receive.assert_not_called()
 
@@ -185,15 +185,15 @@ class TestLinkRequests:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, _requests, handoff = pool_and_peers
-        pool.get("one", "sh")
-        pool.get("two", "sh")
+        pool.get("one")
+        pool.get("two")
         assert handoff.outbox.drain() == (TerminalWanted(1),)
 
     def test_a_new_connection_says_hello(
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, _handoff = pool_and_peers
-        pool.get("one", "sh")
+        pool.get("one")
         pool.apply(TerminalUp(1))
         requests.hello.assert_called_once_with(1)
 
@@ -206,7 +206,7 @@ def refusing_pool(
     pool_and_peers: tuple[RemotePool, MagicMock, Handoff],
 ) -> tuple[RemotePool, RemoteSession, Handoff]:
     pool, requests, handoff = pool_and_peers
-    session = pool.get("shell", "sh")
+    session = pool.get("shell")
     requests.receive.side_effect = HelloRefusedError(_REASON)
     pool.apply(TerminalFrames(1, (Frame(0, FrameKind.DATA, b"refusal"),)))
     return pool, session, handoff
@@ -245,7 +245,7 @@ class TestHelloRefusal:
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
     ) -> None:
         pool, requests, _handoff = pool_and_peers
-        session = pool.get("shell", "sh")
+        session = pool.get("shell")
         requests.receive.side_effect = HelloRefusedError(
             "a\nWARNING forged" + "z" * 5000
         )

@@ -31,7 +31,7 @@ test('the packaged catalog matches all canonical skills and their references', (
   for (const { name, description, content } of skills) {
     assert.ok(description.length && content.startsWith(`# /${name} `))
     assert.doesNotMatch(description + content, /lux:|lux-dev|mcp__|allowed-tools:|\$ARGUMENTS/)
-    for (const [ref] of `${description} ${content}`.matchAll(/lux\/[\w-]+/g)) {
+    for (const [ref] of `${description} ${content}`.matchAll(/(?<![\w-]\/)lux\/[\w-]+/g)) {
       assert.ok(
         skills.some((s) => s.name === ref),
         `Unknown skill ${ref}`,

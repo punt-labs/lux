@@ -219,51 +219,36 @@ class WindowPlacement:
         Call after all frames have begun. Focusing a tile raises it above the
         floats, and ImGui's own no-raise flag would send a new tile behind the
         docking host, so the floats are lifted instead, in the order they already
-        have: only a click or an arrival reorders them.
+        have: only a click or an arrival reorders them. They are lifted only when a
+        tile covers one, which leaves a popup that sits above its float alone.
         """
-        rank = self._display_ranks(imgui)
-        for window in self._floats_to_lift(imgui, rank, frames, label):
-            imgui.internal.bring_window_to_display_front(window)
-
-    def _floats_to_lift(
-        self,
-        imgui: Any,
-        rank: dict[str, int],
-        frames: Sequence[Frame],
-        label: Callable[[Frame], str],
-    ) -> list[Any]:
-        """Return the floats to lift back to front: all of them if a tile covers one.
-
-        Lifting only then leaves a popup that sits above its float alone.
-        """
-        floats = self._ranks(rank, filter(self._is_float, frames), label)
-        tiles = self._ranks(rank, filter(self._is_tile, frames), label)
+        floats = self._windows(imgui, filter(self._is_float, frames), label)
+        tiles = self._windows(imgui, filter(self._is_tile, frames), label)
         if max(tiles, default=-1) > min(floats, default=0):
-            return self._floats_back_to_front(imgui, rank, frames, label)
-        return []
+            for window in floats.values():
+                imgui.internal.bring_window_to_display_front(window)
 
-    @staticmethod
-    def _display_ranks(imgui: Any) -> dict[str, int]:
-        """Return each window's place in ImGui's back-to-front order, by name."""
+    @classmethod
+    def _windows(
+        cls, imgui: Any, frames: Iterable[Frame], label: Callable[[Frame], str]
+    ) -> dict[int, Any]:
+        """Return the frames' windows back to front, keyed by place in ImGui's order.
+
+        A frame that has no window is left out.
+        """
+        ids = cls._window_ids(imgui, map(label, frames))
         windows = imgui.get_current_context().windows
-        return {str(w.name): i for i, w in enumerate(windows)}
+        return {i: window for i, window in enumerate(windows) if window.id_ in ids}
 
     @staticmethod
-    def _ranks(
-        rank: dict[str, int], frames: Iterable[Frame], label: Callable[[Frame], str]
-    ) -> list[int]:
-        return [rank[label(f)] for f in frames]
+    def _window_ids(imgui: Any, labels: Iterable[str]) -> set[int]:
+        """Return the IDs of the windows that exist for ``labels``.
 
-    def _floats_back_to_front(
-        self,
-        imgui: Any,
-        rank: dict[str, int],
-        frames: Sequence[Frame],
-        label: Callable[[Frame], str],
-    ) -> list[Any]:
-        """Return the floating frames' windows in the order ImGui draws them."""
-        names = sorted(map(label, filter(self._is_float, frames)), key=rank.__getitem__)
-        return [imgui.internal.find_window_by_name(name) for name in names]
+        ImGui finds a window by the ID it hashes from the label. A window's stored
+        name can be the one it was created with, so it may be stale after a rename.
+        """
+        found = map(imgui.internal.find_window_by_name, labels)
+        return {window.id_ for window in found if window is not None}
 
     def _is_float(self, frame: Frame) -> bool:
         return not self._is_tile(frame)

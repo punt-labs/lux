@@ -6,6 +6,7 @@ import pytest
 
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.operations import DisplayStateSnapshot, OpError, Scope
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 from punt_lux.wire.operations.display_state import WidgetSnapshot
 from punt_lux.wire.ops.display_state import DisplayStateOps
 from tests.commands._family_stubs import StubDisplayStateOps
@@ -20,7 +21,7 @@ _SCOPE = Scope.in_process(ConnectionId("port-test"))
             scenes={"scene": WidgetSnapshot(values={"text": "hello"})}, frames=[]
         ),
         DisplayStateSnapshot(scenes={}, frames=[]),
-        OpError(code="display_unavailable", reason="down"),
+        OpError(code="display_unavailable", reason=DISPLAY_NOT_RUNNING),
     ],
 )
 def test_structural_port_preserves_outcome_and_scope(

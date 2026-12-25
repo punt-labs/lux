@@ -94,7 +94,7 @@ class TestConnect:
             assert client.is_connected
             ready = generation_of(client).ready
             assert ready is not None
-            assert ready.version == "0.10"
+            assert ready.version == "0.11"
 
             client.close()
             _verify_closed(client)
@@ -692,7 +692,7 @@ class TestErrorHandling:
             )
             with (
                 caplog.at_level("WARNING", logger="punt_lux.hub.handshake_connector"),
-                pytest.raises(RuntimeError, match="Expected ReadyMessage"),
+                pytest.raises(RuntimeError, match="not a ReadyMessage"),
             ):
                 client.connect()
             assert any(

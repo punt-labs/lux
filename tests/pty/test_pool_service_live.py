@@ -25,7 +25,7 @@ def test_missing_service_is_not_started_by_display() -> None:
         path = Path(directory) / "p.sock"
         pool = TerminalRig(path)
         try:
-            session = pool.get("missing", "")
+            session = pool.get("missing")
             pool.pump()
             assert session.phase is RemotePhase.DISCONNECTED
             assert not path.exists()
@@ -49,7 +49,7 @@ def test_terminal_connects_to_running_machine_owner(
     )
     pool = TerminalRig(daemon)
     try:
-        session = pool.get(name, "")
+        session = pool.get(name)
         PoolWait.until(
             pool,
             lambda: (

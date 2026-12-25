@@ -69,7 +69,7 @@ class AttachmentRequests:
         reply = ReplyCodec.decode(data)
         if reply.request_id == self._hello_id:
             if isinstance(reply, FailureReply):
-                raise HelloRefusedError(reply.error)
+                raise HelloRefusedError.from_reply(reply)
             self._ready = True
             return None
         if self._cancelled.consume(reply):

@@ -187,7 +187,8 @@ if pgrep -x luxd-hub >/dev/null 2>&1; then
 fi
 
 display_was_running=0
-if [ "$local_display" = 1 ] && pgrep -x luxd-display >/dev/null 2>&1; then
+display_restarted=0
+if pgrep -x luxd-display >/dev/null 2>&1; then
   display_was_running=1
 fi
 
@@ -204,6 +205,7 @@ if [ "$selection" != none ] && [ "$local_display" = 1 ]; then
   "$BINARY" display install || fail "Failed to register display service -- the window will not appear until it runs"
   if [ "$display_was_running" = "1" ]; then
     "$BINARY" display restart || fail "Failed to restart the display -- the running window still holds the previous bytecode"
+    display_restarted=1
   fi
 fi
 
@@ -266,4 +268,13 @@ printf '\n'
 printf '%b%b%s is ready!%b\n\n' "$GREEN" "$BOLD" "$PLUGIN_NAME" "$NC"
 if [ "${selection:-none}" != none ]; then
   printf 'Restart selected hosts to activate Lux: %s\n' "$selection"
+fi
+if [ "${display_was_running:-0}" = 1 ] && [ "${display_restarted:-0}" = 0 ]; then
+  # shellcheck disable=SC2016
+  warn 'The Display was not restarted. Run `lux display restart` to update it.'
+fi
+# Never restarted here: a restart ends the programs in the user's terminals.
+if pgrep -x luxd-pty >/dev/null 2>&1; then
+  # shellcheck disable=SC2016
+  warn 'The terminal daemon was not restarted. Run `lux terminal restart` to update it. This ends the programs in your open terminals.'
 fi

@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from punt_lux.commands._result import CommandResult
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 
 if TYPE_CHECKING:
     from punt_lux.wire.operations import OpError
@@ -31,10 +32,10 @@ def render_fault(err: OpError) -> CommandResult:
 
     A display that is not running reads ``"not running"`` and a bounded
     round-trip that elapsed reads ``"timeout"``, matching the two
-    short-circuits the display tools have always returned; every other cause
-    reads ``"error: <reason>"``.
+    short-circuits the display tools have always returned; every other cause,
+    a running display the Hub refused included, reads ``"error: <reason>"``.
     """
-    if err.code == "display_unavailable":
+    if err.code == "display_unavailable" and err.reason == DISPLAY_NOT_RUNNING:
         text = "not running"
     elif err.code == "timeout":
         text = "timeout"

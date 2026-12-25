@@ -8,6 +8,7 @@ from punt_lux.commands import Ctx
 from punt_lux.commands.display_state_get import display_state_get
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.operations import DisplayStateSnapshot, OpError, Scope
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 from punt_lux.wire.operations.display_state import FramePresentation
 from punt_lux.wire.ops.display_state import DisplayStateOps
 from tests.commands._family_stubs import StubDisplayStateOps
@@ -36,7 +37,7 @@ def test_success_renders_the_ok_line() -> None:
 
 
 def test_display_unavailable_renders_shared_fault_line() -> None:
-    fault = OpError(code="display_unavailable", reason="down")
+    fault = OpError(code="display_unavailable", reason=DISPLAY_NOT_RUNNING)
     ops = StubDisplayStateOps(get_result=fault)
     ctx: Ctx[DisplayStateOps] = Ctx(ops=ops, identity=identity())
 

@@ -6,6 +6,7 @@ import asyncio
 
 from punt_lux.commands import Ctx, ThemeOps, display_get_theme
 from punt_lux.wire.operations import OpError, ThemeState
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 from tests.commands._family_stubs import StubThemeOps
 from tests.commands._scene_stub import identity
 
@@ -21,7 +22,9 @@ def test_success_renders_theme_line() -> None:
 
 
 def test_display_unavailable_renders_shared_fault_line() -> None:
-    ops = StubThemeOps(get_result=OpError(code="display_unavailable", reason="down"))
+    ops = StubThemeOps(
+        get_result=OpError(code="display_unavailable", reason=DISPLAY_NOT_RUNNING)
+    )
     ctx: Ctx[ThemeOps] = Ctx(ops=ops, identity=identity())
 
     result = asyncio.run(display_get_theme(ctx))

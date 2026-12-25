@@ -6,7 +6,7 @@ Direct bytes are a latency baseline; production traffic goes via the Hub.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Self, cast
+from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast
 
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
@@ -28,7 +28,6 @@ class TerminalElement(TerminalPlacement):
 
     _id: str
     _session: str
-    _command: str
     _height: float
     _tooltip: str | None
     _kind: Literal["terminal"]
@@ -40,13 +39,12 @@ class TerminalElement(TerminalPlacement):
         emit: Emit = NO_EMIT,
         id: str,
         session: str,
-        command: str = "",
         height: float = 0.0,
         tooltip: str | None = None,
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
-        self._session, self._command = TerminalPlacement.checked(session, command)
+        self._session = TerminalPlacement.checked(session)
         self._height = height
         self._tooltip = tooltip
         self._kind = "terminal"
@@ -66,11 +64,6 @@ class TerminalElement(TerminalPlacement):
     def session(self) -> str:
         """Return the daemon session name, independent of Display lifetime."""
         return self._session
-
-    @property
-    def command(self) -> str:
-        """Return the command line sent with attach, or ``""`` for none."""
-        return self._command
 
     @property
     def height(self) -> float:
@@ -104,7 +97,6 @@ class TerminalElement(TerminalPlacement):
         """Return the full resolved state, including defaulted fields."""
         return {
             "session": self._session,
-            "command": self._command,
             "height": self._height,
             "tooltip": self._tooltip,
         }
@@ -116,6 +108,11 @@ class JsonTerminalDecoder:
     _rf: RendererFactory
     _emit: Emit
     _cls: type[TerminalElement]
+    _COMMAND_REFUSAL: ClassVar[str] = (
+        "terminal element: command is not accepted, because a scene starts no "
+        "program; add a [[launcher]] to ~/.punt-labs/lux/terminals.toml and "
+        "start it from the Terminals menu"
+    )
 
     def __new__(
         cls,
@@ -133,13 +130,16 @@ class JsonTerminalDecoder:
     def decode(self, raw: Mapping[str, object]) -> TerminalElement:
         """Construct a TerminalElement from a JSON-decoded mapping."""
         ctx = ElementWireContext.for_kind("terminal")
+        # Unknown keys are otherwise ignored, and a sender of this one would
+        # believe a program had started.
+        if "command" in raw:
+            raise ElementWireContext.refusal(self._COMMAND_REFUSAL)
         try:
             return self._cls(
                 renderer_factory=self._rf,
                 emit=self._emit,
                 id=ctx.require_id(raw),
                 session=ctx.require_str(raw, "session"),
-                command=ctx.optional_str(raw, "command", default=""),
                 height=ctx.optional_number(raw, "height", default=0.0),
                 tooltip=ctx.optional_nullable_str(raw, "tooltip"),
             )
@@ -162,7 +162,6 @@ class JsonTerminalEncoder:
                 "kind": elem.kind,
                 "id": elem.id,
                 "session": elem.session,
-                "command": elem.command or None,
                 "height": elem.height or None,
                 "tooltip": elem.tooltip,
             }

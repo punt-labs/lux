@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 from punt_lux.cli.__main__ import app
 from punt_lux.service.display_paths import DisplayPaths
+from punt_lux.wire.operations.common import DISPLAY_NOT_RUNNING
 
 runner = CliRunner()
 
@@ -105,14 +106,17 @@ class TestPing:
         assert "pong rtt=0.012s" in result.stdout
 
     @pytest.mark.parametrize(
-        ("code", "line"),
+        ("code", "reason", "line"),
         [
-            ("display_unavailable", "not running"),
-            ("timeout", "timeout"),
-            ("fault", "error: x"),
+            ("display_unavailable", DISPLAY_NOT_RUNNING, "not running"),
+            ("display_unavailable", "wrong version", "error: wrong version"),
+            ("timeout", "x", "timeout"),
+            ("fault", "x", "error: x"),
         ],
     )
-    def test_ping_maps_op_error_to_a_status_line(self, code: str, line: str) -> None:
+    def test_ping_maps_op_error_to_a_status_line(
+        self, code: str, reason: str, line: str
+    ) -> None:
         # The CLI converges on the shared command's three-way status line — the
         # same one the MCP tool and REST route report — rather than a bespoke
         # two-way mapping of its own.
@@ -120,7 +124,7 @@ class TestPing:
 
         with patch(
             "punt_lux.client.facade.LuxClient.connect",
-            return_value=_PingClient(OpError(code=code, reason="x")),  # type: ignore[arg-type]  # code is a parametrized OpErrorCode literal
+            return_value=_PingClient(OpError(code=code, reason=reason)),  # type: ignore[arg-type]  # code is a parametrized OpErrorCode literal
         ):
             result = runner.invoke(app, ["ping"])
         assert result.exit_code == 1

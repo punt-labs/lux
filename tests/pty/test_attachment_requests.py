@@ -18,7 +18,7 @@ from punt_lux.wire.stream.replies import FailureReply, ReplyCodec, SuccessReply
 def test_transient_failure_retries_with_capped_backoff_and_then_attaches() -> None:
     sent: list[Frame] = []
     requests = AttachmentRequests(sent.append, lambda _channel: None)
-    session = RemoteSession("shell", "", sent.append)
+    session = RemoteSession("shell", sent.append)
     try:
         requests.hello(1)
         requests.receive(ReplyCodec.encode(SuccessReply(1, {})))
@@ -86,7 +86,7 @@ def test_transient_failure_retries_with_capped_backoff_and_then_attaches() -> No
 def test_invalid_request_remains_failed_across_reconnection() -> None:
     sent: list[Frame] = []
     requests = AttachmentRequests(sent.append, lambda _channel: None)
-    session = RemoteSession("shell", "", sent.append)
+    session = RemoteSession("shell", sent.append)
     try:
         requests.attach(1, session)
         requests.receive(
@@ -125,7 +125,7 @@ def test_a_hostile_per_session_failure_is_escaped_and_capped_on_the_status_line(
 ) -> None:
     sent: list[Frame] = []
     requests = AttachmentRequests(sent.append, lambda _channel: None)
-    session = RemoteSession("shell", "", sent.append)
+    session = RemoteSession("shell", sent.append)
     try:
         requests.attach(1, session)
         hostile = "bad\nsecond line\r" + "y" * 4000

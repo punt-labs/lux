@@ -1,0 +1,331 @@
+results:
+    - mission: m-2026-12-25-009
+      round: 1
+      created_at: "2026-12-25T08:08:39Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: docs/architecture/display-connection-thread.md
+          added: 5
+          removed: 5
+        - path: docs/architecture/system.tex
+          added: 4
+          removed: 2
+        - path: docs/architecture/terminal-launchers.md
+          added: 3
+          removed: 3
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal.py
+          added: 11
+          removed: 12
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal_placement.py
+          added: 4
+          removed: 10
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 3
+          removed: 12
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/attach.py
+          added: 2
+          removed: 9
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/control.py
+          added: 1
+          removed: 1
+        - path: plugin/skills/elements/SKILL.md
+          added: 4
+          removed: 3
+        - path: src/punt_lux/display/frame_painter.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/display/replica/address_rendering.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/display/terminal/presenter.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/remote.py
+          added: 3
+          removed: 5
+        - path: src/punt_lux/display/terminal/remote_pool.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/display/terminal/remote_sessions.py
+          added: 2
+          removed: 2
+        - path: tests/display/replica/test_address_rendering.py
+          added: 26
+          removed: 0
+        - path: tests/display/replica/test_terminal_release.py
+          added: 2
+          removed: 2
+        - path: tests/display/terminal/test_remote_pool.py
+          added: 15
+          removed: 15
+        - path: tests/display/terminal/test_remote_pool_release.py
+          added: 17
+          removed: 17
+        - path: tests/display/terminal/test_retry_schedule.py
+          added: 3
+          removed: 3
+        - path: tests/display/terminal/test_theme_reaches_terminals.py
+          added: 2
+          removed: 2
+        - path: tests/display/test_frame_painter.py
+          added: 6
+          removed: 3
+        - path: tests/hub/test_handshake_connector.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_ready_handshake.py
+          added: 1
+          removed: 1
+        - path: tests/pty/terminal_rig.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_attachment_requests.py
+          added: 3
+          removed: 3
+        - path: tests/pty/test_continuation_reconnect_live.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_control_faults.py
+          added: 21
+          removed: 0
+        - path: tests/pty/test_lifecycle_cycles_live.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_multiview_live.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_pool_service_live.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_reconnect_keeps_terminals_live.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_remote_live.py
+          added: 4
+          removed: 4
+        - path: tests/pty/test_remote_replica.py
+          added: 5
+          removed: 5
+        - path: tests/pty/test_swap_trace.py
+          added: 4
+          removed: 4
+        - path: tests/pty/test_terminal_activity.py
+          added: 4
+          removed: 4
+        - path: tests/pty/test_visible_fallback.py
+          added: 1
+          removed: 1
+        - path: tests/test_protocol.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_display_link.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_numbered_frames.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_terminal_element.py
+          added: 13
+          removed: 2
+        - path: tests/wire/stream/test_pty_control.py
+          added: 4
+          removed: 7
+      evidence:
+        - name: title tests fail unfixed (.tmp/title-fail.txt); make check 18364 passed, commit 75c96c8d
+          status: pass
+        - name: command tests fail unfixed (.tmp/command-fail.txt, .tmp/attach-fail.txt)
+          status: pass
+        - name: make test-integration 238 passed (.tmp/integration.txt)
+          status: pass
+        - name: make test 18364 passed, 1 failed; that test corrected and passes alone (.tmp/attach-pass.txt); full suite not rerun
+          status: fail
+        - name: make check stops at check-plugins, stale opencode skills (.tmp/check-command.txt)
+          status: fail
+      open_questions:
+        - 'Field removal is uncommitted: avg_complexity rises in terminal.py and terminal_placement.py, all PASS. Commit?'
+        - Regenerate plugins/opencode/src/skills.generated.ts
+    - mission: m-2026-12-25-009
+      round: 2
+      created_at: "2026-12-25T09:23:13Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/architecture/display-connection-thread.md
+          added: 5
+          removed: 5
+        - path: docs/architecture/system.tex
+          added: 4
+          removed: 2
+        - path: docs/architecture/terminal-launchers.md
+          added: 3
+          removed: 3
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal.py
+          added: 11
+          removed: 12
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal_placement.py
+          added: 4
+          removed: 10
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 3
+          removed: 12
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/attach.py
+          added: 2
+          removed: 9
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/control.py
+          added: 1
+          removed: 1
+        - path: plugin/skills/elements/SKILL.md
+          added: 4
+          removed: 3
+        - path: src/punt_lux/display/frame_painter.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/display/menus/hidden_id.py
+          added: 18
+          removed: 10
+        - path: src/punt_lux/display/replica/address_rendering.py
+          added: 7
+          removed: 3
+        - path: src/punt_lux/display/terminal/attachment_requests.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/hello_refused_error.py
+          added: 19
+          removed: 0
+        - path: src/punt_lux/display/terminal/presenter.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/remote.py
+          added: 5
+          removed: 5
+        - path: src/punt_lux/display/terminal/remote_pool.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/display/terminal/remote_sessions.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/hub/ready_handshake.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/terminal/hello_versions.py
+          added: 22
+          removed: 3
+        - path: tests/display/menus/test_hidden_id.py
+          added: 30
+          removed: 0
+        - path: tests/display/replica/test_address_rendering.py
+          added: 30
+          removed: 3
+        - path: tests/display/replica/test_terminal_release.py
+          added: 2
+          removed: 2
+        - path: tests/display/terminal/test_hello_refused_error.py
+          added: 77
+          removed: 0
+        - path: tests/display/terminal/test_remote_pool.py
+          added: 15
+          removed: 15
+        - path: tests/display/terminal/test_remote_pool_release.py
+          added: 17
+          removed: 17
+        - path: tests/display/terminal/test_retry_schedule.py
+          added: 3
+          removed: 3
+        - path: tests/display/terminal/test_theme_reaches_terminals.py
+          added: 2
+          removed: 2
+        - path: tests/display/test_frame_info_popup_real_imgui.py
+          added: 1
+          removed: 2
+        - path: tests/display/test_frame_painter.py
+          added: 6
+          removed: 3
+        - path: tests/display/test_frame_stack_layout.py
+          added: 70
+          removed: 1
+        - path: tests/display/test_rename_real_imgui.py
+          added: 298
+          removed: 0
+        - path: tests/hub/test_handshake_connector.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_ready_handshake.py
+          added: 1
+          removed: 1
+        - path: tests/pty/terminal_rig.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_attachment_requests.py
+          added: 3
+          removed: 3
+        - path: tests/pty/test_continuation_reconnect_live.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_control_faults.py
+          added: 21
+          removed: 0
+        - path: tests/pty/test_lifecycle_cycles_live.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_multiview_live.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_peer_admission.py
+          added: 9
+          removed: 2
+        - path: tests/pty/test_pool_service_live.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_reconnect_keeps_terminals_live.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_remote_live.py
+          added: 4
+          removed: 4
+        - path: tests/pty/test_remote_replica.py
+          added: 5
+          removed: 5
+        - path: tests/pty/test_swap_trace.py
+          added: 4
+          removed: 4
+        - path: tests/pty/test_terminal_activity.py
+          added: 4
+          removed: 4
+        - path: tests/pty/test_visible_fallback.py
+          added: 1
+          removed: 1
+        - path: tests/terminal/test_hello_versions.py
+          added: 21
+          removed: 1
+        - path: tests/test_protocol.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_display_link.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_numbered_frames.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_terminal_element.py
+          added: 13
+          removed: 2
+        - path: tests/wire/ops/test_display_state.py
+          added: 2
+          removed: 1
+        - path: tests/wire/stream/test_pty_control.py
+          added: 4
+          removed: 7
+      evidence:
+        - name: 'make check: 18899 passed, 2 skipped (.tmp/check5.txt)'
+          status: pass
+        - name: 'make test-integration: 238 passed (.tmp/integration.txt)'
+          status: pass
+        - name: 'demo stack on the commit: command refused, names with ## whole, renamed float and tab keep their state'
+          status: pass
+      prose: |
+        Submitted by the leader. Round 1 was the worker's; the evaluator accepted it.
+        Files outside the write set (rename state, upgrade messages, installer) were
+        added from the local review and are not listed here.

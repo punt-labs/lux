@@ -1355,7 +1355,7 @@ class _TabBarClosingOneTab:
         return True
 
     def begin_tab_item(self, label: str, _closable: bool) -> tuple[bool, bool]:
-        scene_id = label.split("##")[-1]
+        scene_id = label.rsplit("##", 1)[1]
         return False, scene_id != self._close_id
 
     def end_tab_bar(self) -> None:

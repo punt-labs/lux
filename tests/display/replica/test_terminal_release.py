@@ -105,13 +105,13 @@ def test_cache_leak_trace_name_reuse_gets_fresh_replica() -> None:
         on_terminals_held=pool.retain_only,
     )
     replica.handle_framed_scene(_scene("terminal-n", "n"), 1)  # ReplicaAttach
-    dead = pool.get("n", "")
+    dead = pool.get("n")
     dead.fail("process exited")  # ReplicaEnds
     replica.handle_framed_scene(
         SceneMessage(id="terminal-n", elements=[], frame_id="terminal-n"), 1
     )  # HelperSync: scene cleared
     replica.handle_framed_scene(_scene("terminal-n", "n"), 1)  # scene returns
-    live = pool.get("n", "")
+    live = pool.get("n")
     assert live is not dead
     assert live.phase is RemotePhase.CONNECTING
 

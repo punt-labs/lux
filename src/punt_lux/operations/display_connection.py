@@ -74,7 +74,7 @@ class HubDisplayConnection:
         started = time.monotonic()
         outcome = self._round_trip(lambda port: port.ping(timeout=wait))
         elapsed = time.monotonic() - started
-        if isinstance(outcome, DisplayFault):
+        if isinstance(outcome, DisplayErrored | DisplayFault):
             return outcome
         if outcome is None:
             return DisplayFault.TIMEOUT
@@ -84,7 +84,9 @@ class HubDisplayConnection:
             return DisplayErrored(message="pong carried no timestamp")
         return DisplayReplied(payload={"rtt_seconds": elapsed})
 
-    def _round_trip[T](self, call: Callable[[DisplayRequests], T]) -> T | DisplayFault:
+    def _round_trip[T](
+        self, call: Callable[[DisplayRequests], T]
+    ) -> T | DisplayErrored | DisplayFault:
         """Run a pinned request with this adapter's registry and drop policy."""
         return DisplayQuery(self._clients).exchange(call)
 

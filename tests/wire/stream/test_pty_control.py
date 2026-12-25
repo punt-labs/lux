@@ -27,14 +27,14 @@ from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
 
 def test_wire_version_marks_coded_failure_replies() -> None:
     """A failure reply names its code, so a version 4 peer must not connect."""
-    assert WIRE_VERSION == 6
+    assert WIRE_VERSION == 7
 
 
 @pytest.mark.parametrize(
     "message",
     [
         HelloRequest(1, 1, "pyghostty-0.1.4"),
-        AttachRequest(2, "shell-1", "/bin/zsh -l", 120, 40),
+        AttachRequest(2, "shell-1", cols=120, rows=40),
         AttachRequest(3, "other"),
         ListRequest(4),
         KillRequest(5, "shell-1"),
@@ -46,8 +46,8 @@ def test_all_requests_round_trip(message: Request) -> None:
     assert type(message).from_dict(message.to_dict()) == message
 
 
-def test_unicode_command_is_utf8_not_ascii_escape_expansion() -> None:
-    request = AttachRequest(1, "shell", "/bin/echo 日本語")
+def test_unicode_text_is_utf8_not_ascii_escape_expansion() -> None:
+    request = NewRequest(1, "日本語")
     encoded = ControlCodec.encode(request)
     assert "日本語".encode() in encoded
     assert ControlCodec.decode(encoded) == request
@@ -76,9 +76,6 @@ def test_invalid_session_names(value: object) -> None:
         ("rows", 0),
         ("rows", 513),
         ("rows", "24"),
-        ("command", None),
-        ("command", "x" * 4097),
-        ("command", "bad\x00command"),
     ],
 )
 def test_invalid_attach_fields(key: str, value: object) -> None:

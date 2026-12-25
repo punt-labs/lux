@@ -14,13 +14,11 @@ class AttachRequest:
     """Attach a viewer to the running session with this id.
 
     The daemon refuses an unknown or exited id and never starts a program for
-    it; sessions start through ``NewRequest``. Size is in cells. ``command`` is
-    carried for wire compatibility and ignored by the daemon.
+    it; sessions start through ``NewRequest``. Size is in cells.
     """
 
     request_id: int
     session: str
-    command: str = ""
     cols: int = 80
     rows: int = 24
     OP: ClassVar[Literal["attach"]] = "attach"
@@ -33,7 +31,6 @@ class AttachRequest:
             "id": self.request_id,
             "op": self.OP,
             "session": self.session,
-            "command": self.command,
             "cols": self.cols,
             "rows": self.rows,
         }
@@ -44,7 +41,6 @@ class AttachRequest:
         return cls(
             fields.request_id(),
             fields.session(),
-            fields.text("command"),
             fields.integer("cols", 1, 1024),
             fields.integer("rows", 1, 512),
         )
@@ -52,12 +48,9 @@ class AttachRequest:
     @classmethod
     def _validate(cls, raw: Mapping[str, object]) -> ControlFields:
         fields = ControlFields(raw)
-        fields.shape(
-            cls.OP, frozenset({"id", "op", "session", "command", "cols", "rows"})
-        )
+        fields.shape(cls.OP, frozenset({"id", "op", "session", "cols", "rows"}))
         fields.request_id()
         fields.session()
-        fields.text("command")
         fields.integer("cols", 1, 1024)
         fields.integer("rows", 1, 512)
         return fields
