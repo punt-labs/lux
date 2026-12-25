@@ -1,0 +1,177 @@
+mission_id: m-2026-12-25-006
+status: closed
+type: implement
+created_at: "2026-12-25T05:43:59Z"
+updated_at: "2026-12-25T07:06:39Z"
+closed_at: "2026-12-25T07:06:39Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-25T05:43:59Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2431
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - docs/architecture/target/target.md
+write_set:
+    - src/punt_lux/display/settings/
+    - src/punt_lux/display/window_settings.py
+    - src/punt_lux/display/render_loop.py
+    - src/punt_lux/display/setup.py
+    - src/punt_lux/display/arrival_applier.py
+    - src/punt_lux/display/window_lifecycle.py
+    - src/punt_lux/display/luxd_display.py
+    - src/punt_lux/display/tiled_frames.py
+    - src/punt_lux/display/tiling/
+    - src/punt_lux/display/menus/own_menus.py
+    - src/punt_lux/display/menus/window_preferences.py
+    - tests/display/settings/
+    - tests/display/tiling/
+    - tests/display/menus/
+    - tests/display/test_window_settings.py
+    - tests/display/test_settings_restart.py
+    - docs/user-guide.md
+success_criteria:
+    - An inventory of every toggle and setting in the Display's menus, each marked saved, or not saved with the decision (DES number) that says so
+    - On the demo stack every saved setting is changed, the Display alone is restarted, and each value is back, with screenshots before and after the restart
+    - 'Both directions hold: a switch turned off stays off after a restart and one turned back on stays on'
+    - The window never flashes the default look before the saved theme
+    - A corrupt file, an unreadable file and a file with one bad value each start the Display, use defaults for the affected settings only, and leave one warning in lux error ls
+    - When saving fails the change still takes effect, saving is retried with capped backoff, and one warning says a restart may bring the earlier choice back
+    - A test fails on today's code and passes after; both outputs are saved
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 3e21d7fc3f2cece37523c26825ab63fd
+          round: 1
+          created_at: "2026-12-25T07:06:30Z"
+          author: claude
+          recommendation: continue
+context: |
+    Worktree: <repo>/.claude/worktrees/saved-settings
+    (branch feat/saved-settings, from main). Work only there.
+
+    TIME BOX: 120 minutes. First commit within 30 minutes: the theme alone,
+    saved and restored, with its test.
+
+    WHAT THE USER GETS. They pick Light, turn off Tile Frames, hide frame names,
+    make the text larger. Today every one of these is back to its default after
+    the window restarts. After this, Lux opens the way they left it.
+
+    SETTLED. Do not reopen these.
+    - One file, ~/.punt-labs/lux/display.toml, beside keymap.toml (DES-131),
+      found through LuxHome. The Display owns it; no wire or protocol change.
+    - One class owns reading and writing it. Adding a setting means adding it in
+      one place. No new dependency: tomllib reads, and the values are a handful of
+      plain booleans, numbers and names, so writing them needs no library.
+    - The file holds only what somebody chose. A setting nobody touched is not
+      written, so a later change of default still reaches that user.
+    - Keys this version does not know are kept when the file is rewritten.
+    - The file is replaced atomically and is private to the user.
+    - A theme a Hub asks for is saved the same way as one the person picks.
+    - A setting that is per session by decision stays so: a frame's float state
+      (DES-129) is the known one. Do not save where frames sit.
+    - The saved value is the user's choice. Whether it could be applied (a window
+      manager may ignore decoration or opacity) never changes what is saved.
+    - A saved number outside its allowed range, or a theme that does not exist, is
+      a bad value: default for that setting, one warning, the rest kept.
+
+    PRODUCT TENETS that decide anything left open: the user's explicit choice
+    stays in force until they change it; on and off are equally durable; off takes
+    effect even if saving fails; failures are visible and recover by themselves.
+
+    READ FIRST, in full: DES-129, DES-131, DES-134, DES-138 and DES-140 in
+    DESIGN.md. WindowSettings already holds the preferences in one immutable
+    value. Tile Frames lives in FrameModes, and Always on Top somewhere else: find
+    each owner before you design. Who owns the save is your decision: say why in
+    your report. RenderLoop is over its size target, so put nothing there that can
+    live elsewhere, and leave it smaller if you can.
+
+    Nothing on the per-frame path may log, read a file or write one unless a value
+    changed or a retry is due.
+
+    Other workers hold src/punt_lux/display/terminal/, tests/display/terminal/ and
+    src/punt_lux/pty/. Do not touch them.
+
+    PROVE IT on this worktree's demo stack with its own HOME. Drive the real menu
+    (Lux > Settings) with demo_stack move and click: coordinates count from the Lux
+    window's left edge, not the screenshot's. Never touch the operator's
+    ~/.punt-labs/lux.
+
+    If you need a file outside the write set, ask the leader. Do not edit
+    CHANGELOG.md, DESIGN.md or .punt-labs/oo-ratchet/ baselines by hand: give the
+    CHANGELOG line, a draft of the design decision and the ratchet numbers in your
+    report. Do not run any model checker.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.
