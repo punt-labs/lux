@@ -57,6 +57,16 @@ await test('doctor directs missing OpenCode installations to the product install
   assert.match(output, /fail OpenCode registration: .*sh install\.sh --plugins opencode/)
 })
 
+await test('doctor recognizes tested OpenCode patches and refuses unknown versions', () => {
+  for (const version of ['opencode v2.6.6', '2.6.4', '2.6.7']) {
+    const output = probe(JSON.stringify({ version, 'config.get': '[]', 'plugin.list': '[]' }))
+    assert.match(
+      output,
+      version === '2.6.7' ? /fail OpenCode compatibility/ : /ok OpenCode compatibility/,
+    )
+  }
+})
+
 await test('doctor checks the registry location before trusting manual MCP settings', () => {
   const data = [{ info: { mcp: { servers: { lux: { type: 'local', token: 'private-token' } } } } }]
   /** @param {string} directory */

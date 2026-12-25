@@ -1,7 +1,7 @@
 # Lux for OpenCode
 
 OpenCode conversations in the same checkout can display forms with the same
-name. Each receives its own clicks. The plugin supports OpenCode 2.6.4 with
+name. Each receives its own clicks. The plugin supports OpenCode 2.6.4 and 2.6.6 with
 Node 22.23 or later on a trusted, single-user machine. Use the Hub and Display
 from the same Lux build. An older Hub without the `lux.mcp-inbox` WebSocket
 subprotocol cannot host the plugin's owned frames.

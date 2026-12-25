@@ -325,9 +325,9 @@ async function hub() {
 try {
   const registry = row(parse(readFileSync(0, 'utf8')))
   report(
-    /^(?:opencode )?v?2\.6\.4$/.test(text(registry.version)),
+    /^(?:opencode )?v?2\.6\.(?:4|6)$/.test(text(registry.version)),
     'OpenCode compatibility',
-    'use the tested OpenCode 2.6.4 release',
+    'use a tested OpenCode release: 2.6.4 or 2.6.6',
   )
   if (registration(registry)) {
     await hub().catch(() =>

@@ -166,7 +166,7 @@ export async function withHost({ root, url, plugin, direct }, run) {
     options,
   )
   const version = execFileSync(executable('opencode'), ['--version'], options).toString().trim()
-  assert.match(version, /\bv?2\.6\.4\b/)
+  assert.match(version, /^(?:opencode )?v?2\.6\.(?:4|6)$/)
   /** @type {Turns} */
   const turns = new Map()
   const provider = createServer((req, res) => {
