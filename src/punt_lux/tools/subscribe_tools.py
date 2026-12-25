@@ -18,6 +18,9 @@ from punt_lux.commands import (
     topic_subscribe as topic_subscribe_command,
     topic_unsubscribe as topic_unsubscribe_command,
 )
+from punt_lux.commands.callback_unregister import (
+    callback_unregister as callback_unregister_command,
+)
 from punt_lux.hub.inbox import drain_inbox, inbox_for
 from punt_lux.tools import tools as _core
 from punt_lux.tools._signal import signal
@@ -25,7 +28,10 @@ from punt_lux.tools.server import mcp
 from punt_lux.tools.tools import scope
 from punt_lux.wire.operations import PublishRequest
 from punt_lux.wire.operations.callback_fields import CallbackFields
-from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+from punt_lux.wire.operations.callbacks import (
+    RegisterCallbackRequest,
+    UnregisterCallbackRequest,
+)
 from punt_lux.wire.operations.recv_wait import RecvWait
 
 __all__ = [
@@ -122,4 +128,18 @@ def register_callback(callback_id: str, label: str) -> str:
     )
     request = RegisterCallbackRequest.parse(CallbackFields(callback_id, label))
     result = asyncio.run(callback_register_command(ctx, request, scope=scope()))
+    return signal(result)
+
+
+@mcp.tool(name="callback_unregister")
+def unregister_callback(callback_id: str) -> str:
+    """Withdraw the caller's menu callback callback_id. Returns
+    "unregistered:<callback_id>", also when the caller held no such entry. An
+    empty id raises a tool error. A click already on its way is still delivered.
+    """
+    ctx: CommandCtx[CallbackRegisterOps] = CommandCtx(
+        ops=_core.OPERATIONS, identity=_core._identity()
+    )
+    request = UnregisterCallbackRequest.parse(callback_id)
+    result = asyncio.run(callback_unregister_command(ctx, request, scope=scope()))
     return signal(result)

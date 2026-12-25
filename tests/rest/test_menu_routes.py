@@ -131,3 +131,19 @@ def test_the_terminal_menu_lists_new_terminal_above_an_earlier_name() -> None:
     )
     asyncio.run(menu.publish())
     assert _command_labels(surface)[:2] == ["New terminal", "Aider"]
+
+
+def test_a_launcher_that_left_the_list_leaves_the_menu() -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    daemon = FakeDaemon()
+    daemon.launchers = ("htop", "team/logs", "lazygit")
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+    asyncio.run(menu.publish())
+    daemon.launchers = ("htop", "git ui")  # one renamed, one deleted
+    asyncio.run(menu.publish())
+    assert sorted(_command_labels(surface)) == ["New terminal", "git ui", "htop"]

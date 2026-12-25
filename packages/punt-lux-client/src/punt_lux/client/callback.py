@@ -52,3 +52,7 @@ class CallbackAccessor:
             shortcut,
             leading=leading,
         )
+
+    async def unregister(self, callback_id: str) -> Ok | OpError:
+        """Withdraw one of this session's menu callbacks; one already gone is ``Ok``."""
+        return await asyncio.to_thread(self._rest.unregister_callback, callback_id)

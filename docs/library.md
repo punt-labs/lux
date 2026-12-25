@@ -80,7 +80,7 @@ The library facade exposes nine accessors:
 | `client.frame` | `remove`, `end`, `show_outcome` |
 | `client.menu` | `ls`, `set` |
 | `client.session` | `ls`, `identify` |
-| `client.callback` | `register` |
+| `client.callback` | `register`, `unregister` |
 | `client.service` | `register`, `ls` |
 | `client.display` | `info`, `get_theme`, `get_window`, `get_mode`, `get_state`, `screenshot`, `perf` |
 | `client.event` | `ls` |

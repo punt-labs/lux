@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.callback_ports import CallbackListener
     from punt_lux.hub.client_roster import RosterRelease
     from punt_lux.hub.client_session import ClientSession
+    from punt_lux.hub.menu_listing import PresenceChange
     from punt_lux.hub.session_write import Attachment
     from punt_lux.kernel.client_host import ClientHost
     from punt_lux.kernel.connection_id import ConnectionId
@@ -168,6 +169,21 @@ class PresenceWrites:
                 return Detachment.nothing("kept")
             self._sessions[connection_id] = released
             return Detachment.released(SessionWrite(session, released, self._clock()))
+
+    def unregister_callback(
+        self, connection_id: ConnectionId, callback_id: str
+    ) -> PresenceChange:
+        """Drop the connection's own ``callback_id``; say how the menu changed.
+
+        No session, or no such entry, is already the wanted state.
+        """
+        with self._lock:
+            session = self._sessions.get(connection_id)
+            if session is None:
+                return "unchanged"
+            updated = session.unregistering(callback_id)
+            self._sessions[connection_id] = updated
+            return SessionWrite(session, updated, self._clock()).presence
 
     def register_callback(
         self, connection_id: ConnectionId, callback: SessionCallback

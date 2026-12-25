@@ -20,9 +20,15 @@ from punt_lux.commands import (
     menu_ls as menu_ls_command,
     menu_set as menu_set_command,
 )
+from punt_lux.commands.callback_unregister import (
+    callback_unregister as callback_unregister_command,
+)
 from punt_lux.rest.identity import CallerIdentity, OwningScope, RestCaller
 from punt_lux.wire.operations import MenuList, Ok, SetMenuRequest
-from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+from punt_lux.wire.operations.callbacks import (
+    RegisterCallbackRequest,
+    UnregisterCallbackRequest,
+)
 
 if TYPE_CHECKING:
     from punt_lux.operations import Operations
@@ -61,6 +67,13 @@ class MenuRoutes:
             self.register_callback,
             methods=["POST"],
             name="register_callback",
+        )
+        # The id travels in the body: a launcher name may hold a slash.
+        router.add_api_route(
+            "/menus/callbacks/unregister",
+            self.unregister_callback,
+            methods=["POST"],
+            name="unregister_callback",
         )
         self._router = router
         return self
@@ -115,6 +128,21 @@ class MenuRoutes:
         return self._errors.respond(
             asyncio.run(
                 callback_register_command.execute(
+                    self._callback_ctx(identity), request, scope=scope
+                )
+            )
+        )
+
+    def unregister_callback(
+        self,
+        request: UnregisterCallbackRequest,
+        scope: OwningScope,
+        identity: CallerIdentity,
+    ) -> Ok:
+        """Withdraw one of the calling identity's menu callbacks."""
+        return self._errors.respond(
+            asyncio.run(
+                callback_unregister_command.execute(
                     self._callback_ctx(identity), request, scope=scope
                 )
             )

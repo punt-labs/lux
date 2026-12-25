@@ -64,6 +64,7 @@ def _panel(repo: Path, tool: str, response: object) -> str:
         ("ping", "pong rtt=0.003s", "◻ pong rtt=0.003s"),
         ("session_identify", "identified:me", "◻ identified:me"),
         ("callback_register", "registered:run", "◻ registered:run"),
+        ("callback_unregister", "unregistered:run", "◻ unregistered:run"),
         ("service_register", "registered:music", "◻ registered:music"),
         ("service_ls", "music host-a", "music host-a"),
         ("service_ls", "no services registered", "no services registered"),

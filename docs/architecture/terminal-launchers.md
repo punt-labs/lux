@@ -179,6 +179,12 @@ callback. `callback unregister <id>` is added beside `callback register`, as a
 store-locked lifecycle step. Dropping the listen leg instead would also drop the
 terminal service and fail its pending calls.
 
+It acts on the caller's own connection, and succeeds when there is no such
+entry. A click routed before the removal is still delivered; the daemon then
+refuses the name as `not_found` and starts nothing. It is on MCP, CLI, REST and
+the library, with no slash command: the entry belongs to an applet with a
+listen leg, which a one-shot command does not hold.
+
 The frame is `host :: Terminals :: claude`. A launcher chooses only the last
 part: the session's default label is the launcher's name, then `claude (2)`.
 

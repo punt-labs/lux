@@ -207,6 +207,7 @@ an applet can own a menu entry or a service; see
 | `topic_publish(topic, payload)` | --- | `/lux:topic-publish <topic> [<json>]` | Sends an event to every subscriber of the topic. |
 | `topic_recv(timeout_seconds)` | --- | `/lux:topic-recv` | Takes the next queued event; returns `event:<topic>:<payload>` or `none`. `timeout_seconds` (0 to 60, default 0) waits that long for an event. |
 | `callback_register(callback_id, label)` | `lux callback register <id> <label>` | `/lux:callback-register <id> <label>` | Registers a menu entry your connection receives clicks on. Refused (`push_required`) without a listener connection, so a one-shot command is always refused. |
+| `callback_unregister(callback_id)` | `lux callback unregister <id>` | — | Removes a menu entry your connection registered. Succeeds when there is no such entry. A click already on its way is still delivered. |
 | `callback_pending()` | --- | `/lux:callback-pending` | Shows clicks waiting for this session, without consuming them. |
 | `service_register(service)` | `lux service register <service>` | `/lux:service-register <service>` | Registers a service your connection serves. Refused without a listener connection. |
 | `service_ls()` | `lux service ls` | `/lux:service-ls` | Lists which hosts serve which services. |

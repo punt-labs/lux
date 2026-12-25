@@ -79,7 +79,7 @@ case "$TOOL_NAME" in
     fi
     exit 0
     ;;
-  session_identify | callback_register | service_register)
+  session_identify | callback_register | callback_unregister | service_register)
     emit "◻ ${RESULT}" "$RESULT"
     exit 0
     ;;

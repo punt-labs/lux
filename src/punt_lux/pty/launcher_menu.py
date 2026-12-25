@@ -46,17 +46,20 @@ class LauncherMenu:
     _daemon: DaemonExchange
     _stale: asyncio.Event
     _is_connected: bool
+    _registered: set[str]  # launcher entries the Hub may be holding
 
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
         self._clients, self._daemon = clients, daemon
         self._stale = asyncio.Event()
         self._is_connected = False
+        self._registered = set()
         return self
 
     def connected(self) -> None:
         """Register afresh: a Hub that was just joined holds no entries."""
         self._is_connected = True
+        self._registered.clear()
         self._stale.set()
 
     def disconnected(self) -> None:
@@ -100,7 +103,7 @@ class LauncherMenu:
                 pacing, wait = self._pacing(), None
 
     async def publish(self) -> None:
-        """Register New terminal, then each listed launcher; start no program.
+        """Make the entries New terminal and the listed launchers; start none.
 
         No entry carries a frame id: a frame id would make the display raise an
         existing frame locally, and a repeat click would never reach here.
@@ -118,8 +121,15 @@ class LauncherMenu:
             )
         )
         reply = await asyncio.to_thread(self._daemon.ask, LauncherListRequest(2))
-        for name in LauncherListing.from_result(reply.result).names:
-            self._require(await callbacks.register(self._LAUNCHER_PREFIX + name, name))
+        names = LauncherListing.from_result(reply.result).names
+        listed = {self._LAUNCHER_PREFIX + name: name for name in names}
+        for gone in self._registered - listed.keys():
+            self._require(await callbacks.unregister(gone))
+            self._registered.discard(gone)
+        for entry, name in listed.items():
+            # Noted first: a register that fails late may still have landed.
+            self._registered.add(entry)
+            self._require(await callbacks.register(entry, name))
 
     async def clicked(self, callback: str) -> None:
         """Start a new terminal on the daemon for each click on an entry.

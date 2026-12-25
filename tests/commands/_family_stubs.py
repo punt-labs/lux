@@ -27,7 +27,10 @@ if TYPE_CHECKING:
         ThemeState,
         WindowSettings,
     )
-    from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+    from punt_lux.wire.operations.callbacks import (
+        RegisterCallbackRequest,
+        UnregisterCallbackRequest,
+    )
     from punt_lux.wire.operations.display_probe import Screenshot
     from punt_lux.wire.operations.identity import Identified
     from punt_lux.wire.operations.pubsub import PublishRequest, Received
@@ -175,6 +178,16 @@ class StubCallbackOps:
     ) -> Ok | OpError:
         self.last_call = {
             "method": "register_callback",
+            "request": request,
+            "scope": scope,
+        }
+        return cast("Ok | OpError", self._register)
+
+    def unregister_callback(
+        self, request: UnregisterCallbackRequest | OpError, *, scope: Scope
+    ) -> Ok | OpError:
+        self.last_call = {
+            "method": "unregister_callback",
             "request": request,
             "scope": scope,
         }

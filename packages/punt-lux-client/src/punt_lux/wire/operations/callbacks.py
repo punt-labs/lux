@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from punt_lux.wire.model.session_callback import SessionCallback
 from punt_lux.wire.operations.common import OpError
@@ -16,7 +16,7 @@ from punt_lux.wire.operations.common import OpError
 if TYPE_CHECKING:
     from punt_lux.wire.operations.callback_fields import CallbackFields
 
-__all__ = ["RegisterCallbackRequest"]
+__all__ = ["RegisterCallbackRequest", "UnregisterCallbackRequest"]
 
 
 class RegisterCallbackRequest(BaseModel):
@@ -45,3 +45,19 @@ class RegisterCallbackRequest(BaseModel):
         except ValidationError as exc:
             return OpError.from_validation(exc)
         return cls(callback=callback)
+
+
+class UnregisterCallbackRequest(BaseModel):
+    """One callback withdrawal; ``parse`` builds it or returns an ``OpError``."""
+
+    model_config = ConfigDict(frozen=True)
+
+    callback_id: str = Field(min_length=1)
+
+    @classmethod
+    def parse(cls, callback_id: str) -> UnregisterCallbackRequest | OpError:
+        """Validate ``callback_id``, or return an ``OpError`` instead of raising."""
+        try:
+            return cls(callback_id=callback_id)
+        except ValidationError as exc:
+            return OpError.from_validation(exc)
