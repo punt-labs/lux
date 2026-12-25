@@ -12,7 +12,7 @@ from punt_lux.wire.stream.session_events import SessionEvent
 
 @dataclass(frozen=True, slots=True)
 class SyncPlan:
-    """The difference between the daemon's running sessions and the windows shown."""
+    """The difference between the daemon's live sessions and the windows shown."""
 
     opened: tuple[ListedSession, ...]
     closed: tuple[str, ...]
@@ -30,18 +30,18 @@ class SyncPlan:
         carry it forward. An exit wins over a creation of the same id, because
         ids are never reused.
         """
-        running = cls._running(listed, tuple(events))
+        live = cls._live(listed, tuple(events))
         return cls(
             tuple(
                 ListedSession(session, label, "running")
-                for session, label in running.items()
+                for session, label in live.items()
                 if session not in shown
             ),
-            tuple(sorted(shown - running.keys())),
+            tuple(sorted(shown - live.keys())),
         )
 
     @staticmethod
-    def _running(
+    def _live(
         listed: Mapping[str, str], events: tuple[SessionEvent, ...]
     ) -> dict[str, str]:
         ended = {e.session for e in events if e.kind == "ended"}

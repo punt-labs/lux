@@ -249,8 +249,22 @@ removed.
 Run `lux terminal install` once on each machine whose shells you want in Lux.
 It starts the terminal service, which adds **New terminal** under Services,
 your computer, Terminals. Each click opens one more shell in its own frame, titled `Terminal N`
-with the lowest number no running terminal holds. A frame closes when its
+with the lowest number no open terminal holds. A frame closes when its
 shell exits, and its close button (×) ends the shell.
+
+To start other programs from the same menu, list them in
+`~/.punt-labs/lux/terminals.toml`. `cwd` is optional:
+
+```toml
+[[launcher]]
+name = "Lazygit"
+command = "lazygit"
+cwd = "~/projects/shop"
+```
+
+The menu follows the file while Lux runs. When a program fails or exits
+within 5 seconds, or its directory cannot be entered, its frame stays with
+the output and `[process exited: status N]` until you close it.
 
 Shells keep running when the window restarts or closes; stopping the terminal
 service (`lux terminal uninstall` or `lux terminal restart`) ends them. Several

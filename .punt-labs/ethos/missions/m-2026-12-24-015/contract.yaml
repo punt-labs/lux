@@ -1,0 +1,113 @@
+mission_id: m-2026-12-24-015
+status: escalated
+type: design
+created_at: "2026-12-24T20:20:31Z"
+updated_at: "2026-12-24T23:34:02Z"
+closed_at: "2026-12-24T23:34:02Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-24T20:20:31Z"
+    hash: a2e034c4e74041274b9bb797df5f5ab92c12c900b8018b2c6b1d65076f8719b8
+inputs:
+    ticket: PL-1253
+    references:
+        - docs/architecture/terminal-launchers.md
+        - docs/architecture/terminal-lifecycle.md
+write_set:
+    - docs/specs/
+success_criteria:
+    - fuzz passes with no errors
+    - probcli model-checks every invariant and finds no deadlock, output saved under .tmp/ and cited
+    - Both fidelity variants return the bad trace, output cited
+    - The spec's prose states what held means and matches docs/architecture/terminal-launchers.md
+    - The test partitions the implementation must cover are listed
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/held-spec
+
+    TIME BOX: 60 minutes. First commit within 30 minutes. Model only; no Python.
+
+    PROBLEM. Launchers let a terminal start a named program
+    (docs/architecture/terminal-launchers.md on this branch). When the program is
+    missing or fails, its session is held: the frame and its output stay until the
+    user closes it. That adds a state to the lifecycle in
+    docs/specs/terminal_lifecycle.tex. The model comes before the code.
+
+    HELD, as designed.
+    - Entered once the child is reaped with a failing status, or within 5 seconds
+      of starting. Never for a shell (empty command) or a program ended by Ctrl-C.
+    - Not finished: no CLOSE, no ended event, never counted by FinishDeadlines.
+    - Keeps its label and its slot of the 16; still resizes; takes no input; a
+      restarted Display can attach to it; leaves only when the user closes it.
+    - The helper's reconcile keeps its window.
+
+    PROVE, exhaustively over a bounded carrier.
+    - Every existing invariant still holds, and there is no deadlock.
+    - A held session always has a way out through the user closing it, and leaves
+      its label and slot free.
+    - A held session's window is never closed by reconcile or by the finish
+      deadline.
+    - The sweep never sends CLOSE between the PTY closing and the child's status
+      being known, so a session that will be held never loses its viewer first.
+    - Fidelity: a variant whose reconcile treats held as not running closes a held
+      window, and a variant that sweeps before the status is known sends CLOSE to a
+      session that should be held. Both must return the bad trace.
+
+    If the model shows the design is wrong, report the trace; do not bend the model.
+    Follow the repo's z-spec workflow (CLAUDE.md, Formal Verification). Use the
+    z-spec CLI, fuzz and probcli. Rebuild the PDF if one is committed beside the
+    .tex, and update the coverage document if one exists. List the test partitions
+    the implementation must cover.
+
+    One command per Bash call, never prefixed with bash. Run checks under nice with
+    TMPDIR=/tmp.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.

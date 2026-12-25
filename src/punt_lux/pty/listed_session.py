@@ -60,6 +60,6 @@ class ListedSession:
         return self._label
 
     @property
-    def is_running(self) -> bool:
-        """Whether the session is listed as running."""
-        return self._state == "running"
+    def is_live(self) -> bool:
+        """Whether the session keeps its frame: listed as running or held."""
+        return self._state in ("running", "held")

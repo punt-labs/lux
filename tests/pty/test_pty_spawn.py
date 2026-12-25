@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from unittest.mock import patch
 
 import pytest
 
 from punt_lux.pty.pty_spawn import PtySpawn
+
+
+@pytest.fixture(autouse=True)
+def keep_signals() -> Iterator[None]:
+    with patch("punt_lux.pty.pty_spawn.signal.signal"):
+        yield
 
 
 def test_exec_chdirs_to_home_before_execvpe() -> None:

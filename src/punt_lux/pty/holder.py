@@ -22,6 +22,7 @@ from punt_lux.pty.environment import NO_EXTRA_ENVIRONMENT
 from punt_lux.pty.input_buffer import InputBuffer
 from punt_lux.pty.pty_spawn import PtySpawn
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
+from punt_lux.pty.start_report import StartReport
 
 if TYPE_CHECKING:
     from punt_lux.pty.terminal_child import TerminalChild
@@ -33,6 +34,7 @@ class PtyHolder:
     _COALESCE_S: ClassVar[float] = 0.0003
 
     _child: TerminalChild
+    _start: StartReport
     _fd: int
     _input: InputBuffer
     _reader_open: bool
@@ -58,7 +60,15 @@ class PtyHolder:
         self._closed = False
         self._budget = budget
         self._time_budget_s = time_budget_s
-        self._child, self._fd = PtySpawn.start(argv, environment, directory)
+        self._start = StartReport()
+        try:
+            self._child, self._fd = PtySpawn.start(
+                argv, environment, directory, self._start.fail
+            )
+        except BaseException:
+            self._start.close()
+            raise
+        self._start.listen()
         try:
             os.set_blocking(self._fd, False)
             self.resize(cols, rows)
@@ -85,6 +95,11 @@ class PtyHolder:
     @property
     def exit_code(self) -> int | None:
         return self._child.exit_code
+
+    @property
+    def never_started(self) -> bool:
+        """Whether the child could not start its program, so ran nothing."""
+        return self._start.never_started()
 
     def wake_descriptors(self) -> tuple[int, ...]:
         """Return the master while ``pump`` will still read it.
@@ -140,6 +155,7 @@ class PtyHolder:
             self._closed = True
             self._reader_open = False
             self._input.clear()
+            self._start.close()
             with contextlib.suppress(OSError):
                 os.close(self._fd)
         return self._child.stop(until=until)

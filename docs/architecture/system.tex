@@ -93,6 +93,14 @@ A third daemon, \tool{luxd-pty}, runs terminal sessions for the
 service) and \path{packages/punt-lux-client/src/punt_lux/} (\texttt{kernel/},
 \texttt{wire/}, \texttt{client/}, \texttt{applets/}).
 
+A launcher's session whose program exits non-zero, or within five seconds, is
+\emph{held}: its frame and output stay, ending with the exit status, until the
+user closes the frame. A shell, and a program ended by Ctrl-C, are never held,
+unless the program never started (its directory or its shell was unusable),
+which is always held.
+The lifecycle is described in \path{docs/architecture/terminal-lifecycle.md};
+its Z specification with held sessions is unproven.
+
 \subsection{Current Process and Front Doors}
 
 \begin{lstlisting}

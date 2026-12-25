@@ -41,7 +41,7 @@ attachable, or the helper has been told and owes its removal.
 \section{Basic Types}
 
 \begin{zed}
-  [NAME, SHELL]
+  [NAME, SHELL, LABEL]
 \end{zed}
 
 \texttt{NAME} is the session \emph{id} on one host (the design's daemon-assigned, never-reused id; labels are not modelled).  \texttt{SHELL} is the
@@ -50,12 +50,27 @@ may be reused by a later shell; a shell identity is never reused while
 anything still refers to it.
 
 \begin{zed}
-  DSTATE ::= running | exited \\
+  DSTATE ::= running | awaiting | held | exited \\
+  KIND ::= shellKind | launcherKind \\
+  STATUS ::= stFailed | stQuick | stClean | stInterrupt | stHungUp \\
   RPHASE ::= ready | gone \\
   SYNC ::= synced | unsynced | listing \\
   WATCH ::= wnone | wpending | wacked
 \end{zed}
 
+\texttt{awaiting} is the interval in which the PTY has closed and the child's
+status is not yet known. \texttt{held} is a launcher session whose program
+failed: \emph{the frame and its output stay until the user closes it}. A held
+session is not finished. It sends no \texttt{CLOSE} and no \texttt{ended}
+notice, the finish deadline never applies to it, it keeps its label and its
+slot, it takes no input but still resizes, and a restarted Display may attach
+to it (\texttt{docs/architecture/terminal-launchers.md}, DES-139). It is
+entered when the child's status is failing, or zero within 5 seconds of the
+start, or when the child is hung up for outliving its terminal by 1 second. A
+shell, and a program ended by Ctrl-C, are never held. A shell that never
+started is held, and this model does not cover that case. The two clocks are
+abstracted to the values of \texttt{STATUS}. Resize and input change no state
+of this model.
 \texttt{exited} is the daemon's draining state: the program has ended
 and the viewers are being told.  \texttt{gone} is a replica that ended
 (exited or failed to attach).  \texttt{unsynced} means the helper may
@@ -68,6 +83,13 @@ watch receives daemon notices.
 
 \section{State}
 
+\begin{axdef}
+  maxSessions : 1 \upto 2
+\end{axdef}
+
+The daemon's limit of 16, bounded for the check. Both values are explored:
+one makes the limit bind, two lets sessions coexist.
+
 \begin{schema}{Sys}
   daemon : NAME \pfun SHELL \\
   dstate : NAME \pfun DSTATE \\
@@ -79,7 +101,13 @@ watch receives daemon notices.
   used : \power NAME \\
   stalled : \power NAME \\
   sync : SYNC \\
-  watch : WATCH
+  watch : WATCH \\
+  tag : NAME \pfun LABEL \\
+  launched : \power NAME \\
+  outcome : NAME \pfun STATUS \\
+  toldClose : \power NAME \\
+  stranded : \power NAME \\
+  closedByUser : \power NAME
 \where
   \dom dstate = \dom daemon \\
   daemon \in NAME \pinj SHELL \\
@@ -110,20 +138,37 @@ recorded by \texttt{HelperList}, not a live view of \texttt{daemon}.
   endedEv' = \emptyset \\
   used' = \emptyset \\
   stalled' = \emptyset \\
-  sync' = unsynced
+  sync' = unsynced \\
+  tag' = \emptyset \\
+  launched' = \emptyset \\
+  outcome' = \emptyset \\
+  toldClose' = \emptyset \\
+  stranded' = \emptyset \\
+  closedByUser' = \emptyset
 \end{schema}
+
+The remaining components record history for the checks: \texttt{toldClose}
+(sessions the sweep has sent \texttt{CLOSE}), \texttt{stranded} (sessions whose
+window the helper removed while they were still live), and \texttt{closedByUser}. \texttt{outcome} records the status of held sessions only.
 
 \section{Daemon Operations}
 
 \begin{schema}{DaemonNew}
   \Delta Sys \\
   n? : NAME \\
-  s? : SHELL
+  s? : SHELL \\
+  t? : LABEL \\
+  k? : KIND
 \where
   watch' = watch \\
   listed' = listed \\
   n? \notin \dom daemon \\
   n? \notin used \\
+  \# daemon < maxSessions \\
+  t? \notin \ran tag \\
+  tag' = tag \cup \{ n? \mapsto t? \} \\
+  k? = launcherKind \implies launched' = launched \cup \{ n? \} \\
+  k? = shellKind \implies launched' = launched \\
   s? \notin \ran daemon \cup \ran scene \cup \ran createdEv \cup
     \ran endedEv \cup \ran listed \cup \ran (\dom replica) \\
   daemon' = daemon \cup \{ n? \mapsto s? \} \\
@@ -136,13 +181,17 @@ recorded by \texttt{HelperList}, not a live view of \texttt{daemon}.
   bound' = bound \\
   endedEv' = endedEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 Creation announces itself to an acknowledged watcher. Before acknowledgment,
 the next list discovers the session whoever asked: menu, CLI or another client.
 
-\begin{schema}{ShellExit}
+\begin{schema}{PtyClose}
   \Delta Sys \\
   n? : NAME
 \where
@@ -151,20 +200,131 @@ the next list discovers the session whoever asked: menu, CLI or another client.
   used' = used \\
   n? \in \dom daemon \\
   dstate~n? = running \\
-  dstate' = dstate \oplus \{ n? \mapsto exited \} \\
-  watch = wacked \implies endedEv' = endedEv \cup \{ (n? , daemon~n?) \} \\
-  watch \neq wacked \implies endedEv' = endedEv \\
+  dstate' = dstate \oplus \{ n? \mapsto awaiting \} \\
+  daemon' = daemon \\
+  scene' = scene \\
+  replica' = replica \\
+  bound' = bound \\
+  createdEv' = createdEv \\
+  endedEv' = endedEv \\
+  sync' = sync \\
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
+\end{schema}
+
+The PTY has closed and the child's status is not yet known. Nothing is
+signalled and nobody is told. The daemon still lists and attaches the session.
+
+\begin{schema}{ChildStatus}
+  \Delta Sys \\
+  n? : NAME \\
+  st? : STATUS
+\where
+  watch' = watch \\
+  listed' = listed \\
+  used' = used \\
+  n? \in \dom daemon \\
+  dstate~n? = awaiting \\
+  n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \} \implies
+    outcome' = outcome \oplus \{ n? \mapsto st? \} \\
+  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+    \implies outcome' = outcome \\
+  n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \} \implies
+    dstate' = dstate \oplus \{ n? \mapsto held \} \land endedEv' = endedEv \\
+  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+    \implies dstate' = dstate \oplus \{ n? \mapsto exited \} \\
+  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+    \land watch = wacked \implies
+    endedEv' = endedEv \cup \{ (n? , daemon~n?) \} \\
+  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+    \land watch \neq wacked \implies endedEv' = endedEv \\
   daemon' = daemon \\
   scene' = scene \\
   replica' = replica \\
   bound' = bound \\
   createdEv' = createdEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
-Exit and an explicit kill are the same transition: the program ends and
-the daemon announces it to acknowledged watchers.
+The child is reaped, or was hung up because it outlived its terminal by one
+second (\texttt{stHungUp}). \texttt{stFailed} is a non-zero status,
+\texttt{stQuick} status zero within five seconds of the start,
+\texttt{stClean} status zero later, and \texttt{stInterrupt} SIGINT or status
+130. A launcher is held on the first two and on a hang-up. A shell never is.
+
+\begin{schema}{SweepClose}
+  \Delta Sys \\
+  n? : NAME
+\where
+  watch' = watch \\
+  listed' = listed \\
+  used' = used \\
+  n? \in \dom daemon \\
+  dstate~n? = exited \\
+  n? \notin stalled \\
+  n? \notin toldClose \\
+  toldClose' = toldClose \cup \{ n? \} \\
+  (n? , daemon~n?) \in \dom replica \implies
+    replica' = replica \oplus \{ (n? , daemon~n?) \mapsto gone \} \\
+  (n? , daemon~n?) \notin \dom replica \implies replica' = replica \\
+  daemon' = daemon \\
+  dstate' = dstate \\
+  scene' = scene \\
+  bound' = bound \\
+  createdEv' = createdEv \\
+  endedEv' = endedEv \\
+  sync' = sync \\
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
+\end{schema}
+
+The sweep sends \texttt{CLOSE} to the viewers of a finished session.
+
+\begin{schema}{UserClose}
+  \Delta Sys \\
+  n? : NAME
+\where
+  watch' = watch \\
+  listed' = listed \\
+  used' = used \\
+  n? \in \dom daemon \\
+  n? \in \dom scene \\
+  scene~n? = daemon~n? \\
+  daemon' = \{ n? \} \ndres daemon \\
+  dstate' = \{ n? \} \ndres dstate \\
+  tag' = \{ n? \} \ndres tag \\
+  launched' = launched \setminus \{ n? \} \\
+  outcome' = \{ n? \} \ndres outcome \\
+  toldClose' = toldClose \setminus \{ n? \} \\
+  stalled' = stalled \setminus \{ n? \} \\
+  closedByUser' = closedByUser \cup \{ n? \} \\
+  watch = wacked \implies endedEv' = endedEv \cup \{ (n? , daemon~n?) \} \\
+  watch \neq wacked \implies endedEv' = endedEv \\
+  scene' = scene \\
+  replica' = replica \\
+  bound' = bound \\
+  createdEv' = createdEv \\
+  sync' = sync \\
+  stranded' = stranded
+\end{schema}
+
+The user's $\times$ (DES-109), in any state: the daemon removes the session at
+once, freeing its label and slot. It needs a window to click.
 
 \begin{schema}{DaemonRemove}
   \Delta Sys \\
@@ -175,6 +335,11 @@ the daemon announces it to acknowledged watchers.
   used' = used \\
   n? \in \dom daemon \\
   dstate~n? = exited \\
+  n? \in toldClose \\
+  tag' = \{ n? \} \ndres tag \\
+  launched' = launched \setminus \{ n? \} \\
+  outcome' = \{ n? \} \ndres outcome \\
+  toldClose' = toldClose \setminus \{ n? \} \\
   n? \notin stalled \\
   (n? , daemon~n?) \in \dom replica \implies
     replica (n? , daemon~n?) \neq ready \\
@@ -186,7 +351,9 @@ the daemon announces it to acknowledged watchers.
   createdEv' = createdEv \\
   endedEv' = endedEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 The session is removed only once no viewer is still being served from
@@ -207,7 +374,13 @@ not taken (the daemon sends CLOSE to a viewer only after its last byte).
   scene' = scene \\
   replica' = replica \\
   bound' = bound \\
-  stalled' = \emptyset
+  stalled' = \emptyset \\
+  tag' = \emptyset \\
+  launched' = \emptyset \\
+  outcome' = \emptyset \\
+  toldClose' = \emptyset \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 A daemon restart ends every program; persistence across it is a
@@ -230,7 +403,13 @@ non-goal.  The helper is the daemon's child and restarts with it.
   endedEv' = endedEv \\
   used' = used \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 \begin{schema}{HelperWatchAck}
@@ -248,7 +427,13 @@ non-goal.  The helper is the daemon's child and restarts with it.
   endedEv' = endedEv \\
   used' = used \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 \begin{schema}{HelperCreated}
@@ -263,7 +448,7 @@ non-goal.  The helper is the daemon's child and restarts with it.
   (n? , s?) \in createdEv \\
   n? \in \dom daemon \\
   daemon~n? = s? \\
-  dstate~n? = running \\
+  dstate~n? \neq exited \\
   scene' = scene \oplus \{ n? \mapsto s? \} \\
   createdEv' = createdEv \setminus \{ (n? , s?) \} \\
   daemon' = daemon \\
@@ -272,7 +457,13 @@ non-goal.  The helper is the daemon's child and restarts with it.
   bound' = bound \\
   endedEv' = endedEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 \begin{schema}{HelperCreatedStale}
@@ -286,7 +477,7 @@ non-goal.  The helper is the daemon's child and restarts with it.
   used' = used \\
   (n? , s?) \in createdEv \\
   \lnot (n? \in \dom daemon \land daemon~n? = s?
-    \land dstate~n? = running) \\
+    \land dstate~n? \neq exited) \\
   createdEv' = createdEv \setminus \{ (n? , s?) \} \\
   daemon' = daemon \\
   dstate' = dstate \\
@@ -295,7 +486,13 @@ non-goal.  The helper is the daemon's child and restarts with it.
   bound' = bound \\
   endedEv' = endedEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 A creation notice that arrives after its shell has already ended is
@@ -324,7 +521,14 @@ dropped; the ended notice handles the rest.
     \quad~ \land n \in \dom scene' \land scene'~n = s @ (n , s) \mapsto replica (n , s) \} \\
   bound' = \{ n : NAME; s : SHELL | (n , s) \in \dom bound \\
     \quad~ \land n \in \dom scene' \land scene'~n = s @ (n , s) \mapsto bound (n , s) \} \\
-  stalled' = stalled
+  stranded' = stranded \cup \{ n : NAME | n \in \dom scene \land n \notin \dom scene'
+    \land n \in \dom daemon \land dstate~n \neq exited \} \\
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  closedByUser' = closedByUser
 \end{schema}
 
 The helper clears the scene only if it still names the ended shell, so
@@ -346,7 +550,13 @@ a late notice never removes a newer terminal that reuses the name.
   scene' = scene \\
   replica' = replica \\
   bound' = bound \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 The helper crashes or its watch connection drops.  Notices in flight are
@@ -360,7 +570,7 @@ The guard excludes a no-op when already unsynced with no watch or events.
   watch' = watch \\
   watch = wacked \\
   sync = unsynced \\
-  listed' = \{ n : NAME | n \in \dom daemon \land dstate~n = running
+  listed' = \{ n : NAME | n \in \dom daemon \land dstate~n \in \{ running , awaiting , held \}
     @ n \mapsto daemon~n \} \\
   sync' = listing \\
   daemon' = daemon \\
@@ -371,7 +581,13 @@ The guard excludes a no-op when already unsynced with no watch or events.
   createdEv' = createdEv \\
   endedEv' = endedEv \\
   used' = used \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 The helper sends the list request only after the daemon acknowledges its
@@ -397,7 +613,14 @@ while the list response is pending; daemon operations can interleave.
     \quad~ \land n \in \dom scene' \land scene'~n = s @ (n , s) \mapsto replica (n , s) \} \\
   bound' = \{ n : NAME; s : SHELL | (n , s) \in \dom bound \\
     \quad~ \land n \in \dom scene' \land scene'~n = s @ (n , s) \mapsto bound (n , s) \} \\
-  stalled' = stalled
+  stranded' = stranded \cup \{ n : NAME | n \in \dom scene \land n \notin \dom scene'
+    \land n \in \dom daemon \land dstate~n \neq exited \} \\
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  closedByUser' = closedByUser
 \end{schema}
 
 Reconciliation applies the recorded list plus buffered creations, then
@@ -417,7 +640,7 @@ over a creation for the same shell; ids are never reused in the intact model.
   (n? , scene~n?) \notin \dom replica \\
   n? \in \dom daemon \\
   daemon~n? = scene~n? \\
-  dstate~n? = running \\
+  dstate~n? \neq exited \\
   replica' = replica \cup \{ (n? , scene~n?) \mapsto ready \} \\
   bound' = bound \cup \{ (n? , scene~n?) \mapsto daemon~n? \} \\
   daemon' = daemon \\
@@ -426,7 +649,13 @@ over a creation for the same shell; ids are never reused in the intact model.
   createdEv' = createdEv \\
   endedEv' = endedEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 Resume names the shell the scene expects and attaches only to that one.
@@ -441,7 +670,7 @@ Resume names the shell the scene expects and attaches only to that one.
   n? \in \dom scene \\
   (n? , scene~n?) \notin \dom replica \\
   \lnot (n? \in \dom daemon \land daemon~n? = scene~n? \\
-    \quad~ \land dstate~n? = running) \\
+    \quad~ \land dstate~n? \neq exited) \\
   replica' = replica \cup \{ (n? , scene~n?) \mapsto gone \} \\
   bound' = bound \cup \{ (n? , scene~n?) \mapsto scene~n? \} \\
   daemon' = daemon \\
@@ -450,7 +679,13 @@ Resume names the shell the scene expects and attaches only to that one.
   createdEv' = createdEv \\
   endedEv' = endedEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 \begin{schema}{ReplicaEnds}
@@ -463,7 +698,7 @@ Resume names the shell the scene expects and attaches only to that one.
   used' = used \\
   (n? , s?) \in \dom replica \\
   replica (n? , s?) = ready \\
-  \lnot (n? \in \dom daemon \land daemon~n? = s? \land dstate~n? = running) \\
+  \lnot (n? \in \dom daemon \land daemon~n? = s? \land dstate~n? \neq exited) \\
   replica' = replica \oplus \{ (n? , s?) \mapsto gone \} \\
   bound' = bound \\
   daemon' = daemon \\
@@ -472,7 +707,13 @@ Resume names the shell the scene expects and attaches only to that one.
   createdEv' = createdEv \\
   endedEv' = endedEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 The replica learns of the end from the stream's close notice or from the
@@ -496,11 +737,43 @@ lost connection.
   createdEv' = createdEv \\
   endedEv' = endedEv \\
   sync' = sync \\
-  stalled' = stalled
+  stalled' = stalled \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 A replica no scene element names is dropped.  Today's pool never does
 this.
+
+\begin{schema}{DisplayRestart}
+  \Delta Sys
+\where
+  replica \neq \emptyset \lor stalled \neq \emptyset \\
+  replica' = \emptyset \\
+  bound' = \emptyset \\
+  stalled' = \emptyset \\
+  daemon' = daemon \\
+  dstate' = dstate \\
+  scene' = scene \\
+  listed' = listed \\
+  createdEv' = createdEv \\
+  endedEv' = endedEv \\
+  used' = used \\
+  sync' = sync \\
+  watch' = watch \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
+\end{schema}
+
+A restarted Display holds no replica and attaches again by id.
 
 \section{Viewer Operations}
 
@@ -521,7 +794,13 @@ this.
   bound' = bound \\
   createdEv' = createdEv \\
   endedEv' = endedEv \\
-  sync' = sync
+  sync' = sync \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 A viewer of the session stops taking output and never acknowledges
@@ -547,7 +826,13 @@ it except the finish deadline.
   bound' = bound \\
   createdEv' = createdEv \\
   endedEv' = endedEv \\
-  sync' = sync
+  sync' = sync \\
+  tag' = tag \\
+  launched' = launched \\
+  outcome' = outcome \\
+  toldClose' = toldClose \\
+  stranded' = stranded \\
+  closedByUser' = closedByUser
 \end{schema}
 
 The finish deadline is a timeout transition.  Once the session has
@@ -561,14 +846,14 @@ the stalled viewer pins the session, and its slot, forever.
 \label{sec:inv}
 
 None is placed in \texttt{Sys}: a predicate there would disable the very
-transition that breaks it.  Each is checked as an unreachable goal.
+transition that breaks it.  Each must be an unreachable goal.
 
 \paragraph{I1 --- visible implies attachable or being removed.}
-Every scene names a running shell on the daemon, or a removal notice for
-it is in flight, or the helper is known to be out of sync:
+Every scene names a live session (running, awaiting or held) on the daemon, or
+a removal notice for it is in flight, or the helper is known to be out of sync:
 \[
   \forall n : \dom scene @ sync \neq synced \lor
-    (n \in \dom daemon \land daemon~n = scene~n \land dstate~n = running)
+    (n \in \dom daemon \land daemon~n = scene~n \land dstate~n \neq exited)
     \lor (n , scene~n) \in endedEv
 \]
 
@@ -591,24 +876,24 @@ no longer holds: it arises only after \texttt{DaemonRestart}, before
 that \texttt{ReplicaEnds} stays enabled in that state (no deadlock).
 
 \paragraph{I6 --- no stale replica shadows a live scene.}
-The Display caches one replica per session.  A scene that names a running
+The Display caches one replica per session.  A scene that names a live
 shell must not coexist with a replica of the same name for a different
 shell, because that cached replica would be served instead (today's
 immortal \texttt{RemotePool} cache, keyed by name):
 \[
   \forall n : \dom scene @ \lnot (n \in \dom daemon \land
-    daemon~n = scene~n \land dstate~n = running \land
+    daemon~n = scene~n \land dstate~n \neq exited \land
     \exists s : SHELL @ (n , s) \in \dom replica \land s \neq scene~n)
 \]
 Ids are never reused, so in the intact design this is unreachable; the
 \texttt{used} set models that guarantee.
 
 \paragraph{I7 --- quiescent scene completeness.}
-When synced with no pending creation or ended notices, every running daemon
-session has a matching scene:
+When synced with no pending creation or ended notices, every live daemon
+session, held ones included, has a matching scene:
 \[
   sync = synced \land createdEv = \emptyset \land endedEv = \emptyset
-  \implies (\forall n : \dom daemon @ dstate~n = running \implies
+  \implies (\forall n : \dom daemon @ dstate~n \neq exited \implies
     n \in \dom scene \land scene~n = daemon~n)
 \]
 
@@ -633,21 +918,41 @@ is enabled for it, and \texttt{DaemonRemove} is not:
   \forall n : \dom daemon @ dstate~n = exited \land n \in stalled
     \implies \mathrm{enabled}(\mathit{FinishDeadline}~n)
 \]
-It is checked as the CTL formula $\mathrm{AG}(P \Rightarrow
+It is written as the CTL formula $\mathrm{AG}(P \Rightarrow
 \mathrm{EF}\,\mathrm{enabled}(\mathit{FinishDeadline}))$, where $P$ says that
-a finished session is held by a stalled viewer.  $P$ is reachable, so the
+a finished session is held by a stalled viewer.  $P$ must be reachable, so that the
 formula is not vacuous.
+
+\subsection{Held sessions}
+
+The model must show each of H1--H5 unreachable.
+\begin{description}
+  \item[H1] A shell, a Ctrl-C ending or a late clean exit is never held.
+  \item[H2] Labels and slots belong to sessions the daemon holds, and to no
+    others; labels are unique and the limit is kept. A closed held session
+    therefore leaves both free. That its label is taken again is a
+    reachability check.
+  \item[H3] $stranded = \emptyset$: neither reconcile nor an ended notice
+    removes the window of a live session.
+  \item[H4] No session that is not finished has been sent \texttt{CLOSE}.
+  \item[H5] No replica of a held session is \texttt{gone}.
+\end{description}
+The way out is a CTL property for each name $n$: $\mathrm{AG}(n~\mbox{held}
+\implies \mathrm{EF}~n \in closedByUser)$.
 
 \section{Verification}
 \label{sec:verify}
 
+The goals below have not been checked on this model. It models neither a
+session that never started nor a program that ends while a child of it still
+holds the terminal.
 \begin{verbatim}
   scripts/verify_terminal_model.sh
 \end{verbatim}
 
 \section{Fidelity}
 
-Four buggy variants sit beside this file; each must make a goal reachable
+Six buggy variants sit beside this file; each must make a goal reachable
 that the intact model cannot reach (see \texttt{scripts/verify\_terminal\_model.sh}
 in the repository for the exact commands).
 \begin{itemize}
@@ -655,14 +960,20 @@ in the repository for the exact commands).
     reused and a replica is never released (no \texttt{DropReplica}, no
     release when the scene goes).  This is the Display's immortal
     \texttt{RemotePool} cache, the user's ``exit, then nothing ever''.
-    I6 is reachable.
+    I6 must be reachable.
   \item \texttt{terminal\_lifecycle\_exit\_leak\_buggy.tex}: the helper
-    ignores the ended notice.  I1 is reachable.
+    ignores the ended notice.  I1 must be reachable.
   \item \texttt{terminal\_lifecycle\_swap\_buggy.tex}: a resume attaches by
-    name alone and names are reusable.  I2 and I6 are reachable.
+    name alone and names are reusable.  I2 and I6 must be reachable.
   \item \texttt{terminal\_lifecycle\_no\_deadline\_buggy.tex}: the
     guard of \texttt{FinishDeadline} is false.  A viewer that stops taking
-    output pins a finished session and its slot forever.  L1 fails.
+    output pins a finished session and its slot forever.  L1 must fail.
+  \item \texttt{terminal\_lifecycle\_held\_reconcile\_buggy.tex}: the reconcile
+    treats a held session as not running.  H3 must be reachable.
+  \item \texttt{terminal\_lifecycle\_early\_sweep\_buggy.tex}: the sweep acts
+    once the PTY closes, before the status is known.  A held session that has
+    been sent \texttt{CLOSE} must be reachable.
 \end{itemize}
+The first four variants model the lifecycle without \texttt{held}.
 
 \end{document}

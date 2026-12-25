@@ -26,6 +26,12 @@ class FakeProcess:
     refuse_pump: bool = False
     refuse_resize: bool = False
     descriptors: tuple[int, ...] = ()
+    never_started: bool = False
+
+    def exit(self, status: int = 0) -> None:
+        """End the program, as the daemon sees it once the status is known."""
+        self.alive = False
+        self.exit_code = status
 
     def wake_descriptors(self) -> tuple[int, ...]:
         return self.descriptors

@@ -104,7 +104,7 @@ class SessionCore:
         return {s.name for s in self._live} | set(self._pending.survivors())
 
     def attach(self, name: str) -> TerminalSession:
-        """Return the running session ``name``; resuming never starts a shell."""
+        """Return the live session ``name``; resuming never starts a shell."""
         return self._live.running(name)
 
     @property
@@ -141,13 +141,13 @@ class SessionCore:
         return [fd for session in self._live for fd in session.wake_descriptors()]
 
     def resize(self, name: str, cols: int, rows: int) -> bool:
-        """Resize ``name``; a session that is not running has no size left to change."""
-        session = self._live.running_session(name)
+        """Resize ``name``; a session neither running nor held keeps its size."""
+        session = self._live.live_session(name)
         return session is not None and session.resize(cols, rows)
 
     def write(self, name: str, data: bytes) -> None:
-        """Send input to ``name``; input for a session not running is dropped."""
-        if (session := self._live.running_session(name)) is not None:
+        """Send input to ``name``; a session that is not running drops it."""
+        if (session := self._live.live_session(name)) is not None:
             session.write(data)
 
     def describe(self) -> list[dict[str, object]]:

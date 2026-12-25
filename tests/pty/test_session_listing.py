@@ -12,25 +12,23 @@ ENDED: dict[str, object] = {"session": "s2", "label": "Build", "state": "exited"
 
 
 def test_a_listed_running_session_is_running() -> None:
-    assert SessionListing.from_result({"sessions": [RUNNING, ENDED]}).is_running("s1")
+    assert SessionListing.from_result({"sessions": [RUNNING, ENDED]}).is_live("s1")
 
 
 def test_an_ended_or_unlisted_session_is_not_running() -> None:
     listing = SessionListing.from_result({"sessions": [RUNNING, ENDED]})
-    assert not listing.is_running("s2")
-    assert not listing.is_running("")
+    assert not listing.is_live("s2")
+    assert not listing.is_live("")
 
 
 def test_the_running_session_under_a_label_is_found() -> None:
     listing = SessionListing.from_result({"sessions": [ENDED, RUNNING]})
-    assert listing.running_under("Terminal") == "s1"
-    assert listing.running_under("Build") == ""
+    assert listing.live_under("Terminal") == "s1"
+    assert listing.live_under("Build") == ""
 
 
 def test_entries_that_are_not_mappings_are_ignored() -> None:
-    assert SessionListing.from_result({"sessions": ["junk", 3, RUNNING]}).is_running(
-        "s1"
-    )
+    assert SessionListing.from_result({"sessions": ["junk", 3, RUNNING]}).is_live("s1")
 
 
 @pytest.mark.parametrize("sessions", [None, "s1", {}])
@@ -43,16 +41,16 @@ def test_a_reply_without_a_list_is_refused(sessions: object) -> None:
 def test_a_row_without_a_usable_session_id_is_ignored(session: object) -> None:
     row = {"session": session, "label": "Terminal", "state": "running"}
     listing = SessionListing.from_result({"sessions": [row]})
-    assert listing.running_under("Terminal") == ""
-    assert not listing.is_running(str(session))
+    assert listing.live_under("Terminal") == ""
+    assert not listing.is_live(str(session))
 
 
 def test_a_row_missing_its_session_or_state_is_ignored() -> None:
     no_session = {"label": "Terminal", "state": "running"}
     no_state = {"session": "s9", "label": "Terminal"}
     listing = SessionListing.from_result({"sessions": [no_session, no_state]})
-    assert listing.running_under("Terminal") == ""
-    assert not listing.is_running("None")
+    assert listing.live_under("Terminal") == ""
+    assert not listing.is_live("None")
 
 
 def test_the_listing_is_a_snapshot_of_the_result_it_was_built_from() -> None:
@@ -60,11 +58,11 @@ def test_the_listing_is_a_snapshot_of_the_result_it_was_built_from() -> None:
     result: dict[str, object] = {"sessions": sessions}
     listing = SessionListing.from_result(result)
     sessions.clear()
-    assert listing.is_running("s1")
+    assert listing.is_live("s1")
 
 
 def test_the_listing_is_a_snapshot_of_the_mapping_it_was_handed() -> None:
     running = {"s1": "Terminal"}
     listing = SessionListing(running)
     running.clear()
-    assert listing.running_under("Terminal") == "s1"
+    assert listing.live_under("Terminal") == "s1"

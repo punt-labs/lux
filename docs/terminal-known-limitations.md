@@ -18,10 +18,10 @@ terminal; P2 is polish.
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
 | 1.1 | No way to list or end sessions from the command line | P1 | missing | `lux terminal` has `install`, `uninstall`, `restart` and `status` only. The daemon can list, watch and kill sessions, but nothing in the CLI or a menu exposes it. |
-| 1.2 | Who may start a shell is not gated | P0 | partial | A `new` request carries no command line, so it can start only the login shell, and a scene element can name only a session the daemon issued. Any process of the same user that reaches the daemon's socket can still send `new`; there is no consent check. |
-| 1.3 | No restart action on an exited terminal | P1 | missing | The window closes when the shell exits. Click **New terminal** for another. |
-| 1.4 | No working directory, environment or shell choice | P1 | missing | A new session is always the login shell, with the user's `HOME`, `USER`, `LOGNAME` and `SHELL`. `launcher` names exist on the wire, but the daemon lists none. |
-| 1.5 | Exit status isn't reported | P2 | missing | Show it, and send an interaction event an agent can read. |
+| 1.2 | Who may start a shell is not gated | P0 | partial | A `new` request carries no command line, so it can start only the login shell or a program the user listed in `terminals.toml`, and a scene element can name only a session the daemon issued. Any process of the same user that reaches the daemon's socket can still send `new`; there is no consent check. |
+| 1.3 | No restart action on an exited terminal | P1 | missing | A shell's frame closes when it exits, and a failed launcher's frame stays until closed. Click the menu entry again for another. |
+| 1.4 | No environment or shell choice | P1 | partial | A launcher in `terminals.toml` sets a program and its directory. **New terminal** is always the login shell in the home directory, and neither can set environment variables or another shell. |
+| 1.5 | Agents aren't told a program's exit status | P2 | partial | A failed launcher's frame shows it. No interaction event carries it to an agent. |
 | 1.6 | No agent API to read the screen or send input | P1 | missing | The daemon holds an authoritative copy of each screen, so "what's on screen" and "is it waiting for input" are answerable without a Display; nothing exposes them. |
 | 1.7 | The shell inherits secrets from its directory's `.envrc` | P1 | missing | direnv exports API keys and tokens into the terminal, same as in kitty. A terminal that agents can start (1.2) should account for it. |
 | 1.8 | A daemon restart ends every shell | P2 | missing | The service stops its shells with SIGHUP, then SIGKILL, and new sessions get new ids. A window of an ended shell cannot re-attach. |

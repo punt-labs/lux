@@ -16,7 +16,7 @@ from punt_lux.wire.stream.session_events import LaunchersChanged
 
 def test_a_change_drained_at_connect_asks_for_the_list_again() -> None:
     watch = MagicMock()
-    watch.listing.return_value.running = {}
+    watch.listing.return_value.live = {}
     watch.drain.return_value = [LaunchersChanged()]
     watch.events.return_value = []
     windows = MagicMock(refresh=AsyncMock(), apply=AsyncMock(), clear=AsyncMock())

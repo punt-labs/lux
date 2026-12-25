@@ -86,7 +86,7 @@ def test_process_exit_is_recorded_once_and_never_respawned() -> None:
     try:
         session = core.create(NewRequest(1, "shell"))
         process = factory.created[0]
-        process.alive = False
+        process.exit()
         process.exit_code = 7
         assert b"[process exited]" in output(core.pump()).data
         assert core.pump() == []

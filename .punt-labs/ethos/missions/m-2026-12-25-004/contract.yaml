@@ -1,0 +1,159 @@
+mission_id: m-2026-12-25-004
+status: closed
+type: implement
+created_at: "2026-12-25T03:39:45Z"
+updated_at: "2026-12-25T06:18:51Z"
+closed_at: "2026-12-25T06:18:51Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-25T03:39:45Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-1253
+    references:
+        - docs/architecture/terminal-launchers.md
+        - docs/architecture/terminal-lifecycle.md
+        - docs/specs/terminal_lifecycle.tex
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/pty/
+    - tests/pty/
+    - scripts/verify_terminal_model.sh
+    - docs/specs/terminal_lifecycle.tex
+    - docs/specs/terminal_lifecycle_coverage.md
+    - docs/specs/terminal_lifecycle_early_sweep_buggy.tex
+    - docs/specs/terminal_lifecycle_held_reconcile_buggy.tex
+    - docs/architecture/terminal-lifecycle.md
+    - docs/architecture/system.tex
+    - docs/architecture/system.pdf
+success_criteria:
+    - 'A launcher whose program is missing, exits non-zero, or exits within 5 seconds keeps its frame with its output and [process exited: status N]; the test fails first on the unfixed code and both outputs are saved'
+    - Closing a held frame removes the session, and it is not listed afterwards
+    - Ctrl-C on tail -f within 5 seconds closes the frame, and a session with an empty command is never held
+    - A held session resizes, takes no input, keeps its label, counts toward the 16 sessions, and a restarted Display can attach to it
+    - Between the PTY closing and the status arriving, the session is listed as running and no CLOSE or ended event is sent
+    - A launcher whose cwd is missing is held and its frame says the directory is missing
+    - Demo stack screenshots of a held frame for a mistyped command and for a program that failed after printing output
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/held-frames
+    (branch feat/held-frames). Work only there. launchers-2 is under review: do
+    not edit it.
+
+    TIME BOX: 150 minutes. First commit within 30 minutes.
+
+    WHAT THE USER GETS. They add a program to terminals.toml and mistype the
+    command. Today the frame opens and closes at once and they learn nothing.
+    After this, the frame stays with the shell's own message and the status, until
+    they close it.
+
+    The design is docs/architecture/terminal-launchers.md, section "When the
+    program is missing or exits at once" (accepted, DES-139). Build it, do not
+    redesign it. If the code proves a part of it wrong, stop on that part and tell
+    the leader. The rest of slice 1 and all of slice 2 are already on this branch.
+
+    THE SPEC. The leader has copied four files into docs/specs/, uncommitted:
+    terminal_lifecycle.tex with the held state, its coverage note and two variants
+    that each drop one rule. Commit them with the code they describe. The operator
+    has ruled that the model checker is NOT run for this work: do not run probcli,
+    scripts/verify_terminal_model.sh or any other model-check script, or z-spec
+    tools. The specification is therefore unproven. Say exactly that wherever the
+    coverage note or a document would otherwise claim a check passed. Update
+    verify_terminal_model.sh only so its invariants name held; do not run it. If
+    your code and the spec disagree, tell the leader; do not quietly change either.
+
+    COMMIT ORDER, each tested and passing on its own.
+    1. The hold itself: the daemon waits for the child's status, decides once, and
+       a held session keeps its frame. One object owns the rule that decides, from
+       the command, the status and the time alive. The spec files go here.
+    2. Held sessions in the list, in reconcile, on attach and on resize.
+    3. Documents: terminal-lifecycle.md, system.tex and its PDF.
+
+    NOT IN THIS UNIT: any change to the terminal wire version or the Hub to
+    Display protocol (none is expected; if you need one, stop and tell the
+    leader), runtime add and remove, `hosts`, the terminal element's `command`
+    field, anything under src/punt_lux/display/ (another worker has it).
+
+    Measure the daemon's idle CPU with one held session and with none, and report
+    both numbers.
+
+    PROVE IT on this worktree's demo stack with its own private terminal daemon and
+    its own HOME. Never touch the operator's ~/.punt-labs/lux.
+
+    If you need a file outside the write set, ask the leader. Do not edit
+    CHANGELOG.md, DESIGN.md or .punt-labs/oo-ratchet/: give the CHANGELOG line and
+    the ratchet numbers in your report.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.

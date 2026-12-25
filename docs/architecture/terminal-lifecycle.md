@@ -2,7 +2,7 @@
 
 Governed by DES-106 (the daemon's sessions) and DES-109 (what a frame's ×
 does). Formal model: [`docs/specs/terminal_lifecycle.tex`](../specs/terminal_lifecycle.tex), with
-four fidelity variants beside it.
+six fidelity variants beside it.
 
 ## Abstract
 
@@ -52,26 +52,38 @@ A session has an **id** and a **label**.
 
 ## 3. State machine
 
-Session states in the daemon: `running` and `exited`, then removed. (`failed`
-and `closed` are internal cleanup states.)
+Session states in the daemon: `running`, then `held` or `exited`, then removed.
+(`failed` and `closed` are internal cleanup states.)
+
+A `held` session is one whose launcher's program failed. It keeps its frame and
+screen until the user closes it. It exits non-zero, or within 5 seconds of
+starting, or is hung up for outliving its terminal by 1 second, or when it
+never started (its directory cannot be entered, or its shell cannot be run).
+Apart from that last case, a shell (a
+session with no command) is never held, nor is a program ended by Ctrl-C.
+`held` sends no `CLOSE` and no `ended`, takes no input, still resizes, keeps its
+label, counts toward the 16 sessions and can be attached to.
 
 | Transition | Trigger | Owner | Effect | Who learns, and how |
 |---|---|---|---|---|
 | new | A click on `New terminal` (a `new` request) | daemon | Spawn the login shell, assign an id and label. Fails when the daemon already holds 16 sessions or the label is live. | Watchers get `created`. The helper gets the id in the reply. |
 | show | `created` event | helper | Install scene `terminal-<id>`, titled with the label; the frame has the same id. | Hub pushes the scene; Display builds a replica and attaches. |
-| resume | Display (re)attaches by id | daemon | Attach a viewer to the running session; send a snapshot. Refuses an unknown, exited or failed id. Never spawns. | A refusal is not retried: the replica shows the failure until its scene goes. |
-| exit | The shell ends, or `kill` | daemon | State `exited`; every viewer gets `CLOSE{reason: exited}`; watchers get `ended`. | Replica goes `EXITED`; the helper acts next. |
+| resume | Display (re)attaches by id | daemon | Attach a viewer to the running or held session; send a snapshot. Refuses an unknown, exited or failed id. Never spawns. | A refusal is not retried: the replica shows the failure until its scene goes. |
+| PTY closes | The program's terminal closes | daemon | Nothing is signalled and nobody is told; the session still reads `running` until the status is known, at most 1 second. | None. |
+| exit | The status is known and the session is not held, or `kill` | daemon | State `exited`; the screen ends with `[process exited]`; every viewer gets `CLOSE{reason: exited}`; watchers get `ended`. | Replica goes `EXITED`; the helper acts next. |
+| exit or hold, terminal open | The status has been known for 1 second and a child of the program still holds the terminal | daemon | The same rule applies. Output from that second is shown first. A child in the program's process group gets SIGHUP when the program exits and SIGKILL 0.3 s later; a child in a group of its own survives. | As for exit or hold. |
+| hold | The status is known and the program failed | daemon | State `held`; the screen ends with `[process exited: status N]`, or `[process exited]` for a hang-up. A death by signal reads as a shell reports it (128 + the signal). | Viewers see the notice as output. |
 | remove window | `ended` event | helper | Clear scene `terminal-<id>`; DES-056 removes the frame. | Hub pushes the removal; the Display drops the replica (section 5). |
 | remove session | Every viewer has been sent `CLOSE`, or has gone, or 30 s have passed | daemon | Delete from the session map; the label is free. Does not wait for the helper. | Nobody needs to learn: the id is dead. |
 | dock | The user clicks – on the frame | Display | The frame is `DOCKED` instead of `ON_SCREEN`. Local; the Hub never hears of it, and content is untouched. | None. |
 | × | The user clicks × on the frame | Display, Hub, helper | The Display sends the frame-end event to the Hub. The window's frame is `owned` with end action `owner`, so the Hub relays the event to the helper, which asks the daemon to kill the shell. While the helper has no listen leg, the Hub removes the window itself and owes the helper the end. | The shell ends as in exit; the Hub pushes the removal; the Display drops the replica. |
 | viewer reconnect | The socket drops and returns | Display | Replica goes `DISCONNECTED`, then re-attaches by id; if the session is gone it fails as in resume. | Status line. |
 | watch lost | The helper's watch socket drops or overflows | helper | Re-dial; reconcile (below). | None. |
-| Hub restart | The Hub loses its scenes | helper | Reconcile against the daemon's list. | Windows of running sessions reappear. |
+| Hub restart | The Hub loses its scenes | helper | Reconcile against the daemon's list. | Windows of running and held sessions reappear. |
 | daemon restart | supervisor | daemon, helper, Hub | Every shell the restart can end ends (SIGHUP, then SIGKILL to the shell's process group after a grace period). A shell that survives SIGKILL, such as a process in uninterruptible I/O, keeps running; the daemon logs its pid and exits with a failure status. New boot value. The helper restarts with the daemon. On a clean stop the helper removes the windows it shows before it exits, bounded at 0.2 s; if the Hub does not answer in that time the helper logs "Terminal windows left behind at shutdown" and exits, and those windows are handled as after a kill. When the daemon and helper are killed instead, the old helper's listen leg goes and the Hub arms the owned-frame grace of DES-109, 5 minutes by default (the Hub's operator sets another period in seconds with `LUX_OWNED_FRAME_GRACE_SECONDS` in the Hub's environment; an owner cannot; the Hub reads it once at start, and when it is not a positive number it logs a critical record naming the variable and the value and exits with status 1). What happens next depends on the new helper's identity. A new helper that declares a different identity leaves the countdown running: the old windows leave the Hub no later than the grace period plus one sweep interval (the expiry sweep wakes at least once a second, so one second) after the old leg went. A new helper that declares the same identity cancels the countdown when it connects, and removes the windows of sessions that are not running when it reconciles, normally within seconds. If reconciliation fails (the Hub is unreachable or refuses a request), the helper retries after 2 s, doubling to 30 s while the same failure repeats, and the old windows stay until a retry succeeds; no countdown runs meanwhile, and if that helper departs first, the grace counts from its departure. The supervisors pass the Hub no environment, so a variable exported in a shell never reaches a supervised Hub. On Linux, add a drop-in with `systemctl --user edit luxd-hub` containing `[Service]` and `Environment=LUX_OWNED_FRAME_GRACE_SECONDS=60`, then `lux hub restart`; the drop-in survives `lux hub install`. On macOS, `launchctl setenv` does not reach the job, and `lux hub install` generates the plist without an `EnvironmentVariables` key. A hand-added `EnvironmentVariables` dictionary in `~/Library/LaunchAgents/com.punt-labs.luxd-hub.plist` reaches the Hub only after the job is loaded again: `lux hub restart` is a `launchctl kickstart -k`, which restarts the job with the environment it was loaded with, so run `launchctl bootout gui/$(id -u)/com.punt-labs.luxd-hub` then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.punt-labs.luxd-hub.plist`. The next `lux hub install` writes the plist again without the dictionary. Running `luxd-hub` in a shell with the variable exported also works. | Replicas go `DISCONNECTED`, then fail on re-attach (`unknown session`). Windows of the old instance leave the Hub as above. |
 
-Closing the window ends the shell: × and `exit` both end in the daemon reporting
-`ended` and the helper clearing the scene.
+Closing the window ends the session, held or running: the daemon reports `ended`
+and the helper clears the scene.
 
 **Which windows are the helper's.** `refresh` reads the Hub's scene list and
 counts a `terminal-<id>` scene as the helper's when it has an owner and every
@@ -79,13 +91,14 @@ owner is the same Hub client as the helper (the same connection id, so a
 declaration that differs only in the friendly name, as an older release's, still
 counts). A scene with no owner, or with any other client among its owners, is
 never touched: another terminal daemon on the same Hub may still hold its shell.
-The reconcile below closes the helper's windows that no running session backs.
+The reconcile below closes the helper's windows that no running or held session
+backs.
 
 **Reconcile.** On every connect of the watch socket, and after every overflow,
 the helper sends `list` only after the daemon acknowledges its `watch`
 subscription, not merely after the socket connects. This barrier prevents an
 exit between connect and subscribe from being missed. The helper buffers events
-while it acquires and applies the list. The list is a snapshot of the running
+while it acquires and applies the list. The list is a snapshot of the running and held
 sessions; applying it adds buffered creations and removes buffered exits, and an
 exit wins over a creation for the same id. Watch loss invalidates a pending
 snapshot and requires another reconcile. This is why a lost event cannot strand
@@ -101,7 +114,7 @@ and a connection with viewers cannot watch.
 
 Numbers match the model.
 
-- **I1.** A scene is attachable (names a running shell), or its `ended` notice
+- **I1.** A scene is attachable (names a running or held session), or its `ended` notice
   is in flight, or the helper is known out of sync.
 - **I2.** A replica streams from the shell its element names. A resume never
   swaps in another.
@@ -153,9 +166,15 @@ and starts nothing. There is no command to list or end single sessions.
 
 ## 7. Formal model
 
-[`docs/specs/terminal_lifecycle.tex`](../specs/terminal_lifecycle.tex). Reproduce every
-result with `scripts/verify_terminal_model.sh` from the repo root (it runs fuzz
-on all four files, then
+[`docs/specs/terminal_lifecycle.tex`](../specs/terminal_lifecycle.tex).
+
+**The specification with held sessions is unproven.** The verifier below has not
+been run on it. The goals, variants and results in this section describe what it
+checks, not what has been checked. The held-session goals are listed in
+[`terminal_lifecycle_coverage.md`](../specs/terminal_lifecycle_coverage.md).
+
+The checks are `scripts/verify_terminal_model.sh` from the repo root (it runs fuzz
+on the lifecycle files, then
 `probcli FILE -model_check -nodead -p DEFAULT_SETSIZE 2 -goal '<predicate>'`;
 a plain `-model_check` passes on the buggy variants too, because they violate
 safety goals, not deadlock-freedom). `make check-models` runs the verifier. It
@@ -182,22 +201,23 @@ finished session with a stalled viewer has its unsent output abandoned
 grace of `FinishDeadlines` is spent), CLOSE goes out and the name leaves
 `stalled`. The timer is abstracted to the guard `dstate(n)=exited`. A daemon
 restart clears `stalled`.
-`ReplicaAttach` requires a running shell, and `ReplicaRefused` covers exited
+`ReplicaAttach` requires a session that is not exited, and `ReplicaRefused`
+covers exited
 shells as well as absent or mismatched ids. `HelperLoseEvents` cannot fire
 when the watch is already lost and both event sets are empty.
 
 Goals, each an unreachable bad state in the intact model:
 
 - I1, visible implies attachable or being removed:
-  `#n.(n:dom(scene) & sync=synced & not(n:dom(daemon) & daemon(n)=scene(n) & dstate(n)=running) & (n|->scene(n)) /: endedEv)`
+  `#n.(n:dom(scene) & sync=synced & not(n:dom(daemon) & daemon(n)=scene(n) & dstate(n)/=exited) & (n|->scene(n)) /: endedEv)`
 - I2, resume never swaps:
   `#k.(k:dom(bound) & bound(k)/=prj2(NAME,SHELL)(k))`
 - I3, one live shell per name (by construction; a sanity check):
   `#(a,b).(a:dom(daemon) & b:dom(daemon) & a/=b & daemon(a)=daemon(b))`
 - I6, no stale replica shadows a live scene:
-  `#n.(n:dom(scene) & n:dom(daemon) & daemon(n)=scene(n) & dstate(n)=running & #s.(s:SHELL & (n|->s):dom(replica) & s/=scene(n)))`
-- I7, when synced with no pending events, every running session has a scene:
-  `sync=synced & createdEv={} & endedEv={} & #n.(n:dom(daemon) & dstate(n)=running & not(n:dom(scene) & scene(n)=daemon(n)))`
+  `#n.(n:dom(scene) & n:dom(daemon) & daemon(n)=scene(n) & dstate(n)/=exited & #s.(s:SHELL & (n|->s):dom(replica) & s/=scene(n)))`
+- I7, when synced with no pending events, every running or held session has a scene:
+  `sync=synced & createdEv={} & endedEv={} & #n.(n:dom(daemon) & dstate(n)/=exited & not(n:dom(scene) & scene(n)=daemon(n)))`
 - I8, every cached replica matches a current scene element:
   `#(n,s).(n:NAME & s:SHELL & (n|->s):dom(replica) & not(n:dom(scene) & scene(n)=s))`
 - L1, no finished session outlives its deadline: whenever a finished session
@@ -205,8 +225,8 @@ Goals, each an unreachable bad state in the intact model:
   property, not an unreachable state:
   `AG({#n.(n:dom(daemon) & dstate(n)=exited & n:stalled)} => EF(e(FinishDeadline)))`.
   The state it guards (`#n.(n:dom(daemon) & dstate(n)=exited & n:stalled)`) is
-  reachable in the intact model, so the property is not vacuous; the deadline
-  is the only transition that releases it.
+  meant to be reachable in the intact model, so that the property is not
+  vacuous; the deadline is the only transition that releases it.
 
 I8 is a safety check because scene removal and replacement release replicas
 atomically in this model. It catches an orphan without waiting for name reuse;
@@ -218,9 +238,11 @@ atomically in this model. It catches an orphan without waiting for name reuse;
 | `terminal_lifecycle_exit_leak_buggy.tex` | Helper clears scene on `ended` | I1 |
 | `terminal_lifecycle_swap_buggy.tex` | Resume checks the shell, and the never-reuse guard | I2 and I6 |
 | `terminal_lifecycle_no_deadline_buggy.tex` | `FinishDeadline` (its guard is false) | L1 |
+| `terminal_lifecycle_held_reconcile_buggy.tex` | Reconcile counts a held session as live | H3 |
+| `terminal_lifecycle_early_sweep_buggy.tex` | The sweep waits for the status | A held session sent `CLOSE` |
 
-The intact model reaches none of I1, I2, I3, I6, I7 and I8 and satisfies L1; each
-variant reaches its goal; the deadlock check is clean on all five files. The
+The intact model is meant to reach none of I1, I2, I3, I6, I7 and I8 and to
+satisfy L1, each variant to reach its goal, and no file to deadlock. The
 cache-leak variant shows why both halves of the design are needed: if a replica
 is kept after its scene is cleared and a name is reused, the scene names a
 running shell while the cached replica of the dead one is still keyed to the

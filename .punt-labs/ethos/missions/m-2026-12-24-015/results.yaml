@@ -1,0 +1,33 @@
+results:
+    - mission: m-2026-12-24-015
+      round: 1
+      created_at: "2026-12-24T20:37:36Z"
+      author: jms
+      verdict: escalate
+      confidence: 0.3
+      files_changed:
+        - path: docs/specs/terminal_lifecycle.tex
+          added: 350
+          removed: 43
+        - path: docs/specs/terminal_lifecycle_coverage.md
+          added: 90
+          removed: 0
+        - path: docs/specs/terminal_lifecycle_early_sweep_buggy.tex
+          added: 939
+          removed: 0
+        - path: docs/specs/terminal_lifecycle_held_reconcile_buggy.tex
+          added: 937
+          removed: 0
+      evidence:
+        - name: fuzz on the model and both held variants, each alone
+          status: pass
+        - name: 'z-spec model-check, set size 2: 356534 states, deadlock and types only (.tmp/held-deadlock-report.json)'
+          status: pass
+        - name: 'probcli goal checks, CTL way-out property and both bad traces: not run, permission denied'
+          status: fail
+        - name: 'make check: not run, permission denied; nothing committed'
+          status: fail
+      open_questions:
+        - Allow probcli and make check for the worker, or have the leader run the commands in terminal_lifecycle_coverage.md
+        - scripts/verify_terminal_model.sh is outside the write set; its I1, I6 and I7 require dstate=running and will fail on held
+        - The design does not say what list and attach answer between PTY close and child status; the model treats the session as live

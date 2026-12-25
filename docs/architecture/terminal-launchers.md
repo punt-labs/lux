@@ -60,13 +60,26 @@ or within 5 seconds of starting. A held session keeps its frame and screen,
 ends with `[process exited: status 127]`, and goes when the user closes the
 frame (×, DES-109). Any other exit closes the frame, as `exit` does today.
 
-Two cases are never held:
+Two cases are never held, unless the session's program never started:
 
 - A session with an empty command. It is a shell, whatever its name.
 - A program ended by Ctrl-C, even within 5 seconds. The daemon reads the
   shell's status: killed by SIGINT (`tail -f`, which bash runs in its own
   place) or status 130 (a pipeline). A list such as `tail -f x; true` returns
   1 in bash after Ctrl-C, so it is held.
+
+A session that never started is always held, with or without a command: its
+directory cannot be entered, or its shell cannot be run. Nothing ran, and the
+frame is the only place that says why. The child tells the daemon so itself,
+because a shell that did start can also end with status 127.
+
+A program can end while a child it started still holds the terminal. One
+second after its status is known, the session ends by the same rule. The time
+alive is measured to when the status was first seen. Output from that second
+is shown; later output of a background job is lost. A job the program left in
+its own process group is ended: the group gets SIGHUP as soon as the program
+exits, and SIGKILL 0.3 seconds later. A job in a group of its own, as an
+interactive shell gives each job, survives.
 
 The daemon decides only once it has the child's status, and signals nothing
 before that: hanging up first would replace the status with SIGHUP. Today

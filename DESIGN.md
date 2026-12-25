@@ -11634,7 +11634,13 @@ vanish. Its PATH, set by systemd or launchd, lacks the user's own directories.
 3. A launcher session whose program fails, or exits within 5 seconds, is held:
    the frame and its output stay until the user closes it. A shell (empty
    command) and a program ended by Ctrl-C (SIGINT or status 130) are not held.
-   This amends DES-106's "exit removes the session".
+   A session that never started is always held, a shell included: its directory
+   cannot be entered or its shell cannot be run. A program has ended when its
+   status is known, even if a job it left in the background keeps the terminal
+   open. A job in the program's own process group is hung up with it; one in a
+   group of its own, as an interactive shell gives each job, survives, and its
+   later output is not shown. This amends
+   DES-106's "exit removes the session".
 4. A broken file keeps the last good file entries; runtime entries do not
    resolve and registration is refused until it reads. A broken entry is skipped
    alone. Both are shown in `launcher ls` and in the Terminals menu.

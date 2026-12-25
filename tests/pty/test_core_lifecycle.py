@@ -124,7 +124,7 @@ def test_attach_of_an_exited_session_is_refused_and_never_respawns() -> None:
     core = SessionCore(factory)
     try:
         session = core.create(NewRequest(1))
-        factory.created[0].alive = False
+        factory.created[0].exit()
         core.pump()
         with pytest.raises(ValueError, match="unknown session"):
             core.attach(session.name)
@@ -201,7 +201,7 @@ def test_shell_exit_sends_close_then_removes_the_session_and_frees_the_label() -
     assert isinstance(attached, SuccessReply)
     daemon.link.received()
     process = daemon.factory.created[0]
-    process.alive = False
+    process.exit()
     process.exit_code = 0
     for _ in range(3):
         daemon.dispatch.pump()
@@ -223,7 +223,7 @@ def test_a_session_waits_for_close_to_reach_every_viewer_before_removal() -> Non
         roster = SessionRoster(core, bindings)
         roster.sweep()
         assert [e["session"] for e in core.describe()] == [session.name]
-        factory.created[0].alive = False
+        factory.created[0].exit()
         core.pump()
         binding.flow.finish("exited")
         roster.sweep()

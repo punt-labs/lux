@@ -32,6 +32,12 @@
 
 - A click that starts no terminal opens a frame saying why.
 
+- A launcher whose program is missing, fails, or exits within 5 seconds keeps
+  its frame, with the program's output and `[process exited: status N]`, until
+  you close it. So does a terminal whose directory cannot be entered or whose
+  shell cannot be run. A program
+  stopped by Ctrl-C (SIGINT or status 130) still closes its frame.
+
 - `lux callback unregister` removes a menu callback you registered. It is also an
   MCP tool, a REST route and a client method.
 
@@ -108,6 +114,12 @@
   moved there from the Windows menu.
 
 ### Fixed
+
+- A terminal ends when its program does, even if a background job still holds
+  it open. The frame used to look alive and ignore typing.
+
+- Commands such as `yes | head` end quietly in a terminal instead of reporting
+  "Broken pipe".
 
 - Frame names use the friendly name a daemon declares: a terminal is named
   `Terminals :: Terminal 1`, not `luxd-pty :: Terminal 1`. When a daemon
