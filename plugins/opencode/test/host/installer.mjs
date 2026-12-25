@@ -48,13 +48,20 @@ export async function installProduct(wheels, home, endpoint, socket) {
   symlinkSync(realpathSync(join(repo, '.venv/bin/python')), join(bin, 'python3'))
   symlinkSync(process.execPath, join(bin, 'node'))
   symlinkSync(executable('git'), join(bin, 'git'))
+  symlinkSync(executable('sleep'), join(bin, 'sleep'))
   symlinkSync(executable('opencode'), join(bin, 'opencode'))
-  shim('curl', 'exec "$CURL" -fs --max-time 3 "$HEALTH"')
+  // Make the first health probe miss so the real installer must retry.
+  shim(
+    'curl',
+    `test "$*" = '-fs --max-time 3 http://127.0.0.1:8430/health' || exit 2
+    if [ ! -f "$FIXTURE_BIN/probed" ]; then : > "$FIXTURE_BIN/probed"; exit 7; fi
+    exec "$CURL" -fs --max-time 3 "$HEALTH"`,
+  )
   shim('pgrep', 'test "$UPGRADE" = yes')
   shim(
     'uv',
     `case "$*" in
-    'tool dir --bin') echo "$PATH" ;;
+    'tool dir --bin') echo "$FIXTURE_BIN" ;;
     'tool install '*) exec "$UV" "$@" ;;
     *) exit 2 ;;
   esac`,
@@ -62,7 +69,7 @@ export async function installProduct(wheels, home, endpoint, socket) {
   shim(
     'lux',
     `case "$*" in
-    'hub install'|'display install'|'hub restart'|'display restart') echo "$*" >> "$PATH/services" ;;
+    'hub install'|'display install'|'hub restart'|'display restart') echo "$*" >> "$FIXTURE_BIN/services" ;;
     'install --help'|'install --plugins opencode --non-interactive'|'version'|'doctor --host opencode') exec "$UV_TOOL_BIN_DIR/lux" "$@" ;;
     *) exit 2 ;;
   esac`,
@@ -73,6 +80,7 @@ export async function installProduct(wheels, home, endpoint, socket) {
     HOME: home,
     XDG_RUNTIME_DIR: bin,
     PATH: bin,
+    FIXTURE_BIN: bin,
     UV: executable('uv'),
     UV_TOOL_DIR: join(home, 'tools'),
     UV_TOOL_BIN_DIR: join(home, 'bin'),
@@ -120,6 +128,7 @@ export async function installProduct(wheels, home, endpoint, socket) {
       service('stop')
     }
   }
+  assert.match(output, /luxd running/)
   assert.match(output, /OpenCode registration/)
   assert.match(output, /0 failed/)
   assert.match(output, /lux is ready!/)

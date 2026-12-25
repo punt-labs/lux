@@ -64,6 +64,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts @opencode/cli@2.6.4
           platform=$(node -p 'process.platform + "-" + process.arch')
           install -d -m 700 "$RUNNER_TEMP/lux-bin"
+          install -m 755 "$(command -v uv)" "$RUNNER_TEMP/lux-bin/uv"
           install -m 755 "$RUNNER_TEMP/host/node_modules/@opencode/cli-$platform/bin/opencode" "$RUNNER_TEMP/lux-bin/opencode"
           echo "$RUNNER_TEMP/lux-bin" >> "$GITHUB_PATH"
       - name: Build a distinct upgrade fixture and the candidate wheels
