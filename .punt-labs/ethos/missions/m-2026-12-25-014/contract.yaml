@@ -1,0 +1,150 @@
+mission_id: m-2026-12-25-014
+status: closed
+type: implement
+created_at: "2026-12-25T15:21:31Z"
+updated_at: "2026-12-25T16:25:02Z"
+closed_at: "2026-12-25T16:25:02Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: dna
+    pinned_at: "2026-12-25T15:21:31Z"
+    hash: d9ae4148f9847e81853c70bcb0f5dcbc137a386531e69b32ea1ef48a18e97a1f
+inputs:
+    ticket: PL-2412
+    references:
+        - docs/architecture/terminal-launchers.md
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/keys/
+    - src/punt_lux/display/menus/
+    - src/punt_lux/display/picker/
+    - src/punt_lux/display/setup.py
+    - tests/display_picker/
+success_criteria:
+    - Ctrl+Shift+Alt+Return (Cmd+Alt+Return on macOS) opens a floating panel titled New terminal with a list of hosts and a list of launchers; screenshots in Dark and Light match the mockup described in the contract
+    - The host list starts on the selected frame's host; the launcher list shows that host's launchers and follows the host
+    - Up and Down move, Tab switches list, Return starts the chosen launcher on the chosen host exactly once and closes the panel, Escape closes it with nothing started
+    - While the panel has focus no key reaches the terminal underneath
+    - The panel's key is in the key layout, so the Keys panel lists it and a keymap file can change it
+    - 'The mouse works too: a click selects a row, a double click starts it'
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/terminal-picker
+    (branch feat/terminal-picker, from main). Work only there, by absolute path.
+
+    TIME BOX: 120 minutes; the panel opening on its key within 30. Do not commit:
+    when a slice's tests, lint and types pass, save its red and green output under
+    .tmp/ and go on.
+
+    WHAT THE USER GETS. The keyboard path to a terminal on another machine, or to a
+    program other than the shell. The menu path Services, host, Terminals stays.
+
+    DESIGN, SETTLED BY THE LEADER. The Display already holds each host's Terminals
+    menu, launchers included, in its copy of the Hub menus. The picker reads its
+    hosts and launchers from that copy, and starting one fires that same menu item
+    through the path a click on it takes. So there is no new Hub query, wire message
+    or second list, and a launcher added or removed while the panel is open shows
+    up at once. Find a terminal service by the callback id its New terminal item was
+    registered under (HubItem in display/keys/key_action.py), never by its label.
+    The panel is owned by DisplayKeys beside the Keys panel, whose window life it
+    shares (open, centre, focus, Escape); share that by composition, not a copy.
+    display/render_loop.py and tests/display/ belong to another mission: do not edit
+    them. If a test there must change because a key was added, write the exact change
+    in your report and the leader applies it.
+
+    MOCKUP. Title "New terminal". Two columns, "Host" and "Launcher". A host row
+    shows its name and, dim at the right, "this machine" for the Display's own host
+    when that is known. Launchers: "Shell" first (the New terminal item), then the
+    host's launchers as the menu names them, "(added)" included. One row is selected
+    in each list; the list that has the keys shows it more strongly. A thin line,
+    then one dim hint line with key caps: Up/Down move, Tab other list, Return
+    start, Esc cancel. The panel is as large as its rows; no clipped text, no empty
+    space; it wears the current theme's colours and copies the Keys panel's look.
+    A long launcher list scrolls instead of growing past the Lux window.
+
+    EDGES A USER MEETS. No terminal service connected: the panel says so and names
+    `lux terminal install`. One host: the list shows it, and the launcher list has
+    the keys at the start. The host or launcher disappears while selected: the
+    selection moves to a neighbour. Nothing selected, or a selected frame with no
+    known host: start on the first host in the menu's order.
+    Not in this work: which host plain Ctrl+Shift+Return uses.
+
+    LOOK. Drive it on your own demo stack with a terminals.toml holding four
+    launchers; tools.demo_stack key sends keys. Take screenshots in Dark and Light at
+    the default frame and window size and read them after every change. Show two
+    hosts by registering a second terminal service under another host name with a
+    small script under .tmp/. Name the pictures in your report.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.
