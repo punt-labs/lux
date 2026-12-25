@@ -9,11 +9,12 @@ painter, the mouse code and the cursor all agree on where a cell is
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import floor, pi
 from typing import Self
 
 from imgui_bundle import ImVec2, imgui
 
-from punt_lux.display.terminal.model import RGB
+from punt_lux.display.terminal.model import RGB, Placement, Rect, Row, Run
 from punt_lux.display.terminal.render_state import RenderState
 from punt_lux.display.theme.terminal_colours import TerminalColours
 
@@ -35,6 +36,7 @@ class CellGrid:
     origin: ImVec2
     cell_w: float
     cell_h: float
+    pixel_scale: float = 1.0  # device pixels per screen unit
 
     @classmethod
     def for_current_font(cls, origin: ImVec2) -> CellGrid:
@@ -49,7 +51,12 @@ class CellGrid:
         """
         size = imgui.get_font_size()
         glyph = imgui.get_font().get_font_baked(size).find_glyph(ord("M"))
-        return cls(origin, glyph.advance_x, imgui.get_text_line_height())
+        return cls(
+            origin,
+            glyph.advance_x,
+            imgui.get_text_line_height(),
+            imgui.get_io().display_framebuffer_scale.x,
+        )
 
     def cell_at(self, x: float, y: float, cols: int, rows: int) -> tuple[int, int]:
         """Find the grid cell beneath the point, clamped to the grid."""
@@ -62,9 +69,91 @@ class CellGrid:
             self.origin.x + col * self.cell_w, self.origin.y + row * self.cell_h
         )
 
+    def on_pixel(self, col: float, row: float) -> ImVec2:
+        """Return ``top_left`` moved to the nearest device pixel."""
+        at, scale = self.top_left(col, row), self.pixel_scale
+        return ImVec2(
+            floor(at.x * scale + 0.5) / scale, floor(at.y * scale + 0.5) / scale
+        )
+
+    def placement(self, row: int) -> Placement:
+        """Return everything that decides where ``row``'s rectangles land."""
+        x, y = self.origin.x, self.origin.y
+        return (x, y, self.cell_w, self.cell_h, self.pixel_scale, row)
+
+    def rects(self, line: Row, row: int) -> list[Rect]:
+        """Return the backgrounds, box lines and blocks of ``line`` to fill.
+
+        Snapping costs more than drawing, so the result is kept with the row
+        and reused until the grid moves.
+        """
+        at = self.placement(row)
+        if line.snapped_at != at:
+            rects = [
+                (
+                    self.on_pixel(span.x, row),
+                    self.on_pixel(span.x + span.ncells, row + 1),
+                    rgba(span.color),
+                )
+                for span in line.bgs
+            ]
+            for run in line.runs:
+                rects += self._fills(run, row)
+            line.snapped_at, line.snapped = at, rects
+        return line.snapped
+
+    def _fills(self, run: Run, row: int) -> list[Rect]:
+        """Return the rectangles of ``run``, edges on device pixels.
+
+        An edge inside a cell can fall between pixels; snapping gives the two
+        shapes that share it the same pixel.
+        """
+        x, y, w, h = self.origin.x, self.origin.y, self.cell_w, self.cell_h
+        scale, ink = self.pixel_scale, rgba(run.fg, 0)
+        stroke = max(1, round(h / 15))  # one pixel at the desktop's 100%
+        return [
+            (
+                ImVec2(
+                    floor((x + left * w + dl0 * stroke) * scale + 0.5) / scale,
+                    floor((y + (row + top) * h + dt * stroke) * scale + 0.5) / scale,
+                ),
+                ImVec2(
+                    floor((x + right * w + dr * stroke) * scale + 0.5) / scale,
+                    floor((y + (row + bottom) * h + db * stroke) * scale + 0.5) / scale,
+                ),
+                ink | alpha << 24,
+            )
+            for left, dl0, top, dt, right, dr, bottom, db, alpha in run.fills
+        ]
+
+    def stroke(self, dl: imgui.ImDrawList, run: Run, row: int) -> None:
+        """Stroke the rounded corners of ``run`` from one cell edge to the next.
+
+        The centre lines are those of the straight lines ``fill`` paints. Each
+        curve stops a pixel short of the side edge: a stroke that ends on the
+        curve itself has a tilted cap, which juts past the edge.
+        """
+        width = max(1, round(self.cell_h / 15))
+        half = width / 2
+        for col, dx, dy in run.arcs:
+            at = self.top_left(col + 0.5, row + 0.5)
+            x, y = (
+                (floor((v - half) * self.pixel_scale + 0.5) / self.pixel_scale) + half
+                for v in (at.x, at.y)
+            )
+            left = self.on_pixel(col, row).x
+            right = self.on_pixel(col + 1, row).x
+            radius = min(x - left, right - x) - 1 / self.pixel_scale
+            start = pi if dx > 0 else 0.0
+            end = -dy * pi / 2 + (2 * pi if dx > 0 and dy > 0 else 0.0)
+            dl.path_line_to(ImVec2(x, self.on_pixel(col, row + (dy + 1) / 2).y))
+            dl.path_arc_to(ImVec2(x + dx * radius, y + dy * radius), radius, start, end)
+            dl.path_line_to(ImVec2(right if dx > 0 else left, y))
+            dl.path_stroke(rgba(run.fg), width)
+
 
 class Painter:
-    """Replays the cached rows, then the selection tint and the cursor."""
+    """Replays the cached rows with the selection tint, then the cursor."""
 
     _colours: TerminalColours
     __slots__ = ("_colours",)
@@ -77,23 +166,34 @@ class Painter:
     def paint(self, state: RenderState, grid: CellGrid, *, focused: bool) -> None:
         dl = imgui.get_window_draw_list()
         self._fill_window(dl, state.bg)
+        tint = rgba(self._colours.selection, self._colours.selection_alpha)
         for y, row in enumerate(state.rows):
-            for span in row.bgs:
-                self._rect(dl, grid, span.x, y, span.ncells, rgba(span.color))
+            self._quads(dl, grid.rects(row, y))  # under the tint
+            for run in row.runs:
+                if run.arcs:
+                    grid.stroke(dl, run, y)
             if (sel := state.selection.get(y)) is not None:
                 x0, x1 = sel
-                tint = rgba(self._colours.selection, self._colours.selection_alpha)
-                self._rect(dl, grid, x0, y, x1 - x0 + 1, tint)
+                corner = grid.on_pixel(x1 + 1, y + 1)
+                self._quads(dl, [(grid.on_pixel(x0, y), corner, tint)])
             for run in row.runs:
-                pos, col = grid.top_left(run.x, y), rgba(run.fg)
-                dl.add_text(pos, col, run.text)
-                if run.bold:
-                    dl.add_text(ImVec2(pos.x + FAKE_BOLD_OFFSET, pos.y), col, run.text)
-                if run.underline:
-                    base = pos.y + grid.cell_h - 1
-                    end = pos.x + run.ncells * grid.cell_w
-                    dl.add_line(ImVec2(pos.x, base), ImVec2(end, base), col)
+                self._text(dl, grid, run, y)
         self._cursor(dl, state, grid, focused=focused)
+
+    @staticmethod
+    def _text(dl: imgui.ImDrawList, grid: CellGrid, run: Run, row: int) -> None:
+        """Draw the glyphs and underline of ``run``; painted cells have no glyphs."""
+        if run.painted and not run.underline:
+            return
+        pos, col = grid.top_left(run.x, row), rgba(run.fg)
+        if not run.painted:
+            dl.add_text(pos, col, run.text)
+            if run.bold:
+                dl.add_text(ImVec2(pos.x + FAKE_BOLD_OFFSET, pos.y), col, run.text)
+        if run.underline:
+            base = pos.y + grid.cell_h - 1
+            end = pos.x + run.ncells * grid.cell_w
+            dl.add_line(ImVec2(pos.x, base), ImVec2(end, base), col)
 
     @staticmethod
     def _fill_window(dl: imgui.ImDrawList, bg: RGB) -> None:
@@ -102,13 +202,15 @@ class Painter:
         dl.add_rect_filled(pos, ImVec2(pos.x + size.x, pos.y + size.y), rgba(bg))
 
     @staticmethod
-    def _rect(
-        dl: imgui.ImDrawList, grid: CellGrid, x: int, y: int, ncells: int, col: int
-    ) -> None:
-        tl = grid.top_left(x, y)
-        dl.add_rect_filled(
-            tl, ImVec2(tl.x + ncells * grid.cell_w, tl.y + grid.cell_h), col
-        )
+    def _quads(dl: imgui.ImDrawList, rects: list[Rect]) -> None:
+        """Fill ``rects`` as bare quads.
+
+        ``add_rect_filled`` anti-aliases a corner between logical pixels, which
+        is where device pixels are on a dense display.
+        """
+        dl.prim_reserve(6 * len(rects), 4 * len(rects))
+        for a, b, ink in rects:
+            dl.prim_rect(a, b, ink)
 
     @staticmethod
     def _cursor(
