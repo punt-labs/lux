@@ -21,6 +21,7 @@ from punt_lux.client.menu import MenuAccessor
 from punt_lux.client.scene import SceneAccessor
 from punt_lux.client.service import ServiceAccessor
 from punt_lux.client.session import SessionAccessor
+from punt_lux.client.terminal import TerminalAccessor
 from punt_lux.wire.operations import Scope
 
 if TYPE_CHECKING:
@@ -122,6 +123,11 @@ class LuxClient:
     def service(self) -> ServiceAccessor:
         """The ``client.service.*`` verbs."""
         return ServiceAccessor.over(self._transport, self._scope)
+
+    @cached_property
+    def terminal(self) -> TerminalAccessor:
+        """The ``client.terminal.*`` verbs."""
+        return TerminalAccessor.over(self._transport, self._scope)
 
     @cached_property
     def display(self) -> DisplayAccessor:

@@ -30,6 +30,16 @@
   the last good list, and a bad entry is skipped alone. The menu then shows
   "terminals.toml: 2 problems"; click it to read what to fix.
 
+- `lux terminal launcher add`, `ls` and `remove` manage that menu while Lux runs,
+  and so do three MCP tools, REST routes and `client.terminal`. Adding is off until
+  you put `allow_runtime_launchers = true` above the first `[[launcher]]` in the
+  file. An added launcher lasts until the terminal daemon stops, and `add` prints
+  the table that keeps it. `--host` reaches another machine's menu, and `hosts` in
+  a `[[launcher]]` table limits it to the machines it names. The menu marks an added
+  launcher "(added)". `--cwd` sets its directory; a relative one means the
+  directory you run the command from. Upgrading needs `lux terminal restart`,
+  which ends the programs in your open terminals.
+
 - Lux remembers your settings. Theme, Tile Frames, Frame Names, Always on Top,
   Borderless, opacity and font size are saved in `~/.punt-labs/lux/display.toml`
   and are back when the window restarts. If saving fails, your choice still
@@ -136,6 +146,10 @@
   `~/.punt-labs/lux/terminals.toml`.
 
 ### Fixed
+
+- `lux scene clear ""` is refused. An empty scene id used to clear every scene you
+  own, for example from a script with an unset variable. A scene id may now
+  contain a slash, such as `docs/readme.md`, in every `lux scene` command.
 
 - A frame, tab or stacked title that contains `##` shows in full. Everything
   after the `##` used to be hidden.

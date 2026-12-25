@@ -13,10 +13,10 @@ from punt_lux.wire.stream.session_events import LaunchersChanged, SessionEvent
 if TYPE_CHECKING:
     from punt_lux.pty.core import SessionCore
     from punt_lux.pty.launcher import Launcher
+    from punt_lux.pty.launcher_catalogue import LauncherCatalogue
     from punt_lux.pty.peer import Peer
     from punt_lux.pty.session import TerminalSession
     from punt_lux.pty.viewers import ViewerBindings
-    from punt_lux.wire.stream.launcher_requests import LauncherListing
     from punt_lux.wire.stream.new_request import NewRequest
 
 logger = logging.getLogger(__name__)
@@ -75,9 +75,10 @@ class SessionRoster:
         """List every session the daemon holds."""
         return self._core.describe()
 
-    def launchers(self) -> LauncherListing:
-        """List the launchers as the file stands now."""
-        return self._core.launchers.report()
+    @property
+    def launchers(self) -> LauncherCatalogue:
+        """The list every control request about launchers is answered from."""
+        return self._core.launchers
 
     def kill(self, name: str) -> None:
         """Stop ``name``'s program now, then tell watchers and close its viewers.

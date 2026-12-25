@@ -1,4 +1,4 @@
-"""OperationsConcerns -- the twelve-field bundle Operations.__new__ takes."""
+"""OperationsConcerns -- the Operations parts."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from punt_lux.operations.frame_ender import FrameEnder
 def _concerns() -> OperationsConcerns:
     # Plain sentinels: OperationsConcerns is a pure carrier with no runtime
     # type validation, so a stand-in per field proves the bundle shape without
-    # constructing nine real, heavily-collaborating concern classes.
+    # constructing the real, heavily-collaborating concern classes.
     return OperationsConcerns(
         scenes=object(),  # type: ignore[arg-type]  # sentinel; carrier has no runtime type check
         pubsub=object(),  # type: ignore[arg-type]  # sentinel
@@ -28,6 +28,7 @@ def _concerns() -> OperationsConcerns:
         frame_ender=cast("FrameEnder", object()),
         link=object(),  # type: ignore[arg-type]  # sentinel
         services=object(),  # type: ignore[arg-type]  # sentinel
+        launchers=object(),  # type: ignore[arg-type]  # sentinel
     )
 
 
@@ -45,6 +46,7 @@ def test_every_field_round_trips() -> None:
     assert concerns.frame_ender is not None
     assert concerns.link is not None
     assert concerns.services is not None
+    assert concerns.launchers is not None
 
 
 def test_is_frozen() -> None:

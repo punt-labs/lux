@@ -24,6 +24,7 @@ from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.client.scene import SceneAccessor
 from punt_lux.client.service import ServiceAccessor
 from punt_lux.client.session import SessionAccessor
+from punt_lux.client.terminal import LauncherAccessor, TerminalAccessor
 
 __all__ = [
     "CallbackAccessor",
@@ -31,10 +32,12 @@ __all__ = [
     "ErrorAccessor",
     "EventAccessor",
     "FrameAccessor",
+    "LauncherAccessor",
     "LuxClient",
     "MenuAccessor",
     "RequestRefusedError",
     "SceneAccessor",
     "ServiceAccessor",
     "SessionAccessor",
+    "TerminalAccessor",
 ]

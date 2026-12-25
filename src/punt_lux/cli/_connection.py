@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.ops import ServiceOps
     from punt_lux.wire.ops.display_perf import DisplayPerfOps
+    from punt_lux.wire.ops.launchers import LauncherOps
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,13 @@ def connect_service(
 ) -> ServiceOps:
     """Return the service operations for this identity, or report a CLI error."""
     return _connect(identity, timeout).service.sync
+
+
+def connect_launcher(
+    *, identity: ClientIdentity | None = None, timeout: float = 2.0
+) -> LauncherOps:
+    """Return the launcher operations for this identity, or exit the CLI."""
+    return _connect(identity, timeout).terminal.launcher.sync
 
 
 def connect_perf(

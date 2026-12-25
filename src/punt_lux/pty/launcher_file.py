@@ -27,6 +27,8 @@ class FileReading:
     stamp: tuple[int, ...] = ()
     entries: tuple[Launcher, ...] = ()
     problems: tuple[str, ...] = ()
+    allows_runtime: bool = False  # the user's allow_runtime_launchers
+    is_usable: bool = True  # false while the file as a whole cannot be read
 
 
 class LauncherFile:
@@ -91,7 +93,7 @@ class LauncherFile:
             reason = f"cannot be read: {error.strerror}"
         except (ValueError, RecursionError) as error:
             reason = str(error)
-        return replace(last, stamp=stamp, problems=(reason,))
+        return replace(last, stamp=stamp, problems=(reason,), is_usable=False)
 
     def _missing(self, last: FileReading) -> FileReading:
         """Empty the list for a deleted file, but not for a link to nothing."""
@@ -105,7 +107,7 @@ class LauncherFile:
         """Keep ``last``'s entries and say why the file cannot be looked at."""
         if last.stamp == (code,):
             return last
-        return replace(last, stamp=(code,), problems=(reason,))
+        return replace(last, stamp=(code,), problems=(reason,), is_usable=False)
 
     def _trusted_text(self) -> str:
         """Return the file's text, if no other local user could have written it.
@@ -153,22 +155,26 @@ class LauncherFile:
             "put launchers in [[launcher]] tables"
             for key in sorted(set(document) - self._TOP_KEYS)
         ]
-        entries: dict[str, Launcher] = {}
+        allows_runtime = document.get("allow_runtime_launchers", False)
+        if not isinstance(allows_runtime, bool):
+            problems.append("allow_runtime_launchers must be true or false")
+        entries: list[Launcher] = []
         for number, table in enumerate(cast("list[object]", tables), start=1):
             try:
                 entry = Launcher.from_table(table)
-                if entry.name in entries:
+                if any(map(entry.clashes_with, entries)):
                     raise LauncherEntryError("this name is used twice; rename one")
             except LauncherEntryError as error:
                 problems.append(f"{self._label(number, table)}: {error}")
             else:
-                entries[entry.name] = entry
+                entries.append(entry)
         if (
-            LauncherListing.encoded_size(tuple(entries))
+            LauncherListing.encoded_size(tuple(entry.name for entry in entries))
             > LauncherListing.MAX_NAME_BYTES
         ):
             raise ValueError("the names are too long together; shorten some")
-        return FileReading(stamp, tuple(entries.values()), tuple(problems))
+        listed = tuple(entries)
+        return FileReading(stamp, listed, tuple(problems), allows_runtime is True)
 
     @staticmethod
     def _label(number: int, table: object) -> str:

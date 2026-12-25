@@ -10,7 +10,7 @@ and :meth:`wire_headers` adds the JSON content-type only when there is a body.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Self
 
 if TYPE_CHECKING:
@@ -29,6 +29,11 @@ class HttpCall:
     path: str
     body: bytes | None
     headers: Mapping[str, str]
+    patience: float = 0.0  # seconds; a transport waits at least this long
+
+    def waiting(self, seconds: float) -> Self:
+        """Return this call, to be waited for at least ``seconds``."""
+        return replace(self, patience=seconds)
 
     @classmethod
     def write(cls, path: str, body: BaseModel, headers: Mapping[str, str]) -> Self:

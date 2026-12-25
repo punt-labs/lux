@@ -27,6 +27,7 @@ from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.operations import HubPorts, Operations
 from punt_lux.operations.display_reply import DisplayReply
+from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.operations.session_inbox import SessionInbox
 from punt_lux.rest import RestSurface
 from punt_lux.wire.model.client_identity import ClientIdentity
@@ -158,22 +159,24 @@ def make_facade(
         else HubStoreFactory(GraceSetting(GracePeriod.default()))
     )
     clients = built.clients
-    return Operations.for_store(
-        built.display,
-        Recorder(),
-        lifecycle=built.lifecycle,
-        clients=clients,
-        hub=Hub(),
-        menu_registry=HubMenuRegistry(clients),
-        callback_router=router or CallbackRouter(clients),
-        callback_menus=CallbackMenuReplica(clients),
-        ports=HubPorts(
-            element_factory=hub_element_factory,
-            ensure_writer=inbox.ensure_writer,
-            bind_inbox=inbox.bind_inbox,
-            inbox_depth=inbox.inbox_depth,
-            display_port=display_port,  # type: ignore[arg-type]  # DisplayPort protocol; fakes satisfy it structurally
-        ),
+    return Operations(
+        OperationsDeps(
+            built.display,
+            Recorder(),
+            lifecycle=built.lifecycle,
+            clients=clients,
+            hub=Hub(),
+            menu_registry=HubMenuRegistry(clients),
+            callback_router=router or CallbackRouter(clients),
+            callback_menus=CallbackMenuReplica(clients),
+            ports=HubPorts(
+                element_factory=hub_element_factory,
+                ensure_writer=inbox.ensure_writer,
+                bind_inbox=inbox.bind_inbox,
+                inbox_depth=inbox.inbox_depth,
+                display_port=display_port,  # type: ignore[arg-type]  # DisplayPort protocol; fakes satisfy it structurally
+            ),
+        ).concerns()
     )
 
 

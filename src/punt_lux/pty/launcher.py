@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self, cast
 
 from punt_lux.kernel.peer_text import PeerText
+from punt_lux.kernel.visibility import Visibility
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.menu_name import MenuName
 
@@ -27,7 +29,8 @@ class Launcher:
     name: str
     command: str = ""
     cwd: str = ""  # empty is the user's home
-    KEYS: ClassVar[frozenset[str]] = frozenset({"name", "command", "cwd"})
+    hosts: tuple[str, ...] = ()  # empty is every host
+    KEYS: ClassVar[frozenset[str]] = frozenset({"name", "command", "cwd", "hosts"})
     MAX_NAME: ClassVar[int] = 59  # so ``name (16)`` fits a 64-character label
     RESERVED: ClassVar[str] = "New terminal"
     SHELL: ClassVar[Launcher]
@@ -43,13 +46,66 @@ class Launcher:
         if not isinstance(table, Mapping):
             raise LauncherEntryError("write it as a [[launcher]] table")
         fields = cast("Mapping[str, object]", table)  # TOML keys are strings
+        if "allow_runtime_launchers" in fields:
+            msg = "move allow_runtime_launchers above the first [[launcher]]"
+            raise LauncherEntryError(msg)
         if unknown := sorted(set(fields) - cls.KEYS):
             key = PeerText(unknown[0]).logged()
-            msg = f"unknown key {key}; use name, command or cwd"
+            msg = f"unknown key {key}; use name, command, cwd or hosts"
             raise LauncherEntryError(msg)
         name, command, cwd = (cls._text(fields, k) for k in ("name", "command", "cwd"))
         cls._check_name(name)
-        return cls(name, command, cwd)
+        return cls(name, command, cwd, cls._hosts(fields))
+
+    def offered_on(self, host: str) -> bool:
+        """Whether a machine named ``host`` lists this launcher.
+
+        Host names are compared as the network does, without regard to case.
+        """
+        return not self.hosts or host.casefold() in map(str.casefold, self.hosts)
+
+    def clashes_with(self, other: Launcher) -> bool:
+        """Whether some machine would list both this launcher and ``other``."""
+        if self.name != other.name:
+            return False
+        if not self.hosts or not other.hosts:
+            return True
+        return any(map(other.offered_on, self.hosts))
+
+    def to_toml(self) -> str:
+        """Return the ``[[launcher]]`` table that reads back as this launcher."""
+        fields = (("name", self.name), ("command", self.command), ("cwd", self.cwd))
+        lines = [f"{key} = {self._quoted(value)}" for key, value in fields if value]
+        if self.hosts:
+            hosts = ", ".join(map(self._quoted, self.hosts))
+            lines.append(f"hosts = [{hosts}]")
+        return "".join(f"{line}\n" for line in ["[[launcher]]", *lines])
+
+    @staticmethod
+    def _quoted(value: str) -> str:
+        # A JSON string is a TOML basic string. What would not show is escaped
+        # too, so the table says what will run.
+        return "".join(
+            Launcher._escaped(char) if Visibility.hides(char) else char
+            for char in json.dumps(value, ensure_ascii=False)
+        )
+
+    @staticmethod
+    def _escaped(char: str) -> str:
+        code = ord(char)
+        return f"\\u{code:04x}" if code <= 0xFFFF else f"\\U{code:08x}"
+
+    @staticmethod
+    def _hosts(table: Mapping[str, object]) -> tuple[str, ...]:
+        if "hosts" not in table:
+            return ()
+        value = table["hosts"]
+        hosts = cast("list[object]", value) if isinstance(value, list) else []
+        named = tuple(host for host in hosts if isinstance(host, str) and host)
+        if not named or len(named) != len(hosts):
+            msg = 'hosts must name hosts, as in ["pembroke"]; remove it for every host'
+            raise LauncherEntryError(msg)
+        return named
 
     def argv(self, shell: str) -> list[str]:
         """Return the command line that runs this launcher under ``shell``.

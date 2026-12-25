@@ -49,9 +49,7 @@ _MCP_ONLY = {
 
 def _facade_operations() -> set[str]:
     members = inspect.getmembers(Operations, predicate=inspect.isfunction)
-    return {
-        name for name, _ in members if not name.startswith("_") and name != "for_store"
-    }
+    return {name for name, _ in members if not name.startswith("_")}
 
 
 def _routed_operations() -> set[str]:
@@ -88,7 +86,7 @@ def test_exempt_set_names_only_real_operations() -> None:
 
 def test_surface_exposes_one_router_per_concern() -> None:
     surface = RestSurface(make_facade(display_port=ForbiddenPort()))
-    assert len(surface.routers) == 9
+    assert len(surface.routers) == 10
 
 
 def test_no_publish_route_is_mounted() -> None:

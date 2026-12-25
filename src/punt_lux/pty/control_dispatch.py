@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self
 
+from punt_lux.pty.launcher_control import LauncherControl
 from punt_lux.pty.peer_admission import PeerAdmission
 from punt_lux.pty.session_attach import SessionAttach
 from punt_lux.pty.stream_output import StreamPublisher
@@ -11,7 +12,9 @@ from punt_lux.wire.stream.control import (
     AttachRequest,
     HelloRequest,
     KillRequest,
+    LauncherAddRequest,
     LauncherListRequest,
+    LauncherRemoveRequest,
     ListRequest,
     NewRequest,
     Request,
@@ -29,11 +32,13 @@ class ControlDispatch:
     _roster: SessionRoster
     _admission: PeerAdmission
     _attach: SessionAttach
+    _launchers: LauncherControl
 
     def __new__(cls, roster: SessionRoster, attach: SessionAttach) -> Self:
         self = super().__new__(cls)
         self._roster, self._attach = roster, attach
         self._admission = PeerAdmission.current()
+        self._launchers = LauncherControl(roster.launchers)
         return self
 
     def execute(self, peer: Peer, request: Request) -> None:
@@ -51,8 +56,11 @@ class ControlDispatch:
         elif isinstance(request, ListRequest):
             listing = self._roster.describe()
             StreamPublisher.success(peer, request.request_id, {"sessions": listing})
-        elif isinstance(request, LauncherListRequest):
-            result = self._roster.launchers().to_result()
+        elif isinstance(
+            request,
+            LauncherListRequest | LauncherAddRequest | LauncherRemoveRequest,
+        ):
+            result = self._launchers.answer(request)
             StreamPublisher.success(peer, request.request_id, result)
         elif isinstance(request, NewRequest):
             description = self._roster.launch(request)

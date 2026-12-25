@@ -6,9 +6,11 @@ from collections.abc import Callable
 
 import typer
 
+from punt_lux.cli.terminal_launcher import launcher_app
 from punt_lux.service.terminal_service import TerminalService
 
-terminal_app = typer.Typer(help="Manage this machine's Terminal launcher.")
+terminal_app = typer.Typer(help="Manage the Lux terminal daemon and its launchers.")
+terminal_app.add_typer(launcher_app, name="launcher")
 
 
 class TerminalCommands:

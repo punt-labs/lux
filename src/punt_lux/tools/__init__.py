@@ -29,6 +29,11 @@ from punt_lux.tools.display_write_tools import set_menu
 from punt_lux.tools.frame_tools import frame_end, frame_remove, show_outcome
 from punt_lux.tools.composite_tools import show_table
 from punt_lux.tools.service_tools import service_ls, service_register
+from punt_lux.tools.launcher_tools import (
+    terminal_launcher_add,
+    terminal_launcher_ls,
+    terminal_launcher_remove,
+)
 from punt_lux.tools.subscribe_tools import (
     pending_callbacks,
     publish,
@@ -66,6 +71,9 @@ __all__ = [
     "show_outcome",
     "show_table",
     "subscribe",
+    "terminal_launcher_add",
+    "terminal_launcher_ls",
+    "terminal_launcher_remove",
     "unregister_callback",
     "unsubscribe",
     "update",

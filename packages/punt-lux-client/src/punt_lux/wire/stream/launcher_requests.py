@@ -39,24 +39,34 @@ class LauncherListRequest:
 
 @dataclass(frozen=True, slots=True)
 class LauncherListing:
-    """The listed launchers and what is wrong with their file.
+    """The listed launchers, their file and what is wrong with it.
 
     The reply to ``LauncherListRequest``. ``problem_count`` counts every problem;
     ``problems`` carries as many of their lines as the reply has room for.
     """
 
     names: tuple[str, ...]
-    path: str = ""  # empty when there is nothing wrong
+    path: str = ""  # empty when the reply has no room for it
     problem_count: int = 0
     problems: tuple[str, ...] = ()
+    added_count: int = 0  # how many of the last names were added at runtime
+    elsewhere_count: int = 0  # file entries that ``hosts`` leaves out here
+    host: str = ""  # the machine listing; sent only when entries are left out
     MAX_NAME_BYTES: ClassVar[int] = MAX_CONTROL_BYTES - 256
     MAX_LINE: ClassVar[int] = 200
     MAX_PATH: ClassVar[int] = 256
 
     def to_result(self) -> dict[str, object]:
         # What the names leave, after the reply's own keys.
-        room = MAX_CONTROL_BYTES - 160 - self.encoded_size(self.names)
+        room = MAX_CONTROL_BYTES - 192 - self.encoded_size(self.names)
         lines: list[str] = []
+        elsewhere: dict[str, object] = {}
+        if self.elsewhere_count:
+            elsewhere = {
+                "elsewhere_count": self.elsewhere_count,
+                "host": self.host[: self.MAX_LINE],
+            }
+            room -= len(json.dumps(elsewhere).encode())
         path = self.path[-self.MAX_PATH :]
         room -= self.encoded_size((path,))
         if room < 0:
@@ -72,7 +82,14 @@ class LauncherListing:
             "path": path,
             "problem_count": self.problem_count,
             "problems": lines,
+            "added_count": self.added_count,
+            **elsewhere,
         }
+
+    @property
+    def added(self) -> tuple[str, ...]:
+        """The names added at runtime, which ``remove`` can take off."""
+        return self.names[len(self.names) - self.added_count :]
 
     @staticmethod
     def encoded_size(texts: tuple[str, ...]) -> int:
@@ -92,7 +109,14 @@ class LauncherListing:
         path, count = result.get("path"), result.get("problem_count")
         if not isinstance(path, str) or type(count) is not int or count < 0:
             raise ControlError("launcher problems must have a path and a count")
-        return cls(names, path, count, cls._texts(result, "problems"))
+        added = result.get("added_count")
+        if type(added) is not int or not 0 <= added <= len(names):
+            raise ControlError("added_count must count some of the launchers")
+        elsewhere, host = result.get("elsewhere_count", 0), result.get("host", "")
+        if type(elsewhere) is not int or elsewhere < 0 or not isinstance(host, str):
+            raise ControlError("launchers elsewhere must have a count and a host")
+        problems = cls._texts(result, "problems")
+        return cls(names, path, count, problems, added, elsewhere, host)
 
     @staticmethod
     def _texts(result: Mapping[str, object], key: str) -> tuple[str, ...]:

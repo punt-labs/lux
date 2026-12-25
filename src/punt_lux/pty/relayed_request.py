@@ -6,6 +6,11 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.wire.stream.control_fields import ControlError
+from punt_lux.wire.stream.launcher_changes import (
+    LauncherAddRequest,
+    LauncherRemoveRequest,
+)
+from punt_lux.wire.stream.launcher_requests import LauncherListRequest
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
 
@@ -14,6 +19,14 @@ if TYPE_CHECKING:
 
     from punt_lux.wire.stream.control import ControlRequest
 
+    type _Request = (
+        ListRequest
+        | KillRequest
+        | LauncherListRequest
+        | LauncherAddRequest
+        | LauncherRemoveRequest
+    )
+
 _REQUEST_ID = 2  # the daemon exchange is one hello (id 1) and one request
 _ECHO_LIMIT = 64  # a caller's field or operation name, echoed in a refusal
 
@@ -21,9 +34,9 @@ _ECHO_LIMIT = 64  # a caller's field or operation name, echoed in a refusal
 class RelayedRequest:
     """One relayed ``(service, operation, payload)``, refused unless it is ours.
 
-    It accepts the three operations the helper serves and only the fields each
-    takes, whatever the front door did: a ``new`` names a launcher and a retry
-    token, never a command line.
+    It accepts the operations the helper serves and only the fields each takes,
+    whatever the front door did: a ``new`` names a launcher and a retry token,
+    never a command line. ``launcher_add`` carries one and starts nothing.
     """
 
     SERVICE: ClassVar[str] = "terminal"
@@ -31,6 +44,16 @@ class RelayedRequest:
         "new": frozenset({"label", "launcher", "token", "cols", "rows"}),
         "ls": frozenset(),
         "kill": frozenset({"session"}),
+        "launcher_ls": frozenset(),
+        "launcher_add": frozenset({"name", "command", "cwd"}),
+        "launcher_remove": frozenset({"name"}),
+    }
+    _REQUESTS: ClassVar[dict[str, type[_Request]]] = {
+        "ls": ListRequest,
+        "kill": KillRequest,
+        "launcher_ls": LauncherListRequest,
+        "launcher_add": LauncherAddRequest,
+        "launcher_remove": LauncherRemoveRequest,
     }
 
     _service: str
@@ -71,14 +94,11 @@ class RelayedRequest:
         if unknown:
             names = self._echo(", ".join(map(str, unknown)))
             raise ControlError(f"{self._operation}: unexpected fields {names}")
-        if self._operation == "ls":
-            return ListRequest(_REQUEST_ID)
-        if self._operation == "kill":
-            session = self._payload.get("session")
-            return KillRequest.from_dict(
-                {"id": _REQUEST_ID, "op": "kill", "session": session}
-            )
-        return self._new()
+        if self._operation == "new":
+            return self._new()
+        request = self._REQUESTS[self._operation]
+        fields = {"id": _REQUEST_ID, "op": request.OP, **self._payload}
+        return request.from_dict(fields)
 
     def _new(self) -> NewRequest:
         if not self._payload.get("token"):

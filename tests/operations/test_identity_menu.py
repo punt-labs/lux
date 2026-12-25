@@ -30,6 +30,7 @@ from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations import Operations
 from punt_lux.operations.display_connection import HubDisplayConnection
+from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.operations.ports import HubPorts
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.menu_models import Menu, MenuAction
@@ -78,24 +79,26 @@ def _rig(
     lifecycle = factory.lifecycle
     clients = factory.clients
     spy = _MarkerSpy()
-    ops = Operations.for_store(
-        store,
-        spy,
-        lifecycle=lifecycle,
-        clients=clients,
-        hub=hub,
-        menu_registry=HubMenuRegistry(clients),
-        callback_router=CallbackRouter(clients),
-        callback_menus=CallbackMenuReplica(clients),
-        ports=HubPorts(
-            element_factory=hub_element_factory,
-            ensure_writer=ensure_writer,
-            bind_inbox=bind_inbox,
-            inbox_depth=inbox_depth_for,
-            display_port=HubDisplayConnection(
-                is_running=lambda: False, clients=peripherals.require(DISPLAY)
+    ops = Operations(
+        OperationsDeps(
+            store,
+            spy,
+            lifecycle=lifecycle,
+            clients=clients,
+            hub=hub,
+            menu_registry=HubMenuRegistry(clients),
+            callback_router=CallbackRouter(clients),
+            callback_menus=CallbackMenuReplica(clients),
+            ports=HubPorts(
+                element_factory=hub_element_factory,
+                ensure_writer=ensure_writer,
+                bind_inbox=bind_inbox,
+                inbox_depth=inbox_depth_for,
+                display_port=HubDisplayConnection(
+                    is_running=lambda: False, clients=peripherals.require(DISPLAY)
+                ),
             ),
-        ),
+        ).concerns()
     )
     return ops, factory, spy
 

@@ -67,6 +67,7 @@ from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations import Operations
 from punt_lux.operations.display_connection import HubDisplayConnection
+from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.operations.ports import HubPorts
 from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.tools import repo_tools
@@ -367,16 +368,18 @@ class ToolExerciser:
                 ClientIdentity(kind="mcp-session", name="corpus"),
                 UNOBSERVED,
             )
-        test_ops = Operations.for_store(
-            display,
-            _StubReplicator(),
-            lifecycle=lifecycle,
-            clients=clients,
-            hub=hub,
-            menu_registry=HubMenuRegistry(clients),
-            callback_router=CallbackRouter(clients),
-            callback_menus=CallbackMenuReplica(clients),
-            ports=cls._hub_ports(setup),
+        test_ops = Operations(
+            OperationsDeps(
+                display,
+                _StubReplicator(),
+                lifecycle=lifecycle,
+                clients=clients,
+                hub=hub,
+                menu_registry=HubMenuRegistry(clients),
+                callback_router=CallbackRouter(clients),
+                callback_menus=CallbackMenuReplica(clients),
+                ports=cls._hub_ports(setup),
+            ).concerns()
         )
         # All tools resolve the DisplayLink through the Hub-side
         # ClientRegistry singleton in ``punt_lux.hub``. Patching

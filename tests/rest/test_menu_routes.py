@@ -376,3 +376,29 @@ def test_a_new_helper_opens_no_problems_frame_of_its_own() -> None:
     asyncio.run(menu.publish())
 
     assert surface.get("/scenes").json()["scenes"] == []
+
+
+@pytest.mark.parametrize(
+    ("name", "label"),
+    [
+        ("top", "top (added)"),
+        ("n" * 56, "n" * 56 + " (added)"),
+        ("n" * 57, "n" * 55 + "\u2026 (added)"),
+        ("n" * 59, "n" * 55 + "\u2026 (added)"),
+    ],
+    ids=["short", "just-fits", "just-over", "longest"],
+)
+def test_an_added_launchers_entry_says_it_was_added(name: str, label: str) -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    daemon = FakeDaemon()
+    daemon.launchers, daemon.added = ("htop", name), 1
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+
+    asyncio.run(menu.publish())
+
+    assert _command_labels(surface) == ["New terminal", "htop", label]

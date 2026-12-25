@@ -27,6 +27,7 @@ from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations import Operations
 from punt_lux.operations.display_connection import HubDisplayConnection
+from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.operations.ports import HubPorts
 from punt_lux.service.display_mode_store import DisplayModeStore
 from punt_lux.service.display_paths import DisplayPaths
@@ -946,25 +947,27 @@ def _bind_store(monkeypatch: pytest.MonkeyPatch, factory: HubStoreFactory) -> Ma
     """
     spy = _ReplicatorSpy()
     clients = factory.clients
-    ops = Operations.for_store(
-        factory.display,
-        spy,
-        lifecycle=factory.lifecycle,
-        clients=clients,
-        hub=hub,
-        menu_registry=HubMenuRegistry(clients),
-        callback_router=CallbackRouter(clients),
-        callback_menus=CallbackMenuReplica(clients),
-        ports=HubPorts(
-            element_factory=hub_element_factory,
-            ensure_writer=ensure_writer,
-            bind_inbox=bind_inbox,
-            inbox_depth=inbox_depth_for,
-            display_port=HubDisplayConnection(
-                is_running=lambda: DisplayPaths().is_running(),
-                clients=peripherals.require(DISPLAY),
+    ops = Operations(
+        OperationsDeps(
+            factory.display,
+            spy,
+            lifecycle=factory.lifecycle,
+            clients=clients,
+            hub=hub,
+            menu_registry=HubMenuRegistry(clients),
+            callback_router=CallbackRouter(clients),
+            callback_menus=CallbackMenuReplica(clients),
+            ports=HubPorts(
+                element_factory=hub_element_factory,
+                ensure_writer=ensure_writer,
+                bind_inbox=bind_inbox,
+                inbox_depth=inbox_depth_for,
+                display_port=HubDisplayConnection(
+                    is_running=lambda: DisplayPaths().is_running(),
+                    clients=peripherals.require(DISPLAY),
+                ),
             ),
-        ),
+        ).concerns()
     )
     monkeypatch.setattr("punt_lux.tools.tools.OPERATIONS", ops)
     client = _mock_client()
@@ -986,25 +989,27 @@ def _bind_pubsub(
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
-    ops = Operations.for_store(
-        display,
-        _ReplicatorSpy(),
-        lifecycle=lifecycle,
-        clients=clients,
-        hub=hub,
-        menu_registry=HubMenuRegistry(clients),
-        callback_router=CallbackRouter(clients),
-        callback_menus=CallbackMenuReplica(clients),
-        ports=HubPorts(
-            element_factory=hub_element_factory,
-            ensure_writer=_no_writer,
-            bind_inbox=inbox.bind,
-            inbox_depth=inbox_depth_for,
-            display_port=HubDisplayConnection(
-                is_running=lambda: DisplayPaths().is_running(),
-                clients=peripherals.require(DISPLAY),
+    ops = Operations(
+        OperationsDeps(
+            display,
+            _ReplicatorSpy(),
+            lifecycle=lifecycle,
+            clients=clients,
+            hub=hub,
+            menu_registry=HubMenuRegistry(clients),
+            callback_router=CallbackRouter(clients),
+            callback_menus=CallbackMenuReplica(clients),
+            ports=HubPorts(
+                element_factory=hub_element_factory,
+                ensure_writer=_no_writer,
+                bind_inbox=inbox.bind,
+                inbox_depth=inbox_depth_for,
+                display_port=HubDisplayConnection(
+                    is_running=lambda: DisplayPaths().is_running(),
+                    clients=peripherals.require(DISPLAY),
+                ),
             ),
-        ),
+        ).concerns()
     )
     # Subscribe tools reach OPERATIONS via _core; one patch feeds every consumer.
     monkeypatch.setattr("punt_lux.tools.tools.OPERATIONS", ops)

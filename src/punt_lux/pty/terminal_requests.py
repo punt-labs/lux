@@ -21,10 +21,17 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.pty.daemon_exchange import (
     DaemonExchange,
+    DaemonStalledError,
     RetryableRefusalError,
     SessionRefusedError,
 )
 from punt_lux.pty.relayed_request import RelayedRequest
+from punt_lux.wire.stream.launcher_changes import (
+    LauncherAddRequest,
+    LauncherRemoveRequest,
+)
+from punt_lux.wire.stream.launcher_requests import LauncherListRequest
+from punt_lux.wire.stream.session_requests import ListRequest
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -38,6 +45,10 @@ class TerminalRequests:
     """Answer ``terminal`` requests by asking the local daemon."""
 
     SERVICE: ClassVar[str] = RelayedRequest.SERVICE
+    _RESTART: ClassVar[str] = (
+        "luxd-pty did not answer in time; run `lux terminal restart`. "
+        "This ends the programs in its open terminals"
+    )
 
     _exchange: DaemonExchange
 
@@ -63,6 +74,13 @@ class TerminalRequests:
             return self._exchange.ask(request).result
         except SessionRefusedError as refusal:
             raise self._relayed(refusal) from refusal
+        except DaemonStalledError as error:
+            logger.warning("luxd-pty did not answer the hello in time")
+            raise RequestRefusedError.coded(
+                "fault", self._RESTART, retryable=True
+            ) from error
+        except TimeoutError as error:
+            raise self._unanswered(request) from error
         except OSError as error:
             raise self._unreachable(error) from error
 
@@ -75,12 +93,26 @@ class TerminalRequests:
             retryable=isinstance(refusal, RetryableRefusalError),
         )
 
+    @classmethod
+    def _unanswered(cls, request: ControlRequest) -> RequestRefusedError:
+        """Return the fault for a daemon that took too long to answer."""
+        logger.warning("luxd-pty did not answer %s in time", type(request).__name__)
+        reason = "luxd-pty did not answer in time"
+        if isinstance(request, LauncherAddRequest | LauncherRemoveRequest):
+            # Unknown whether it took effect, so the caller looks before retrying.
+            reason += "; the change may have been made"
+            return RequestRefusedError.coded("fault", reason, retryable=False)
+        if isinstance(request, ListRequest | LauncherListRequest):
+            reason = cls._RESTART
+        return RequestRefusedError.coded("fault", reason, retryable=True)
+
     @staticmethod
     def _unreachable(error: OSError) -> RequestRefusedError:
         """Return the fault for a daemon that could not be reached."""
         logger.warning("terminal request could not reach luxd-pty: %s", error)
         return RequestRefusedError.coded(
             "fault",
-            f"luxd-pty could not be reached: {type(error).__name__}",
+            f"luxd-pty could not be reached: {type(error).__name__}; "
+            "start it with `lux terminal install`",
             retryable=True,
         )

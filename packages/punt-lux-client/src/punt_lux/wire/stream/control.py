@@ -9,6 +9,10 @@ from punt_lux.wire.stream.attach import AttachRequest as AttachRequest
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.control_json import ControlJson
 from punt_lux.wire.stream.hello import HelloRequest as HelloRequest
+from punt_lux.wire.stream.launcher_changes import (
+    LauncherAddRequest as LauncherAddRequest,
+    LauncherRemoveRequest as LauncherRemoveRequest,
+)
 from punt_lux.wire.stream.launcher_requests import (
     LauncherListRequest as LauncherListRequest,
 )
@@ -23,8 +27,9 @@ from punt_lux.wire.stream.session_requests import (
 )
 
 # Attach resumes only, sessions start with ``new``, a failure reply names its
-# ``code``, and watchers are told when the launcher list changes.
-WIRE_VERSION = 7
+# ``code``, watchers are told when the launcher list changes, and launchers can
+# be added and removed.
+WIRE_VERSION = 8
 
 type Request = (
     HelloRequest
@@ -34,6 +39,8 @@ type Request = (
     | NewRequest
     | WatchRequest
     | LauncherListRequest
+    | LauncherAddRequest
+    | LauncherRemoveRequest
 )
 
 
@@ -65,6 +72,8 @@ class ControlCodec:
         "new": NewRequest.from_dict,
         "watch": WatchRequest.from_dict,
         "launcher_ls": LauncherListRequest.from_dict,
+        "launcher_add": LauncherAddRequest.from_dict,
+        "launcher_remove": LauncherRemoveRequest.from_dict,
     }
 
     @classmethod

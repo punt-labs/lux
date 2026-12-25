@@ -283,14 +283,44 @@ with the lowest number no open terminal holds. A frame closes when its
 shell exits, and its close button (×) ends the shell.
 
 To start other programs from the same menu, list them in
-`~/.punt-labs/lux/terminals.toml`. `cwd` is optional:
+`~/.punt-labs/lux/terminals.toml`. `cwd` is optional, and so is `hosts`,
+which names the machines that offer the entry; without it every machine does:
 
 ```toml
 [[launcher]]
 name = "Lazygit"
 command = "lazygit"
 cwd = "~/projects/shop"
+hosts = ["pembroke"]
 ```
+
+You or your agent can also add one from a command. First allow it, with this
+line above the first `[[launcher]]` in the file:
+
+```toml
+allow_runtime_launchers = true
+```
+
+Turning it on lets any program running on your machine add entries to this
+menu.
+
+```bash
+lux terminal launcher add top "top -d 2"
+lux terminal launcher ls
+lux terminal launcher remove top
+```
+
+An added launcher lasts until the terminal service stops. `add` prints the
+table to paste into the file if you want to keep it. `remove` takes off only
+added launchers; delete the others from the file. Setting the line to `false`
+removes every added launcher at once. Each command takes `--host` to reach
+another machine's menu. Two machines may each have their own entry of one
+name, written as two tables with different `hosts`.
+
+`--cwd` sets the directory to start in. On this machine a relative path such
+as `.` means the directory you run the command from. With `--host`, give a
+full path or one starting with `~`. A relative `cwd` written in the file is
+taken from your home directory.
 
 The menu follows the file while Lux runs. When a program fails or exits
 within 5 seconds, or its directory cannot be entered, its frame stays with

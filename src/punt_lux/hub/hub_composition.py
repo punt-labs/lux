@@ -35,6 +35,7 @@ from punt_lux.operations import HubPorts, Operations
 from punt_lux.operations.canonical_frame_owner import CanonicalFrameOwner
 from punt_lux.operations.client_details_port import ClientDetailsPort
 from punt_lux.operations.display_connection import HubDisplayConnection
+from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.service.display_paths import DisplayPaths
 
 if TYPE_CHECKING:
@@ -54,16 +55,18 @@ class HubComposition:
         """Compose the operations facade every surface calls."""
         ports = cls.ports()
         cls._bind_frame_owner_facts(ports)
-        return Operations.for_store(
-            hub_display,
-            hub_replicator,
-            lifecycle=hub_lifecycle,
-            clients=hub_clients,
-            hub=hub,
-            menu_registry=hub_menu_registry,
-            callback_router=hub_callback_router,
-            callback_menus=hub_callback_menus,
-            ports=ports,
+        return Operations(
+            OperationsDeps(
+                hub_display,
+                hub_replicator,
+                lifecycle=hub_lifecycle,
+                clients=hub_clients,
+                hub=hub,
+                menu_registry=hub_menu_registry,
+                callback_router=hub_callback_router,
+                callback_menus=hub_callback_menus,
+                ports=ports,
+            ).concerns()
         )
 
     @staticmethod

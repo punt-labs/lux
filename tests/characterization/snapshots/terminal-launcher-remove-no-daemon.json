@@ -1,0 +1,19 @@
+{
+  "inputs": [
+    [
+      "host",
+      "pembroke"
+    ],
+    [
+      "name",
+      "top"
+    ]
+  ],
+  "response": "error: no client serves 'terminal' on 'pembroke'; hosts that answer: none. Check the host name; if the terminal daemon is not running there, start it with `lux terminal install`",
+  "setup": {
+    "display_running": false,
+    "identified": true,
+    "session_key": "corpus-terminal-launcher-remove"
+  },
+  "tool": "terminal_launcher_remove"
+}

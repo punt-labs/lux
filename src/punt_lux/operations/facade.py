@@ -1,49 +1,34 @@
 """The Operations facade — one object exposing every capability.
 
-Composes the concern classes so a single caller — MCP, REST, or a test — has
-one object to call, every collaborator injected into ``for_store``.
+Offers every operation of the concern classes, so a single caller — MCP, REST,
+or a test — has one object to call. ``OperationsDeps`` builds them.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.operations.callbacks import CallbackOperations
-from punt_lux.operations.client_listing import ClientListing
-from punt_lux.operations.concerns import OperationsConcerns
-from punt_lux.operations.config import DisplayModeOperations
 from punt_lux.operations.conveniences import ConvenienceOperations
-from punt_lux.operations.display_control import DisplayControlOperations
-from punt_lux.operations.display_link import DisplayLinkOperations
-from punt_lux.operations.frame_ender import FrameEnder
-from punt_lux.operations.frame_removal import FrameRemover
-from punt_lux.operations.identity import IdentityOperations
-from punt_lux.operations.menu_arming_deps import MenuArmingDeps
-from punt_lux.operations.menus import (
-    CallbackMenuSource,
-    MenuDepartureSink,
-    MenuOperations,
-    MenuOperationsDeps,
-)
-from punt_lux.operations.pubsub import PubSubOperations
-from punt_lux.operations.queries import QueryOperations
-from punt_lux.operations.scene_deps import SceneOperationsDeps
-from punt_lux.operations.scenes import SceneOperations
-from punt_lux.operations.services import ServiceOperations
 from punt_lux.operations.timing import Timed
 from punt_lux.wire.operations.inspect_scope import HUB_ONLY, InspectScope
 from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
-    from punt_lux.hub.callback_hold import CallbackRouter
-    from punt_lux.hub.client_lifecycle import ClientLifecycle
-    from punt_lux.hub.hub import Hub
-    from punt_lux.hub.hub_clients import HubClientRegistry
-    from punt_lux.hub.hub_display import HubDisplay
-    from punt_lux.hub.menu_registry import HubMenuRegistry
     from punt_lux.kernel.connection_id import ConnectionId
-    from punt_lux.operations.display_link import ReplicatorLink
-    from punt_lux.operations.ports import HubPorts
+    from punt_lux.operations.callbacks import CallbackOperations
+    from punt_lux.operations.concerns import OperationsConcerns
+    from punt_lux.operations.config import DisplayModeOperations
+    from punt_lux.operations.display_control import DisplayControlOperations
+    from punt_lux.operations.display_link import DisplayLinkOperations
+    from punt_lux.operations.frame_ender import FrameEnder
+    from punt_lux.operations.frame_removal import FrameRemover
+    from punt_lux.operations.identity import IdentityOperations
+    from punt_lux.operations.launchers import LauncherOperations
+    from punt_lux.operations.menus import MenuOperations
+    from punt_lux.operations.pubsub import PubSubOperations
+    from punt_lux.operations.queries import QueryOperations
+    from punt_lux.operations.scenes import SceneOperations
+    from punt_lux.operations.services import ServiceOperations
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.model.session_callback import CallbackInvocation
@@ -73,6 +58,15 @@ if TYPE_CHECKING:
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
     from punt_lux.wire.operations.frame_end import FrameEndResult
     from punt_lux.wire.operations.identity import Identified
+    from punt_lux.wire.operations.launcher_requests import (
+        AddLauncherRequest,
+        ListLaunchersRequest,
+        RemoveLauncherRequest,
+    )
+    from punt_lux.wire.operations.launcher_results import (
+        LauncherAdded,
+        LauncherList,
+    )
     from punt_lux.wire.operations.menu_results import MenuList, Ok, SetMenuRequest
     from punt_lux.wire.operations.query_clients import ClientList
     from punt_lux.wire.operations.query_errors import RecentErrors
@@ -92,7 +86,7 @@ __all__ = ["Operations"]
 
 @final
 class Operations:
-    """A single object exposing every capability, composed from concern classes."""
+    """A single object exposing every capability of its concerns."""
 
     _scenes: SceneOperations
     _conveniences: ConvenienceOperations
@@ -107,6 +101,7 @@ class Operations:
     _frame_ender: FrameEnder
     _link: DisplayLinkOperations
     _services: ServiceOperations
+    _launchers: LauncherOperations
     __slots__ = (
         "_callbacks",
         "_config",
@@ -115,6 +110,7 @@ class Operations:
         "_frame_ender",
         "_frame_remover",
         "_identity",
+        "_launchers",
         "_link",
         "_menus",
         "_pubsub",
@@ -138,54 +134,8 @@ class Operations:
         self._frame_ender = concerns.frame_ender
         self._link = concerns.link
         self._services = concerns.services
+        self._launchers = concerns.launchers
         return self
-
-    @classmethod
-    def for_store(
-        cls,
-        display: HubDisplay,
-        replicator: ReplicatorLink,
-        *,
-        lifecycle: ClientLifecycle,
-        clients: HubClientRegistry,
-        hub: Hub,
-        menu_registry: HubMenuRegistry,
-        callback_router: CallbackRouter,
-        callback_menus: CallbackMenuSource,
-        ports: HubPorts,
-    ) -> Self:
-        """Wire every concern class from injected collaborators — no singletons."""
-        lifecycle.present_as(replicator, MenuDepartureSink(menu_registry, replicator))
-        deps = SceneOperationsDeps(display, replicator, ports.element_factory, hub)
-        scenes = SceneOperations(deps)
-        callbacks = CallbackOperations(lifecycle, callback_router, replicator)
-        arming = MenuArmingDeps(lifecycle, clients, ports.ensure_writer).arming()
-        listing = ClientListing(display, clients, hub, ports.inbox_depth)
-        queries = QueryOperations(display, ports.display_port, listing)
-        return cls(
-            OperationsConcerns(
-                scenes=scenes,
-                pubsub=PubSubOperations(hub, lifecycle, ports),
-                config=DisplayModeOperations(),
-                display=DisplayControlOperations(ports.display_port),
-                queries=queries,
-                menus=MenuOperations(
-                    MenuOperationsDeps(
-                        registry=menu_registry,
-                        replicator=replicator,
-                        callback_menus=callback_menus,
-                        arming=arming,
-                        write_lock=display.write_lock,
-                    )
-                ),
-                identity=IdentityOperations(lifecycle, clients),
-                callbacks=callbacks,
-                frame_remover=FrameRemover(display, replicator),
-                frame_ender=FrameEnder(display.frames, replicator, clients),
-                link=DisplayLinkOperations(ports.display_port, display, replicator),
-                services=ServiceOperations(lifecycle, clients),
-            )
-        )
 
     @Timed("render")
     def render(
@@ -356,6 +306,24 @@ class Operations:
     ) -> RelayReply | OpError:
         """Relay a typed request to the client that serves its service."""
         return self._services.relay(request, scope=scope)
+
+    def add_launcher(
+        self, request: AddLauncherRequest | OpError, *, scope: Scope
+    ) -> LauncherAdded | OpError:
+        """Add a launcher until that machine's terminal daemon stops."""
+        return self._launchers.add_launcher(request, scope=scope)
+
+    def list_launchers(
+        self, request: ListLaunchersRequest | OpError, *, scope: Scope
+    ) -> LauncherList | OpError:
+        """List a machine's launchers and what is wrong with their file."""
+        return self._launchers.list_launchers(request, scope=scope)
+
+    def remove_launcher(
+        self, request: RemoveLauncherRequest | OpError, *, scope: Scope
+    ) -> Ok | OpError:
+        """Remove a launcher that was added at runtime."""
+        return self._launchers.remove_launcher(request, scope=scope)
 
     def identify(
         self, declaration: dict[str, object], *, scope: Scope

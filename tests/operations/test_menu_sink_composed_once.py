@@ -22,6 +22,7 @@ from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations import Operations
 from punt_lux.operations.menus import MenuDepartureSink
+from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.wire.model.client_identity import ClientIdentity
 from tests.rest._fakes import Recorder
 
@@ -43,16 +44,18 @@ class _Hub:
 
     def compose(self) -> Operations:
         clients = self.factory.clients
-        return Operations.for_store(
-            self.factory.display,
-            self.replicator,
-            lifecycle=self.factory.lifecycle,
-            clients=clients,
-            hub=Hub(),
-            menu_registry=self.menu_registry,
-            callback_router=CallbackRouter(clients),
-            callback_menus=CallbackMenuReplica(clients),
-            ports=HubComposition.ports(),
+        return Operations(
+            OperationsDeps(
+                self.factory.display,
+                self.replicator,
+                lifecycle=self.factory.lifecycle,
+                clients=clients,
+                hub=Hub(),
+                menu_registry=self.menu_registry,
+                callback_router=CallbackRouter(clients),
+                callback_menus=CallbackMenuReplica(clients),
+                ports=HubComposition.ports(),
+            ).concerns()
         )
 
     def departure_marks(self, conn: ConnectionId) -> int:

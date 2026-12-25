@@ -547,6 +547,36 @@ SERVICE_SCENARIOS: tuple[Scenario, ...] = (
         inputs={},
         setup={"display_running": False, "session_key": "corpus-service-ls-empty"},
     ),
+    Scenario(
+        name="terminal-launcher-add-no-daemon",
+        tool="terminal_launcher_add",
+        inputs={"name": "top", "command": "top", "host": "pembroke"},
+        setup={
+            "display_running": False,
+            "session_key": "corpus-terminal-launcher-add",
+            "identified": True,
+        },
+    ),
+    Scenario(
+        name="terminal-launcher-ls-no-daemon",
+        tool="terminal_launcher_ls",
+        inputs={"host": "pembroke"},
+        setup={
+            "display_running": False,
+            "session_key": "corpus-terminal-launcher-ls",
+            "identified": True,
+        },
+    ),
+    Scenario(
+        name="terminal-launcher-remove-no-daemon",
+        tool="terminal_launcher_remove",
+        inputs={"name": "top", "host": "pembroke"},
+        setup={
+            "display_running": False,
+            "session_key": "corpus-terminal-launcher-remove",
+            "identified": True,
+        },
+    ),
 )
 
 

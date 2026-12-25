@@ -252,7 +252,10 @@ session the terminal service already holds: letters, digits, `_`, `.` and `-`,
 at most 128 characters. `height` is in points; `0`, the default, fills the
 remaining space. A scene starts no program, so `command` is refused: to start
 one, add a `[[launcher]]` to `~/.punt-labs/lux/terminals.toml` and pick it from
-the Terminals menu.
+the Terminals menu. `terminal_launcher_add` adds one until the terminal service
+stops, if the user set `allow_runtime_launchers = true` in that file; do not set
+it for them. `terminal_launcher_ls` and `terminal_launcher_remove` list and
+remove.
 
 ```text
 Terminal:     {"kind": "terminal", "id": "term1", "session": "build-1"}

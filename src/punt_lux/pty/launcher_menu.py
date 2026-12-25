@@ -15,6 +15,7 @@ from punt_lux.pty.retry_pacing import RetryPacing
 from punt_lux.pty.terminal_start import TerminalStart
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.stream.launcher_requests import LauncherListing, LauncherListRequest
+from punt_lux.wire.stream.menu_name import MenuName
 
 if TYPE_CHECKING:
     from punt_lux.pty.menu_clients import TerminalClients
@@ -129,6 +130,8 @@ class LauncherMenu:
         )
         listing = await self._listing()
         listed = {self._LAUNCHER_PREFIX + name: name for name in listing.names}
+        for name in listing.added:
+            listed[self._LAUNCHER_PREFIX + name] = self._added_label(name)
         if count := listing.problem_count:
             noun = "problem" if count == 1 else "problems"
             listed[self._PROBLEMS_ID] = f"terminals.toml: {count} {noun}"
@@ -165,6 +168,13 @@ class LauncherMenu:
     async def _listing(self) -> LauncherListing:
         reply = await asyncio.to_thread(self._daemon.ask, LauncherListRequest(2))
         return LauncherListing.from_result(reply.result)
+
+    @staticmethod
+    def _added_label(name: str) -> str:
+        """Mark ``name`` as added, cut so the mark fits the label limit."""
+        mark = " (added)"
+        room = MenuName.MAX_LENGTH - len(mark)
+        return (name if len(name) <= room else f"{name[: room - 1]}\u2026") + mark
 
     @classmethod
     def _pacing(cls) -> RetryPacing:

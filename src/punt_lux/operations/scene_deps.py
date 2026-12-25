@@ -2,7 +2,7 @@
 
 Bundled into one value object so ``SceneOperations.__new__`` takes one
 parameter instead of one per collaborator (PY-OO-3): the four are always
-constructed together, by :meth:`Operations.for_store` or a test's own
+constructed together, by :meth:`OperationsDeps.concerns` or a test's own
 factory, never independently.
 """
 
