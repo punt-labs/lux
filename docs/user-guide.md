@@ -282,6 +282,14 @@ your computer, Terminals. Each click opens one more shell in its own frame, titl
 with the lowest number no open terminal holds. A frame closes when its
 shell exits, and its close button (×) ends the shell.
 
+From the keyboard, Ctrl+Shift+Return (Cmd+Return on macOS) opens a shell at once.
+Add Alt (Option on macOS) to choose first: the **New terminal** panel lists your
+hosts on the left and what each can start on the right. It opens on the selected
+frame's host with Shell chosen. Up and Down move, Tab or Left and Right change
+list, Return starts and Escape cancels. With the mouse, double-click what to
+start. With no terminal service connected there is nothing to choose, and the
+panel does not open.
+
 To start other programs from the same menu, list them in
 `~/.punt-labs/lux/terminals.toml`. `cwd` is optional, and so is `hosts`,
 which names the machines that offer the entry; without it every machine does:
@@ -351,7 +359,8 @@ and `Mod+Ctrl+T` are refused, because Lux reads Ctrl and Shift as part of `Mod`
 and could never see them pressed. A key is a letter, a digit, one of
 `= - ; , . / ' [ ] \` and the backtick, or `Return`, `Left`, `Right`, `Up`,
 `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`,
-`Backspace`, `Delete`, `Insert` or `F1` to `F12`. The actions are `new-terminal`, `close`,
+`Backspace`, `Delete`, `Insert` or `F1` to `F12`. The actions are `new-terminal`,
+`pick-terminal` (the New terminal panel, `Mod+Alt+Return`), `close`,
 `focus-left`, `focus-up`, `focus-right`, `focus-down`, `swap-left`,
 `swap-right`, `swap-up`, `swap-down`, `toggle-split`, `toggle-fullscreen`,
 `toggle-float`, `toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names`

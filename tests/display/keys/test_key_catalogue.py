@@ -17,6 +17,7 @@ def test_the_keys_panel_groups_are_frames_focus_layout_then_display() -> None:
 def test_the_frames_group_names_the_frame_actions() -> None:
     assert _listing()["Frames"] == [
         "New Terminal",
+        "New Terminal On...",
         "Close Frame",
         "Float / Tile Frame",
         "Full Screen",

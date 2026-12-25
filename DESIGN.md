@@ -11802,3 +11802,58 @@ several Hubs, and these are choices about the window. *Save every setting with
 its value:* a later change of default would never reach anyone.
 *Use HelloImGui's own settings file:* it holds window geometry in a format that
 belongs to the library, and does not cover these settings.
+
+## DES-142: A Panel Starts a Terminal on a Chosen Host
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-25
+
+**Tracker:** PL-2412
+
+**Builds on:** DES-063 (menu entries belong to applets), DES-099 and DES-100
+(menus and names), DES-131 (`keymap.toml`), DES-135 (the Keys panel), DES-140
+(themes), ADR-0008 (the terminal menu).
+
+**Context.** Ctrl+Shift+Return opens a shell on one host. Any other host, or a
+launcher, needed the mouse: Services, host, Terminals, launcher.
+
+**Decision.**
+
+1. *The menus are the list.* The Display already holds every host's Terminals
+   menu. `TerminalCatalogue` reads hosts and launchers from that copy, and
+   choosing one fires that menu item, exactly as a click does. There is no Hub
+   query, no wire message and no second list to fall out of step. An open panel
+   follows the menus as they change.
+2. *Found by id, not by label.* A host with a terminal service is one whose menu
+   holds the item registered under the shell's callback id. The daemon and the
+   Display take the ids from one shared class.
+3. *It opens on the selected frame's host*, with Shell chosen, so Return alone
+   starts a shell there.
+4. *One owner for a panel's life.* `PanelWindow` opens, closes, centres, focuses
+   and raises a window the Display draws itself. The Keys panel and this one both
+   use it.
+5. *Its keys are its own.* The panel acts on a press, so repeats and the release
+   come later, when a new terminal may have focus. `KeyDrain` keeps the keys that
+   were down at that moment from terminals until they are up. Other keys pass, so
+   typing that follows at once is not lost.
+6. *A panel without focus says so.* Its choices are drawn quiet and its hint dim,
+   because Return would go to the frame that has focus.
+7. *Nothing to choose, no panel.* With no terminal service the key opens nothing,
+   as Ctrl+Shift+Return does, and an open panel closes when its last host goes.
+   It never reports what is not running.
+8. *A choice is a name, never a row.* When the chosen host or launcher goes,
+   nothing is chosen and Return starts nothing, until it returns or another is
+   picked. A choice that slid to a neighbour could start the wrong program, on
+   the wrong machine, as Return is pressed.
+
+**Consequences.**
+
+- The default key is Ctrl+Shift+Alt+Return: the New Terminal key plus Alt. It
+  moves in `keymap.toml` as `pick-terminal`.
+- A launcher is listed only while its host's daemon has it registered.
+
+**Alternatives rejected.** *Ask the Hub for hosts and launchers:* a second list
+that could disagree with the menu. *A Hub-owned scene:* keys would cross to the
+Hub and back for each move. *A message when no service runs:* it reports on
+services in a place meant for choosing.

@@ -14,6 +14,7 @@ from punt_lux.pty.problems_frame import ProblemsFrame
 from punt_lux.pty.retry_pacing import RetryPacing
 from punt_lux.pty.terminal_start import TerminalStart
 from punt_lux.wire.operations import OpError
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 from punt_lux.wire.stream.launcher_requests import LauncherListing, LauncherListRequest
 from punt_lux.wire.stream.menu_name import MenuName
 
@@ -40,8 +41,6 @@ class LauncherMenu:
     FIRST_DELAY_S: ClassVar[float] = 0.5
     CAP_S: ClassVar[float] = 30.0
     REPEAT_EVERY: ClassVar[int] = 10  # attempts between reminders once capped
-    _SHELL_ID: ClassVar[str] = "terminal"
-    _LAUNCHER_PREFIX: ClassVar[str] = "launcher:"  # so no name can replace it
     _PROBLEMS_ID: ClassVar[str] = ProblemsFrame.SCENE
     # The Lux modifier plus Return, which the Display spells for its platform.
     _SHORTCUT: ClassVar[str] = "Mod+Return"
@@ -125,13 +124,16 @@ class LauncherMenu:
         callbacks = self._clients.client().callback
         self._require(
             await callbacks.register(
-                self._SHELL_ID, "New terminal", shortcut=self._SHORTCUT, leading=True
+                LauncherCallback().callback_id,
+                "New terminal",
+                shortcut=self._SHORTCUT,
+                leading=True,
             )
         )
         listing = await self._listing()
-        listed = {self._LAUNCHER_PREFIX + name: name for name in listing.names}
+        listed = {LauncherCallback(n).callback_id: n for n in listing.names}
         for name in listing.added:
-            listed[self._LAUNCHER_PREFIX + name] = self._added_label(name)
+            listed[LauncherCallback(name).callback_id] = self._added_label(name)
         if count := listing.problem_count:
             noun = "problem" if count == 1 else "problems"
             listed[self._PROBLEMS_ID] = f"terminals.toml: {count} {noun}"
@@ -157,13 +159,9 @@ class LauncherMenu:
         if callback == self._PROBLEMS_ID:
             await self._problems.open(self._listing)
             return
-        if callback == self._SHELL_ID:
-            launcher = ""
-        elif callback.startswith(self._LAUNCHER_PREFIX):
-            launcher = callback.removeprefix(self._LAUNCHER_PREFIX)
-        else:
+        if not LauncherCallback.owns(callback):
             return
-        await self._terminals.start(launcher)
+        await self._terminals.start(LauncherCallback.parse(callback).launcher)
 
     async def _listing(self) -> LauncherListing:
         reply = await asyncio.to_thread(self._daemon.ask, LauncherListRequest(2))

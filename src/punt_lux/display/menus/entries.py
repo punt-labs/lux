@@ -41,6 +41,10 @@ class MenuEntry(Protocol):
         """Return this entry showing and binding the chords ``chords`` gives."""
         ...
 
+    def items(self) -> Iterator[MenuItem]:
+        """Yield each clickable line at or under this entry."""
+        ...
+
 
 @final
 class MenuItem:
@@ -127,6 +131,19 @@ class MenuItem:
             enabled=self._enabled,
         )
 
+    @property
+    def key(self) -> str:
+        """Return what tells this item from every other: its salted label."""
+        return self._label
+
+    def activate(self) -> None:
+        """Do what a click on this item does."""
+        self._activate()
+
+    def items(self) -> Iterator[MenuItem]:
+        """Yield this item."""
+        yield self
+
     def bindings(self) -> Iterator[MenuBinding]:
         """Yield this item's shortcut with its action, when it is enabled.
 
@@ -168,6 +185,10 @@ class MenuSeparator:
     """A rule between groups of items."""
 
     __slots__ = ()
+
+    def items(self) -> Iterator[MenuItem]:
+        """Yield nothing: a rule is not clickable."""
+        return iter(())
 
     def bindings(self) -> Iterator[MenuBinding]:
         """Yield nothing: a rule has no shortcut."""

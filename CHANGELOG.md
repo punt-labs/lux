@@ -22,6 +22,13 @@
 
 ### Added
 
+- Start a terminal from the keyboard on any machine. Ctrl+Shift+Alt+Return
+  (Cmd+Option+Return on macOS) opens **New terminal**, a panel listing your hosts
+  and what each can start. It opens on the selected frame's host with Shell
+  chosen, so Return alone starts a shell there. Up and Down move, Tab or Left and
+  Right change list, Escape cancels, and a double click starts. In
+  `keymap.toml` the action is `pick-terminal`.
+
 - Terminal launchers. List programs in `~/.punt-labs/lux/terminals.toml`, one
   `[[launcher]]` table each with a `name`, a `command` and an optional `cwd`.
   They appear at Services, your host, Terminals, after New terminal, and clicking

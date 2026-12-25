@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import imgui
 
+from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.terminal.keymap import (
     CTRL,
     KEYMAP,
@@ -52,7 +53,7 @@ class KeyboardEvents:
         mods = terminal_mods()
         chars = KeyboardEvents._characters()
         sent = False
-        for imgui_key, ghostty_key in KEYMAP.items():
+        for imgui_key, ghostty_key in KeyClaims.shared().unwithheld(KEYMAP):
             key = imgui.Key(imgui_key)
             if imgui.is_key_pressed(key, repeat=True):
                 action = (

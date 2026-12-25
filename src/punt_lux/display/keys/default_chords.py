@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar, final
 
-from punt_lux.display.keys.chord import Chord
+from punt_lux.display.keys.chord import Chord, Modifier
 from punt_lux.display.keys.key_action import KeyAction
 
 __all__ = ["DefaultChords"]
@@ -12,7 +12,7 @@ __all__ = ["DefaultChords"]
 
 @final
 class DefaultChords:
-    """Own the default chords: the Lux modifier plus a key, for every action.
+    """Own the default chords: the Lux modifier plus a key, some with Alt.
 
     The platform decides only what the Lux modifier is: Ctrl+Shift on Linux and
     Windows, Cmd on macOS. A chord a desktop takes is moved in this table.
@@ -20,6 +20,7 @@ class DefaultChords:
 
     _KEYS: ClassVar[dict[KeyAction, str]] = {
         KeyAction.NEW_TERMINAL: "Return",
+        KeyAction.PICK_TERMINAL: "Return",
         KeyAction.CLOSE: "W",
         KeyAction.FOCUS_LEFT: "Left",
         KeyAction.FOCUS_UP: "Up",
@@ -35,9 +36,15 @@ class DefaultChords:
         KeyAction.TOGGLE_KEYS: "K",
         KeyAction.TOGGLE_NAMES: "N",
     }
+    # Actions that take Alt beside the Lux modifier.
+    _WITH_ALT: ClassVar[frozenset[KeyAction]] = frozenset({KeyAction.PICK_TERMINAL})
     __slots__ = ()
 
     @classmethod
     def table(cls) -> dict[KeyAction, Chord]:
         """Return the default chord of every action."""
-        return {action: Chord.lux(key) for action, key in cls._KEYS.items()}
+        alt = frozenset({Modifier.LUX, Modifier.ALT})
+        return {
+            action: Chord(key, alt) if action in cls._WITH_ALT else Chord.lux(key)
+            for action, key in cls._KEYS.items()
+        }
