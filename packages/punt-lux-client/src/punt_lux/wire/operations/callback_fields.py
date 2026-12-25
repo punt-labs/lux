@@ -13,7 +13,7 @@ __all__ = ["CallbackFields"]
 
 @dataclass(frozen=True, slots=True)
 class CallbackFields:
-    """The three raw fields a boundary hands ``RegisterCallbackRequest.parse``.
+    """The raw fields a boundary hands ``RegisterCallbackRequest.parse``.
 
     Bundles what an MCP tool, a CLI command, and the REST transport each
     collect from their own bare arguments (PY-OO-5, PY-IC-1) -- ``parse``
@@ -24,3 +24,4 @@ class CallbackFields:
     label: str
     frame_id: str | None = None  # absent for non-applet callbacks; applet-only, DES-063
     shortcut: str = ""
+    leading: bool = False

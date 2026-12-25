@@ -61,7 +61,10 @@ if TYPE_CHECKING:
         Unsubscribed,
         UpdateRequest,
     )
-    from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+    from punt_lux.wire.operations.callbacks import (
+        RegisterCallbackRequest,
+        UnregisterCallbackRequest,
+    )
     from punt_lux.wire.operations.display_frames import FrameStates
     from punt_lux.wire.operations.display_info import DisplayInfo
     from punt_lux.wire.operations.display_link import DisplayLinkState
@@ -326,6 +329,13 @@ class Operations:
     ) -> Ok | OpError:
         """Register a menu callback for the caller's session; the replicator pushes."""
         return self._callbacks.register_callback(request, scope=scope)
+
+    @Timed("unregister_callback")
+    def unregister_callback(
+        self, request: UnregisterCallbackRequest | OpError, *, scope: Scope
+    ) -> Ok | OpError:
+        """Withdraw one of the caller's menu callbacks; the replicator pushes."""
+        return self._callbacks.unregister_callback(request, scope=scope)
 
     def pending_callbacks(self, *, scope: Scope) -> tuple[CallbackInvocation, ...]:
         """Return the caller's held callback invocations without clearing them."""

@@ -37,7 +37,7 @@ def test_a_callback_may_name_the_frame_it_owns() -> None:
 def test_an_empty_field_is_rejected(field: str) -> None:
     values = {"id": "notes", "label": "Notes", field: ""}
     with pytest.raises(ValidationError):
-        SessionCallback(**values)
+        SessionCallback.model_validate(values)
 
 
 def test_an_id_with_the_separator_is_rejected() -> None:

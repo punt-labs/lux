@@ -8,7 +8,7 @@ from typing import Self
 from punt_lux.pty.peer import Peer
 from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.wire.stream.frames import Frame, FrameKind
-from punt_lux.wire.stream.session_events import SessionEvent
+from punt_lux.wire.stream.session_events import DaemonEvent
 
 
 class SessionWatchers:
@@ -18,7 +18,7 @@ class SessionWatchers:
     notice the loss, re-dial and reconcile against the session list.
     """
 
-    _queues: dict[Peer, deque[SessionEvent]]
+    _queues: dict[Peer, deque[DaemonEvent]]
     _limit: int
 
     def __new__(cls, limit: int = 64) -> Self:
@@ -45,7 +45,7 @@ class SessionWatchers:
         """Forget ``peer`` after its connection went away."""
         self._queues.pop(peer, None)
 
-    def publish(self, event: SessionEvent) -> None:
+    def publish(self, event: DaemonEvent) -> None:
         """Queue ``event`` for every watcher, dropping any that overflow."""
         for peer, queue in tuple(self._queues.items()):
             queue.append(event)
@@ -64,7 +64,7 @@ class SessionWatchers:
             elif queue and not peer.wants_write:
                 self._send(peer, queue)
 
-    def _send(self, peer: Peer, queue: deque[SessionEvent]) -> None:
+    def _send(self, peer: Peer, queue: deque[DaemonEvent]) -> None:
         try:
             while queue:
                 peer.queue(Frame(0, FrameKind.DATA, queue[0].encode()))

@@ -11,6 +11,7 @@ from punt_lux.pty.session_refusal import SessionNotFoundError
 from punt_lux.pty.session_spec import SessionSpec
 
 if TYPE_CHECKING:
+    from punt_lux.pty.launcher import Launcher
     from punt_lux.pty.session import TerminalSession
     from punt_lux.wire.stream.new_request import NewRequest
 
@@ -47,11 +48,10 @@ class LiveSessions:
         session = self._sessions.get(name)
         return session if session is not None and session.running else None
 
-    def spec(self, request: NewRequest) -> SessionSpec:
+    def spec(self, request: NewRequest, launcher: Launcher) -> SessionSpec:
         """Name a session about to start: a fresh id and a label no live one holds."""
-        return SessionSpec(
-            self._ids.next(), self._labels.unique(request.label), request
-        )
+        label = self._labels.unique(request.label, launcher.name)
+        return SessionSpec(self._ids.next(), label, request, launcher)
 
     def add(self, session: TerminalSession) -> None:
         """Hold ``session`` and reserve its label."""

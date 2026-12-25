@@ -22,6 +22,19 @@
 
 ### Added
 
+- Terminal launchers. List programs in `~/.punt-labs/lux/terminals.toml`, one
+  `[[launcher]]` table each with a `name`, a `command` and an optional `cwd`.
+  They appear at Services, your host, Terminals, after New terminal, and clicking
+  one opens a terminal running it. The menu follows the file while Lux runs:
+  launchers you add, rename or delete change there. A file with a mistake keeps
+  the last good list, and a bad entry is skipped alone. The menu then shows
+  "terminals.toml: 2 problems"; click it to read what to fix.
+
+- A click that starts no terminal opens a frame saying why.
+
+- `lux callback unregister` removes a menu callback you registered. It is also an
+  MCP tool, a REST route and a client method.
+
 - OpenCode's Lux sidebar shows connection status, wake and this conversation's
   scenes. Closing a frame in Display removes its scenes from the owner's
   sidebar. Click the heading to collapse it. Use `/lux/connect` to connect

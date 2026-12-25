@@ -70,10 +70,19 @@ def test_claiming_a_live_label_is_refused() -> None:
 
 def test_a_spec_for_an_unlisted_launcher_cannot_exist() -> None:
     SessionSpec("t0.1", "work", NewRequest(1))
-    with pytest.raises(ValueError, match="unknown launcher"):
+    with pytest.raises(ValueError, match="names launcher"):
         SessionSpec("t0.2", "work", NewRequest(2, launcher="htop"))
 
 
 def test_a_spec_names_its_session_in_a_listing() -> None:
     spec = SessionSpec("t0.1", "work", NewRequest(1, "work"))
     assert spec.identity() == {"session": "t0.1", "label": "work", "launcher": ""}
+
+
+@pytest.mark.parametrize("name", ["claude", "a{0}b"])
+def test_a_launcher_names_its_sessions_and_numbers_the_next(name: str) -> None:
+    labels = SessionLabels()
+    labels.claim(Held("t0.1", labels.unique("", name)))
+    second = labels.unique("", name)
+    labels.claim(Held("t0.2", second))
+    assert (second, labels.unique("", name)) == (f"{name} (2)", f"{name} (3)")

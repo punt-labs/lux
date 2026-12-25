@@ -140,3 +140,9 @@ def test_an_unexpected_error_reaches_the_caller_as_a_fixed_message_and_the_log_k
     assert "/Users/someone" not in reply.error
     assert reply.error
     assert "/Users/someone/private/dir" in caplog.text
+
+
+def test_a_refused_launcher_holds_no_retry_token() -> None:
+    core = SessionCore(FakeFactory())
+    failure_of(core, NewRequest(2, launcher="no-such-launcher", token="a"))
+    assert core.create(NewRequest(3, "x", token="a")).label == "x"

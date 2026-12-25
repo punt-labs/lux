@@ -46,6 +46,7 @@ _EXPECTED_WRITES = {
     "attach",
     "detach",
     "register_callback",
+    "unregister_callback",
 }
 _EXPECTED_READS: set[str] = set()
 

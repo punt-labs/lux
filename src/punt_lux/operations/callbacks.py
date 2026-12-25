@@ -33,7 +33,10 @@ if TYPE_CHECKING:
     from punt_lux.hub.registry_outcomes import CallbackRegistration
     from punt_lux.operations.ports import DirtyMarker
     from punt_lux.wire.model.scope import Scope
-    from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+    from punt_lux.wire.operations.callbacks import (
+        RegisterCallbackRequest,
+        UnregisterCallbackRequest,
+    )
 
 __all__ = ["CallbackOperations"]
 
@@ -95,6 +98,21 @@ class CallbackOperations:
                 scope.connection_id, request.callback, scope.client_host
             )
         )
+
+    def unregister_callback(
+        self, request: UnregisterCallbackRequest | OpError, *, scope: Scope
+    ) -> Ok | OpError:
+        """Withdraw the caller's own callback; one already gone is ``Ok``.
+
+        It acts on the caller's connection alone, so no other client's entry can
+        be named. A click already routed is still delivered.
+        """
+        if isinstance(request, OpError):
+            return request
+        self._lifecycle.unregister_callback(
+            scope.connection_id, request.callback_id, scope.client_host
+        )
+        return Ok()
 
     @staticmethod
     def _registered(outcome: CallbackRegistration) -> Ok | OpError:

@@ -200,6 +200,18 @@ class ClientLifecycle:
             self._announce(connection_id, registration.presence)
             return registration.outcome
 
+    def unregister_callback(
+        self, connection_id: ConnectionId, callback_id: str, host: ClientHost
+    ) -> None:
+        """Withdraw the connection's own ``callback_id`` and pay what that owes.
+
+        Contact first, and both under one store hold, as registration is.
+        """
+        with self._lock.write():
+            self._renew(connection_id, host)
+            change = self._writes.unregister_callback(connection_id, callback_id)
+            self._announce(connection_id, change)
+
     def register_service(
         self, connection_id: ConnectionId, service: str, host: ClientHost
     ) -> ServiceRegistration:

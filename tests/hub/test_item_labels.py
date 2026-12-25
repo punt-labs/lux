@@ -59,3 +59,11 @@ def test_a_survivor_keeps_its_number_when_the_plain_holder_leaves() -> None:
     read = labels.numbered([_action("b", "Alerts")])
 
     assert _labels(read) == {"b": "Alerts (2)"}
+
+
+def test_a_leading_command_comes_before_every_label() -> None:
+    leading = MenuAction(id="1", label="New terminal", leading=True)
+
+    numbered = ItemLabels().numbered([_action("2", "Aider"), leading])
+
+    assert [a.label for a in numbered] == ["New terminal", "Aider"]

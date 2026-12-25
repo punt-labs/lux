@@ -105,6 +105,8 @@ class SessionCallback(BaseModel):
     frame_id: str | None = Field(default=None, pattern=NONBLANK_FRAME_ID)
     # The chord that fires this command, as a menu item spells it ("Mod+Return").
     shortcut: str = ""
+    # Listed before every command that is not leading, whatever its label.
+    leading: bool = False
 
     @property
     def menu_shortcut(self) -> str | None:  # PY-TS-14 OK: a menu item may have none

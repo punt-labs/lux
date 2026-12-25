@@ -20,7 +20,12 @@ from punt_lux.wire.stream.control import ControlCodec, ControlRequest
 from punt_lux.wire.stream.control_json import ControlJson
 from punt_lux.wire.stream.frames import Frame, FrameError, FrameKind
 from punt_lux.wire.stream.replies import FailureReply, Reply, ReplyCodec, SuccessReply
-from punt_lux.wire.stream.session_events import SessionEvent, WatchRequest
+from punt_lux.wire.stream.session_events import (
+    DaemonEvent,
+    LaunchersChanged,
+    SessionEvent,
+    WatchRequest,
+)
 from punt_lux.wire.stream.session_requests import ListRequest
 
 
@@ -34,7 +39,7 @@ class SessionWatch:
     """
 
     _peer: Peer
-    _events: deque[SessionEvent]
+    _events: deque[DaemonEvent]
     _replies: deque[Reply]
     _next_id: int
 
@@ -70,13 +75,13 @@ class SessionWatch:
         """
         return SessionListing.from_result(self._ask(ListRequest).result)
 
-    def drain(self) -> list[SessionEvent]:
+    def drain(self) -> list[DaemonEvent]:
         """Hand over, in arrival order, the events received so far."""
         events = list(self._events)
         self._events.clear()
         return events
 
-    def events(self, timeout: float) -> list[SessionEvent]:
+    def events(self, timeout: float) -> list[DaemonEvent]:
         """Wait up to ``timeout`` seconds for events; return those received.
 
         Raises:
@@ -122,7 +127,12 @@ class SessionWatch:
         try:
             fields = ControlJson.parse(frame.payload)
             if "event" in fields:
-                self._events.append(SessionEvent.from_dict(fields))
+                event = (
+                    LaunchersChanged
+                    if fields["event"] == LaunchersChanged.KIND
+                    else SessionEvent
+                )
+                self._events.append(event.from_dict(fields))
             else:
                 self._replies.append(ReplyCodec.decode(frame.payload))
         except ValueError as error:

@@ -34,6 +34,7 @@ from punt_lux.tools.subscribe_tools import (
     publish,
     recv,
     register_callback,
+    unregister_callback,
     subscribe,
     unsubscribe,
 )
@@ -65,6 +66,7 @@ __all__ = [
     "show_outcome",
     "show_table",
     "subscribe",
+    "unregister_callback",
     "unsubscribe",
     "update",
 ]
