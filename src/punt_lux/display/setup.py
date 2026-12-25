@@ -13,6 +13,12 @@ from punt_lux.display.keys.display_keys import DisplayKeys
 from punt_lux.display.keys.keymap_file import KeymapFile
 from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_host import MarkdownHost
+from punt_lux.display.settings import (
+    ALWAYS_ON_TOP,
+    RememberedChrome,
+    SettingsFile,
+    SettingsStore,
+)
 from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
 from punt_lux.wire.model.elements.markdown_option_groups import (
     MarkdownDialect,
@@ -24,6 +30,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.display.keys.key_layout import KeyLayout
+    from punt_lux.display.window_chrome import WindowChromeCommands
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +69,21 @@ class DisplaySetup:
     def keys(layout: KeyLayout, toggle_names: Callable[[], None]) -> DisplayKeys:
         """Return the Display's Keys panel and key dispatch over one layout."""
         return DisplayKeys(layout, toggle_names)
+
+    @staticmethod
+    def settings_store() -> SettingsStore:
+        """Return the settings, holding their defaults until a file is named."""
+        return SettingsStore()
+
+    @staticmethod
+    def keep_settings(store: SettingsStore, record_error: ErrorRecorder) -> None:
+        """Restore the user's settings file into ``store`` and save to it."""
+        store.keep_in(SettingsFile.at_home(), record_error)
+
+    @staticmethod
+    def chrome(live: WindowChromeCommands, store: SettingsStore) -> RememberedChrome:
+        """Return the window commands, keeping Always on Top in ``store``."""
+        return RememberedChrome(live, store.choice(ALWAYS_ON_TOP))
 
     @staticmethod
     def parameters() -> Any:

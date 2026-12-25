@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from punt_lux.display.content_fits import ContentFits
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
+    from punt_lux.display.settings import Choice
     from punt_lux.display.tiling.tile_action import TileAction
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
@@ -58,10 +59,11 @@ class TiledFrames:
         scenes: SceneReplica,
         emit: Callable[[RemoteEventHandlerInvocation], None],
         fits: ContentFits,
+        tiling: Choice[bool] | None = None,  # PY-TS-14 OK: None keeps nothing
     ) -> Self:
         """Build the layout over ``scenes``; ``emit`` queues a frame end for the Hub."""
         self = super().__new__(cls)
-        self._layout = TileLayout(ReplicaFramePort(scenes, emit))
+        self._layout = TileLayout(ReplicaFramePort(scenes, emit), tiling=tiling)
         self._driver = LayoutDriver(self._layout)
         self._scenes = scenes
         self._fits = fits

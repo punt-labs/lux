@@ -116,8 +116,39 @@ Ctrl+Shift+N (Cmd+N) shows or hides the frame names.
 
 **Lux ▸ Settings** holds Theme, **Tile Frames**, **Frame Names**, Always on
 Top, Borderless and Opacity. Tile Frames turns tiling on or off. Frame Names
-shows or hides the names in the frame borders; both are on by default. Neither
-setting is kept when the window restarts.
+shows or hides the names in the frame borders; both are on by default.
+
+Every choice under Lux ▸ Settings, and the font size from **Lux ▸ Increase
+Font** and **Decrease Font**, is saved and is back when the window restarts. A
+window manager may ignore Always on Top, Borderless or Opacity; your choice is
+saved all the same. Where frames sit, and which ones float or are docked, is not
+saved.
+
+The choices are kept in `~/.punt-labs/lux/display.toml`, which holds only what
+you have chosen:
+
+```toml
+theme = "light"
+tile_frames = false
+frame_names = false
+always_on_top = true
+borderless = true
+opacity = 0.75        # 0.25 to 1.0
+font_scale = 1.2      # 0.5 to 3.0
+```
+
+The window reads the file when it starts, so a value you edit by hand takes
+effect after `lux display restart`. Saving a choice rewrites the file: it is read
+again first, so your edits are kept and only choices not yet saved are laid over
+them. Keys Lux does not know are kept, comments are not.
+
+`lux error ls` reports a value Lux cannot use (that setting takes its default)
+and a file it cannot read (every setting takes its default). A file that does not
+parse at the next save is renamed to `display.toml.unread` (then
+`display.toml.unread.1`, and so on) before a new one is written, and
+`lux error ls` reports that too, naming the new file. If saving fails,
+the change still applies and Lux keeps trying; a restart before it succeeds may
+bring the earlier choice back.
 
 Theme offers two: **Dark** (the default, light on dark) and **Light**
 (dark on white). One choice changes the bars, menus, frames, widgets and
@@ -126,7 +157,6 @@ colours change at once, and the shells keep running. The selected frame has a
 solid border in the text's ink colour. Terminal text that would be hard to
 read on its background, whatever colour the program chose, is darkened or
 lightened in the same hue until it reads; block and Powerline shapes stay as sent.
-The choice is not kept when the window restarts.
 
 ## Sessions, Applets, and the Projects Menu
 

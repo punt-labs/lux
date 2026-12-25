@@ -1,0 +1,76 @@
+"""SettingsStore -- every choice the person made, and keeping them on disk."""
+
+from __future__ import annotations
+
+import time
+from typing import TYPE_CHECKING, Protocol, Self, final
+
+from punt_lux.display.settings.choice import Choice
+from punt_lux.display.settings.saved_settings import SavedSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_lux.display.display_log import ErrorRecorder
+    from punt_lux.display.settings.setting import Setting
+    from punt_lux.display.settings.settings_file import SettingsFile
+
+__all__ = ["SettingsStore"]
+
+
+class _Restorable(Protocol):
+    """The part of a choice the store drives when it reads the file."""
+
+    def restore(self, saved: object) -> None: ...
+
+
+@final
+class SettingsStore:
+    """Hand out one :class:`Choice` per setting, holding what was saved for it.
+
+    Nothing is read or written until :meth:`keep_in` names a file, so a render
+    loop that never opens a window touches no file.
+    """
+
+    _choices: dict[str, _Restorable]
+    _saved: SavedSettings
+    __slots__ = ("_choices", "_saved")
+
+    def __new__(cls, clock: Callable[[], float] = time.monotonic) -> Self:
+        self = super().__new__(cls)
+        self._choices = {}
+        self._saved = SavedSettings(clock)
+        return self
+
+    def choice[T: (bool, float, str)](self, setting: Setting[T]) -> Choice[T]:
+        """Return the choice for ``setting``, holding what was saved for it.
+
+        Every choice is handed out before a file is opened.
+        """
+        choice = Choice(setting, self._saved.choose)
+        self._choices[setting.key] = choice
+        self._restore(setting.key)
+        return choice
+
+    def keep_in(self, file: SettingsFile, record_error: ErrorRecorder) -> None:
+        """Restore what ``file`` holds, and save every later choice to it."""
+        self._saved.open(file, record_error)
+        for key in self._choices:
+            self._restore(key)
+
+    def retry_if_due(self) -> None:
+        """Try a save that failed again, once its wait is over."""
+        self._saved.retry_if_due()
+
+    def save_owed(self) -> None:
+        """Try a save that failed once more now: there is no later to wait for."""
+        self._saved.save_owed()
+
+    def _restore(self, key: str) -> None:
+        held = self._saved.held()
+        if key not in held:
+            return
+        try:
+            self._choices[key].restore(held[key])
+        except ValueError as exc:
+            self._saved.report(f"{exc}; using the default")

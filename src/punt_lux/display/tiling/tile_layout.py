@@ -16,6 +16,7 @@ from punt_lux.wire.model.geometry import Rect
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from punt_lux.display.settings import Choice
     from punt_lux.display.tiling.frame_port import FramePort
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -63,14 +64,17 @@ class TileLayout:
     )
 
     def __new__(
-        cls, port: FramePort, gaps: Gaps | None = None
-    ) -> Self:  # PY-TS-14 OK: None is the minimal spacing
+        cls,
+        port: FramePort,
+        gaps: Gaps | None = None,  # PY-TS-14 OK: None is the minimal spacing
+        tiling: Choice[bool] | None = None,  # PY-TS-14 OK: None keeps nothing
+    ) -> Self:
         self = super().__new__(cls)
         self._port = port
         self._gaps = Gaps.minimal() if gaps is None else gaps
         self._tree = SplitTree()
         self._ring = FocusRing()
-        self._modes = FrameModes()
+        self._modes = FrameModes(tiling)
         self._region = Rect(0.0, 0.0, 0.0, 0.0)
         self._rects = {}
         self._focus_request = None
