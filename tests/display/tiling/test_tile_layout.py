@@ -389,12 +389,12 @@ def _assert_invariants(layout: TileLayout, live: list[HubScopedKey]) -> None:
             )
 
 
-def test_tile_actions_other_than_close_do_nothing_while_tiling_is_off() -> None:
+def test_tile_actions_but_close_and_dock_do_nothing_while_tiling_is_off() -> None:
     layout = layout_of(A, B)
     layout.set_tiling(on=False)
     before = layout.selected
     for action in TileAction:
-        if action is not TileAction.CLOSE:
+        if action not in (TileAction.CLOSE, TileAction.DOCK_FRAME):
             layout.apply(action)
     assert (layout.selected, layout.is_tiling) == (before, False)
     assert layout.is_full_screen is False

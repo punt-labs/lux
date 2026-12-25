@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.display_log import ErrorRecorder
+    from punt_lux.display.keys.display_keys import DisplayPanel
     from punt_lux.display.keys.key_layout import KeyLayout
     from punt_lux.display.window_chrome import WindowChromeCommands
 
@@ -66,9 +67,13 @@ class DisplaySetup:
         return KeymapFile.at_home().layout(Platform.current(), record_error)
 
     @staticmethod
-    def keys(layout: KeyLayout, toggle_names: Callable[[], None]) -> DisplayKeys:
+    def keys(
+        layout: KeyLayout,
+        toggle_names: Callable[[], None],
+        performance: DisplayPanel,
+    ) -> DisplayKeys:
         """Return the Display's Keys panel and key dispatch over one layout."""
-        return DisplayKeys(layout, toggle_names)
+        return DisplayKeys(layout, toggle_names, performance)
 
     @staticmethod
     def settings_store() -> SettingsStore:

@@ -22,6 +22,11 @@
 
 ### Added
 
+- Dock and undock from the keyboard. Ctrl+Shift+Alt+S (Cmd+Option+S on macOS)
+  puts the focused frame, tiled or floating, in the dock. Ctrl+Shift+S (Cmd+S)
+  brings back the last frame you docked, and again the one before it. In
+  `keymap.toml` the actions are `dock-frame` and `undock-frame`.
+
 - Programs in a terminal learn whether Lux is Light or Dark. One that asks its
   terminal for colours gets the theme's, and one that asked to be told of
   changes (terminal mode 2031) is told when you switch. An attached tmux is
@@ -160,6 +165,13 @@
   `~/.punt-labs/lux/terminals.toml`.
 
 ### Fixed
+
+- Help > Performance stays above your frames. A click on a tiled frame used to
+  hide it. Choosing it again brings it to the front, Escape or Close Frame shuts
+  it, and it opens in the middle of the window.
+
+- A frame you floated or tiled by hand keeps that choice through the dock. It used
+  to come back the way it first opened.
 
 - `lux scene clear ""` is refused. An empty scene id used to clear every scene you
   own, for example from a script with an unset variable. A scene id may now

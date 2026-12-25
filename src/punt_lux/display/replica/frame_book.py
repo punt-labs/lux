@@ -190,6 +190,13 @@ class FrameBook:
         self._on_raised(HubScopedKey(frame.hub, frame.frame_id))
         return True
 
+    def restore_last_docked(self) -> None:
+        """Bring back the frame docked latest; with nothing docked, do nothing."""
+        if docked := self.docked():
+            last = max(docked, key=lambda f: f.docked_at)
+            last.restore()
+            self._on_raised(HubScopedKey(last.hub, last.frame_id))
+
     def reassign_scenes_of(self, departed_fd: int, orphan_fd: int) -> None:
         """Transfer framed scenes to a surviving co-owner or the orphan descriptor.
 

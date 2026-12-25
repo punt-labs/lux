@@ -8,7 +8,8 @@ answers to.
 
 from __future__ import annotations
 
-from typing import Self, final
+from itertools import count
+from typing import ClassVar, Self, final
 
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 
@@ -19,10 +20,13 @@ __all__ = ["FramePlacement"]
 class FramePlacement:
     """Where a frame is on screen: visibility, active tab, cascade slot."""
 
-    _visibility: FrameVisibility
+    # One count for every frame, so docked frames compare by when they docked.
+    _DOCKINGS: ClassVar[count[int]] = count(1)
+
+    _docked_at: int  # 0 while on screen
     _active_tab: str | None
     _cascade_index: int
-    __slots__ = ("_active_tab", "_cascade_index", "_visibility")
+    __slots__ = ("_active_tab", "_cascade_index", "_docked_at")
 
     def __new__(
         cls,
@@ -32,22 +36,26 @@ class FramePlacement:
         cascade_index: int = 0,
     ) -> Self:
         self = super().__new__(cls)
-        self._visibility = visibility
+        self._docked_at = (
+            next(cls._DOCKINGS) if visibility is FrameVisibility.DOCKED else 0
+        )
         self._active_tab = active_tab
         self._cascade_index = cascade_index
         return self
 
     @property
     def visibility(self) -> FrameVisibility:
-        return self._visibility
+        if self._docked_at:
+            return FrameVisibility.DOCKED
+        return FrameVisibility.ON_SCREEN
 
     @property
     def is_on_screen(self) -> bool:
-        return self._visibility.is_on_screen
+        return not self._docked_at
 
     @property
     def is_docked(self) -> bool:
-        return self._visibility.is_docked
+        return self._docked_at > 0
 
     @property
     def active_tab(self) -> str | None:
@@ -61,8 +69,14 @@ class FramePlacement:
     def cascade_index(self) -> int:
         return self._cascade_index
 
+    @property
+    def docked_at(self) -> int:
+        """Where this docking falls among all dockings; larger is later, 0 is none."""
+        return self._docked_at
+
     def minimize(self) -> None:
-        self._visibility = FrameVisibility.DOCKED
+        if not self.is_docked:
+            self._docked_at = next(self._DOCKINGS)
 
     def restore(self) -> None:
-        self._visibility = FrameVisibility.ON_SCREEN
+        self._docked_at = 0

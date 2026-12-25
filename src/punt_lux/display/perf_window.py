@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, Self, final
 
+from punt_lux.display.keys.panel_window import PanelWindow
 from punt_lux.display.perf_chart import FpsChart
 from punt_lux.display.perf_readout import PerfReadout
 from punt_lux.display.perf_series import FpsSeries
@@ -43,10 +44,10 @@ class PerfWindow:
     _read_summary: Callable[[], FrameSummary]
     _chart: PerfChart
     _clock: Callable[[], float]
-    _open: bool
+    _window: PanelWindow
     _shown: tuple[PerfReadout, FpsSeries]  # set by the refresh before any draw
     _read_at: float
-    __slots__ = ("_chart", "_clock", "_open", "_read_at", "_read_summary", "_shown")
+    __slots__ = ("_chart", "_clock", "_read_at", "_read_summary", "_shown", "_window")
 
     def __new__(
         cls,
@@ -59,7 +60,7 @@ class PerfWindow:
         self._read_summary = read_summary
         self._chart = chart
         self._clock = clock
-        self._open = False
+        self._window = PanelWindow("Performance###performance")
         self._read_at = float("-inf")
         return self
 
@@ -71,30 +72,34 @@ class PerfWindow:
     @property
     def is_open(self) -> bool:
         """Return whether the window is showing."""
-        return self._open
+        return self._window.is_open
 
     def open(self) -> None:
-        """Show the window; the next frame reads a fresh summary."""
-        self._open = True
+        """Show the window in front, with focus; the next frame reads afresh."""
+        self._window.open()
         self._read_at = float("-inf")
 
+    @property
+    def has_focus(self) -> bool:
+        """Return whether the window reads the keyboard."""
+        return self._window.has_focus
+
+    @property
+    def raised_at(self) -> int:
+        """Return when the window was last opened or clicked."""
+        return self._window.raised_at
+
+    def take_close(self) -> bool:
+        """Shut the window and return True if it has focus, else say no."""
+        return self._window.take_close()
+
     def render(self, imgui: Any) -> None:
-        """Draw the window while it is open."""
-        if not self._open:
+        """Draw the window while it is open, above every tiled frame."""
+        if not self.is_open:
             return
         self._refresh()
         imgui.set_next_window_size((self._WIDTH, 0), imgui.Cond_.first_use_ever.value)
-        wants_open = True  # ImGui writes the close button's answer back
-        _, still_open = imgui.begin(
-            "Performance###performance", wants_open, self._flags(imgui)
-        )
-        try:
-            if not still_open:
-                self._open = False
-                return
-            self._draw_body(imgui)
-        finally:
-            imgui.end()  # a raising chart must not leave the window stack unbalanced
+        self._window.render(imgui, 0, self._draw_body)
 
     def _refresh(self) -> None:
         now = self._clock()
@@ -112,8 +117,3 @@ class PerfWindow:
             return
         imgui.separator()
         self._chart.paint(series)
-
-    @staticmethod
-    def _flags(imgui: Any) -> int:
-        flags = imgui.WindowFlags_
-        return int(flags.no_collapse.value | flags.always_auto_resize.value)

@@ -154,8 +154,16 @@ class TableColumnFlags:
 class HoveredFlags:
     """ImGui's ``HoveredFlags_`` enum, narrowed to the glyph's flags."""
 
+    child_windows = Flag(1)
     allow_when_blocked_by_popup = Flag(8)
     allow_when_blocked_by_active_item = Flag(32)
+
+
+@final
+class PopupFlags:
+    """ImGui's ``PopupFlags_`` enum, narrowed to the any-popup question."""
+
+    any_popup_id = Flag(128)
 
 
 @final
@@ -309,6 +317,7 @@ class FakeImGui:
     TableColumnFlags_ = TableColumnFlags
     Col_ = Col
     StyleVar_ = StyleVar
+    PopupFlags_ = PopupFlags
     Key = Key
 
     _escape: bool
@@ -474,7 +483,7 @@ class FakeImGui:
     def end_main_menu_bar(self) -> None:
         """Close the menu bar."""
 
-    def is_popup_open(self, _label: str) -> bool:
+    def is_popup_open(self, _label: str, _flags: int = 0) -> bool:
         """Report no menu as open: the double has no popup stack to ask."""
         return False
 

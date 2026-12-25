@@ -124,6 +124,10 @@ class SceneReplica:
         """Restore the named frame in its Hub's scope and raise it; report if held."""
         return self._book.restore(frame_id, hub)
 
+    def restore_last_docked(self) -> None:
+        """Bring back and raise the frame docked latest, if any is docked."""
+        self._book.restore_last_docked()
+
     def on_screen_frames(self) -> list[Frame]:
         """Return the frames the renderer paints."""
         return self._book.on_screen()

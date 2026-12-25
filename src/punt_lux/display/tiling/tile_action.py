@@ -11,6 +11,7 @@ class TileAction(Enum):
     """One request to the layout; no behaviour of its own."""
 
     CLOSE = "close"
+    DOCK_FRAME = "dock_frame"
     FOCUS_LEFT = "focus_left"
     FOCUS_UP = "focus_up"
     FOCUS_RIGHT = "focus_right"

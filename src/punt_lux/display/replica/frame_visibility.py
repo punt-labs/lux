@@ -29,13 +29,3 @@ class FrameVisibility(Enum):
 
     DOCKED = "docked"
     """Not painted; carries a pill in the dock bar."""
-
-    @property
-    def is_on_screen(self) -> bool:
-        """Whether a frame in this visibility is painted."""
-        return self is FrameVisibility.ON_SCREEN
-
-    @property
-    def is_docked(self) -> bool:
-        """Whether a frame in this visibility shows a dock pill."""
-        return self is FrameVisibility.DOCKED
