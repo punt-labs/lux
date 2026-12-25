@@ -95,9 +95,9 @@ export async function readiness({ client, session, location, expectWake }, demo,
     const turn = automatic && expectWake(id === 'menu' ? 'lux.menu' : topic, scene_id)
     if (id === 'menu') {
       // The private Linux Display has one project and one agent menu.
-      demo('click', 130, 10)
+      demo('click', 152, 15)
       demo('screenshot', join(artifacts, 'inbox-menu.png'))
-      demo('click', 135, 32)
+      demo('click', 155, 49)
     } else {
       const rect = rectangle(rects, id)
       // The tree's first line is its label. Its single leaf is the last row.
