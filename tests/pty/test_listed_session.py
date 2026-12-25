@@ -11,14 +11,21 @@ def test_a_well_formed_row_is_kept_with_its_fields() -> None:
     [row] = ListedSession.well_formed(
         [{"session": "s1", "label": "Terminal", "state": "running"}]
     )
-    assert (row.session, row.label, row.is_running) == ("s1", "Terminal", True)
+    assert (row.session, row.label, row.is_live) == ("s1", "Terminal", True)
 
 
-def test_a_row_in_another_state_is_not_running() -> None:
+def test_a_held_row_is_live() -> None:
+    [row] = ListedSession.well_formed(
+        [{"session": "s1", "label": "Terminal", "state": "held"}]
+    )
+    assert row.is_live
+
+
+def test_a_row_in_another_state_is_not_live() -> None:
     [row] = ListedSession.well_formed(
         [{"session": "s1", "label": "Terminal", "state": "exited"}]
     )
-    assert not row.is_running
+    assert not row.is_live
 
 
 @pytest.mark.parametrize(

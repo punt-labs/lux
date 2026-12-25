@@ -39,7 +39,7 @@ def _hub(daemon: Path) -> StubHub:
 
 def _running(daemon: Path) -> set[str]:
     reply = DaemonExchange(daemon).ask(ListRequest(2))
-    return set(SessionListing.from_result(reply.result).running)
+    return set(SessionListing.from_result(reply.result).live)
 
 
 def test_a_terminal_window_is_owned_and_ended_by_its_owner(

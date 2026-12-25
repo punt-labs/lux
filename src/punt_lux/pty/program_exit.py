@@ -2,32 +2,72 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self
+import math
+import time
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.session_state import SessionState
 
 if TYPE_CHECKING:
+    from punt_lux.pty.hold_rule import HoldRule
     from punt_lux.pty.process_port import ProcessPort
     from punt_lux.pty.session_lifecycle import SessionLifecycle
 
-ENDED_NOTICE = b"\r\n\x1b[?2026l\x1b[2m[process exited]\x1b[0m"
-
 
 class ProgramExit:
-    """Move a session from running to exited when its process is gone."""
+    """Move a session from running to exited or held when its program is gone.
+
+    The terminal closes before the program's status can be read. Until then the
+    session still runs and nothing is signalled, since a hang-up would replace
+    the status.
+    """
+
+    STATUS_WAIT_S: ClassVar[float] = 1.0
+    # Whatever the program left set, the line must read as plain text and the
+    # mouse must scroll and select: cancel a half-sent sequence, then plain
+    # attributes, the ASCII character set and no mouse reporting. The screen
+    # itself stays as the program left it.
+    PLAIN: ClassVar[bytes] = (
+        b"\x18\x1b[0m\x0f\x1b(B"
+        b"\x1b[?9l\x1b[?1000l\x1b[?1001l\x1b[?1002l\x1b[?1003l"
+        b"\x1b[?1005l\x1b[?1006l\x1b[?1015l\x1b[?1016l"
+    )
 
     _process: ProcessPort
     _lifecycle: SessionLifecycle
+    _rule: HoldRule
+    _started: float
+    _closed_at: float  # infinite while the program's terminal is open
 
-    def __new__(cls, process: ProcessPort, lifecycle: SessionLifecycle) -> Self:
+    def __new__(
+        cls, process: ProcessPort, lifecycle: SessionLifecycle, rule: HoldRule
+    ) -> Self:
         self = super().__new__(cls)
-        self._process, self._lifecycle = process, lifecycle
+        self._process, self._lifecycle, self._rule = process, lifecycle, rule
+        self._started = time.monotonic()
+        self._closed_at = math.inf
         return self
 
     def notice(self) -> bytes:
-        """Return the screen notice the moment the program is first seen gone."""
+        """Return the screen notice once the program's ending is known."""
         if self._process.alive or self._lifecycle.state is not SessionState.RUNNING:
             return b""
+        now = time.monotonic()
+        self._closed_at = min(self._closed_at, now)
+        status = self._process.exit_code
+        if status is None and now - self._closed_at < self.STATUS_WAIT_S:
+            return b""
         self._process.close()  # retain the screen, not an exhausted master FD
-        self._lifecycle.state = SessionState.EXITED
-        return ENDED_NOTICE
+        if status is None:  # it outlived its terminal and is hung up
+            return self._end("", held=self._rule.holds_hung_up())
+        alive_s = self._closed_at - self._started
+        refused = self._process.directory_refused
+        held = self._rule.holds(status, alive_s, refused=refused)
+        # A death by signal reads as shells report it.
+        shown = status if status >= 0 else 128 - status
+        return self._end(f": status {shown}" if held else "", held=held)
+
+    def _end(self, detail: str, *, held: bool) -> bytes:
+        self._lifecycle.state = SessionState.HELD if held else SessionState.EXITED
+        line = f"\r\n\x1b[?2026l\x1b[2m[process exited{detail}]\x1b[0m"
+        return self.PLAIN + line.encode()

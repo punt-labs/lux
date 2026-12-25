@@ -69,7 +69,7 @@ def test_a_resize_cannot_cut_a_snapshot_after_close_was_sent() -> None:
     # so its CLOSE cannot be sent and the exited session must stay.
     big = SessionSnapshot(session.name, 0, 80, 24, "test", b"s" * 300_000)
     stalled.flow.prepare(big, session.describe(), initial=True)
-    factory.created[0].alive = False
+    factory.created[0].exit()
     for _ in range(3):
         publisher.pump()
         roster.sweep()
@@ -92,7 +92,7 @@ def test_a_refusing_process_group_does_not_stop_the_sweep_and_is_retried() -> No
     roster = SessionRoster(core, ViewerBindings())
     roster.create(NewRequest(1, "work"))
     process = factory.created[0]
-    process.alive = False
+    process.exit()
     process.refuse_close = True
     publisher = StreamPublisher(core, ViewerBindings())
     publisher.pump()
@@ -180,7 +180,7 @@ def test_a_stalled_viewer_cannot_keep_an_exited_session_forever() -> None:
     binding = bindings.add(stalled.peer, session.name, 80, 24)
     big = SessionSnapshot(session.name, 0, 80, 24, "test", b"s" * 300_000)
     binding.flow.prepare(big, session.describe(), initial=True)
-    factory.created[0].alive = False
+    factory.created[0].exit()
     for _ in range(3):
         publisher.pump()
         roster.sweep()

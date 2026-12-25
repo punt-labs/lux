@@ -43,10 +43,10 @@ class LiveSessions:
         """Return the held sessions whose program ended or whose IO failed."""
         return tuple(s for s in self._sessions.values() if s.finished)
 
-    def running_session(self, name: str) -> TerminalSession | None:
-        """Return ``name`` while it runs; ``None`` is the answer for any other state."""
+    def live_session(self, name: str) -> TerminalSession | None:
+        """Return ``name`` while it runs or is held; else ``None``."""
         session = self._sessions.get(name)
-        return session if session is not None and session.running else None
+        return session if session is not None and session.live else None
 
     def spec(self, request: NewRequest, launcher: Launcher) -> SessionSpec:
         """Name a session about to start: a fresh id and a label no live one holds."""

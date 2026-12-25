@@ -1,4 +1,4 @@
-"""Keep the Hub's terminal windows equal to the daemon's running sessions."""
+"""Keep the Hub's terminal windows equal to the daemon's live sessions."""
 
 from __future__ import annotations
 
@@ -133,7 +133,7 @@ class TerminalKeeper:
             if LaunchersChanged() in drained:  # it may postdate the ask above
                 self._on_launchers()
             plan = SyncPlan.reconcile(
-                listing.running,
+                listing.live,
                 (e for e in drained if isinstance(e, SessionEvent)),
                 self._windows.shown,
             )

@@ -34,7 +34,7 @@ def test_events_that_precede_the_list_reply_are_kept_in_order() -> None:
         _send(daemon, SessionEvent("created", "t0.2", "b").encode())
         _send(daemon, SessionEvent("ended", "t0.1", "a").encode())
         _send(daemon, _listing(("t0.1", "a")))
-        assert dict(watch.listing().running) == {"t0.1": "a"}
+        assert dict(watch.listing().live) == {"t0.1": "a"}
         kinds = [e.kind for e in watch.drain() if isinstance(e, SessionEvent)]
         assert kinds == ["created", "ended"]
     finally:

@@ -18,6 +18,9 @@ class ProcessPort(Protocol):
     @property
     def exit_code(self) -> int | None: ...
 
+    @property
+    def directory_refused(self) -> bool: ...
+
     def wake_descriptors(self) -> tuple[int, ...]:
         """Descriptors whose readability means ``pump`` has output to read."""
         ...

@@ -11634,7 +11634,8 @@ vanish. Its PATH, set by systemd or launchd, lacks the user's own directories.
 3. A launcher session whose program fails, or exits within 5 seconds, is held:
    the frame and its output stay until the user closes it. A shell (empty
    command) and a program ended by Ctrl-C (SIGINT or status 130) are not held.
-   This amends DES-106's "exit removes the session".
+   A session whose directory cannot be entered is always held, a shell included,
+   because it never started. This amends DES-106's "exit removes the session".
 4. A broken file keeps the last good file entries; runtime entries do not
    resolve and registration is refused until it reads. A broken entry is skipped
    alone. Both are shown in `launcher ls` and in the Terminals menu.

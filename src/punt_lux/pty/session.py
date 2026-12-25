@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self
 
+from punt_lux.pty.hold_rule import HoldRule
 from punt_lux.pty.program_exit import ProgramExit
 from punt_lux.pty.session_lifecycle import SessionLifecycle
 from punt_lux.pty.session_state import SessionState
@@ -36,7 +37,8 @@ class TerminalSession:
         self._term.on_reply(process.write)
         self._position = 0
         self._lifecycle = SessionLifecycle(spec.name, process)
-        self._exit = ProgramExit(process, self._lifecycle)
+        rule = HoldRule(spec.launcher.command)
+        self._exit = ProgramExit(process, self._lifecycle, rule)
         return self
 
     @property
@@ -58,6 +60,11 @@ class TerminalSession:
     @property
     def running(self) -> bool:
         return self._lifecycle.state is SessionState.RUNNING
+
+    @property
+    def live(self) -> bool:
+        """Whether the session keeps its frame: still running, or held."""
+        return self._lifecycle.state in (SessionState.RUNNING, SessionState.HELD)
 
     @property
     def finished(self) -> bool:
