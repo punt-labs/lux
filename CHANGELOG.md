@@ -35,7 +35,7 @@
 - A launcher whose program is missing, fails, or exits within 5 seconds keeps
   its frame, with the program's output and `[process exited: status N]`, until
   you close it. So does a terminal whose directory cannot be entered. A program
-  you end with Ctrl-C still closes its frame.
+  stopped by Ctrl-C (SIGINT or status 130) still closes its frame.
 
 - `lux callback unregister` removes a menu callback you registered. It is also an
   MCP tool, a REST route and a client method.
