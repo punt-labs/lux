@@ -1,0 +1,104 @@
+results:
+    - mission: m-2026-12-25-014
+      round: 1
+      created_at: "2026-12-25T16:25:02Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: src/punt_lux/display/keys/default_chords.py
+          added: 10
+          removed: 3
+        - path: src/punt_lux/display/keys/display_command.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/keys/display_commands.py
+          added: 8
+          removed: 15
+        - path: src/punt_lux/display/keys/display_keys.py
+          added: 47
+          removed: 11
+        - path: src/punt_lux/display/keys/key_action.py
+          added: 7
+          removed: 3
+        - path: src/punt_lux/display/keys/key_claims.py
+          added: 15
+          removed: 2
+        - path: src/punt_lux/display/keys/key_drain.py
+          added: 98
+          removed: 0
+        - path: src/punt_lux/display/keys/key_listing.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/keys/keys_panel.py
+          added: 15
+          removed: 75
+        - path: src/punt_lux/display/keys/panel_tiles.py
+          added: 15
+          removed: 8
+        - path: src/punt_lux/display/keys/panel_window.py
+          added: 122
+          removed: 0
+        - path: src/punt_lux/display/menus/entries.py
+          added: 21
+          removed: 0
+        - path: src/punt_lux/display/menus/model.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/display/picker/__init__.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/picker/choice_list.py
+          added: 75
+          removed: 0
+        - path: src/punt_lux/display/picker/picker_selection.py
+          added: 135
+          removed: 0
+        - path: src/punt_lux/display/picker/picker_view.py
+          added: 218
+          removed: 0
+        - path: src/punt_lux/display/picker/terminal_catalogue.py
+          added: 119
+          removed: 0
+        - path: src/punt_lux/display/picker/terminal_picker.py
+          added: 198
+          removed: 0
+        - path: tests/display_picker/__init__.py
+          added: 1
+          removed: 0
+        - path: tests/display_picker/menus.py
+          added: 45
+          removed: 0
+        - path: tests/display_picker/picker_display.py
+          added: 117
+          removed: 0
+        - path: tests/display_picker/test_choice_list.py
+          added: 57
+          removed: 0
+        - path: tests/display_picker/test_hint.py
+          added: 62
+          removed: 0
+        - path: tests/display_picker/test_key.py
+          added: 31
+          removed: 0
+        - path: tests/display_picker/test_keys_withheld.py
+          added: 129
+          removed: 0
+        - path: tests/display_picker/test_terminal_catalogue.py
+          added: 64
+          removed: 0
+        - path: tests/display_picker/test_terminal_picker.py
+          added: 309
+          removed: 0
+      evidence:
+        - name: make check exit 0 (terminal-picker/.tmp/check-leader.txt, 19122 passed)
+          status: pass
+        - name: make test-integration exit 0 (terminal-picker/.tmp/integration-leader.txt)
+          status: pass
+        - name: leader demo by key in Dark and Light (terminal-picker/.tmp/pub-*.png)
+          status: pass
+        - name: review findings red then green (terminal-picker/.tmp/review-red.txt, review-green.txt)
+          status: pass
+      prose: |
+        Submitted by the leader; the worker's reports were messages. The evaluator passed the work.
+        Files outside the write set, such as the changelog, the reference and some tests, are not listed.

@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.keys.hub_item_chords import HubItemChords
     from punt_lux.display.keys.key_map import MenuBinding
-    from punt_lux.display.menus.entries import MenuEntry
+    from punt_lux.display.menus.entries import MenuEntry, MenuItem
     from punt_lux.display.menus.menu_click import MenuHandlers
     from punt_lux.display.menus.name_ink import NameInk
     from punt_lux.display.menus.wire import WireMenu
@@ -79,6 +79,11 @@ class Submenu:
         return type(self)(
             self._label, [entry.rekeyed(chords) for entry in self._entries]
         )
+
+    def items(self) -> Iterator[MenuItem]:
+        """Yield every clickable line under this menu, at any depth."""
+        for entry in self._entries:
+            yield from entry.items()
 
     def bindings(self) -> Iterator[MenuBinding]:
         """Yield every shortcut under this menu, at any depth, with its action."""

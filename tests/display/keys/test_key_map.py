@@ -122,8 +122,8 @@ def test_unreadable_item_shortcut_binds_nothing(key_map: KeyMap) -> None:
 
 
 def test_keys_lists_only_bound_key_names(key_map: KeyMap) -> None:
-    assert "Return" in key_map.with_menu([NEW_TERMINAL]).keys
-    assert "Return" not in key_map.keys
+    assert "Q" in key_map.with_menu([MenuShortcut("pty:new", "Mod+Q")]).keys
+    assert "Q" not in key_map.keys
 
 
 @pytest.mark.parametrize("text", ["A", "Ctrl+C", "Ctrl+Q", "Shift+Return", "Alt+X"])

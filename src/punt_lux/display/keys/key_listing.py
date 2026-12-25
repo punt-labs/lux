@@ -45,6 +45,7 @@ class KeyCatalogue:
 
     _ENTRIES: ClassVar[tuple[tuple[KeyGroup, KeyAction, str], ...]] = (
         (KeyGroup.FRAMES, KeyAction.NEW_TERMINAL, "New Terminal"),
+        (KeyGroup.FRAMES, KeyAction.PICK_TERMINAL, "New Terminal On..."),
         (KeyGroup.FRAMES, KeyAction.CLOSE, "Close Frame"),
         (KeyGroup.FRAMES, KeyAction.TOGGLE_FLOAT, "Float / Tile Frame"),
         (KeyGroup.FRAMES, KeyAction.TOGGLE_FULLSCREEN, "Full Screen"),

@@ -9,6 +9,7 @@ from typing import Self
 from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.tiling.tile_action import TileAction
 from punt_lux.wire.model.session_callback import MenuLeaf
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 
 __all__ = ["HubItem", "KeyAction"]
 
@@ -33,11 +34,12 @@ class KeyAction(Enum):
     """One bindable action, named as a keymap file spells it.
 
     Every tile action is one, spelled with hyphens (``toggle-split``). The Hub's
-    New terminal menu item is one, and so are the two Display commands: the Keys
-    panel and Frame Names.
+    New terminal menu item is one, and so are the Display commands: the New
+    terminal panel, the Keys panel and Frame Names.
     """
 
     NEW_TERMINAL = "new-terminal"
+    PICK_TERMINAL = "pick-terminal"
     CLOSE = "close"
     FOCUS_LEFT = "focus-left"
     FOCUS_UP = "focus-up"
@@ -66,7 +68,9 @@ class KeyAction(Enum):
     def target(self) -> TileAction | DisplayCommand | HubItem:
         """Return what pressing this action's chord runs."""
         if self is KeyAction.NEW_TERMINAL:
-            return HubItem("terminal")
+            return HubItem(LauncherCallback().callback_id)
+        if self is KeyAction.PICK_TERMINAL:
+            return DisplayCommand.PICK_TERMINAL
         if self is KeyAction.TOGGLE_KEYS:
             return DisplayCommand.SHOW_KEYS
         if self is KeyAction.TOGGLE_NAMES:

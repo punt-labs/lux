@@ -129,7 +129,7 @@ def test_a_quiet_frame_forgets_last_frames_claims() -> None:
 def test_only_bound_keys_are_read() -> None:
     dispatch, chords, _tiles, menu, _claims = _rig()
     dispatch.run()
-    assert "Return" not in chords.asked
-    menu.items = (MenuShortcut("pty:new", "Mod+Return"),)
+    assert "Q" not in chords.asked
+    menu.items = (MenuShortcut("pty:new", "Mod+Q"),)
     dispatch.run()
-    assert "Return" in chords.asked
+    assert "Q" in chords.asked
