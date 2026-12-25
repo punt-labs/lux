@@ -12,9 +12,9 @@ from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.problems_frame import ProblemsFrame
 from punt_lux.pty.retry_pacing import RetryPacing
+from punt_lux.pty.terminal_start import TerminalStart
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.stream.launcher_requests import LauncherListing, LauncherListRequest
-from punt_lux.wire.stream.new_request import NewRequest
 
 if TYPE_CHECKING:
     from punt_lux.pty.menu_clients import TerminalClients
@@ -51,6 +51,7 @@ class LauncherMenu:
     _is_connected: bool
     _registered: set[str]  # entries after New terminal the Hub may be holding
     _problems: ProblemsFrame
+    _terminals: TerminalStart
 
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
@@ -59,6 +60,7 @@ class LauncherMenu:
         self._is_connected = False
         self._registered = set()
         self._problems = ProblemsFrame(clients)
+        self._terminals = TerminalStart(clients, daemon)
         return self
 
     def connected(self) -> None:
@@ -142,6 +144,8 @@ class LauncherMenu:
     async def clicked(self, callback: str) -> None:
         """Start a new terminal for each click, or show the file's problems.
 
+        A start that failed, or may have, is shown in a frame and then raised.
+
         Raises:
             OSError: The daemon is unreachable, hung up or did not answer in time.
             SessionRefusedError: The daemon refused (the limit is reached, or the
@@ -156,12 +160,7 @@ class LauncherMenu:
             launcher = callback.removeprefix(self._LAUNCHER_PREFIX)
         else:
             return
-        request = NewRequest(2, launcher=launcher)
-        reply = await asyncio.to_thread(self._daemon.ask, request)
-        session = reply.result.get("session")
-        if not isinstance(session, str) or not session:
-            raise SessionRefusedError("luxd-pty answered new without a session")
-        logger.info("Terminal %s started", session)
+        await self._terminals.start(launcher)
 
     async def _listing(self) -> LauncherListing:
         reply = await asyncio.to_thread(self._daemon.ask, LauncherListRequest(2))

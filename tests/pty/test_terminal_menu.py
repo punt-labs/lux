@@ -37,6 +37,7 @@ class MenuDoubles:
         client = Mock()
         client.callback.register = AsyncMock(return_value=Mock())
         client.service.register = AsyncMock(return_value=Mock())
+        client.scene.show = AsyncMock(return_value=Mock())
         factory = Mock(spec=TerminalClients)
         factory.client.return_value = client
         return cast("TerminalClients", factory), client

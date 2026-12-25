@@ -80,7 +80,9 @@ class SessionCore:
         """
         launcher = self._catalogue.resolve(request.launcher)
         if len(self._live) + len(self._pending) >= self._limit:
-            raise SessionError("terminal session limit reached")
+            raise SessionError(
+                "terminal session limit reached; close a terminal, then try again"
+            )
         spec = self._live.spec(request, launcher)
         try:
             session = self._birth.start(spec, self._ledger.admit(request))

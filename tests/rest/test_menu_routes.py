@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
+import pytest
+
 from punt_lux.client._rest_transport import _RestTransport
 from punt_lux.client.facade import LuxClient
+from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.launcher_menu import LauncherMenu
 from punt_lux.pty.menu_clients import TerminalClients
 from tests.client.test_rest_transport import SurfaceTransport
@@ -17,8 +21,6 @@ from ._fakes import DEFAULT_IDENTITY_MODEL, make_client
 
 if TYPE_CHECKING:
     from fastapi.testclient import TestClient
-
-    from punt_lux.pty.daemon_exchange import DaemonExchange
 
 
 def test_list_menus_is_empty_initially() -> None:
@@ -196,3 +198,66 @@ def test_a_problems_frame_the_user_closed_stays_closed() -> None:
 
     asyncio.run(close_then_edit())
     assert surface.get("/scenes").json()["scenes"] == []
+
+
+def test_a_refused_click_shows_why_in_a_frame() -> None:
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    daemon = FakeDaemon()
+    daemon.refuse("unknown launcher 'htop'", code="not_found")
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+
+    with pytest.raises(SessionRefusedError):
+        asyncio.run(menu.clicked("launcher:htop"))
+
+    shown = surface.get("/scenes/terminals-refused").text
+    assert "htop is no longer in terminals.toml." in shown
+    assert daemon.started == []
+
+
+def _click_that_fails(daemon: object, failure: type[Exception]) -> str:
+    """Click ``htop`` against ``daemon`` and return the frame the Hub then holds."""
+    surface = make_client(listening=True)
+    rest = _RestTransport(SurfaceTransport(surface), DEFAULT_IDENTITY_MODEL)
+    clients = Mock(spec=TerminalClients)
+    clients.client.return_value = LuxClient(rest, DEFAULT_IDENTITY_MODEL)
+    menu = LauncherMenu(
+        cast("TerminalClients", clients), cast("DaemonExchange", daemon)
+    )
+    with pytest.raises(failure):
+        asyncio.run(menu.clicked("launcher:htop"))
+    # The title is in the list of frames; the lines are in the scene.
+    detail = surface.get("/scenes/terminals-refused").text
+    return surface.get("/scenes").text + detail
+
+
+def test_a_click_with_no_daemon_says_the_terminal_did_not_start(
+    tmp_path: Path,
+) -> None:
+    shown = _click_that_fails(DaemonExchange(tmp_path / "none.sock"), OSError)
+
+    assert "Terminal not started" in shown
+    assert "htop did not start: the terminal service cannot be reached." in shown
+    assert "Errno" not in shown
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (TimeoutError("luxd-pty did not answer"), "did not answer in time"),
+        (ConnectionError("luxd-pty closed the connection"), "closed the connection"),
+    ],
+    ids=["timeout", "hang-up"],
+)
+def test_a_click_the_daemon_may_have_taken_says_so(error: OSError, reason: str) -> None:
+    daemon = FakeDaemon()
+    daemon.go_away(error)
+
+    shown = _click_that_fails(daemon, OSError)
+
+    assert "Terminal may not have started" in shown
+    assert f"htop may not have started: the terminal service {reason}." in shown
