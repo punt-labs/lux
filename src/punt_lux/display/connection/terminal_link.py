@@ -34,6 +34,7 @@ __all__ = ["TerminalLink"]
 _READ_BUDGET_S = 0.006
 _DRAIN_ON_RELEASE_S = 0.05
 _POLL_WHILE_DIALLING_S = 0.25
+_POLL_WHILE_IDLE_S = 1.0  # how soon a new daemon socket is noticed
 _FAILURES = (OSError, EOFError, ValueError, RuntimeError, BufferError)
 
 
@@ -55,7 +56,15 @@ class TerminalLink:
     _connection: TerminalConnection | None
     _link_id: int
     _is_wanted: bool
-    __slots__ = ("_connection", "_inbox", "_is_wanted", "_link_id", "_redial")
+    _has_replicas: bool  # a terminal is waiting on the daemon
+    __slots__ = (
+        "_connection",
+        "_has_replicas",
+        "_inbox",
+        "_is_wanted",
+        "_link_id",
+        "_redial",
+    )
 
     def __new__(
         cls,
@@ -67,7 +76,7 @@ class TerminalLink:
         self._redial = RedialPolicy(path_of)
         self._connection = None
         self._link_id = 0
-        self._is_wanted = False
+        self._is_wanted = self._has_replicas = False
         return self
 
     @property
@@ -84,13 +93,14 @@ class TerminalLink:
         """Return the longest the loop may sleep before this needs a pass."""
         if not self._is_wanted or self._connection is not None:
             return float("inf")
-        return min(self._redial.seconds_until_due(), _POLL_WHILE_DIALLING_S)
+        poll = _POLL_WHILE_DIALLING_S if self._has_replicas else _POLL_WHILE_IDLE_S
+        return min(self._redial.seconds_until_due(), poll)
 
     def apply(self, request: TerminalRequest) -> None:
         """Carry out one request the render thread posted."""
         match request:
-            case TerminalWanted(link_id=link_id):
-                self.wanted(link_id)
+            case TerminalWanted(link_id=link_id, has_replicas=has_replicas):
+                self.wanted(link_id, has_replicas=has_replicas)
             case TerminalReleased():
                 self.released()
             case TerminalSend(frame=frame):
@@ -102,14 +112,19 @@ class TerminalLink:
             case _:
                 assert_never(request)
 
-    def wanted(self, link_id: int) -> None:
-        """Start answering as ``link_id``; the next pass dials if no socket is open."""
+    def wanted(self, link_id: int, *, has_replicas: bool = True) -> None:
+        """Start answering as ``link_id``; the next pass dials if no socket is open.
+
+        The first terminal to wait on the daemon ends any backoff.
+        """
+        if has_replicas and not self._has_replicas:
+            self._redial.hurry()
         self._link_id = link_id
-        self._is_wanted = True
+        self._is_wanted, self._has_replicas = True, has_replicas
 
     def released(self) -> None:
         """Send what the user already typed, then close the socket."""
-        self._is_wanted = False
+        self._is_wanted = self._has_replicas = False
         if self._connection is not None:
             self._connection.drain(_DRAIN_ON_RELEASE_S)
             self._close()
@@ -163,10 +178,14 @@ class TerminalLink:
             self._inbox.post(TerminalFrames(self._link_id, tuple(frames)))
 
     def _fail(self, reason: str, *, is_refusal: bool) -> None:
+        was_open = self._connection is not None
         self._close()
         message = reason if is_refusal else f"{self._redial.path}: {reason}"
-        self._redial.failed(message, is_refusal=is_refusal)
-        self._inbox.post(TerminalDown(self._link_id, message))
+        is_idle = not self._has_replicas
+        self._redial.failed(message, is_refusal=is_refusal, is_idle=is_idle)
+        # A failed dial nobody is waiting on is no news to the render thread.
+        if was_open or self._has_replicas:
+            self._inbox.post(TerminalDown(self._link_id, message))
 
     def _close(self) -> None:
         if self._connection is not None:

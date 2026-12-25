@@ -32,7 +32,7 @@ from punt_lux.display.terminal.buffer import (
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.sizing import ViewSizing
 from punt_lux.display.theme.lux_theme import LuxTheme
-from punt_lux.display.theme.terminal_colours import TerminalColours
+from punt_lux.terminal.colours import TerminalColours
 from punt_lux.terminal.ffi import (
     Terminal,
     ffi,

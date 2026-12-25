@@ -32,7 +32,7 @@
 
 \section{Introduction}
 
-The recommended design: the idle connection is closed when the last replica is released, and a replica reopened while a cancelled attach for its name is unanswered holds its attach back until that reply is read.
+The recommended design: the connection is closed when the last replica is released (the Display then dials a new one, which starts with no channels and is outside this model), and a replica reopened while a cancelled attach for its name is unanswered holds its attach back until that reply is read.
 
 \section{Basic Types}
 

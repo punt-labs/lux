@@ -108,6 +108,11 @@ class SessionCore:
         return self._live.running(name)
 
     @property
+    def sessions(self) -> tuple[TerminalSession, ...]:
+        """Every session the daemon holds, finished ones included."""
+        return tuple(self._live)
+
+    @property
     def finished(self) -> tuple[TerminalSession, ...]:
         """Sessions that ended or failed and are not yet removed."""
         return self._live.finished()

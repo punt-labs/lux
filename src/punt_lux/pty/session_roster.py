@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from punt_lux.pty.launcher_catalogue import LauncherCatalogue
     from punt_lux.pty.peer import Peer
     from punt_lux.pty.session import TerminalSession
+    from punt_lux.pty.theme_book import ThemeBook
     from punt_lux.pty.viewers import ViewerBindings
     from punt_lux.wire.stream.new_request import NewRequest
 
@@ -36,6 +37,7 @@ class SessionRoster:
     _bindings: ViewerBindings
     _watchers: SessionWatchers
     _announced: set[str]
+    _themes: ThemeBook
     _deadlines: FinishDeadlines
     # The list and its problems as the watchers last heard of them.
     _listed: tuple[tuple[Launcher, ...], tuple[str, ...]]
@@ -44,10 +46,11 @@ class SessionRoster:
         cls,
         core: SessionCore,
         bindings: ViewerBindings,
+        themes: ThemeBook,
         deadlines: FinishDeadlines | None = None,
     ) -> Self:
         self = super().__new__(cls)
-        self._core, self._bindings = core, bindings
+        self._core, self._bindings, self._themes = core, bindings, themes
         self._watchers = SessionWatchers()
         self._announced = set()
         self._listed = core.launchers.entries, core.launchers.problems
@@ -57,6 +60,7 @@ class SessionRoster:
     def create(self, request: NewRequest) -> TerminalSession:
         """Start a session and tell watchers it exists."""
         session = self._core.create(request)
+        self._themes.welcome(session)
         self._watchers.publish(SessionEvent("created", session.name, session.label))
         return session
 
@@ -125,6 +129,7 @@ class SessionRoster:
     def detach(self, peer: Peer) -> None:
         """Forget ``peer`` after its connection went away."""
         self._watchers.detach(peer)
+        self._themes.forget(peer)
 
     def sweep(self) -> None:
         """Announce each finished session, remove those whose viewers were told.

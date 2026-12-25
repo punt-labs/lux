@@ -36,7 +36,7 @@ def test_a_hello_refusal_takes_the_long_backoff() -> None:
         patched,
         patch("punt_lux.display.connection.redial_policy.TerminalConnection") as dial,
     ):
-        policy.failed("mismatch; restart luxd-pty", is_refusal=True)
+        policy.failed("mismatch; restart luxd-pty", is_refusal=True, is_idle=False)
         clock.now += RECONNECT_S * 5
         assert policy.dial() is None  # a short reconnect would have dialled by now
         clock.now += 30
@@ -50,7 +50,7 @@ def test_any_other_failure_redials_after_the_short_interval() -> None:
         patched,
         patch("punt_lux.display.connection.redial_policy.TerminalConnection") as dial,
     ):
-        policy.failed("gone", is_refusal=False)
+        policy.failed("gone", is_refusal=False, is_idle=False)
         clock.now += RECONNECT_S + 0.5
         assert policy.dial() is dial.return_value
 

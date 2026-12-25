@@ -1,0 +1,181 @@
+results:
+    - mission: m-2026-12-25-013
+      round: 1
+      created_at: "2026-12-25T16:58:28Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/architecture/system.tex
+          added: 10
+          removed: 0
+        - path: docs/terminal-known-limitations.md
+          added: 1
+          removed: 1
+        - path: docs/user-guide.md
+          added: 7
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/control.py
+          added: 6
+          removed: 3
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/theme_request.py
+          added: 46
+          removed: 0
+        - path: src/punt_lux/display/connection/link_requests.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/display/connection/redial_policy.py
+          added: 30
+          removed: 20
+        - path: src/punt_lux/display/connection/terminal_link.py
+          added: 30
+          removed: 11
+        - path: src/punt_lux/display/handoff.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/display/render_loop.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/attachment_requests.py
+          added: 23
+          removed: 1
+        - path: src/punt_lux/display/terminal/buffer.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/painter.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/pool_link.py
+          added: 8
+          removed: 3
+        - path: src/punt_lux/display/terminal/remote.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/remote_pool.py
+          added: 34
+          removed: 13
+        - path: src/punt_lux/display/terminal/view.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/theme/lux_theme.py
+          added: 5
+          removed: 33
+        - path: src/punt_lux/display/theme/terminal_colours.py
+          added: 0
+          removed: 46
+        - path: src/punt_lux/pty/colour_askers.py
+          added: 41
+          removed: 0
+        - path: src/punt_lux/pty/control_dispatch.py
+          added: 10
+          removed: 2
+        - path: src/punt_lux/pty/core.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/pty/dispatch.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/pty/foreground_program.py
+          added: 78
+          removed: 0
+        - path: src/punt_lux/pty/holder.py
+          added: 7
+          removed: 0
+        - path: src/punt_lux/pty/process_port.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/pty/session.py
+          added: 16
+          removed: 1
+        - path: src/punt_lux/pty/session_appearance.py
+          added: 48
+          removed: 0
+        - path: src/punt_lux/pty/session_roster.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/pty/theme_book.py
+          added: 82
+          removed: 0
+        - path: src/punt_lux/pty/viewer_input.py
+          added: 9
+          removed: 1
+        - path: src/punt_lux/terminal/colours.py
+          added: 125
+          removed: 0
+        - path: src/punt_lux/terminal/scheme_reply.py
+          added: 59
+          removed: 0
+        - path: tests/display/connection/test_redial_policy.py
+          added: 2
+          removed: 2
+        - path: tests/display/connection/test_terminal_link_idle.py
+          added: 139
+          removed: 0
+        - path: tests/display/terminal/test_pool_theme.py
+          added: 134
+          removed: 0
+        - path: tests/display/terminal/test_remote_pool.py
+          added: 4
+          removed: 1
+        - path: tests/display/terminal/test_remote_pool_release.py
+          added: 13
+          removed: 3
+        - path: tests/display/terminal/test_theme_reaches_terminals.py
+          added: 1
+          removed: 1
+        - path: tests/pty/fake_process.py
+          added: 5
+          removed: 0
+        - path: tests/pty/stream_fakes.py
+          added: 5
+          removed: 2
+        - path: tests/pty/terminal_rig.py
+          added: 1
+          removed: 0
+        - path: tests/pty/test_core_lifecycle.py
+          added: 2
+          removed: 1
+        - path: tests/pty/test_foreground_program.py
+          added: 123
+          removed: 0
+        - path: tests/pty/test_new_tokens.py
+          added: 4
+          removed: 1
+        - path: tests/pty/test_session_roster.py
+          added: 28
+          removed: 8
+        - path: tests/pty/test_session_theme.py
+          added: 41
+          removed: 0
+        - path: tests/pty/test_theme_change.py
+          added: 166
+          removed: 0
+        - path: tests/pty/test_theme_input.py
+          added: 74
+          removed: 0
+        - path: tests/pty/test_theme_refusal.py
+          added: 69
+          removed: 0
+        - path: tests/pty/test_theme_tmux_live.py
+          added: 73
+          removed: 0
+        - path: tests/pty/theme_rig.py
+          added: 104
+          removed: 0
+        - path: tests/pty/tmux_rig.py
+          added: 159
+          removed: 0
+        - path: tests/wire/stream/test_pty_control.py
+          added: 0
+          removed: 6
+        - path: tests/wire/stream/test_theme_request.py
+          added: 37
+          removed: 0
+      evidence:
+        - name: 'make check on the leader''s tree: 19193 passed, 2 skipped'
+          status: pass
+        - name: 'leader''s demo: a program saw Dark, Light, Dark, one notice each'
+          status: pass
+      prose: |
+        Submitted by the leader; the worker's reports were messages. The evaluator passed the work.
+        Files outside the write set, such as the changelog, the reference and some tests, are not listed.

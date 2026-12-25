@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.terminal.cancelled_attaches import CancelledAttaches
 from punt_lux.display.terminal.hello_refused_error import HelloRefusedError
@@ -15,6 +15,11 @@ from punt_lux.terminal.hello_versions import HelloVersions
 from punt_lux.wire.stream.control import ControlCodec
 from punt_lux.wire.stream.frames import Frame, FrameKind
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec
+from punt_lux.wire.stream.theme_request import ThemeRequest
+
+if TYPE_CHECKING:
+    from punt_lux.wire.model.messages.menu import ThemeName
+    from punt_lux.wire.stream.replies import Reply
 
 
 class AttachmentRequests:
@@ -23,6 +28,7 @@ class AttachmentRequests:
     _cancelled: CancelledAttaches
     _schedule: RetrySchedule
     _hello_id: int
+    _theme_ids: set[int]  # theme requests not yet answered
     _ready: bool
 
     def __new__(
@@ -34,6 +40,7 @@ class AttachmentRequests:
         self._cancelled = CancelledAttaches(send, released)
         self._schedule = RetrySchedule()
         self._hello_id, self._ready = 0, False
+        self._theme_ids = set()
         return self
 
     @property
@@ -43,6 +50,12 @@ class AttachmentRequests:
     def hello(self, request_id: int) -> None:
         self._hello_id = request_id
         request = HelloVersions.current().hello(request_id)
+        self._send(Frame(0, FrameKind.DATA, ControlCodec.encode(request)))
+
+    def theme(self, request_id: int, theme: ThemeName) -> None:
+        """Tell the daemon the Display wears ``theme``."""
+        self._theme_ids.add(request_id)
+        request = ThemeRequest(request_id, theme)
         self._send(Frame(0, FrameKind.DATA, ControlCodec.encode(request)))
 
     def attach(self, request_id: int, session: RemoteSession) -> None:
@@ -72,6 +85,9 @@ class AttachmentRequests:
                 raise HelloRefusedError.from_reply(reply)
             self._ready = True
             return None
+        if reply.request_id in self._theme_ids:
+            self._themed(reply)
+            return None
         if self._cancelled.consume(reply):
             return None
         session = self._pending.pop(reply.request_id, None)
@@ -83,6 +99,11 @@ class AttachmentRequests:
         self._schedule.succeeded(session)
         session.begin(dict(reply.result))
         return session
+
+    def _themed(self, reply: Reply) -> None:
+        self._theme_ids.discard(reply.request_id)
+        if isinstance(reply, FailureReply):
+            raise ValueError(f"terminal daemon refused the theme: {reply.error}")
 
     def _failed(self, session: RemoteSession, reply: FailureReply) -> None:
         if reply.retryable:
@@ -105,6 +126,7 @@ class AttachmentRequests:
     def reset(self) -> None:
         self._ready = False
         self._pending.clear()
+        self._theme_ids.clear()
         self._cancelled.clear()
         self._schedule.clear()
 

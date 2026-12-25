@@ -95,9 +95,9 @@ class Handoff:
         """Hand a frame read for ``generation`` over to be written in ``directory``."""
         self._outbox.post(ScreenshotCaptured(generation, frame, directory))
 
-    def want_terminal(self, link_id: int) -> None:
+    def want_terminal(self, link_id: int, *, has_replicas: bool) -> None:
         """Ask the connection thread to dial the terminal daemon as ``link_id``."""
-        self._outbox.post(TerminalWanted(link_id))
+        self._outbox.post(TerminalWanted(link_id, has_replicas))
 
     def release_terminal(self) -> None:
         """Tell the connection thread no terminal element remains."""

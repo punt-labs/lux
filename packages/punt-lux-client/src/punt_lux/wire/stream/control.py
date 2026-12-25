@@ -25,11 +25,12 @@ from punt_lux.wire.stream.session_requests import (
     KillRequest as KillRequest,
     ListRequest as ListRequest,
 )
+from punt_lux.wire.stream.theme_request import ThemeRequest as ThemeRequest
 
 # Attach resumes only, sessions start with ``new``, a failure reply names its
-# ``code``, watchers are told when the launcher list changes, and launchers can
-# be added and removed.
-WIRE_VERSION = 8
+# ``code``, watchers are told when the launcher list changes, launchers can be
+# added and removed, and a Display says which theme it wears.
+WIRE_VERSION = 9
 
 type Request = (
     HelloRequest
@@ -41,6 +42,7 @@ type Request = (
     | LauncherListRequest
     | LauncherAddRequest
     | LauncherRemoveRequest
+    | ThemeRequest
 )
 
 
@@ -74,6 +76,7 @@ class ControlCodec:
         "launcher_ls": LauncherListRequest.from_dict,
         "launcher_add": LauncherAddRequest.from_dict,
         "launcher_remove": LauncherRemoveRequest.from_dict,
+        "theme": ThemeRequest.from_dict,
     }
 
     @classmethod

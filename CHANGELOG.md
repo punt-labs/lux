@@ -22,6 +22,13 @@
 
 ### Added
 
+- Programs in a terminal learn whether Lux is Light or Dark. One that asks its
+  terminal for colours gets the theme's, and one that asked to be told of
+  changes (terminal mode 2031) is told when you switch. An attached tmux is
+  given the new colours too, so programs that ask inside it get the right
+  answer. A program locked to its own theme keeps it, and one that only asks at
+  start keeps what it drew until you restart it.
+
 - Start a terminal from the keyboard on any machine. Ctrl+Shift+Alt+Return
   (Cmd+Option+Return on macOS) opens **New terminal**, a panel listing your hosts
   and what each can start. It opens on the selected frame's host with Shell
@@ -89,7 +96,7 @@
 
 ### Changed
 
-- The Hub to Display protocol is 0.11 and the terminal wire version is 7. After
+- The Hub to Display protocol is 0.11 and the terminal wire version is 9. After
   upgrading, run `lux terminal restart`; until then no terminal connects. It ends
   the programs in your open terminals, so the installer reminds you instead of
   doing it. In a source checkout, `make restart` restarts every part.

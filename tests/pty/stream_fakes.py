@@ -11,6 +11,7 @@ from punt_lux.pty.core import SessionCore
 from punt_lux.pty.session_attach import SessionAttach
 from punt_lux.pty.session_refusal import SessionError
 from punt_lux.pty.session_roster import SessionRoster
+from punt_lux.pty.theme_book import ThemeBook
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.terminal.output import OutputChunk, SessionSnapshot
 from punt_lux.terminal.snapshot import ContinuationExhaustedError, SnapshotError
@@ -162,8 +163,10 @@ class Controls:
 
     @staticmethod
     def dispatch(core: SessionCore, bindings: ViewerBindings) -> ControlDispatch:
-        roster = SessionRoster(core, bindings)
-        return ControlDispatch(roster, SessionAttach(core, bindings))
+        roster = SessionRoster(core, bindings, ThemeBook(core, bindings))
+        return ControlDispatch(
+            roster, SessionAttach(core, bindings), ThemeBook(core, bindings)
+        )
 
     @staticmethod
     def input(core: SessionCore, bindings: ViewerBindings) -> ControlInput:

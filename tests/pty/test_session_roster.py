@@ -11,6 +11,7 @@ from punt_lux.pty.finish_deadlines import GRACE_SECONDS, FinishDeadlines
 from punt_lux.pty.session_refusal import SessionError
 from punt_lux.pty.session_roster import SessionRoster
 from punt_lux.pty.stream_output import StreamPublisher
+from punt_lux.pty.theme_book import ThemeBook
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.terminal.output import SessionSnapshot
 from punt_lux.wire.stream.frames import FrameKind
@@ -24,7 +25,10 @@ def test_a_session_whose_io_failed_is_removed_and_announced() -> None:
     factory = FakeFactory()
     core = SessionCore(factory, limit=1)
     bindings = ViewerBindings()
-    roster, watcher = SessionRoster(core, bindings), PeerLink()
+    roster, watcher = (
+        SessionRoster(core, bindings, ThemeBook(core, bindings)),
+        PeerLink(),
+    )
     roster.watch(watcher.peer)
     session = roster.create(NewRequest(1, "work"))
     factory.created[0].refuse_pump = True
@@ -42,7 +46,7 @@ def test_a_session_whose_io_failed_is_removed_and_announced() -> None:
 def test_a_session_in_cleanup_can_be_killed_again() -> None:
     factory = FakeFactory()
     core = SessionCore(factory)
-    roster = SessionRoster(core, ViewerBindings())
+    roster = SessionRoster(core, ViewerBindings(), ThemeBook(core, ViewerBindings()))
     name = roster.create(NewRequest(1, "work")).name
     process = factory.created[0]
     process.reaped = False
@@ -59,7 +63,10 @@ def test_a_resize_cannot_cut_a_snapshot_after_close_was_sent() -> None:
     factory = FakeFactory()
     core = SessionCore(factory)
     bindings = ViewerBindings()
-    roster, publisher = SessionRoster(core, bindings), StreamPublisher(core, bindings)
+    roster, publisher = (
+        SessionRoster(core, bindings, ThemeBook(core, bindings)),
+        StreamPublisher(core, bindings),
+    )
     session = roster.create(NewRequest(1, "work"))
     first, second = PeerLink(), PeerLink()
     done = bindings.add(first.peer, session.name, 80, 24)
@@ -89,7 +96,7 @@ def test_a_resize_cannot_cut_a_snapshot_after_close_was_sent() -> None:
 def test_a_refusing_process_group_does_not_stop_the_sweep_and_is_retried() -> None:
     factory = FakeFactory()
     core = SessionCore(factory)
-    roster = SessionRoster(core, ViewerBindings())
+    roster = SessionRoster(core, ViewerBindings(), ThemeBook(core, ViewerBindings()))
     roster.create(NewRequest(1, "work"))
     process = factory.created[0]
     process.exit()
@@ -108,7 +115,10 @@ def test_a_session_that_failed_in_resize_closes_every_viewer_and_is_removed() ->
     factory = FakeFactory()
     core = SessionCore(factory)
     bindings = ViewerBindings()
-    roster, publisher = SessionRoster(core, bindings), StreamPublisher(core, bindings)
+    roster, publisher = (
+        SessionRoster(core, bindings, ThemeBook(core, bindings)),
+        StreamPublisher(core, bindings),
+    )
     session = roster.create(NewRequest(1, "work"))
     links = [PeerLink(), PeerLink()]
     for link in links:
@@ -132,7 +142,11 @@ def test_a_kill_that_fails_tells_nobody() -> None:
     factory = FakeFactory()
     core = SessionCore(factory)
     bindings = ViewerBindings()
-    roster, watcher, viewer = SessionRoster(core, bindings), PeerLink(), PeerLink()
+    roster, watcher, viewer = (
+        SessionRoster(core, bindings, ThemeBook(core, bindings)),
+        PeerLink(),
+        PeerLink(),
+    )
     roster.watch(watcher.peer)
     session = roster.create(NewRequest(1, "work"))
     binding = bindings.add(viewer.peer, session.name, 80, 24)
@@ -151,7 +165,11 @@ def test_a_kill_that_fails_tells_nobody() -> None:
 
 
 def test_killing_an_unknown_session_is_not_retryable() -> None:
-    roster = SessionRoster(SessionCore(FakeFactory()), ViewerBindings())
+    roster = SessionRoster(
+        SessionCore(FakeFactory()),
+        ViewerBindings(),
+        ThemeBook(SessionCore(FakeFactory()), ViewerBindings()),
+    )
     with pytest.raises(ValueError, match="unknown"):
         roster.kill("t0.99")
 
@@ -173,7 +191,9 @@ def test_a_stalled_viewer_cannot_keep_an_exited_session_forever() -> None:
     factory = FakeFactory()
     core = SessionCore(factory, limit=1)
     bindings = ViewerBindings()
-    roster = SessionRoster(core, bindings, FinishDeadlines(lambda: clock[0]))
+    roster = SessionRoster(
+        core, bindings, ThemeBook(core, bindings), FinishDeadlines(lambda: clock[0])
+    )
     publisher = StreamPublisher(core, bindings)
     session = roster.create(NewRequest(1, "work"))
     stalled = PeerLink()

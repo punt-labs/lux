@@ -75,7 +75,7 @@ def test_a_colour_the_program_set_itself_survives_a_theme_change() -> None:
 def test_a_terminal_opened_after_the_change_wears_it() -> None:
     pool = RemotePool(Handoff.detached())
     white = LuxTheme.light().terminal
-    pool.wear(white)
+    pool.wear("light")
 
     view = pool.get("shell-2").view
     view.state.update()

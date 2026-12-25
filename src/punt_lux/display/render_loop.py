@@ -119,7 +119,7 @@ class RenderLoop:
         self._saved = DisplaySetup.settings_store()
         self._chrome = DisplaySetup.chrome(WindowChrome(), self._saved)
         self._settings = WindowSettings(
-            lambda theme: terminals.wear(theme.terminal), self._saved
+            lambda theme: terminals.wear(theme.name), self._saved
         )
         self._smoothness = FrameSmoothness.standard()
         self._content_fits = ContentFits()

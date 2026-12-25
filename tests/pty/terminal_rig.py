@@ -34,6 +34,7 @@ class TerminalRig:
         self = super().__new__(cls)
         self._handoff = Handoff.detached()
         self._pool = RemotePool(self._handoff)
+        self._pool.wear("dark")
         self._link = TerminalLink(self._handoff.inbox, lambda: path)
         self._applier = OutboxApplier(
             outbox=self._handoff.outbox,

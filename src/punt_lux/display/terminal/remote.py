@@ -12,8 +12,8 @@ from imgui_bundle import ImVec2, imgui
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.view import TerminalView
-from punt_lux.display.theme.terminal_colours import TerminalColours
 from punt_lux.kernel.peer_text import PeerText
+from punt_lux.terminal.colours import TerminalColours
 from punt_lux.terminal.transfer import SnapshotTransfer
 from punt_lux.wire.stream.attach import AttachRequest
 from punt_lux.wire.stream.control_fields import ControlFields

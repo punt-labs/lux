@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self
 
+from punt_lux.pty.colour_askers import ColourAskers
 from punt_lux.pty.hold_rule import HoldRule
 from punt_lux.pty.program_exit import ProgramExit
+from punt_lux.pty.session_appearance import SessionAppearance
 from punt_lux.pty.session_lifecycle import SessionLifecycle
 from punt_lux.pty.session_state import SessionState
 from punt_lux.terminal.ffi_terminal import TerminalIO
@@ -16,6 +18,7 @@ from punt_lux.terminal.snapshot_encoding import SnapshotEncoding
 if TYPE_CHECKING:
     from punt_lux.pty.process_port import ProcessPort
     from punt_lux.pty.session_spec import SessionSpec
+    from punt_lux.wire.model.messages.menu import ThemeName
 
 
 class TerminalSession:
@@ -24,6 +27,7 @@ class TerminalSession:
     _spec: SessionSpec
     _process: ProcessPort
     _term: TerminalIO
+    _appearance: SessionAppearance
     _position: int
     _lifecycle: SessionLifecycle
     _exit: ProgramExit
@@ -34,7 +38,9 @@ class TerminalSession:
         self._process = process
         self._term = TerminalIO(tracked_terminal(spec.cols, spec.rows))
         # Only the authority answers program queries, never Display replicas.
-        self._term.on_reply(process.write)
+        askers = ColourAskers(process)
+        self._term.on_reply(askers.reply)
+        self._appearance = SessionAppearance(self._term.native, "dark", askers)
         self._position = 0
         self._lifecycle = SessionLifecycle(spec.name, process)
         rule = HoldRule(spec.launcher.command)
@@ -88,6 +94,15 @@ class TerminalSession:
                 self._term.feed(data)
                 self._position += len(data)
         return OutputChunk(self.name, start, data)
+
+    def wear(self, theme: ThemeName) -> None:
+        """Wear ``theme``, telling a running program that asked to be told."""
+        if not self.live:
+            return
+        owed = self._appearance.wear(theme)
+        if owed and self.running:
+            with self._lifecycle:
+                self._process.write(owed)
 
     def capture(
         self, encoding: SnapshotEncoding = SnapshotEncoding.BINARY

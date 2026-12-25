@@ -16,7 +16,7 @@ from imgui_bundle import ImVec2, imgui
 
 from punt_lux.display.terminal.model import RGB, Placement, Rect, Row, Run
 from punt_lux.display.terminal.render_state import RenderState
-from punt_lux.display.theme.terminal_colours import TerminalColours
+from punt_lux.terminal.colours import TerminalColours
 
 __all__ = ["CellGrid", "Painter", "rgba"]
 

@@ -237,6 +237,8 @@ class GhosttyTerminalSelectionFormatOptionsPointer(
 class LuxScrollViewportPointer(LuxScrollViewport, Pointer[LuxScrollViewport]): ...
 
 class Library:
+    GHOSTTY_COLOR_SCHEME_DARK: int
+    GHOSTTY_COLOR_SCHEME_LIGHT: int
     GHOSTTY_FORMATTER_FORMAT_PLAIN: int
     GHOSTTY_FORMATTER_FORMAT_VT: int
     GHOSTTY_KEY_A: int
@@ -287,6 +289,7 @@ class Library:
     GHOSTTY_TERMINAL_OPT_COLOR_CURSOR: int
     GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND: int
     GHOSTTY_TERMINAL_OPT_COLOR_PALETTE: int
+    GHOSTTY_TERMINAL_OPT_COLOR_SCHEME: int
     GHOSTTY_TERMINAL_OPT_CONTINUATION_MAX_BYTES: int
     GHOSTTY_TERMINAL_OPT_SELECTION: int
     GHOSTTY_TERMINAL_SCREEN_ALTERNATE: int
@@ -674,6 +677,9 @@ class FFI:
         declaration: Literal["uint8_t[]"],
         initializer: int | bytes | dict[str, int] | None = ...,
     ) -> Pointer[int]: ...
+    def callback(
+        self, declaration: str, function: Callable[[CData, CData, Pointer[int]], bool]
+    ) -> CData: ...
     def cdef(self, declaration: str) -> None: ...
     def sizeof(self, declaration: str) -> int: ...
     def buffer(self, pointer: CData, size: int = ...) -> ByteBuffer: ...

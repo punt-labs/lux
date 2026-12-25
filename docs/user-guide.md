@@ -158,6 +158,13 @@ solid border in the text's ink colour. Terminal text that would be hard to
 read on its background, whatever colour the program chose, is darkened or
 lightened in the same hue until it reads; block and Powerline shapes stay as sent.
 
+Programs in a terminal can ask for its foreground, background and colour
+scheme, and are answered in the theme Lux wears. On a change, a program that
+asked to be told (mode 2031) gets one notice, and an attached tmux that asked
+for the colours gets the new ones. With two Displays, a choice reaches the
+terminals open on that Display and those open on none; typing in a terminal
+gives it that Display's theme.
+
 ## Sessions, Applets, and the Projects Menu
 
 The **Projects** menu has one submenu per repository checkout. Every Claude

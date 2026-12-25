@@ -8,6 +8,7 @@ from typing import Self
 from punt_lux.pty.core import SessionCore
 from punt_lux.pty.peer import Peer
 from punt_lux.pty.stream_output import StreamPublisher
+from punt_lux.pty.theme_book import ThemeBook
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.wire.stream.attach import AttachRequest
 from punt_lux.wire.stream.frames import Frame, FrameKind
@@ -17,12 +18,18 @@ class StreamDispatch:
     _core: SessionCore
     _bindings: ViewerBindings
     _publisher: StreamPublisher
+    _themes: ThemeBook
 
     def __new__(
-        cls, core: SessionCore, bindings: ViewerBindings, publisher: StreamPublisher
+        cls,
+        core: SessionCore,
+        bindings: ViewerBindings,
+        publisher: StreamPublisher,
+        themes: ThemeBook,
     ) -> Self:
         self = super().__new__(cls)
         self._core, self._bindings, self._publisher = core, bindings, publisher
+        self._themes = themes
         return self
 
     def receive(self, peer: Peer, frame: Frame) -> None:
@@ -32,6 +39,7 @@ class StreamDispatch:
         if frame.kind is FrameKind.DATA:
             cols, rows = binding.flow.size.wanted
             self._publisher.resize(binding.session, cols, rows)
+            self._themes.typed(peer, binding.session)
             self._core.write(binding.session, frame.payload)
         elif frame.kind is FrameKind.RESIZE:
             if len(frame.payload) != 4:
