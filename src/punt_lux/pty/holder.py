@@ -19,6 +19,7 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.environment import NO_EXTRA_ENVIRONMENT
+from punt_lux.pty.foreground_program import ForegroundProgram
 from punt_lux.pty.input_buffer import InputBuffer
 from punt_lux.pty.pty_spawn import PtySpawn
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
@@ -132,6 +133,12 @@ class PtyHolder:
             output.extend(data)
         self._child.poll()
         return bytes(output)
+
+    def foreground(self) -> ForegroundProgram:
+        """Return the program leading the terminal's foreground group."""
+        return (
+            ForegroundProgram.none() if self._closed else ForegroundProgram.of(self._fd)
+        )
 
     def write(self, data: bytes) -> None:
         if not self.alive or self._child.reaped:

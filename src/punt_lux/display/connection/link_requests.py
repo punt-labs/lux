@@ -21,9 +21,14 @@ __all__ = [
 @final
 @dataclass(frozen=True, slots=True)
 class TerminalWanted:
-    """Some terminal element needs the daemon: dial it, and tag arrivals ``link_id``."""
+    """The Display wants the daemon: dial it, and tag arrivals ``link_id``.
+
+    ``has_replicas`` says a terminal is waiting on it; without one the link is
+    kept only so the daemon hears the theme.
+    """
 
     link_id: int
+    has_replicas: bool = True
 
 
 @final

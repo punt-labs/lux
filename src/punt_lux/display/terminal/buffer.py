@@ -9,7 +9,7 @@ from punt_lux.display.terminal.clipboard import ClipboardActions
 from punt_lux.display.terminal.input import Input, MouseFrame
 from punt_lux.display.terminal.render_state import RenderState
 from punt_lux.display.terminal.selection import Selection
-from punt_lux.display.theme.terminal_colours import TerminalColours
+from punt_lux.terminal.colours import TerminalColours
 from punt_lux.terminal.ffi import Terminal
 from punt_lux.terminal.ffi_terminal import TerminalIO
 

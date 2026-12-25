@@ -9,6 +9,7 @@ from punt_lux.pty.control_input import ControlInput
 from punt_lux.pty.session_attach import SessionAttach
 from punt_lux.pty.session_roster import SessionRoster
 from punt_lux.pty.stream_output import StreamPublisher
+from punt_lux.pty.theme_book import ThemeBook
 from punt_lux.pty.viewer_input import StreamDispatch
 from punt_lux.pty.viewers import ViewerBindings
 
@@ -29,12 +30,13 @@ class SessionDispatch:
     def __new__(cls, core: SessionCore) -> Self:
         self = super().__new__(cls)
         bindings = ViewerBindings()
-        self._roster = SessionRoster(core, bindings)
+        themes = ThemeBook(core, bindings)
+        self._roster = SessionRoster(core, bindings, themes)
         self._control = ControlInput(
-            ControlDispatch(self._roster, SessionAttach(core, bindings))
+            ControlDispatch(self._roster, SessionAttach(core, bindings), themes)
         )
         self._publisher = StreamPublisher(core, bindings)
-        self._stream = StreamDispatch(core, bindings, self._publisher)
+        self._stream = StreamDispatch(core, bindings, self._publisher, themes)
         return self
 
     def receive(self, peer: Peer, frame: Frame) -> None:

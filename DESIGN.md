@@ -11607,8 +11607,10 @@ terminal, so White is White gave a white desktop with black terminals.
 - A visible-screen (VT) snapshot states `luxd-pty`'s palette as overrides. The
   Display resets them (`OSC 104`) after restoring it, so the theme applies. A
   program's own OSC 4 override does not survive that kind of snapshot.
-- `luxd-pty` answers colour queries without knowing the theme. Telling it needs
-  a terminal wire change.
+- Decision 3's last sentence no longer holds: the Display also tells `luxd-pty`
+  the theme's name, and the daemon answers colour queries from the same table
+  and sends the mode-2031 notice. The terminal wire version is 9. See
+  [ADR-0009](docs/adr/0009-terminal-theme.md).
 - The choice is saved across Display restarts (DES-141).
 
 ## DES-139: Terminal Launchers: the Daemon Owns One List, Runs Each Through the User's Shell and Holds a Failed Frame
@@ -11729,7 +11731,8 @@ and borders stayed thin on a scaled desktop. Terminal text in a program's own
 - A program that draws for a dark terminal stays readable in Light, but its own
   background colours are kept, so a dark panel stays dark.
 - Lux does not draw dim (SGR 2) terminal text dimmer than normal text.
-- A program in a terminal is not told which theme is worn; PL-2509 adds that.
+- A program in a terminal is told which theme is worn, and when it changes
+  ([ADR-0009](docs/adr/0009-terminal-theme.md)). One locked to a theme keeps it.
 - The choice is saved across Display restarts (DES-141).
 
 **Alternatives rejected.** *Tune a HelloImGui theme:* its colours are derived

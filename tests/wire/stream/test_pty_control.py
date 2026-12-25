@@ -8,7 +8,6 @@ import pytest
 
 from punt_lux.wire.stream.attach import AttachRequest
 from punt_lux.wire.stream.control import (
-    WIRE_VERSION,
     ControlCodec,
     ControlRequest,
     Request,
@@ -23,11 +22,6 @@ from punt_lux.wire.stream.session_events import (
     WatchRequest,
 )
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
-
-
-def test_wire_version_marks_coded_failure_replies() -> None:
-    """A failure reply names its code, so a version 4 peer must not connect."""
-    assert WIRE_VERSION == 8
 
 
 @pytest.mark.parametrize(

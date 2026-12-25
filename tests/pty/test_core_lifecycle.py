@@ -13,6 +13,7 @@ from punt_lux.pty.core import SessionCore
 from punt_lux.pty.dispatch import SessionDispatch
 from punt_lux.pty.session_refusal import SessionError
 from punt_lux.pty.session_roster import SessionRoster
+from punt_lux.pty.theme_book import ThemeBook
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.attach import AttachRequest
@@ -220,7 +221,7 @@ def test_a_session_waits_for_close_to_reach_every_viewer_before_removal() -> Non
         bindings = ViewerBindings()
         link = PeerLink()
         binding = bindings.add(link.peer, session.name, 80, 24)
-        roster = SessionRoster(core, bindings)
+        roster = SessionRoster(core, bindings, ThemeBook(core, bindings))
         roster.sweep()
         assert [e["session"] for e in core.describe()] == [session.name]
         factory.created[0].exit()

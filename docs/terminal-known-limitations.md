@@ -45,7 +45,7 @@ terminal; P2 is polish.
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
-| 3.1 | Programs are not told the theme | P2 | partial | Terminals follow Dark and Light. `luxd-pty` answers a program's background-colour query without knowing the theme, so a program that asks may pick colours for the wrong background. |
+| 3.1 | Some programs keep the old theme | P2 | partial | A program is told of a change only if it set mode 2031, or is a local tmux (run directly, not through `ssh` or a script) that asked for the colours. Others see the new theme when they next ask. A shell opened in the second after the terminal daemon restarts starts Dark until Lux reconnects. A program that dies with mode 2031 set leaves it set, so the next change types a report into the shell. Only tmux 3.4 on Linux has been run. |
 | 3.2 | No font size control for the terminal | P1 | missing | The font is fixed at 14 px (times Lux's UI scale). Needs zoom (Cmd +/-/0) and a setting. ImGui 1.92 loads glyphs on demand at any size, so this is cheap. |
 | 3.3 | Font choice is fixed (Inconsolata) | P2 | missing | Let users pick an installed monospace font. |
 | 3.4 | Bold and italic are faked | P1 | partial | Bold is drawn twice, slightly offset; italic isn't drawn. Load the font's real bold, italic and bold-italic faces. |

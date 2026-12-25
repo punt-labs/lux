@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from punt_lux.pty.foreground_program import ForegroundProgram
 
 
 @runtime_checkable
@@ -26,6 +29,8 @@ class ProcessPort(Protocol):
         ...
 
     def pump(self) -> bytes: ...
+
+    def foreground(self) -> ForegroundProgram: ...
 
     def write(self, data: bytes) -> None: ...
 

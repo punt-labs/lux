@@ -35,6 +35,8 @@ def pool_and_peers() -> Iterator[tuple[RemotePool, MagicMock, Handoff]]:
         requests.due.return_value = ()
         handoff = Handoff.detached()
         pool = RemotePool(handoff)
+        pool.wear("dark")
+        handoff.outbox.drain()
         try:
             yield pool, requests, handoff
         finally:
@@ -55,7 +57,8 @@ class TestRemotePoolReplies:
         requests.receive.side_effect = ready_reply
         pool.apply(TerminalFrames(1, (Frame(0, FrameKind.DATA, b"hello"),)))
         requests.receive.assert_called_once_with(b"hello")
-        assert requests.attach.call_args_list == [call(1, first), call(2, second)]
+        requests.theme.assert_called_once_with(1, "dark")
+        assert requests.attach.call_args_list == [call(2, first), call(3, second)]
         requests.disconnect.assert_not_called()
 
     def test_a_ready_reply_tells_the_connection_thread_the_hello_was_accepted(

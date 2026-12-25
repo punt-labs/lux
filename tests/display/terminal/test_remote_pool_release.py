@@ -23,7 +23,10 @@ from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
 
 def _pool() -> tuple[RemotePool, Handoff]:
     handoff = Handoff.detached()
-    return RemotePool(handoff), handoff
+    pool = RemotePool(handoff)
+    pool.wear("dark")
+    handoff.outbox.drain()
+    return pool, handoff
 
 
 def _sent(posted: tuple[Outbound, ...]) -> list[Frame]:
@@ -123,7 +126,11 @@ def test_releasing_the_last_terminal_with_an_unsent_attach_asks_for_nothing() ->
     pool.get("t1")
     pool.retain_only(set())
     pool.pump_frame()
-    assert handoff.outbox.drain() == (TerminalWanted(1), TerminalReleased())
+    assert handoff.outbox.drain() == (
+        TerminalWanted(1),
+        TerminalReleased(),
+        TerminalWanted(2, has_replicas=False),
+    )
 
 
 def test_a_name_reopened_before_its_cancelled_reply_waits_for_it() -> None:
@@ -172,4 +179,7 @@ def test_input_typed_on_the_last_terminal_is_posted_before_the_release() -> None
     pool.retain_only(set())
     posted = handoff.outbox.drain()
     assert posted[0] == TerminalSend(Frame(7, FrameKind.DATA, b"echo hi\r"))
-    assert posted[-1] == TerminalReleased()
+    assert posted[-2:] == (
+        TerminalReleased(),
+        TerminalWanted(2, has_replicas=False),
+    )

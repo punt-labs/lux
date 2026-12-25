@@ -101,6 +101,16 @@ MCP tools and their REST routes run one command class each.  The library calls
 the REST routes.  The Hub relays every request to the terminal helper and on
 to the daemon.
 
+Each session wears a theme, Dark until a Display says otherwise, and its
+parser answers colour and colour-scheme queries in it (ADR-0009). A Display
+sends \msg{theme} on its terminal connection after connecting and on each
+change, and keeps that connection with no terminal open; with no daemon it
+retries with delays up to 30 seconds. A later \msg{theme} on a connection is a
+person's choice; typing also gives a session its Display's theme. A change
+writes a report to a program that set mode 2031, and OSC 10 and 11 reports to
+a tmux client that leads the foreground group, has canonical input and echo
+off, and has asked for colours.
+
 A launcher's session whose program exits non-zero, or within five seconds, is
 \emph{held}: its frame and output stay, ending with the exit status, until the
 user closes the frame. A shell, and a program ended by Ctrl-C, are never held,

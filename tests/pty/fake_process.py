@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from punt_lux.pty.foreground_program import ForegroundProgram
 from punt_lux.pty.process_port import ProcessPort
 from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.wire.stream.new_request import NewRequest
@@ -27,6 +28,7 @@ class FakeProcess:
     refuse_resize: bool = False
     descriptors: tuple[int, ...] = ()
     never_started: bool = False
+    leader: ForegroundProgram = field(default_factory=ForegroundProgram.none)
 
     def exit(self, status: int = 0) -> None:
         """End the program, as the daemon sees it once the status is known."""
@@ -40,6 +42,9 @@ class FakeProcess:
         if self.refuse_pump:
             raise OSError("read failed")
         return self.output.pop(0) if self.output else b""
+
+    def foreground(self) -> ForegroundProgram:
+        return self.leader
 
     def write(self, data: bytes) -> None:
         if self.refuse_write:

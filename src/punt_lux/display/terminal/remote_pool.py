@@ -23,12 +23,12 @@ from punt_lux.display.terminal.idling_decision import IdlingDecision
 from punt_lux.display.terminal.pool_link import PoolLink
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.terminal.colours import TerminalColours
 from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
-    from punt_lux.display.theme.terminal_colours import TerminalColours
+    from punt_lux.wire.model.messages.menu import ThemeName
 
 _DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
@@ -42,6 +42,8 @@ class RemotePool:
     _ids: count[int]
     _refused: tuple[RemoteSession, ...]  # sessions failed by the last refusal
     _last_output_at: float
+    _theme: ThemeName
+    _is_dressed: bool  # ``_theme`` is the Display's own, not the default
     _colours: TerminalColours
 
     def __new__(cls, handoff: Handoff) -> Self:
@@ -53,7 +55,8 @@ class RemotePool:
         self._ids = count(1)
         self._refused = ()
         self._last_output_at = 0
-        self._colours = LuxTheme.dark().terminal
+        self._theme, self._is_dressed = "dark", False
+        self._colours = TerminalColours.named(self._theme)
         return self
 
     def pump_frame(self) -> IdlingDecision:
@@ -77,28 +80,42 @@ class RemotePool:
             return existing
         session = RemoteSession(name, self._link.send, self._colours)
         self._sessions[name] = session
-        self._link.want()
+        if self._is_dressed:
+            self._link.want(has_replicas=True)
         if self._requests.ready:
             self._attach(session)
         return session
 
-    def wear(self, colours: TerminalColours) -> None:
-        """Repaint every replica, and dress the ones opened from now on."""
-        self._colours = colours
+    def wear(self, theme: ThemeName) -> None:
+        """Repaint every replica in ``theme`` and tell the daemon when it changes.
+
+        The daemon is not dialled before the first call, so the theme it first
+        hears is the Display's own.
+        """
+        is_change = theme != self._theme or not self._is_dressed
+        self._theme, self._is_dressed = theme, True
+        self._colours = TerminalColours.named(theme)
         for session in self._sessions.values():
-            session.view.wear(colours)
+            session.view.wear(self._colours)
+        self._link.want(has_replicas=bool(self._sessions))
+        if is_change and self._requests.ready:
+            self._declare()
 
     def retain_only(self, names: Collection[str]) -> None:
         """Release every replica whose element no longer names it.
 
-        When no replica is left the idle connection is closed: the daemon frees
-        every viewer bound to it when the socket drops, which also covers an
-        attach still queued or in flight (docs/specs/terminal_reopen.tex, goal O).
+        When the last one goes, the connection is closed and dialled again: the
+        daemon frees every viewer bound to a socket that drops, which also covers
+        an attach still queued or in flight (docs/specs/terminal_reopen.tex,
+        goal O).
         """
-        for name in [n for n in self._sessions if n not in names]:
+        gone = [n for n in self._sessions if n not in names]
+        for name in gone:
             self._drop(self._sessions.pop(name))
-        if not self._sessions:
+        if gone and not self._sessions:
             self._release_daemon()
+            if self._is_dressed:
+                self._link.want(has_replicas=False)
 
     def apply(self, arrival: TerminalUp | TerminalFrames | TerminalDown) -> None:
         """Apply one arrival from the terminal link; ignore a link given up since."""
@@ -166,6 +183,9 @@ class RemotePool:
         self._requests.forget(session)
         session.close()
 
+    def _declare(self) -> None:
+        self._requests.theme(next(self._ids), self._theme)
+
     def _attach(self, session: RemoteSession) -> None:
         self._requests.attach(next(self._ids), session)
 
@@ -188,6 +208,7 @@ class RemotePool:
         pending = self._requests.receive(data)
         if not ready and self._requests.ready:
             self._link.establish()
+            self._declare()
             for session in self._sessions.values():
                 self._attach(session)
         elif pending is not None:

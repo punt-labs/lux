@@ -18,12 +18,14 @@ from punt_lux.wire.stream.control import (
     ListRequest,
     NewRequest,
     Request,
+    ThemeRequest,
     WatchRequest,
 )
 
 if TYPE_CHECKING:
     from punt_lux.pty.peer import Peer
     from punt_lux.pty.session_roster import SessionRoster
+    from punt_lux.pty.theme_book import ThemeBook
 
 
 class ControlDispatch:
@@ -33,10 +35,13 @@ class ControlDispatch:
     _admission: PeerAdmission
     _attach: SessionAttach
     _launchers: LauncherControl
+    _themes: ThemeBook
 
-    def __new__(cls, roster: SessionRoster, attach: SessionAttach) -> Self:
+    def __new__(
+        cls, roster: SessionRoster, attach: SessionAttach, themes: ThemeBook
+    ) -> Self:
         self = super().__new__(cls)
-        self._roster, self._attach = roster, attach
+        self._roster, self._attach, self._themes = roster, attach, themes
         self._admission = PeerAdmission.current()
         self._launchers = LauncherControl(roster.launchers)
         return self
@@ -53,6 +58,9 @@ class ControlDispatch:
         if isinstance(request, AttachRequest):
             self._roster.require_not_watching(peer)
             self._attach.execute(peer, request)
+        elif isinstance(request, ThemeRequest):
+            self._themes.heard(peer, request.theme)
+            StreamPublisher.success(peer, request.request_id, {})
         elif isinstance(request, ListRequest):
             listing = self._roster.describe()
             StreamPublisher.success(peer, request.request_id, {"sessions": listing})

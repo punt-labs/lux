@@ -21,6 +21,7 @@ class PoolLink:
     _link_ids: count[int]
     _link_id: int
     _is_wanted: bool
+    _has_replicas: bool  # as last told to the connection thread
     _is_up: bool
     _is_busy: bool
 
@@ -30,6 +31,7 @@ class PoolLink:
         self._link_ids = count(1)
         self._link_id = 0
         self._is_wanted = self._is_up = self._is_busy = False
+        self._has_replicas = False
         return self
 
     @property
@@ -41,12 +43,15 @@ class PoolLink:
         """Return whether an arrival belongs to the current link."""
         return link_id == self._link_id
 
-    def want(self) -> None:
-        """Ask the connection thread to dial the daemon, once."""
+    def want(self, *, has_replicas: bool) -> None:
+        """Ask for the daemon link, and say again when its use changes."""
         if not self._is_wanted:
             self._is_wanted = True
             self._link_id = next(self._link_ids)
-            self._handoff.want_terminal(self._link_id)
+        elif has_replicas == self._has_replicas:
+            return
+        self._has_replicas = has_replicas
+        self._handoff.want_terminal(self._link_id, has_replicas=has_replicas)
 
     def release(self) -> None:
         """Tell the connection thread to drop the daemon connection."""

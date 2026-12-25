@@ -26,6 +26,7 @@ from punt_lux.pty.session_refusal import (
 from punt_lux.pty.session_roster import SessionRoster
 from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
+from punt_lux.pty.theme_book import ThemeBook
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.wire.stream.new_request import NewRequest
 from tests.pty.fake_process import FakeFactory, FakeProcess
@@ -47,7 +48,9 @@ class Daemon:
         self = super().__new__(cls)
         self._factory = FlakyFactory() if factory is None else factory
         self._core = SessionCore(self._factory, limit=16, token_cap=CAP)
-        self._roster = SessionRoster(self._core, ViewerBindings())
+        self._roster = SessionRoster(
+            self._core, ViewerBindings(), ThemeBook(self._core, ViewerBindings())
+        )
         return self
 
     @property

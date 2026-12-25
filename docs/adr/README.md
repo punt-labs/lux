@@ -27,6 +27,7 @@ use the terminal is in [the user guide](../user-guide.md#terminals).
 | [0006](0006-terminal-element-and-sessions.md) | A `terminal` element names a session; the Display pumps sessions each frame | PARTLY SUPERSEDED by ADR-0007 (session lifetime) and DES-106 |
 | [0007](0007-independent-terminal-owner-and-replicas.md) | Independent owner, replaceable replicas, credit/reset and lifecycle | PARTLY SUPERSEDED by ADR-0008 (start policy) |
 | [0008](0008-machine-enabled-terminal-menu-launcher.md) | Machine-installed owner registers the New terminal launcher, like voxd | SHIPPED |
+| [0009](0009-terminal-theme.md) | Programs in a terminal are told which theme it wears | SHIPPED |
 
 Statuses use the same set as `DESIGN.md`: ACCEPTED, SHIPPED, PROPOSED,
 SUPERSEDED, PARTLY SUPERSEDED and OBSOLETE. The
