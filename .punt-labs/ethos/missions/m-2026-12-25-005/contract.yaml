@@ -1,0 +1,135 @@
+mission_id: m-2026-12-25-005
+status: closed
+type: implement
+created_at: "2026-12-25T05:15:25Z"
+updated_at: "2026-12-25T07:19:20Z"
+closed_at: "2026-12-25T07:19:20Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-25T05:15:25Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2503
+    references:
+        - docs/adr/0005-cell-geometry-from-glyph-advance.md
+        - docs/adr/0003-bulk-row-decode.md
+        - DESIGN.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/display/terminal/
+    - tests/display/terminal/
+success_criteria:
+    - An OpenCode-style box whose last row is upper half blocks no longer covers the descenders of the text row above it, shown by a before and an after screenshot at 100% and at 150% scale
+    - A full block covers exactly one cell, an upper half block exactly its top half, eighth blocks their eighths and quadrants their quarters, and stacked rows join with no gap and no overlap, at three terminal font sizes
+    - Shades fill their cell at the density they name, in both themes
+    - A test on the placement of each block character fails first on the unfixed code; both outputs are saved
+    - Selection, cursor and the contrast rule for text still work on a row that holds block characters
+    - The cost per frame of a full screen of block characters is measured before and after and reported
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/terminal-blocks
+    (branch fix/terminal-blocks, from main). Work only there.
+
+    TIME BOX: 90 minutes. First commit within 30 minutes.
+
+    WHAT THE USER SEES. In a Lux terminal, OpenCode draws its input box with a
+    last row of half-block characters. Lux draws them about two pixels too high,
+    so they cut the bottoms off the letters in the row above: the p and g in
+    "openai/gpt-6.3-astra". The same fault makes htop bars ragged and leaves
+    seams in stacked block art. After this, the text is whole and blocks join.
+
+    WHAT IS WANTED. Block characters (U+2580 to U+259F) fill the parts of the cell
+    they name, exactly, whatever the font. You decide how. Drawing them from the
+    cell's own rectangle, rather than from a font's glyph, is how other terminals
+    do it; check that against ADR 0005 and against how Lux batches a row before
+    you choose. Powerline characters (U+E0B0 to U+E0D7) are out of scope unless
+    the same change fixes them at no extra cost.
+
+    Find the cause first and say what it is. Then write the failing test, then fix.
+
+    Nothing on the per-frame path may log.
+
+    PROVE IT on this worktree's demo stack with its own private terminal daemon and
+    its own HOME, at the default size and at 150% scale. Show a screen a user would
+    know: a boxed prompt like OpenCode's with descenders right above its lower
+    edge, bars like htop's, and a block-art gradient. Compare with the same output
+    in Ghostty only if Ghostty is already installed; install nothing.
+
+    If you need a file outside the write set, ask the leader. Do not edit
+    CHANGELOG.md, DESIGN.md or .punt-labs/oo-ratchet/ baselines by hand: give the
+    CHANGELOG line and the ratchet numbers in your report. Do not run any model
+    checker.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.

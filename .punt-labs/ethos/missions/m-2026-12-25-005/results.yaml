@@ -1,0 +1,70 @@
+results:
+    - mission: m-2026-12-25-005
+      round: 1
+      created_at: "2026-12-25T07:18:52Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/terminal/block_element.py
+          added: 91
+          removed: 0
+        - path: src/punt_lux/display/terminal/cell_graphics.py
+          added: 95
+          removed: 0
+        - path: src/punt_lux/display/terminal/line_element.py
+          added: 105
+          removed: 0
+        - path: src/punt_lux/display/terminal/model.py
+          added: 23
+          removed: 2
+        - path: src/punt_lux/display/terminal/painter.py
+          added: 124
+          removed: 22
+        - path: src/punt_lux/display/terminal/row_builder.py
+          added: 12
+          removed: 12
+        - path: tests/display/terminal/test_block_elements.py
+          added: 330
+          removed: 0
+        - path: tests/display/terminal/test_line_elements.py
+          added: 116
+          removed: 0
+      evidence:
+        - name: terminal, pty and frame size tests on the final code (.tmp/notch-after.txt)
+          status: pass
+        - name: make lint and make type on the final code (.tmp/linttype.txt)
+          status: pass
+        - name: block placement tests failed before the fix (terminal-blocks/.tmp/blocks-before.txt)
+          status: pass
+        - name: rounded corner overshoot test failed before the fix, passes after (.tmp/notch-before.txt, .tmp/notch-after.txt)
+          status: pass
+        - name: 2x display test failed before the quad fix (terminal-blocks/.tmp/dense-before.txt)
+          status: pass
+        - name: screenshots at 100% and 150%, Dark and Light, judged by eye (.tmp/shots)
+          status: pass
+        - name: 'full make check and make test-integration on the final code: run by the leader, not by the worker'
+          status: skip
+      prose: |
+        Cause: the terminal font draws block and box-drawing glyphs to its own
+        ascent and descent, past the cell, so they cut the row above and did not
+        join.
+
+        Design: blocks, light and heavy box lines and rounded corners are painted
+        from the cell. Dashes, double lines and diagonals stay font glyphs. Each
+        row keeps its snapped rectangles until the row, grid origin, cell size or
+        pixel scale changes; a theme change rebuilds the row. Quads are written
+        with prim_rect so edges on half logical pixels are not anti-aliased.
+
+        Paint time, ms per frame, 200x60 (before / first commit / now still / now
+        moving): full blocks 0.15/0.09/0.03/0.09; every block char
+        0.15/8.43/0.67/8.49; every cell its own colour 4.28/13.86/1.43/13.47;
+        two colours a cell 10.22/27.75/1.92/22.98; box drawing
+        0.14/0.12/2.28/12.37; tmux four panes 0.06/0.06/0.12/0.24; plain text
+        0.10/0.13/0.12/0.15.
+
+        Memory kept between frames for a full 200x60 two-colour screen (24000
+        rectangles): 3.9 MiB, measured with tracemalloc (Python allocations).
+
+        CHANGELOG: Terminal block and box-drawing characters are painted from the
+        cell, so they no longer clip the letters above and they join without gaps.
