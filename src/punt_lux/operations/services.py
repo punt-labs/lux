@@ -128,7 +128,8 @@ class ServiceOperations:
         self._lifecycle.contact(scope)
         if self._clients.identity_of(scope.connection_id) is None:
             return OpError.identification_required(
-                "declare an identity before relaying a request to a service"
+                "call session_identify first: a request to a service needs a "
+                "declared identity"
             )
         host = request.host if request.host is not None else LocalHost.name()
         key = ServiceKey(request.service, host)

@@ -14,6 +14,10 @@ from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.launcher_menu import LauncherMenu
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.session_watch import SessionWatch
+from punt_lux.wire.stream.launcher_changes import (
+    LauncherAddRequest,
+    LauncherRemoveRequest,
+)
 from punt_lux.wire.stream.launcher_requests import LauncherListing, LauncherListRequest
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.session_events import LaunchersChanged
@@ -76,3 +80,24 @@ def test_a_refused_name_leaves_its_retry_token_unused(daemon: Path) -> None:
     reply = exchange.ask(NewRequest(3, token="retry-1"))
 
     assert reply.result["session"]
+
+
+def test_the_menu_follows_an_add_and_a_remove(
+    daemon: Path, terminals_file: Path
+) -> None:
+    terminals_file.write_text("allow_runtime_launchers = true\n")
+    exchange = DaemonExchange(daemon)
+    clients = MagicMock(spec=TerminalClients)
+    callbacks = clients.client.return_value.callback
+    callbacks.register = AsyncMock(return_value=None)
+    callbacks.unregister = AsyncMock(return_value=None)
+    clients.client.return_value.scene.ls = AsyncMock(return_value=MagicMock(scenes=[]))
+    menu = LauncherMenu(clients, exchange)
+
+    exchange.ask(LauncherAddRequest(2, "naps", "sleep 30"))
+    asyncio.run(menu.publish())
+    callbacks.register.assert_any_await("launcher:naps", "naps (added)")
+    exchange.ask(LauncherRemoveRequest(3, "naps"))
+    asyncio.run(menu.publish())
+
+    callbacks.unregister.assert_awaited_once_with("launcher:naps")

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import socket
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
@@ -11,6 +13,7 @@ import pytest
 pytest.importorskip("pyghostty")
 
 from punt_lux.client.request_server import RequestRefusedError, RequestServer
+from punt_lux.pty import daemon_exchange
 from punt_lux.pty.daemon_exchange import (
     DaemonExchange,
     RetryableRefusalError,
@@ -23,6 +26,11 @@ from punt_lux.wire.model.messages.relay_frames import (
     RequestFrame,
 )
 from punt_lux.wire.stream.control import ControlRequest
+from punt_lux.wire.stream.launcher_changes import (
+    LauncherAddRequest,
+    LauncherRemoveRequest,
+)
+from punt_lux.wire.stream.launcher_requests import LauncherListRequest
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
@@ -236,11 +244,31 @@ def test_an_unreachable_daemon_is_a_fault_naming_the_failure() -> None:
     assert "luxd-pty" in refused.reason
 
 
-@pytest.mark.parametrize("operation", ["rename", "open", "launcher_add", "nonsense"])
+@pytest.mark.parametrize("operation", ["rename", "open", "launcher_edit", "nonsense"])
 def test_an_operation_the_helper_does_not_serve_is_not_found(operation: str) -> None:
     daemon = Daemon()
     assert refusal_of(daemon, operation, {}).code == "not_found"
     assert daemon.asked == []
+
+
+@pytest.mark.parametrize(
+    ("operation", "payload", "expected"),
+    [
+        ("launcher_ls", {}, LauncherListRequest(2)),
+        (
+            "launcher_add",
+            {"name": "top", "command": "top", "cwd": ""},
+            LauncherAddRequest(2, "top", "top"),
+        ),
+        ("launcher_remove", {"name": "top"}, LauncherRemoveRequest(2, "top")),
+    ],
+)
+def test_a_launcher_operation_reaches_the_daemon_as_its_request(
+    operation: str, payload: dict[str, object], expected: object
+) -> None:
+    daemon = Daemon()
+    serve(daemon, operation, payload)
+    assert daemon.asked == [expected]
 
 
 def test_a_request_for_another_service_is_not_found() -> None:
@@ -294,3 +322,50 @@ def test_a_retryable_refusal_reaches_the_hub_as_a_retryable_frame() -> None:
     asyncio.run(server.serve(frame))
     refusal = RefusalFrame.model_validate_json(sent[0])
     assert (refusal.code, refusal.retryable) == ("rejected", True)
+
+
+RESTART = (
+    "luxd-pty did not answer in time; run `lux terminal restart`. "
+    "This ends the programs in its open terminals"
+)
+
+
+@pytest.mark.parametrize("operation", ["launcher_add", "launcher_remove"])
+def test_a_daemon_that_did_not_answer_may_have_made_the_change(operation: str) -> None:
+    daemon = Daemon()
+    daemon.fail_with(TimeoutError("luxd-pty did not answer"))
+    payload: dict[str, object] = {"name": "top"}
+    if operation == "launcher_add":
+        payload |= {"command": "top", "cwd": ""}
+
+    refused = refusal_of(daemon, operation, payload)
+
+    assert refused.reason == (
+        "luxd-pty did not answer in time; the change may have been made"
+    )
+    assert not refused.retryable
+
+
+@pytest.mark.parametrize("operation", ["ls", "launcher_ls"])
+def test_a_list_that_was_not_answered_says_to_restart(operation: str) -> None:
+    daemon = Daemon()
+    daemon.fail_with(TimeoutError("luxd-pty did not answer"))
+
+    assert refusal_of(daemon, operation, {}).reason == RESTART
+
+
+def test_a_daemon_that_never_greets_says_to_restart_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(daemon_exchange, "TIMEOUT_S", 0.3)
+    with tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp") as root:
+        path = Path(root) / "pty.sock"
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as silent:
+            silent.bind(str(path))
+            silent.listen()  # the kernel accepts; nothing ever replies
+            with pytest.raises(RequestRefusedError) as refused:
+                TerminalRequests(DaemonExchange(path)).serve(
+                    "terminal", "launcher_remove", {"name": "top"}
+                )
+
+    assert (refused.value.reason, refused.value.retryable) == (RESTART, True)

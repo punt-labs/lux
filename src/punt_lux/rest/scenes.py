@@ -70,21 +70,22 @@ class SceneRoutes:
         self._ops = ops
         self._errors = errors
         router = APIRouter(tags=["scenes"])
+        # A scene id may hold "/", so ".../table" is matched before the bare id.
         router.add_api_route(
-            "/scenes/{scene_id}", self.render, methods=["PUT"], name="render"
-        )
-        router.add_api_route(
-            "/scenes/{scene_id}/table",
+            "/scenes/{scene_id:path}/table",
             self.render_table,
             methods=["PUT"],
             name="render_table",
         )
         router.add_api_route(
-            "/scenes/{scene_id}", self.update, methods=["PATCH"], name="update"
+            "/scenes/{scene_id:path}", self.render, methods=["PUT"], name="render"
+        )
+        router.add_api_route(
+            "/scenes/{scene_id:path}", self.update, methods=["PATCH"], name="update"
         )
         router.add_api_route("/scenes", self.clear, methods=["DELETE"], name="clear")
         router.add_api_route(
-            "/scenes/{scene_id}",
+            "/scenes/{scene_id:path}",
             self.clear_scene,
             methods=["DELETE"],
             name="clear_scene",
@@ -93,7 +94,7 @@ class SceneRoutes:
             "/scenes", self.list_scenes, methods=["GET"], name="list_scenes"
         )
         router.add_api_route(
-            "/scenes/{scene_id}",
+            "/scenes/{scene_id:path}",
             self.inspect_scene,
             methods=["GET"],
             name="inspect_scene",

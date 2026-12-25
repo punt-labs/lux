@@ -24,6 +24,7 @@ from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations import Operations
 from punt_lux.operations.display_connection import HubDisplayConnection
+from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.operations.ports import HubPorts
 from punt_lux.tools import read_tools
 from punt_lux.wire.model.agent_factory import agent_element_factory
@@ -138,24 +139,26 @@ def test_inspect_scene_tool_carries_z_order_geometry(
     lifecycle = factory.lifecycle
     clients = factory.clients
     _seed(store)
-    ops = Operations.for_store(
-        store,
-        _NullReplicator(),
-        lifecycle=lifecycle,
-        clients=clients,
-        hub=hub,
-        menu_registry=HubMenuRegistry(clients),
-        callback_router=CallbackRouter(clients),
-        callback_menus=CallbackMenuReplica(clients),
-        ports=HubPorts(
-            element_factory=hub_element_factory,
-            ensure_writer=ensure_writer,
-            bind_inbox=bind_inbox,
-            inbox_depth=inbox_depth_for,
-            display_port=HubDisplayConnection(
-                is_running=lambda: True, clients=peripherals.require(DISPLAY)
+    ops = Operations(
+        OperationsDeps(
+            store,
+            _NullReplicator(),
+            lifecycle=lifecycle,
+            clients=clients,
+            hub=hub,
+            menu_registry=HubMenuRegistry(clients),
+            callback_router=CallbackRouter(clients),
+            callback_menus=CallbackMenuReplica(clients),
+            ports=HubPorts(
+                element_factory=hub_element_factory,
+                ensure_writer=ensure_writer,
+                bind_inbox=bind_inbox,
+                inbox_depth=inbox_depth_for,
+                display_port=HubDisplayConnection(
+                    is_running=lambda: True, clients=peripherals.require(DISPLAY)
+                ),
             ),
-        ),
+        ).concerns()
     )
     monkeypatch.setattr("punt_lux.tools.tools.OPERATIONS", ops)
     monkeypatch.setattr(peripherals.require(DISPLAY), "asks", _StubClient)

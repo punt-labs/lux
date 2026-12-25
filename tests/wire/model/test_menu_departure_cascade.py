@@ -75,7 +75,7 @@ def _cli(name: str) -> ClientIdentity:
 def _armed(
     factory: HubStoreFactory, registry: HubMenuRegistry, marker: _MarkerSpy
 ) -> MenuArming:
-    """MenuArming wired exactly as ``facade.for_store`` wires it, over a test store.
+    """MenuArming wired as ``OperationsDeps.concerns`` wires it, over a test store.
 
     The display's shared menu sink is the production :class:`MenuDepartureSink`,
     which prunes the registry AND marks the bar dirty.

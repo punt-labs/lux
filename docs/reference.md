@@ -211,6 +211,9 @@ an applet can own a menu entry or a service; see
 | `callback_pending()` | --- | `/lux:callback-pending` | Shows clicks waiting for this session, without consuming them. |
 | `service_register(service)` | `lux service register <service>` | `/lux:service-register <service>` | Registers a service your connection serves. Refused without a listener connection. |
 | `service_ls()` | `lux service ls` | `/lux:service-ls` | Lists which hosts serve which services. |
+| `terminal_launcher_add(name, command, cwd, host)` | `lux terminal launcher add <name> <command>` | — | Adds a program to the Terminals menu until the terminal daemon stops. Refused unless `terminals.toml` sets `allow_runtime_launchers = true`. |
+| `terminal_launcher_ls(host)` | `lux terminal launcher ls` | — | Lists a machine's launchers and any problems in its `terminals.toml`. |
+| `terminal_launcher_remove(name, host)` | `lux terminal launcher remove <name>` | — | Removes a launcher that was added with `add`. |
 | `session_identify(kind, name, repo, agent)` | `lux session identify` | `/lux:session-identify <kind> <name>` | Declares who this session is, so its frames are labeled. |
 
 ### Reading State

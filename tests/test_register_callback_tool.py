@@ -33,6 +33,7 @@ from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations import Operations
 from punt_lux.operations.display_connection import HubDisplayConnection
+from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.operations.ports import HubPorts
 from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.tools import subscribe_tools, write_tools
@@ -139,16 +140,18 @@ def _isolated_ops(*, listening: bool = True) -> Generator[tuple[Operations, _Rig
     )
     # ``clients`` is the fresh registry the identity and callback concerns
     # read and write, keeping this store isolated from the process singletons.
-    ops = Operations.for_store(
-        display,
-        _StubReplicator(),
-        lifecycle=lifecycle,
-        clients=clients,
-        hub=hub,
-        menu_registry=HubMenuRegistry(clients),
-        callback_router=router,
-        callback_menus=CallbackMenuReplica(clients),
-        ports=ports,
+    ops = Operations(
+        OperationsDeps(
+            display,
+            _StubReplicator(),
+            lifecycle=lifecycle,
+            clients=clients,
+            hub=hub,
+            menu_registry=HubMenuRegistry(clients),
+            callback_router=router,
+            callback_menus=CallbackMenuReplica(clients),
+            ports=ports,
+        ).concerns()
     )
     token = _session_key.set(_SESSION)
     with (

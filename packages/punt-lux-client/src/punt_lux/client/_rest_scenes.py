@@ -92,8 +92,10 @@ class _SceneRestOps:
 
     def _write(self, request: RenderRequest) -> SceneShown | OpError:
         """Send ``request`` through ``PUT /scenes/{scene_id}``."""
-        segment = quote(request.scene_id, safe="")
-        call = HttpCall.write(f"/scenes/{segment}", request, self._headers)
+        path = self._path(request.scene_id)
+        if isinstance(path, OpError):
+            return path
+        call = HttpCall.write(path, request, self._headers)
         try:
             return self._send(call)
         except HubUnavailableError as stall:
@@ -107,9 +109,10 @@ class _SceneRestOps:
         del scope
         if isinstance(request, OpError):
             return request
-        segment = quote(request.scene_id, safe="")
-        path = f"/scenes/{segment}/table"
-        return self._send(HttpCall.write(path, request, self._headers))
+        path = self._path(request.scene_id)
+        if isinstance(path, OpError):
+            return path
+        return self._send(HttpCall.write(f"{path}/table", request, self._headers))
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope
@@ -118,9 +121,10 @@ class _SceneRestOps:
         del scope
         if isinstance(request, OpError):
             return request
-        segment = quote(scene_id, safe="")
-        call = HttpCall.patch(f"/scenes/{segment}", request, self._headers)
-        return self._send(call)
+        path = self._path(scene_id)
+        if isinstance(path, OpError):
+            return path
+        return self._send(HttpCall.patch(path, request, self._headers))
 
     def clear(self, *, scope: Scope) -> Cleared | OpError:
         """Clear every scene this identity owns through ``DELETE /scenes``."""
@@ -131,8 +135,10 @@ class _SceneRestOps:
     def clear_scene(self, *, scope: Scope, scene_id: str) -> Cleared | OpError:
         """Clear one scene through ``DELETE /scenes/{scene_id}``."""
         del scope
-        segment = quote(scene_id, safe="")
-        call = HttpCall.delete(f"/scenes/{segment}", self._headers)
+        path = self._path(scene_id)
+        if isinstance(path, OpError):
+            return path
+        call = HttpCall.delete(path, self._headers)
         return RestReply(self._transport.request(call)).read(Cleared)
 
     def list_scenes(self) -> SceneList | OpError:
@@ -151,10 +157,20 @@ class _SceneRestOps:
     ) -> SceneInspection | OpError:
         """Return the caller's own scene tree through ``GET /scenes/{scene_id}``."""
         del scope
-        segment = quote(scene_id, safe="")
+        path = self._path(scene_id)
+        if isinstance(path, OpError):
+            return path
         query = urlencode({"want_geometry": facts.want_geometry})
-        call = HttpCall.read(f"/scenes/{segment}?{query}", self._headers)
+        call = HttpCall.read(f"{path}?{query}", self._headers)
         return RestReply(self._transport.request(call)).read(SceneInspection)
+
+    @staticmethod
+    def _path(scene_id: str) -> str | OpError:
+        """Return the route of one scene, or the refusal of a blank id."""
+        # An empty id would turn DELETE /scenes/{id} into DELETE /scenes: all of them.
+        if not scene_id.strip():
+            return OpError(code="invalid_request", reason="scene id must not be empty")
+        return f"/scenes/{quote(scene_id, safe='')}"
 
     def _send(self, call: HttpCall) -> SceneShown | OpError:
         """Send a scene-write call and read its reply as a ``SceneShown`` or error."""

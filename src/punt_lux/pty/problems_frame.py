@@ -85,7 +85,7 @@ class ProblemsFrame:
             lines.append(f"and {more} more")
         if not listing.problem_count:
             lines = ["No problems now. The Terminals menu is up to date."]
-        # A fixed file has no path to report, so the frame keeps the one it
-        # already shows.
+        # A failed read, or a reply with no room for it, has no path: keep the
+        # one the frame already shows.
         path = listing.path or (self._shown.path if self._shown else "")
         return tuple(line for line in (path, *lines) if line)

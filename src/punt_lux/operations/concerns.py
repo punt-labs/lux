@@ -1,4 +1,4 @@
-"""OperationsConcerns — the concern objects one ``Operations`` facade composes."""
+"""OperationsConcerns — the concern objects one ``Operations`` offers."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from punt_lux.operations.frame_ender import FrameEnder
     from punt_lux.operations.frame_removal import FrameRemover
     from punt_lux.operations.identity import IdentityOperations
+    from punt_lux.operations.launchers import LauncherOperations
     from punt_lux.operations.menus import MenuOperations
     from punt_lux.operations.pubsub import PubSubOperations
     from punt_lux.operations.queries import QueryOperations
@@ -25,7 +26,7 @@ __all__ = ["OperationsConcerns"]
 @final
 @dataclass(frozen=True, slots=True)
 class OperationsConcerns:
-    """The twelve concerns, bundled so ``Operations.__new__`` takes one (PY-OO-3)."""
+    """The concerns, bundled so ``Operations.__new__`` takes one value."""
 
     scenes: SceneOperations
     pubsub: PubSubOperations
@@ -39,3 +40,4 @@ class OperationsConcerns:
     frame_ender: FrameEnder
     link: DisplayLinkOperations
     services: ServiceOperations
+    launchers: LauncherOperations

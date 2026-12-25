@@ -63,6 +63,7 @@ def _facade() -> tuple[Operations, _Services]:
         frame_ender=cast("FrameEnder", sentinel),
         link=sentinel,  # type: ignore[arg-type]
         services=services,  # type: ignore[arg-type]
+        launchers=sentinel,  # type: ignore[arg-type]
     )
     return Operations(concerns), services
 

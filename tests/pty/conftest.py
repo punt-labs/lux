@@ -8,7 +8,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -35,34 +36,35 @@ def no_leaked_terminal_markers(monkeypatch: pytest.MonkeyPatch) -> None:
 def daemon() -> Iterator[Path]:
     temporary = tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp")
     try:
-        path = Path(temporary.name) / "private" / "pty.sock"
-        logs = DaemonLogs(Path(temporary.name))
-        environment = dict(os.environ)
-        environment[ENVIRONMENT_KEY] = str(Path(temporary.name) / "launchers.json")
-        environment["PYTHONPATH"] = str(Path(__file__).parents[2])
-        # The daemon reads terminals.toml under HOME: never the developer's own.
-        environment["HOME"] = str(Path(temporary.name) / "home")
-        with logs.out_path.open("wb") as out, logs.err_path.open("wb") as err:
-            process = subprocess.Popen(
-                [
-                    sys.executable,
-                    "-m",
-                    "tests.pty.launcher_daemon",
-                    "--socket",
-                    str(path),
-                ],
-                stdout=out,
-                stderr=err,
-                env=environment,
-            )
-        logs.wait_ready(process)  # a daemon that never started is already dead
-        try:
+        with running_daemon(Path(temporary.name)) as path:
             yield path
-        finally:
-            _stop(process, logs)
-            assert not path.exists(), "daemon left its endpoint behind"
     finally:
         temporary.cleanup()  # whatever failed above, nothing leaks under /tmp
+
+
+@contextmanager
+def running_daemon(root: Path) -> Generator[Path]:
+    """Run one daemon whose socket and home are under ``root``; yield the socket."""
+    path = root / "private" / "pty.sock"
+    logs = DaemonLogs(root)
+    environment = dict(os.environ)
+    environment[ENVIRONMENT_KEY] = str(root / "launchers.json")
+    environment["PYTHONPATH"] = str(Path(__file__).parents[2])
+    # The daemon reads terminals.toml under HOME: never the developer's own.
+    environment["HOME"] = str(root / "home")
+    with logs.out_path.open("wb") as out, logs.err_path.open("wb") as err:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "tests.pty.launcher_daemon", "--socket", str(path)],
+            stdout=out,
+            stderr=err,
+            env=environment,
+        )
+    logs.wait_ready(process)  # a daemon that never started is already dead
+    try:
+        yield path
+    finally:
+        _stop(process, logs)
+        assert not path.exists(), "daemon left its endpoint behind"
 
 
 def _stop(process: subprocess.Popen[bytes], logs: DaemonLogs) -> None:

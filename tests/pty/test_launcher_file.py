@@ -125,7 +125,9 @@ def test_a_deleted_file_empties_the_list(tmp_path: Path) -> None:
         'name = "bad"\ncwd = ["x"]',
         'name = "bad\\u001f"',
         'name = "bad"\ncommand = "a\\u0000b"',
-        'name = "bad"\nhosts = ["pembroke"]',
+        'name = "bad"\nhosts = "pembroke"',
+        'name = "bad"\nhosts = []',
+        'name = "bad"\nhosts = [1]',
     ],
 )
 def test_one_bad_entry_is_skipped_alone(

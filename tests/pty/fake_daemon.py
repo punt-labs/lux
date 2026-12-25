@@ -29,6 +29,7 @@ class FakeDaemon:
     running: bool
     launchers: tuple[str, ...]
     problems: tuple[str, ...]
+    added: int  # how many of the last launchers
 
     def __new__(cls, *sessions: str) -> Self:
         self = super().__new__(cls)
@@ -37,7 +38,7 @@ class FakeDaemon:
         self._retryable, self._code = False, "fault"
         self._kill_refusal = None
         self.running = True
-        self.launchers, self.problems = (), ()
+        self.launchers, self.problems, self.added = (), (), 0
         self._new_result, self._failure, self._requests = None, None, []
         return self
 
@@ -86,6 +87,7 @@ class FakeDaemon:
                 "/home/u/terminals.toml" if self.problems else "",
                 len(self.problems),
                 self.problems,
+                self.added,
             )
             return SuccessReply(2, listing.to_result())
         if isinstance(request, NewRequest):

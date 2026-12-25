@@ -93,6 +93,14 @@ A third daemon, \tool{luxd-pty}, runs terminal sessions for the
 service) and \path{packages/punt-lux-client/src/punt_lux/} (\texttt{kernel/},
 \texttt{wire/}, \texttt{client/}, \texttt{applets/}).
 
+\texttt{luxd-pty} holds the one list of launchers: the entries of
+\path{terminals.toml} offered on its host, and those added at runtime, which it
+accepts only while the file sets \texttt{allow\_runtime\_launchers}.
+\texttt{lux terminal launcher add}, \texttt{ls} and \texttt{remove}, their
+MCP tools and their REST routes run one command class each.  The library calls
+the REST routes.  The Hub relays every request to the terminal helper and on
+to the daemon.
+
 A launcher's session whose program exits non-zero, or within five seconds, is
 \emph{held}: its frame and output stay, ending with the exit status, until the
 user closes the frame. A shell, and a program ended by Ctrl-C, are never held,
@@ -367,11 +375,12 @@ composes concern classes, each owning one group of capabilities, and
 delegates each method to the right one.  A caller --- an MCP adapter, a
 REST route, or a test --- holds one object and calls one method.
 
-The facade binds no process singletons at import time.  Its
-\texttt{for\_store} classmethod receives every collaborator (the
+The facade binds no process singletons at import time.
+\texttt{OperationsDeps} holds every collaborator (the
 \texttt{HubDisplay} store, the replicator, the Hub, the client registry,
-the menu registry, the display connection) from the composition root, so
-the operations are testable without the running process.
+the menu registry, the display connection) as the composition root gives
+them, and builds the concern classes, so the operations are testable
+without the running process.
 
 \subsubsection{Typed Requests and the Never-Raising Parse}
 
