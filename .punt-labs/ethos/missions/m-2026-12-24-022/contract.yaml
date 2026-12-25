@@ -1,0 +1,187 @@
+mission_id: m-2026-12-24-022
+status: closed
+type: implement
+created_at: "2026-12-24T23:26:35Z"
+updated_at: "2026-12-25T03:23:43Z"
+closed_at: "2026-12-25T03:23:43Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-24T23:26:35Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-1253
+    references:
+        - docs/architecture/terminal-launchers.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/pty/
+    - src/punt_lux/commands/
+    - src/punt_lux/cli/callback.py
+    - src/punt_lux/tools/subscribe_tools.py
+    - src/punt_lux/rest/menus.py
+    - src/punt_lux/operations/
+    - src/punt_lux/hub/
+    - packages/punt-lux-client/src/punt_lux/client/
+    - packages/punt-lux-client/src/punt_lux/wire/ops/
+    - packages/punt-lux-client/src/punt_lux/wire/operations/
+    - packages/punt-lux-client/src/punt_lux/wire/stream/
+    - plugin/commands/
+    - plugin/hooks/suppress-output.sh
+    - tests/pty/
+    - tests/hub/test_client_lifecycle_calls.py
+    - tests/hub/test_client_lifecycle_contact.py
+    - tests/hub/test_client_lifecycle_services.py
+    - tests/hub/test_callback_menu.py
+    - tests/hub/test_callback_menu_replica_race.py
+    - tests/hub/test_callback_unregister.py
+    - tests/hub/test_top_menus.py
+    - tests/hub/test_item_labels.py
+    - tests/wire/model/test_client_lifecycle_callbacks.py
+    - tests/wire/model/test_client_lifecycle_lock_order.py
+    - tests/wire/model/test_presence_writes_only_through_lifecycle.py
+    - tests/wire/model/test_listener_slot.py
+    - tests/wire/model/test_menu_registry.py
+    - tests/operations/test_callback_operations.py
+    - tests/commands/_family_stubs.py
+    - tests/commands/test_callback_register.py
+    - tests/commands/test_callback_unregister.py
+    - tests/cli/test_callback.py
+    - tests/client/
+    - tests/rest/test_menu_routes.py
+    - tests/tools/test_subscribe_tools.py
+    - tests/service/test_suppress_output.py
+    - tests/wire/stream/
+    - docs/reference.md
+    - docs/library.md
+    - docs/architecture/terminal-launchers.md
+success_criteria:
+    - A launcher deleted from or renamed in terminals.toml leaves the menu within about two seconds, with no restart; the test fails first on the unfixed code and both outputs are saved
+    - A problem in terminals.toml shows as a menu entry that counts the problems; clicking it opens a frame giving each line or entry and its reason; the entry goes when the file is fixed
+    - Clicking a launcher the daemon refuses shows the refusal in a frame, not only in the log
+    - One client cannot unregister another client's entry
+    - The three review fixes each have a test that fails first
+    - 'Demo stack screenshots: the menu before and after a removal, the problem entry, its frame, and a refused click'
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/launchers-2
+    (branch feat/launchers-2). Do not edit until the leader says the running check
+    is finished.
+
+    TIME BOX: 150 minutes. First commit within 30 minutes.
+
+    Slice 2 of docs/architecture/terminal-launchers.md (accepted, DES-139). That
+    document is the design; build it, do not redesign it. If the code proves a part
+    of it wrong, stop on that part and tell the leader.
+
+    WHAT THE USER GETS. They delete or rename a program in
+    ~/.punt-labs/lux/terminals.toml and the menu follows. If they make a mistake in
+    the file, the Terminals menu says so and a click explains it. A launcher that
+    cannot start says why on screen.
+
+    COMMIT ORDER, each tested and passing on its own.
+    1. `callback unregister <id>` beside `callback register` on its four doors, and
+       the launcher menu using it to drop entries that left the list. It uses the
+       store lock that already guards registration. If it needs a new lock or a
+       second lock at once, stop and tell the leader: that needs a model first.
+    2. File problems in the menu, with the frame that explains them.
+    3. Refused clicks shown in a frame.
+    4. Review fixes, below.
+
+    REVIEW FIXES (djb, on the launcher commits).
+    - A terminals.toml over 16 KiB is refused as a file problem, before it is read
+      whole. Today about 260 long names overflow the 16 KiB control reply and the
+      menu then shows only New terminal. Check that the longest list a 16 KiB file
+      can hold still fits the reply. Add the row to the design's broken-file table.
+    - A directory named terminals.toml leaks a file descriptor on every change
+      (pty/launcher_file.py).
+    - A list change that arrives while the helper reconnects can be dropped
+      (pty/terminal_keeper.py, where drain() discards it).
+
+    WORDS ON SCREEN. Plain and short: what is wrong, where, what to do. The entry is
+    `terminals.toml: 1 problem` or `terminals.toml: 2 problems`. The frame gives the
+    file's path, then one line per problem.
+
+    NOT IN THIS UNIT: held frames, runtime add and remove, `hosts`, the terminal
+    element's `command` field, anything under src/punt_lux/display/ (another worker
+    has it).
+
+    PROVE IT on this worktree's demo stack with its own private terminal daemon and
+    its own HOME. Never touch the operator's ~/.punt-labs/lux.
+
+    If you need a file outside the write set, ask the leader. Do not edit
+    CHANGELOG.md or .punt-labs/oo-ratchet/: give the CHANGELOG line and the ratchet
+    numbers in your report.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.

@@ -1,0 +1,161 @@
+mission_id: m-2026-12-24-017
+status: escalated
+type: implement
+created_at: "2026-12-24T21:41:20Z"
+updated_at: "2026-12-24T23:26:18Z"
+closed_at: "2026-12-24T23:26:18Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-24T21:41:20Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-1253
+    references:
+        - docs/architecture/terminal-launchers.md
+        - docs/architecture/terminal-lifecycle.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/pty/
+    - packages/punt-lux-client/src/punt_lux/wire/stream/
+    - packages/punt-lux-client/src/punt_lux/wire/model/session_callback.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/menu_action.py
+    - packages/punt-lux-client/src/punt_lux/wire/operations/callbacks.py
+    - packages/punt-lux-client/src/punt_lux/wire/operations/callback_fields.py
+    - packages/punt-lux-client/src/punt_lux/client/callback.py
+    - packages/punt-lux-client/src/punt_lux/client/_callback_ops.py
+    - src/punt_lux/commands/callback_register.py
+    - src/punt_lux/cli/callback.py
+    - src/punt_lux/rest/menus.py
+    - src/punt_lux/tools/write_tools.py
+    - src/punt_lux/hub/member_entries.py
+    - src/punt_lux/hub/item_labels.py
+    - tests/pty/
+    - tests/wire/stream/
+    - tests/hub/test_item_labels.py
+    - tests/hub/test_top_menus.py
+    - tests/hub/test_leading_commands.py
+    - tests/wire/model/test_session_callback.py
+    - docs/architecture/terminal-lifecycle.md
+    - docs/architecture/system.tex
+    - docs/architecture/terminal-launchers.md
+success_criteria:
+    - 'A test that fails today and passes after: a launcher added to the file while the daemon runs is started by `new`; both outputs saved under .tmp/ and cited'
+    - Every slice 1 test named in the design exists, plus every partition the lifecycle model lists for the held state
+    - An unknown launcher name starts nothing on every route the design lists
+    - Each row of the broken-file table is tested; no file problem stops the daemon or an open terminal
+    - New terminal stays first in the menu and keeps its shortcut
+    - Idle CPU of the terminal daemon does not rise, measured before and after
+    - Demo stack screenshots of the menu, a running program, the error frame and the error frame after tiling
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/launchers
+
+    TIME BOX: 180 minutes. First commit within 30 minutes.
+
+    Slice 1 of docs/architecture/terminal-launchers.md (accepted, DES-139). That
+    document is the design; build it, do not redesign it. If the code proves a part
+    of it wrong, stop on that part and tell the leader.
+
+    WHAT THE USER GETS. They add a program to ~/.punt-labs/lux/terminals.toml.
+    About a second later it is listed under Services > host > Terminals, after New
+    terminal. Clicking it opens a terminal running that program, named after it. If
+    the program is missing or fails, the frame stays with the error until closed.
+
+    COMMIT ORDER, each tested and passing on its own.
+    1. The file, the list and name resolution: `new` naming a launcher added after
+       the daemon started runs it. An unknown name still starts nothing.
+    2. The menu lists the launchers, New terminal first, updated when the file
+       changes.
+    3. Held frames. Merge the model first: docs/specs/terminal_lifecycle.tex on
+       branch spec/held-terminal gives the invariants and the test partitions. The
+       leader merges it into this branch and tells you when it is there. The
+       partitions are in docs/specs/terminal_lifecycle_coverage.md there. Test
+       the second between the PTY closing and the status arriving: `list`,
+       `attach` and `kill` treat the session as live.
+
+    NOT IN THIS SLICE: removing menu entries, showing file problems in the menu,
+    runtime add and remove, `hosts`, the terminal element's `command` field.
+
+    PROVE IT on this worktree's demo stack with its own private terminal daemon and
+    its own HOME: a file with `htop` or `top`, a `tail -f` of a real log, a program
+    found only through a shell startup file, and a program that does not exist.
+    Screenshots of the menu, a running program, the error frame, and the error
+    frame after tiling. Never touch the operator's ~/.punt-labs/lux.
+
+    If you need a file outside the write set, ask the leader. Do not edit
+    CHANGELOG.md or .punt-labs/oo-ratchet/: give the CHANGELOG line and the ratchet
+    numbers in your report.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.

@@ -1,0 +1,50 @@
+mission_id: m-2026-12-24-023
+status: closed
+type: implement
+created_at: "2026-12-24T23:28:08Z"
+updated_at: "2026-12-25T03:23:44Z"
+closed_at: "2026-12-25T03:23:44Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-24T23:28:08Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-1253
+    references:
+        - docs/architecture/terminal-launchers.md
+        - tests/CLAUDE.md
+write_set:
+    - src/punt_lux/tools/__init__.py
+    - tests/characterization/build_corpus.py
+    - tests/characterization/snapshots/unregister-callback-no-listen-leg.json
+success_criteria:
+    - The MCP tool callback_unregister is exported and has a characterization snapshot; make snapshot-parity passes and no other snapshot changes
+    - TMPDIR=/tmp nice make check exits 0 on the commit that contains it, output file cited
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/launchers-2
+
+    TIME BOX: 30 minutes. This is the part of commit 1 of mission
+    m-2026-12-24-022 that falls outside that mission's write set. It lands in the
+    same commit as the rest of commit 1.
+
+    Export unregister_callback from punt_lux.tools and add one scenario for it
+    beside register-callback-no-listen-leg in build_corpus.py, then record it with
+    make snapshot-record. Record only the new snapshot; if another one changes,
+    stop and tell the leader.
+
+    Do not add plugin/commands/callback-unregister.md. The slash command is a
+    considered omission: the entry belongs to an applet that holds a listen leg,
+    and OpenCode's generated command list, which another mission holds, would go
+    stale.
+
+    The rules of mission m-2026-12-24-022 apply unchanged, including its standing
+    worker contract, how to run things, and what is forbidden.
