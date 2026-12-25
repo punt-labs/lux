@@ -1,0 +1,142 @@
+mission_id: m-2026-12-25-015
+status: closed
+type: implement
+created_at: "2026-12-25T16:26:39Z"
+updated_at: "2026-12-25T17:33:32Z"
+closed_at: "2026-12-25T17:33:32Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: dna
+    pinned_at: "2026-12-25T16:26:39Z"
+    hash: d9ae4148f9847e81853c70bcb0f5dcbc137a386531e69b32ea1ef48a18e97a1f
+inputs:
+    ticket: PL-2522
+    references:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/keys/
+    - src/punt_lux/display/tiling/
+    - src/punt_lux/display/replica/
+    - src/punt_lux/display/perf_window.py
+    - src/punt_lux/display/tiled_frames.py
+    - src/punt_lux/display/frame_commands.py
+    - src/punt_lux/display/replica_frame_port.py
+    - src/punt_lux/display/setup.py
+    - tests/display_dock/
+success_criteria:
+    - Ctrl+Shift+Alt+S (Cmd+Alt+S on macOS) docks the focused frame, tiled or floating; a frame with focus is the only one it can dock
+    - Ctrl+Shift+S (Cmd+S on macOS) brings back the frame docked last, in the state it had, with focus; pressed again it brings back the one before; with nothing docked it does nothing
+    - A frame docked by its button or menu counts in that order too, and one closed or undocked another way leaves it
+    - The Keys panel lists both as Dock Frame and Undock Frame, and a keymap file can change them
+    - The Performance window stays above every tiled frame after a click on a tile, a focus key and a new tile, and choosing Performance again brings it to the front with focus; a test fails first
+    - Popups, menus and the panels opened after it still appear above the Performance window
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/dock-keys
+    (branch feat/dock-keys, on top of the New terminal panel). Work only there, by
+    absolute path.
+
+    TIME BOX: 120 minutes; docking by key within 30. Do not commit: when a slice's
+    tests, lint and types pass, save its red and green output under .tmp/ and go on.
+
+    WHAT THE USER GETS. A frame put away and brought back without the mouse, and a
+    Performance window that never falls behind the tiles.
+
+    SETTLED BY THE OPERATOR. The two keys and what they do. They copy Hyprland's
+    scratchpad keys (Super+Alt+S and Super+S) with Super as Ctrl+Shift. Floating
+    frames are always above tiled ones; focus never pushes a floating frame behind
+    a tile.
+
+    DESIGN. Docking and undocking exist already, by button and menu. The keys run
+    that same code; do not write a second way to dock. Decide which object owns the
+    order of docking: it must be the one every path already goes through, so no
+    path can miss it. The order lives as long as the Display runs; do not save it.
+    An undocked frame returns tiled or floating as it was. The Performance window
+    is PerfWindow in display/perf_window.py; it never raises itself. PanelWindow in
+    display/keys/ already owns that life for the other two panels: use it by
+    composition if it fits, moving it to a better home if it should be shared.
+    Reproduce the fault first on a demo stack with two tiled frames.
+    Read DES-129, DES-130, DES-131, DES-132, DES-134, DES-135 and DES-142.
+
+    display/render_loop.py and tests/display/ belong to another mission: do not edit
+    them. If either must change, write the exact change in your report and the
+    leader applies it.
+
+    LOOK. On your own demo stack: two tiled frames and one floating; dock and undock
+    each by key; the Performance window open over tiles after a click on a tile; the
+    Keys panel with its two new lines. Dark and Light. Name the pictures in your
+    report.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.
