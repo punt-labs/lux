@@ -30,6 +30,11 @@
   the last good list, and a bad entry is skipped alone. The menu then shows
   "terminals.toml: 2 problems"; click it to read what to fix.
 
+- Lux remembers your settings. Theme, Tile Frames, Frame Names, Always on Top,
+  Borderless, opacity and font size are saved in `~/.punt-labs/lux/display.toml`
+  and are back when the window restarts. If saving fails, your choice still
+  applies and Lux keeps trying.
+
 - A click that starts no terminal opens a frame saying why.
 
 - A launcher whose program is missing, fails, or exits within 5 seconds keeps

@@ -27,6 +27,7 @@ from punt_lux.display.menus.entries import MenuItem, MenuSeparator
 from punt_lux.display.menus.help_menu import HelpMenu
 from punt_lux.display.menus.model import Submenu
 from punt_lux.display.menus.windows_menu import WindowsMenu
+from punt_lux.display.settings import FONT_SCALE
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -43,8 +44,6 @@ if TYPE_CHECKING:
 __all__ = ["OwnMenus"]
 
 _FONT_STEP = 0.1
-_FONT_MIN = 0.5
-_FONT_MAX = 3.0
 _OPACITY_PRESETS = (25, 50, 75, 100)
 # An opacity preset reads as the current one when it is within half a step.
 _OPACITY_MATCH = 0.05
@@ -193,9 +192,9 @@ class OwnMenus:
         )
 
     def _step_font(self, delta: float) -> None:
-        """Step the font scale by *delta*, held inside the supported range."""
+        """Step the font scale by *delta*, held inside the setting's range."""
         scale = round(self._settings.font_scale + delta, 1)
-        self._settings.set_font_scale(min(max(scale, _FONT_MIN), _FONT_MAX))
+        self._settings.set_font_scale(FONT_SCALE.nearest(scale))
 
     def _toggle_top_most(self) -> None:
         """Flip whether the window floats above other applications."""

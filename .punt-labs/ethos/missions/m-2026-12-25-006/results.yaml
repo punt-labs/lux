@@ -1,0 +1,168 @@
+results:
+    - mission: m-2026-12-25-006
+      round: 1
+      created_at: "2026-12-25T06:17:59Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: docs/user-guide.md
+          added: 29
+          removed: 3
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 3
+          removed: 4
+        - path: src/punt_lux/display/render_loop.py
+          added: 16
+          removed: 3
+        - path: src/punt_lux/display/settings/__init__.py
+          added: 33
+          removed: 0
+        - path: src/punt_lux/display/settings/choice.py
+          added: 52
+          removed: 0
+        - path: src/punt_lux/display/settings/remembered_chrome.py
+          added: 47
+          removed: 0
+        - path: src/punt_lux/display/settings/setting.py
+          added: 113
+          removed: 0
+        - path: src/punt_lux/display/settings/settings_file.py
+          added: 88
+          removed: 0
+        - path: src/punt_lux/display/settings/store.py
+          added: 133
+          removed: 0
+        - path: src/punt_lux/display/settings/toml_table.py
+          added: 72
+          removed: 0
+        - path: src/punt_lux/display/setup.py
+          added: 22
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/tiling/frame_modes.py
+          added: 12
+          removed: 7
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 7
+          removed: 3
+        - path: src/punt_lux/display/window_settings.py
+          added: 77
+          removed: 42
+        - path: tests/display/settings/test_store.py
+          added: 258
+          removed: 0
+        - path: tests/display/test_settings_restart.py
+          added: 135
+          removed: 0
+      evidence:
+        - name: 'make check: lint, types, 18365 passed; check-oo and check-coupling fail (.tmp/settings-check.txt)'
+          status: fail
+        - name: 'make test-integration: 229 passed (.tmp/settings-integration.txt)'
+          status: pass
+        - name: restart test red then green (.tmp/settings-red.txt, .tmp/settings-fixes-green.txt)
+          status: pass
+      open_questions:
+        - Bless the ratchet rises in window_settings.py and tiling/frame_modes.py?
+        - Keys panel open state is left unsaved because DES-135 says so; confirm.
+    - mission: m-2026-12-25-006
+      round: 2
+      created_at: "2026-12-25T07:06:33Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/user-guide.md
+          added: 33
+          removed: 3
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 3
+          removed: 4
+        - path: src/punt_lux/display/render_loop.py
+          added: 16
+          removed: 3
+        - path: src/punt_lux/display/settings/__init__.py
+          added: 33
+          removed: 0
+        - path: src/punt_lux/display/settings/choice.py
+          added: 52
+          removed: 0
+        - path: src/punt_lux/display/settings/remembered_chrome.py
+          added: 47
+          removed: 0
+        - path: src/punt_lux/display/settings/save_retry.py
+          added: 55
+          removed: 0
+        - path: src/punt_lux/display/settings/saved_settings.py
+          added: 110
+          removed: 0
+        - path: src/punt_lux/display/settings/setting.py
+          added: 115
+          removed: 0
+        - path: src/punt_lux/display/settings/settings_file.py
+          added: 89
+          removed: 0
+        - path: src/punt_lux/display/settings/store.py
+          added: 76
+          removed: 0
+        - path: src/punt_lux/display/settings/toml_table.py
+          added: 72
+          removed: 0
+        - path: src/punt_lux/display/setup.py
+          added: 22
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/tiling/frame_modes.py
+          added: 12
+          removed: 7
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 7
+          removed: 3
+        - path: src/punt_lux/display/window_settings.py
+          added: 77
+          removed: 42
+        - path: tests/display/settings/test_save_retry.py
+          added: 72
+          removed: 0
+        - path: tests/display/settings/test_saved_settings.py
+          added: 176
+          removed: 0
+        - path: tests/display/settings/test_store.py
+          added: 342
+          removed: 0
+        - path: tests/display/test_settings_restart.py
+          added: 150
+          removed: 0
+      evidence:
+        - name: 'red before the two fixes: 7 tests failed (<repo>/.claude/worktrees/saved-settings-2/.tmp/fix2-red.txt)'
+          status: pass
+        - name: 'green after: settings and restart tests (<repo>/.claude/worktrees/saved-settings-2/.tmp/fix2-green.txt)'
+          status: pass
+        - name: make lint and make type exit 0 (<repo>/.claude/worktrees/saved-settings-2/.tmp/fix2-lint.txt, <repo>/.claude/worktrees/saved-settings-2/.tmp/fix2-type.txt)
+          status: pass
+        - name: check-oo and check-coupling report no regression (<repo>/.claude/worktrees/saved-settings-2/.tmp/fix2-ratchets.txt)
+          status: pass
+        - name: full make check and make test-integration on the final tree are run by the leader
+          status: skip
+      prose: |
+        The store hands out choices and restores them. SavedSettings owns what the
+        file is to hold: what was last seen whole, choices not yet saved, writing one
+        over the other, setting an unreadable file aside (reported, naming the new
+        path), and the retry, whose timing is SaveRetry.
+
+        The latest explicit choice wins: a saved choice is no longer laid over the
+        file, so a later hand edit or another copy's choice stands. A choice whose
+        save failed stays until a write succeeds.
+
+        Failed on the old code: a file gone bad while running was not reported; a
+        hand edit and another copy's later choice were overwritten; earlier settings
+        were lost when a write failed right after setting a file aside; the three
+        reversed assertions. A choice not yet saved surviving a later hand edit
+        passed before and after.
+
+        Scores: saved_settings.py module size 68 to 73 (limit 300), cohesion 0.500
+        to 0.472.

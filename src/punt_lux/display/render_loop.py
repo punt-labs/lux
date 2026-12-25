@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.arrivals import SceneArrived
     from punt_lux.display.keys.display_keys import DisplayKeys
     from punt_lux.display.replica.address_rendering import AddressRendering
+    from punt_lux.display.settings import RememberedChrome, SettingsStore
     from punt_lux.display.window_lifecycle import WindowLifecycle
     from punt_lux.wire.model.identity import HubId
 
@@ -67,6 +68,8 @@ class RenderLoop:
     _body: FrameBody
     _painter: FramePainter
     _settings: WindowSettings
+    _saved: SettingsStore
+    _chrome: RememberedChrome
     _test_auto_click: bool
     _query_router: QueryRouter
     _queries: ClientQueries
@@ -113,10 +116,16 @@ class RenderLoop:
         from punt_lux.display.replica.address_rendering import AddressRendering
 
         self._addressing = AddressRendering()
-        self._settings = WindowSettings(lambda theme: terminals.wear(theme.terminal))
+        self._saved = DisplaySetup.settings_store()
+        self._chrome = DisplaySetup.chrome(WindowChrome(), self._saved)
+        self._settings = WindowSettings(
+            lambda theme: terminals.wear(theme.terminal), self._saved
+        )
         self._smoothness = FrameSmoothness.standard()
         self._content_fits = ContentFits()
-        self._tiles = TiledFrames(self._scenes, self._outbox.emit, self._content_fits)
+        self._tiles = TiledFrames(
+            self._scenes, self._outbox.emit, self._content_fits, self._settings.tiling
+        )
         layout = DisplaySetup.layout(handoff.log.record_error)
         self._keys = DisplaySetup.keys(layout, self._settings.toggle_tile_names)
         self._menus = MenuReplica(
@@ -134,7 +143,7 @@ class RenderLoop:
                 on_raise_frame=self._raise_frame,
                 on_open_keys=self._keys.open_panel,
                 on_open_performance=self._smoothness.open_window,
-                chrome=WindowChrome(),
+                chrome=self._chrome,
             ),
             hub_chords=layout.hub_chords(),
         )
@@ -224,7 +233,9 @@ class RenderLoop:
         """
         from imgui_bundle import immapp
 
+        DisplaySetup.keep_settings(self._saved, self._query_router.record_error)
         runner_params = DisplaySetup.parameters()
+        self._chrome.configure(runner_params)
         runner_params.callbacks.post_init = self._on_post_init
         runner_params.callbacks.setup_imgui_style = self._settings.restyle
         runner_params.callbacks.show_gui = functools.partial(
@@ -233,6 +244,7 @@ class RenderLoop:
             TerminalActivity.pump,
             self._render_scene,
             self._outbox.flush,
+            self._saved.retry_if_due,
         )
         runner_params.callbacks.before_swap = self._turn.before_swap
         runner_params.callbacks.after_swap = self._turn.after_swap
@@ -256,6 +268,7 @@ class RenderLoop:
     def _on_exit(self) -> None:
         """Release graphics resources before the window closes."""
         TerminalActivity.close()
+        self._saved.save_owed()
         self._textures.cleanup()
         self._intake.window_closing()
         logger.info("Display server stopped")

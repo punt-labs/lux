@@ -11304,7 +11304,7 @@ one. The chip also carried five buttons and the name, and crowded a narrow tile.
    (Theme, Tile Frames, Frame Names, Always on Top, Borderless, Opacity); Tile
    Frames is no longer in the Windows menu, which keeps Full Screen, Float and the
    other tile actions. The menu bar and the World panel show the same entries
-   (DES-059). Neither switch is persisted yet; persistence is a later unit.
+   (DES-059). Both are saved (DES-141).
 7. *`WindowSettings` owns the switch.* It is a display setting the person picks
    from Lux > Settings, and `WindowSettings` already holds the display's
    preferences (decoration, opacity, font scale, theme) in one immutable
@@ -11609,7 +11609,7 @@ terminal, so White is White gave a white desktop with black terminals.
   program's own OSC 4 override does not survive that kind of snapshot.
 - `luxd-pty` answers colour queries without knowing the theme. Telling it needs
   a terminal wire change.
-- The choice is not saved across Display restarts; PL-2431 saves it.
+- The choice is saved across Display restarts (DES-141).
 
 ## DES-139: Terminal Launchers: the Daemon Owns One List, Runs Each Through the User's Shell and Holds a Failed Frame
 
@@ -11730,9 +11730,75 @@ and borders stayed thin on a scaled desktop. Terminal text in a program's own
   background colours are kept, so a dark panel stays dark.
 - Lux does not draw dim (SGR 2) terminal text dimmer than normal text.
 - A program in a terminal is not told which theme is worn; PL-2509 adds that.
-- The choice is not saved across Display restarts; PL-2431 saves it.
+- The choice is saved across Display restarts (DES-141).
 
 **Alternatives rejected.** *Tune a HelloImGui theme:* its colours are derived
 from a few inputs, so single roles could not match the mockup. *Turn unreadable
 text black or white:* it loses the colour the program used to carry meaning.
 *Leave 24-bit colours alone:* that is where the unreadable text was.
+
+## DES-141: The Display Keeps the Person's Settings in One File
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-24
+
+**Tracker:** PL-2431
+
+**Builds on:** DES-129 (tiling), DES-131 (`keymap.toml`), DES-134 (Frame
+Names), DES-140 (themes).
+
+**Context.** Every switch under Lux > Settings, and the font size, returned to
+its default when the Display restarted. A person's choice has to stay in force
+until that person changes it.
+
+**Decision.**
+
+1. *One file, owned by the Display.* `~/.punt-labs/lux/display.toml` sits beside
+   `keymap.toml`. Every choice is made or applied in the Display, so nothing
+   crosses the wire and the protocol does not change. The Display takes its
+   settings from the file once, at start.
+2. *What is saved.* Theme, Tile Frames, Frame Names, Always on Top, Borderless,
+   opacity and font size. Frame positions, docked frames, which frames float,
+   full screen and whether the Keys panel is open are layout, not settings, and
+   are not saved.
+3. *Only choices are written.* A setting nobody touched is absent, so it follows
+   a later change of default. Keys this version does not know are kept.
+4. *One holder for each value.* `Setting` declares a key, its default and what
+   values are allowed. `SettingsStore` hands out one `Choice` for it, and that
+   object is the only place the value lives. Code that applies a setting reads
+   its `Choice`. `SavedSettings` owns what the file is to hold and getting it
+   there.
+5. *A choice takes effect even if saving fails.* The save is tried again after
+   1 second, then twice as long each time up to 60 seconds, without a limit on
+   the number of tries, and once more when the window is closed. `lux display
+   restart` ends the Display by signal, without that last try. One warning in
+   `lux error ls` says that a restart may bring the earlier choice back until a
+   save succeeds.
+6. *A bad file never stops the Display.* A value that is not allowed takes that
+   setting's default. A file that cannot be read gives every default. Each gives
+   one warning in `lux error ls`.
+7. *No setting typed into the file is lost.* Each save reads the file again and
+   changes only the choices not yet saved, so the latest choice wins, whether it
+   was made in the menu or typed. A file that does not parse then is set aside, with
+   a warning in `lux error ls`, as `display.toml.unread`, or the next free
+   numbered name, and a new file is written.
+8. *Only the person changes a setting.* No agent-facing command sets one
+   (DES-088). The Display accepts a theme message on the wire, which nothing
+   shipped sends, and treats it as a choice. A choice is saved even when the
+   window manager ignores it, as some do with Always on Top.
+9. *Each save replaces the file.* The new content is written to a temporary file
+   readable by the user only, then renamed over the old one.
+
+**Consequences.**
+
+- Comments in the file are lost when a choice is saved.
+- Two Displays of one user share the file. Each writes only the choices it has not
+  yet saved, so the last choice of a setting wins.
+- A hand edit takes effect at the next start of the Display.
+
+**Alternatives rejected.** *Keep the settings in the Hub:* a Display can show
+several Hubs, and these are choices about the window. *Save every setting with
+its value:* a later change of default would never reach anyone.
+*Use HelloImGui's own settings file:* it holds window geometry in a format that
+belongs to the library, and does not cover these settings.

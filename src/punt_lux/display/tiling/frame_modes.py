@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.settings import TILE_FRAMES, SettingsStore
 from punt_lux.display.tiling.placement import Mode, Placement
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from punt_lux.display.settings import Choice
     from punt_lux.wire.model.geometry import Rect
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -27,24 +29,27 @@ class FrameModes:
 
     _floating: set[HubScopedKey]
     _is_full: bool
-    _is_tiling: bool
-    __slots__ = ("_floating", "_is_full", "_is_tiling")
+    _tiling: Choice[bool]
+    __slots__ = ("_floating", "_is_full", "_tiling")
 
-    def __new__(cls) -> Self:
+    def __new__(
+        cls,
+        tiling: Choice[bool] | None = None,  # PY-TS-14 OK: None keeps nothing
+    ) -> Self:
         self = super().__new__(cls)
         self._floating = set()
         self._is_full = False
-        self._is_tiling = True
+        self._tiling = SettingsStore().choice(TILE_FRAMES) if tiling is None else tiling
         return self
 
     @property
     def is_tiling(self) -> bool:
         """Return whether frames are tiled (else floating, as before)."""
-        return self._is_tiling
+        return self._tiling.value
 
     def set_tiling(self, *, on: bool) -> None:
         """Turn tiling on or off."""
-        self._is_tiling = on
+        self._tiling.choose(on)
 
     @property
     def is_full(self) -> bool:
@@ -87,7 +92,7 @@ class FrameModes:
         tiles: Mapping[HubScopedKey, Rect],
     ) -> Placement:
         """Return how ``frame`` is placed."""
-        if not self._is_tiling:
+        if not self._tiling.value:
             return Placement.free()
         if self._is_full:
             if frame == selected:

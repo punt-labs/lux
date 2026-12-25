@@ -1,0 +1,122 @@
+mission_id: m-2026-12-25-007
+status: escalated
+type: implement
+created_at: "2026-12-25T06:18:33Z"
+updated_at: "2026-12-25T07:06:40Z"
+closed_at: "2026-12-25T07:06:40Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-25T06:18:33Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2431
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/display/replica/content_fit.py
+    - src/punt_lux/display/content_fits.py
+    - src/punt_lux/display/window_placement.py
+    - tests/display/replica/test_content_fit.py
+    - tests/display/test_content_fits.py
+    - tests/display/test_frame_size_real_imgui.py
+success_criteria:
+    - A floating frame that fits its content is as wide after Increase Font as the same frame opened at that font size, within a few pixels, and narrows again after Decrease Font
+    - A frame the user resized by hand keeps its size when the font size changes
+    - Stepping the font up five times and down five times returns the frame to the width it started with, within a few pixels
+    - A test fails on today's code and passes after; both outputs are saved
+    - 'Demo stack screenshots of the Test results table before, after Increase Font twice, and after Decrease Font twice: no header is cut'
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0, output files cited
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/saved-settings
+    (branch feat/saved-settings). Work only there.
+
+    TIME BOX: 45 minutes.
+
+    WHAT THE USER GETS. They make the text larger and a floating table keeps its
+    headers whole. Today the frame grows in height only, so "Seconds" reads
+    "Seco...".
+
+    THE FIX is the one you proposed: the object that decides when a fitted frame
+    is sized again also remembers the font size it was fitted at, and scales the
+    width by new over old when that changes. Leave the rule that content never
+    drives the width alone: a stretching widget would never settle. A desktop scale
+    change should behave the same way if it reaches the same code; say whether it
+    does.
+
+    Do not touch src/punt_lux/display/terminal/ or src/punt_lux/pty/. Do not run
+    any model checker. If you need another file, ask the leader.
+
+    HOW TO RUN THINGS. Give every command the worktree path. One command per Bash
+    call. Never prefix a command with bash or env. If a
+    command is denied, name it in your report and do not retry it in another
+    form. Gates run as
+    `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make test-integration`,
+    output saved to a file under .tmp/, never piped through head, tail or grep.
+    Read DESIGN.md entries by heading (grep '^## DES-'), in full, not the whole file.
+
+    RATCHET, leader's amendment to the standing contract below: when new behaviour
+    raises a score that stays inside its target, report the numbers and keep
+    working on everything else; the leader decides the bless. Never extract a class
+    to move a number.
+
+    VOCABULARY. Everything on screen is a frame; tiled, floating and docked are its
+    states. "Window" means only the Lux OS window. The menu is Frames.
+
+    OO RULES (.claude/rules/python-*.md): PY-OO-5 (data and behaviour in one
+    class), PY-EN-1/2 (no public attributes, no reaching into _private state),
+    PY-TS-14 (justify every `| None`), PY-EH-8 (raise, do not return None),
+    PY-CC-1 (__new__ as constructor), PY-DOC-2 (no tracker ids in comments).
+    BEFORE: a module function taking an object and reading its fields to derive an
+    answer. AFTER: a method on that object which gives the answer.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are signals of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl,
+    .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than
+    make update-oo / make update-coupling. Running rebaseline --file (a bless)
+    at all — it is the leader's act alone, under DES-096/097. Restoring any
+    file from git (git show REV:path > path, checkout --, restore, reset,
+    stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display ... — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop),
+    show the scene an agent would send — realistic data, no hand-set
+    frame_size — and read the screenshot after every change. Iterate until a
+    user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file
+    under .tmp/; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
+
+    Also forbidden: touching the operator's running Lux or its terminal daemon
+    in any way; start only private daemons in private directories, and stop
+    only processes you started.
