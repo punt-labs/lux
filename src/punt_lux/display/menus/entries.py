@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, final, runtime_checkable
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.key_map import MenuBinding, MenuShortcut
 from punt_lux.display.keys.shortcut import Shortcut
+from punt_lux.display.theme.scale import Scale
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -178,5 +179,30 @@ class MenuSeparator:
 
     def render(self, imgui: Any) -> bool:
         """Draw the rule. A separator can never be activated."""
-        imgui.separator()
+        # 4 px above the line and below it, between items 28 px apart.
+        x = imgui.get_style().item_spacing.x
+        imgui.push_style_var(imgui.StyleVar_.item_spacing.value, (x, Scale.px(11.0)))
+        imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() - Scale.px(3.0))
+        self._rule(imgui)
+        imgui.pop_style_var()
         return False
+
+    @staticmethod
+    def _rule(imgui: Any) -> None:
+        """Draw the line across the menu, 4 px in from inside each border.
+
+        ImGui's own separator stops at the items' text inset.
+        """
+        origin = imgui.get_window_pos()
+        inset = Scale.px(5.0)  # the 1 px border and 4 px of room
+        y = imgui.get_cursor_screen_pos().y
+        height = Scale.px(1.0)
+        draw = imgui.get_window_draw_list()
+        draw.push_clip_rect_full_screen()
+        draw.add_rect_filled(
+            (origin.x + inset, y),
+            (origin.x + imgui.get_window_width() - inset, y + height),
+            imgui.get_color_u32(imgui.Col_.separator.value),
+        )
+        draw.pop_clip_rect()
+        imgui.dummy(imgui.ImVec2(0.0, height))

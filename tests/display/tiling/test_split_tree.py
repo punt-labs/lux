@@ -141,8 +141,8 @@ def test_ratio_is_fixed() -> None:
 
 def test_gaps_inset_the_region_and_separate_tiles() -> None:
     rects = tree_of("a", "b").rects(WIDE, Gaps.minimal())
-    assert rects[key("a")] == Rect(10, 10, 485, 580)
-    assert rects[key("b")] == Rect(505, 10, 485, 580)
+    assert rects[key("a")] == Rect(10, 15, 486, 575)
+    assert rects[key("b")] == Rect(504, 15, 486, 575)
 
 
 def test_neighbour_right_and_left() -> None:

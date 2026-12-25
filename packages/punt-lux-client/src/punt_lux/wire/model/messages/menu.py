@@ -18,7 +18,7 @@ __all__ = [
 ]
 
 
-ThemeName = Literal["black_is_black", "white_is_white"]
+ThemeName = Literal["dark", "light"]
 
 
 class UnknownThemeError(ValueError):

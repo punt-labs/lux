@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self, cast, final
 
-from punt_lux.display.dock_bar import DOCK_BAR_HEIGHT, DockBar
+from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
@@ -66,6 +66,10 @@ class _DrawList:
     ) -> None:
         self.rects.append((p_min.x, p_min.y, p_max.x, p_max.y))
 
+    def add_rect(self, _p_min: Any, _p_max: Any, _col: int) -> None:
+        """Record a chip's outline: the pill's geometry."""
+        self.rects.append((_p_min.x, _p_min.y, _p_max.x, _p_max.y))
+
     def add_line(self, p_min: Any, p_max: Any, _col: int, _thickness: float) -> None:
         self.lines.append((p_min.x, p_min.y, p_max.x, p_max.y))
 
@@ -77,8 +81,11 @@ class _DrawList:
 class _Colors:
     """Theme slots, named by themselves — the bar only passes them through."""
 
-    title_bg = "title_bg"
+    menu_bar_bg = "menu_bar_bg"
+    separator = "separator"
     border = "border"
+    header_hovered = "header_hovered"
+    title_bg = "title_bg"
     text = "text"
     button = "button"
     button_hovered = "button_hovered"
@@ -249,7 +256,7 @@ def test_the_bar_spans_the_viewport_along_its_bottom_edge() -> None:
     assert left == 0.0
     assert right == _VIEWPORT_W
     assert bottom == _VIEWPORT_H
-    assert bottom - top == DOCK_BAR_HEIGHT
+    assert bottom - top == DockBar.height()
 
 
 def test_each_pill_sits_inside_the_bar_and_pills_do_not_overlap() -> None:
@@ -263,8 +270,9 @@ def test_each_pill_sits_inside_the_bar_and_pills_do_not_overlap() -> None:
     )
     _bar(scenes, imgui).render(any_frame_hovered=False)
 
-    bar_top = _VIEWPORT_H - DOCK_BAR_HEIGHT
-    first, second = imgui.draw.rects[1], imgui.draw.rects[2]
+    bar_top = _VIEWPORT_H - DockBar.height()
+    # The strip and the line along its top come before the pills.
+    first, second = imgui.draw.rects[2], imgui.draw.rects[3]
     assert first[2] <= second[0], "pills overlap"
     for pill in (first, second):
         assert pill[1] > bar_top, "pill escapes the top of the bar"
@@ -274,7 +282,7 @@ def test_each_pill_sits_inside_the_bar_and_pills_do_not_overlap() -> None:
 
 def test_clicking_a_pill_restores_its_frame_and_asks_for_focus() -> None:
     """The pill under the mouse is the frame that comes back."""
-    on_pill = _Vec(20.0, _VIEWPORT_H - DOCK_BAR_HEIGHT / 2)
+    on_pill = _Vec(20.0, _VIEWPORT_H - DockBar.height() / 2)
     imgui = _FakeImGui(mouse=on_pill, clicked=True)
     frame = _frame("f1", "Board", visibility=FrameVisibility.DOCKED)
     scenes = _FakeScenes({"f1": frame})
@@ -290,7 +298,7 @@ def test_a_click_over_a_visible_frame_leaves_the_pill_alone() -> None:
     Without this the user clicking inside a window that happens to sit over the
     bar would restore some unrelated frame out from under the click.
     """
-    on_pill = _Vec(20.0, _VIEWPORT_H - DOCK_BAR_HEIGHT / 2)
+    on_pill = _Vec(20.0, _VIEWPORT_H - DockBar.height() / 2)
     imgui = _FakeImGui(mouse=on_pill, clicked=True)
     frame = _frame("f1", "Board", visibility=FrameVisibility.DOCKED)
     scenes = _FakeScenes({"f1": frame})
@@ -302,7 +310,7 @@ def test_a_click_over_a_visible_frame_leaves_the_pill_alone() -> None:
 
 def test_a_click_on_an_imgui_widget_leaves_the_pill_alone() -> None:
     """An ImGui item under the cursor owns the click before the bar does."""
-    on_pill = _Vec(20.0, _VIEWPORT_H - DOCK_BAR_HEIGHT / 2)
+    on_pill = _Vec(20.0, _VIEWPORT_H - DockBar.height() / 2)
     imgui = _FakeImGui(mouse=on_pill, clicked=True, item_hovered=True)
     frame = _frame("f1", "Board", visibility=FrameVisibility.DOCKED)
     scenes = _FakeScenes({"f1": frame})
@@ -329,3 +337,16 @@ def test_pills_that_run_out_of_room_end_in_an_ellipsis() -> None:
     assert len(painted) < 8, "every pill was painted despite running out of room"
     for x, _, _ in imgui.draw.texts:
         assert x < _VIEWPORT_W, "text painted past the right edge"
+
+
+def test_the_line_above_the_dock_is_one_whole_pixel() -> None:
+    imgui = _FakeImGui()
+    scenes = _FakeScenes(
+        {"f1": _frame("f1", "Board", visibility=FrameVisibility.DOCKED)}
+    )
+    _bar(scenes, imgui).render(any_frame_hovered=False)
+
+    top = _VIEWPORT_H - DockBar.height()
+
+    assert (0.0, top, _VIEWPORT_W, top + 1.0) in imgui.draw.rects
+    assert imgui.draw.lines == []

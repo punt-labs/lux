@@ -11,7 +11,7 @@ from punt_lux.display.terminal.painter import CellGrid, Painter, rgba
 from punt_lux.display.terminal.view import TerminalView
 from punt_lux.display.theme.lux_theme import LuxTheme
 
-_BLACK = LuxTheme.black_is_black().terminal
+_BLACK = LuxTheme.dark().terminal
 _GRID = CellGrid(ImVec2(0, 0), 10.0, 20.0)
 
 

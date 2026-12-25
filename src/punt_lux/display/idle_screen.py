@@ -7,6 +7,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from punt_lux.display.theme.worn_palette import WornPalette
+
 
 def draw_flame_shape(
     draw: Any,
@@ -79,10 +81,7 @@ def render_idle(imgui: Any) -> None:
     origin = imgui.get_cursor_screen_pos()
     draw = imgui.get_window_draw_list()
 
-    # Detect light vs dark theme from window background luminance
-    bg = imgui.get_style_color_vec4(imgui.Col_.window_bg)
-    bg_lum = bg.x * 0.299 + bg.y * 0.587 + bg.z * 0.114
-    is_light = bg_lum > 0.5
+    palette = WornPalette.current()
 
     # -- radial light rays from center --
     cx = origin.x + region.x * 0.5
@@ -108,11 +107,8 @@ def render_idle(imgui: Any) -> None:
         ox = cx + math.cos(angle) * ray_len
         oy = cy + math.sin(angle) * ray_len
         ray_alpha = (0.015 + 0.01 * ray_breath) * length_var
-        # Dark theme: warm white rays; light theme: darker, more opaque rays
-        if is_light:
-            ray_col = imgui.get_color_u32(ImVec4(0.7, 0.4, 0.1, ray_alpha * 8.0))
-        else:
-            ray_col = imgui.get_color_u32(ImVec4(1.0, 0.7, 0.3, ray_alpha))
+        ray = palette.ray.faded(ray_alpha * palette.ray.alpha)
+        ray_col = imgui.get_color_u32(ImVec4(*ray.as_tuple()))
         draw.add_line(ImVec2(ix, iy), ImVec2(ox, oy), ray_col, 1.0)
 
     # -- centered flame (cx, cy already set above) --
@@ -138,7 +134,8 @@ def render_idle(imgui: Any) -> None:
     for i in range(3):
         r = glow_r + i * 4.0
         a = glow_alpha * (1.0 - i * 0.3)
-        glow_col = imgui.get_color_u32(ImVec4(1.0, 0.6, 0.2, a))
+        glow = palette.glow.faded(a * palette.glow.alpha)
+        glow_col = imgui.get_color_u32(ImVec4(*glow.as_tuple()))
         draw.add_circle_filled(ImVec2(cx, base_y - flame_h * 0.4), r, glow_col)
 
     # -- outer flame (deep orange) --

@@ -71,7 +71,7 @@ class TerminalView:
         colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
     ) -> Self:
         self = super().__new__(cls)
-        self._colours = colours or LuxTheme.black_is_black().terminal
+        self._colours = colours or LuxTheme.dark().terminal
         self._buffer = TerminalBuffer.local(
             (cols, rows), scrollback, self._send, self._colours
         )

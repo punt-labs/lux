@@ -11,14 +11,12 @@ from tests.commands._scene_stub import identity
 
 
 def test_success_renders_theme_line() -> None:
-    ops = StubThemeOps(
-        get_result=ThemeState(theme="black_is_black", available=["black_is_black"])
-    )
+    ops = StubThemeOps(get_result=ThemeState(theme="dark", available=["dark"]))
     ctx: Ctx[ThemeOps] = Ctx(ops=ops, identity=identity())
 
     result = asyncio.run(display_get_theme(ctx))
 
-    assert result.text == "theme:black_is_black"
+    assert result.text == "theme:dark"
     assert result.error is False
 
 
@@ -32,9 +30,7 @@ def test_display_unavailable_renders_shared_fault_line() -> None:
 
 
 def test_routes_the_zero_arg_call_through_to_get_theme() -> None:
-    ops = StubThemeOps(
-        get_result=ThemeState(theme="black_is_black", available=["black_is_black"])
-    )
+    ops = StubThemeOps(get_result=ThemeState(theme="dark", available=["dark"]))
     ctx: Ctx[ThemeOps] = Ctx(ops=ops, identity=identity())
 
     asyncio.run(display_get_theme(ctx))

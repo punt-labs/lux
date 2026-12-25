@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self, final
 
-from punt_lux.display.dock_bar import DOCK_BAR_HEIGHT, DockBar
+from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.float_geometry import FloatGeometry
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 __all__ = ["TiledFrames"]
 
-_DEFAULT_THEME = LuxTheme.black_is_black()
+_DEFAULT_THEME = LuxTheme.dark()
 
 
 @final
@@ -130,9 +130,11 @@ class TiledFrames:
 
         ``shows_names`` says whether each tile paints its name into its border.
         """
-        region = imgui.get_content_region_avail()
+        # The viewport's work area is what the menu bar leaves.
+        viewport = imgui.get_main_viewport()
+        region = viewport.work_size
         bounds = self._bounds(
-            imgui.get_cursor_screen_pos(),
+            viewport.work_pos,
             region,
             docked=bool(self._scenes.docked_frames()),
         )
@@ -204,7 +206,7 @@ class TiledFrames:
     @staticmethod
     def _bounds(origin: Any, region: Any, *, docked: bool) -> Rect:
         """Return the area tiles fill: the region, less the dock bar when one shows."""
-        dock = DOCK_BAR_HEIGHT if docked else 0.0
+        dock = DockBar.height() if docked else 0.0
         return Rect(origin.x, origin.y, region.x, region.y - dock)
 
     def select_under_pointer(self, frame: Frame, imgui: Any) -> None:

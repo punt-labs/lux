@@ -5,7 +5,74 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-__all__ = ["FakeImGui"]
+__all__ = ["FakeImGui", "FloatBorderCalls"]
+
+
+def _point(x: float, y: float) -> Any:
+    return SimpleNamespace(x=x, y=y)
+
+
+class _Ignored:
+    """A draw list that accepts the title rule and records nothing."""
+
+    def add_rect_filled(self, *_args: object) -> None:
+        """Accept a filled rect."""
+
+    def push_clip_rect(self, *_args: object, **_kwargs: object) -> None:
+        """Accept a clip push."""
+
+    def pop_clip_rect(self) -> None:
+        """Accept a clip pop."""
+
+    def add_line(self, *_args: object) -> None:
+        """Accept a line."""
+
+
+class FloatBorderCalls:
+    """What a floating frame's border asks of ImGui, accepted and ignored."""
+
+    ImVec2 = staticmethod(_point)
+
+    def get_window_pos(self) -> Any:
+        """Return a window at the origin."""
+        return SimpleNamespace(x=0.0, y=0.0)
+
+    def get_window_size(self) -> Any:
+        """Return a fixed window extent."""
+        return SimpleNamespace(x=400.0, y=300.0)
+
+    def get_window_width(self) -> float:
+        """Return a fixed window width."""
+        return 400.0
+
+    @staticmethod
+    def get_font_size() -> float:
+        """Return a fixed text height."""
+        return 14.0
+
+    def get_frame_height(self) -> float:
+        """Return a fixed title bar height."""
+        return 18.0
+
+    def get_window_draw_list(self) -> Any:
+        """Return a draw list that records nothing."""
+        return _Ignored()
+
+    def get_color_u32(self, _colour: Any) -> int:
+        """Return a packed colour."""
+        return 0
+
+    def push_style_color(self, *_args: object) -> None:
+        """Accept a colour push."""
+
+    def pop_style_color(self, *_args: object) -> None:
+        """Accept a colour pop."""
+
+    def push_style_var(self, *_args: object) -> None:
+        """Accept a style push."""
+
+    def pop_style_var(self, *_args: object) -> None:
+        """Accept a style pop."""
 
 
 class FakeImGui:

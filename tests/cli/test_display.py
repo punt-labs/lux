@@ -74,7 +74,7 @@ class _DisplayClient:
 
     def get_theme(self) -> ThemeState:
         self.calls.append(("get_theme", None))
-        return ThemeState(theme="black_is_black", available=["black_is_black"])
+        return ThemeState(theme="dark", available=["dark"])
 
     def get_window_settings(self) -> WindowSettings:
         self.calls.append(("get_window_settings", None))

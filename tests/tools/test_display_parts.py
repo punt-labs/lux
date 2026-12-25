@@ -56,8 +56,8 @@ _INFO = {
 }
 _WINDOW = {"opacity": 0.9, "font_scale": 1.0, "decorated": True, "fps_idle": 10.0}
 _THEME = {
-    "current": "black_is_black",
-    "available": ["black_is_black", "white_is_white"],
+    "current": "dark",
+    "available": ["dark", "light"],
 }
 _STATE = {
     "scenes": {_S1: {"count": 3.0}},

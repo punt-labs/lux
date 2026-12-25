@@ -104,10 +104,6 @@ class MenuReplica:
         """Return the menus the Hubs sent, decoded for their clicks."""
         return self._hub_sections.of(self._menus)
 
-    def show_menus(self) -> None:
-        """Render the menu bar; the ImGui runner's per-frame callback."""
-        self._surfaces.show_menus()
-
     def render_bar(self, imgui: Any) -> None:
         """Render the menu model as the application menu bar."""
         self._surfaces.render_bar(imgui)

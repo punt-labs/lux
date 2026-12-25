@@ -5,21 +5,36 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
 from punt_lux.display.theme import lux_theme
-from punt_lux.display.theme.lux_theme import LuxTheme, Rgba
+from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.display.theme.palette import Palette, Rgba
 
 
-def test_minimal_theme_has_omarchys_border_and_gaps() -> None:
-    theme = LuxTheme.black_is_black()
-    assert (theme.border_size, theme.rounding) == (2.0, 0.0)
-    assert (theme.gaps.inner, theme.gaps.outer) == (5.0, 10.0)
+def test_both_themes_share_every_size_and_differ_in_colour() -> None:
+    dark, light = LuxTheme.offered()
+    assert dark.gaps == light.gaps
+    assert (dark.gaps.side, dark.gaps.stacked, dark.gaps.edge, dark.gaps.top) == (
+        8.0,
+        13.0,
+        10.0,
+        15.0,
+    )
+    assert (dark.TILE_BORDER, dark.FRAME_BORDER, dark.BAR_HEIGHT) == (2.0, 1.0, 30.0)
+    assert dark.palette != light.palette
 
 
-def test_selected_border_is_bright_and_the_rest_dim() -> None:
-    theme = LuxTheme.black_is_black()
-    assert theme.border_for(is_selected=True) == Rgba(0.2, 0.8, 1.0, 0.93)
-    assert theme.border_for(is_selected=False).alpha < 0.7
-    assert theme.border_for(is_selected=True) != theme.border_for(is_selected=False)
+@pytest.mark.parametrize("theme", LuxTheme.offered(), ids=lambda t: t.name)
+def test_the_selected_border_is_ink(theme: LuxTheme) -> None:
+    assert theme.border_for(is_selected=True) == theme.palette.ink
+    assert theme.border_for(is_selected=False) == theme.palette.border
+
+
+def test_the_dark_palette_is_the_designed_one() -> None:
+    palette = Palette.dark()
+    assert palette.desktop == Rgba.of(0x0D0D0D)
+    assert palette.ink.bytes == (0xF2, 0xF2, 0xF2)
 
 
 def test_rgba_reads_in_imgui_order() -> None:

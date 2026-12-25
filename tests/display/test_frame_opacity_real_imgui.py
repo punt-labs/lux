@@ -1,25 +1,23 @@
 """Frame windows are opaque in every theme, through real ImGui.
 
-ImGui's dark theme paints ``window_bg`` at alpha 0.94, so a frame stacked over
-another showed the one behind it. The check reads the style the Display's own
-per-frame background step leaves, with no ImGui call stubbed.
+A translucent ``window_bg`` lets a frame show the one stacked behind it. The
+check reads the style a theme leaves after the Display's own per-frame
+background step, with no ImGui call stubbed.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 
 import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.setup import DisplaySetup
+from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 
-_THEMES: dict[str, Callable[[], None]] = {
-    "dark": imgui.style_colors_dark,
-    "light": imgui.style_colors_light,
-    "classic": imgui.style_colors_classic,
-}
+_THEMES: dict[str, LuxTheme] = {theme.name: theme for theme in LuxTheme.offered()}
 
 
 @pytest.fixture
@@ -47,7 +45,7 @@ _SURFACES = (
 @pytest.mark.parametrize("surface", _SURFACES)
 @pytest.mark.parametrize("theme", sorted(_THEMES))
 def test_frame_surface_is_opaque(context: None, theme: str, surface: str) -> None:
-    _THEMES[theme]()
+    ImGuiStyleWriter(imgui).write(_THEMES[theme])
     imgui.new_frame()
     DisplaySetup.background(imgui)
     alpha = imgui.get_style().color_(getattr(imgui.Col_, surface)).w
@@ -56,7 +54,7 @@ def test_frame_surface_is_opaque(context: None, theme: str, surface: str) -> Non
 
 
 def test_no_background_frame_stays_transparent(context: None) -> None:
-    imgui.style_colors_dark()
+    ImGuiStyleWriter(imgui).write(LuxTheme.dark())
     imgui.new_frame()
     DisplaySetup.background(imgui)
     imgui.set_next_window_pos(imgui.ImVec2(50.0, 50.0))

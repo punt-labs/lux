@@ -183,13 +183,10 @@ class RowBuilder:
         bg = self._resolved(lib.GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR)
         if st.inverse:
             fg, bg = (bg or self._bg), fg
-        asked = fg
-        if LegibleText.is_themed(st):
-            fg = LegibleText.colour_for(fg, bg or self._bg)
         style = CellStyle(
-            fg=fg,
+            graphic_fg=fg,
+            behind=bg or self._bg,
             bg=bg,
-            graphic_fg=asked,
             bold=bool(st.bold),
             italic=bool(st.italic),
             underline=st.underline > 0,
@@ -220,7 +217,7 @@ class RowBuilder:
     def set_defaults(self, fg: RGB, bg: RGB) -> None:
         """Take the terminal's default colours for the rows built from now on."""
         self._fg, self._bg = fg, bg
-        self._default = CellStyle(LegibleText.colour_for(fg, bg), None, fg)
+        self._default = CellStyle(fg, bg, None)
 
     @property
     def fg(self) -> RGB:
@@ -236,7 +233,9 @@ class RowBuilder:
     ) -> list[Run]:
         """Make ``text`` into runs, block graphics apart in the colour asked for."""
         parts = [text]
-        if style.graphic_fg != style.fg and LegibleText.GRAPHICS.search(text):
+        if LegibleText.GRAPHICS.fullmatch(text):
+            parts = ["", text]
+        elif style.graphic_fg != style.fg and LegibleText.GRAPHICS.search(text):
             # A wide glyph or a cluster is one glyph and cannot be cut.
             parts = (
                 ["", text]

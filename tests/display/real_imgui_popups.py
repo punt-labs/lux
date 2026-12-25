@@ -308,6 +308,14 @@ class RealImguiPopups:
         )
         self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=hub)
 
+    def font_scale(self, scale: float) -> None:
+        """Set Lux's font size setting."""
+        self._server._settings.set_font_scale(scale)
+
+    def wear(self, theme: str) -> None:
+        """Take on ``theme`` as a choice from the Theme menu does."""
+        self._server._settings.apply_theme(theme)
+
     # -- time and input ------------------------------------------------------
 
     def frames(self, count: int = 1) -> None:

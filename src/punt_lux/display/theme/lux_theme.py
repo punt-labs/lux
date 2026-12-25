@@ -3,102 +3,75 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Self
+from typing import ClassVar, Self
 
+from punt_lux.display.theme.palette import Palette, Rgba
 from punt_lux.display.theme.terminal_colours import TerminalColours
 from punt_lux.display.tiling.gaps import Gaps
 from punt_lux.wire.model.messages.menu import ThemeName, UnknownThemeError
 
-__all__ = ["LuxTheme", "Rgba"]
-
-
-@dataclass(frozen=True, slots=True)
-class Rgba:
-    """A colour as four floats in 0..1."""
-
-    red: float
-    green: float
-    blue: float
-    alpha: float
-
-    def as_tuple(self) -> tuple[float, float, float, float]:
-        """Return the colour in the order ImGui takes it."""
-        return (self.red, self.green, self.blue, self.alpha)
+__all__ = ["LuxTheme"]
 
 
 @dataclass(frozen=True, slots=True)
 class LuxTheme:
-    """One theme: its frames' sizes and colours and its terminals' colours.
+    """One theme: its colours, its frames' spacing and its terminals' colours.
 
-    ``name`` is also the name of the HelloImGui theme that colours the widgets.
+    Every theme has the same sizes; only the colours differ.
     """
+
+    TILE_BORDER: ClassVar[float] = 2.0
+    FRAME_BORDER: ClassVar[float] = 1.0  # floating frames, chips and menus
+    BAR_HEIGHT: ClassVar[float] = 30.0  # menu bar and dock bar
 
     name: ThemeName
     title: str
     gaps: Gaps
-    border_size: float
-    rounding: float
-    active_border: Rgba
-    inactive_border: Rgba
-    chip_background: Rgba
-    chip_text: Rgba
-    inactive_name: Rgba
+    palette: Palette
     terminal: TerminalColours
 
     @classmethod
-    def black_is_black(cls) -> Self:
-        """Return the default: light on black, Omarchy's square bright borders."""
+    def dark(cls) -> Self:
+        """Return the default: light on dark."""
         return cls(
-            name="black_is_black",
-            title="Black is Black",
+            name="dark",
+            title="Dark",
             gaps=Gaps.minimal(),
-            border_size=2.0,
-            rounding=0.0,
-            active_border=Rgba(0.2, 0.8, 1.0, 0.93),
-            inactive_border=Rgba(0.35, 0.35, 0.35, 0.67),
-            chip_background=Rgba(0.08, 0.09, 0.11, 1.0),
-            chip_text=Rgba(0.85, 0.87, 0.9, 1.0),
-            inactive_name=Rgba(0.62, 0.64, 0.68, 1.0),
+            palette=Palette.dark(),
             terminal=TerminalColours(
-                foreground=(0xE6, 0xE6, 0xE6),
-                background=(0x00, 0x00, 0x00),
-                cursor=(0xE6, 0xE6, 0xE6),
+                foreground=(0xEC, 0xEC, 0xEC),
+                background=(0x16, 0x16, 0x16),
+                cursor=(0xEC, 0xEC, 0xEC),
                 selection=(90, 120, 200),
                 selection_alpha=0x90,
                 ansi=(
-                    (0x26, 0x26, 0x26), (0xE5, 0x53, 0x4B), (0x3F, 0xC3, 0x4A),
-                    (0xC8, 0xB5, 0x2E), (0x5C, 0x8F, 0xFF), (0xD6, 0x66, 0xD6),
-                    (0x34, 0xBC, 0xC8), (0xCC, 0xCC, 0xCC), (0x91, 0x91, 0x91),
-                    (0xFF, 0x7B, 0x72), (0x56, 0xE3, 0x64), (0xF2, 0xE3, 0x5C),
-                    (0x85, 0xAD, 0xFF), (0xFF, 0x8C, 0xFF), (0x5C, 0xE8, 0xF0),
+                    (0x26, 0x26, 0x26), (0xFF, 0x8A, 0x80), (0x7F, 0xD1, 0x8C),
+                    (0xE0, 0xB1, 0x5A), (0x8A, 0xB4, 0xF8), (0xD7, 0x9B, 0xE0),
+                    (0x6F, 0xCB, 0xD1), (0xCC, 0xCC, 0xCC), (0x9C, 0x9C, 0x9C),
+                    (0xFF, 0xAB, 0xA3), (0xA2, 0xE4, 0xAD), (0xF0, 0xCB, 0x85),
+                    (0xAE, 0xCB, 0xFA), (0xE8, 0xBD, 0xEF), (0x9B, 0xE2, 0xE6),
                     (0xFF, 0xFF, 0xFF),
                 ),
             ),
         )  # fmt: skip
 
     @classmethod
-    def white_is_white(cls) -> Self:
-        """Return dark on white, with a border blue deep enough to read on it."""
+    def light(cls) -> Self:
+        """Return dark on white."""
         return cls(
-            name="white_is_white",
-            title="White is White",
+            name="light",
+            title="Light",
             gaps=Gaps.minimal(),
-            border_size=2.0,
-            rounding=0.0,
-            active_border=Rgba(0.0, 0.38, 0.75, 1.0),
-            inactive_border=Rgba(0.62, 0.62, 0.62, 1.0),
-            chip_background=Rgba(0.93, 0.94, 0.96, 1.0),
-            chip_text=Rgba(0.1, 0.11, 0.13, 1.0),
-            inactive_name=Rgba(0.36, 0.38, 0.42, 1.0),
+            palette=Palette.light(),
             terminal=TerminalColours(
-                foreground=(0x1A, 0x1A, 0x1A),
+                foreground=(0x11, 0x11, 0x11),
                 background=(0xFF, 0xFF, 0xFF),
-                cursor=(0x1A, 0x1A, 0x1A),
+                cursor=(0x11, 0x11, 0x11),
                 selection=(90, 140, 230),
                 selection_alpha=0x58,
                 ansi=(
-                    (0x26, 0x26, 0x26), (0xB3, 0x26, 0x1E), (0x11, 0x6B, 0x1E),
-                    (0x7A, 0x59, 0x00), (0x1F, 0x45, 0xC4), (0x8E, 0x24, 0x8E),
+                    (0x26, 0x26, 0x26), (0xB3, 0x26, 0x1E), (0x1A, 0x7F, 0x37),
+                    (0x8A, 0x5A, 0x00), (0x0B, 0x57, 0xD0), (0x8E, 0x24, 0x8E),
                     (0x00, 0x69, 0x6F), (0xD0, 0xD0, 0xD0), (0x55, 0x55, 0x55),
                     (0xC8, 0x10, 0x2E), (0x14, 0x75, 0x23), (0x83, 0x5F, 0x00),
                     (0x2B, 0x57, 0xE0), (0xA5, 0x2E, 0xA5), (0x00, 0x73, 0x7A),
@@ -110,7 +83,7 @@ class LuxTheme:
     @classmethod
     def offered(cls) -> tuple[Self, ...]:
         """Return the themes there are, the default first."""
-        return (cls.black_is_black(), cls.white_is_white())
+        return (cls.dark(), cls.light())
 
     @classmethod
     def named(cls, name: str) -> Self:
@@ -125,9 +98,9 @@ class LuxTheme:
         raise UnknownThemeError.refusing(name)
 
     def border_for(self, *, is_selected: bool) -> Rgba:
-        """Return the border colour of a selected or an unselected tile."""
-        return self.active_border if is_selected else self.inactive_border
+        """Return the border colour of a selected or an unselected frame."""
+        return self.palette.border_for(is_selected=is_selected)
 
     def name_for(self, *, is_selected: bool) -> Rgba:
-        """Return the colour of a tile's name: the border's when selected, else grey."""
-        return self.active_border if is_selected else self.inactive_name
+        """Return the colour of a tile's name: full text when selected, else dim."""
+        return self.palette.text if is_selected else self.palette.dim

@@ -16,6 +16,7 @@ scripted click per button. Invariants of a Hub-authoritative ABC radio:
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.renderers import radio_renderer
@@ -48,6 +49,14 @@ class _FakeImgui:
         self._click_indices = frozenset(click_indices)
         self._button_index = 0
         return self
+
+    Col_ = SimpleNamespace(check_mark=SimpleNamespace(value=2))
+
+    def push_style_color(self, _slot: int, _colour: object) -> None:
+        return None
+
+    def pop_style_color(self) -> None:
+        return None
 
     def text(self, label: str) -> None:
         self.texts.append(label)

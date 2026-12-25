@@ -53,7 +53,7 @@ class RemotePool:
         self._ids = count(1)
         self._refused = ()
         self._last_output_at = 0
-        self._colours = LuxTheme.black_is_black().terminal
+        self._colours = LuxTheme.dark().terminal
         return self
 
     def pump_frame(self) -> IdlingDecision:

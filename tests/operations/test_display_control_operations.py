@@ -120,14 +120,14 @@ def test_get_theme_passes_the_bare_theme_names_through() -> None:
     # The display answers with bare theme names (its own enum names); the
     # operation validates them against the ThemeName set as-is.
     payload = {
-        "current": "black_is_black",
-        "available": ["black_is_black", "white_is_white"],
+        "current": "dark",
+        "available": ["dark", "light"],
     }
     ops = _ops(_FakePort(query=DisplayReplied(payload)))
     result = ops.get_theme()
     assert isinstance(result, ThemeState)
-    assert result.theme == "black_is_black"
-    assert result.available == ["black_is_black", "white_is_white"]
+    assert result.theme == "dark"
+    assert result.available == ["dark", "light"]
 
 
 def test_get_theme_faults_on_an_unknown_theme_name() -> None:

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.item_width import ItemWidth
 from punt_lux.display.replica.frame_contents import FrameContents
+from punt_lux.display.theme.float_border import FloatBorder
 from punt_lux.display.theme.frame_chip import FrameChip
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.tile_border import TileBorder
@@ -47,7 +48,7 @@ class WindowPlacement:
     shows_names: bool = True
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
-    theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.black_is_black)
+    theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.dark)
 
     _FILL: ClassVar[float] = 0.75
     _CASCADE_BASE: ClassVar[tuple[float, float]] = (30.0, 40.0)
@@ -92,7 +93,7 @@ class WindowPlacement:
             shows_names=shows_names,
             focus_target=focus_target,
             selected=selected,
-            theme=LuxTheme.black_is_black() if theme is None else theme,
+            theme=LuxTheme.dark() if theme is None else theme,
         )
 
     def of(self, frame: Frame) -> Placement:
@@ -120,8 +121,14 @@ class WindowPlacement:
         flags |= self.window_flags(frame, imgui)
         if self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN):
             return self._begin_marked(frame, imgui, (label, p_open, flags))
-        expanded, still_open = imgui.begin(label, p_open, flags)
+        with FloatBorder(
+            imgui, self.theme.palette, is_selected=self._is_selected(frame)
+        ):
+            expanded, still_open = imgui.begin(label, p_open, flags)
         return expanded, still_open
+
+    def _is_selected(self, frame: Frame) -> bool:
+        return HubScopedKey(frame.hub, frame.frame_id) == self.selected
 
     def _claim_focus(self, frame: Frame, imgui: Any) -> None:
         """Focus the next window when the layout claims focus for ``frame``."""
@@ -132,9 +139,11 @@ class WindowPlacement:
         self, frame: Frame, imgui: Any, args: tuple[str, bool | None, int]
     ) -> tuple[bool, bool]:
         """Begin a tile's window under the border that marks selection."""
-        is_selected = HubScopedKey(frame.hub, frame.frame_id) == self.selected
-        with TileBorder(imgui, self.theme, is_selected=is_selected):
+        border = TileBorder(imgui, self.theme, is_selected=self._is_selected(frame))
+        with border:
             expanded, still_open = imgui.begin(*args)
+        if expanded:
+            border.leave_room_for_name()
         return expanded, still_open
 
     def place(self, frame: Frame, imgui: Any, title: str) -> None:
@@ -267,14 +276,20 @@ class WindowPlacement:
         return self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN)
 
     def paint_name(self, frame: Frame, imgui: Any, title: str) -> None:
-        """Set a tile's name into its top border; a floating frame has its title bar.
+        """Set a tile's name into its top border, or rule a float's title bar.
 
-        Call inside the tile's window.
+        Call inside the frame's window.
         """
-        if not self._is_tile(frame) or not self.shows_names:
-            return
-        is_selected = HubScopedKey(frame.hub, frame.frame_id) == self.selected
-        TileBorder(imgui, self.theme, is_selected=is_selected).paint_name(title)
+        is_selected = self._is_selected(frame)
+        if not self._is_tile(frame):
+            border = FloatBorder(imgui, self.theme.palette, is_selected=is_selected)
+            flags = frame.hints.flags
+            border.paint_edges(
+                has_title=not flags.get("no_title_bar", False),
+                casts_shadow=not flags.get("no_background", False),
+            )
+        elif self.shows_names:
+            TileBorder(imgui, self.theme, is_selected=is_selected).paint_name(title)
 
     def paint_chip(self, frame: Frame, imgui: Any) -> Gesture:
         """Paint the tile's chip if the pointer is in its strip; return its gesture.

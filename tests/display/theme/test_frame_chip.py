@@ -5,6 +5,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
+
 from punt_lux.display.theme.frame_chip import FrameChip
 from punt_lux.display.theme.lux_theme import LuxTheme
 
@@ -63,8 +65,13 @@ class _Imgui:
         window_min_size=_flag(),
         window_border_size=_flag(),
         window_rounding=_flag(),
+        item_spacing=_flag(),
+        frame_padding=_flag(),
+        frame_border_size=_flag(),
     )
-    Col_ = SimpleNamespace(border=_flag(), window_bg=_flag(), text=_flag())
+    Col_ = SimpleNamespace(
+        window_bg=_flag(), button=_flag(), button_hovered=_flag(), text=_flag()
+    )
 
     def __init__(
         self,
@@ -86,8 +93,10 @@ class _Imgui:
         self.pos: Point | None = None
         self.texts: list[str] = []
         self.buttons: list[str] = []
+        self.button_sizes: list[Any] = []
         self.pushed = 0
         self.popped = 0
+        self.rules: list[object] = []
 
     def get_current_context(self) -> Any:
         return SimpleNamespace(hovered_window=self._hovered)
@@ -153,9 +162,28 @@ class _Imgui:
     def set_window_focus(self, name: str) -> None:
         self.focused.append(name)
 
-    def small_button(self, label: str) -> bool:
+    def button(self, label: str, size: Any) -> bool:
         self.buttons.append(label)
+        self.button_sizes.append(size)
         return label == self._pressed
+
+    def set_cursor_pos(self, _pos: object) -> None:
+        return None
+
+    def is_item_hovered(self) -> bool:
+        return False
+
+    def get_window_height(self) -> float:
+        return 23.0
+
+    def get_color_u32(self, colour: object) -> object:
+        return colour
+
+    def get_window_draw_list(self) -> Any:
+        return SimpleNamespace(add_rect_filled=self._rule_drawn)
+
+    def _rule_drawn(self, _low: object, _high: object, colour: object) -> None:
+        self.rules.append(colour)
 
 
 def _paint(
@@ -174,7 +202,7 @@ def _paint(
         hovered=hovered,
         released=released,
     )
-    chip = FrameChip(cast("Any", imgui), LuxTheme.black_is_black())
+    chip = FrameChip(cast("Any", imgui), LuxTheme.dark())
     return chip.paint(offers_end=offers_end), imgui
 
 
@@ -210,7 +238,7 @@ def test_a_frame_that_cannot_be_ended_has_no_cross() -> None:
 
 def test_every_style_pushed_is_popped() -> None:
     _, imgui = _paint(_STRIP)
-    assert imgui.pushed == imgui.popped == 7
+    assert imgui.pushed == imgui.popped == 10
 
 
 def test_the_chip_sits_at_the_tiles_top_right_inside_its_border() -> None:
@@ -231,10 +259,16 @@ def test_the_chip_never_outgrows_a_narrow_tile() -> None:
     assert imgui.size[0] <= 60.0
 
 
-def test_the_chip_is_one_text_line_tall_with_a_little_padding() -> None:
+def test_the_chip_is_a_button_and_its_bottom_rule_tall() -> None:
     _, imgui = _paint(_STRIP)
     assert imgui.size is not None
-    assert imgui.size[1] == 14.0 + 2.0 * (2.0 + 1.0)
+    assert imgui.size[1] == 22.0 + 1.0
+
+
+def test_each_button_is_26_by_22() -> None:
+    _, imgui = _paint(_STRIP)
+
+    assert [(size.x, size.y) for size in imgui.button_sizes] == [(26.0, 22.0)] * 3
 
 
 def test_a_window_over_the_strip_keeps_the_chip_hidden() -> None:
@@ -267,3 +301,12 @@ def test_releasing_the_button_on_the_chip_gives_focus_back_to_its_tile() -> None
 def test_the_chip_takes_no_focus_back_without_a_click_on_it() -> None:
     _, imgui = _paint(_STRIP, hovered=_TILE, released=True)
     assert imgui.focused == []
+
+
+@pytest.mark.parametrize("theme", LuxTheme.offered(), ids=lambda t: t.name)
+def test_the_chips_two_lines_are_the_idle_border_grey(theme: LuxTheme) -> None:
+    imgui = _Imgui(_STRIP)
+
+    FrameChip(cast("Any", imgui), theme).paint(offers_end=True)
+
+    assert imgui.rules == [theme.palette.border.as_tuple()] * 2
