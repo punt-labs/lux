@@ -18,6 +18,8 @@ pytestmark = [
 
 LIGHT = b"\x1b]10;rgb:1111/1111/1111\x07\x1b]11;rgb:ffff/ffff/ffff\x07"
 DARK = b"\x1b]10;rgb:ecec/ecec/ecec\x07\x1b]11;rgb:1616/1616/1616\x07"
+LIGHT_NOTICE = b"\x1b[?997;2n"
+DARK_NOTICE = b"\x1b[?997;1n"
 
 NO_ALTERNATE_SCREEN = "set -as terminal-overrides ',*:smcup@:rmcup@'"
 
@@ -35,9 +37,15 @@ def _attached(rig: TmuxRig) -> None:
     rig.settle(1.0)
 
 
+def _owed(rig: TmuxRig, notice: bytes, colours: bytes) -> bytes:
+    """Return what tmux is owed: tmux 3.4 sets no mode 2031, newer ones do."""
+    return notice + colours if rig.wants_notices() else colours
+
+
 def test_a_change_reaches_an_attached_tmux_and_its_panes(rig: TmuxRig) -> None:
     _attached(rig)
-    assert rig.wrote("light") == LIGHT
+    owed = _owed(rig, LIGHT_NOTICE, LIGHT)
+    assert rig.wrote("light") == owed
     assert b"rgb:ffff/ffff/ffff" in rig.pane_background()
 
 
@@ -51,7 +59,8 @@ def test_nothing_is_written_while_tmux_is_suspended_or_detached(
     rig.command("fg")
     rig.wait(lambda: rig.leader() == "tmux: client", "tmux to resume")
     rig.settle(1.0)
-    assert rig.wrote("dark") == DARK
+    owed = _owed(rig, DARK_NOTICE, DARK)
+    assert rig.wrote("dark") == owed
     rig.type("\x02d")
     rig.wait(lambda: rig.leader() == "sh", "tmux to detach")
     assert rig.wrote("light") == b""

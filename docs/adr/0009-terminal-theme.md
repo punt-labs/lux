@@ -147,8 +147,9 @@ Also touched:
 
 ### 7. tmux
 
-tmux asks its terminal for colours only when it attaches, sets no mode 2031,
-and takes OSC 10 and 11 reports unasked. When a session's theme changes, the
+tmux 3.4 asks its terminal for colours only when it attaches, sets no mode
+2031, and takes OSC 10 and 11 reports unasked. A newer tmux sets mode 2031, so
+it is sent the notice as well, before the two reports. When a session's theme changes, the
 daemon writes those two reports, BEL-terminated, only if all three hold at that
 moment:
 
@@ -178,7 +179,8 @@ continuation prompt.
 through `ssh`, where the foreground program is `ssh`; tmux started by a script
 that is itself the group leader.
 
-Only tmux 3.4 on Linux has been run.
+Two versions have been run, both on Linux: tmux 3.4, and the newer tmux of
+Ubuntu 26.04, in CI.
 
 ### 8. Commits
 
@@ -357,5 +359,6 @@ sh: 2: rgb:ecec/ecec/ecec\x07\x1b]11: not found
 sh: 2: rgb:1616/1616/1616\x07: not found
 ```
 
-**Not checked.** Only tmux 3.4 on Linux is run. On macOS the process name and
+**Not checked.** The probes here ran tmux 3.4 on Linux; the live tests also run
+in CI against the tmux of Ubuntu 26.04. On macOS the process name and
 the terminal mode read need a run. No model checker is run.

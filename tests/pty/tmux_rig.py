@@ -120,6 +120,11 @@ class TmuxRig:
     def leader(self) -> str:
         return self._holder.foreground().name
 
+    def wants_notices(self) -> bool:
+        """Return whether the program asked to be told of theme changes."""
+        self.settle()
+        return self._session._term.native.mode(2031)
+
     def wrote(self, theme: str) -> bytes:
         """Wear ``theme`` and return what that wrote to the terminal."""
         self.settle()
