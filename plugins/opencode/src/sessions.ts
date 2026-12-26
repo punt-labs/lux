@@ -12,7 +12,7 @@ import type { DeliverySettings } from './delivery-settings.ts'
 /** Host services needed to verify a conversation and act on its behalf. */
 export interface Host {
   /** Resolve the live conversation's checkout or reject. Admin calls may inspect disabled checkouts. */
-  verify(id: string, admin: boolean): Promise<string>
+  verify(id: string, admin: boolean, title?: (title: string) => void): Promise<string>
   /** Require permission for one operation, distinguishing terminal requests from agent turns. */
   authorize(
     id: string,
@@ -35,6 +35,8 @@ class ActivationPending extends Refusal {}
 
 /** Resources for one generation of a conversation, retired together on loss of ownership. */
 class Owner {
+  friendly?: string
+  renaming = Promise.resolve()
   readonly topics = new Set<string>()
   retry?: ReturnType<typeof setTimeout>
   recovering?: Promise<void>
@@ -80,11 +82,36 @@ class Owner {
   }
 }
 
+/** Keep conversation titles on one line and escape ImGui's hidden ID delimiter. */
+export function menuTitle(title: string): string {
+  const clean = title
+    .toWellFormed()
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .replace(/#{2,}/gu, (run) => '＃'.repeat(run.length))
+  if (!clean) {
+    return 'OpenCode'
+  }
+  let short = ''
+  let count = 0
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(
+    clean,
+  )) {
+    if (++count > 48 || short.length + segment.length > 192) {
+      return `OpenCode · ${short}…`
+    }
+    short += segment
+  }
+  return `OpenCode · ${clean}`
+}
+
 function identity(id: string, repo: string, owner: Owner): Identity {
   const label = createHash('sha256').update(id).update(owner.generation).digest('hex').slice(0, 16)
   return {
     kind: 'mcp-session',
     name: `OpenCode ${label}`,
+    ...(owner.friendly && { friendly: owner.friendly }),
     host: hostname(),
     repo,
     agent: 'opencode',
@@ -534,12 +561,75 @@ export class Sessions {
     )
   }
 
+  /** Serialize title changes without delaying revocation or creating an owner. */
+  async renamed(id: string, title: string) {
+    const owner = this.#owners.get(id)
+    if (!owner) {
+      return
+    }
+    if (!owner.opening) {
+      owner.friendly = menuTitle(title)
+      return
+    }
+    if (!owner.repo || !owner.friendly) {
+      return
+    }
+    const { opening, repo } = owner
+    let stage = 'connection'
+    owner.renaming = owner.renaming
+      .then(async () => {
+        const hub = await opening
+        stage = 'checkout verification'
+        if (
+          owner.stop.signal.aborted ||
+          !owner.friendly ||
+          this.#owners.get(id) !== owner ||
+          (await this.#host.verify(id, false)) !== repo
+        ) {
+          return
+        }
+        owner.stop.signal.throwIfAborted()
+        const friendly = menuTitle(title)
+        stage = 'session_identify'
+        const reply = await hub.call(
+          'session_identify',
+          { ...identity(id, repo, owner), friendly },
+          owner.stop.signal,
+        )
+        if (reply.isError) {
+          throw new Refusal('Lux could not refresh the menu title.')
+        }
+        owner.friendly = friendly
+      })
+      .catch(() => {
+        if (!owner.stop.signal.aborted) {
+          // Forwarding a raw validation error could expose the title or path.
+          console.warn(`Lux could not refresh the menu title during ${stage}.`)
+        }
+      })
+    await owner.renaming
+  }
+
   async #open(id: string, repo: string, owner: Owner): Promise<Hub> {
+    owner.friendly ??= 'OpenCode'
     const declaration = identity(id, repo, owner)
     const hub = await this.#host.connect(declaration)
     try {
       owner.stop.signal.throwIfAborted()
-      const result = await hub.call('session_identify', declaration, owner.stop.signal)
+      let result = await hub.call('session_identify', declaration, owner.stop.signal)
+      // Only repeat identification after explicit rejection of the optional field.
+      if (
+        result.isError &&
+        result.content.some(
+          (block) =>
+            block.type === 'text' &&
+            block.text.includes('\nfriendly\n  Unexpected keyword argument'),
+        )
+      ) {
+        owner.stop.signal.throwIfAborted()
+        owner.friendly = undefined
+        result = await hub.call('session_identify', identity(id, repo, owner), owner.stop.signal)
+      }
       if (result.isError) {
         throw new Refusal('Lux could not identify this OpenCode conversation.')
       }
@@ -574,7 +664,11 @@ export class Sessions {
     map.set(id, owner)
     const signal = AbortSignal.any([cancel, owner.stop.signal])
     const verify = async () => {
-      const repo = await this.#host.verify(id, admin)
+      const repo = await this.#host.verify(id, admin, (title) => {
+        if (!owner.opening) {
+          owner.friendly ??= menuTitle(title)
+        }
+      })
       signal.throwIfAborted()
       if (!admin && this.#changing.has(repo)) {
         throw new ActivationPending('Lux activation is changing. Check /lux/status.')
@@ -634,7 +728,6 @@ export class Sessions {
       ) {
         throw new Refusal('OpenCode manages the Lux identity for this conversation.')
       }
-      args = declaration
     }
     const operation =
       name === 'enablement' ? `enablement ${args.action} ${args.scope ?? 'local'}` : name
@@ -774,7 +867,11 @@ export class Sessions {
         })
       }
       const before = owner.scenes.version
-      const result = await hub.call(name, args, signal)
+      const result = await hub.call(
+        name,
+        name === 'session_identify' ? identity(id, repo, owner) : args,
+        signal,
+      )
       signal.throwIfAborted()
       if (changingTopic && !result.isError) {
         topicEdited = false

@@ -225,8 +225,10 @@ class ClientIdentity(BaseModel):
     @property
     def program(self) -> str:
         """What this connection is called beneath its submenu: its program."""
-        match = APPLET_NAME_RE.match(self.name) if self.kind == "applet" else None
-        return match["program"] if match else self.name
+        if self.kind == "applet":
+            # The applet validator already requires the four-part name.
+            return APPLET_NAME_RE.sub(r"\g<program>", self.name)
+        return self.listed_as(self.name)
 
     @property
     def menu_label(self) -> str:

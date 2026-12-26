@@ -20,7 +20,9 @@ from punt_lux.tools.server import bind_session, unbind_session
 from punt_lux.wire.model.client_identity import ClientIdentity
 
 
-def _declared_by(*, host: str | None, peer: ClientHost) -> dict[str, object]:
+def _declared_by(
+    *, host: str | None, peer: ClientHost, friendly: str | None = None
+) -> dict[str, object]:
     """Call the tool once and return the declaration it handed the command."""
     seen: list[dict[str, object]] = []
 
@@ -33,10 +35,18 @@ def _declared_by(*, host: str | None, peer: ClientHost) -> dict[str, object]:
     binding = bind_session("sess", peer)
     try:
         with mock.patch.object(write_tools, "session_identify_command", capture):
-            write_tools.identify("mcp-session", "x", None, None, host)
+            write_tools.identify("mcp-session", "x", None, None, host, friendly)
     finally:
         unbind_session(binding)
     return seen[0]
+
+
+def test_conversation_label_does_not_change_ownership() -> None:
+    plain = _declared_by(host="mac", peer=UNOBSERVED)
+    named = _declared_by(host="mac", peer=UNOBSERVED, friendly="OpenCode · Tests")
+    owner = ClientIdentity.model_validate(named)
+    assert owner.connection_id == ClientIdentity.model_validate(plain).connection_id
+    assert owner.program == "OpenCode · Tests"
 
 
 def test_an_omitted_host_is_the_observed_peer() -> None:

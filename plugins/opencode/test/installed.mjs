@@ -231,6 +231,8 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     const frames = async () => (await scenesForControl()).frames.map((f) => f.title).sort()
     assert.deepEqual(await frames(), ['Alpha review', 'Beta review', 'Claude review'])
     const menus = await c.call('menu_ls')
+    assert.match(menus, /OpenCode · Alpha/)
+    assert.match(menus, /OpenCode · Beta/)
     for (const [, name] of participants) {
       assert.ok(menus.includes(name), `Missing menu for ${name}: ${menus}`)
     }

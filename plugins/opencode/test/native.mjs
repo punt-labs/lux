@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { endpoint } from '../src/hub.ts'
 import { command, Lux } from '../src/rpc.ts'
 import { withHost } from './host/open-code.mjs'
+import { withControl } from './host/control.mjs'
 
 /** @typedef {import('./host/open-code.mjs').ProbeSession} ProbeSession */
 
@@ -26,6 +27,18 @@ try {
       assert.deepEqual(await sidebar(a), { status: 'disconnected', wake: false, scenes: [] })
       assert.equal((await connect(a)).status, 'connected')
       assert.equal((await sidebar(b)).status, 'disconnected')
+      await withControl(url.href, location.directory, async (c) => {
+        const menu = () => c.call('menu_ls')
+        assert.match(await menu(), /OpenCode · Manager/)
+        await client.session.update({ sessionID: a.id, title: 'Release notes' })
+        const deadline = AbortSignal.timeout(6000)
+        while (!(await menu()).includes('OpenCode · Release notes')) {
+          deadline.throwIfAborted()
+          await delay(80)
+        }
+        assert.doesNotMatch(await menu(), /OpenCode · Manager/)
+        console.log('Projects: OpenCode · Manager → OpenCode · Release notes')
+      })
       /** @param {import('../src/arguments.ts').Verb} verb */
       const run = async (verb, input = '') =>
         rpc.run(

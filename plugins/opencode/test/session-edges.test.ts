@@ -219,6 +219,74 @@ test('a second activation change cannot release the first request’s checkout l
   await call('ping')
 })
 
+test('a rename while the first permission is pending wins over a stale lookup', async (t) => {
+  const { call, host, sessions, calls } = fixture(t)
+  host.verify = async (_, __, title) => {
+    title?.('Old')
+    return '/repo'
+  }
+  host.authorize = async () => {
+    await sessions.renamed(id, 'New')
+  }
+  await call('ping')
+  assert.equal(calls[0]?.args.friendly, 'OpenCode · New')
+})
+
+test('a rejected title update preserves the live owner and a move blocks further updates', async (t) => {
+  const { call, hub, state, sessions, calls } = fixture(t)
+  const normal = hub.call
+  let reject = false
+  const renamed = t.mock.method(
+    hub,
+    'call',
+    async (name: string, args: Args, signal: AbortSignal) =>
+      reject ? { isError: true, content: [] } : normal(name, args, signal),
+  )
+  await call('ping')
+  const label = sessions.label(id)
+  const warning = t.mock.method(console, 'warn', () => undefined)
+  reject = true
+  renamed.mock.resetCalls()
+  await sessions.renamed(id, 'One')
+  assert.equal(warning.mock.callCount(), 1)
+  assert.match(String(warning.mock.calls[0]?.arguments[0]), /session_identify/)
+  assert.equal(sessions.label(id), label)
+  state.root = '/elsewhere'
+  await sessions.renamed(id, 'Two')
+  assert.equal(renamed.mock.callCount(), 1)
+  state.root = '/repo'
+  reject = false
+  await call('session_identify')
+  assert.equal(calls.at(-1)?.args.friendly, 'OpenCode')
+})
+
+test('a Hub without menu titles still connects with the same opaque owner', async (t) => {
+  const { call, hub, sessions, calls } = fixture(t)
+  const normal = hub.call
+  hub.call = async (name, args, signal) => {
+    if (name === 'session_identify' && args.friendly) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: '1 validation error for call[identify]\nfriendly\n  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=...]',
+          },
+        ],
+      }
+    }
+    return normal(name, args, signal)
+  }
+  await call('ping')
+  await sessions.renamed(id, 'New title')
+  assert.equal(calls[0]?.args.name, sessions.label(id))
+  assert.equal(calls[0]?.args.friendly, undefined)
+  assert.deepEqual(
+    calls.map((c) => c.name),
+    ['session_identify', 'ping'],
+  )
+})
+
 test('a failed identity handshake closes the Hub and releases the watch before retry', async (t) => {
   const { hub, call, closed, watches, sessions } = fixture(t)
   const normal = hub.call

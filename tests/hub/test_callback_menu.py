@@ -60,6 +60,21 @@ def _session(
     return session
 
 
+def test_project_conversations_number_equal_titles_and_keep_distinct_actions() -> None:
+    def agent(name: str) -> ClientSession:
+        identity = ClientIdentity(
+            kind="mcp-session", name=name, repo="/w/lux", friendly="OpenCode · Tests"
+        )
+        return _session(name, "/w/lux").with_identity(identity)
+
+    projects = _clients_menu(_menus(("a", agent("owner1")), ("b", agent("owner2"))))
+    project = projects.items[0]
+    assert isinstance(project, Menu)
+    assert project.label == "lux"
+    assert _labels_under(project) == ["OpenCode · Tests", "OpenCode · Tests (2)"]
+    assert len({a.id for a in project.items if isinstance(a, MenuAction)}) == 2
+
+
 def _alerts() -> SessionCallback:
     return SessionCallback(id="alerts", label="Alerts")
 
