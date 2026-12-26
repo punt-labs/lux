@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-26
+
 ### Added
 
 - Name a Room. Press Ctrl+Shift+. (Cmd+. on macOS) or double-click its number,
