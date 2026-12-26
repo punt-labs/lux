@@ -56,7 +56,7 @@ def test_none_declares_nothing() -> None:
 
 
 def test_equal_origins_hash_alike() -> None:
-    assert hash(TerminalOrigin(_SESSION)) == hash(TerminalOrigin(_SESSION))
+    assert len({TerminalOrigin(_SESSION), TerminalOrigin.parse(_SESSION)}) == 1
     assert TerminalOrigin(_SESSION) != TerminalOrigin.none()
 
 
