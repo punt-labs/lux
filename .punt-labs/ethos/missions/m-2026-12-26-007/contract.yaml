@@ -1,0 +1,134 @@
+mission_id: m-2026-12-26-007
+status: closed
+type: implement
+created_at: "2026-12-26T16:27:37Z"
+updated_at: "2026-12-26T17:56:45Z"
+closed_at: "2026-12-26T17:56:45Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T16:27:37Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2527
+    references:
+        - docs/adr/0010-rooms-and-terminal-names.md
+        - DESIGN.md
+        - src/punt_lux/pty/foreground_program.py
+        - src/punt_lux/pty/session.py
+write_set:
+    - src/punt_lux/pty/
+    - src/punt_lux/terminal/
+    - packages/punt-lux-client/src/punt_lux/wire/stream/
+    - src/punt_lux/display/theme/
+    - tests/pty/
+    - tests/terminal/
+    - tests/wire/stream/
+    - tests/display/theme/
+    - tests/display/tiling/
+    - tests/display/test_name_border.py
+    - docs/user-guide.md
+success_criteria:
+    - Every row of section 9's tables has a test, OpenCode's reported as untested
+    - A live test with a real pty names a terminal after a program and gives Terminal N back when it exits; ls changes nothing
+    - A rename keeps the frame's Room, place, selection, dock slot and keyboard focus, seen on the demo stack
+    - A launcher's terminal never changes its name
+    - A quarantined window is never shown again and a window whose title matches is not re-sent
+    - A long name keeps its last part, with no visible defect in both themes
+    - A new shell has no inherited TMUX or TMUX_PANE
+    - The unit, integration and static checks are run with their output saved, and any ratchet regression is reported with its numbers
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Build unit 5 of ADR-0010: a terminal's name follows the program in it. The
+    operator approved the design. Work only in
+    <repo>/.claude/worktrees/terminal-names (branch
+    feat/terminal-names, which already holds unit 4). Read ADR-0010 sections 9, 11
+    and 12, "Terminal daemon and helper", "Showing a window again" and Unit 5
+    first, then DES-099, DES-100, DES-134, DES-144 and DES-145 in DESIGN.md and
+    docs/adr/0002*. Do not edit the ADR, DESIGN.md, CHANGELOG.md or system.tex: the
+    leader does. If the design cannot work as written, stop and tell the leader.
+
+    WHAT A USER GETS. A plain shell shows as `Terminal 3`. Run vim and after 1.5
+    seconds it shows as `vim`; quit and it is `Terminal 3` again. A program that
+    sets a title shows that title, trimmed. A terminal started from a launcher
+    keeps the launcher's name always. `ls` changes nothing. A second vim is
+    `vim (2)`. A name too long for its tile border loses the host and owner first,
+    and the last part last. Nothing else about the frame changes: it keeps its
+    Room, place, selection and dock slot when its name changes, and a rename never
+    takes the keyboard.
+
+    Typing a name by hand is unit 6. Leave room for it in SessionName (a typed name
+    beats every other) but add no request, key or field. The terminal wire version
+    stays 9. A new shell no longer inherits TMUX or TMUX_PANE from the daemon's own
+    environment; a tmux the user starts in it still sets its own.
+
+    The title is text from whatever runs in the terminal. Treat it as untrusted:
+    bounded, control characters removed, never in a log line.
+
+    ORDER, so that something shows early. First SessionName, ProgramTitle and the
+    interpreter rule with their tests. Then the follower with an injected clock, no
+    sleeping tests. Then the daemon and its menu helper. Then the title callback.
+    Then the border shortening. `top` naming a terminal can be seen on the demo
+    stack within 75 minutes.
+
+    LOOK AS YOU CODE. Lux is visual first. From the worktree: `uv run --extra
+    display python -m tools.demo_stack --state .tmp/demo-stack.json start`, then
+    type, key, click, screenshot <abs.png>, stop. key takes one chord per call. For
+    real terminals run
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/demo_pty.py
+    <root> <DISPLAY> with `uv run --extra display python`, in the background; root
+    and DISPLAY are what `start` prints. Ctrl+Shift+Return opens a terminal. The
+    shell in it may use the operator's real home, so any `lux` command typed there
+    needs HOME=<root>/home in front, or it reaches the operator's own Lux. Look at
+    one, two and four tiles, a floating frame, the dock and the Frames menu, in Dark
+    and Light, with vim, top, less, python3 script.py, and `tmux -L <private>`.
+    `claude` may be started once to see its title, with no prompt sent. Read every
+    screenshot and judge it as a user would.
+
+    NOT IN THIS UNIT. Renaming by hand, any tmux session lookup, other programs'
+    frames, plugins/opencode/. Do not start OpenCode: report it as untested.
+
+    OO RULES (.claude/rules/python-*.md): classes own data and behaviour
+    (PY-OO-5), __new__ not __init__ (PY-CC-1), private attributes with properties
+    (PY-EN-1), no free helper beside a class (PY-OO-7), comments say why and never
+    mention an issue, a review or how the code used to be (PY-DOC-2). Absence is a
+    state of a value, not None passed about (PY-EH-8, PY-TS-14).
+    BEFORE: def trim_title(title: str, host: str) -> str | None
+    AFTER:  class ProgramTitle: def label(self, host: LocalHost) -> str
+
+    STANDING WORKER CONTRACT.
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which
+    object owns what, who depends on what. The OO and coupling ratchet numbers are
+    signals of that design, never targets. A change that moves a number without
+    improving responsibilities is rejected even when the gate goes green.
+    Forbidden. Writing any file under .punt-labs/oo-ratchet/. Running rebaseline.
+    Restoring any file from git (git show REV:path > path, checkout --, restore,
+    reset, stash), rm, clean, or switching branches. Committing, pushing, or
+    touching a PR: the leader does those. MCP tools, except biff's plan once,
+    before your first edit. Piping a gate through head, tail or grep. make
+    restart, make reload, and lux display commands: they touch the operator's live
+    display. Stopping, signalling or restarting any luxd-pty, luxd-hub,
+    luxd-display or tmux server you did not start: the operator's terminals live in
+    them. Any lux command that could reach the operator's own Hub on port 8430. Any
+    model check, probcli or fuzz. If a command is denied, report it; do not reach
+    the same end another way.
+    Ratchet. If check-oo or check-coupling reports a regression, do not extract a
+    class to move the number. Report the file, the metric, before and after, and
+    keep working; the leader decides. Nothing may go over a fixed cap (max_lcom
+    0.8, avg_lcom 0.5, max_complexity 10, efferent coupling 10), so measure early.
+    Evidence, not claims. Save one failing run before each part and the passing run
+    after it under .tmp/. Run the checks in the background under `TMPDIR=/tmp
+    nice`, split into independent parts that run at the same time (at most four),
+    and cite each file and its final summary line. No code edits while they run.
+    Commands. Short, single shell commands, one per call. Run executables
+    directly, never through bash.
+    Time. A failing test or a first file change within 15 minutes, everything
+    within 3 hours. Keep .tmp/progress.md current with what works and what is next.
+    Write the full final report to .tmp/report.md and reply with a short summary.
