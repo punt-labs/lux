@@ -67,7 +67,7 @@ function fixture(overrides: Partial<Host> = {}) {
 
 test('project labels preserve Unicode, bound long titles and remove invisible menu syntax', () => {
   assert.equal(menuTitle('  \n\u0000\u202e '), 'OpenCode')
-  assert.equal(menuTitle('  Fix\n  bug ##12\t'), 'OpenCode · Fix bug ＃＃12')
+  assert.equal(menuTitle('  Fix\n  bug ##12\t'), 'OpenCode · Fix bug ##12')
   const emoji = '🧑‍💻'
   assert.equal(menuTitle('a'.repeat(47) + emoji + 'b'), `OpenCode · ${'a'.repeat(47)}${emoji}…`)
 })
@@ -103,6 +103,36 @@ test('renaming retains the owner and cannot create or revive a connection', asyn
     ['OpenCode · Review', 'OpenCode · First', 'OpenCode · Last'],
   )
   assert.ok(calls.every((c) => c.name === owner))
+})
+
+test('a delayed explicit identification cannot overwrite a newer menu title', async (t) => {
+  const started = Promise.withResolvers<void>()
+  const finish = Promise.withResolvers<void>()
+  const titles: unknown[] = []
+  const { sessions, invoke } = fixture({
+    connect: async () => ({
+      async close() {},
+      async call(name, args) {
+        if (name === 'session_identify') {
+          if (titles.length === 1 && args.friendly === 'OpenCode') {
+            started.resolve()
+            await finish.promise
+          }
+          titles.push(args.friendly)
+        }
+        return { content: [] }
+      },
+    }),
+  })
+  t.after(() => sessions.close())
+  await invoke()
+  const pending = invoke('ses_A', 'session_identify')
+  await started.promise
+  const rename = sessions.renamed('ses_A', 'Latest')
+  await new Promise((resolve) => setImmediate(resolve))
+  finish.resolve()
+  await Promise.all([pending, rename])
+  assert.equal(titles.at(-1), 'OpenCode · Latest')
 })
 
 test('a pending wake request cannot survive checkout disable and re-enable', async () => {

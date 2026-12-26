@@ -82,14 +82,13 @@ class Owner {
   }
 }
 
-/** Keep conversation titles on one line and escape ImGui's hidden ID delimiter. */
+/** Keep conversation titles on one line. The Display escapes ImGui delimiters. */
 export function menuTitle(title: string): string {
   const clean = title
     .toWellFormed()
     .replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
-    .replace(/#{2,}/gu, (run) => '＃'.repeat(run.length))
   if (!clean) {
     return 'OpenCode'
   }
@@ -867,11 +866,24 @@ export class Sessions {
         })
       }
       const before = owner.scenes.version
-      const result = await hub.call(
-        name,
-        name === 'session_identify' ? identity(id, repo, owner) : args,
-        signal,
-      )
+      let result: CallToolResult
+      if (name === 'session_identify') {
+        const request = owner.renaming.then(async () => {
+          signal.throwIfAborted()
+          if ((await verify()) !== repo) {
+            throw new Refusal('Checkout changed during identification.')
+          }
+          return hub.call(name, identity(id, repo, owner), signal)
+        })
+        // The caller receives the error. Keep later title changes runnable.
+        owner.renaming = request.then(
+          () => undefined,
+          () => undefined,
+        )
+        result = await request
+      } else {
+        result = await hub.call(name, args, signal)
+      }
       signal.throwIfAborted()
       if (changingTopic && !result.isError) {
         topicEdited = false

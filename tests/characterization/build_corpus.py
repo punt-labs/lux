@@ -456,6 +456,18 @@ PUBSUB_SCENARIOS: tuple[Scenario, ...] = (
 
 IDENTITY_SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
+        name="identify-conversation",
+        tool="identify",
+        inputs={
+            "kind": "mcp-session",
+            "name": "OpenCode 0123456789abcdef",
+            "repo": "/work/lux",
+            "agent": "opencode",
+            "friendly": "OpenCode · Release notes",
+        },
+        setup={"display_running": False, "session_key": "corpus-conversation"},
+    ),
+    Scenario(
         name="identify-agent",
         tool="identify",
         inputs={
