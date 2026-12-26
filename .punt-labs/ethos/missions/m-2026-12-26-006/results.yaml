@@ -1,0 +1,200 @@
+results:
+    - mission: m-2026-12-26-006
+      round: 1
+      created_at: "2026-12-26T16:27:02Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/user-guide.md
+          added: 18
+          removed: 6
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 2
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/client/hub_client.py
+          added: 2
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/identity_headers.py
+          added: 18
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/scene.py
+          added: 4
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py
+          added: 3
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/scene_presentation.py
+          added: 5
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/scope.py
+          added: 10
+          removed: 4
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/terminal_origin.py
+          added: 102
+          removed: 0
+        - path: plugin/.claude-plugin/plugin.json
+          added: 5
+          removed: 1
+        - path: src/punt_lux/display/keys/default_chords.py
+          added: 17
+          removed: 6
+        - path: src/punt_lux/display/keys/display_keys.py
+          added: 1
+          removed: 6
+        - path: src/punt_lux/display/keys/key_claims.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/keys/key_drain.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/display/keys/key_layout.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/display/keys/key_map.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/display/keys/terminal_quiet.py
+          added: 6
+          removed: 8
+        - path: src/punt_lux/display/replica/frame.py
+          added: 6
+          removed: 2
+        - path: src/punt_lux/display/replica/frame_book.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/replica/window_hints.py
+          added: 6
+          removed: 2
+        - path: src/punt_lux/display/replica_frame_port.py
+          added: 17
+          removed: 1
+        - path: src/punt_lux/display/room_strip.py
+          added: 12
+          removed: 1
+        - path: src/punt_lux/display/terminal/input_events.py
+          added: 16
+          removed: 1
+        - path: src/punt_lux/display/tiling/frame_port.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/display/tiling/place_memory.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/tiling/room.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/display/tiling/rooms.py
+          added: 33
+          removed: 4
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 25
+          removed: 6
+        - path: src/punt_lux/hub/frame_lifecycle.py
+          added: 10
+          removed: 0
+        - path: src/punt_lux/hub/hub_display.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/hub/mcp_endpoint.py
+          added: 9
+          removed: 4
+        - path: src/punt_lux/hub/mcp_session_scope.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/hub/scene_presentation.py
+          added: 23
+          removed: 0
+        - path: src/punt_lux/rest/identity.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/tools/server.py
+          added: 21
+          removed: 4
+        - path: src/punt_lux/tools/session_binding.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/tools/tools.py
+          added: 3
+          removed: 2
+        - path: tests/client/test_origin_headers.py
+          added: 52
+          removed: 0
+        - path: tests/display/keys/test_key_map.py
+          added: 11
+          removed: 4
+        - path: tests/display/keys/test_keys_listing.py
+          added: 2
+          removed: 2
+        - path: tests/display/keys/test_move_chord.py
+          added: 52
+          removed: 0
+        - path: tests/display/keys/test_terminal_quiet.py
+          added: 11
+          removed: 6
+        - path: tests/display/terminal/test_move_chord_quiet.py
+          added: 185
+          removed: 0
+        - path: tests/display/test_dock_bar_real_imgui.py
+          added: 3
+          removed: 0
+        - path: tests/display/test_frame_origin_rooms.py
+          added: 241
+          removed: 0
+        - path: tests/display/test_room_strip_mark.py
+          added: 49
+          removed: 0
+        - path: tests/display/tiling/test_rooms.py
+          added: 15
+          removed: 0
+        - path: tests/display/tiling/test_saved_places.py
+          added: 3
+          removed: 0
+        - path: tests/display/tiling/test_tile_layout.py
+          added: 6
+          removed: 0
+        - path: tests/hub/test_frame_origin.py
+          added: 134
+          removed: 0
+        - path: tests/hub/test_mcp_transport.py
+          added: 35
+          removed: 0
+        - path: tests/test_protocol.py
+          added: 1
+          removed: 1
+        - path: tests/tools/test_plugin_origin.py
+          added: 27
+          removed: 0
+        - path: tests/wire/model/messages/test_scene_origin.py
+          added: 35
+          removed: 0
+        - path: tests/wire/model/test_display_link.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_numbered_frames.py
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'unit tests on the final code: all three groups passed, run by the leader'
+          status: pass
+        - name: 'make test-integration: 255 passed, run by the leader'
+          status: pass
+        - name: 'lint, type, suppressions, layers, plugins: exit 0; scores blessed within caps'
+          status: pass
+        - name: 'evaluator gvr: accept; the test gap named there is filled'
+          status: pass
+        - name: a dot that outlived its frame, found in review, fixed with tests that failed first
+          status: pass
+        - name: 'demo by the leader with a real terminal: a lux command run in Room 1 opened its table there while Room 2 was on screen, the dot came and went, and Alt+Shift+3 moved the terminal to Room 3'
+          status: pass
+        - name: Claude Code 2.1.358 sends both plugin headers expanded, recorded by a listener
+          status: pass
+      prose: |
+        Submitted by the leader after repeating the tests and the demo.
+        Move to Room became Alt+Shift+digit off macOS by the operator's choice.
+        AltGr counts as Alt; the user guide says how to change the keys.
+        Untested: macOS, Windows, and digit shortcuts on a French AZERTY layout.
+        The OpenCode plugin needs the same two headers in its own change.

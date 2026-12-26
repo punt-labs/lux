@@ -1,0 +1,174 @@
+mission_id: m-2026-12-26-006
+status: closed
+type: implement
+created_at: "2026-12-26T15:12:47Z"
+updated_at: "2026-12-26T16:27:03Z"
+closed_at: "2026-12-26T16:27:03Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T15:12:47Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2413
+    references:
+        - docs/adr/0010-rooms-and-terminal-names.md
+        - DESIGN.md
+        - packages/punt-lux-client/src/punt_lux/wire/model/identity_headers.py
+        - src/punt_lux/hub/mcp_session_scope.py
+write_set:
+    - packages/punt-lux-client/src/punt_lux/wire/
+    - packages/punt-lux-client/src/punt_lux/client/
+    - packages/punt-lux-client/src/punt_lux/applets/
+    - src/punt_lux/display/
+    - src/punt_lux/hub/
+    - src/punt_lux/operations/
+    - src/punt_lux/rest/
+    - src/punt_lux/tools/
+    - src/punt_lux/cli/
+    - plugin/
+    - tools/demo_stack/
+    - tests/client/
+    - tests/display/
+    - tests/display_dock/
+    - tests/display_picker/
+    - tests/render/
+    - tests/e2e/
+    - tests/operations/
+    - tests/rest/
+    - tests/tools/
+    - tests/wire/
+    - tests/kernel/
+    - tests/integration/
+    - tests/hub/test_frame_origin.py
+    - tests/hub/test_mcp_session_scope.py
+    - tests/hub/test_mcp_transport.py
+    - tests/hub/test_scene_updates.py
+    - tests/test_protocol.py
+    - tests/test_dock_bar.py
+    - tests/test_display_state.py
+    - tests/test_package_isolation.py
+    - tests/geometry_doubles.py
+    - tests/menu_doubles.py
+    - docs/user-guide.md
+success_criteria:
+    - A lux command typed in a real terminal in Room 1 opens its frame there while Room 2 is on screen; view, selection and keys do not move
+    - The mark appears on that Room's chip and clears when the Room is visited, with no visible defect in both themes
+    - Every row of the ADR's two tables has a test, including a moved terminal, a saved place, and a docked, closed or unknown terminal
+    - No origin when TMUX is set, from the CLI and from the plugin's headers; blank and unexpanded headers are no origin
+    - The connection id does not change with the origin, and two clients with one identity in two terminals open frames in two Rooms
+    - The origin appears in no log line
+    - The unit, integration and static checks are run with their output saved, and any ratchet regression is reported with its numbers
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Build unit 4 of ADR-0010: an agent's frames open in its Room. The operator
+    approved the design. Units 1 to 3 are merged. Work only in
+    <repo>/.claude/worktrees/agent-room (branch
+    feat/agent-frames-room). Read ADR-0010 sections 3, 5, 6 and 7, Classes
+    (Display, and Origin), "Which terminal a frame came from" and Unit 4 first,
+    then DES-086, DES-089, DES-111, DES-144, DES-145 and DES-146 in DESIGN.md. Do
+    not edit the ADR, DESIGN.md, CHANGELOG.md or system.tex: the leader does.
+
+    WHAT A USER GETS. An agent, or a `lux` command, running in a Lux terminal in
+    Room 1 shows something while the user is in Room 2. The frame opens in Room 1.
+    The view, the selection and the keys do not move, and chip 1 gets a small dot
+    at its top right until the user visits Room 1. Move the terminal to Room 3 and
+    the agent's next new frame opens in Room 3. Frames already open stay put, and
+    an update never moves a frame. A saved place always wins. Anything else opens
+    in the current Room: daemons, applets, Services, an agent inside tmux or on
+    another machine, a terminal that is docked, closed or unknown.
+
+    THE ROUTE. A client says its origin in a header, X-Lux-Origin-Terminal, from
+    LUX_TERM_SESSION. It is never part of ClientIdentity and never changes the
+    connection id. The CLI and library send none when TMUX is set, and send one for
+    kinds cli and mcp-session only. The plugin's plugin.json sends
+    "${LUX_TERM_SESSION:-}" and, as X-Lux-Origin-In-Tmux, "${TMUX_PANE:-}"; when
+    the second is not blank the Hub takes no origin and stores nothing of it. A
+    blank, malformed or unexpanded value ("${...}") is no origin, never an error.
+    The Hub takes the origin from the request that CREATES the frame and stores it
+    with that scene; for MCP it is the connection's, in McpSessionScope. The Hub
+    knows nothing of Rooms. SceneMessage gains frame_origin, and the Display
+    protocol goes from 0.11 to 0.12. A re-send after a Display restart carries the
+    same origin. The terminal daemon does not change.
+
+    One class, TerminalOrigin in wire/model/, owns the id, its validation, reading
+    it from an environment or from headers, and its absence in tmux. No other
+    module parses it.
+    BEFORE: def origin_from_headers(headers: Mapping[str, str]) -> str | None
+    AFTER:  class TerminalOrigin: @classmethod def from_headers(cls, headers) -> Self
+    Absence is a state of the value, not None passed about (PY-EH-8, PY-TS-14).
+
+    The origin is caller text that reaches a header, the wire and perhaps a log.
+    Keep it out of log lines and error text. A wrong or lying origin may choose
+    only the Room a frame opens in, nothing else.
+
+    ORDER, so that something shows early. First the Display half: a SceneMessage
+    with frame_origin naming a terminal in another Room opens there, with the mark,
+    and the view stays. Then the Hub half, then the clients, then plugin.json. The
+    first half can be seen on the demo stack within 45 minutes.
+
+    LOOK AS YOU CODE. Lux is visual first. From the worktree: `uv run --extra
+    display python -m tools.demo_stack --state .tmp/demo-stack.json start`, then
+    show, click, double-click, move, scroll, type, key, restart display,
+    screenshot <abs.png>, stop. A shown file is an object with title and elements.
+    key takes one chord per call. For real terminals run
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/demo_pty.py
+    <root> <DISPLAY> with `uv run --extra display python`, in the background; root
+    and DISPLAY are what `start` prints. The proof is a real `lux scene show` typed
+    in a real terminal in Room 1 of the demo stack while Room 2 is on screen, using
+    this worktree's own lux and the stack's Hub, with TMUX unset, and again with
+    TMUX set (then it opens in Room 2). Look at the mark on a bare, a named and a
+    two-digit chip, in Dark and Light. Read every screenshot and judge it as a user
+    would.
+
+    LEARNED EARLIER. Any returning or hidden frame must not take the keyboard: see
+    tests/display/test_returned_frame_focus_real_imgui.py. After every edit start
+    the demo stack once. Run tests/display, tests/display_dock,
+    tests/display_picker and tests/render together.
+
+    NOT IN THIS UNIT. The OpenCode plugin (another mission holds
+    plugins/opencode/): report what it needs. Names that follow a program, renaming
+    terminals, any tmux lookup. tests/hub/test_ws_listen.py is held by another
+    mission: put new tests in a new file, and tell the leader if that file breaks.
+
+    OO RULES (.claude/rules/python-*.md): classes own data and behaviour
+    (PY-OO-5), __new__ not __init__ (PY-CC-1), private attributes with properties
+    (PY-EN-1), no free helper beside a class (PY-OO-7), comments say why and never
+    mention an issue, a review or how the code used to be (PY-DOC-2).
+
+    STANDING WORKER CONTRACT.
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which
+    object owns what, who depends on what. The OO and coupling ratchet numbers are
+    signals of that design, never targets. A change that moves a number without
+    improving responsibilities is rejected even when the gate goes green.
+    Forbidden. Writing any file under .punt-labs/oo-ratchet/. Running rebaseline.
+    Restoring any file from git (git show REV:path > path, checkout --, restore,
+    reset, stash), rm, clean, or switching branches. Committing, pushing, or
+    touching a PR: the leader does those. MCP tools, except biff's plan once,
+    before your first edit. Piping a gate through head, tail or grep. make
+    restart, make reload, and lux display commands: they touch the operator's live
+    display. Any lux command that could reach the operator's own Hub on port 8430:
+    always point it at the demo stack's Hub. Any model check, probcli or fuzz.
+    Starting OpenCode. If a command is denied, report it; do not reach the same end
+    another way.
+    Ratchet. If check-oo or check-coupling reports a regression, do not extract a
+    class to move the number. Report the file, the metric, before and after, and
+    keep working; the leader decides. Several display files sit near their caps
+    (max_lcom 0.8, avg_lcom 0.5: tiling/tile_layout.py is at .493 and
+    tiling/tiled_area.py at .498; efferent coupling 10), so measure early.
+    Evidence, not claims. Run the checks in the background under
+    `TMPDIR=/tmp nice`, output saved under .tmp/, split into independent parts
+    that run at the same time (at most four), and cite each file and its final
+    summary line. No code edits while they run.
+    Commands. Short, single shell commands, one per call. Run executables
+    directly, never through bash.
+    Time. A failing test or a first file change within 15 minutes, a frame opening
+    in another Room on screen within 45, everything within 3 hours. Keep
+    .tmp/progress.md current with what works and what is next.
