@@ -59,13 +59,11 @@ def identify(
     host: str | None = None,
     friendly: str | None = None,
 ) -> str:
-    """Declare who this session is so the Hub attributes the UI it installs. kind is
-    "mcp-session", "cli", or "app"; name is the label introspection shows; repo is your
-    project's absolute path (omit when headless); agent is your persona handle; host is
-    your machine, defaulting to the address your connection arrived from (a tunnel's
-    end), so declare it to be told apart. friendly is an optional public menu
-    label, independent of the connection ID. Returns "identified:<name>"; a rejected
-    declaration raises a tool error.
+    """Identify this session to the Hub. kind is "mcp-session", "cli", or "app".
+    name identifies the owner; friendly is an optional public menu label. repo is
+    the project's absolute path (omit when headless). agent is your persona handle.
+    Set host to your machine name when tunneling; it defaults to the observed peer.
+    Returns "identified:<name>" or raises a tool error for an invalid declaration.
     """
     ctx: CommandCtx[SessionOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
