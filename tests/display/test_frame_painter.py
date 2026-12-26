@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 import pytest
 
+from punt_lux.display.frame_controls import FrameControls
 from punt_lux.display.frame_painter import FramePainter
 from punt_lux.display.frame_presentation import FramePresentation, Gesture
 
@@ -40,7 +41,11 @@ class _Placement:
         self._order.append("name")
         self.names.append(title)
 
-    def paint_chip(self, *_args: object) -> Gesture:
+    @property
+    def theme(self) -> None:
+        return None
+
+    def controls(self, *_args: object, **_kwargs: object) -> Gesture:
         self._order.append("chip")
         return self._chip
 
@@ -56,9 +61,6 @@ class _Imgui:
 
     def is_window_docked(self) -> bool:
         return False
-
-    def set_window_collapsed(self, _collapsed: bool) -> None:
-        return None
 
     def get_mouse_pos(self) -> Any:
         return SimpleNamespace(x=30.0, y=40.0)
@@ -107,10 +109,17 @@ class _EndButton:
 class _Rig:
     """A painter over recording doubles, and the order things happened in."""
 
-    def __init__(self, *, expanded: bool = True, chip: Gesture = "none") -> None:
+    current: ClassVar[_Rig]  # the rig whose scripted buttons answer
+
+    def __init__(
+        self, *, expanded: bool = True, chip: Gesture = "none", open_: bool = True
+    ) -> None:
+        _Rig.current = self
         self.order: list[str] = []
         self.rec = _Recorder(self.order)
-        self.placement = _Placement(self.order, expanded=expanded, chip=chip)
+        self.placement = _Placement(
+            self.order, expanded=expanded, chip=chip, open_=open_
+        )
         self.imgui = _Imgui(self.order)
         self.frame = SimpleNamespace(frame_id="f1", end_button=_EndButton(self.order))
         double = cast("Any", self.rec)
@@ -135,6 +144,16 @@ def _no_flags(*_args: object) -> int:
 @pytest.fixture(autouse=True)
 def _flags(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(FramePresentation, "flags", staticmethod(_no_flags))
+
+
+@pytest.fixture(autouse=True)
+def _controls(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answer for the frame's buttons with what the placement double scripts."""
+
+    def paint(controls: FrameControls, *_args: object, **_kwargs: object) -> Gesture:
+        return _Rig.current.placement.controls()
+
+    monkeypatch.setattr(FrameControls, "paint", paint)
 
 
 def test_the_body_comes_first_then_the_name_then_the_chip() -> None:
@@ -174,8 +193,15 @@ def test_a_chip_that_docks_the_frame_ends_the_window_without_recording_it() -> N
 
 
 def test_a_window_gesture_skips_the_name_the_body_and_the_chip() -> None:
-    rig = _Rig(expanded=False)
+    rig = _Rig(open_=False)
     result, _hovered = rig.paint()
-    assert result == "minimized"
+    assert result == "ended"
     assert rig.order == ["end"]
     assert rig.rec.recorded == []
+
+
+def test_a_window_imgui_reports_unexpanded_is_not_docked() -> None:
+    rig = _Rig(expanded=False)
+    result, _hovered = rig.paint()
+    assert result == "none"
+    assert "body" not in rig.order

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 
 from punt_lux.display.replica.frame import Frame
@@ -15,9 +16,9 @@ _INNER = 4.0
 _FONT = 14.0
 _BAND = 24.0  # a floating frame's title bar
 _CAP = 600.0
-# Disc footprint: band 24 + gap 4 + disc 0.625 * 24, plus the margin
-# (padding + two inner spacings = 18).
-_RESERVED = 43.0 + 18.0
+# Info, dash and close reach 60.5 px in from the right at a 24 px band, plus a
+# margin of two inner spacings.
+_RESERVED = 60.5 + 8.0
 
 
 class _Imgui:
@@ -76,9 +77,8 @@ def _width(
     return floor.minimum_width(frame or _frame(), title, cap)
 
 
-def test_left_aligned_title_needs_arrow_text_and_disc_footprint() -> None:
-    left = _PAD + _FONT + _INNER
-    assert _width("Save") == left + _CHAR * 4 + _RESERVED
+def test_a_left_aligned_title_needs_its_text_and_the_buttons() -> None:
+    assert _width("Save") == math.ceil(_PAD + _CHAR * 4 + _RESERVED)
 
 
 def test_a_frame_with_no_title_bar_needs_no_width() -> None:
@@ -89,12 +89,12 @@ def test_a_centered_title_needs_more_room_than_a_left_aligned_one() -> None:
     assert _width("Save", align=0.5) > _width("Save", align=0.0)
 
 
-def test_a_close_button_leaves_room_for_the_title_to_centre() -> None:
+def test_a_frame_without_a_close_button_needs_less_width() -> None:
     with_close = _width("Save", align=0.5, frame=_frame(closable=True))
     without_close = _width("Save", align=0.5, frame=_frame(closable=False))
 
-    assert with_close == 154.0
-    assert without_close == 172.0
+    assert with_close == 151.0
+    assert without_close == 133.0
 
 
 def test_text_after_double_hash_is_not_measured() -> None:

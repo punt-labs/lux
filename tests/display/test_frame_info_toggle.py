@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 _HUB = HubId.stub()
 _ROWS = (("Client", "lux"), ("Kind", "agent"))
 _UNKNOWN = (("Owner", "unknown"),)
-_GLYPH_CLICK = Vec2(470.0, 110.0)  # inside the glyph for menu_doubles' window
+_GLYPH_CLICK = Vec2(446.0, 110.0)  # inside the glyph for menu_doubles' window
 _OFF_GLYPH = Vec2(150.0, 250.0)  # inside that window, nowhere near the glyph
 _POPUP_ID = "frame_info_popup"  # the stable popup-stack id FrameInfoPopup uses
 

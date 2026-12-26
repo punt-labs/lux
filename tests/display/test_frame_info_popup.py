@@ -47,7 +47,7 @@ def _frame_for(*ids: str, hub: HubId = _HUB) -> Callable[[str, HubId], Frame | N
 
 # A screen point inside the title-bar glyph's hit rect, given menu_doubles'
 # fixed window origin (100, 100), size (400, 300), and 20px frame height.
-_GLYPH_CLICK = Vec2(470.0, 110.0)
+_GLYPH_CLICK = Vec2(446.0, 110.0)
 
 
 def _facts_for(

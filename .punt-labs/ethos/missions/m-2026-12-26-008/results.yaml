@@ -1,0 +1,87 @@
+results:
+    - mission: m-2026-12-26-008
+      round: 1
+      created_at: "2026-12-26T20:40:15Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/user-guide.md
+          added: 6
+          removed: 1
+        - path: src/punt_lux/display/frame_controls.py
+          added: 81
+          removed: 0
+        - path: src/punt_lux/display/frame_painter.py
+          added: 10
+          removed: 9
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 4
+          removed: 11
+        - path: src/punt_lux/display/menus/frame_info_glyph.py
+          added: 4
+          removed: 33
+        - path: src/punt_lux/display/menus/glyph_canvas.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/display/theme/title_bar_dash.py
+          added: 92
+          removed: 0
+        - path: src/punt_lux/display/title_bar_floor.py
+          added: 54
+          removed: 20
+        - path: src/punt_lux/display/title_bar_slots.py
+          added: 74
+          removed: 0
+        - path: src/punt_lux/display/window_placement.py
+          added: 31
+          removed: 30
+        - path: tests/display/real_imgui_popups.py
+          added: 15
+          removed: 1
+        - path: tests/display/test_frame_info_button.py
+          added: 18
+          removed: 11
+        - path: tests/display/test_frame_info_popup.py
+          added: 1
+          removed: 1
+        - path: tests/display/test_frame_info_popup_real_imgui.py
+          added: 7
+          removed: 4
+        - path: tests/display/test_frame_info_toggle.py
+          added: 1
+          removed: 1
+        - path: tests/display/test_frame_painter.py
+          added: 35
+          removed: 9
+        - path: tests/display/test_frame_title_width_real_imgui.py
+          added: 3
+          removed: 3
+        - path: tests/display/test_title_bar_floor.py
+          added: 9
+          removed: 9
+        - path: tests/display/test_title_bar_slots.py
+          added: 52
+          removed: 0
+        - path: tests/display_dock/test_floating_title_bar.py
+          added: 465
+          removed: 0
+      evidence:
+        - name: 'unit tests on the final code: all three groups exit 0, run by the leader'
+          status: pass
+        - name: 'make test-integration: 255 passed, run by the leader'
+          status: pass
+        - name: 'lint, type, suppressions, layers, plugins, ratchets: exit 0'
+          status: pass
+        - name: 'two local agent reviews: findings fixed with tests that failed first'
+          status: pass
+        - name: 'Qodo local review: no code change needed'
+          status: pass
+        - name: 'demo by the leader: the dash docks, a title double-click docks, the info button opens its panel and docks nothing'
+          status: pass
+      prose: |
+        Submitted by the leader after repeating the tests and the demo.
+        Also changed, approved by the leader outside the write set:
+        tests/test_window_placement.py, tests/test_frame_geometry_timing.py
+        and docs/reference.md.
+        Frames tabbed together show no info button and no dash, by design.
