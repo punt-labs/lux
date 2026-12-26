@@ -8,6 +8,7 @@ from typing import Self, final
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.keys.chord import Chord
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.terminal_quiet import TerminalQuiet
 
@@ -28,7 +29,11 @@ class _Screen:
         return self
 
     def frame(
-        self, *, down: tuple[imgui.Key, ...] = (), up: tuple[imgui.Key, ...] = ()
+        self,
+        *,
+        down: tuple[imgui.Key, ...] = (),
+        up: tuple[imgui.Key, ...] = (),
+        chord: bool = False,
     ) -> None:
         """Run one frame in which ``down`` go down and ``up`` come up."""
         io = imgui.get_io()
@@ -39,6 +44,8 @@ class _Screen:
         io.delta_time = 1 / 60
         imgui.new_frame()
         KeyClaims.shared().begin_frame()
+        if chord:  # the dispatch acted on one this frame
+            KeyClaims.shared().claim(Chord.lux("Return"))
         self.quiet.run()
         imgui.render()
 
@@ -90,9 +97,8 @@ def test_the_closing_key_is_withheld_until_it_is_up(
     assert (held_down, screen.withheld(closing)) == (True, False)
 
 
-def test_the_panels_chord_is_withheld_until_it_is_up(screen: _Screen) -> None:
-    screen.quiet.take()
-    screen.frame(down=(imgui.Key.enter,))
+def test_a_chords_key_is_withheld_until_it_is_up(screen: _Screen) -> None:
+    screen.frame(down=(imgui.Key.enter,), chord=True)
     screen.frame()
     held_down = screen.withheld(imgui.Key.enter)
 
@@ -105,8 +111,7 @@ def test_the_panels_chord_is_withheld_until_it_is_up(screen: _Screen) -> None:
 def test_naming_while_the_panels_keys_drain_loses_neither_hold(
     screen: _Screen,
 ) -> None:
-    screen.quiet.take()
-    screen.frame(down=(imgui.Key.enter,))
+    screen.frame(down=(imgui.Key.enter,), chord=True)
     screen.is_naming = True
     screen.frame(down=(imgui.Key.escape,))
     while_open = screen.withheld(imgui.Key.enter), KeyClaims.shared().any_claimed

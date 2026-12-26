@@ -51,6 +51,11 @@ class KeyClaims:
         """Keep every key from terminals for this frame: a field is typed in."""
         self._is_held = True
 
+    @property
+    def is_withholding(self) -> bool:
+        """Return whether some key is being kept from terminals."""
+        return bool(self._withheld)
+
     def unwithheld(self, keymap: Mapping[int, int]) -> Iterator[tuple[int, int]]:
         """Yield the entries of ``keymap`` whose key a terminal may read."""
         return (item for item in keymap.items() if item[0] not in self._withheld)

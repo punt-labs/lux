@@ -19,6 +19,7 @@ from pathlib import Path
 
 import anyio
 import httpx
+import httpx2
 import pytest
 import uvicorn
 from fastmcp import Client
@@ -32,9 +33,11 @@ from mcp_types.version import (
     LATEST_MODERN_VERSION,
 )
 
+from punt_lux.hub import hub_display
 from punt_lux.hub.luxd import build_app
 from punt_lux.hub.mcp_transport import SESSION_IDLE_TIMEOUT_SECONDS, McpHttpTransport
 from punt_lux.service.repo_activation import SHARED
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 pytestmark = pytest.mark.integration
 
@@ -645,3 +648,35 @@ def test_parked_waits_do_not_delay_other_calls() -> None:
 
     with _running_luxd() as port:
         assert anyio.run(_drive, port) < 5
+
+
+def test_the_connections_terminal_goes_with_the_frames_it_creates() -> None:
+    """The terminal named at initialize reaches the scene a later tool call shows."""
+    headers = {TerminalOrigin.HEADER: "0a1b2c3d.7"}
+
+    async def _drive(port: int) -> None:
+        url = f"http://127.0.0.1:{port}/mcp"
+        async with (
+            httpx2.AsyncClient(headers=headers) as http,
+            streamable_http_client(url, http_client=http) as (read, write),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            await session.call_tool(
+                "scene_show",
+                {
+                    "scene_id": "from-terminal",
+                    "elements": [{"kind": "text", "id": "t", "content": "hi"}],
+                },
+            )
+            (scene,) = [
+                sid
+                for sid in hub_display.all_scene_ids()
+                if str(sid).endswith("from-terminal")
+            ]
+            shown = hub_display.frames.presentation_for(scene)
+            assert shown.origin == TerminalOrigin("0a1b2c3d.7")
+            await session.call_tool("scene_clear", {"scene_id": "from-terminal"})
+
+    with _running_luxd() as port:
+        anyio.run(_drive, port)

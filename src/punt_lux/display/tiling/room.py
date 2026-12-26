@@ -25,6 +25,7 @@ class RoomEntry:
     is_current: bool
     has_frames: bool
     name: str = ""
+    is_marked: bool = False  # a frame opened here that has not been seen
 
 
 @final
@@ -73,9 +74,11 @@ class Room:
         """Return whether it is one of the first Rooms, or has a name."""
         return self._number <= self.DEFAULT_COUNT or bool(self._name)
 
-    def entry(self, *, is_current: bool, has_frames: bool) -> RoomEntry:
+    def entry(
+        self, *, is_current: bool, has_frames: bool, is_marked: bool
+    ) -> RoomEntry:
         """Return what a list of Rooms says about it."""
-        return RoomEntry(self._number, is_current, has_frames, self.name)
+        return RoomEntry(self._number, is_current, has_frames, self.name, is_marked)
 
     def saved(self, selected: tuple[PlaceKey, ...]) -> SavedRoom:
         """Return the Room as the layout file holds it, with ``selected``."""

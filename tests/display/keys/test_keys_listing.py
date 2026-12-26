@@ -58,7 +58,7 @@ def test_frame_names_is_listed_and_can_be_moved() -> None:
 def test_the_room_keys_show_as_one_line_each() -> None:
     shown = _shown(KeyLayout.defaults(Platform.OTHER))
     assert shown["Go to Room"] == "Ctrl+Shift+1 … 0"
-    assert shown["Move to Room"] == "Ctrl+Shift+Alt+1 … 0"
+    assert shown["Move to Room"] == "Alt+Shift+1 … 0"
 
 
 def test_a_moved_room_key_lists_every_room_on_its_own_line() -> None:
@@ -67,4 +67,4 @@ def test_a_moved_room_key_lists_every_room_on_its_own_line() -> None:
     assert "Go to Room" not in shown
     assert shown["Go to Room 3"] == "Ctrl+Shift+Y"
     assert shown["Go to Room 4"] == "Ctrl+Shift+4"
-    assert shown["Move to Room"] == "Ctrl+Shift+Alt+1 … 0"
+    assert shown["Move to Room"] == "Alt+Shift+1 … 0"

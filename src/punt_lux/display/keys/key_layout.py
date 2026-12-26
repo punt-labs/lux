@@ -69,12 +69,12 @@ class KeyLayout:
     @classmethod
     def defaults(cls, platform: Platform) -> Self:
         """Return the layout a user who wrote no file has on ``platform``."""
-        return cls(platform, DefaultChords.table())
+        return cls(platform, DefaultChords.table(platform))
 
     @classmethod
     def requested(cls, platform: Platform, entries: Mapping[str, object]) -> Self:
         """Return the defaults with ``entries``, action name to chord, laid over."""
-        defaults = DefaultChords.table()
+        defaults = DefaultChords.table(platform)
         asked: dict[KeyAction, Chord] = {}
         refusals: list[Refusal] = []
         for name, text in entries.items():

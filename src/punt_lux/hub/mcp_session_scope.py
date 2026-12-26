@@ -9,6 +9,7 @@ from mcp.server.connection import Connection
 from punt_lux.tools.server import (
     bind_session,
     current_client_host,
+    current_origin,
     current_session,
     unbind_session,
 )
@@ -67,6 +68,7 @@ class McpSessionScope:
                 self._connection.state[_CONTACT] = (
                     current_session(),
                     current_client_host(),
+                    current_origin(),
                 )
             return result
         binding = bind_session(*contact)

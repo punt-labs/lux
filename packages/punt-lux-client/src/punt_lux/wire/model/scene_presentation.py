@@ -26,6 +26,7 @@ from punt_lux.wire.model.frame_ending import DEFAULT_ENDING, FrameEnding
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.frame_ownership import UNOWNED, FrameOwnership
 from punt_lux.wire.model.ids import SceneId
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -43,6 +44,7 @@ __all__ = [
 
 # Read as a parameter default: a call there would run at every definition site.
 _NEVER_SHOWN = FrameGeneration.never_shown()
+_NO_ORIGIN = TerminalOrigin.none()
 
 type SceneLayout = Literal["single", "rows", "columns", "grid"]
 
@@ -68,6 +70,8 @@ class ScenePresentation:
     frame_flags: Mapping[str, bool] | None = None
     frame_layout: Literal["tab", "stack"] | None = None
     ending: FrameEnding = DEFAULT_ENDING
+    # The terminal of the request that created the frame.
+    origin: TerminalOrigin = _NO_ORIGIN
 
     def scoped(self, owner: ConnectionId) -> Self:
         """Return this presentation with its frame id namespaced to `owner`."""
@@ -105,6 +109,7 @@ class ScenePresentation:
             frame_generation=generation,
             frame_owner_facts=ownership.rows,
             frame_scope_label=ownership.scope_label,
+            frame_origin=self.origin,
         )
 
     def push(

@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
+    from punt_lux.wire.model.terminal_origin import TerminalOrigin
     from punt_lux.wire.operations.show_outcome import ShowOutcome
 
 __all__ = ["FrameLifecycle", "SceneRootRemover"]
@@ -144,6 +145,15 @@ class FrameLifecycle:
         with self._lock.write():
             self._frames.record(scene_id, presentation)
             self._expiry.set_deadline(presentation.frame_id, ttl_seconds)
+
+    def framed_from(
+        self, presentation: ScenePresentation, origin: TerminalOrigin
+    ) -> ScenePresentation:
+        """Return ``presentation`` carrying the terminal that created its frame."""
+        with self._lock.read():
+            return self._frames.framed_from(
+                presentation, origin, self._scenes.holds_roots
+            )
 
     def require_consistent_ending(self, presentation: ScenePresentation) -> None:
         """Raise unless ``presentation``'s ending is the one its frame already holds.

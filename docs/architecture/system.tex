@@ -327,7 +327,9 @@ Display       & \modpath{display/}               & The ImGui render loop
                 \texttt{Rooms} and a \texttt{FocusRing}; each \texttt{Room}
                 has its own \texttt{TiledArea} (split tree and full-screen
                 state), selected frame and optional name (DES-146), and only
-                the current Room is painted, DES-144; a new frame
+                the current Room is painted, DES-144; a new frame joins the
+                Room of the terminal it was sent from, else the current one
+                (DES-147); there it
                 splits the selected tile, a closed tile gives its space to its
                 sibling, and typed keys go to the most recently selected frame
                 that reads them, per \texttt{KeyboardAcceptance}; the
@@ -550,7 +552,7 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.11}
+The Hub-to-Display protocol version is \texttt{0.12}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
@@ -1098,7 +1100,8 @@ the two cannot show different menus, and a click on a leaf sends the same
 dock bar at the bottom is always shown.  It holds one numbered chip per Room
 (\texttt{RoomStrip}, DES-144), then a button for each docked frame; clicking a
 chip or turning the wheel over the chips goes to a Room, double-clicking one
-names it (DES-146, \texttt{RoomNaming}), and clicking a button
+names it (DES-146, \texttt{RoomNaming}), a dot marks a Room where a frame
+opened unseen (DES-147), and clicking a button
 restores the frame into the Room on screen.  The tile layout keeps the order in
 which frames were docked (\texttt{PlaceMemory}), so the latest comes back first
 (DES-143), also after a restart (DES-145).

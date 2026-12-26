@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### Added
+
+- What an agent shows opens in the agent's own Room. When an agent or a `lux`
+  command runs in a Lux terminal, its new frames open in the Room that terminal
+  is in. You stay where you are, and that Room's number gets a dot until you
+  visit it. Agents inside tmux or on another machine, daemons and applets open
+  in the Room on screen. Agents already running pick this up when they restart.
+
+### Changed
+
+- Moving a frame to a Room is now Alt+Shift+number on Linux and Windows. Some
+  Ubuntu desktops use Ctrl+Shift+Alt+number to open apps from the dock, so it
+  never reached Lux. macOS keeps Cmd+Option+number.
+- The Hub and the Display speak protocol 0.12: run `lux display restart` after
+  upgrading. Terminals stay open.
+
+### Fixed
+
+- A Lux shortcut held down no longer types into the terminal it moves to.
+
 ## [0.41.0] - 2026-12-26
 
 ### Added

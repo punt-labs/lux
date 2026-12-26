@@ -12016,3 +12016,49 @@ the third unit of [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
   and `Room` keeps what a Room is: id, number and name.
 - On macOS the shortcut is Cmd+., which some programs use for Cancel. It is
   untested there; the double-click does not depend on it.
+
+## DES-147: An agent's frames open in its Room, and Move to Room is Alt+Shift
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-26
+
+**Tracker:** PL-2413
+
+**Builds on:** DES-086 (connection identity), DES-111 (JSON scenes), DES-131 (the
+keymap), DES-144 (Rooms), DES-145 (the layout file).
+
+**Context.** This is the fourth unit of
+[ADR-0010](docs/adr/0010-rooms-and-terminal-names.md). A frame opened wherever
+the user was looking, not where its agent works. Separately, the operator found
+that Ctrl+Shift+Alt+digit never reached Lux: Dell's Ubuntu image moves the dock's
+Super shortcuts to Ctrl+Alt.
+
+**Decision.**
+
+1. *A client says which Lux terminal it runs in.* The id travels in a header
+   beside the identity, never in it, so the connection id does not change. The
+   Hub stores it with the scene from the request that creates the frame, and
+   knows nothing of Rooms.
+2. *The Display picks the Room.* A new frame joins the Room that holds that
+   terminal now. A saved place wins, an update never moves a frame, and an
+   undocked frame opens where the user is.
+3. *The view, the selection and the keys stay put.* A dot on the other Room's
+   number is the only sign, until it is visited. `Rooms` owns which are marked.
+4. *Not knowing is ordinary.* No id, an unreadable one, tmux, or a terminal that
+   is docked or closed all mean the Room on screen, without an error.
+5. *Move to Room is Alt+Shift+digit off macOS,* the one shortcut without the Lux
+   modifier, by the operator's choice. macOS keeps Cmd+Option+digit, because
+   Option+Shift types characters.
+6. *A shortcut's keys stay with Lux until they are released,* so holding one
+   down never types into the terminal that takes focus.
+
+**Consequences.**
+
+- Display protocol 0.12: the Hub and the Display restart together. The terminal
+  daemon does not change.
+- The id is attribution, not proof. A false one chooses only the Room a frame
+  opens in, and it is kept out of logs.
+- `keymap.toml` accepts Alt+Shift with a digit for any action off macOS.
+- OpenCode needs the same two headers in its own configuration. Until then its
+  frames open in the Room on screen.

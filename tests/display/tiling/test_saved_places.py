@@ -53,6 +53,9 @@ class FakePort:
     def dock(self, frame: HubScopedKey) -> None:
         self.docked.append(frame)
 
+    def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
+        return ()
+
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return False
 

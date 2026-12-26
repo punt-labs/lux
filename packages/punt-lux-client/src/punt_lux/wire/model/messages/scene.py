@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Literal, Self, cast
 
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.scene_codec import SceneCodec
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.element_union import Element
@@ -55,6 +56,9 @@ class SceneMessage:
     frame_generation: FrameGeneration = field(
         default_factory=FrameGeneration.never_shown
     )
+    # The terminal the request that made the frame was sent from; the Display
+    # opens a new frame in that terminal's Room.
+    frame_origin: TerminalOrigin = field(default_factory=TerminalOrigin.none)
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the wire dict (delegates to :class:`SceneCodec`)."""

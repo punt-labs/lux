@@ -27,7 +27,7 @@ __all__ = [
 
 # The Hub and the Display must speak the same version: each refuses a peer that
 # declares another one.
-PROTOCOL_VERSION = "0.11"
+PROTOCOL_VERSION = "0.12"
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],

@@ -237,8 +237,9 @@ class TileLayout:
         goes to its sibling; only a closed one gives up its place. A frame with
         a kept place returns to it and takes no selection, unless it had it. Any
         other that arrived joins the current Room: it splits the selected tile,
-        takes the selection and leaves full screen. ``docked`` is the dock from
-        left to right.
+        takes the selection and leaves full screen. One sent from a terminal in
+        another Room joins that one instead: the view and the selection stay, and
+        the Room is marked. ``docked`` is the dock from left to right.
         """
         self._rooms.fit(region)
         for frame in closed:
@@ -252,16 +253,24 @@ class TileLayout:
                 was_selected = gone == self._selected_in(room)
                 self._memory.lose(gone, was_selected=was_selected)
             self._forget(gone)
+        was_docked = frozenset(self._memory.docked)
         self._memory.follow_dock(docked, live)
         redocked: list[HubScopedKey] = []
         for frame in on_screen:
             if frame in self._rooms:
                 continue
             if not self._memory.holds(frame):
-                self._arrive(frame)
+                undocked = frame in was_docked
+                self._arrive(frame, self._room_for(frame, undocked=undocked))
             elif self._return(frame):
                 redocked.append(frame)
         self._floats.keep_shelved({*docked, *redocked})
+
+    def _room_for(self, frame: HubScopedKey, *, undocked: bool) -> Room:
+        """Return the Room an arriving ``frame`` with no kept place joins."""
+        if undocked:  # the user's act: it opens where the user is
+            return self._rooms.current
+        return self._rooms.beside(self._port.origin_hosts(frame))
 
     def apply(self, action: LayoutAction) -> None:
         """Do what ``action`` asks; ignore what cannot apply."""
@@ -378,10 +387,12 @@ class TileLayout:
         if room is self._rooms.current:
             self._focus_request = frame
 
-    def _arrive(self, frame: HubScopedKey) -> None:
-        room = self._rooms.current
-        self._memory.stop_awaiting(room.id)
+    def _arrive(self, frame: HubScopedKey, room: Room) -> None:
         self._rooms.admit(frame, room)
+        if room is not self._rooms.current:
+            self._arrive_unseen(frame, room)
+            return
+        self._memory.stop_awaiting(room.id)
         self._ring.select(frame)
         self._seen |= {frame}  # a new window takes the keyboard as it appears
         self._focus_request = frame
@@ -390,6 +401,14 @@ class TileLayout:
             room.area.end_full()
             return
         room.area.take_tile(frame, self._ring.history)
+
+    def _arrive_unseen(self, frame: HubScopedKey, room: Room) -> None:
+        """Add ``frame`` behind what ``room`` selects, as one not yet seen."""
+        default = self._port.floats_by_default(frame)
+        if not self._floats.admit(frame, floats_by_default=default):
+            room.area.insert(frame, self._ring.history)
+        self._ring.defer(frame)
+        self._rooms.mark(frame)
 
     def _return(self, frame: HubScopedKey) -> bool:
         """Put ``frame`` back in its place; return whether that is the dock."""

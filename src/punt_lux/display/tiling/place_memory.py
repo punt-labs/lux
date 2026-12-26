@@ -63,6 +63,11 @@ class PlaceMemory:
         """Return whether a place is kept for ``frame``."""
         return PlaceKey.of(frame) in self._absent
 
+    @property
+    def docked(self) -> tuple[HubScopedKey, ...]:
+        """Return the frames in the dock at the last pass."""
+        return self._docked
+
     def is_awaiting(self, room: str) -> bool:
         """Return whether a frame still away would take ``room``'s selection."""
         return room in self._awaited
