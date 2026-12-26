@@ -51,6 +51,7 @@ function server(existing?: object, directory = process.cwd()) {
     },
     event: {
       async *subscribe({ signal }: { signal: AbortSignal }) {
+        yield { type: 'session.renamed', data: { sessionID: 'ses_old', title: 'Renamed' } }
         yield { data: { sessionID: 'ses_old' } }
         if (!signal.aborted) {
           await Promise.race([once(signal, 'abort'), events.promise])

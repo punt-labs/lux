@@ -8,6 +8,7 @@ import { SceneIndex } from './scene-index.ts'
 export type Identity = {
   kind: 'mcp-session'
   name: string
+  friendly?: string
   host: string
   repo: string
   agent: 'opencode'

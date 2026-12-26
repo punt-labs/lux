@@ -42,6 +42,14 @@ __all__ = [
 ]
 
 
+def _host_fields(host: str | None) -> dict[str, str]:
+    """Prefer a declared host, leaving the model default for an unobserved peer."""
+    if host is not None:
+        return {"host": host}
+    observed = current_client_host().address
+    return {"host": observed} if observed else {}
+
+
 @mcp.tool(name="session_identify")
 def identify(
     kind: str,
@@ -49,13 +57,13 @@ def identify(
     repo: str | None = None,
     agent: str | None = None,
     host: str | None = None,
+    friendly: str | None = None,
 ) -> str:
-    """Declare who this session is so the Hub attributes the UI it installs. kind is
-    "mcp-session", "cli", or "app"; name is the label introspection shows; repo is your
-    project's absolute path (omit when headless); agent is your persona handle; host is
-    your machine, defaulting to the address your connection arrived from (a tunnel's
-    end), so declare it to be told apart. Returns "identified:<name>"; a rejected
-    declaration raises a tool error.
+    """Identify this session to the Hub. kind is "mcp-session", "cli", or "app".
+    name identifies the owner; friendly is an optional public menu label. repo is
+    the project's absolute path (omit when headless). agent is your persona handle.
+    Set host to your machine name when tunneling; it defaults to the observed peer.
+    Returns "identified:<name>" or raises a tool error for an invalid declaration.
     """
     ctx: CommandCtx[SessionOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
@@ -65,13 +73,9 @@ def identify(
         "name": name,
         "repo": repo,
         "agent": agent,
+        "friendly": friendly,
+        **_host_fields(host),
     }
-    # No declared host and no observed peer (in-process, stdio) leaves the
-    # identity model's own default: the machine the Hub runs on.
-    if host is not None:
-        declaration["host"] = host
-    elif observed_host := current_client_host().address:
-        declaration["host"] = observed_host
     result = asyncio.run(
         session_identify_command(ctx, declaration, scope=_core.scope())
     )

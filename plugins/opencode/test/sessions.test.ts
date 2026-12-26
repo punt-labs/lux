@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dispatch } from '../src/bridge.ts'
 import { endpoint, type Hub } from '../src/hub.ts'
-import { Sessions, type Host } from '../src/sessions.ts'
+import { Sessions, menuTitle, type Host } from '../src/sessions.ts'
 import { Notices } from '../src/notices.ts'
 
 for (const operation of ['topic_subscribe', 'menu_set']) {
@@ -64,6 +64,76 @@ function fixture(overrides: Partial<Host> = {}) {
     sessions.call(id, name, args, cancel.signal)
   return { sessions, records, invoke, cancel }
 }
+
+test('project labels preserve Unicode, bound long titles and remove invisible menu syntax', () => {
+  assert.equal(menuTitle('  \n\u0000\u202e '), 'OpenCode')
+  assert.equal(menuTitle('  Fix\n  bug ##12\t'), 'OpenCode · Fix bug ##12')
+  const emoji = '🧑‍💻'
+  assert.equal(menuTitle('a'.repeat(47) + emoji + 'b'), `OpenCode · ${'a'.repeat(47)}${emoji}…`)
+})
+
+test('renaming retains the owner and cannot create or revive a connection', async (t) => {
+  const calls: Record<string, unknown>[] = []
+  const { sessions, invoke } = fixture({
+    verify: async (_, __, title) => {
+      title?.('Review')
+      return '/repo'
+    },
+    connect: async () => ({
+      async close() {},
+      async call(name, args) {
+        if (name === 'session_identify') {
+          calls.push(args)
+        }
+        return { content: [] }
+      },
+    }),
+  })
+  t.after(() => sessions.close())
+  await sessions.renamed('ses_A', 'Idle')
+  await invoke()
+  const owner = sessions.label('ses_A')
+  await Promise.all([sessions.renamed('ses_A', 'First'), sessions.renamed('ses_A', 'Last')])
+  assert.equal(sessions.label('ses_A'), owner)
+  await assert.rejects(invoke('ses_A', 'session_identify', { friendly: 'Forged' }), /manages/)
+  await sessions.remove('ses_A')
+  await sessions.renamed('ses_A', 'Late')
+  assert.deepEqual(
+    calls.map((c) => c.friendly),
+    ['OpenCode · Review', 'OpenCode · First', 'OpenCode · Last'],
+  )
+  assert.ok(calls.every((c) => c.name === owner))
+})
+
+test('a delayed explicit identification cannot overwrite a newer menu title', async (t) => {
+  const started = Promise.withResolvers<void>()
+  const finish = Promise.withResolvers<void>()
+  const titles: unknown[] = []
+  const { sessions, invoke } = fixture({
+    connect: async () => ({
+      async close() {},
+      async call(name, args) {
+        if (name === 'session_identify') {
+          if (titles.length === 1 && args.friendly === 'OpenCode') {
+            started.resolve()
+            await finish.promise
+          }
+          titles.push(args.friendly)
+        }
+        return { content: [] }
+      },
+    }),
+  })
+  t.after(() => sessions.close())
+  await invoke()
+  const pending = invoke('ses_A', 'session_identify')
+  await started.promise
+  const rename = sessions.renamed('ses_A', 'Latest')
+  await new Promise((resolve) => setImmediate(resolve))
+  finish.resolve()
+  await Promise.all([pending, rename])
+  assert.equal(titles.at(-1), 'OpenCode · Latest')
+})
 
 test('a pending wake request cannot survive checkout disable and re-enable', async () => {
   const started = Promise.withResolvers<void>()

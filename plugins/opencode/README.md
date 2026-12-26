@@ -6,6 +6,12 @@ Node 22.23 or later on a trusted, single-user machine. Use the Hub and Display
 from the same Lux build. An older Hub without the `lux.mcp-inbox` WebSocket
 subprotocol cannot host the plugin's owned frames.
 
+The shared **Projects** menu shows `OpenCode · <conversation title>`.
+Titles are visible to anyone viewing the Display and to clients with access
+to the Hub roster. Long titles are shortened, duplicate entries receive a
+number, and untitled sessions appear as `OpenCode`. Renaming a conversation
+keeps its scenes and subscriptions.
+
 ## Install and upgrade
 
 Use the [Lux installer](../../README.md#select-local-hosts) from a release

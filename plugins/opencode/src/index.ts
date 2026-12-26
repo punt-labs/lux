@@ -27,7 +27,7 @@ export default Plugin.define({
       monitor,
       connect: (identity) => connect(url, identity),
       /** Reject archived or relocated conversations. Only administration can bypass activation. */
-      async verify(sessionID, admin) {
+      async verify(sessionID, admin, title) {
         const session = await ctx.session.get({ sessionID })
         if (
           session.time.archived ||
@@ -41,6 +41,7 @@ export default Plugin.define({
         if (!admin && !(await active(root))) {
           throw new Refusal('Lux is off in this checkout. Use /lux/enable to opt in.')
         }
+        title?.(session.title ?? '')
         return root
       },
       authorize: (id, operation, signal, manager, automatic) =>
@@ -99,8 +100,12 @@ export default Plugin.define({
       void (async () => {
         for await (const event of ctx.event.subscribe({
           signal: stop.signal,
-          types: ['session.deleted', 'session.archived', 'session.moved'],
+          types: ['session.deleted', 'session.archived', 'session.moved', 'session.renamed'],
         })) {
+          if (event.type === 'session.renamed') {
+            void sessions.renamed(event.data.sessionID, event.data.title)
+            continue
+          }
           await sessions.remove(event.data.sessionID)
         }
         if (!stop.signal.aborted) {
