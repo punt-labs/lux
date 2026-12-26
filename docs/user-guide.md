@@ -63,7 +63,12 @@ To configure a session by hand and check the connection, see
   tab's content.
 - New content opens its frame if needed, without taking focus or moving,
   docking, or reopening other frames.
-- The collapse triangle **docks** a frame. A docked frame keeps its
+- The dash button (**–**) **docks** a frame. A floating frame shows it in its
+  title bar, between the info button (**i**) and **×**; a tiled frame shows the
+  same three buttons when you point at its top edge. A floating frame flagged
+  `no_collapse` has no dash. Double-clicking a floating frame's title bar docks
+  it too. A frame you have dragged onto another as a tab has no dash; use the
+  keyboard. A docked frame keeps its
   scenes, widget state, and selected tab, and floats again if it floated; the
   dock bar, Undock All, and the Frames menu bring it back as it was. From the
   keyboard, Ctrl+Shift+Alt+S (Cmd+Option+S on macOS) docks the focused frame, and

@@ -12,8 +12,8 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.menus.frame_info_glyph import FrameInfoGlyph
 from punt_lux.display.replica.frame import Frame
+from punt_lux.display.title_bar_slots import TitleBarSlots
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
@@ -78,10 +78,10 @@ def _gap_between_title_and_disc(title: str, width: float, align: float) -> float
     style = imgui.get_style()
     text = imgui.calc_text_size(title).x
     button = imgui.get_font_size() + style.item_inner_spacing.x
-    left = style.frame_padding.x + button
+    left = style.frame_padding.x
     right = style.frame_padding.x + button
     title_end = left + align * (width - left - right - text) + text
-    disc_start = width - FrameInfoGlyph.reserved_width(imgui.get_frame_height())
+    disc_start = width - TitleBarSlots().reserved_width(imgui.get_frame_height())
     return disc_start - title_end
 
 

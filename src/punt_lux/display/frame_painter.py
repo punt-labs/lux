@@ -1,9 +1,10 @@
-"""FramePainter -- paints one frame's ImGui window: name, body and hover chip."""
+"""FramePainter -- paints one frame's ImGui window: name, body and buttons."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self, final
 
+from punt_lux.display.frame_controls import FrameControls
 from punt_lux.display.frame_presentation import FramePresentation
 
 if TYPE_CHECKING:
@@ -52,8 +53,7 @@ class FramePainter:
     ) -> tuple[Gesture, bool]:
         """Paint ``frame``; return the window gesture made and the hover state."""
         label = self._addressing.frame_window_label(frame)
-        # A close button only where the frame's declaration lets the user end
-        # it; the collapse triangle always docks.
+        # A close button only where the frame's declaration lets the user end it.
         p_open = True if frame.end_button.offered else None
         expanded, still_open = placement.begin(
             frame,
@@ -67,7 +67,7 @@ class FramePainter:
         hovered = imgui.is_window_hovered(
             imgui.HoveredFlags_.root_and_child_windows.value
         )
-        gesture = FramePresentation.gesture(imgui, expanded=expanded, open_=still_open)
+        gesture = FramePresentation.gesture(open_=still_open)
         if gesture == "none":
             self._paint_body(frame, imgui, placement, expanded=expanded)
             gesture = self._paint_chrome(frame, imgui, placement)
@@ -86,7 +86,7 @@ class FramePainter:
         frame.end_button.painted()
         if not expanded:
             return
-        if placement.has_title_bar(frame):
+        if placement.has_title_bar(frame) and not imgui.is_window_docked():
             self._info.render(frame, imgui)
         with placement.item_width(frame, imgui):
             self._body.render(frame, imgui)
@@ -94,11 +94,12 @@ class FramePainter:
     def _paint_chrome(
         self, frame: Frame, imgui: Any, placement: WindowPlacement
     ) -> Gesture:
-        """Paint the border name and the hover chip; return the chip's gesture."""
+        """Paint the border name and the frame's buttons; return their gesture."""
         placement.paint_name(frame, imgui, self._addressing.frame_title(frame))
-        chip = placement.paint_chip(frame, imgui)
-        if chip == "info":
+        controls = FrameControls(imgui, placement.theme)
+        pressed = controls.paint(frame, is_tile=not placement.has_title_bar(frame))
+        if pressed == "info":
             mouse = imgui.get_mouse_pos()
             self._info.open(frame, (mouse.x, mouse.y))
             return "none"
-        return chip
+        return pressed

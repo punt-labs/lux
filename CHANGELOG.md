@@ -26,6 +26,10 @@
   upgrading. Terminals stay open.
 - A name too long for its tile's border is cut from the front, so the last part
   stays readable.
+- Floating frames dock with the same dash (–) as tiles, between the info button
+  and ×. The arrow at the left of the title bar is gone. Double-clicking the
+  title bar still docks the frame. A long title is now cut before the buttons,
+  from the front, instead of running under them.
 
 ### Fixed
 

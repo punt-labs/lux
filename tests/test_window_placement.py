@@ -22,6 +22,9 @@ if TYPE_CHECKING:
 _HUB = HubId.stub()
 
 
+_NO_COLLAPSE = 32
+
+
 class _Calls:
     """A scripted ImGui that records the placement calls and flag values."""
 
@@ -36,6 +39,7 @@ class _Calls:
             no_move=SimpleNamespace(value=4),
             no_resize=SimpleNamespace(value=2),
             no_title_bar=SimpleNamespace(value=1),
+            no_collapse=SimpleNamespace(value=_NO_COLLAPSE),
             no_bring_to_front_on_focus=SimpleNamespace(value=8192),
         )
         self.raised: list[str] = []
@@ -252,22 +256,22 @@ def _float_flags(*, focus: str | None, selected: str | None) -> int:
 
 
 def test_a_float_holding_focus_only_for_keys_is_not_raised_by_it() -> None:
-    assert _float_flags(focus="f1", selected="other") == 8192
+    assert _float_flags(focus="f1", selected="other") == 8192 | _NO_COLLAPSE
 
 
 def test_a_float_that_is_selected_takes_focus_and_comes_to_the_front() -> None:
-    assert _float_flags(focus="f1", selected="f1") == 0
+    assert _float_flags(focus="f1", selected="f1") == _NO_COLLAPSE
 
 
 def test_floats_by_default_are_lifted_above_tiles_too() -> None:
     assert _raised_after(Mode.TILED, Placement.free()) == ["back", "front"]
 
 
-def test_a_free_or_floating_frame_adds_no_flags() -> None:
+def test_a_free_or_floating_frame_only_loses_the_collapse_arrow() -> None:
     imgui = cast("Any", _Calls())
-    assert _placement().window_flags(_frame(), imgui) == 0
+    assert _placement().window_flags(_frame(), imgui) == _NO_COLLAPSE
     floating = _placement({_key(): Placement(Mode.FLOATING, Rect(0, 0, 1, 1))})
-    assert floating.window_flags(_frame(), imgui) == 0
+    assert floating.window_flags(_frame(), imgui) == _NO_COLLAPSE
 
 
 def test_a_frame_the_layout_does_not_name_is_free() -> None:
@@ -283,23 +287,9 @@ def test_a_tile_keeps_imguis_item_width() -> None:
     assert pushes == []
 
 
-class _Chip(_Calls):
-    """A scripted ImGui that fails if the chip draws anything."""
-
-    def get_style(self) -> object:
-        raise AssertionError("a floating frame has no chip")
-
-
-def _offering(frame: Frame) -> Frame:
-    cast("Any", frame).end_button = SimpleNamespace(offered=True)
-    return frame
-
-
-def test_a_floating_frame_has_no_chip_and_keeps_its_title_bar() -> None:
+def test_a_floating_frame_keeps_its_title_bar() -> None:
     floating = _placement({_key(): Placement(Mode.FLOATING, Rect(0, 0, 1, 1))})
-    frame = _offering(_frame())
-    assert floating.has_title_bar(frame)
-    assert floating.paint_chip(frame, cast("Any", _Chip())) == "none"
+    assert floating.has_title_bar(_frame())
 
 
 def test_a_tile_has_no_title_bar() -> None:
