@@ -24,7 +24,14 @@ class LayoutDriver:
     _claimed: tuple[HubScopedKey | None, HubScopedKey | None]  # (owner, selected)
     _claims_left: int
     _selected: HubScopedKey | None  # PY-TS-14 OK: no frames, no selection
-    __slots__ = ("_claimed", "_claims_left", "_layout", "_selected")
+    _is_reclaiming: bool
+    __slots__ = (
+        "_claimed",
+        "_claims_left",
+        "_is_reclaiming",
+        "_layout",
+        "_selected",
+    )
 
     def __new__(cls, layout: TileLayout) -> Self:
         """Build a driver for ``layout``."""
@@ -33,6 +40,7 @@ class LayoutDriver:
         self._claimed = (None, None)
         self._claims_left = 0
         self._selected = None
+        self._is_reclaiming = False
         return self
 
     def focus_for(
@@ -47,17 +55,26 @@ class LayoutDriver:
         the clicked window's release frame and clears its active widget. It also
         waits while a button is down or was just released. When the selected frame
         leaves, the next one takes focus, unless ``panel_held`` says a panel had it.
+        After ``reclaim`` the frame that reads the keys takes it, or the selected
+        frame when none does.
         """
         if self._popup_open(imgui):
             return None
         requested = self._layout.take_focus_request()
+        reclaiming, self._is_reclaiming = self._is_reclaiming, False
         left = self._take_departure()
         if left and panel_held:
             self._settle_claim()
             return None
         if requested is not None and (left or self._wants_window_focus(requested)):
             return requested
+        if reclaiming:
+            return self._layout.input_owner or self._layout.selected
         return self._owner_claim(imgui)
+
+    def reclaim(self) -> None:
+        """Ask for focus again: a click outside every frame has taken it."""
+        self._is_reclaiming = True
 
     def _take_departure(self) -> bool:
         """Return whether the selected frame left since the last pass.

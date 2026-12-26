@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING, Any, cast
 
 from punt_lux.display.menus.own_menus import OwnMenus
 from punt_lux.display.replica.address_rendering import AddressRendering
-from tests.menu_doubles import FakeChrome, FakeImGui, FakeSettings, ignore
+from tests.menu_doubles import (
+    FakeChrome,
+    FakeImGui,
+    FakeRooms,
+    FakeSettings,
+    ignore,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -33,6 +39,7 @@ def _own(
         on_open_keys=ignore,
         on_open_performance=ignore,
         chrome=FakeChrome(),
+        rooms=FakeRooms(),
     )
 
 

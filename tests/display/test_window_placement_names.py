@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
+from unittest.mock import MagicMock, patch
+
+import pytest
+from imgui_bundle import imgui
 
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.window_placement import WindowPlacement
@@ -122,3 +126,26 @@ def test_a_tile_paints_no_name_and_leaves_its_border_whole_when_names_are_off() 
 def test_a_floating_frame_paints_no_name_in_a_border() -> None:
     draw = _painted(Mode.FREE, shows_names=True)
     assert draw.texts == []
+
+
+@pytest.mark.parametrize(("revealed", "quiet"), [({_KEY}, True), (set(), False)])
+def test_a_float_a_room_switch_brought_back_does_not_take_focus(
+    revealed: set[HubScopedKey], quiet: bool
+) -> None:
+    placement = WindowPlacement.for_pass(
+        imgui.ImVec2(2000.0, 1000.0),
+        placements={_KEY: Placement(Mode.FLOATING, Rect(0, 0, 400, 300))},
+        frames=(),
+        fits=cast("ContentFits", _NoFits()),
+        revealed=frozenset(revealed),
+    )
+    fake = MagicMock()
+    fake.WindowFlags_ = imgui.WindowFlags_
+    fake.Cond_ = imgui.Cond_
+    fake.begin.return_value = (True, True)
+
+    with patch("punt_lux.display.window_placement.FloatBorder"):
+        placement.begin(_frame(), fake, "f1", p_open=True, flags=0)
+
+    flags = fake.begin.call_args.args[2]
+    assert bool(flags & imgui.WindowFlags_.no_focus_on_appearing.value) is quiet

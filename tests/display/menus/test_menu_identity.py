@@ -21,6 +21,7 @@ from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import (
     FakeImGui,
+    FakeRooms,
     checked_menu,
     ignore,
     make_frame,
@@ -291,6 +292,7 @@ class TestWindowsMenuReopenIdentity:
             on_tile_all=ignore,
             can_tile=lambda: False,
             on_raise_frame=ignore,
+            rooms=FakeRooms(),
         )
 
     def test_two_same_titled_frames_render_without_conflict(self) -> None:
@@ -315,6 +317,7 @@ class TestWindowsMenuReopenIdentity:
             on_tile_all=ignore,
             can_tile=lambda: False,
             on_raise_frame=ignore,
+            rooms=FakeRooms(),
         )
         imgui = FakeImGui()
 
@@ -348,6 +351,7 @@ class TestWindowsMenuListsEveryHubsDockedFrame:
             on_tile_all=ignore,
             can_tile=lambda: False,
             on_raise_frame=lambda frame_id, hub: raised.append((frame_id, hub)),
+            rooms=FakeRooms(),
         )
 
         windows.section().render(FakeImGui(("Beta ▾",), strict_ids=True))

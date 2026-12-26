@@ -385,14 +385,14 @@ class TestProjectionStructure:
 
     def test_both_surfaces_are_menu_surfaces(self) -> None:
         assert isinstance(MenuBar(), MenuSurface)
-        assert isinstance(WorldPanel(dict), MenuSurface)
+        assert isinstance(WorldPanel(), MenuSurface)
 
     def test_a_projection_renders_the_model_it_is_given(self) -> None:
         manager = make_menu_replica()
         manager.replace_callback_menus([_VOXD_MENU])
         model = manager.menu_model()
         bar_imgui, panel_imgui = FakeImGui(), FakeImGui()
-        panel = WorldPanel(dict)
+        panel = WorldPanel()
         panel_imgui.click_background()
         panel.check_background_click(panel_imgui)
 
@@ -408,7 +408,7 @@ class TestProjectionStructure:
             asked.append("asked")
             return MenuModel([])
 
-        WorldPanel(dict).render(FakeImGui(), compose)  # never opened
+        WorldPanel().render(FakeImGui(), compose)  # never opened
 
         assert asked == []
 
@@ -490,6 +490,17 @@ class TestWorldPanelOpening:
         )
         imgui = FakeImGui()
         imgui.click_background(Vec2(400.0, 790.0))  # inside the dock bar's strip
+
+        manager.check_world_menu_background_click(imgui)
+
+        assert not manager.world_menu_open
+
+    def test_a_click_on_the_bar_with_nothing_docked_leaves_the_panel_shut(
+        self,
+    ) -> None:
+        manager = make_menu_replica()
+        imgui = FakeImGui()
+        imgui.click_background(Vec2(400.0, 790.0))  # the bar is always there
 
         manager.check_world_menu_background_click(imgui)
 

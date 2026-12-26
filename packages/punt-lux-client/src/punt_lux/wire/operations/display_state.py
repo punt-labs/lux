@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, NonNegativeInt
+from pydantic import BaseModel, ConfigDict, NonNegativeInt, PositiveInt
 
 from punt_lux.wire.operations.query_visibility import FrameVisibility
 
@@ -48,6 +48,8 @@ class FramePresentation(BaseModel):
     # active tab to report.
     active_tab: str | None
     cascade_index: NonNegativeInt
+    # None is a real state: a docked frame is in no Room.
+    room: PositiveInt | None
 
 
 class DisplayStateSnapshot(BaseModel):

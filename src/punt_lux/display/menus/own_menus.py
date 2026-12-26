@@ -36,6 +36,7 @@ if TYPE_CHECKING:
         NamedTheme,
         WindowPreferences,
     )
+    from punt_lux.display.menus.windows_menu import MenuRooms
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.frame import Frame
     from punt_lux.display.window_chrome import WindowChromeCommands
@@ -86,6 +87,7 @@ class OwnMenus:
         on_open_keys: Callable[[], None],
         on_open_performance: Callable[[], None],
         chrome: WindowChromeCommands,
+        rooms: MenuRooms,
     ) -> Self:
         self = super().__new__(cls)
         self._settings = settings
@@ -95,6 +97,7 @@ class OwnMenus:
             on_tile_all=on_tile_all,
             can_tile=can_tile_all,
             on_raise_frame=on_raise_frame,
+            rooms=rooms,
         )
         self._help = HelpMenu(on_open_keys, on_open_performance)
         self._chrome = chrome

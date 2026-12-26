@@ -32,10 +32,14 @@ from punt_lux.wire.model.session_callback import CallbackInvocation
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable
 
+    from punt_lux.display.tiling.tile_action import LayoutAction
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+
 __all__ = [
     "SEPARATOR",
     "FakeChrome",
     "FakeImGui",
+    "FakeRooms",
     "FakeTheme",
     "MenuLine",
     "Vec2",
@@ -103,6 +107,16 @@ class Viewport:
 
     pos: Vec2
     size: Vec2
+
+    @property
+    def work_pos(self) -> Vec2:
+        """Return the work area's origin: no menu bar is drawn here."""
+        return self.pos
+
+    @property
+    def work_size(self) -> Vec2:
+        """Return the work area's extent."""
+        return self.size
 
 
 @final
@@ -857,7 +871,7 @@ class FakeImGui:
     @staticmethod
     def get_current_context() -> SimpleNamespace:
         """Return a context whose hovered window is never a popup."""
-        return SimpleNamespace(hovered_window=None, nav_window=None)
+        return SimpleNamespace(hovered_window=None, nav_window=None, moving_window=None)
 
     def occlude_window(self) -> None:
         """Put another window in front of the current one, under the mouse."""
@@ -866,6 +880,10 @@ class FakeImGui:
     def get_mouse_pos(self) -> Vec2:
         """Return where the mouse is."""
         return self._mouse_pos
+
+    def is_mouse_dragging(self, _button: object) -> bool:
+        """Report no drag: the fixture drives clicks only."""
+        return False
 
     def get_main_viewport(self) -> Viewport:
         """Return a 1200x800 viewport at the origin."""
@@ -1027,6 +1045,37 @@ class FakeSettings:
         self._hooks["on_theme_selected"](theme_name)
 
 
+@final
+class FakeRooms:
+    """The Rooms as the Frames menu reads them: who is where, and what was asked."""
+
+    current_room: int
+    selected: HubScopedKey | None
+    homes: dict[HubScopedKey, int]
+    asked: list[LayoutAction]
+
+    def __init__(
+        self,
+        *,
+        current: int = 1,
+        selected: HubScopedKey | None = None,
+        homes: dict[HubScopedKey, int] | None = None,
+    ) -> None:
+        self.current_room = current
+        self.selected = selected
+        self.homes = homes or {}
+        self.asked = []
+
+    def offered_rooms(self) -> tuple[int, ...]:
+        return (1, 2, 3, 4, 5)
+
+    def room_of(self, frame: HubScopedKey) -> int:
+        return self.homes.get(frame, self.current_room)
+
+    def apply(self, action: LayoutAction) -> None:
+        self.asked.append(action)
+
+
 def make_menu_replica(**overrides: Any) -> MenuReplica:
     """Build a MenuReplica whose collaborators are all doubles."""
     hooks = {k: overrides.pop(k) for k in _SETTING_KEYS if k in overrides}
@@ -1043,18 +1092,18 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "on_open_keys": ignore,
         "on_open_performance": ignore,
         "chrome": FakeChrome(),
+        "rooms": FakeRooms(),
         "hub_chords": KeyLayout.defaults(Platform.OTHER).hub_chords(),
     }
     defaults.update(overrides)
-    get_frames = defaults["get_frames"]
+    get_frames = defaults.pop("get_frames")
     defaults.setdefault("get_all_frames", lambda: list(get_frames().values()))
     emit_event = defaults.pop("emit_event")
     hub_chords = defaults.pop("hub_chords")
     return MenuReplica(
         emit_event=emit_event,
         on_raise_frame=defaults["on_raise_frame"],
-        get_frames=defaults["get_frames"],
-        own=OwnMenus(**{k: v for k, v in defaults.items() if k != "get_frames"}),
+        own=OwnMenus(**defaults),
         hub_chords=hub_chords,
     )
 

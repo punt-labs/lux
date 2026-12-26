@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self, final
 
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.display.replica import SceneReplica
 
 __all__ = ["SceneReports"]
@@ -15,11 +19,15 @@ class SceneReports:
     """Answer ``list_scenes`` and ``display_state`` from the scene replica."""
 
     _scenes: SceneReplica
-    __slots__ = ("_scenes",)
+    _room_of: Callable[[HubScopedKey], int]
+    __slots__ = ("_room_of", "_scenes")
 
-    def __new__(cls, scenes: SceneReplica) -> Self:
+    def __new__(
+        cls, scenes: SceneReplica, room_of: Callable[[HubScopedKey], int]
+    ) -> Self:
         self = super().__new__(cls)
         self._scenes = scenes
+        self._room_of = room_of
         return self
 
     def list_scenes(self, **_kwargs: Any) -> dict[str, Any]:
@@ -59,4 +67,14 @@ class SceneReports:
     def display_state(self, **_kwargs: Any) -> dict[str, Any]:
         """Curated widget and frame facts, unkeyed."""
         sm = self._scenes
-        return {"scenes": sm.all_widget_snapshots(), "frames": sm.frame_presentations()}
+        frames = [
+            {
+                **frame.presentation(),
+                # A docked frame is in no Room.
+                "room": None
+                if frame.is_docked
+                else self._room_of(HubScopedKey(frame.hub, frame.frame_id)),
+            }
+            for frame in sm.frames.values()
+        ]
+        return {"scenes": sm.all_widget_snapshots(), "frames": frames}

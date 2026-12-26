@@ -28,11 +28,6 @@ class FocusRing:
         return self
 
     @property
-    def selected(self) -> HubScopedKey | None:  # PY-TS-14 OK: no frames, no selection
-        """Return the selected frame, or ``None`` when no frame exists."""
-        return self._history[0] if self._history else None
-
-    @property
     def history(self) -> tuple[HubScopedKey, ...]:
         """Return the frames, most recently selected first."""
         return tuple(self._history)
@@ -47,6 +42,11 @@ class FocusRing:
         """Drop ``frame``; selection falls to the most recent survivor."""
         if frame in self._history:
             self._history.remove(frame)
+
+    def defer(self, frame: HubScopedKey) -> None:
+        """Make ``frame`` the least recent, so it takes the selection from none."""
+        self.forget(frame)
+        self._history.append(frame)
 
     def most_recent(self, candidates: Iterable[HubScopedKey]) -> HubScopedKey:
         """Return the candidate selected most recently; never-selected ones come last.

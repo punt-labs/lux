@@ -323,8 +323,10 @@ Display       & \modpath{display/}               & The ImGui render loop
                 \texttt{connection/} that owns every socket (DES-123),
                 per-kind adapters in
                 \texttt{renderers/imgui/}, the dwindle tile layout in
-                \texttt{tiling/} (\texttt{TileLayout} composing a
-                \texttt{SplitTree} and a \texttt{FocusRing}; a new frame
+                \texttt{tiling/} (\texttt{TileLayout} composing
+                \texttt{Rooms} and a \texttt{FocusRing}; each \texttt{Room}
+                has its own \texttt{SplitTree}, selected frame and full-screen
+                state, and only the current Room is painted, DES-144; a new frame
                 splits the selected tile, a closed tile gives its space to its
                 sibling, and typed keys go to the most recently selected frame
                 that reads them, per \texttt{KeyboardAcceptance}),
@@ -1089,9 +1091,11 @@ registered a callback.  Neither builds entries of its own
 (\texttt{MenuBar} and \texttt{WorldPanel} in
 \modpath{display/menus/projections.py} each take the model they render), so
 the two cannot show different menus, and a click on a leaf sends the same
-\texttt{RemoteEventHandlerInvocation} whichever one it came from.  A
-minimized frame appears as a button in a bottom dock bar; clicking it
-restores the frame.  Each docking takes the next number from one count shared by
+\texttt{RemoteEventHandlerInvocation} whichever one it came from.  The
+dock bar at the bottom is always shown.  It holds one numbered chip per Room
+(\texttt{RoomStrip}, DES-144), then a button for each docked frame; clicking a
+chip goes to that Room, and clicking a button restores the frame into the Room
+on screen.  Each docking takes the next number from one count shared by
 all frames, so \texttt{FrameBook} can bring back the latest first (DES-143).
 
 % ===================================================================

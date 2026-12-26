@@ -64,6 +64,7 @@ def test_snapshot_reads_the_callers_own_scene_and_frame() -> None:
                 "visibility": "on_screen",
                 "active_tab": composed,
                 "cascade_index": 0,
+                "room": 1,
             }
         ],
     }
@@ -88,6 +89,7 @@ def test_snapshot_normalizes_a_composed_scene_id_to_the_callers_local_id() -> No
                 "visibility": "docked",
                 "active_tab": composed,
                 "cascade_index": 0,
+                "room": 1,
             }
         ],
     }
@@ -161,6 +163,7 @@ def test_snapshot_normalizes_the_callers_own_frame_id_to_its_local_name() -> Non
                 "visibility": "on_screen",
                 "active_tab": None,
                 "cascade_index": 0,
+                "room": 1,
             }
         ],
     }
@@ -185,6 +188,7 @@ def test_snapshot_omits_a_frame_owned_by_another_connection() -> None:
                 "visibility": "on_screen",
                 "active_tab": None,
                 "cascade_index": 0,
+                "room": 1,
             }
         ],
     }
@@ -208,6 +212,7 @@ def test_snapshot_hides_an_active_tab_owned_by_another_connection() -> None:
                 "visibility": "on_screen",
                 "active_tab": theirs,
                 "cascade_index": 0,
+                "room": 1,
             }
         ],
     }
@@ -244,6 +249,7 @@ def test_snapshot_preserves_none_active_tab_as_no_scenes_shown() -> None:
                 "visibility": "docked",
                 "active_tab": None,
                 "cascade_index": 0,
+                "room": 1,
             }
         ],
     }
@@ -390,6 +396,7 @@ def _frame(frame_id: str, visibility: str = "on_screen") -> dict[str, object]:
         "visibility": visibility,
         "active_tab": None,
         "cascade_index": 0,
+        "room": 1,
     }
 
 
@@ -507,7 +514,7 @@ def test_frames_with_no_identifiable_owner_are_dropped_and_logged_as_a_count(
 @pytest.mark.parametrize(
     "ownerless",
     [
-        {"visibility": "on_screen", "active_tab": None, "cascade_index": 0},
+        {"visibility": "on_screen", "active_tab": None, "cascade_index": 0, "room": 1},
         {**_frame("x"), "frame_id": None},
         {**_frame("x"), "frame_id": 7},
         {**_frame("not-composed"), "visibility": "bogus"},

@@ -336,7 +336,7 @@ def test_widget_snapshot_is_frozen() -> None:
 
 def test_frame_presentation_preserves_a_none_active_tab() -> None:
     frame = FramePresentation(
-        frame_id="f1", visibility="docked", active_tab=None, cascade_index=0
+        frame_id="f1", visibility="docked", active_tab=None, cascade_index=0, room=None
     )
     assert frame.active_tab is None
 
@@ -344,7 +344,11 @@ def test_frame_presentation_preserves_a_none_active_tab() -> None:
 def test_frame_presentation_rejects_a_negative_cascade_index() -> None:
     with pytest.raises(ValidationError):
         FramePresentation(
-            frame_id="f1", visibility="on_screen", active_tab=None, cascade_index=-1
+            frame_id="f1",
+            visibility="on_screen",
+            active_tab=None,
+            cascade_index=-1,
+            room=1,
         )
 
 
@@ -357,6 +361,7 @@ def test_display_state_snapshot_round_trips_through_json() -> None:
                 visibility="on_screen",
                 active_tab="s1",
                 cascade_index=0,
+                room=2,
             )
         ],
     )

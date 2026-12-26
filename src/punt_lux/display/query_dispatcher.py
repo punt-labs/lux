@@ -14,6 +14,7 @@ from punt_lux.wire.model import QueryResponse
 if TYPE_CHECKING:
     from punt_lux.display.display_log import DisplayLog, ErrorSeverity
     from punt_lux.display.replica import SceneReplica
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +31,15 @@ class QueryRouter:
     _log: DisplayLog
     _query_handlers: dict[str, Callable[..., dict[str, Any]]]
 
-    def __new__(cls, scenes: SceneReplica, log: DisplayLog) -> Self:
+    def __new__(
+        cls,
+        scenes: SceneReplica,
+        log: DisplayLog,
+        room_of: Callable[[HubScopedKey], int],
+    ) -> Self:
         self = super().__new__(cls)
         self._log = log
-        reports = SceneReports(scenes)
+        reports = SceneReports(scenes, room_of)
         self._query_handlers = {
             "list_scenes": reports.list_scenes,
             "display_state": reports.display_state,

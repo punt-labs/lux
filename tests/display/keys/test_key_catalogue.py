@@ -10,8 +10,8 @@ def _listing() -> dict[str, list[str]]:
     return {g.title: [e.label for e in g.entries] for g in rows}
 
 
-def test_the_keys_panel_groups_are_frames_focus_layout_then_display() -> None:
-    assert list(_listing()) == ["Frames", "Focus", "Layout", "Display"]
+def test_the_keys_panel_groups_end_with_rooms_then_display() -> None:
+    assert list(_listing()) == ["Frames", "Focus", "Layout", "Rooms", "Display"]
 
 
 def test_the_frames_group_names_the_frame_actions() -> None:

@@ -58,6 +58,7 @@ _PAYLOAD = {
             "visibility": "on_screen",
             "active_tab": _S1,
             "cascade_index": 0,
+            "room": 1,
         }
     ],
 }
@@ -71,6 +72,7 @@ _EXPECTED = {
             "visibility": "on_screen",
             "active_tab": "s1",
             "cascade_index": 0,
+            "room": 1,
         }
     ],
 }

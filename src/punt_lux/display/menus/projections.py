@@ -14,14 +14,14 @@ from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.menus.bar_ink import BarInk
+from punt_lux.display.menus.panel_placement import PanelPlacement
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
     from punt_lux.display.menus.model import MenuModel
-    from punt_lux.display.replica.frame import Frame
 
 __all__ = ["MenuBar", "WorldPanel"]
 
@@ -30,6 +30,7 @@ __all__ = ["MenuBar", "WorldPanel"]
 _WORLD_ID_SUFFIX = "##world"
 
 _PANEL_WIDTH = 220.0
+_WORLD_WINDOW = "World###world_panel"
 
 
 @final
@@ -95,20 +96,16 @@ class WorldPanel:
     to where the user clicked instead of to the top of the screen.
     """
 
-    _get_frames: Callable[[], Mapping[str, Frame]]
     _open: bool
     _pinned: bool
-    _spawn_pos: tuple[float, float]
-    _placed: bool
-    __slots__ = ("_get_frames", "_open", "_pinned", "_placed", "_spawn_pos")
+    _placement: PanelPlacement
+    __slots__ = ("_open", "_pinned", "_placement")
 
-    def __new__(cls, get_frames: Callable[[], Mapping[str, Frame]]) -> Self:
+    def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._get_frames = get_frames
         self._open = False
         self._pinned = False
-        self._spawn_pos = (0.0, 0.0)
-        self._placed = True
+        self._placement = PanelPlacement(_WORLD_WINDOW, _PANEL_WIDTH)
         return self
 
     @property
@@ -122,9 +119,8 @@ class WorldPanel:
         ``is_window_hovered()`` with no flags asks about the *current* window,
         which at this point in the render loop is the main window. A frame or
         the panel itself lying over the click makes that False, so clicks on
-        content never reach here. The dock bar is the exception: it is painted
-        later in the frame, so ImGui does not know it is hovered yet and its
-        region is rejected explicitly.
+        content never reach here. The dock bar's strip is rejected explicitly,
+        whether or not its window has been painted yet.
         """
         if not imgui.is_mouse_clicked(imgui.MouseButton_.left):
             return
@@ -137,20 +133,25 @@ class WorldPanel:
         self._open = not self._open
         if self._open:
             pos = imgui.get_mouse_pos()
-            self._spawn_pos = (pos.x, pos.y)
-            self._placed = False
+            self._placement.open_at((pos.x, pos.y))
 
     def render(self, imgui: Any, menu: Callable[[], MenuModel]) -> None:
         """Render the panel over the background while it is open."""
         if not self._open:
             return  # shut: never ask for the model, so nothing is composed
-        self._place(imgui)
+        imgui.set_next_window_size((_PANEL_WIDTH, 0), imgui.Cond_.first_use_ever.value)
+        self._placement.place(imgui)
         wants_open = True  # ImGui writes the close-button's answer back into this
-        _, still_open = imgui.begin(
-            "World###world_panel", wants_open, self._flags(imgui)
-        )
+        _, still_open = imgui.begin(_WORLD_WINDOW, wants_open, self._flags(imgui))
         activated = False
         try:
+            # Painted after the frames and the dock bar, it takes its place above
+            # them; an open menu or popup stays above it.
+            if not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id.value):
+                imgui.internal.bring_window_to_display_front(
+                    imgui.internal.get_current_window()
+                )
+            self._placement.measure(imgui)
             if not still_open:
                 self._close()
                 return
@@ -162,24 +163,15 @@ class WorldPanel:
         if activated and not self._pinned:
             self._open = False
 
-    def _over_dock_bar(self, imgui: Any) -> bool:
+    @staticmethod
+    def _over_dock_bar(imgui: Any) -> bool:
         """Return whether the mouse is over the dock bar's strip of the viewport.
 
         The bar is painted after this test, so its region is rejected by hand.
         """
-        if not any(frame.is_docked for frame in self._get_frames().values()):
-            return False
         viewport = imgui.get_main_viewport()
         bar_top = viewport.pos.y + viewport.size.y - DockBar.height()
         return bool(imgui.get_mouse_pos().y >= bar_top)
-
-    def _place(self, imgui: Any) -> None:
-        """Size the panel, and put it where the click landed the first frame."""
-        imgui.set_next_window_size((_PANEL_WIDTH, 0), imgui.Cond_.first_use_ever.value)
-        if self._placed:
-            return
-        imgui.set_next_window_pos(self._spawn_pos, imgui.Cond_.always.value)
-        self._placed = True
 
     def _render_pin(self, imgui: Any) -> None:
         """Render the pin dot — filled when pinned, hollow when not."""

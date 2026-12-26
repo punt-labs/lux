@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from punt_lux.display.menus.entries import MenuItem
+from punt_lux.display.menus.model import Submenu
 from punt_lux.display.menus.windows_menu import WindowsMenu
 from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.wire.model.identity import HubId
-from tests.menu_doubles import FakeImGui, ignore, make_frame
+from tests.menu_doubles import FakeImGui, FakeRooms, ignore, make_frame
 
 _KEY_COMMANDS = {
     "New Terminal",
@@ -37,6 +38,7 @@ def _frames() -> WindowsMenu:
         on_tile_all=ignore,
         can_tile=lambda: False,
         on_raise_frame=ignore,
+        rooms=FakeRooms(),
     )
 
 
@@ -54,6 +56,9 @@ def test_the_menu_is_dock_undock_tile_all() -> None:
     section = _frames().section()
     labels = [e.label for e in section.entries if isinstance(e, MenuItem)]
     assert labels == ["Dock All", "Undock All", "Tile All"]
+    assert [e.label for e in section.entries if isinstance(e, Submenu)] == [
+        "Move to Room"
+    ]
 
 
 def test_no_command_names_a_frame_or_a_window() -> None:
@@ -75,6 +80,7 @@ def test_dock_all_and_undock_all_see_both_hubs_frames_under_one_id() -> None:
         on_tile_all=ignore,
         can_tile=lambda: False,
         on_raise_frame=ignore,
+        rooms=FakeRooms(),
     )
 
     imgui = FakeImGui(("Undock All",))
@@ -97,6 +103,7 @@ def _menu_of(*frames: Frame) -> WindowsMenu:
         on_tile_all=ignore,
         can_tile=lambda: False,
         on_raise_frame=ignore,
+        rooms=FakeRooms(),
     )
 
 

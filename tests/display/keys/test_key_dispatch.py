@@ -15,6 +15,8 @@ from punt_lux.display.tiling.tile_action import TileAction
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
+    from punt_lux.display.tiling.tile_action import LayoutAction
+
 
 class _Chords:
     def __init__(self) -> None:
@@ -28,9 +30,9 @@ class _Chords:
 
 class _Tiles:
     def __init__(self) -> None:
-        self.applied: list[TileAction] = []
+        self.applied: list[LayoutAction] = []
 
-    def apply(self, action: TileAction) -> None:
+    def apply(self, action: LayoutAction) -> None:
         self.applied.append(action)
 
 

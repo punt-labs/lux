@@ -5,9 +5,8 @@
 ``imgui`` is typed ``Any``: imgui_bundle ships no type stubs. It is handed in
 rather than imported so the pill paints into the caller's frame.
 
-The pill is hit-tested against the raw mouse position rather than through an
-``invisible_button``, because it is painted on the foreground draw list, which
-has no window in the z-order for a widget to claim clicks from.
+The pill is hit-tested against the mouse position rather than through an
+``invisible_button``; the dock bar decides whether a click reaches it.
 """
 
 from __future__ import annotations

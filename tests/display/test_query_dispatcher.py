@@ -18,7 +18,7 @@ def _make_dispatcher(scenes: SceneReplica | None = None) -> QueryRouter:
         if scenes is not None
         else SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _i: None)
     )
-    return QueryRouter(sm, DisplayLog())
+    return QueryRouter(sm, DisplayLog(), lambda _key: 1)
 
 
 def _scene(scene_id: str, frame_id: str) -> SceneMessage:
@@ -188,8 +188,19 @@ class TestDisplayStateQuery:
                 "visibility": "on_screen",
                 "active_tab": "s1",
                 "cascade_index": 0,
+                "room": 1,
             }
         ]
+
+    def test_a_docked_frame_is_reported_with_no_room(self) -> None:
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
+        qd = _make_dispatcher(scenes)
+        scenes.handle_framed_scene(_scene("s1", "f1"), owner_fd=10)
+        next(iter(scenes.frames.values())).minimize()
+
+        [frame] = qd.handle_query("display_state", {}).result["frames"]
+
+        assert (frame["visibility"], frame["room"]) == ("docked", None)
 
     def test_an_empty_replica_reports_no_scenes_or_frames(self) -> None:
         qd = _make_dispatcher()

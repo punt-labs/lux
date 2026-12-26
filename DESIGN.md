@@ -11908,3 +11908,41 @@ frame at the first click on one.
 **Alternatives rejected.** *One key that toggles:* with several docked frames it
 could not say which to bring back. *A list of docked frames kept beside the
 frames:* a second record that each way of docking would have to update.
+
+## DES-144: Rooms
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-25
+
+**Tracker:** PL-2413
+
+**Builds on:** DES-129 (tiling and its keys), DES-131 (`keymap.toml`), DES-135
+(the Keys panel), DES-136 (one noun: frame), DES-143 (dock keys).
+
+**Amends:** DES-022 and DES-143 (the dock bar is always shown), DES-129 (keys go
+only to a frame on screen), DES-135 (a Rooms group), DES-136 (Dock All and Tile
+All act on the Room on screen).
+
+**Context.** One screenful of tiles is too small for seven terminals. The full
+design, with terminal names, is
+[ADR-0010](docs/adr/0010-rooms-and-terminal-names.md). This entry records its
+first unit.
+
+**Decision.**
+
+1. *A Room is one screenful of frames.* Every tiled or floating frame is in exactly
+   one Room. The dock is shared, and a docked frame is in none.
+2. *Four to start with, ten at most.* Rooms 5 to 10 appear when used and go when
+   left empty. Numbers never shift.
+3. *Hyprland's keys, moved to the Lux modifier.* Ctrl+Shift and a digit goes to a
+   Room. Adding Alt moves the selected frame there and leaves the view.
+4. *A Room keeps its own selection and full screen.* A frame in another Room keeps
+   running and gets no keys.
+5. *Rooms belong to the Display.* The Hub knows nothing of them.
+
+**Consequences.**
+
+- The dock bar always takes one bar's height from the tiles.
+- Rooms are not saved yet: a Display restart puts every frame in Room 1.
+- A new frame opens in the Room on screen, whoever sent it.

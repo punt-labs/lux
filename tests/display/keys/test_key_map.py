@@ -8,7 +8,11 @@ from punt_lux.display.keys.chord import Chord, Modifier, Platform
 from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.keys.key_map import KeyMap, MenuFire, MenuShortcut, Unbound
-from punt_lux.display.tiling.tile_action import TileAction
+from punt_lux.display.tiling.tile_action import (
+    MoveToRoom,
+    SwitchRoom,
+    TileAction,
+)
 
 NEW_TERMINAL = MenuShortcut("pty:new:shell", "Mod+Return")
 
@@ -143,3 +147,14 @@ def test_mod_return_binds_on_every_platform(key_map: KeyMap) -> None:
 def test_a_reserved_key_stays_a_label_in_any_case(key_map: KeyMap, text: str) -> None:
     mapped = key_map.with_menu([MenuShortcut("copy", text)])
     assert mapped.bindings == key_map.bindings
+
+
+@pytest.mark.parametrize("number", range(1, 11))
+def test_each_digit_goes_to_its_room_and_with_alt_moves_there(
+    key_map: KeyMap, number: int
+) -> None:
+    digit = str(number % 10)
+    with_alt = Chord(digit, frozenset({Modifier.LUX, Modifier.ALT}))
+
+    assert key_map.resolve(Chord.lux(digit)) == SwitchRoom(number)
+    assert key_map.resolve(with_alt) == MoveToRoom(number)

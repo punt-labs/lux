@@ -69,6 +69,7 @@ class Palette:
     shadow: Rgba  # under a floating frame or menu
     veil: Rgba  # over everything behind a dialog
     code: Rgba  # behind a code block
+    chip: Rgba  # a Room's chip in the dock bar
     extra_series: tuple[Rgba, ...]  # a plot's colours after the first four
 
     @property
@@ -108,6 +109,7 @@ class Palette:
             shadow=Rgba.of(0x000000, 0.6),
             veil=Rgba.of(0x000000, 0.28),
             code=Rgba.of(0x0D0D0D),
+            chip=Rgba.of(0x2C2C2C),
             extra_series=tuple(
                 map(
                     Rgba.of,
@@ -144,6 +146,7 @@ class Palette:
             shadow=Rgba.of(0x000000, 0.18),
             veil=Rgba.of(0x000000, 0.28),
             code=Rgba.of(0xF0F0F0),
+            chip=Rgba.of(0xE5E5E5),
             extra_series=tuple(
                 map(
                     Rgba.of,

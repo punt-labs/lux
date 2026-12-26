@@ -28,6 +28,7 @@ use the terminal is in [the user guide](../user-guide.md#terminals).
 | [0007](0007-independent-terminal-owner-and-replicas.md) | Independent owner, replaceable replicas, credit/reset and lifecycle | PARTLY SUPERSEDED by ADR-0008 (start policy) |
 | [0008](0008-machine-enabled-terminal-menu-launcher.md) | Machine-installed owner registers the New terminal launcher, like voxd | SHIPPED |
 | [0009](0009-terminal-theme.md) | Programs in a terminal are told which theme it wears | SHIPPED |
+| [0010](0010-rooms-and-terminal-names.md) | Frames live in numbered Rooms; terminal names come from the program unless you set one | ACCEPTED |
 
 Statuses use the same set as `DESIGN.md`: ACCEPTED, SHIPPED, PROPOSED,
 SUPERSEDED, PARTLY SUPERSEDED and OBSOLETE. The
