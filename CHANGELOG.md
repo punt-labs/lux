@@ -40,6 +40,9 @@
 
 ### Fixed
 
+- Closing a terminal now hangs it up even while newer terminals are open. Before,
+  each new terminal's program also held a handle on the older ones, so a program
+  that had left the closed terminal's process group could keep running.
 - The tails of letters such as g, p and y are no longer cut off in tile borders.
 - A shell opened in Lux no longer inherits `TMUX` variables from the terminal
   service, so tmux starts in it normally.
