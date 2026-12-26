@@ -1,0 +1,119 @@
+mission_id: m-2026-12-26-010
+status: closed
+type: implement
+created_at: "2026-12-26T21:01:45Z"
+updated_at: "2026-12-26T22:44:14Z"
+closed_at: "2026-12-26T22:44:14Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-26T21:01:45Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2416
+    references:
+        - docs/adr/0010-rooms-and-terminal-names.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/
+    - tests/display/
+    - tests/display_dock/
+    - docs/user-guide.md
+    - docs/terminal-known-limitations.md
+success_criteria:
+    - On the demo stack with a real terminal daemon, Ctrl+Shift+, opens a field over the last part of the selected terminal's name, tiled and floating, and Return keeps the new name on screen, in the Frames menu and on the dock bar
+    - Escape, unchanged text, a click elsewhere, a change of selection and a Room switch all cancel; deleting the name and pressing Return makes the name follow the program again
+    - A refused name keeps the field open with the daemon's reason under it, and an unreachable daemon says so and keeps the text
+    - A double-click on a tile's name opens the field, only on the name's own text; a double-click on a floating title bar still docks
+    - While the field is open no terminal receives keys, hovering does not move the selection, and no arriving frame takes the focus
+    - The key does nothing on a frame that is not a terminal of this host's terminal daemon
+    - The field shows with Frame Names off and on a full-screen frame, in Dark and Light and at a large font size, with nothing clipped or overlapping
+    - Screenshots from the final code, and every unit, integration and static check run with its output saved and any ratchet regression reported
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Build the Display half of unit 6 of ADR-0010, rename in place. The operator
+    approved the design. Work only in <repo>/.claude/worktrees/terminal-rename
+    (branch feat/terminal-rename), where the terminal daemon's half is already
+    done: read .tmp/report.md there, "For the Display half", for how to send the
+    request and read each answer. Do not change the daemon or the wire; if they do
+    not fit, tell the leader.
+
+    Read first: ADR-0010 sections 9, 10 and 11, the Display table under Classes
+    and Unit 6; then DES-100, DES-134, DES-143, DES-146 and DES-149 in DESIGN.md.
+    The leader edits the ADR, DESIGN.md, CHANGELOG.md and system.tex, not you.
+
+    REUSE. Naming a Room already gives an inline edit field: NameField in
+    display/theme/name_field.py, with its keyboard claims, cancelling and terminal
+    quieting around it (display/tiling/room_naming.py, display/keys/naming.py,
+    terminal_quiet.py). Extend those; do not build a second field or a second way
+    to hold the keyboard. At most one field is open at a time, a Room's or a
+    terminal's. The answer to a rename arrives later, on another thread's
+    connection: follow how attachment_requests.py and remote_pool.py hand answers
+    to the render thread, and never block a painted frame on the daemon.
+
+    WHAT A USER SEES. Only the last part turns into the field; host and owner stay
+    as they are (DES-100). The current name is selected, so typing replaces it.
+    While an answer is awaited the field stays, with the text, and takes no second
+    Return. The reason for a refusal sits under the field in the theme's own
+    error colour, short and readable. When the terminal ends, or its frame docks,
+    while the field is open, the field goes away.
+
+    LOOK FIRST. Before any gate: a demo stack from your worktree with a real
+    terminal daemon, realistic names, no hand-set frame size, a screenshot after
+    each change, judged as a user. Take: a tile being renamed, a floating frame
+    being renamed, a refusal, a narrow tile, full screen with Frame Names off,
+    Light at a large font size, and the result after Return. Pictures go in a public
+    repository: no user name, prompt or host name in them.
+    Real terminals: <scratch>/demo_pty.py <stack root> <DISPLAY>, run in the
+    background with `uv run --extra display python`. A shell started there has the
+    operator's real HOME: set HOME to <stack root>/home and unset TMUX and
+    TMUX_PANE before running any lux command in it. <scratch>/names_shots.py is a
+    working example. <scratch> is
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad.
+
+    ORDER. First a failing real-ImGui test in which the key opens the field, a name
+    is typed, Return sends the request and the new name is painted; then the
+    smallest code that passes it.
+
+    OO RULES (.claude/rules/python-*.md): classes own data and behaviour (PY-OO-5),
+    __new__ not __init__ (PY-CC-1), private attributes with properties (PY-EN-1),
+    no free helper beside a class (PY-OO-7), comments say why and never mention an
+    issue, a review or how the code used to be (PY-DOC-2). render_loop.py does not
+    grow.
+    BEFORE: self._renaming: str | None; if self._renaming == name: ...
+    AFTER:  a class that owns the open field, its terminal and the pending answer
+
+    STANDING WORKER CONTRACT.
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which
+    object owns what, who depends on what. The OO and coupling ratchet numbers are
+    signals of that design, never targets. A change that moves a number without
+    improving responsibilities is rejected even when the gate goes green.
+    Forbidden. Writing any file under .punt-labs/oo-ratchet/. Running rebaseline.
+    Restoring any file from git (git show REV:path > path, checkout --, restore,
+    reset, stash), rm, clean, or switching branches. Committing, pushing, or
+    touching a PR: the leader does those. MCP tools, except biff's plan once,
+    before your first edit. Piping a gate through head, tail or grep. make restart,
+    make reload, and lux display commands: they touch the operator's live display.
+    Any command that could reach the operator's own Hub on port 8430 or their
+    running terminal daemon. Any model check, probcli or fuzz. Starting OpenCode. If
+    a command is denied, report it; do not reach the same end another way.
+    Ratchet. If check-oo or check-coupling reports a regression, do not extract a
+    class to move the number. Report the file, the metric, before and after, and
+    keep working; the leader decides.
+    Evidence, not claims. Run the checks in the background as `TMPDIR=/tmp nice
+    make <target>` or `TMPDIR=/tmp nice uv run --extra display pytest <paths>`,
+    output saved under .tmp/, split into independent parts that run at the same time
+    (at most three), and cite each file and its final summary line. No code edits
+    while they run.
+    Commands. Start with a call of its own: cd <repo>/.claude/worktrees/terminal-rename.
+    Then short, single shell commands, one per call. `env ...` and `make -C` are
+    blocked. Run executables directly, never through bash.
+    Time. A failing test within 20 minutes, a renamed tile on the demo stack within
+    60, everything within 3 hours. Keep .tmp/progress.md current.

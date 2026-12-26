@@ -1,0 +1,107 @@
+mission_id: m-2026-12-26-009
+status: closed
+type: implement
+created_at: "2026-12-26T19:53:08Z"
+updated_at: "2026-12-26T21:01:45Z"
+closed_at: "2026-12-26T21:01:45Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T19:53:08Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2416
+    references:
+        - docs/adr/0010-rooms-and-terminal-names.md
+        - DESIGN.md
+write_set:
+    - packages/punt-lux-client/src/punt_lux/wire/stream/
+    - src/punt_lux/pty/
+    - tests/pty/
+    - tests/wire/stream/
+success_criteria:
+    - A rename request sent over the real terminal socket changes the label of a live session, and the menu helper hears it as a renamed event
+    - A typed name beats a followed one, which moves to (2); a blank name clears the typed one and the name follows the program again
+    - Another typed name, a launcher session's name and a reserved Terminal N refuse it, with a reason a user can read
+    - A name with the frame separator, control characters or too many characters cannot imitate another frame's address, and is refused or cleaned as the ADR says
+    - The terminal wire version is 10, and a version 9 peer on either side is refused at hello with a message naming the fix
+    - A session that ended, or that never existed, answers with a refusal and never drops the connection
+    - The unit, integration and static checks are run with their output saved, and any ratchet regression is reported with its numbers
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Build the terminal daemon's half of unit 6 of ADR-0010, rename in place. The
+    operator approved the design. Units 1 to 5 are merged. Work only in
+    <repo>/.claude/worktrees/terminal-rename (branch feat/terminal-rename). A second
+    mission in the same branch builds the Display half (the field in the border,
+    the key, the double-click) after yours, so leave it a clean request and answer to
+    use. Touch no Display code.
+
+    Read first: ADR-0010 sections 9, 10, 11 and 12, "Terminal daemon and helper"
+    under Classes, and Unit 6; then DES-100, DES-106, DES-139 and DES-148 in
+    DESIGN.md. Do not edit the ADR, DESIGN.md, CHANGELOG.md or system.tex: the
+    leader does.
+
+    WHAT A USER GETS, once both halves are in. Ctrl+Shift+, turns the last part of a
+    terminal's name into a field. Return keeps the new name, Escape cancels. The
+    name lasts as long as the terminal and survives Display and Hub restarts,
+    because the daemon holds it. Deleting the name and pressing Return makes it
+    follow the program again. A refused name keeps the field open with your reason
+    under it, so write the reasons for a user: "already in use", not a class name.
+    A user-typed name always wins until it is cleared.
+
+    THE REQUEST. One new request on the terminal control stream, in
+    wire/stream/rename_request.py, with a typed answer: renamed, or refused with a
+    reason. The Display must be able to match an answer to its request. Follow the
+    patterns of the requests already there.
+    BEFORE: def rename(session: str, label: str) -> str | None  # reason or None
+    AFTER:  class RenameRequest with to_wire and from_wire, answered by one of two
+            value classes (PY-EH-8, PY-TS-14)
+
+    The label is caller text that reaches the screen and the wire. Reuse the rules
+    that already clean program names; one class owns them. Keep names a user typed
+    out of log lines.
+
+    A rename can race with the session ending, with a followed name changing, and
+    with a second rename. The daemon is single-threaded: say in the result where
+    each is decided.
+
+    ORDER. First a failing test that sends a rename over a real socket to a real
+    session and sees the label change, then the smallest code that passes it.
+
+    OO RULES (.claude/rules/python-*.md): classes own data and behaviour (PY-OO-5),
+    __new__ not __init__ (PY-CC-1), private attributes with properties (PY-EN-1),
+    no free helper beside a class (PY-OO-7), comments say why and never mention an
+    issue, a review or how the code used to be (PY-DOC-2).
+
+    STANDING WORKER CONTRACT.
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which
+    object owns what, who depends on what. The OO and coupling ratchet numbers are
+    signals of that design, never targets. A change that moves a number without
+    improving responsibilities is rejected even when the gate goes green.
+    Forbidden. Writing any file under .punt-labs/oo-ratchet/. Running rebaseline.
+    Restoring any file from git (git show REV:path > path, checkout --, restore,
+    reset, stash), rm, clean, or switching branches. Committing, pushing, or
+    touching a PR: the leader does those. MCP tools, except biff's plan once,
+    before your first edit. Piping a gate through head, tail or grep. make restart,
+    make reload, and lux display commands: they touch the operator's live display.
+    Any command that could reach the operator's own Hub on port 8430 or their
+    running terminal daemon. Any model check, probcli or fuzz. Starting OpenCode. If
+    a command is denied, report it; do not reach the same end another way.
+    Ratchet. If check-oo or check-coupling reports a regression, do not extract a
+    class to move the number. Report the file, the metric, before and after, and
+    keep working; the leader decides.
+    Evidence, not claims. Run the checks in the background under `TMPDIR=/tmp
+    nice`, output saved under .tmp/, split into independent parts that run at the
+    same time (at most two: another worker shares this computer), and cite each file
+    and its final summary line. No code edits while they run.
+    Commands. Short, single shell commands, one per call. Run executables directly,
+    never through bash.
+    Time. A failing test within 15 minutes, a label changing over a real socket
+    within 45, everything within 2 hours. Keep .tmp/progress.md current.
