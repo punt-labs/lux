@@ -18,6 +18,7 @@ from fastmcp import FastMCP
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.tools.session_binding import SessionBinding
 from punt_lux.tools.tool_failure_log import ToolFailureLog
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
     from punt_lux.kernel.client_host import ClientHost
@@ -63,13 +64,24 @@ _session_key: ContextVar[str] = ContextVar("session_key", default="local")
 _client_host: ContextVar[ClientHost] = ContextVar("client_host", default=UNOBSERVED)
 
 
-def bind_session(session_key: str, client_host: ClientHost) -> SessionBinding:
+# The terminal the session said it runs in; none on stdio and in-process calls.
+_NO_ORIGIN = TerminalOrigin.none()
+_origin: ContextVar[TerminalOrigin] = ContextVar("origin", default=_NO_ORIGIN)
+
+
+def bind_session(
+    session_key: str, client_host: ClientHost, origin: TerminalOrigin = _NO_ORIGIN
+) -> SessionBinding:
     """Bind the calling context to an MCP session; return the binding to release.
 
-    The transport carries the identity and observed peer to every tool.
-    Release both together with :func:`unbind_session`.
+    The transport carries the identity, observed peer and terminal to every tool.
+    Release them together with :func:`unbind_session`.
     """
-    return SessionBinding(_session_key.set(session_key), _client_host.set(client_host))
+    return SessionBinding(
+        _session_key.set(session_key),
+        _client_host.set(client_host),
+        _origin.set(origin),
+    )
 
 
 def unbind_session(binding: SessionBinding) -> None:
@@ -85,3 +97,8 @@ def current_session() -> str:
 def current_client_host() -> ClientHost:
     """Return the session's observed peer address, if any."""
     return _client_host.get()
+
+
+def current_origin() -> TerminalOrigin:
+    """Return the terminal the session said it runs in, if any."""
+    return _origin.get()

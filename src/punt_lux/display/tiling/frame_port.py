@@ -25,6 +25,10 @@ class FramePort(Protocol):
         """Return whether ``frame``'s sender declared it floating."""
         ...
 
+    def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
+        """Return the frames showing the terminal ``frame`` was sent from."""
+        ...
+
     def end(self, frame: HubScopedKey) -> None:
         """Ask the frame's owner to end it."""
         ...

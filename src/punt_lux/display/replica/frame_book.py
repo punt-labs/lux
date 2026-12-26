@@ -139,6 +139,7 @@ class FrameBook:
             scope_label=msg.frame_scope_label,
             end_action=msg.frame_end_action,
             generation=msg.frame_generation,
+            origin=msg.frame_origin,
         )
         self._frames.put(HubScopedKey(hub, frame_id), frame)
         return frame

@@ -9,7 +9,11 @@
   "mcpServers": {
     "lux": {
       "type": "http",
-      "url": "http://127.0.0.1:8430/mcp"
+      "url": "http://127.0.0.1:8430/mcp",
+      "headers": {
+        "X-Lux-Origin-Terminal": "${LUX_TERM_SESSION:-}",
+        "X-Lux-Origin-In-Tmux": "${TMUX_PANE:-}"
+      }
     }
   }
 }

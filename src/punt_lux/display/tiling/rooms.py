@@ -9,6 +9,8 @@ from punt_lux.display.tiling.room import Room
 from punt_lux.wire.model.geometry import Rect
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from punt_lux.display.tiling.gaps import Gaps
     from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -18,7 +20,7 @@ __all__ = ["Rooms"]
 
 @final
 class Rooms:
-    """Own the Rooms, made on demand, and each frame's Room.
+    """Own the Rooms, made on demand, each frame's Room, and which are unseen.
 
     The first Rooms are always there. Any other is listed while
     it is current, has a name or holds a frame, and kept, unlisted, while its id
@@ -33,7 +35,16 @@ class Rooms:
     _current: Room
     _homes: dict[HubScopedKey, Room]
     _held: frozenset[str]  # ids of the Rooms to keep while they are empty
-    __slots__ = ("_current", "_gaps", "_held", "_homes", "_region", "_rooms")
+    _unseen: set[HubScopedKey]  # opened off screen and not looked at since
+    __slots__ = (
+        "_current",
+        "_gaps",
+        "_held",
+        "_homes",
+        "_region",
+        "_rooms",
+        "_unseen",
+    )
 
     def __new__(
         cls,
@@ -48,6 +59,7 @@ class Rooms:
         self._current = self._rooms[1]
         self._homes = {}
         self._held = frozenset()
+        self._unseen = set()
         return self
 
     def __contains__(self, frame: object) -> bool:
@@ -100,6 +112,10 @@ class Rooms:
         """Return whether ``frame`` is in the Room on screen."""
         return self._homes.get(frame) is self._current
 
+    def beside(self, frames: Iterable[HubScopedKey]) -> Room:
+        """Return the Room of the first of ``frames`` in one, else the current."""
+        return next((self._homes[f] for f in frames if f in self._homes), self._current)
+
     def room(self, number: int) -> Room:
         """Return Room ``number``, making it when it is not there yet.
 
@@ -122,14 +138,20 @@ class Rooms:
         """Put an arriving ``frame`` in ``room``."""
         self._homes[frame] = room
 
+    def mark(self, frame: HubScopedKey) -> None:
+        """Say that ``frame`` opened in its Room while that was off screen."""
+        self._unseen.add(frame)
+
     def move(self, frame: HubScopedKey, room: Room) -> None:
         """Give ``frame`` to ``room``."""
         self._homes[frame] = room
+        self._unseen.discard(frame)
         self._drop_empty()
 
     def forget(self, frame: HubScopedKey) -> None:
         """Take ``frame`` out of its Room, as it leaves the screen."""
         self._homes.pop(frame, None)
+        self._unseen.discard(frame)
         self._drop_empty()
 
     def switch(self, number: int) -> None:
@@ -139,20 +161,27 @@ class Rooms:
             ValueError: no Room has that number.
         """
         self._current = self.room(number)
+        self._unseen -= {f for f in self._unseen if self.shows(f)}
         self._drop_empty()
 
     def entries(self) -> tuple[RoomEntry, ...]:
         """Return the Rooms that are there, by number."""
         occupied = set(self._homes.values())
+        marked = {self._homes[frame] for frame in self._unseen}
         return tuple(
-            room.entry(is_current=room is self._current, has_frames=room in occupied)
+            room.entry(
+                is_current=room is self._current,
+                has_frames=room in occupied,
+                is_marked=room in marked,
+            )
             for room in self.all()
             if room.stays_when_empty or room in occupied or room is self._current
         )
 
     def _drop_empty(self) -> None:
         """Drop each empty Room off screen, unless it is named or a first one."""
-        kept = {*self._homes.values(), self._current}
+        occupied = set(self._homes.values())
+        kept = {*occupied, self._current}
         self._rooms = {
             number: room
             for number, room in self._rooms.items()

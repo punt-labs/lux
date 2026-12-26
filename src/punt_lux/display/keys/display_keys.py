@@ -134,7 +134,7 @@ class DisplayKeys:
             tiles=PanelTiles(self._picker, PanelTiles(self._panel, behind)),
             commands=DisplayCommands(
                 {
-                    DisplayCommand.PICK_TERMINAL: self._pick_terminal,
+                    DisplayCommand.PICK_TERMINAL: self._picker.toggle,
                     DisplayCommand.SHOW_KEYS: self._panel.toggle,
                     DisplayCommand.TOGGLE_NAMES: self._toggle_names,
                     DisplayCommand.UNDOCK_FRAME: tiles.undock_last,
@@ -143,11 +143,6 @@ class DisplayKeys:
             menus=menus,
             naming=tiles.naming,
         )
-
-    def _pick_terminal(self) -> None:
-        """Toggle the panel; its chord reaches no terminal, opened or not."""
-        self._picker.toggle()
-        self._quiet.take()
 
     def run(self) -> None:
         """Act on this frame's key presses."""

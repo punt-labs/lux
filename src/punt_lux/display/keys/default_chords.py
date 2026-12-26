@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar, final
 
-from punt_lux.display.keys.chord import Chord, Modifier
+from punt_lux.display.keys.chord import Chord, Modifier, Platform
 from punt_lux.display.keys.key_action import KeyAction
 
 __all__ = ["DefaultChords"]
@@ -14,8 +14,10 @@ __all__ = ["DefaultChords"]
 class DefaultChords:
     """Own the default chords: the Lux modifier plus a key, some with Alt.
 
-    The platform decides only what the Lux modifier is: Ctrl+Shift on Linux and
-    Windows, Cmd on macOS. A chord a desktop takes is moved in this table.
+    The Lux modifier is Ctrl+Shift on Linux and Windows, Cmd on macOS. Moving a
+    frame to a Room is Alt+Shift and the digit on Linux and Windows, where
+    desktops take Ctrl+Shift+Alt and a digit; macOS keeps Cmd+Option, since
+    Option+Shift types characters. A chord a desktop takes is moved in this table.
     """
 
     _KEYS: ClassVar[dict[KeyAction, str]] = {
@@ -64,6 +66,10 @@ class DefaultChords:
         {
             KeyAction.PICK_TERMINAL,
             KeyAction.DOCK_FRAME,
+        }
+    )
+    _MOVES: ClassVar[frozenset[KeyAction]] = frozenset(
+        {
             KeyAction.TO_ROOM_1,
             KeyAction.TO_ROOM_2,
             KeyAction.TO_ROOM_3,
@@ -79,10 +85,15 @@ class DefaultChords:
     __slots__ = ()
 
     @classmethod
-    def table(cls) -> dict[KeyAction, Chord]:
-        """Return the default chord of every action."""
+    def table(cls, platform: Platform) -> dict[KeyAction, Chord]:
+        """Return the default chord of every action on ``platform``."""
         alt = frozenset({Modifier.LUX, Modifier.ALT})
+        move = alt
+        if platform is not Platform.MAC:
+            move = frozenset({Modifier.ALT, Modifier.SHIFT})
+        held = dict.fromkeys(cls._WITH_ALT, alt) | dict.fromkeys(cls._MOVES, move)
+        lux = frozenset({Modifier.LUX})
         return {
-            action: Chord(key, alt) if action in cls._WITH_ALT else Chord.lux(key)
+            action: Chord(key, held.get(action, lux))
             for action, key in cls._KEYS.items()
         }

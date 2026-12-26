@@ -22,6 +22,13 @@ def key_map(request: pytest.FixtureRequest) -> KeyMap:
     return KeyLayout.defaults(request.param).keymap()
 
 
+@pytest.fixture
+def move_modifiers(key_map: KeyMap) -> frozenset[Modifier]:
+    """Return what Move to Room is held with on the map's platform."""
+    held = (c for c, a in key_map.bindings.items() if a == MoveToRoom(1))
+    return next(held).modifiers
+
+
 @pytest.mark.parametrize(
     ("key", "action"),
     [
@@ -150,11 +157,11 @@ def test_a_reserved_key_stays_a_label_in_any_case(key_map: KeyMap, text: str) ->
 
 
 @pytest.mark.parametrize("number", range(1, 11))
-def test_each_digit_goes_to_its_room_and_with_alt_moves_there(
-    key_map: KeyMap, number: int
+def test_each_digit_goes_to_its_room_and_moves_there(
+    key_map: KeyMap, move_modifiers: frozenset[Modifier], number: int
 ) -> None:
     digit = str(number % 10)
-    with_alt = Chord(digit, frozenset({Modifier.LUX, Modifier.ALT}))
+    move = Chord(digit, move_modifiers)
 
     assert key_map.resolve(Chord.lux(digit)) == SwitchRoom(number)
-    assert key_map.resolve(with_alt) == MoveToRoom(number)
+    assert key_map.resolve(move) == MoveToRoom(number)

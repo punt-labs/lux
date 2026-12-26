@@ -132,10 +132,15 @@ class KeyMap:
     def _refusal(cls, chord: Chord, platform: Platform) -> str:
         """Return why ``chord`` is no Display binding here, empty when it is.
 
-        A Display chord is the Lux modifier plus a key, and Alt. ImGui folds Ctrl
+        A Display chord is the Lux modifier plus a key, and Alt; off macOS,
+        Alt+Shift and a digit is one too. ImGui folds Ctrl
         into the Lux modifier everywhere, and Shift too off macOS, so a chord that
         also asks for them could never be pressed.
         """
+        alt_shift = frozenset({Modifier.ALT, Modifier.SHIFT})
+        off_mac = platform is not Platform.MAC
+        if off_mac and chord.modifiers == alt_shift and chord.key.isdigit():
+            return ""
         spelling = chord.spelling()
         if cls.LUX_MODIFIER not in chord.modifiers:
             return (

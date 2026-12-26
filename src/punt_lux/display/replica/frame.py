@@ -10,6 +10,9 @@ from punt_lux.display.replica.frame_placement import FramePlacement
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.window_hints import NO_FLAGS, WindowHints
 from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
+
+_NO_ORIGIN = TerminalOrigin.none()
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -69,6 +72,7 @@ class Frame:
         scope_label: str | None = None,  # PY-TS-14: absence is the contract
         end_action: EndAction = "hub_remove",
         generation: FrameGeneration,
+        origin: TerminalOrigin = _NO_ORIGIN,
     ) -> Self:
         self = super().__new__(cls)
         self._hub = hub
@@ -80,7 +84,7 @@ class Frame:
         self._placement = FramePlacement(
             visibility=visibility, active_tab=active_tab, cascade_index=cascade_index
         )
-        self._hints = WindowHints(initial_size=initial_size, flags=flags, layout=layout)
+        self._hints = WindowHints(initial_size, flags, layout, origin)
         self._end_button = FrameEndButton(end_action, generation)
         return self
 
@@ -98,7 +102,7 @@ class Frame:
 
     @property
     def hints(self) -> WindowHints:
-        """The window's ImGui creation hints: flags and layout."""
+        """The window's creation hints: flags, layout and origin."""
         return self._hints
 
     @hints.setter

@@ -50,6 +50,9 @@ class FakePort:
     def dock(self, frame: HubScopedKey) -> None:
         self.docked.add(frame)
 
+    def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
+        return ()
+
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return frame in self.floating
 
@@ -337,3 +340,15 @@ def test_visiting_a_docked_frame_goes_nowhere() -> None:
     desk.sync()
 
     assert (desk.layout.rooms.current.number, desk.layout.selected) == (2, None)
+
+
+def test_moving_an_unseen_frame_out_of_its_room_takes_the_mark() -> None:
+    rooms = Rooms()
+    rooms.switch(2)
+    rooms.admit(key("term"), rooms.room(1))
+    rooms.admit(key("table"), rooms.room(1))
+    rooms.mark(key("table"))
+
+    rooms.move(key("table"), rooms.room(3))
+
+    assert [e.number for e in rooms.entries() if e.is_marked] == []

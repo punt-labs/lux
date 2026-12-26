@@ -16,10 +16,10 @@ __all__ = ["TerminalQuiet"]
 
 @final
 class TerminalQuiet:
-    """Keep from terminals what the terminal panel and the name field took.
+    """Keep from terminals what a chord, the terminal panel and the name field took.
 
-    A name field holds every key while it is open. When either lets go, the keys
-    still down stay withheld until they are up.
+    A name field holds every key while it is open. The keys down when a chord acts,
+    or when the panel or the field lets go, stay withheld until they are up.
     """
 
     _claims: KeyClaims
@@ -36,16 +36,14 @@ class TerminalQuiet:
         self._was_naming = False
         return self
 
-    def take(self) -> None:
-        """Withhold the keys now down, for a press that may open no panel."""
-        self._drain.take()
-
     def run(self) -> None:
         """Withhold this frame's share; call after the dispatch, before the tiles."""
+        if self._claims.any_claimed:  # a chord acted: its repeats are not typing
+            self._drain.take()
         is_naming = self._naming.is_naming
         if is_naming:
             self._claims.hold_all()
         elif self._was_naming:
-            self.take()  # the key that closed the field is still down
+            self._drain.take()  # the key that closed the field is still down
         self._was_naming = is_naming
         self._drain.run()
