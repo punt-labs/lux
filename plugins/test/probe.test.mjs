@@ -195,6 +195,11 @@ await test('doctor reports registration drift without printing paths or reading 
   const manual = probe(inventory(resolve('plugins/opencode'), true), dir)
   assert.match(manual, /info OpenCode source: manual/)
   assert.match(manual, /ok Display response/)
+  // A name like a managed link, but not one the installer makes.
+  const own = join(dir, '.config/opencode/plugins/punt-lux-dev')
+  symlinkSync(resolve('plugins/opencode'), own, 'dir')
+  rmSync(join(registration, 'opencode'))
+  assert.match(probe(inventory(own), dir), /info OpenCode source: manual/)
 })
 
 await test('doctor reads the packaged catalog and reports failed diagnostic session cleanup', () => {

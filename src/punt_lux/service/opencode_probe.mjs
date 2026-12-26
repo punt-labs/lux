@@ -71,7 +71,8 @@ function sourceMatches(folder, sources) {
   // Each release has its own link name. Releases up to 0.40.0 used punt-lux.
   const plugins = join(config, 'plugins')
   const found = resolve(folder)
-  const named = dirname(found) === resolve(plugins) && basename(found).startsWith('punt-lux-')
+  const named =
+    dirname(found) === resolve(plugins) && /^punt-lux-[\w.+-]+-[a-f0-9]{64}$/.test(basename(found))
   const link = named ? found : join(plugins, 'punt-lux')
   try {
     const stat = lstatSync(receipt, { throwIfNoEntry: false })

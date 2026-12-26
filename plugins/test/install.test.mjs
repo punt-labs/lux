@@ -9,6 +9,7 @@ import {
   mkdirSync,
   existsSync,
   readlinkSync,
+  realpathSync,
   rmSync,
   symlinkSync,
 } from 'node:fs'
@@ -25,7 +26,8 @@ assert.ok(version, 'Missing project version')
  * @param {import('node:test').TestContext} t
  */
 function home(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'lux-plugins-'))
+  // OpenCode does not see plugin changes under a symlinked path, such as macOS /var.
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lux-plugins-')))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   /** @type {NodeJS.ProcessEnv} */
   const env = {
