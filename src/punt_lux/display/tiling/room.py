@@ -1,19 +1,18 @@
-"""Room -- one screenful of tiles, and whether one of its frames fills it."""
+"""Room -- one screenful of tiles, and who it is."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
 from uuid import uuid4
 
 from punt_lux.display.tiling.layout_snapshot import SavedRoom
-from punt_lux.display.tiling.placement import Mode, Placement
+from punt_lux.display.tiling.room_name import RoomName
 from punt_lux.display.tiling.tiled_area import TiledArea
 
 if TYPE_CHECKING:
     from punt_lux.display.tiling.gaps import Gaps
     from punt_lux.display.tiling.place_key import PlaceKey
-    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["Room", "RoomEntry"]
 
@@ -25,20 +24,20 @@ class RoomEntry:
     number: int
     is_current: bool
     has_frames: bool
+    name: str = ""
 
 
 @final
 class Room:
-    """Own one Room's id, number, tiles and full-screen flag.
+    """Own one Room's id, number, name and tiles."""
 
-    The full-screen frame is the Room's selected one, which the caller knows.
-    """
+    DEFAULT_COUNT: ClassVar[int] = 4
 
     _id: str
     _number: int
+    _name: RoomName
     _area: TiledArea
-    _is_full: bool
-    __slots__ = ("_area", "_id", "_is_full", "_number")
+    __slots__ = ("_area", "_id", "_name", "_number")
 
     def __new__(
         cls,
@@ -49,8 +48,8 @@ class Room:
         self = super().__new__(cls)
         self._id = ident or uuid4().hex
         self._number = number
+        self._name = RoomName()
         self._area = TiledArea(gaps)
-        self._is_full = False
         return self
 
     @classmethod
@@ -66,27 +65,23 @@ class Room:
         """
         room = cls(saved.number, gaps, saved.id)
         room._area.read(saved.tiles)
+        room._name = saved.name
         return room
 
-    def placement(
-        self,
-        frame: HubScopedKey,
-        selected: HubScopedKey | None,  # PY-TS-14 OK: no frame is selected
-    ) -> Placement:
-        """Return where ``frame``, a frame of this Room that does not float, goes.
+    @property
+    def stays_when_empty(self) -> bool:
+        """Return whether it is one of the first Rooms, or has a name."""
+        return self._number <= self.DEFAULT_COUNT or bool(self._name)
 
-        In full screen the selected frame fills the region and hides the rest,
-        floating frames included.
-        """
-        if not self._is_full:
-            return Placement(Mode.TILED, self._area.rects[frame])
-        if frame == selected:
-            return Placement(Mode.FULLSCREEN, self._area.region)
-        return Placement.hidden()
+    def entry(self, *, is_current: bool, has_frames: bool) -> RoomEntry:
+        """Return what a list of Rooms says about it."""
+        return RoomEntry(self._number, is_current, has_frames, self.name)
 
     def saved(self, selected: tuple[PlaceKey, ...]) -> SavedRoom:
         """Return the Room as the layout file holds it, with ``selected``."""
-        return SavedRoom(self._id, self._number, selected, self._area.to_wire())
+        return SavedRoom(
+            self._id, self._number, selected, self._area.to_wire(), self._name
+        )
 
     @property
     def id(self) -> str:
@@ -99,15 +94,15 @@ class Room:
         return self._number
 
     @property
+    def name(self) -> str:
+        """Return the name the user gave it; empty for none."""
+        return self._name.text
+
+    def rename(self, text: str) -> None:
+        """Take ``text`` as the name; empty removes it."""
+        self._name = RoomName(text)
+
+    @property
     def area(self) -> TiledArea:
         """Return the Room's tiles."""
         return self._area
-
-    @property
-    def is_full(self) -> bool:
-        """Return whether the Room's selected frame fills the region."""
-        return self._is_full
-
-    def set_full(self, *, on: bool) -> None:
-        """Make the selected frame fill the region, or give the region back."""
-        self._is_full = on

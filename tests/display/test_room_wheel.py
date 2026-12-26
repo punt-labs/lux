@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import ImVec2
 
+from punt_lux.display.room_chips import RoomChips
 from punt_lux.display.room_strip import RoomStrip
 from punt_lux.display.room_wheel import RoomWheel
 from punt_lux.display.tiling.room import RoomEntry
@@ -16,6 +17,10 @@ from punt_lux.display.tiling.tile_action import SwitchRoom
 _ON_STRIP = (32.0, 685.0)  # in the gap after the first chip
 _PAST_STRIP = (110.0, 685.0)
 _DOWN, _UP = -1.0, 1.0
+
+
+def _text_size(text: str) -> ImVec2:
+    return ImVec2(7.0 * len(text), 13.0)
 
 
 class _Strip:
@@ -37,11 +42,13 @@ class _Strip:
         imgui = SimpleNamespace(
             get_mouse_pos=lambda: ImVec2(*at),
             get_io=lambda: SimpleNamespace(mouse_wheel=delta),
+            calc_text_size=_text_size,
         )
         rooms = tuple(
             RoomEntry(n, n == self.current, False) for n in range(1, self.count + 1)
         )
-        strip = RoomStrip(imgui, rooms, ImVec2(10.0, 675.0))
+        chips = RoomChips(imgui, rooms, (10.0, 800.0), is_naming=False)
+        strip = RoomStrip(imgui, chips, ImVec2(10.0, 675.0), None)
         for action in strip.scrolled(self.wheel, hovered=hovered):
             assert isinstance(action, SwitchRoom)
             self.current = action.number

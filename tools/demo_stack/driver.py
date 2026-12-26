@@ -99,6 +99,38 @@ class StackDriver:
             self._await_event(before, done, expect_element)
         return done
 
+    def double_click(self, x: int, y: int) -> str:
+        """Press button 1 twice at (x, y), quickly enough to be a double-click."""
+        moved = self.move(x, y)
+        self._run(["xdotool", "click", "--repeat", "2", "--delay", "80", "1"])
+        time.sleep(CLICK_SETTLE)
+        return f"double-clicked; {moved}"
+
+    def resize(self, width: int, height: int) -> str:
+        """Give the Display window the size ``width`` by ``height``."""
+        window, title = self.window()
+        self._run(self.resize_command(window, width, height))
+        time.sleep(CLICK_SETTLE)
+        return f"resized window {window} {title!r} to {width}x{height}"
+
+    @staticmethod
+    def resize_command(window: str, width: int, height: int) -> list[str]:
+        """Return the xdotool call that sizes ``window``."""
+        return ["xdotool", "windowsize", window, str(width), str(height)]
+
+    def type_text(self, text: str) -> str:
+        """Type ``text`` into the Display window, as a person would."""
+        window, title = self.window()
+        self._run(["xdotool", "windowfocus", "--sync", window])
+        self._run(self.type_command(text))
+        time.sleep(CLICK_SETTLE)
+        return f"typed {text!r} in window {window} {title!r}"
+
+    @staticmethod
+    def type_command(text: str) -> list[str]:
+        """Return the xdotool call that types ``text``, a leading dash included."""
+        return ["xdotool", "type", "--delay", "30", "--", text]
+
     def move(self, x: int, y: int) -> str:
         """Move the pointer to (x, y) in the Display window without pressing."""
         window, title = self.window()

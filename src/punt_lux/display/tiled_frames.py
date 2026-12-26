@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from punt_lux.display.settings.rooms_file import RoomsFile
     from punt_lux.display.theme.lux_theme import LuxTheme
     from punt_lux.display.tiling.room import RoomEntry
+    from punt_lux.display.tiling.room_naming import RoomNaming
     from punt_lux.display.tiling.tile_action import LayoutAction
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.hub_id import HubId
@@ -121,6 +122,11 @@ class TiledFrames:
         """Do what ``action`` asks to the selected frame."""
         self._layout.apply(action)
 
+    @property
+    def naming(self) -> RoomNaming:
+        """Return the naming of the Room on screen."""
+        return self._layout.naming
+
     def reclaim_focus(self) -> None:
         """Ask again for window focus on the frame that reads the keys."""
         self._driver.reclaim()
@@ -204,6 +210,8 @@ class TiledFrames:
         placements = {
             k: self._floats.decide(k, self._layout.placement(k)) for k in keys
         }
+        # A window that appears takes ImGui focus, which would end an edit.
+        quiet = frozenset(keys) if self.naming.is_naming else frozenset[HubScopedKey]()
         self._driver.note_typing(imgui)
         self._kept.hold(is_dragging=imgui.is_any_mouse_down())
         return WindowPlacement.for_pass(
@@ -216,7 +224,7 @@ class TiledFrames:
             theme=theme,
             focus_target=self._driver.focus_for(imgui, panel_held=panel_held),
             selected=self._layout.selected,
-            revealed=self._layout.take_revealed(),
+            revealed=quiet | self._layout.take_revealed(),
         )
 
     @staticmethod

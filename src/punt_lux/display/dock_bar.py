@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, final
 from imgui_bundle import ImVec2
 
 from punt_lux.display.dock_pill import DockPill
-from punt_lux.display.room_strip import RoomStrip
+from punt_lux.display.room_chips import RoomChips
+from punt_lux.display.room_strip import ChipPairs, RoomStrip
 from punt_lux.display.room_wheel import RoomWheel
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
+    from punt_lux.display.theme.name_field import NameField
     from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
 
@@ -37,11 +39,30 @@ _HAIRLINE_TOP = 7.0
 _WINDOW = "##dock_bar"
 
 
+class BarNaming(Protocol):
+    """The name field the bar draws in the current Room's chip."""
+
+    @property
+    # PY-TS-14 OK: None is no field open
+    def name_field(self) -> NameField | None:
+        """Return the open field."""
+        ...
+
+    def settle_name(self) -> None:
+        """Close the field once its edit has ended."""
+        ...
+
+
 class DockRooms(Protocol):
     """The Rooms the bar lists, and what a click on one of them runs."""
 
     def room_entries(self) -> tuple[RoomEntry, ...]:
         """Return the Rooms, by number."""
+        ...
+
+    @property
+    def naming(self) -> BarNaming:
+        """Return the naming of the Room on screen."""
         ...
 
     def apply(self, action: LayoutAction) -> None:
@@ -79,7 +100,8 @@ class DockBar:
     _scenes: SceneReplica
     _addressing: AddressRendering
     _wheel: RoomWheel
-    __slots__ = ("_addressing", "_imgui", "_scenes", "_wheel")
+    _pairs: ChipPairs
+    __slots__ = ("_addressing", "_imgui", "_pairs", "_scenes", "_wheel")
 
     @staticmethod
     def height() -> float:
@@ -90,6 +112,7 @@ class DockBar:
         self = super().__new__(cls)
         self._scenes = scenes
         self._wheel = RoomWheel()
+        self._pairs = ChipPairs()
         return self
 
     def render(
@@ -100,7 +123,12 @@ class DockBar:
         self._addressing = addressing
         viewport = imgui.get_main_viewport()
         top = viewport.pos.y + viewport.size.y - self.height()
-        with self._window(left=viewport.pos.x, top=top, width=viewport.size.x):
+        with self._window(
+            left=viewport.pos.x,
+            top=top,
+            width=viewport.size.x,
+            takes_keys=rooms.naming.name_field is not None,
+        ):
             self._paint_chrome(left=viewport.pos.x, top=top, width=viewport.size.x)
             actions = self._paint_contents(
                 rooms,
@@ -110,6 +138,7 @@ class DockBar:
                 viewport.pos.x + viewport.size.x - Scale.px(_PILL_SIDE),
             )
         self._stay_on_top()
+        rooms.naming.settle_name()
         for action in actions:
             rooms.apply(action)
 
@@ -126,23 +155,61 @@ class DockBar:
         ):
             # ImGui focuses a window on any click in it, and no flag stops that.
             rooms.reclaim_focus()
-        strip = RoomStrip(imgui, rooms.room_entries(), anchor)
+        docked = rooms.dock_order(self._scenes.docked_frames())
+        chips = RoomChips(
+            imgui,
+            rooms.room_entries(),
+            (anchor.x, max_x - self._pills_span(docked)),
+            is_naming=rooms.naming.name_field is not None,
+        )
+        strip = RoomStrip(imgui, chips, anchor, rooms.naming.name_field)
         strip.paint(draw)
-        if docked := rooms.dock_order(self._scenes.docked_frames()):
+        completes = self._pairs.completes(
+            imgui, on_chip=hovered and strip.is_over_a_chip
+        )
+        if docked:
             rule = strip.right + Scale.px(_GROUP_GAP)
             self._paint_hairline(draw, rule, anchor.y - Scale.px(_PILL_TOP))
             self._paint_pills(
                 docked,
                 ImVec2(rule + Scale.px(_GROUP_GAP + 1.0), anchor.y),
                 max_x,
-                clickable=hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left),
+                clickable=hovered
+                and not completes
+                and imgui.is_mouse_clicked(imgui.MouseButton_.left),
             )
         scrolled = strip.scrolled(self._wheel, hovered=hovered)
-        return (*strip.clicked(), *scrolled) if hovered else scrolled
+        if not hovered:
+            return scrolled
+        return (*strip.clicked(completes_pair=completes), *scrolled)
+
+    def _pills_span(self, docked: Sequence[Frame]) -> float:
+        """Return how wide the hairline and every pill would be together."""
+        if not docked:
+            return 0.0
+        imgui = self._imgui
+        height = self.height() - Scale.px(_PILL_TOP) * 2.0
+        widths = (
+            DockPill.at(
+                imgui,
+                frame,
+                self._addressing.frame_title(frame),
+                ImVec2(0.0, 0.0),
+                height,
+            ).right
+            for frame in docked
+        )
+        gaps = Scale.px(_PILL_GAP) * (len(docked) - 1)
+        return sum(widths) + gaps + Scale.px(_GROUP_GAP * 2.0 + 1.0)
 
     @contextmanager
-    def _window(self, *, left: float, top: float, width: float) -> Generator[None]:
-        """Hold the bare window the bar paints and is clicked in."""
+    def _window(
+        self, *, left: float, top: float, width: float, takes_keys: bool
+    ) -> Generator[None]:
+        """Hold the bare window the bar paints and is clicked in.
+
+        takes_keys lets the keyboard into it, for the name field.
+        """
         imgui = self._imgui
         flags = imgui.WindowFlags_
         imgui.set_next_window_pos((left, top))
@@ -157,7 +224,7 @@ class DockBar:
             | flags.no_move.value
             | flags.no_saved_settings.value
             | flags.no_focus_on_appearing.value
-            | flags.no_nav.value
+            | (0 if takes_keys else flags.no_nav.value)
             | flags.no_docking.value
             | flags.no_background.value,
         )

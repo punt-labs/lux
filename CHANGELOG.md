@@ -4,6 +4,11 @@
 
 ### Added
 
+- Name a Room. Press Ctrl+Shift+. (Cmd+. on macOS) or double-click its number,
+  type up to 24 characters and press Return. Escape cancels, and an empty name
+  removes it. The name shows beside the number and in **Move to Room**, and is
+  kept across restarts. A named Room stays in the bar while it is empty. In
+  `keymap.toml` the action is `name-room`.
 - The mouse wheel over the Room numbers switches Rooms: down for the next, up
   for the previous, stopping at the first and last.
 - Your layout survives a restart of the Lux window. Tiles return to their Room

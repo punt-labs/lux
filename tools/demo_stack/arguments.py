@@ -73,6 +73,16 @@ class StackArguments:
             action="store_true",
             help="fail if the Display records no new event",
         )
+        twice = sub.add_parser(
+            "double-click", help="double-click at window coordinates"
+        )
+        twice.add_argument("x", type=int)
+        twice.add_argument("y", type=int)
+        typed = sub.add_parser("type", help="type text into the focused window")
+        typed.add_argument("text")
+        sized = sub.add_parser("resize", help="resize the Display window")
+        sized.add_argument("width", type=int)
+        sized.add_argument("height", type=int)
         elem = sub.add_parser("click-element", help="click an element's center")
         elem.add_argument("scene_id")
         elem.add_argument("element_id")

@@ -11980,3 +11980,39 @@ unit of [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
 
 - A layout fault can outlive a restart. Deleting `rooms.json` resets it.
 - Full screen is not saved.
+
+## DES-146: Rooms can be named
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-25
+
+**Tracker:** PL-2413
+
+**Builds on:** DES-131 (the keymap), DES-144 (Rooms), DES-145 (the layout file).
+
+**Context.** With ten Rooms, numbers alone do not say what each is for. This is
+the third unit of [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
+
+**Decision.**
+
+1. *A name is optional and shown beside the number.* An unnamed Room stays a
+   bare number. When the bar is too narrow, only the current Room shows its name.
+2. *The chip is the edit field.* Ctrl+Shift+. (`name-room`) or a double-click
+   opens it on the Room on screen. Return keeps, Escape cancels, an empty name
+   removes it. At most 24 characters.
+3. *Anything else you ask for cancels the edit.* A click elsewhere or a Lux
+   shortcut that acts closes the field, keeps the old name and does its job.
+4. *A terminal never sees what is typed in the field.* While it is open no key
+   reaches a terminal, and a key still down as it closes stays withheld until
+   it is released.
+5. *A named Room stays while it is empty,* until its name is removed. Names are
+   saved in `rooms.json`; a file without them loads as unnamed.
+
+**Consequences.**
+
+- `NameField` is shared with renaming a terminal in place (unit 6).
+- Full screen is a fact about how tiles fill the region, so `TiledArea` owns it
+  and `Room` keeps what a Room is: id, number and name.
+- On macOS the shortcut is Cmd+., which some programs use for Cancel. It is
+  untested there; the double-click does not depend on it.

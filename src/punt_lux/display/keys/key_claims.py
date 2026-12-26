@@ -18,12 +18,14 @@ class KeyClaims:
 
     _claimed: set[Chord]
     _withheld: frozenset[int]
-    __slots__ = ("_claimed", "_withheld")
+    _is_held: bool
+    __slots__ = ("_claimed", "_is_held", "_withheld")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._claimed = set()
         self._withheld = frozenset()
+        self._is_held = False
         return self
 
     @classmethod
@@ -35,14 +37,19 @@ class KeyClaims:
         """Forget last frame's claims."""
         self._claimed.clear()
         self._withheld = frozenset()
+        self._is_held = False
 
     def claim(self, chord: Chord) -> None:
         """Record that the Display consumed ``chord`` this frame."""
         self._claimed.add(chord)
 
     def withhold(self, keys: frozenset[int]) -> None:
-        """Keep ``keys`` from terminals for this frame."""
-        self._withheld = keys
+        """Keep ``keys``, and any already withheld, from terminals this frame."""
+        self._withheld |= keys
+
+    def hold_all(self) -> None:
+        """Keep every key from terminals for this frame: a field is typed in."""
+        self._is_held = True
 
     def unwithheld(self, keymap: Mapping[int, int]) -> Iterator[tuple[int, int]]:
         """Yield the entries of ``keymap`` whose key a terminal may read."""
@@ -55,7 +62,7 @@ class KeyClaims:
     @property
     def any_claimed(self) -> bool:
         """Return whether terminals must leave this frame's keys alone."""
-        return bool(self._claimed)
+        return self._is_held or bool(self._claimed)
 
 
 _SHARED = KeyClaims()

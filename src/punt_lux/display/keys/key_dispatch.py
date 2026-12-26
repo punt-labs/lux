@@ -11,6 +11,7 @@ from punt_lux.display.keys.key_map import KeyMap, MenuFire
 from punt_lux.display.keys.shortcut_index import HubMenus, ShortcutIndex
 from punt_lux.display.tiling.tile_action import (
     MoveToRoom,
+    NameRoom,
     SwitchRoom,
     TileAction,
 )
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.keys.chord import Chord
     from punt_lux.display.keys.key_map import MenuShortcut
+    from punt_lux.display.keys.naming import NameEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
 
 __all__ = ["ChordSource", "CommandSink", "KeyDispatch", "MenuShortcuts", "TileSink"]
@@ -28,8 +30,13 @@ __all__ = ["ChordSource", "CommandSink", "KeyDispatch", "MenuShortcuts", "TileSi
 class ChordSource(Protocol):
     """Where pressed chords come from."""
 
-    def pressed(self, names: Iterable[str]) -> tuple[Chord, ...]:
-        """Return the chords pressed this frame among the named keys."""
+    def pressed(
+        self, names: Iterable[str], *, in_name_field: bool
+    ) -> tuple[Chord, ...]:
+        """Return the chords pressed this frame among the named keys.
+
+        A text field keeps them all, unless it is the name field.
+        """
         ...
 
 
@@ -74,6 +81,7 @@ class KeyDispatch:
     _tiles: TileSink
     _commands: CommandSink
     _menu: MenuShortcuts
+    _naming: NameEntry
     _base: KeyMap
     _map: KeyMap
     _seen: Sequence[MenuShortcut]
@@ -84,6 +92,7 @@ class KeyDispatch:
         "_commands",
         "_map",
         "_menu",
+        "_naming",
         "_seen",
         "_tiles",
     )
@@ -97,6 +106,7 @@ class KeyDispatch:
         tiles: TileSink,
         commands: CommandSink,
         menu: MenuShortcuts,
+        naming: NameEntry,
     ) -> Self:
         self = super().__new__(cls)
         self._chords = chords
@@ -104,6 +114,7 @@ class KeyDispatch:
         self._tiles = tiles
         self._commands = commands
         self._menu = menu
+        self._naming = naming
         self._base = base
         self._map = base
         self._seen = ()
@@ -111,7 +122,13 @@ class KeyDispatch:
 
     @classmethod
     def standard(
-        cls, *, keys: KeyMap, tiles: TileSink, commands: CommandSink, menus: HubMenus
+        cls,
+        *,
+        keys: KeyMap,
+        tiles: TileSink,
+        commands: CommandSink,
+        menus: HubMenus,
+        naming: NameEntry,
     ) -> Self:
         """Return the Display's dispatch: ``keys``, ImGui's keys, shared claims."""
         return cls(
@@ -121,13 +138,17 @@ class KeyDispatch:
             tiles=tiles,
             commands=commands,
             menu=ShortcutIndex(menus),
+            naming=naming,
         )
 
     def run(self) -> None:
         """Handle the chords pressed this frame."""
         self._claims.begin_frame()
         self._refresh()
-        for chord in self._chords.pressed(self._map.keys):
+        chords = self._chords.pressed(
+            self._map.keys, in_name_field=self._naming.is_naming
+        )
+        for chord in chords:
             self._handle(chord)
 
     def _refresh(self) -> None:
@@ -138,7 +159,7 @@ class KeyDispatch:
 
     def _handle(self, chord: Chord) -> None:
         bound = self._map.resolve(chord)
-        if isinstance(bound, TileAction | SwitchRoom | MoveToRoom):
+        if isinstance(bound, TileAction | SwitchRoom | MoveToRoom | NameRoom):
             self._tiles.apply(bound)
         elif isinstance(bound, DisplayCommand):
             self._commands.run(bound)
@@ -147,3 +168,5 @@ class KeyDispatch:
         else:
             return
         self._claims.claim(chord)
+        if not isinstance(bound, NameRoom):
+            self._naming.cancel_name()  # whatever acted, the user moved on

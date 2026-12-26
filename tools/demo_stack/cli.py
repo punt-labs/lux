@@ -62,6 +62,9 @@ class StackCli:
             "click": self._click,
             "click-element": self._click_element,
             "key": self._key,
+            "double-click": self._double_click,
+            "type": self._type,
+            "resize": self._resize,
         }
         commands[self._args.command]()
 
@@ -152,6 +155,15 @@ class StackCli:
                 args.scene_id, args.element_id, expect_event=args.expect_event
             )
         )
+
+    def _double_click(self) -> None:
+        print(self._driver().double_click(self._args.x, self._args.y))
+
+    def _type(self) -> None:
+        print(self._driver().type_text(self._args.text))
+
+    def _resize(self) -> None:
+        print(self._driver().resize(self._args.width, self._args.height))
 
     def _key(self) -> None:
         args = self._args

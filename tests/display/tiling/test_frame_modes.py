@@ -19,7 +19,8 @@ def room(*, full: bool = False) -> Room:
     made.area.fit(REGION)
     made.area.insert(A, ())
     made.area.insert(B, (A,))
-    made.set_full(on=full)
+    if full:
+        made.area.toggle_full()
     return made
 
 

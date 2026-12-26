@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.entries import MenuItem
+from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.menus.model import Submenu
 from punt_lux.display.tiling.rooms import Rooms
 from punt_lux.display.tiling.tile_action import MoveToRoom
@@ -35,12 +36,15 @@ class MoveToRoomMenu:
         listed = {entry.number for entry in self._rooms.room_entries()}
         unused = (n for n in range(1, Rooms.MAX_COUNT + 1) if n not in listed)
         offered = sorted({*listed, next(unused, Rooms.MAX_COUNT)})
-        return Submenu("Move to Room", [self._item(number) for number in offered])
+        names = {entry.number: entry.name for entry in self._rooms.room_entries()}
+        items = [self._item(number, names.get(number, "")) for number in offered]
+        return Submenu("Move to Room", items)
 
-    def _item(self, number: int) -> MenuItem:
+    def _item(self, number: int, name: str) -> MenuItem:
         is_current = number == self._rooms.current_room
+        shown = f"Room {number} \u00b7 {name}" if name else f"Room {number}"
         return MenuItem(
-            f"Room {number}",
+            MenuHiddenId.compose(shown, f"room-{number}"),
             lambda: self._rooms.apply(MoveToRoom(number)),
             checked=is_current,
             enabled=self._rooms.selected is not None and not is_current,

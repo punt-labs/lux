@@ -383,12 +383,12 @@ member per Room.
 
 | Class | Owns |
 | --- | --- |
-| `Room` (new, `display/tiling/`) | Its permanent id, number, name, `TiledArea`, full-screen flag and mark. Its selected frame is not stored: it is the latest one in the `FocusRing` that is in this Room |
+| `Room` (new, `display/tiling/`) | Its permanent id, number, name, `TiledArea` and mark. Its selected frame is not stored: it is the latest one in the `FocusRing` that is in this Room |
 | `Rooms` (new) | Rooms by number, made on demand and dropped when empty; the current one; which Room holds each tiled or floating frame; switch and move. `DEFAULT_COUNT = 4` and `MAX_COUNT = 10` are the only counts |
 | `TileLayout` (changed) | Composes `Rooms`, one `FocusRing` and the floating set. Still the only object that applies a `TileAction`. A frame outside the current Room is placed `Mode.HIDDEN`, tiling on or off. It stays in the sync, so it is not mistaken for a closed one |
-| `TiledArea` (changed) | Which of its tree's frames are present |
+| `TiledArea` (changed) | Which of its tree's frames are present, and whether one fills the region (full screen) |
 | `SplitTree` (changed) | Rects and neighbours skip absent leaves. Toggle split acts on the nearest split with both sides present |
-| `FrameModes` (changed) | The tiling switch only. Full screen moves to `Room` |
+| `FrameModes` (changed) | The tiling switch only. Full screen moves to `TiledArea` |
 | `SavedRooms`, `RoomsFile` (new) | What `rooms.json` should hold, and getting it there |
 | `RoomStrip` (new) | Painting and hit-testing the chips. `DockBar` shares the width |
 | `NameField` (new, `display/theme/`) | One inline edit field: text, Return, Escape, error line |

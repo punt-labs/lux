@@ -7,7 +7,7 @@ from enum import Enum
 
 from punt_lux.display.tiling.rooms import Rooms
 
-__all__ = ["LayoutAction", "MoveToRoom", "SwitchRoom", "TileAction"]
+__all__ = ["LayoutAction", "MoveToRoom", "NameRoom", "SwitchRoom", "TileAction"]
 
 
 class TileAction(Enum):
@@ -50,4 +50,9 @@ class MoveToRoom(_RoomAction):
     """Send the selected frame to a Room; the view stays."""
 
 
-type LayoutAction = TileAction | SwitchRoom | MoveToRoom
+@dataclass(frozen=True, slots=True)
+class NameRoom:
+    """Open the field that names the Room on screen."""
+
+
+type LayoutAction = TileAction | SwitchRoom | MoveToRoom | NameRoom

@@ -57,6 +57,7 @@ class DefaultChords:
         KeyAction.TO_ROOM_8: "8",
         KeyAction.TO_ROOM_9: "9",
         KeyAction.TO_ROOM_10: "0",
+        KeyAction.NAME_ROOM: ".",
     }
     # Actions that take Alt beside the Lux modifier.
     _WITH_ALT: ClassVar[frozenset[KeyAction]] = frozenset(

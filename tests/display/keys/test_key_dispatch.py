@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
 from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.key_claims import KeyClaims
@@ -22,10 +24,23 @@ class _Chords:
     def __init__(self) -> None:
         self.down: tuple[Chord, ...] = ()
         self.asked: frozenset[str] = frozenset()
+        self.in_name_field = False
 
-    def pressed(self, names: Iterable[str]) -> tuple[Chord, ...]:
+    def pressed(
+        self, names: Iterable[str], *, in_name_field: bool
+    ) -> tuple[Chord, ...]:
         self.asked = frozenset(names)
+        self.in_name_field = in_name_field
         return self.down
+
+
+class _Naming:
+    def __init__(self) -> None:
+        self.is_naming = False
+        self.cancels = 0
+
+    def cancel_name(self) -> None:
+        self.cancels += 1
 
 
 class _Tiles:
@@ -75,6 +90,7 @@ def _rig_with_commands(
         tiles=tiles,
         commands=commands,
         menu=menu,
+        naming=_Naming(),
     )
     return dispatch, chords, tiles, menu, claims, commands
 
@@ -135,3 +151,41 @@ def test_only_bound_keys_are_read() -> None:
     menu.items = (MenuShortcut("pty:new", "Mod+Q"),)
     dispatch.run()
     assert "Q" in chords.asked
+
+
+@pytest.mark.parametrize("is_naming", [False, True])
+def test_the_chords_are_told_whether_a_name_is_being_typed(
+    is_naming: bool,
+) -> None:
+    chords, naming = _Chords(), _Naming()
+    naming.is_naming = is_naming
+    KeyDispatch(
+        base=KeyLayout.defaults(Platform.OTHER).keymap(),
+        chords=chords,
+        claims=KeyClaims(),
+        tiles=_Tiles(),
+        commands=_Commands(),
+        menu=_Menu(),
+        naming=naming,
+    ).run()
+
+    assert chords.in_name_field is is_naming
+
+
+@pytest.mark.parametrize(("key", "cancels"), [("W", 1), ("K", 1), (".", 0), ("F9", 0)])
+def test_any_chord_that_acts_but_naming_gives_up_the_name_field(
+    key: str, cancels: int
+) -> None:
+    chords, naming = _Chords(), _Naming()
+    chords.down = (Chord.lux(key),)
+    KeyDispatch(
+        base=KeyLayout.defaults(Platform.OTHER).keymap(),
+        chords=chords,
+        claims=KeyClaims(),
+        tiles=_Tiles(),
+        commands=_Commands(),
+        menu=_Menu(),
+        naming=naming,
+    ).run()
+
+    assert naming.cancels == cancels

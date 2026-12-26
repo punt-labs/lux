@@ -26,12 +26,14 @@ class LayoutDriver:
     _claims_left: int
     _selected: HubScopedKey | None  # PY-TS-14 OK: no frames, no selection
     _is_reclaiming: bool
+    _was_naming: bool
     __slots__ = (
         "_claimed",
         "_claims_left",
         "_is_reclaiming",
         "_layout",
         "_selected",
+        "_was_naming",
     )
 
     def __new__(cls, layout: TileLayout) -> Self:
@@ -42,6 +44,7 @@ class LayoutDriver:
         self._claims_left = 0
         self._selected = None
         self._is_reclaiming = False
+        self._was_naming = False
         return self
 
     def focus_for(
@@ -57,9 +60,10 @@ class LayoutDriver:
         waits while a button is down or was just released. When the selected frame
         leaves, the next one takes focus, unless ``panel_held`` says a panel had it.
         After ``reclaim`` the frame that reads the keys takes it, or the selected
-        frame when none does.
+        frame when none does. Nothing is claimed while a name field is open, and
+        focus is reclaimed when a key closes it.
         """
-        if self._popup_open(imgui):
+        if self._note_naming(imgui) or self._popup_open(imgui):
             return None
         requested = self._layout.take_focus_request()
         reclaiming, self._is_reclaiming = self._is_reclaiming, False
@@ -72,6 +76,20 @@ class LayoutDriver:
         if reclaiming:
             return self._layout.input_owner or self._layout.selected
         return self._owner_claim(imgui)
+
+    def _note_naming(self, imgui: Any) -> bool:
+        """Return whether a name field is open, reclaiming focus as it closes.
+
+        A click that closed it has put focus where the user wants it.
+        """
+        is_naming = self._layout.naming.is_naming
+        if is_naming and not self._was_naming:
+            self._is_reclaiming = False  # asked for before the field opened
+        if self._was_naming and not is_naming:
+            clicked = imgui.is_mouse_down(0) or imgui.is_mouse_released(0)
+            self._is_reclaiming = self._is_reclaiming or not clicked
+        self._was_naming = is_naming
+        return is_naming
 
     def note_typing(self, imgui: Any) -> None:
         """Tell a layout still awaiting a frame that the user has typed."""
