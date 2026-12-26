@@ -101,7 +101,7 @@ class SessionRoster:
                 self._bindings.close_session(name, "session killed")
 
     def watch(self, peer: Peer) -> None:
-        """Turn ``peer`` into a subscriber of created and ended events.
+        """Turn ``peer`` into a subscriber of created, renamed and ended events.
 
         A watcher that falls behind is closed with its connection, so a
         connection that carries viewers never watches: it would end them too.
@@ -132,11 +132,14 @@ class SessionRoster:
         self._themes.forget(peer)
 
     def sweep(self) -> None:
-        """Announce each finished session, remove those whose viewers were told.
+        """Announce renames and ends; remove the ended whose viewers were told.
 
         A session whose program group refuses to stop stays held and is retried
         on the next sweep; it never reaches the daemon loop.
         """
+        for name in self._core.renames():
+            label = self._core.get(name).label
+            self._watchers.publish(SessionEvent("renamed", name, label))
         for session in self._core.finished:
             self._announce(session)
             if not session.ended:  # a failed session sends no exit notice of its own

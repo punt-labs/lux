@@ -6,7 +6,9 @@ import ctypes
 import errno
 import logging
 import os
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -121,3 +123,40 @@ def test_a_macos_name_read_that_fails_is_a_failure(
         os.close(master)
         os.close(slave)
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
+
+
+# Runs as the script itself: take the name Node 24 gives its main thread.
+MAIN_THREAD = (
+    "import time; open('/proc/self/comm', 'w').write('MainThread');"
+    " print(flush=True); time.sleep(60)"
+)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="reads and sets /proc names")
+@pytest.mark.parametrize(
+    ("first", "command"), [("node", "server"), ("worker", "MainThread")]
+)
+def test_a_main_thread_leader_is_named_by_what_started_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, first: str, command: str
+) -> None:
+    (tmp_path / "server.js").write_text(MAIN_THREAD)
+    master, slave = os.openpty()
+    with subprocess.Popen(
+        [first, "server.js"],
+        executable=sys.executable,
+        cwd=tmp_path,
+        stdout=subprocess.PIPE,
+    ) as child:
+        try:
+            assert child.stdout is not None
+            child.stdout.readline()
+
+            def leader_id(_master: int) -> int:
+                return child.pid
+
+            monkeypatch.setattr(os, "tcgetpgrp", leader_id)
+            assert ForegroundProgram.of(master).command == command
+        finally:
+            child.kill()
+            os.close(master)
+            os.close(slave)

@@ -43,7 +43,7 @@ def account(tmp_path: Path) -> Iterator[Path]:
 def run(launcher: Launcher) -> tuple[str, int]:
     """Return what the launcher printed and how it exited."""
     spec = SessionSpec(
-        "t0.1", "x", NewRequest(1, launcher=launcher.name, cols=200), launcher
+        "t0.1", NewRequest(1, launcher=launcher.name, cols=200), launcher
     )
     process = ProcessFactory.start(spec)
     output = bytearray()

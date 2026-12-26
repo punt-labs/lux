@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from punt_lux.kernel.first_report import FirstReport
+from punt_lux.pty.invocation import Invocation
+from punt_lux.pty.process_arguments import ProcessArguments
 
 __all__ = ["ForegroundProgram"]
 
@@ -29,6 +31,11 @@ class ForegroundProgram:
     pid: int
     name: str
     is_raw: bool  # canonical input and echo are both off
+    arguments: tuple[str, ...] = ()  # read where a script may run
+
+    SHELL_NAMES: ClassVar[frozenset[str]] = frozenset(
+        {"bash", "zsh", "fish", "sh", "dash"}
+    )
 
     # Linux names a tmux client by its process title, macOS by its executable.
     TMUX_NAMES: ClassVar[frozenset[str]] = frozenset({"tmux: client", "tmux"})
@@ -42,6 +49,16 @@ class ForegroundProgram:
         """
         return self.is_raw and self.name in self.TMUX_NAMES
 
+    @property
+    def is_shell(self) -> bool:
+        """Whether the leader is itself a shell, and so no program to name."""
+        return self.name in self.SHELL_NAMES
+
+    @property
+    def command(self) -> str:
+        """What the program is called, a script rather than its interpreter."""
+        return Invocation(self.name, self.arguments).command
+
     @classmethod
     def none(cls) -> Self:
         """Return the leader of a terminal that has none."""
@@ -53,7 +70,7 @@ class ForegroundProgram:
         try:
             pid = os.tcgetpgrp(master)
             flags = termios.tcgetattr(master)[3]
-            name = cls._name_of(pid)
+            name, arguments = cls._identity(pid)
             # A leader that changed meanwhile would pair one program's id with
             # another's terminal mode.
             if os.tcgetpgrp(master) != pid:
@@ -65,7 +82,18 @@ class ForegroundProgram:
                     number, "cannot read a terminal's foreground program: %s", error
                 )
             return cls.none()
-        return cls(pid, name, not flags & (termios.ICANON | termios.ECHO))
+        is_raw = not flags & (termios.ICANON | termios.ECHO)
+        return cls(pid, name, is_raw, arguments)
+
+    @classmethod
+    def _identity(cls, pid: int) -> tuple[str, tuple[str, ...]]:
+        """Return ``pid``'s name and, where a script may run, its arguments."""
+        name = cls._name_of(pid)
+        if not Invocation(name, ()).may_run_script:
+            return name, ()
+        arguments = ProcessArguments.of(pid)
+        executable = ProcessArguments.executable(pid)
+        return Invocation(name, arguments).runtime(executable), arguments
 
     @staticmethod
     def _name_of(pid: int) -> str:

@@ -17,6 +17,8 @@ from punt_lux.terminal.snapshot_encoding import SnapshotEncoding
 
 if TYPE_CHECKING:
     from punt_lux.pty.process_port import ProcessPort
+    from punt_lux.pty.program_watch import ProgramWatch
+    from punt_lux.pty.session_name import SessionName
     from punt_lux.pty.session_spec import SessionSpec
     from punt_lux.wire.model.messages.menu import ThemeName
 
@@ -31,8 +33,14 @@ class TerminalSession:
     _position: int
     _lifecycle: SessionLifecycle
     _exit: ProgramExit
+    _watch: ProgramWatch
 
-    def __new__(cls, spec: SessionSpec, process: ProcessPort) -> Self:
+    def __new__(
+        cls,
+        spec: SessionSpec,
+        process: ProcessPort,
+        watch: ProgramWatch,
+    ) -> Self:
         self = super().__new__(cls)
         self._spec = spec
         self._process = process
@@ -45,6 +53,8 @@ class TerminalSession:
         self._lifecycle = SessionLifecycle(spec.name, process)
         rule = HoldRule(spec.launcher.command)
         self._exit = ProgramExit(process, self._lifecycle, rule)
+        self._watch = watch
+        self._term.on_title(watch.note_title)
         return self
 
     @property
@@ -53,7 +63,16 @@ class TerminalSession:
 
     @property
     def label(self) -> str:
-        return self._spec.label
+        return self._watch.naming.label
+
+    @property
+    def naming(self) -> SessionName:
+        """The names this session holds."""
+        return self._watch.naming
+
+    def followed_name(self) -> str:
+        """Return the name its foreground program gives it now; empty for none."""
+        return self._watch.name()
 
     @property
     def position(self) -> int:
@@ -92,6 +111,7 @@ class TerminalSession:
             data = self._process.pump() + self._exit.notice()
             if data:
                 self._term.feed(data)
+                self._watch.fed(self._term)
                 self._position += len(data)
         return OutputChunk(self.name, start, data)
 
@@ -145,9 +165,13 @@ class TerminalSession:
         """The process id of the program this session runs."""
         return self._process.pid
 
+    def identity(self) -> dict[str, object]:
+        """Return the fields that name this session in a listing."""
+        return {**self._spec.identity(), "label": self._watch.naming.label}
+
     def describe(self) -> dict[str, object]:
         return {
-            **self._spec.identity(),
+            **self.identity(),
             "pid": self._process.pid,
             "position": self._position,
             "ended": self.ended,

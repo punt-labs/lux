@@ -101,6 +101,16 @@ MCP tools and their REST routes run one command class each.  The library calls
 the REST routes.  The Hub relays every request to the terminal helper and on
 to the daemon.
 
+A plain shell's frame is named after the program running in it (ADR-0010). Four
+times a second the daemon asks which process leads each running shell's
+terminal. A program that has led for 1.5 seconds gives the frame its title, if
+it set one while leading, and otherwise its command's name; half a second after
+the shell returns, so does \texttt{Terminal N}. A launcher's name never
+changes. The daemon announces a change as a \texttt{renamed} session event, and
+the terminal helper shows the window again under its new title. Titles and
+arguments are untrusted: they are bounded, stripped of control characters and
+kept out of logs. A new shell inherits no \texttt{TMUX} variables.
+
 Each session wears a theme, Dark until a Display says otherwise, and its
 parser answers colour and colour-scheme queries in it (ADR-0009). A Display
 sends \msg{theme} on its terminal connection after connecting and on each

@@ -348,6 +348,14 @@ your computer, Terminals. Each click opens one more shell in its own frame, titl
 with the lowest number no open terminal holds. A frame closes when its
 shell exits, and its close button (×) ends the shell.
 
+A shell's frame is named after the program running in it. Start `vim` and after
+about a second and a half the frame reads `vim`; quit and it reads `Terminal N`
+again. A command that finishes sooner, such as `ls`, changes nothing. A program
+that sets a terminal title shows that title, and a second frame of the same name
+reads `vim (2)`. A script run by Python or Node.js takes the script's name. A
+terminal started from a launcher keeps the launcher's name. When a name does not
+fit its frame's border, the host and owner are cut first and the last part last.
+
 From the keyboard, Ctrl+Shift+Return (Cmd+Return on macOS) opens a shell at once.
 Add Alt (Option on macOS) to choose first: the **New terminal** panel lists your
 hosts on the left and what each can start on the right. It opens on the selected

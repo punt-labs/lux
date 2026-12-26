@@ -1,4 +1,4 @@
-"""What the daemon knows about a session at birth: its id, label and request."""
+"""What the daemon knows about a session at birth: its id and request."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ class SessionSpec:
     SESSION_ENVIRONMENT: ClassVar[str] = "LUX_TERM_SESSION"
 
     name: str
-    label: str
     request: NewRequest
     launcher: Launcher = Launcher.SHELL
 
@@ -47,6 +46,5 @@ class SessionSpec:
         """Return the fields that name this session in a listing."""
         return {
             "session": self.name,
-            "label": self.label,
             "launcher": self.request.launcher,
         }

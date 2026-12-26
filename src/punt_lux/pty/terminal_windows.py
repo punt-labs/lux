@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.pty.listed_session import ListedSession
+from punt_lux.pty.shown_window import ShownWindow
 from punt_lux.pty.sync_plan import SyncPlan
 from punt_lux.pty.terminal_scenes import TerminalScenes
 from punt_lux.wire.operations import OpError
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from punt_lux.pty.menu_clients import TerminalClients
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.operations.query_scenes import SceneSummary
@@ -36,19 +40,24 @@ class TerminalWindows:
 
     _clients: TerminalClients
     _scenes: TerminalScenes
-    _shown: set[str]
+    _shown: dict[str, ShownWindow]
 
     def __new__(cls, clients: TerminalClients) -> Self:
         self = super().__new__(cls)
         self._clients = clients
         self._scenes = TerminalScenes()
-        self._shown = set()
+        self._shown = {}
         return self
 
     @property
     def shown(self) -> frozenset[str]:
         """The session ids with a window."""
         return frozenset(self._shown)
+
+    @property
+    def titles(self) -> Mapping[str, str]:
+        """Each window's title, by session id."""
+        return MappingProxyType({s: w.title for s, w in self._shown.items()})
 
     async def refresh(self) -> None:
         """Learn which windows the Hub holds.
@@ -63,19 +72,25 @@ class TerminalWindows:
         if isinstance(result, OpError):
             raise self._unreadable(result.reason)
         mine = self._clients.client().identity
+        titles = {frame.frame_id: frame.title for frame in result.frames}
         self._shown = {
-            self._scenes.session_of(scene.local_id)
+            self._scenes.session_of(scene.local_id): ShownWindow(
+                titles.get(scene.frame_id, ""), scene.status == "quarantined"
+            )
             for scene in result.scenes
             if self._scenes.owns(scene.local_id) and self._is_mine(scene, mine)
         }
 
     async def open(self, session: ListedSession) -> None:
-        """Show ``session`` in its own window; a window already shown stays.
+        """Show ``session`` in its own window, titled with its label.
+
+        A window already so titled is not sent again, nor is a quarantined one.
 
         Raises:
             WindowRefusedError: The Hub is unreachable or refused the scene.
         """
-        if session.session in self._shown:
+        window = self._shown.get(session.session)
+        if window is not None and window.keeps(session.label):
             return
         request = self._scenes.for_session(session)
         try:
@@ -84,7 +99,7 @@ class TerminalWindows:
             raise self._failure("shown", session.session, str(error)) from error
         if isinstance(result, OpError):
             raise self._failure("shown", session.session, result.reason)
-        self._shown.add(session.session)
+        self._shown[session.session] = ShownWindow(session.label)
 
     async def close(self, session_id: str) -> None:
         """Remove ``session_id``'s window and nothing else.
@@ -104,7 +119,7 @@ class TerminalWindows:
         # absent owner; the window is gone, which is what was asked.
         if isinstance(result, OpError) and result.code != "not_found":
             raise self._failure("removed", session_id, result.reason)
-        self._shown.discard(session_id)
+        self._shown.pop(session_id, None)
 
     async def clear(self) -> None:
         """Remove every window this helper shows, as it stops.

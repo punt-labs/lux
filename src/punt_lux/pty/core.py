@@ -20,6 +20,8 @@ from punt_lux.pty.session_refusal import (
 from punt_lux.pty.token_ledger import TokenLedger
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.pty.session import TerminalSession
     from punt_lux.terminal.output import OutputChunk
     from punt_lux.wire.stream.new_request import NewRequest
@@ -42,13 +44,14 @@ class SessionCore:
         limit: int = 16,
         token_cap: int = 256,
         catalogue: LauncherCatalogue | None = None,  # None: the user's own file
+        clock: Callable[[], float] = time.monotonic,
     ) -> Self:
         if limit < 1:
             raise ValueError("session limit must be positive")
         self = super().__new__(cls)
-        self._live = LiveSessions()
+        self._live = LiveSessions(clock)
         self._pending = ProcessRetirement()
-        self._birth = SessionBirth(factory, self._pending)
+        self._birth = SessionBirth(factory, self._pending, clock)
         self._ledger = TokenLedger(token_cap)
         self._limit = limit
         self._catalogue = catalogue or LauncherCatalogue(LauncherFile.default())
@@ -83,9 +86,9 @@ class SessionCore:
             raise SessionError(
                 "terminal session limit reached; close a terminal, then try again"
             )
-        spec = self._live.spec(request, launcher)
+        spec, naming = self._live.spec(request, launcher)
         try:
-            session = self._birth.start(spec, self._ledger.admit(request))
+            session = self._birth.start(spec, naming, self._ledger.admit(request))
         except Exception:
             if self._pending.contains(spec.name):
                 # A process the start could not end: name its token for shutdown.
@@ -102,6 +105,10 @@ class SessionCore:
     def _held_names(self) -> set[str]:
         """Every session the daemon still owns, live or in cleanup."""
         return {s.name for s in self._live} | set(self._pending.survivors())
+
+    def renames(self) -> tuple[str, ...]:
+        """Follow each shell's program; return the sessions renamed since asked."""
+        return self._live.renames()
 
     def attach(self, name: str) -> TerminalSession:
         """Return the live session ``name``; resuming never starts a shell."""

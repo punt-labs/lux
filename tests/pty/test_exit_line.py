@@ -7,7 +7,9 @@ import pytest
 pytest.importorskip("pyghostty")
 
 from punt_lux.pty.launcher import Launcher
+from punt_lux.pty.program_watch import ProgramWatch
 from punt_lux.pty.session import TerminalSession
+from punt_lux.pty.session_name import SessionName
 from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.terminal.ffi import Terminal
 from punt_lux.terminal.ffi_snapshot import active_screen_vt
@@ -22,9 +24,11 @@ def _screen_after(leftover: bytes) -> Terminal:
     """Return the screen of a launcher that printed, left ``leftover`` and failed."""
     process = FakeProcess(output=[b"building\r\n" + leftover])
     spec = SessionSpec(
-        "t0.1", "Build", NewRequest(1, "", launcher="Build"), Launcher("Build", "make")
+        "t0.1", NewRequest(1, "", launcher="Build"), Launcher("Build", "make")
     )
-    session = TerminalSession(spec, process)
+    session = TerminalSession(
+        spec, process, ProgramWatch(process, SessionName("Build"))
+    )
     session.pump()
     process.exit(1)
     session.pump()

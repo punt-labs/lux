@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Set
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Self
 
@@ -22,22 +22,23 @@ class SyncPlan:
         cls,
         listed: Mapping[str, str],
         events: Iterable[SessionEvent],
-        shown: Set[str],
+        shown: Mapping[str, str],
     ) -> Self:
         """Bring a listing up to date with the events buffered since it was asked.
 
         The listing is the authority at the moment it was taken; the events
         carry it forward. An exit wins over a creation of the same id, because
-        ids are never reused.
+        ids are never reused. ``shown`` maps each window's session to its title;
+        a window titled otherwise than its session is opened again.
         """
         live = cls._live(listed, tuple(events))
         return cls(
             tuple(
                 ListedSession(session, label, "running")
                 for session, label in live.items()
-                if session not in shown
+                if shown.get(session) != label
             ),
-            tuple(sorted(shown - live.keys())),
+            tuple(sorted(shown.keys() - live.keys())),
         )
 
     @staticmethod
@@ -45,5 +46,5 @@ class SyncPlan:
         listed: Mapping[str, str], events: tuple[SessionEvent, ...]
     ) -> dict[str, str]:
         ended = {e.session for e in events if e.kind == "ended"}
-        born = {e.session: e.label for e in events if e.kind == "created"}
-        return {s: n for s, n in {**listed, **born}.items() if s not in ended}
+        named = {e.session: e.label for e in events if e.kind != "ended"}
+        return {s: n for s, n in {**listed, **named}.items() if s not in ended}

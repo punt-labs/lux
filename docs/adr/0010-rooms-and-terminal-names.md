@@ -265,7 +265,10 @@ The first rule that applies wins.
   process is `node`, `bun` or `python*`, the name is that of the script or
   module it runs, without its extension: `python3 deploy.py` shows as `deploy`,
   `python3 -m pytest` as `pytest`. With `-c` or `-e` there is no script, and the
-  interpreter's name stands.
+  interpreter's name stands. So it does whenever the script is uncertain: after
+  an option of `node` or `bun` that Lux does not know, only an argument with a
+  script's suffix (`.js`, `.ts` and their variants) is taken, because the
+  argument could be that option's value, and a secret.
 - A leader that is itself a shell (`bash`, `zsh`, `fish`, `sh`, `dash`) is not
   a program. The name stays `Terminal N`.
 - **Trimmed:** control characters; a run of status glyphs at the start that a
@@ -275,7 +278,7 @@ The first rule that applies wins.
   is cut to the label limit.
 - **ssh:** a remote prompt sets `user@host: ~/dir` while `ssh` leads. For a
   title of that shape the name is the host alone, so it does not change on every
-  `cd`. A remote tmux title, `host :: session`, stays as sent.
+  `cd`. A remote tmux title, `host :: session`, shows as `host: session`.
 - **A status glyph is exactly one of:** U+002A, U+00B7, U+2022, U+200D,
   U+23E9 to U+23FA, U+25A0 to U+25FF, U+2600 to U+27BF, U+2800 to U+28FF,
   U+2B00 to U+2BFF, U+FE0F and U+1F300 to U+1FAFF.
@@ -283,6 +286,9 @@ The first rule that applies wins.
 - **tmux:** this host's name and the `::` after it are removed from the
   front, matching the full or short name in any case. `pembroke :: lux` shows as `lux`. Another host's name is kept,
   because it says where you are.
+- **A title is one part of the name.** Every `::` left in a title becomes one colon.
+  A program cannot then imitate another frame's `host :: owner :: label`, and a
+  narrow border does not cut a remote host off as if it were the owner.
 - **No flicker:** a new program name is used after the program has led for 1.5
   seconds, so `ls` and `git status` change nothing. The name goes back 0.5
   seconds after the shell returns. A title that keeps changing updates the name
@@ -428,13 +434,16 @@ the front by itself; only the Room's selected frame gets focus.
 | --- | --- |
 | `SessionName` (new, `pty/`) | One session's default, launcher, typed and followed names, and which shows. Takes the label out of the frozen `SessionSpec` |
 | `ProgramTitle` (new) | Trimming a title, the tmux host rule included |
+| `NameText`, `LocalHost` (new) | Making a program's text bounded and safe to show; this machine's name in its two forms |
+| `Invocation`, `ProcessArguments` (new) | The interpreter rule; reading another process's arguments on Linux and macOS |
 | `terminal/ffi.py` (changed) | The title-set callback, beside the other native calls (ADR-0002) |
-| `ForegroundProgram` (changed) | Also the command's name, through the interpreter rule. `name` stays the process name, which the tmux check reads |
+| `ForegroundProgram` (changed) | Also the command's name, from its `Invocation`. `name` stays the process name, which the tmux check reads |
 | `NameFollower` (new) | Who leads, when the title was last set, and the 1.5 s, 0.5 s and 1 s delays |
+| `ProgramWatch` (new) | One session's names and follower: credits a title to the program leading when the parser returns |
 | `SessionLabels` (changed) | Uniqueness when a live session changes its label |
 | `SessionRoster` (changed) | Publishes `renamed` |
 | `RenameRequest` (new, `wire/stream/`) | The request: session and label; empty clears |
-| `TerminalWindows`, `SyncPlan` (changed) | Hold each window's current title and status, and show it again only when the daemon's label differs and it is not quarantined |
+| `TerminalWindows`, `SyncPlan` (changed), `ShownWindow` (new) | Hold each window's current title and status, and show it again only when the daemon's label differs and it is not quarantined |
 
 **Showing a window again.** `scene ls` already returns each scene's status and
 each frame's title, so `refresh` keeps both. A window is shown again only when
@@ -444,7 +453,7 @@ session next changes name after the quarantine ends. A `renamed` event
 refreshes before it shows, and `TerminalKeeper` handles it apart from
 `created`.
 
-The daemon looks at each running shell's foreground leader about twice a
+The daemon looks at each running shell's foreground leader four times a
 second, whether or not it has written anything.
 
 ## Which terminal a frame came from
@@ -608,9 +617,9 @@ and no terminal wire change**. Agents pick the headers up when they next start.
 
 ### Unit 5: Names follow the program
 
-- Files: `pty/{foreground_program,session_name,program_title,name_follower,session,session_spec,session_labels,live_sessions,session_roster,server,sync_plan,terminal_windows,terminal_keeper}.py`,
+- Files: `pty/{foreground_program,invocation,process_arguments,name_text,local_host,session_name,program_title,name_follower,program_watch,shown_window,session,session_spec,session_labels,live_sessions,session_roster,server,sync_plan,terminal_windows,terminal_keeper}.py`,
   `wire/stream/session_events.py`, `src/punt_lux/terminal/` (reading the
-  title), `display/theme/{tile_name,elided_text}.py`, `pty/environment.py`
+  title), `display/theme/{tile_name,elided_name}.py`, `pty/environment.py`
   (a new shell gets no inherited `TMUX` or `TMUX_PANE`)
 - Tests: each row of section 9; a prompt title is ignored; `ls` changes
   nothing; glyphs and the tmux host are trimmed; `(2)`; a launcher keeps its

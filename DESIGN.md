@@ -12062,3 +12062,44 @@ Super shortcuts to Ctrl+Alt.
 - `keymap.toml` accepts Alt+Shift with a digit for any action off macOS.
 - OpenCode needs the same two headers in its own configuration. Until then its
   frames open in the Room on screen.
+
+## DES-148: A terminal's name follows the program in it
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-26
+
+**Tracker:** PL-2527
+
+**Builds on:** DES-100 (qualified names), DES-106 (sessions), DES-134 (names in
+borders), DES-139 (launchers).
+
+**Context.** This is the fifth unit of
+[ADR-0010](docs/adr/0010-rooms-and-terminal-names.md), whose section 9 holds the
+naming rules. `Terminal 3` does not say what is in it. Both sources of a better
+name, a title and a process's arguments, are text Lux did not write.
+
+**Decision.**
+
+1. *The terminal daemon decides the name.* It asks four times a second which
+   program leads each shell's terminal. A name is taken after 1.5 seconds and
+   given back after half a second, so short commands change nothing.
+2. *A title counts only for the program that set it.* The parser's callback only
+   marks that a title was set. It is read when the parser returns and credited to
+   the program leading then, so a shell's prompt title never names the next
+   program.
+3. *A title is one part of the name.* Every `::` in it becomes one colon, so a program
+   or a remote host cannot imitate another frame's full name.
+4. *An uncertain script is not guessed.* When Lux cannot tell a script from an
+   option's value or from code typed on the command line, the interpreter's name
+   stands. Those arguments can hold secrets.
+5. *A rename shows the window again, and nothing else.* Its place, size, dock
+   position and the selection stay. The helper reads the Hub's state first, so a
+   window held out of replication is not published by a rename.
+
+**Consequences.**
+
+- The terminal daemon restarts once, which ends its sessions. The terminal wire
+  version stays 9.
+- OpenCode's and `claude`'s own titles, and process arguments on a real Mac, are
+  untested.

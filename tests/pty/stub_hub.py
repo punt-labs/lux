@@ -22,7 +22,7 @@ from punt_lux.wire.operations import (
 )
 from punt_lux.wire.operations.query_ownership import SceneOwner
 from punt_lux.wire.operations.query_quarantine import QuarantineInfo
-from punt_lux.wire.operations.query_scenes import SceneSummary
+from punt_lux.wire.operations.query_scenes import FrameSummary, SceneSummary
 
 _GENERATION = FrameGeneration(boot="stub-boot", serial=1)
 
@@ -226,7 +226,17 @@ class StubHub:
             )
             for name in [*self._scenes, *sorted(self._foreign)]
         ]
-        return SceneList(scenes=rows, frames=[])
+        frames = [
+            FrameSummary(
+                frame_id=name,
+                title=request.title or name,
+                scene_count=1,
+                scene_ids=[f"hub:{name}"],
+                layout="tab",
+            )
+            for name, request in self._scenes.items()
+        ]
+        return SceneList(scenes=rows, frames=frames)
 
     def _require_up(self) -> None:
         if self._down:

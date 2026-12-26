@@ -11,7 +11,7 @@ is checked in one place.
 from __future__ import annotations
 
 import weakref
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Protocol, Self, cast
 
 from pyghostty import (
     Terminal as NativeTerminal,
@@ -23,6 +23,8 @@ from pyghostty._ffi import union_fn  # private: calls that pass a union by value
 from pyghostty.core import init_sized  # sized-struct allocator
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from pyghostty._ffi import GhosttySelectionPointer, GhosttyTerminalImpl, Pointer
 
 __all__ = [
@@ -35,6 +37,7 @@ __all__ = [
     "snapshot_version",
     "string_value",
     "terminal_title",
+    "watch_title",
 ]
 
 # ghostty_terminal_scroll_viewport takes a tagged union *by value*. cffi in ABI
@@ -52,6 +55,27 @@ _scroll_viewport = union_fn(
     "ghostty_terminal_scroll_viewport",
     "GhosttyResult(*)(GhosttyTerminal, LuxScrollViewport)",
 )
+
+
+class _TitleFfi(Protocol):
+    """The part of cffi that pyghostty's stubs leave out."""
+
+    def callback(
+        self, signature: str, called: Callable[[object, object], None]
+    ) -> object: ...
+
+
+class _TitleLibrary(Protocol):
+    """The title option, which pyghostty's stubs leave out."""
+
+    GHOSTTY_TERMINAL_OPT_TITLE_CHANGED: int
+
+    def ghostty_terminal_set(
+        self,
+        terminal: Pointer[GhosttyTerminalImpl],
+        option: int,
+        value: object,
+    ) -> int: ...
 
 
 class Terminal(NativeTerminal):
@@ -105,6 +129,24 @@ class GhosttyAccess:
         return GhosttyAccess.string_value(term, lib.GHOSTTY_TERMINAL_DATA_TITLE)
 
     @staticmethod
+    def watch_title(term: Terminal, changed: Callable[[], None]) -> object:
+        """Call ``changed`` each time a program sets the title, a repeat included.
+
+        Returns the registered callback. The library keeps only its raw function
+        pointer, so the caller holds it for as long as ``term`` is fed.
+        """
+        binding = cast("_TitleFfi", ffi)
+        library = cast("_TitleLibrary", lib)
+        callback = binding.callback(
+            "GhosttyTerminalTitleChangedFn", lambda _terminal, _userdata: changed()
+        )
+        option = library.GHOSTTY_TERMINAL_OPT_TITLE_CHANGED
+        if library.ghostty_terminal_set(term.native_handle, option, callback):
+            msg = "libghostty-vt refused the title callback"
+            raise RuntimeError(msg)
+        return callback
+
+    @staticmethod
     def snapshot_version() -> str:
         """Identify the binary snapshot format this process can decode.
 
@@ -120,4 +162,5 @@ handle = GhosttyAccess.handle
 scroll_viewport = GhosttyAccess.scroll_viewport
 string_value = GhosttyAccess.string_value
 terminal_title = GhosttyAccess.terminal_title
+watch_title = GhosttyAccess.watch_title
 snapshot_version = GhosttyAccess.snapshot_version

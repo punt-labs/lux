@@ -14,7 +14,9 @@ pytest.importorskip("pyghostty")
 
 from punt_lux.pty.holder import PtyHolder
 from punt_lux.pty.launcher import Launcher
+from punt_lux.pty.program_watch import ProgramWatch
 from punt_lux.pty.session import TerminalSession
+from punt_lux.pty.session_name import SessionName
 from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.terminal.snapshot import restore_binary
 from punt_lux.wire.stream.new_request import NewRequest
@@ -26,11 +28,9 @@ LEAVE_A_JOB = "set -m; sleep 30 & echo job=$!; "
 def _run(argv: list[str], command: str) -> tuple[str, str]:
     """Run ``argv`` as a session until it stops running; return state and screen."""
     launcher = Launcher("Tool", command) if command else Launcher.SHELL
-    spec = SessionSpec(
-        "t0.1", "Tool", NewRequest(1, "", launcher=launcher.name), launcher
-    )
+    spec = SessionSpec("t0.1", NewRequest(1, "", launcher=launcher.name), launcher)
     process = PtyHolder(argv)
-    session = TerminalSession(spec, process)
+    session = TerminalSession(spec, process, ProgramWatch(process, SessionName("Tool")))
     screen = ""
     try:
         deadline = time.monotonic() + 8

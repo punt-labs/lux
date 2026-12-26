@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self
 
+from punt_lux.pty.program_watch import ProgramWatch
 from punt_lux.pty.session import TerminalSession
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.pty.process_factory import ProcessCreator
     from punt_lux.pty.process_port import ProcessPort
     from punt_lux.pty.process_retirement import ProcessRetirement
+    from punt_lux.pty.session_name import SessionName
     from punt_lux.pty.session_spec import SessionSpec
     from punt_lux.pty.token_admission import Admission
 
@@ -18,13 +22,21 @@ if TYPE_CHECKING:
 class SessionBirth:
     _factory: ProcessCreator
     _pending: ProcessRetirement
+    _clock: Callable[[], float]
 
-    def __new__(cls, factory: ProcessCreator, pending: ProcessRetirement) -> Self:
+    def __new__(
+        cls,
+        factory: ProcessCreator,
+        pending: ProcessRetirement,
+        clock: Callable[[], float],
+    ) -> Self:
         self = super().__new__(cls)
-        self._factory, self._pending = factory, pending
+        self._factory, self._pending, self._clock = factory, pending, clock
         return self
 
-    def start(self, spec: SessionSpec, admission: Admission) -> TerminalSession:
+    def start(
+        self, spec: SessionSpec, naming: SessionName, admission: Admission
+    ) -> TerminalSession:
         """Fork ``spec``'s process and build its session, reporting to ``admission``.
 
         A fork that fails withdraws the admission: no process exists, so the
@@ -41,23 +53,29 @@ class SessionBirth:
         except BaseException:
             admission.rollback()
             raise
-        return self._seat(spec, process, admission)
+        return self._seat(spec, naming, process, admission)
 
     def _seat(
-        self, spec: SessionSpec, process: ProcessPort, admission: Admission
+        self,
+        spec: SessionSpec,
+        naming: SessionName,
+        process: ProcessPort,
+        admission: Admission,
     ) -> TerminalSession:
         """Build the session of a process that forked, or fail the start."""
         admission.forked(process.pid)
         self._pending.add(spec.name, process)
         try:
-            session = TerminalSession(spec, process)
+            session = TerminalSession(
+                spec, process, ProgramWatch(process, naming, self._clock)
+            )
         except BaseException as error:
             failure = self._failed_start(spec.name, process, error)
             if failure is error:
                 raise
             raise failure from failure.__cause__
         self._pending.forget(spec.name)
-        admission.bind(spec.identity())
+        admission.bind(session.identity())
         return session
 
     def _failed_start(
