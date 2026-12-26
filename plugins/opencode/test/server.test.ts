@@ -317,6 +317,7 @@ test('manager records one summary without a turn and never exposes the shared ro
   let refusal = false
   let hidden = false
   const history: unknown[] = []
+  const routed: unknown[] = []
   const preferences = new Map<string, unknown>()
   const ctx = {
     location: { directory: '/test', project: { id: 'p' } },
@@ -353,10 +354,11 @@ test('manager records one summary without a turn and never exposes the shared ro
   const sessions = new Sessions({
     verify: async () => '/test',
     authorize: async () => undefined,
-    connect: async () => ({
+    connect: async (_identity, origin) => ({
       connectionID: 'owner',
       close: async () => undefined,
-      async call(name) {
+      async call(name, _args, _signal, source = origin) {
+        routed.push(source)
         if (refusal) {
           return { content: [], isError: true }
         }
@@ -379,8 +381,32 @@ test('manager records one summary without a turn and never exposes the shared ro
   const run = (name: string, extra: object = {}) =>
     handlers[name]!({ sessionID: 'ses_test', ...extra }, { signal: AbortSignal.timeout(3000) })
   try {
-    assert.deepEqual(await run('sidebar'), { status: 'disconnected', scenes: [], wake: false })
+    const origin = { terminal: 't-123', pane: '' }
+    assert.deepEqual(await run('sidebar', { origin }), {
+      status: 'disconnected',
+      scenes: [],
+      wake: false,
+    })
     await run('run', { action: { verb: 'ping' } })
+    assert.deepEqual(routed.at(-1), origin)
+    await run('sidebar', { sessionID: 'ses_peer', origin: { terminal: 't-peer', pane: '' } })
+    const pending = sessions.call(
+      'ses_test',
+      'scene_show',
+      { scene_id: 'test' },
+      AbortSignal.timeout(3000),
+    )
+    await run('sidebar', { selected: true, origin: { terminal: 't-moved', pane: '%3' } })
+    await pending
+    assert.deepEqual(routed.at(-1), origin)
+    await sessions.call('ses_test', 'ping', {}, AbortSignal.timeout(3000))
+    assert.deepEqual(routed.at(-1), { terminal: 't-moved', pane: '%3' })
+    await run('connect', { origin })
+    const passive = { terminal: 't-background', pane: '' }
+    await run('sidebar', { origin: passive })
+    await run('connect', { origin: passive, automatic: true })
+    await sessions.call('ses_test', 'ping', {}, AbortSignal.timeout(3000))
+    assert.deepEqual(routed.at(-1), origin)
     assert.equal(history.length, 1)
     assert.match(JSON.stringify(history), /"resume":false/)
     assert.deepEqual(await run('snapshot'), {

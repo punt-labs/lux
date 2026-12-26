@@ -12,13 +12,31 @@ import { Sessions } from '../src/sessions.ts'
 const input = z.object({
   method: z.string(),
   id: z.number().optional(),
-  params: z.object({ cursor: z.string().optional() }).optional(),
+  params: z.object({ cursor: z.string().optional(), name: z.string().optional() }).optional(),
 })
 
-for (const stateful of [false, true]) {
-  test(`MCP handshake with stateful=${stateful}`, { timeout: 10000 }, async (t) => {
+for (const [scenario, stateful, terminal, pane] of [
+  ['stateless', false, '', ''],
+  ['tmux', true, 't-origin.1', '%42'],
+  ['Lux terminal', true, 't-origin.1', ''],
+  ['outside Lux', true, '', ''],
+  ['malformed', true, 't-invalid\nheader', '%2\rbad'],
+] as const) {
+  test(`MCP handshake and origin: ${scenario}`, { timeout: 10000 }, async (t) => {
     const operations: string[] = []
+    const origins = new Set<unknown>()
+    const senders = new Map<string, unknown>()
+    const previous = process.env
+    t.after(() => {
+      process.env = previous
+    })
+    process.env = { ...previous, LUX_TERM_SESSION: terminal, TMUX_PANE: pane }
     const server = createServer((req, res) => {
+      const source = [
+        req.headers['x-lux-origin-terminal'] ?? '',
+        req.headers['x-lux-origin-in-tmux'] ?? '',
+      ]
+      origins.add(source)
       if (req.method === 'DELETE') {
         operations.push('delete')
         res.writeHead(204).end()
@@ -31,6 +49,9 @@ for (const stateful of [false, true]) {
       void text(req)
         .then((body) => {
           const { id, method, params } = input.parse(JSON.parse(body))
+          if (params?.name) {
+            senders.set(params.name, source)
+          }
           operations.push(method)
           if (id === undefined) {
             res.writeHead(202).end()
@@ -85,11 +106,31 @@ for (const stateful of [false, true]) {
         { type: 'text', text: 'pong' },
       ])
       await assert.rejects(hub.call('ping', {}, AbortSignal.abort()), { name: 'AbortError' })
+      if (scenario === 'Lux terminal') {
+        await Promise.all([
+          hub.call('scene_show', {}, AbortSignal.timeout(3000), { terminal: 't-first', pane: '' }),
+          hub.call('scene_table', {}, AbortSignal.timeout(3000), {
+            terminal: 't-second',
+            pane: '%2',
+          }),
+        ])
+        assert.deepEqual(senders.get('scene_show'), ['t-first', ''])
+        assert.deepEqual(senders.get('scene_table'), ['t-second', '%2'])
+        origins.delete(senders.get('scene_show'))
+        origins.delete(senders.get('scene_table'))
+      }
     } finally {
       await hub.close()
     }
-    assert.equal(operations.filter((op) => op === 'tools/call').length, 1)
+    assert.equal(
+      operations.filter((op) => op === 'tools/call').length,
+      scenario === 'Lux terminal' ? 3 : 1,
+    )
     assert.equal(operations.at(-1), 'delete')
+    const expected = scenario === 'malformed' ? ['', ''] : [terminal, pane]
+    for (const source of origins) {
+      assert.deepEqual(source, expected)
+    }
   })
 }
 
