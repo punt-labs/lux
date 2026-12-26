@@ -8,14 +8,15 @@ from punt_lux.display.tiling.direction import Direction
 from punt_lux.display.tiling.floating_frames import FloatingFrames
 from punt_lux.display.tiling.focus_ring import FocusRing
 from punt_lux.display.tiling.frame_modes import FrameModes
+from punt_lux.display.tiling.name_editing import NameEditing
 from punt_lux.display.tiling.place_key import PlaceKey
 from punt_lux.display.tiling.place_memory import PlaceMemory
 from punt_lux.display.tiling.placement import Placement
-from punt_lux.display.tiling.room_naming import RoomNaming
 from punt_lux.display.tiling.rooms import Rooms
 from punt_lux.display.tiling.tile_action import (
     MoveToRoom,
     NameRoom,
+    RenameTerminal,
     SwitchRoom,
     TileAction,
 )
@@ -63,15 +64,15 @@ class TileLayout:
     _floats: FloatingFrames
     _modes: FrameModes
     _memory: PlaceMemory
-    _naming: RoomNaming
+    _editing: NameEditing
     _focus_request: HubScopedKey | None  # PY-TS-14 OK: absence is the contract
     _seen: frozenset[HubScopedKey]  # on screen when last asked, or new since
     __slots__ = (
+        "_editing",
         "_floats",
         "_focus_request",
         "_memory",
         "_modes",
-        "_naming",
         "_port",
         "_ring",
         "_rooms",
@@ -93,7 +94,7 @@ class TileLayout:
         self._memory = PlaceMemory(self._rooms, self._floats, self._ring)
         self._focus_request = None
         self._seen = frozenset()
-        self._naming = RoomNaming(self._rooms)
+        self._editing = NameEditing(self._rooms, port)
         return self
 
     # -- what the layout answers ---------------------------------------------
@@ -113,9 +114,9 @@ class TileLayout:
         )
 
     @property
-    def naming(self) -> RoomNaming:
-        """Return the naming of the Room on screen."""
-        return self._naming
+    def editing(self) -> NameEditing:
+        """Return the name fields, of which one is open at a time."""
+        return self._editing
 
     @property
     def rooms(self) -> Rooms:
@@ -201,7 +202,7 @@ class TileLayout:
         """Go to the Room holding ``frame`` and select it: the user asked for it."""
         if frame not in self._rooms:
             return
-        self._naming.cancel_name()
+        self._editing.cancel_name()
         self._switch(self._rooms.holding(frame).number)
         self._select(frame)
 
@@ -214,7 +215,7 @@ class TileLayout:
         popup_open: bool,
     ) -> None:
         """Let the pointer move selection to ``frame`` under the ring's rules."""
-        if self._is_covered or self._naming.is_naming:
+        if self._is_covered or self._editing.is_naming:
             return
         before = self.selected
         if self._ring.pointer_over(
@@ -246,6 +247,7 @@ class TileLayout:
             self._discard(frame)
         live = set(on_screen)
         for gone in [f for f in self._ring.history if f not in live]:
+            self._editing.terminal.forget(gone)
             if gone in docked:
                 self._floats.shelve(gone)
             else:
@@ -276,9 +278,12 @@ class TileLayout:
         """Do what ``action`` asks; ignore what cannot apply."""
         self._user_acted()
         if isinstance(action, NameRoom):
-            self._naming.open_field()
+            self._editing.open_room_field()
             return
-        self._naming.cancel_name()  # anything else asked for cancels the edit
+        if isinstance(action, RenameTerminal):
+            self._editing.open_terminal_field(self.selected)
+            return
+        self._editing.cancel_name()  # anything else asked for cancels the edit
         if isinstance(action, SwitchRoom):
             self._switch(action.number)
         elif isinstance(action, MoveToRoom):

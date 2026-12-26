@@ -75,6 +75,10 @@ class SessionRoster:
             return original
         return self.create(request).describe()
 
+    def rename(self, name: str, typed: str) -> str:
+        """Rename ``name``; the next sweep tells watchers of every label changed."""
+        return self._core.rename(name, typed)
+
     def describe(self) -> list[dict[str, object]]:
         """List every session the daemon holds."""
         return self._core.describe()

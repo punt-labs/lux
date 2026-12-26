@@ -61,8 +61,9 @@ class LiveSessions:
         self, request: NewRequest, launcher: Launcher
     ) -> tuple[SessionSpec, SessionName]:
         """Name a session about to start: a fresh id and a label no other reserves."""
-        label = self._labels.unique(request.label, launcher.name)
-        if request.label:
+        asked = SessionName.spelled(request.label)
+        label = self._labels.unique(asked, launcher.name)
+        if asked:
             naming = SessionName.given(label)
         elif launcher.name:
             naming = SessionName.launched(label)
@@ -84,10 +85,41 @@ class LiveSessions:
                 session.name
                 for session in self._sessions.values()
                 if session.running
-                and session.naming.follows
-                and self._labels.follow(session.name, session.followed_name())
+                and not session.naming.is_launchers
+                and self._follow(session)
             ]
         return tuple(n for n in dict.fromkeys(renamed) if n in self._sessions)
+
+    def rename(self, name: str, typed: str) -> str:
+        """Give ``name`` what a person typed and return the label it now shows.
+
+        A blank ``typed`` clears the typed name, so the program's shows again.
+
+        Raises:
+            SessionNotFoundError: No running or held session is ``name``.
+            SessionRejectedError: The name cannot be taken.
+        """
+        session = self.live_session(name)
+        if session is None:
+            raise SessionNotFoundError("this terminal has closed")
+        label, before = SessionName.spelled(typed), session.label
+        # A followed name keeps its number while its base holds, so asking for
+        # what is already typed, nothing included, must not look again.
+        if label == session.naming.typed:
+            return before
+        renumbered = self._labels.type_as(name, label)
+        if not label and session.running:
+            self._follow(session)
+        self._renamed += renumbered
+        if session.label != before:
+            self._renamed.append(name)
+        return session.label
+
+    def _follow(self, session: TerminalSession) -> bool:
+        """Look at ``session``'s program; return whether its label changed."""
+        # Asked even under a typed name, so the watch stays current and clearing
+        # that name shows the right program at once.
+        return self._labels.follow(session.name, session.followed_name())
 
     def get(self, name: str) -> TerminalSession:
         """Return the held session ``name``; ``KeyError`` when none is held."""

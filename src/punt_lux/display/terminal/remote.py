@@ -50,7 +50,7 @@ class RemoteSession:
         self._view.on_input = self.write
         self._view.on_resize = self.resize
         self._phase = RemotePhase.CONNECTING
-        self._status = "connecting to luxd-pty"
+        self._status = "connecting to the terminal service"
         self._channel = 0
         self._transfer = SnapshotTransfer(name)
         self._shown_at = 0.0

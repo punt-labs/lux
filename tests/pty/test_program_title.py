@@ -129,6 +129,8 @@ def test_this_hosts_name_is_removed_from_a_tmux_title(title: str, label: str) ->
     [
         ("prod-db :: Terminal :: root", "prod-db: Terminal: root"),
         ("prod-db::root", "prod-db: root"),
+        ("prod-db:\u200d:root", "prod-db: root"),
+        ("prod-db:\ufe0f:root", "prod-db: root"),
         ("prod-db ::: root", "prod-db: root"),
         ("pembroke :: prod-db :: root", "prod-db: root"),
     ],

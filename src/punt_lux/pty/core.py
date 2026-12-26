@@ -110,6 +110,15 @@ class SessionCore:
         """Follow each shell's program; return the sessions renamed since asked."""
         return self._live.renames()
 
+    def rename(self, name: str, typed: str) -> str:
+        """Give ``name`` a typed name and return the label it now shows.
+
+        Raises:
+            SessionNotFoundError: No running or held session is ``name``.
+            SessionRejectedError: The name cannot be taken.
+        """
+        return self._live.rename(name, typed)
+
     def attach(self, name: str) -> TerminalSession:
         """Return the live session ``name``; resuming never starts a shell."""
         return self._live.running(name)

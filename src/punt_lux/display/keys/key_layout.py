@@ -18,6 +18,7 @@ from punt_lux.display.keys.shortcut import Shortcut
 from punt_lux.display.tiling.tile_action import (
     MoveToRoom,
     NameRoom,
+    RenameTerminal,
     SwitchRoom,
     TileAction,
 )
@@ -104,7 +105,12 @@ class KeyLayout:
                 for a, c in self._chords.items()
                 if isinstance(
                     target := a.target,
-                    TileAction | SwitchRoom | MoveToRoom | NameRoom | DisplayCommand,
+                    TileAction
+                    | SwitchRoom
+                    | MoveToRoom
+                    | NameRoom
+                    | RenameTerminal
+                    | DisplayCommand,
                 )
             },
         )

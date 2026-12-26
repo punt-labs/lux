@@ -19,6 +19,7 @@ from punt_lux.display.room_strip import ChipPairs, RoomStrip
 from punt_lux.display.room_wheel import RoomWheel
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
+from punt_lux.wire.model.geometry import Rect
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
@@ -53,6 +54,15 @@ class BarNaming(Protocol):
         ...
 
 
+class BarEditing(Protocol):
+    """The name fields, of which the bar draws the Room's."""
+
+    @property
+    def room(self) -> BarNaming:
+        """Return the naming of the Room on screen."""
+        ...
+
+
 class DockRooms(Protocol):
     """The Rooms the bar lists, and what a click on one of them runs."""
 
@@ -61,8 +71,8 @@ class DockRooms(Protocol):
         ...
 
     @property
-    def naming(self) -> BarNaming:
-        """Return the naming of the Room on screen."""
+    def editing(self) -> BarEditing:
+        """Return the name fields; the bar draws the Room's."""
         ...
 
     def apply(self, action: LayoutAction) -> None:
@@ -108,6 +118,12 @@ class DockBar:
         """Return the bar's height at the worn scale."""
         return Scale.px(LuxTheme.BAR_HEIGHT)
 
+    @classmethod
+    def area_above(cls, viewport: Any) -> Rect:
+        """Return the area the bar leaves: the viewport's work area, less its height."""
+        origin, size = viewport.work_pos, viewport.work_size
+        return Rect(origin.x, origin.y, size.x, size.y - cls.height())
+
     def __new__(cls, scenes: SceneReplica) -> Self:
         self = super().__new__(cls)
         self._scenes = scenes
@@ -127,7 +143,7 @@ class DockBar:
             left=viewport.pos.x,
             top=top,
             width=viewport.size.x,
-            takes_keys=rooms.naming.name_field is not None,
+            takes_keys=rooms.editing.room.name_field is not None,
         ):
             self._paint_chrome(left=viewport.pos.x, top=top, width=viewport.size.x)
             actions = self._paint_contents(
@@ -138,7 +154,7 @@ class DockBar:
                 viewport.pos.x + viewport.size.x - Scale.px(_PILL_SIDE),
             )
         self._stay_on_top()
-        rooms.naming.settle_name()
+        rooms.editing.room.settle_name()
         for action in actions:
             rooms.apply(action)
 
@@ -160,9 +176,9 @@ class DockBar:
             imgui,
             rooms.room_entries(),
             (anchor.x, max_x - self._pills_span(docked)),
-            is_naming=rooms.naming.name_field is not None,
+            is_naming=rooms.editing.room.name_field is not None,
         )
-        strip = RoomStrip(imgui, chips, anchor, rooms.naming.name_field)
+        strip = RoomStrip(imgui, chips, anchor, rooms.editing.room.name_field)
         strip.paint(draw)
         completes = self._pairs.completes(
             imgui, on_chip=hovered and strip.is_over_a_chip

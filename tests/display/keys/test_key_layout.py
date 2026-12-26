@@ -10,6 +10,7 @@ from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.tiling.tile_action import (
     MoveToRoom,
     NameRoom,
+    RenameTerminal,
     SwitchRoom,
     TileAction,
 )
@@ -36,7 +37,7 @@ def test_every_action_but_the_hub_and_display_ones_is_a_tile_action() -> None:
     }
     targets = {a.target for a in KeyAction if a not in others}
     rooms = {kind(n) for kind in (SwitchRoom, MoveToRoom) for n in range(1, 11)}
-    assert targets == set(TileAction) | rooms | {NameRoom()}
+    assert targets == set(TileAction) | rooms | {NameRoom(), RenameTerminal()}
 
 
 def test_an_entry_rebinds_its_action_and_leaves_the_rest(platform: Platform) -> None:
@@ -165,9 +166,18 @@ def test_mod_with_alt_binds(platform: Platform) -> None:
     assert layout.refusals == ()
 
 
-@pytest.mark.parametrize(
-    "key", ["=", "-", ";", ",", ".", "/", "'", "[", "]", "\\", "`"]
-)
+def test_the_rename_key_taken_by_another_entry_is_refused_by_name(
+    platform: Platform,
+) -> None:
+    layout = KeyLayout.requested(platform, {"toggle-float": "Mod+,"})
+    assert [(r.entry, r.reason) for r in layout.refusals] == [
+        ("toggle-float", "Mod+, is also bound to rename-terminal")
+    ]
+    assert layout.chords[KeyAction.RENAME_TERMINAL] == Chord.lux(",")
+    assert layout.chords[KeyAction.TOGGLE_FLOAT] == Chord.lux("T")
+
+
+@pytest.mark.parametrize("key", ["=", "-", ";", ".", "/", "'", "[", "]", "\\", "`"])
 def test_a_punctuation_key_binds(platform: Platform, key: str) -> None:
     # name-room holds '.' by default, so it moves out of the way.
     layout = KeyLayout.requested(

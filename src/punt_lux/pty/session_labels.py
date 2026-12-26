@@ -52,13 +52,21 @@ class SessionLabels:
                 f"label {holder.naming.label!r} is already in use"
             )
         self._live[holder.name] = holder.naming
-        return tuple(
-            session
-            for session, naming in self._live.items()
-            if session != holder.name
-            and naming.label in claimed
-            and self.follow(session, naming.base)
-        )
+        return self._make_way(holder.name, claimed)
+
+    def type_as(self, session: str, label: str) -> tuple[str, ...]:
+        """Give ``session`` a typed label; an empty one takes it away.
+
+        Returns the followers this renumbered.
+
+        Raises:
+            SessionRejectedError: Another session reserves ``label``.
+        """
+        others = (n for key, n in self._live.items() if key != session)
+        if any(label in other.reserved for other in others):
+            raise SessionRejectedError("already in use")
+        self._live[session].type_as(label)
+        return self._make_way(session, {label} - {""})
 
     def follow(self, session: str, base: str) -> bool:
         """Name ``session`` after ``base``; return whether its label changed.
@@ -83,6 +91,18 @@ class SessionLabels:
     def release(self, session: str) -> None:
         """Free the labels ``session`` holds, if any."""
         self._live.pop(session, None)
+
+    def _make_way(
+        self, holder: str, claimed: set[str] | frozenset[str]
+    ) -> tuple[str, ...]:
+        """Renumber every follower showing a label ``holder`` now claims."""
+        return tuple(
+            session
+            for session, naming in self._live.items()
+            if session != holder
+            and naming.label in claimed
+            and self.follow(session, naming.base)
+        )
 
     def _taken_from(self, session: str) -> set[str]:
         """Every label shown or reserved by a session other than ``session``."""

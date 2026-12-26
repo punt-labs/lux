@@ -24,9 +24,8 @@ from punt_lux.wire.stream.session_events import (
     DaemonEvent,
     LaunchersChanged,
     SessionEvent,
-    WatchRequest,
 )
-from punt_lux.wire.stream.session_requests import ListRequest
+from punt_lux.wire.stream.session_requests import ListRequest, WatchRequest
 
 
 class SessionWatch:

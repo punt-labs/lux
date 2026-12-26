@@ -12139,3 +12139,44 @@ looks and two places.
 
 **Consequences.** `FrameControls` picks the chip or the title bar's dash, so a new
 frame button is added in one place. DES-143's "the triangle" now means the dash.
+
+## DES-150: A terminal is renamed where its name is shown
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-26
+
+**Tracker:** PL-2416
+
+**Builds on:** DES-100 (qualified names), DES-134 (names in borders), DES-146
+(naming a Room), DES-148 (names that follow the program),
+[ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
+
+**Context.** This is the sixth unit of ADR-0010, whose section 10 holds the
+rules. A name that follows the running program cannot say what the terminal is
+for. Only the person using it knows that.
+
+**Decision.**
+
+1. *The terminal daemon holds the name.* The Display sends what was typed and
+   shows what the daemon answers. The daemon keeps names unique among live
+   terminals, so the Display never decides that a name is free.
+2. *Only the last part is edited.* The host and owner stay in front of the field.
+   `AddressRendering.last_part` is the one way to read that part alone.
+3. *One field at a time.* `NameEditing` holds the Room's field and the terminal's,
+   and opening one closes the other. The field is a small window over the name,
+   the same on a tile, a floating frame and a full-screen frame.
+4. *No frame waits for the answer.* The field locks after Return until the daemon
+   replies. A refusal, or a lost connection, unlocks it with the text kept and
+   the reason under it.
+5. *An empty name gives the name back.* A shell's follows its program again, and a
+   launcher's terminal takes its launcher's name. A typed name wins until then.
+6. *Only this host's daemon terminals can be renamed.* Any other frame is named by
+   whoever sent it, and the key does nothing there.
+
+**Consequences.**
+
+- The terminal wire version is 10, so the terminal daemon restarts once, which
+  ends its sessions.
+- Ctrl+Shift+, is taken by default. A keymap file that already gives that key to
+  another action has that entry refused by name until `rename-terminal` is moved.

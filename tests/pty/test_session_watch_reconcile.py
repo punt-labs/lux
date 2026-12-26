@@ -14,8 +14,12 @@ from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.replies import FailureReply, SuccessReply
-from punt_lux.wire.stream.session_events import SessionEvent, WatchRequest
-from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
+from punt_lux.wire.stream.session_events import SessionEvent
+from punt_lux.wire.stream.session_requests import (
+    KillRequest,
+    ListRequest,
+    WatchRequest,
+)
 from tests.pty.fake_process import FakeFactory
 from tests.pty.peer_link import PeerLink
 

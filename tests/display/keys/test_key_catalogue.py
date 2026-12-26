@@ -18,6 +18,7 @@ def test_the_frames_group_names_the_frame_actions() -> None:
     assert _listing()["Frames"] == [
         "New Terminal",
         "New Terminal On...",
+        "Rename Terminal",
         "Close Frame",
         "Dock Frame",
         "Undock Frame",

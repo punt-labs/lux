@@ -37,9 +37,6 @@ class ProgramTitle:
         r"(?P<host>[^:]+?)\s*::\s*(?P<rest>.+)"
     )
 
-    # A frame name's separator, which a title must not be able to imitate.
-    _SEPARATOR: ClassVar[re.Pattern[str]] = re.compile(r"\s*:{2,}\s*")
-
     def label(self, host: LocalHost) -> str:
         """Return the name this title gives, or ``""`` when it gives none."""
         text = self._undecorated()
@@ -48,7 +45,6 @@ class ProgramTitle:
             text = hosted["rest"]
         if prompt := self._PROMPT.fullmatch(text):
             text = prompt["host"]
-        text = self._SEPARATOR.sub(": ", text)
         return NameText(text).name
 
     def _undecorated(self) -> str:

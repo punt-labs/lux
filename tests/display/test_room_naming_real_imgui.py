@@ -56,7 +56,7 @@ def room_name(display: RealImguiPopups) -> str:
 
 
 def is_naming(display: RealImguiPopups) -> bool:
-    return display.layout.naming.is_naming
+    return display.layout.editing.room.is_naming
 
 
 def test_return_keeps_the_typed_name(display: RealImguiPopups) -> None:
@@ -97,7 +97,7 @@ def test_the_field_holds_no_more_than_the_limit(display: RealImguiPopups) -> Non
 
     type_text(display, "abcdefghijklmnopqrstuvwxyz0123")
 
-    field = display.layout.naming.name_field
+    field = display.layout.editing.room.name_field
     assert field is not None
     assert field.text == "abcdefghijklmnopqrstuvwx"
 

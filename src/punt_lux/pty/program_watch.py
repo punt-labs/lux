@@ -49,14 +49,14 @@ class ProgramWatch:
 
     def fed(self, term: TerminalIO) -> None:
         """Credit a title set by the last feed of ``term`` to whoever leads now."""
-        if self._is_titled and self._naming.follows:
+        if self._is_titled and not self._naming.is_launchers:
             leader = self._process.foreground()
             self._follower.titled(leader, ProgramTitle(term.title))
         self._is_titled = False
 
     def name(self) -> str:
         """Look at the leader; return the name to follow, empty for none."""
-        if not self._naming.follows:
+        if self._naming.is_launchers:
             return ""
         self._follower.observe(self._process.foreground())
         return self._follower.current()

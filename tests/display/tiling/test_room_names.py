@@ -103,18 +103,18 @@ def test_name_room_opens_a_field_holding_the_current_name() -> None:
 
     layout.apply(NameRoom())
 
-    assert layout.naming.name_field is not None
-    assert layout.naming.name_field.text == "Deploys"
+    assert layout.editing.room.name_field is not None
+    assert layout.editing.room.name_field.text == "Deploys"
 
 
 def test_name_room_again_keeps_the_open_field() -> None:
     layout = layout_of(A)
     layout.apply(NameRoom())
-    field = layout.naming.name_field
+    field = layout.editing.room.name_field
 
     layout.apply(NameRoom())
 
-    assert layout.naming.name_field is field
+    assert layout.editing.room.name_field is field
 
 
 @pytest.mark.parametrize(
@@ -129,7 +129,7 @@ def test_another_action_cancels_the_field_and_still_happens(
 
     layout.apply(action)
 
-    assert layout.naming.name_field is None
+    assert layout.editing.room.name_field is None
     assert (layout.rooms.current.number, layout.selected) != (1, B)
 
 
@@ -139,7 +139,7 @@ def test_visiting_a_frame_cancels_the_field() -> None:
 
     layout.visit(A)
 
-    assert layout.naming.name_field is None
+    assert layout.editing.room.name_field is None
 
 
 def test_the_pointer_selects_nothing_while_the_field_is_open() -> None:
@@ -157,6 +157,6 @@ def test_an_edit_in_progress_is_not_settled() -> None:
     layout = layout_of(A)
     layout.apply(NameRoom())
 
-    layout.naming.settle_name()
+    layout.editing.room.settle_name()
 
-    assert layout.naming.name_field is not None
+    assert layout.editing.room.name_field is not None

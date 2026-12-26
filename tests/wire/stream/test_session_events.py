@@ -10,7 +10,8 @@ import pytest
 from punt_lux.wire.stream.control import ControlCodec
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.new_request import NewRequest
-from punt_lux.wire.stream.session_events import SessionEvent, WatchRequest
+from punt_lux.wire.stream.session_events import SessionEvent
+from punt_lux.wire.stream.session_requests import WatchRequest
 
 
 @pytest.mark.parametrize("kind", ["created", "ended"])
