@@ -42,6 +42,7 @@
 
 - Braille characters, which programs such as `btop` use for graphs and
   spinners, draw in a Lux terminal on macOS instead of a missing-glyph mark.
+- So do `⎿` and `⏵`, which Claude Code uses, and `⧉`.
 
 - The tails of letters such as g, p and y are no longer cut off in tile borders.
 - A shell opened in Lux no longer inherits `TMUX` variables from the terminal
