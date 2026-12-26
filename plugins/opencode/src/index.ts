@@ -25,7 +25,7 @@ export default Plugin.define({
     const sessions = new Sessions({
       active,
       monitor,
-      connect: (identity) => connect(url, identity),
+      connect: (identity, origin) => connect(url, identity, origin),
       /** Reject archived or relocated conversations. Only administration can bypass activation. */
       async verify(sessionID, admin, title) {
         const session = await ctx.session.get({ sessionID })

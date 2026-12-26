@@ -8,6 +8,7 @@ import { present, registerActivityUI } from './presentation.ts'
 import { options, pick, type Control } from './controls.ts'
 import { panel } from './panel.ts'
 import { Reconnect } from './reconnect.ts'
+import { terminalOrigin } from './origin.ts'
 
 const entries = [
   ['lux', 'Show or change Lux checkout integration', true],
@@ -38,6 +39,7 @@ export default Plugin.define({
   /** Mount the terminal controls and return cleanup for waits, panels and event listeners. */
   setup(ctx) {
     const rpc = ctx.client.rpc(Lux)
+    const origin = terminalOrigin()
     const dispose = registerActivityUI(ctx)
     const waits = new Map<string, AbortController>()
     const current = () => {
@@ -53,7 +55,7 @@ export default Plugin.define({
       current,
       (sessionID, signal) =>
         rpc.connect(
-          { sessionID, profile: profile.id, automatic: true },
+          { sessionID, profile: profile.id, automatic: true, origin },
           { location: location(), signal },
         ),
       (id) => {
@@ -66,7 +68,7 @@ export default Plugin.define({
       async (sessionID, signal) => {
         let state
         try {
-          state = await rpc.sidebar({ sessionID }, { location: location(), signal })
+          state = await rpc.sidebar({ sessionID, origin }, { location: location(), signal })
         } catch (error) {
           if (!profile.id || manual.has(sessionID) || signal.aborted) {
             throw error
@@ -220,7 +222,7 @@ export default Plugin.define({
           try {
             const deadline = AbortSignal.timeout(85000)
             const result = await rpc.run(
-              { sessionID, action },
+              { sessionID, action, origin },
               {
                 location: location(),
                 signal: wait ? AbortSignal.any([wait.signal, deadline]) : deadline,
@@ -323,7 +325,7 @@ export default Plugin.define({
             return
           }
           const state = await rpc.connect(
-            { sessionID, profile: profile.id },
+            { sessionID, profile: profile.id, origin },
             {
               location: location(),
               signal: AbortSignal.any([attempt.signal, AbortSignal.timeout(45000)]),

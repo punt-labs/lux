@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- OpenCode now sends the originating Lux terminal and tmux pane to the Hub
+  for Room placement. Conversations on a shared server keep separate hints.
+
 ## [0.41.0] - 2026-12-26
 
 ### Added

@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module'
 import test from 'node:test'
 import type { Plugin } from '@opencode/plugin/tui'
 import type { Action, Response, Selection } from '../src/rpc.ts'
+import { terminalOrigin } from '../src/origin.ts'
 
 const hooks = registerHooks({
   resolve(name, context, next) {
@@ -202,6 +203,7 @@ test('the terminal scopes commands to the visible conversation and unsubscribes 
     await run('scene-inspect')
     assert.deepEqual(calls.at(-1), {
       sessionID: 'ses_owner',
+      origin: terminalOrigin(),
       action: { verb: 'scene-inspect', input: '"report"' },
     })
     await run('scene-inspect')
@@ -369,8 +371,16 @@ test('choices seed editable arguments, respect denial and never dispatch a stale
   assert.deepEqual(prompts, ['"report" ', ''])
   assert.deepEqual(kinds, ['frame', 'topic', 'scene'])
   assert.deepEqual(calls, [
-    { sessionID: 'ses_owner', action: { verb: 'topic-publish', input: '"report" {"event":1}' } },
-    { sessionID: 'ses_owner', action: { verb: 'scene-inspect', input: 'manual' } },
+    {
+      sessionID: 'ses_owner',
+      origin: terminalOrigin(),
+      action: { verb: 'topic-publish', input: '"report" {"event":1}' },
+    },
+    {
+      sessionID: 'ses_owner',
+      origin: terminalOrigin(),
+      action: { verb: 'scene-inspect', input: 'manual' },
+    },
   ])
   dialog.prompt = async ({ value }) => {
     prompts.push(value)

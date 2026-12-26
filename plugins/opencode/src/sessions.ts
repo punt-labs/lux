@@ -7,6 +7,7 @@ import type { Identity } from './listener.ts'
 import type { Notices } from './notices.ts'
 import { SceneIndex } from './scene-index.ts'
 import type { Sidebar } from './rpc.ts'
+import type { TerminalOrigin } from './origin.ts'
 import type { DeliverySettings } from './delivery-settings.ts'
 
 /** Host services needed to verify a conversation and act on its behalf. */
@@ -22,7 +23,7 @@ export interface Host {
     automatic?: boolean,
   ): Promise<void>
   /** Open a caller-owned session. Omit identity for a temporary administrative connection. */
-  connect(identity?: Identity): Promise<Hub>
+  connect(identity?: Identity, origin?: TerminalOrigin): Promise<Hub>
   /** Recheck local activation without contacting the Hub. An unreadable policy may reject. */
   active?(root: string): Promise<boolean>
   /** Report policy changes that invalidate the owner and return a function to stop watching. */
@@ -125,6 +126,14 @@ function identity(id: string, repo: string, owner: Owner): Identity {
 export class Sessions {
   readonly #host: Host
   readonly #owners = new Map<string, Owner>()
+  readonly #origins = new Map<string, TerminalOrigin>()
+
+  /** TUIs share one server. A session can move terminals while its Hub connection stays open. */
+  setOrigin(id: string, origin?: TerminalOrigin) {
+    if (origin) {
+      this.#origins.set(id, origin)
+    }
+  }
   readonly #admin = new Map<string, Owner>()
   readonly #changing = new Set<string>()
   #disconnected?: (id: string) => Promise<boolean>
@@ -495,6 +504,7 @@ export class Sessions {
 
   /** Retire both regular and administrative work when a conversation moves, archives or ends. */
   async remove(id: string): Promise<void> {
+    this.#origins.delete(id)
     await Promise.all([this.#retire(this.#owners, id), this.#retire(this.#admin, id)])
   }
 
@@ -554,6 +564,7 @@ export class Sessions {
   /** Stop policy polling, refuse future tool calls and retire every conversation. */
   async close(): Promise<void> {
     this.#closed = true
+    this.#origins.clear()
     clearTimeout(this.#watch)
     await Promise.all(
       [...new Set([...this.#owners.keys(), ...this.#admin.keys()])].map((id) => this.remove(id)),
@@ -609,10 +620,10 @@ export class Sessions {
     await owner.renaming
   }
 
-  async #open(id: string, repo: string, owner: Owner): Promise<Hub> {
+  async #open(id: string, repo: string, owner: Owner, origin: TerminalOrigin): Promise<Hub> {
     owner.friendly ??= 'OpenCode'
     const declaration = identity(id, repo, owner)
-    const hub = await this.#host.connect(declaration)
+    const hub = await this.#host.connect(declaration, origin)
     try {
       owner.stop.signal.throwIfAborted()
       let result = await hub.call('session_identify', declaration, owner.stop.signal)
@@ -658,6 +669,8 @@ export class Sessions {
     }
     cancel.throwIfAborted()
     const admin = name === 'status' || name === 'enablement'
+    // Capture the sender before verification or an interactive permission wait.
+    const origin = this.#origins.get(id) ?? { terminal: '', pane: '' }
     const map = admin ? this.#admin : this.#owners
     const owner = map.get(id) ?? new Owner()
     map.set(id, owner)
@@ -816,7 +829,7 @@ export class Sessions {
         topicEdited = true
         signal.throwIfAborted()
       }
-      owner.opening ??= this.#open(id, repo, owner).catch((error) => {
+      owner.opening ??= this.#open(id, repo, owner, origin).catch((error) => {
         // An aborted waiter may already have gone away. Never cache a failed
         // handshake, even if all callers were cancelled while it was opening.
         if (this.#owners.get(id) === owner) {
@@ -882,7 +895,7 @@ export class Sessions {
         )
         result = await request
       } else {
-        result = await hub.call(name, args, signal)
+        result = await hub.call(name, args, signal, origin)
       }
       signal.throwIfAborted()
       if (changingTopic && !result.isError) {

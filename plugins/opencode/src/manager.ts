@@ -155,7 +155,8 @@ export async function registerManager(
   }
   const rpc = await ctx.rpc.register(Lux, {
     /** Read local status without requesting a shared listing. */
-    async sidebar({ sessionID }) {
+    async sidebar({ sessionID, origin }) {
+      sessions.setOrigin(sessionID, origin)
       const state = await sessions.sidebar(sessionID)
       const saved = plan(sessionID, await sessions.root(sessionID))
       try {
@@ -177,8 +178,9 @@ export async function registerManager(
       return state
     },
     /** Persist explicit intent before dialing, including when the Hub is down. */
-    async connect({ sessionID, profile, automatic }, { signal }) {
+    async connect({ sessionID, profile, automatic, origin }, { signal }) {
       signal.throwIfAborted()
+      sessions.setOrigin(sessionID, origin)
       const attempt = new AbortController()
       if (automatic && attempts.has(sessionID)) {
         throw Error('Lux connection in progress')
@@ -333,7 +335,8 @@ export async function registerManager(
       }
     },
     /** Execute once and record a bounded summary without resuming the agent. Propagate cancellation. */
-    async run({ sessionID, action }, { signal }) {
+    async run({ sessionID, action, origin }, { signal }) {
+      sessions.setOrigin(sessionID, origin)
       let result: Response
       let target: unknown
       try {
