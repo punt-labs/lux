@@ -68,7 +68,11 @@ function sourceMatches(folder, sources) {
   const config =
     process.env.OPENCODE_CONFIG_DIR ||
     join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'opencode')
-  const link = join(config, 'plugins/punt-lux')
+  // Each release has its own link name. Releases up to 0.40.0 used punt-lux.
+  const plugins = join(config, 'plugins')
+  const found = resolve(folder)
+  const named = dirname(found) === resolve(plugins) && basename(found).startsWith('punt-lux-')
+  const link = named ? found : join(plugins, 'punt-lux')
   try {
     const stat = lstatSync(receipt, { throwIfNoEntry: false })
     const manual = sources.some(({ info }) => {
@@ -164,7 +168,11 @@ function registration(registry) {
   const plugin = plugins[0]
   const active =
     plugins.length === 1 && plugin !== undefined && row(plugin.state).status === 'active'
-  report(active, 'OpenCode registration', 'run sh install.sh --plugins opencode and /reload')
+  report(
+    active,
+    'OpenCode registration',
+    'run sh install.sh --plugins opencode, then opencode service restart',
+  )
   if (!active) {
     return false
   }

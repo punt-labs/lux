@@ -21,7 +21,7 @@ For a fresh install or an upgrade, run `sh install.sh --plugins opencode`.
 This installs the CLI and plugin together, registers the Hub and Display,
 and runs diagnostics. Upgrades can restart both services. Finish pending
 interactions first.
-OpenCode discovers `~/.config/opencode/plugins/punt-lux` automatically.
+OpenCode discovers `~/.config/opencode/plugins/punt-lux-<release>` automatically.
 `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` can relocate that directory. Use
 the same environment for every upgrade and uninstall. To move the registration,
 uninstall with the old environment first, then install with the new one.
@@ -30,7 +30,9 @@ If you previously pinned a Lux directory in `opencode.json`, remove that one
 entry and any separate Lux skills path before switching. Leave other plugins
 and skills in place. Do not add the discovery link to the plugins list.
 Run `/reload`, `opencode plugin list` and `lux doctor --host opencode`.
-Upgrades change the link target, so checkouts need no version-specific paths.
+Each release has its own link name, so a running OpenCode loads an upgrade
+without a restart. The installer removes the previous link. Checkouts need no
+version-specific paths.
 Use `lux uninstall --plugins opencode` to remove only the managed registration.
 
 ## Developer testing from source

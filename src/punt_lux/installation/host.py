@@ -144,19 +144,20 @@ class Host:
                     raise RuntimeError("OpenCode: preserve manual Lux registration")
 
     def _native(self, target: str) -> bool:
-        link = Bundle(self.name).link
+        links = Bundle(self.name).links()
         if self.executable:
             self._conflicts()
-        if not os.path.lexists(link):
-            return False
-        if not link.is_symlink() or str(link.readlink()) != target:
-            raise RuntimeError("OpenCode: preserve an unmanaged plugin at punt-lux")
-        return True
+        for link in links:
+            if not link.is_symlink() or str(link.readlink()) != target:
+                raise RuntimeError(
+                    f"OpenCode: preserve an unmanaged plugin at {link.name}"
+                )
+        return bool(links)
 
     def add(self, target: str) -> None:
         """Activate a staged release or the official Claude marketplace entry."""
         if self.name == "opencode":
-            link = Bundle(self.name).link
+            link = Bundle(self.name).link(target)
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(target, target_is_directory=True)
         elif self.name == "pi":
@@ -192,7 +193,8 @@ class Host:
         if not self.inventory(target):
             return
         if self.name == "opencode":
-            Bundle(self.name).link.unlink()
+            for link in Bundle(self.name).links():
+                link.unlink()
         elif self.name == "pi":
             self.run("remove", target, "--no-approve")
         elif self.name == "devin":
@@ -208,5 +210,5 @@ class Host:
             self._check_claude(upgrade=upgrade)
         if self.name == "opencode":
             listing = self.run("plugin", "list", "--standalone")
-            if str(Bundle(self.name).link) not in listing:
+            if not any(str(link) in listing for link in Bundle(self.name).links()):
                 raise RuntimeError("OpenCode did not discover the Lux plugin")
