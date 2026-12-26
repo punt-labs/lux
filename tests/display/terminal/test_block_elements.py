@@ -9,6 +9,8 @@ from collections.abc import Callable, Iterator
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.fonts import FontLoader
+from punt_lux.display.terminal import font as terminal_font
 from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.render_state import RenderState
@@ -358,3 +360,58 @@ def test_a_blank_braille_character_paints_nothing_and_keeps_its_cell() -> None:
     screen = Screen("\u2800\u2801\u2800", LuxTheme.dark())
 
     assert screen.painted() == Counter(_expected(screen, 1, 0x01))
+
+
+@pytest.fixture
+def wide_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Merge a face whose shapes are wider than a cell, on every platform."""
+    monkeypatch.setattr(
+        terminal_font, "_FALLBACKS", ((str(FontLoader.SYMBOLS), False),)
+    )
+
+
+def _columns(screen: Screen) -> list[tuple[float, float]]:
+    """Return the left and right of each inked glyph, in cells."""
+    ink, grid = screen.ink(), screen.grid
+    quads = [ink[i : i + 4] for i in range(0, len(ink), 4)]
+    return [
+        (
+            (min(x for x, _ in quad) - grid.origin.x) / grid.cell_w,
+            (max(x for x, _ in quad) - grid.origin.x) / grid.cell_w,
+        )
+        for quad in quads
+    ]
+
+
+def _assert_in_cells(screen: Screen, cells: list[tuple[int, int]]) -> None:
+    """Each glyph lies in its (first column, width), within a pixel of its edges."""
+    spans = _columns(screen)
+    slack = 1.0 / screen.grid.cell_w
+    assert len(spans) == len(cells)
+    for (left, right), (col, width) in zip(spans, cells, strict=True):
+        assert col - slack <= left <= right <= col + width + slack, spans
+
+
+@pytest.mark.parametrize("glyph", ["\u25a0", "\u25b2", "\u25bc"], ids=ascii)
+@pytest.mark.usefixtures("wide_fallback", "font")
+def test_a_wide_shape_in_one_cell_stays_inside_it(glyph: str) -> None:
+    screen = Screen(f"ab{glyph}{glyph}cd", LuxTheme.dark())
+
+    _assert_in_cells(screen, [(col, 1) for col in range(6)])
+
+
+@pytest.mark.usefixtures("wide_fallback", "font")
+def test_a_wide_character_keeps_its_two_cells() -> None:
+    screen = Screen("\uff2dx", LuxTheme.dark())
+
+    _assert_in_cells(screen, [(0, 2), (2, 1)])
+
+
+@pytest.mark.usefixtures("wide_fallback", "font")
+def test_a_letter_with_a_combining_accent_stays_in_its_cell() -> None:
+    screen = Screen("\x1b[?2027he\u0301x", LuxTheme.dark())
+
+    spans = _columns(screen)
+
+    assert max(right for _, right in spans[:-1]) <= 1.0 + 1.0 / screen.grid.cell_w
+    assert 1.0 - 1.0 / screen.grid.cell_w <= spans[-1][0]

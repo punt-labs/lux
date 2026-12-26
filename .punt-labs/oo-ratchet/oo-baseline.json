@@ -10200,6 +10200,16 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_lux/display/terminal/cell_text.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 3.0,
+    "max_complexity": 5.0,
+    "avg_complexity": 2.67,
+    "module_size": 35.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/display/terminal/clipboard.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.0,
@@ -10344,7 +10354,7 @@
     "avg_params": 2.33,
     "max_complexity": 7.0,
     "avg_complexity": 2.73,
-    "module_size": 162.0,
+    "module_size": 164.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

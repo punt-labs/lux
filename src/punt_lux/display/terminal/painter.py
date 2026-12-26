@@ -14,6 +14,7 @@ from typing import Self
 
 from imgui_bundle import ImVec2, imgui
 
+from punt_lux.display.terminal.cell_text import CellText
 from punt_lux.display.terminal.model import RGB, Placement, Rect, Row, Run
 from punt_lux.display.terminal.render_state import RenderState
 from punt_lux.terminal.colours import TerminalColours
@@ -187,9 +188,10 @@ class Painter:
             return
         pos, col = grid.top_left(run.x, row), rgba(run.fg)
         if not run.painted:
-            dl.add_text(pos, col, run.text)
+            text = CellText(grid.cell_w)
+            text.draw(dl, pos, col, run)
             if run.bold:
-                dl.add_text(ImVec2(pos.x + FAKE_BOLD_OFFSET, pos.y), col, run.text)
+                text.draw(dl, ImVec2(pos.x + FAKE_BOLD_OFFSET, pos.y), col, run)
         if run.underline:
             base = pos.y + grid.cell_h - 1
             end = pos.x + run.ncells * grid.cell_w
