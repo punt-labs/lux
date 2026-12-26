@@ -13,6 +13,14 @@ to the Hub roster. Long titles are shortened, duplicate entries receive a
 number, and untitled sessions appear as `OpenCode`. Renaming a conversation
 keeps its scenes and subscriptions.
 
+## Rooms
+
+When you open an OpenCode conversation in a Lux terminal, new frames can
+open in that terminal's Room. The terminal sends its location to the shared
+OpenCode server separately for each conversation. Moving the conversation
+does not move existing frames. Inside tmux, or without a Lux terminal, the
+Display uses the Room on screen. Older Hubs ignore these placement hints.
+
 ## Install and upgrade
 
 Use the [Lux installer](../../README.md#select-local-hosts) from a release

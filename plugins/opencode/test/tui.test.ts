@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module'
 import test from 'node:test'
 import type { Plugin } from '@opencode/plugin/tui'
 import type { Action, Response, Selection } from '../src/rpc.ts'
+import { terminalOrigin } from '../src/origin.ts'
 
 const hooks = registerHooks({
   resolve(name, context, next) {
@@ -202,6 +203,7 @@ test('the terminal scopes commands to the visible conversation and unsubscribes 
     await run('scene-inspect')
     assert.deepEqual(calls.at(-1), {
       sessionID: 'ses_owner',
+      origin: terminalOrigin(),
       action: { verb: 'scene-inspect', input: '"report"' },
     })
     await run('scene-inspect')
@@ -246,6 +248,26 @@ test('server reconnection refreshes the visible session and disconnect failures 
   dataEvents.get('server.connected')!()
   await run('disconnect')
   assert.match(messages.at(-1) ?? '', /Open an OpenCode/)
+})
+
+test('a failed first read retries terminal selection before passive refreshes', async (t) => {
+  const { dispose, rpc, dataEvents } = await terminal()
+  t.after(async () => {
+    await dispose?.()
+  })
+  const selected: boolean[] = []
+  rpc.sidebar = async (input: { sessionID: string; selected?: boolean }) => {
+    selected.push(!!input.selected)
+    if (selected.length === 1) {
+      throw Error('temporarily unavailable')
+    }
+    return { status: 'connected', wake: false, scenes: [] }
+  }
+  for (let n = 0; n < 3; n++) {
+    dataEvents.get('server.connected')!()
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  assert.deepEqual(selected, [true, true, false])
 })
 
 test('a failed sidebar read is retried on Lux transport changes but not unrelated traffic', async (t) => {
@@ -369,8 +391,16 @@ test('choices seed editable arguments, respect denial and never dispatch a stale
   assert.deepEqual(prompts, ['"report" ', ''])
   assert.deepEqual(kinds, ['frame', 'topic', 'scene'])
   assert.deepEqual(calls, [
-    { sessionID: 'ses_owner', action: { verb: 'topic-publish', input: '"report" {"event":1}' } },
-    { sessionID: 'ses_owner', action: { verb: 'scene-inspect', input: 'manual' } },
+    {
+      sessionID: 'ses_owner',
+      origin: terminalOrigin(),
+      action: { verb: 'topic-publish', input: '"report" {"event":1}' },
+    },
+    {
+      sessionID: 'ses_owner',
+      origin: terminalOrigin(),
+      action: { verb: 'scene-inspect', input: 'manual' },
+    },
   ])
   dialog.prompt = async ({ value }) => {
     prompts.push(value)

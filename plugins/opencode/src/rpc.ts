@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { catalog } from './commands.generated.ts'
 import { parse, type Verb } from './arguments.ts'
 import type { Args } from './hub.ts'
+import { origin } from './origin.ts'
 
 /** Catalog entries addressable as `/lux/<verb>` in catalog order. */
 export const verbs = Object.keys(catalog).filter((key): key is Verb => key !== 'lux')
@@ -97,12 +98,20 @@ export const Lux = Rpc.define({
     changed: { schema: z.strictObject({ sessionID }) },
   },
   methods: {
-    sidebar: { input: z.strictObject({ sessionID }), output: sidebar },
+    sidebar: {
+      input: z.strictObject({
+        sessionID,
+        origin: origin.optional(),
+        selected: z.boolean().optional(),
+      }),
+      output: sidebar,
+    },
     connect: {
       input: z.strictObject({
         sessionID,
         profile: z.uuid().optional(),
         automatic: z.boolean().optional(),
+        origin: origin.optional(),
       }),
       output: sidebar,
     },
@@ -127,7 +136,7 @@ export const Lux = Rpc.define({
     },
     snapshot: { input: z.strictObject({ sessionID }), output: snapshot },
     run: {
-      input: z.strictObject({ sessionID, action }),
+      input: z.strictObject({ sessionID, action, origin: origin.optional() }),
       output: response,
     },
     choices: {

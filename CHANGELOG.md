@@ -9,6 +9,8 @@
   is in. You stay where you are, and that Room's number gets a dot until you
   visit it. Agents inside tmux or on another machine, daemons and applets open
   in the Room on screen. Agents already running pick this up when they restart.
+- OpenCode now sends the originating Lux terminal and tmux pane to the Hub
+  for Room placement. Conversations on a shared server keep separate hints.
 
 ### Changed
 
