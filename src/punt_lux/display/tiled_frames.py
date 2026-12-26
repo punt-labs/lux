@@ -9,7 +9,7 @@ from punt_lux.display.float_geometry import FloatGeometry
 from punt_lux.display.kept_layout import KeptLayout
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
-from punt_lux.display.terminal_renaming import TerminalRenaming
+from punt_lux.display.tile_names import TileNames
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.tiling.tile_layout import TileLayout
 from punt_lux.display.window_placement import WindowPlacement
@@ -50,7 +50,7 @@ class TiledFrames:
     _fits: ContentFits
     _floats: FloatGeometry
     _kept: KeptLayout
-    _renaming: TerminalRenaming
+    _names: TileNames
     _tile_pending: bool
     __slots__ = (
         "_dock",
@@ -59,7 +59,7 @@ class TiledFrames:
         "_floats",
         "_kept",
         "_layout",
-        "_renaming",
+        "_names",
         "_scenes",
         "_tile_pending",
     )
@@ -75,7 +75,7 @@ class TiledFrames:
         self = super().__new__(cls)
         self._layout = TileLayout(ReplicaFramePort(scenes, emit), tiling=tiling)
         self._driver = LayoutDriver(self._layout)
-        self._renaming = TerminalRenaming(self._layout)
+        self._names = TileNames(self._layout)
         self._scenes = scenes
         self._fits = fits
         self._floats = FloatGeometry()
@@ -266,9 +266,18 @@ class TiledFrames:
     def paint_over(
         self, imgui: Any, addressing: AddressRendering, placement: WindowPlacement
     ) -> None:
-        """Paint what lies over the frames: the dock bar and a terminal's field."""
+        """Paint what lies over the frames: the dock bar and a terminal's field.
+
+        A click on a tile's name is taken here too.
+        """
         self._dock.render(imgui, addressing, self)
-        self._renaming.render(imgui, addressing, placement)
+        is_clicked = self._names.render(imgui, addressing, placement)
+        if is_clicked and not self.editing.is_naming:  # the field holds the keys
+            self._driver.reclaim()
+
+    def is_over_name(self, imgui: Any) -> bool:
+        """Return whether the pointer is on a tile's name, which is the tile's."""
+        return self._names.under(imgui) is not None
 
     def select_under_pointer(self, frame: Frame, imgui: Any) -> None:
         """Select the hovered frame on a click, or when the pointer moved onto it."""

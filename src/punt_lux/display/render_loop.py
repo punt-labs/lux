@@ -315,8 +315,9 @@ class RenderLoop:
         self._imgui_renderer_factory.popups.begin_frame()
         self._keys.run()
 
-        # A click on the background opens the World menu.
-        self._menus.check_world_menu_background_click(imgui)
+        # A click on the background opens the World menu; a tile's name is not it.
+        if not self._tiles.is_over_name(imgui):
+            self._menus.check_world_menu_background_click(imgui)
 
         # Every scene renders inside a frame (workspace model); there is no
         # unframed scene surface — the Hub frames every scene at the boundary.

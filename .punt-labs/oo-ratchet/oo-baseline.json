@@ -8217,8 +8217,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 0.92,
     "max_complexity": 6.0,
-    "avg_complexity": 1.85,
-    "module_size": 296.0,
+    "avg_complexity": 1.92,
+    "module_size": 297.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10496,20 +10496,20 @@
   },
   "src/punt_lux/display/terminal_name_box.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.91,
+    "avg_params": 3.0,
     "max_complexity": 6.0,
-    "avg_complexity": 2.45,
-    "module_size": 202.0,
+    "avg_complexity": 2.55,
+    "module_size": 206.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "src/punt_lux/display/terminal_renaming.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 3.0,
-    "max_complexity": 10.0,
-    "avg_complexity": 4.5,
-    "module_size": 77.0,
+    "avg_params": 2.0,
+    "max_complexity": 4.0,
+    "avg_complexity": 2.5,
+    "module_size": 36.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10687,12 +10687,22 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_lux/display/tile_names.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.5,
+    "max_complexity": 10.0,
+    "avg_complexity": 4.0,
+    "module_size": 63.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/display/tiled_frames.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.12,
     "max_complexity": 7.0,
-    "avg_complexity": 1.64,
-    "module_size": 189.0,
+    "avg_complexity": 1.69,
+    "module_size": 193.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -14492,8 +14502,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 0.0,
     "max_complexity": 5.0,
-    "avg_complexity": 2.67,
-    "module_size": 32.0,
+    "avg_complexity": 3.0,
+    "module_size": 33.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

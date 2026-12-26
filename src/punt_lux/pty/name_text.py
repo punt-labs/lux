@@ -50,5 +50,9 @@ class NameText:
 
     @property
     def name(self) -> str:
-        """The cleaned text, cut to the label limit."""
-        return self.cleaned[: MenuName.MAX_LENGTH].strip()
+        """The cleaned text, cut to the label limit.
+
+        Empty when what the cut leaves does not show.
+        """
+        cut = self.cleaned[: MenuName.MAX_LENGTH].strip()
+        return "" if Visibility.shows_as_blank(cut) else cut

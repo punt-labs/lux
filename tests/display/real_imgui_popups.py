@@ -56,7 +56,8 @@ class RealImguiPopups:
     _closes: list[str]
     _generations: list[int]
     _titles: dict[str, str]
-    __slots__ = ("_closes", "_generations", "_server", "_titles")
+    _on_desktop: bool  # is a main window painted behind the frames?
+    __slots__ = ("_closes", "_generations", "_on_desktop", "_server", "_titles")
 
     def __new__(cls, monkeypatch: pytest.MonkeyPatch) -> Self:
         self = super().__new__(cls)
@@ -70,6 +71,7 @@ class RealImguiPopups:
         self._closes = []
         self._generations = []
         self._titles = {}
+        self._on_desktop = False
         self._record_closes(monkeypatch)
         return self
 
@@ -147,6 +149,13 @@ class RealImguiPopups:
     def untile(self) -> None:
         """Float the frames, so their geometry is their content's, not a tile's."""
         self._server._tiles.toggle_tiling()
+
+    def on_desktop(self) -> None:
+        """Paint a main window behind the frames, as the app does, from here on.
+
+        Only then does a click beside every frame count as one on the desktop.
+        """
+        self._on_desktop = True
 
     def destroy(self) -> None:
         """Tear the ImGui context down."""
@@ -343,8 +352,26 @@ class RealImguiPopups:
         for _ in range(count):
             imgui.get_io().delta_time = 1 / 60
             imgui.new_frame()
-            self._server._render_scene()
+            if self._on_desktop:
+                self._paint_desktop()
+            else:
+                self._server._render_scene()
             imgui.render()
+
+    def _paint_desktop(self) -> None:
+        work = imgui.get_main_viewport()
+        imgui.set_next_window_pos((work.work_pos.x, work.work_pos.y))
+        imgui.set_next_window_size((work.work_size.x, work.work_size.y))
+        flags = imgui.WindowFlags_
+        imgui.begin(
+            "##desktop",
+            None,
+            flags.no_bring_to_front_on_focus.value
+            | flags.no_move.value
+            | flags.no_decoration.value,
+        )
+        self._server._render_scene()
+        imgui.end()
 
     def begin_dismiss(self, element_id: str) -> None:
         """Click ``element_id``'s title-bar ✕ and stop on the frame ImGui closes it.

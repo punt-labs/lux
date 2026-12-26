@@ -98,19 +98,23 @@ class TerminalNameBox:
         ceiling = self._imgui.get_main_viewport().work_pos.y
         return NamePlace(title, last, window.id_, is_tile, left, limit, middle, ceiling)
 
-    def is_double_clicked(self, place: NamePlace, others: frozenset[int]) -> bool:
-        """Return whether a double-click just now landed on a tile's name's text.
+    def is_under_pointer(
+        self, place: NamePlace, others: frozenset[int], *, is_selected: bool
+    ) -> bool:
+        """Return whether the pointer is on the text of a tile's name.
 
         ``others`` are the other frames' windows: one over the name takes the click.
         """
         imgui = self._imgui
         if imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id.value):
             return False
+        if imgui.is_any_item_hovered():
+            return False
         hovered = imgui.get_current_context().hovered_window
         if hovered is not None and hovered.root_window.id_ in others:
             return False
         window = imgui.internal.find_window_by_id(place.window_id)
-        name = TileName(imgui, self._theme, is_selected=True)
+        name = TileName(imgui, self._theme, is_selected=is_selected)
         wide, high = name.extent(place.title, window.size.x)
         mouse = imgui.get_mouse_pos()
         return bool(
