@@ -6453,6 +6453,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/display/terminal/braille_element.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/display/terminal/buffer.py": {
     "efferent_coupling": 7.0,
     "public_names": 5.0,
@@ -6468,7 +6475,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/terminal/cell_graphics.py": {
-    "efferent_coupling": 2.0,
+    "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,

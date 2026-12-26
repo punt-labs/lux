@@ -16,7 +16,7 @@ from punt_lux.display.terminal.view import TerminalView
 from punt_lux.display.theme.lux_theme import LuxTheme
 
 # (left, top, right, bottom) of a cell, in eighths.
-type Part = tuple[int, int, int, int]
+type Part = tuple[float, float, float, float]
 
 _FULL: Part = (0, 0, 8, 8)
 _UL: Part = (0, 0, 4, 4)
@@ -328,3 +328,33 @@ def test_kept_rectangles_are_dropped_when_the_theme_changes() -> None:
     kept.paint((16.0, 32.0))
 
     assert kept.colours == fresh.colours
+
+
+# Dot n of U+2800+mask is bit n-1: (column, row) in the two-by-four cell.
+_DOTS = ((0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (0, 3), (1, 3))
+
+
+def _dot(column: int, row: int) -> tuple[float, float, float, float]:
+    """Return one dot in eighths of a cell, centred in its eighth of the cell."""
+    left, top = 4 * column + 1, 2 * row + 0.5
+    return (left, top, left + 2, top + 1)
+
+
+def _expected(screen: Screen, col: int, mask: int) -> set[tuple[int, int]]:
+    parts = [_dot(*place) for bit, place in enumerate(_DOTS) if mask & (1 << bit)]
+    return set().union(*(screen.cell_part(col, 0, part) for part in parts))
+
+
+@pytest.mark.parametrize("mask", [1 << n for n in range(8)] + [0x47, 0xC0, 0xFF])
+@pytest.mark.usefixtures("font")
+def test_a_braille_character_paints_exactly_its_dots(mask: int) -> None:
+    screen = Screen(chr(0x2800 + mask), LuxTheme.dark())
+
+    assert screen.painted() == Counter(_expected(screen, 0, mask))
+
+
+@pytest.mark.usefixtures("font")
+def test_a_blank_braille_character_paints_nothing_and_keeps_its_cell() -> None:
+    screen = Screen("\u2800\u2801\u2800", LuxTheme.dark())
+
+    assert screen.painted() == Counter(_expected(screen, 1, 0x01))
