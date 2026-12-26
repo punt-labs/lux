@@ -12,9 +12,13 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 
-def _frame(frame_id: str = "f1", initial_size: tuple[int, int] | None = None) -> Frame:
+def _frame(
+    frame_id: str = "f1",
+    initial_size: tuple[int, int] | None = None,
+    hub: HubId | None = None,
+) -> Frame:
     return Frame(
-        hub=HubId.stub(),
+        hub=hub or HubId.stub(),
         frame_id=frame_id,
         title="F",
         owner_fds=set(),
@@ -66,7 +70,7 @@ def test_a_frame_with_a_declared_size_is_left_alone() -> None:
 def test_a_closed_frame_is_forgotten() -> None:
     fits = ContentFits()
     fits.follow(_frame("gone"), _window(120.0), _idle_imgui())
-    fits.keep_only(["other"])
+    fits.keep_only([HubScopedKey(HubId.stub(), "other")])
     fits.forget(HubScopedKey(HubId.stub(), "gone"))
 
     window = _window(120.0)
@@ -135,3 +139,42 @@ def test_a_lost_float_that_returns_keeps_its_size() -> None:
     fits.keep_only([])
 
     assert _paint(fits, 0.0, 900.0) == [(0, 350.0)] * 2
+
+
+_HERE = HubId.stub()
+_THERE = HubId("elsewhere", _HERE.pid)
+_HERE_KEY = HubScopedKey(_HERE, "f1")
+_THERE_KEY = HubScopedKey(_THERE, "f1")
+
+
+def _refit(fits: ContentFits, hub: HubId, height: float, *, held: int = -1) -> int:
+    """Paint ``hub``'s frame once; return the refit passes it asked for."""
+    window = _window(height)
+    window.resize_border_held = held
+    fits.follow(_frame(hub=hub), window, _idle_imgui())
+    return int(window.auto_fit_frames_y)
+
+
+def test_resizing_one_hubs_frame_leaves_the_others_following() -> None:
+    fits = ContentFits()
+    _refit(fits, _HERE, 120.0, held=2)
+
+    assert _refit(fits, _THERE, 200.0) == 2
+
+
+def test_only_the_hub_saved_as_hand_sized_keeps_its_size() -> None:
+    fits = ContentFits()
+    fits.restore(hand_sized=(PlaceKey.of(_THERE_KEY),), floated=())
+
+    assert [_refit(fits, _HERE, 120.0), _refit(fits, _THERE, 200.0)] == [2, 0]
+
+
+def test_keep_only_tells_two_hubs_frames_apart() -> None:
+    fits = ContentFits()
+    _refit(fits, _HERE, 120.0)
+    _refit(fits, _THERE, 120.0)
+
+    fits.keep_only([_HERE_KEY])
+
+    # A dropped frame returns at its size; a kept one still follows its content.
+    assert [_refit(fits, hub, 400.0) for hub in (_HERE, _THERE)] == [2, 0]

@@ -21,7 +21,7 @@ class ContentFits:
     Display-local: nothing here reaches the Hub or the replica.
     """
 
-    _by_frame: dict[str, ContentFit]
+    _by_frame: dict[HubScopedKey, ContentFit]
     _hand_sized: set[PlaceKey]  # outlives a lost frame and a restart
     _sized: set[PlaceKey]  # has floated at a size, so returns at it
     __slots__ = ("_by_frame", "_hand_sized", "_sized")
@@ -67,19 +67,20 @@ class ContentFits:
             imgui: The ImGui module, or its scripted stand-in.
         """
         if FramePresentation.is_content_fit(frame):
-            place = PlaceKey.of(HubScopedKey(frame.hub, frame.frame_id))
-            if (fit := self._by_frame.get(frame.frame_id)) is None:
+            key = HubScopedKey(frame.hub, frame.frame_id)
+            place = PlaceKey.of(key)
+            if (fit := self._by_frame.get(key)) is None:
                 fit = ContentFit(
                     is_user_sized=place in self._hand_sized,
                     is_returning=place in self._sized,
                 )
-                self._by_frame[frame.frame_id] = fit
+                self._by_frame[key] = fit
                 self._sized.add(place)
             fit.follow(window, imgui)
             if fit.is_user_sized:
                 self._hand_sized.add(place)
 
-    def keep_only(self, frame_ids: Iterable[str]) -> None:
-        """Forget every frame not in ``frame_ids``."""
-        keep = set(frame_ids)
+    def keep_only(self, frames: Iterable[HubScopedKey]) -> None:
+        """Forget every frame not in ``frames``."""
+        keep = set(frames)
         self._by_frame = {k: v for k, v in self._by_frame.items() if k in keep}

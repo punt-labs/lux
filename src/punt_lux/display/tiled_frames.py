@@ -237,8 +237,9 @@ class TiledFrames:
         the Display remembers of its size outlives its time there.
         """
         held = [*frames, *self._scenes.docked_frames()]
-        self._floats.keep_only(HubScopedKey(f.hub, f.frame_id) for f in held)
-        self._fits.keep_only(f.frame_id for f in held)
+        keys = [HubScopedKey(f.hub, f.frame_id) for f in held]
+        self._floats.keep_only(keys)
+        self._fits.keep_only(keys)
 
     def painted(self, frame: Frame, imgui: Any, *, is_open: bool) -> None:
         """Remember where a floating ``frame`` painted, for when it floats after a tile.

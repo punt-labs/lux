@@ -6572,7 +6572,7 @@
     "avg_params": 1.17,
     "max_complexity": 4.0,
     "avg_complexity": 1.83,
-    "module_size": 48.0,
+    "module_size": 49.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10570,8 +10570,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 1.16,
     "max_complexity": 6.0,
-    "avg_complexity": 1.64,
-    "module_size": 184.0,
+    "avg_complexity": 1.6,
+    "module_size": 185.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
