@@ -17,11 +17,12 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.content_fits import ContentFits
+from punt_lux.display.frame_controls import FrameControls
 from punt_lux.display.geometry_capture import GeometryCapture
-from punt_lux.display.menus.frame_info_glyph import FrameInfoGlyph
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.window_hints import WindowHints
 from punt_lux.display.theme.float_border import FloatBorder
+from punt_lux.display.title_bar_slots import TitleBarSlots
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import SceneMessage, TextElement
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -39,13 +40,11 @@ _PLACEMENT = WindowPlacement(
     placements={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
 )
 
-# Matches _render_single_frame's window geometry below: pos (100, 100),
-# size (400, 300), a 20-tall title bar, FrameInfoButton's own 4.0 gap from
-# the native close x, and its 0.625 scale -- the button's rect is
-# [(463.5, 103.75), (476.0, 116.25)].
-_ON_BUTTON = (470.0, 110.0)
+# Matches _FakeImgui's window: pos (100, 100), size (400, 300). With a close
+# button and a dash to its right, the disc is [(439.5, 104.5), (454.5, 119.5)].
+_ON_BUTTON = (446.0, 110.0)
 _OFF_BUTTON = (0.0, 0.0)
-_EXPECTED_ANCHOR = (457.0, 104.5)
+_EXPECTED_ANCHOR = (439.5, 104.5)
 
 
 def _make_server() -> RenderLoop:
@@ -168,7 +167,9 @@ class _FakeImgui(FloatBorderCalls):
         allow_when_blocked_by_popup=SimpleNamespace(value=0),
         allow_when_blocked_by_active_item=SimpleNamespace(value=0),
     )
-    WindowFlags_ = SimpleNamespace(no_title_bar=SimpleNamespace(value=1))
+    WindowFlags_ = SimpleNamespace(
+        no_title_bar=SimpleNamespace(value=1), no_collapse=SimpleNamespace(value=32)
+    )
     Col_ = _Colors
     MouseButton_ = _Buttons
     internal = fake_imgui_internal()
@@ -279,6 +280,11 @@ def _record_frame_no_op(_self: object, _frame_id: str) -> None:
     """Stand in for ``GeometryCapture.record_frame`` -- see ``_no_op_geometry``."""
 
 
+def _no_controls(*_args: object, **_kwargs: object) -> str:
+    """Stand in for the frame's buttons: these tests exercise the disc."""
+    return "none"
+
+
 def _no_op_geometry(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stub the real-imgui geometry recording every render pass makes.
 
@@ -287,6 +293,7 @@ def _no_op_geometry(monkeypatch: pytest.MonkeyPatch) -> None:
     GL context -- irrelevant to what these tests exercise (the button).
     """
     monkeypatch.setattr(GeometryCapture, "record_frame", _record_frame_no_op)
+    monkeypatch.setattr(FrameControls, "paint", _no_controls)
 
 
 def test_the_button_is_drawn_on_an_expanded_frame(
@@ -314,7 +321,8 @@ def test_the_disc_is_painted_where_the_title_floor_reserves_it(
     server._painter.paint(_frame(), fake, _PLACEMENT)
 
     low_x = fake.draw.rects[0][0]
-    assert low_x == window_right - FrameInfoGlyph.reserved_width(band)
+    slots = TitleBarSlots.of(_frame())
+    assert low_x == window_right - slots.reserved_width(band)
 
 
 def test_the_button_is_not_drawn_on_a_collapsed_frame(
@@ -326,8 +334,7 @@ def test_the_button_is_not_drawn_on_a_collapsed_frame(
 
     server._painter.paint(_frame(), fake, _PLACEMENT)
 
-    assert not fake.draw.rects  # collapsed -- no contents, no button
-    assert not fake.draw.texts
+    assert not fake.draw.texts  # collapsed -- no contents, no disc label
 
 
 def test_clicking_the_button_opens_the_popup_at_the_anchor(

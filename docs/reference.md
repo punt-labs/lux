@@ -87,8 +87,8 @@ command.
 | `/lux:frame-remove <frame>` | `lux frame remove <frame>` | Removes one of your frames and all of its scenes. |
 | `/lux:frame-end <frame>` | `lux frame end <frame>` | Ends a frame as its close button does: runs the end action the frame declared. Takes your own name for a frame or its Hub id (`frame_ls`). Refused as `rejected` for a frame whose end action is `none`, and as `not_found` for an unknown one. |
 
-In the window, the close button (×) on a frame ends its content, and the
-collapse triangle docks it.
+In the window, the close button (×) on a frame ends its content, and the dash
+(–) docks it, as does a double-click on a floating frame's title bar.
 
 ## Run the Services
 

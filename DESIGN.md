@@ -12103,3 +12103,39 @@ name, a title and a process's arguments, are text Lux did not write.
   version stays 9.
 - OpenCode's and `claude`'s own titles, and process arguments on a real Mac, are
   untested.
+
+## DES-149: A floating frame docks by the same dash as a tile
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-26
+
+**Tracker:** PL-2581
+
+**Builds on:** DES-103 (docking), DES-109 (end actions), DES-129 (the tile's
+chip), DES-134 (names in borders), DES-143 (dock keys),
+[ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
+
+**Context.** A tile docked by the dash in its hover chip and a floating frame by
+ImGui's collapse arrow, at the other end of its title bar. One action had two
+looks and two places.
+
+**Decision.**
+
+1. *One dash.* A floating frame's title bar shows `i`, `–` and `×` at the right, in
+   the order the tile's chip has them. ImGui's collapse arrow is withheld from
+   every floating frame.
+2. *A double-click on the title still docks.* It counts only when both clicks land
+   on the same frame's title, clear of its buttons. ImGui pairs clicks by place and
+   time alone, so a first click that docked the frame above would otherwise dock
+   the one below as well.
+3. *A title is cut as a tile's name is.* The host and owner give way first and the
+   last part stays longest. ImGui's own clipping ran the title under the buttons.
+4. *A frame sized to its content is at least as wide as its title and buttons*,
+   including one that asks for `auto_resize`.
+5. *No dash where there is no dock.* A frame flagged `no_collapse` has none. A frame
+   dragged onto another as a tab has no title bar, so it has neither `i` nor dash;
+   the dock key works there.
+
+**Consequences.** `FrameControls` picks the chip or the title bar's dash, so a new
+frame button is added in one place. DES-143's "the triangle" now means the dash.

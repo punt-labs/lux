@@ -21,6 +21,8 @@ from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.live_context import LiveContext
+from punt_lux.display.theme.float_border import FloatBorder
+from punt_lux.display.title_bar_slots import TitleBarSlots
 from punt_lux.wire.model import SceneMessage, TextElement
 
 if TYPE_CHECKING:
@@ -246,9 +248,10 @@ class _HeadlessDisplay:
         """The title-bar glyph's centre, derived from the live window rect."""
         window = imgui.internal.find_window_by_name(self._window_name(frame_id))
         assert window is not None, f"no window for frame {frame_id}"
-        band = imgui.get_frame_height()
-        glyph = band * 0.625
-        high_x = window.pos.x + window.size.x - band - 4.0
+        band = FloatBorder.title_band()
+        slots = TitleBarSlots()
+        glyph = slots.size(band)
+        high_x = window.pos.x + window.size.x - slots.info_inset(band)
         high_y = window.pos.y + (band + glyph) / 2
         return high_x - glyph / 2, high_y - glyph / 2
 
@@ -296,7 +299,7 @@ class _HeadlessDisplay:
         on the glyph, and a release over the glyph must not count as its click.
         """
         x, y = self.glyph_centre()
-        half = imgui.get_frame_height() * 0.625 / 2
+        half = TitleBarSlots().size(FloatBorder.title_band()) / 2
         self.move_mouse((x + half + 1.5, y))
         self.frames(1)
         self.press()

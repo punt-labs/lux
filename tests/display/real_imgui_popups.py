@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from punt_lux.display.tiled_frames import TiledFrames
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.element_abc import Element as AbcElement
+    from punt_lux.wire.model.frame_ending import EndAction
 
 __all__ = ["OTHER_HUB", "RealImguiPopups"]
 
@@ -223,6 +224,8 @@ class RealImguiPopups:
         *specs: Mapping[str, object],
         size: tuple[int, int] | None = None,
         flags: dict[str, bool] | None = None,
+        end_action: EndAction = "hub_remove",
+        title: str | None = None,
     ) -> None:
         """Push a scene decoded from wire dicts into ``frame``, as the Hub does.
 
@@ -232,7 +235,14 @@ class RealImguiPopups:
         """
         factory = agent_element_factory()
         elements: list[Element] = [factory.element_from_dict(spec) for spec in specs]
-        self._push(frame, *elements, size=size, flags=flags)
+        self._push(
+            frame,
+            *elements,
+            size=size,
+            flags=flags,
+            end_action=end_action,
+            title=title,
+        )
 
     def render_bare(self, element: AbcElement) -> None:
         """Render ``element`` for one frame in a bare window, outside the scene path.
@@ -267,6 +277,8 @@ class RealImguiPopups:
         hub: HubId = _HUB,
         size: tuple[int, int] | None = None,
         flags: dict[str, bool] | None = None,
+        end_action: EndAction = "hub_remove",
+        title: str | None = None,
     ) -> None:
         msg = SceneMessage(
             id=f"scene-{frame}",
@@ -274,6 +286,8 @@ class RealImguiPopups:
             frame_id=frame,
             frame_size=size,
             frame_flags=flags,
+            frame_end_action=end_action,
+            frame_title=title,
             frame_owner_facts=(("Client", "lux"),),
         )
         self._server._wrap_abc_elements(msg)

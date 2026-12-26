@@ -82,16 +82,9 @@ class FramePresentation:
         )
 
     @staticmethod
-    def gesture(imgui: Any, *, expanded: bool, open_: bool | None) -> Gesture:
-        """Read the title-bar gesture ``begin`` reported: close ends, collapse docks.
+    def gesture(*, open_: bool | None) -> Gesture:
+        """Read the title-bar gesture ``begin`` reported: the close button ends.
 
-        ``open_`` is None when no close button was drawn. ImGui transiently reports
-        ``expanded=False`` mid-docking; a docked-collapsed frame still paints
-        its tab, so it is not a minimize.
+        ``open_`` is None when no close button was drawn.
         """
-        if open_ is False:
-            return "ended"
-        if not expanded and not imgui.is_window_docked():
-            imgui.set_window_collapsed(False)
-            return "minimized"
-        return "none"
+        return "ended" if open_ is False else "none"

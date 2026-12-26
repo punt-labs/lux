@@ -10,7 +10,6 @@ from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.item_width import ItemWidth
 from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.theme.float_border import FloatBorder
-from punt_lux.display.theme.frame_chip import FrameChip
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.tile_border import TileBorder
 from punt_lux.display.tiling.placement import Mode, Placement
@@ -22,7 +21,6 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager
 
     from punt_lux.display.content_fits import ContentFits
-    from punt_lux.display.frame_presentation import Gesture
     from punt_lux.display.replica import Frame
 
 __all__ = ["WindowPlacement"]
@@ -58,6 +56,8 @@ class WindowPlacement:
     _PAGE_MARGIN: ClassVar[float] = 16.0
     # Title bar plus a couple of content lines, in title-bar heights.
     _MIN_BANDS: ClassVar[tuple[float, float]] = (8.0, 4.0)
+    # A maximum no frame reaches, where only the minimum is wanted.
+    _UNBOUNDED: ClassVar[float] = 1.0e9
     # What a content-fit window freed again is given for its first pass: ImGui
     # measures stretching widgets against the size the window has, so a window
     # that kept a tile's width fits to that width again unless it starts small.
@@ -128,6 +128,7 @@ class WindowPlacement:
         with FloatBorder(
             imgui, self.theme.palette, is_selected=self._is_selected(frame)
         ):
+            label = TitleBarFloor(imgui).fitted_label(frame, label)
             expanded, still_open = imgui.begin(label, p_open, flags)
         return expanded, still_open
 
@@ -205,7 +206,9 @@ class WindowPlacement:
                 | flags.no_title_bar.value
                 | docking
             )
-        return self._owner_flags(frame, imgui) | docking
+        # A float docks by its dash, so ImGui's collapse arrow is withheld.
+        no_collapse = int(imgui.WindowFlags_.no_collapse.value)
+        return self._owner_flags(frame, imgui) | docking | no_collapse
 
     def _docking_flags(self, imgui: Any) -> int:
         """Return ImGui's no-docking flag while tiling is on, else nothing."""
@@ -290,16 +293,6 @@ class WindowPlacement:
         elif self.shows_names:
             TileBorder(imgui, self.theme, is_selected=is_selected).paint_name(title)
 
-    def paint_chip(self, frame: Frame, imgui: Any) -> Gesture:
-        """Paint the tile's chip if the pointer is in its strip; return its gesture.
-
-        Call inside the tile's window, after its content. A floating frame keeps
-        its title bar and has no chip.
-        """
-        if not self._is_tile(frame):
-            return "none"
-        return FrameChip(imgui, self.theme).paint(offers_end=frame.end_button.offered)
-
     def item_width(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
         """Fix the width of inputs and combos in a content-fit frame.
 
@@ -353,28 +346,36 @@ class WindowPlacement:
         width, height = FramePresentation.initial_size(frame, imgui)
         if self._is_refitting(frame, imgui):
             width, height = self._SEED_SIZE
-        self._cap_fitted_size(frame, imgui, title)
+        self._bound_fitted_size(frame, imgui, title)
         imgui.set_next_window_pos((x, y), cond)
         imgui.set_next_window_size((width, height), cond)
 
-    def _cap_fitted_size(self, frame: Frame, imgui: Any, title: str) -> None:
-        """Bound a frame that fits its content: its title bar below, ``max_size`` above.
+    def _bound_fitted_size(self, frame: Frame, imgui: Any, title: str) -> None:
+        """Bound a frame that sizes to its content: its title below, ``max_size`` above.
 
-        The floor keeps the collapse arrow, whole title, info glyph and close
-        button from crowding when the content is tiny; past the cap the frame
-        scrolls, and a title wider than the cap is clipped before the glyph.
+        The floor keeps the whole title clear of the title bar's buttons when the
+        content is tiny. A content-fit frame is also never narrower than a few
+        title bars; past the cap it scrolls, and a title wider than the cap is
+        cut short of the buttons. An ``auto_resize`` frame follows its content, so
+        it takes the title's floor alone, and none without a title bar.
         """
-        if FramePresentation.is_content_fit(frame):
-            band = imgui.get_frame_height()
-            max_width = self.max_size[0]
-            title_floor = TitleBarFloor(imgui).minimum_width(frame, title, max_width)
-            imgui.set_next_window_size_constraints(
-                (
-                    min(max(self._MIN_BANDS[0] * band, title_floor), max_width),
-                    self._MIN_BANDS[1] * band,
-                ),
-                (max_width, self._tallest(frame, imgui, title)),
-            )
+        is_fit = FramePresentation.is_content_fit(frame)
+        if not is_fit and not frame.hints.flags.get("auto_resize"):
+            return
+        max_width = self.max_size[0]
+        title_floor = TitleBarFloor(imgui).minimum_width(frame, title, max_width)
+        if not is_fit:
+            if title_floor:
+                imgui.set_next_window_size_constraints(
+                    (title_floor, 0.0), (self._UNBOUNDED, self._UNBOUNDED)
+                )
+            return
+        band = imgui.get_frame_height()
+        width = min(max(self._MIN_BANDS[0] * band, title_floor), max_width)
+        imgui.set_next_window_size_constraints(
+            (width, self._MIN_BANDS[1] * band),
+            (max_width, self._tallest(frame, imgui, title)),
+        )
 
     def _tallest(self, frame: Frame, imgui: Any, title: str) -> float:
         """Return the height cap, never less than an open window already has.

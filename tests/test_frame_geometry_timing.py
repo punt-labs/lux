@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.display import RenderLoop
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_body import FrameBody
+from punt_lux.display.frame_controls import FrameControls
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.menus.frame_info_button import FrameInfoButton
@@ -69,6 +70,7 @@ class _FakeImgui(FloatBorderCalls):
     """A minimal ImGui stand-in scripting ``begin`` and the docked state."""
 
     Col_ = SimpleNamespace(border=SimpleNamespace(value=5))
+    WindowFlags_ = SimpleNamespace(no_collapse=SimpleNamespace(value=32))
     StyleVar_ = SimpleNamespace(
         window_border_size=SimpleNamespace(value=1),
         window_padding=SimpleNamespace(value=2),
@@ -160,8 +162,6 @@ class _FakeImgui(FloatBorderCalls):
     def is_window_docked(self) -> bool:
         return self._docked
 
-    def set_window_collapsed(self, _collapsed: bool) -> None: ...
-
     def end(self) -> None:
         self._order.append("end")
 
@@ -181,7 +181,11 @@ def _spy(monkeypatch: pytest.MonkeyPatch, server: RenderLoop, order: list[str]) 
     def record_frame(_self: object, _fid: str) -> None:
         order.append("record")
 
+    def paint_controls(*_args: object, **_kwargs: object) -> str:
+        return "none"
+
     monkeypatch.setattr(FrameBody, "render", render_contents)
+    monkeypatch.setattr(FrameControls, "paint", paint_controls)
     monkeypatch.setattr(FrameInfoButton, "render", render_info_button)
     monkeypatch.setattr(FramePresentation, "flags", staticmethod(resolve_flags))
     monkeypatch.setattr(GeometryCapture, "record_frame", record_frame)
@@ -260,7 +264,7 @@ def test_pressing_close_reports_ended_and_paints_nothing(
     assert order == ["end"]
 
 
-def test_collapsing_an_undocked_frame_reports_minimized(
+def test_an_unexpanded_window_is_not_docked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     server = _make_server()
@@ -270,8 +274,30 @@ def test_collapsing_an_undocked_frame_reports_minimized(
 
     result, _hovered = server._painter.paint(_frame(), fake, _PLACEMENT)
 
+    assert result == "none"
+    assert "contents" not in order
+
+
+def test_a_dock_gesture_is_reported_after_the_contents_painted_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _make_server()
+    order: list[str] = []
+    _spy(monkeypatch, server, order)
+
+    def dock(*_args: object, **_kwargs: object) -> str:
+        order.append("controls")
+        return "minimized"
+
+    monkeypatch.setattr(FrameControls, "paint", dock)
+    fake = _FakeImgui(expanded=True, docked=False, order=order)
+
+    result, _hovered = server._painter.paint(_frame(), fake, _PLACEMENT)
+
     assert result == "minimized"
-    assert order == ["end"]
+    assert order.count("contents") == 1
+    assert order.index("contents") < order.index("controls")
+    assert order[-1] == "end"
 
 
 def test_a_close_pressed_after_a_replacement_arrived_names_the_drawn_generation(

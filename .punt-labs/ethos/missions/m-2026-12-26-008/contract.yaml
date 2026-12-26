@@ -1,0 +1,115 @@
+mission_id: m-2026-12-26-008
+status: closed
+type: implement
+created_at: "2026-12-26T17:58:30Z"
+updated_at: "2026-12-26T20:40:15Z"
+closed_at: "2026-12-26T20:40:15Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-26T17:58:30Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2581
+    references:
+        - DESIGN.md
+        - src/punt_lux/display/frame_presentation.py
+        - src/punt_lux/display/theme/frame_chip.py
+write_set:
+    - src/punt_lux/display/
+    - tests/display/
+    - tests/display_dock/
+    - tests/display_picker/
+    - tests/render/
+    - tests/test_dock_bar.py
+    - tests/test_display_state.py
+    - tests/geometry_doubles.py
+    - tests/menu_doubles.py
+    - docs/user-guide.md
+success_criteria:
+    - A floating frame's title bar shows the same en dash button as a tile, on the right beside the close button, and pressing it docks the frame
+    - ImGui's collapse arrow is gone from the left of every floating frame and the title starts in its place
+    - The buttons read i, dash, x in the tile's order and look, and a long title never runs under them, with and without a close button
+    - The dock keys, the Frames menu and the dock bar still dock and bring back a frame
+    - Frames flagged no_title_bar show no stray button; no_collapse keeps its meaning and a test states it
+    - Lux's own floating panels look consistent with this, in Dark and Light and at a larger font size
+    - A real-ImGui test presses the button; the test failed before the change and both outputs are recorded
+    - The unit, integration and static checks are run with their output saved, and any ratchet regression is reported with its numbers
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Work only in <repo>/.claude/worktrees/floating-minimize (branch
+    feat/floating-minimize). The operator asked for this: "For floating frames, we
+    do not use the same minimize affordance as we do for tiled frames, we should.
+    And we should probably get rid of the default minimize button that comes with
+    imgui, the one on the left."
+
+    TODAY. A tile shows a hover chip, i, dash, x, at its top right (FrameChip). A
+    floating frame keeps an ImGui title bar: a collapse arrow on the left, which
+    Lux reads as "dock" in FramePresentation.gesture, an info disc and a close x on
+    the right. One action has two controls on opposite sides.
+
+    WANTED. The floating title bar carries the dash on the right between the info
+    button and the close button, always visible as the close button is, not on
+    hover. The arrow goes. Suppressing it through ImGui's no-collapse window flag
+    also ends docking by double-clicking the title bar: that is accepted. Keep the
+    title bar, dragging and resizing as they are. "Do not inject needless
+    complexity" is a standing ruling: no new settings.
+
+    Read first in DESIGN.md: DES-103 decision 6 (every frame has a dash), DES-129,
+    the decision near line 11278 on tile names and the chip, and the vocabulary
+    decision near line 11466 (Dock and Undock are the words a user sees). Do not
+    edit DESIGN.md or CHANGELOG.md: the leader does. State the decisions you built
+    on in your result.
+
+    LOOK AS YOU CODE. Lux is visual first. From the worktree: `uv run --extra
+    display python -m tools.demo_stack --state .tmp/demo-stack.json start`, then
+    show <scene-id> <file.json>, click x y, double-click, move, key, screenshot
+    <abs.png>, stop. A shown file is an object with title and elements; ask for a
+    floating frame with the floating frame flag. Click coordinates are relative to
+    the Lux window, 40 px in from the screenshot's left. Use content an agent would
+    really send: a small control panel, a form, a table with a long title. Read
+    every screenshot and judge it as a user would, zooming into the title bar.
+    Take before pictures first, from the unchanged code.
+
+    LEARNED EARLIER. After every edit start the demo stack once. Run tests/display,
+    tests/display_dock, tests/display_picker and tests/render together.
+
+    OO RULES (.claude/rules/python-*.md): classes own data and behaviour (PY-OO-5),
+    __new__ not __init__ (PY-CC-1), private attributes with properties (PY-EN-1),
+    no free helper beside a class (PY-OO-7), comments say why and never mention an
+    issue, a review or how the code used to be (PY-DOC-2).
+    BEFORE: def dock_button_width(imgui, theme): ...
+    AFTER:  class TitleBarButtons: def paint(self, *, offers_end: bool) -> Gesture
+
+    STANDING WORKER CONTRACT.
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which
+    object owns what, who depends on what. The OO and coupling ratchet numbers are
+    signals of that design, never targets. A change that moves a number without
+    improving responsibilities is rejected even when the gate goes green.
+    Forbidden. Writing any file under .punt-labs/oo-ratchet/. Running rebaseline.
+    Restoring any file from git (git show REV:path > path, checkout --, restore,
+    reset, stash), rm, clean, or switching branches. Committing, pushing, or
+    touching a PR: the leader does those. MCP tools, except biff's plan once,
+    before your first edit. Piping a gate through head, tail or grep. make restart,
+    make reload, and lux display commands: they touch the operator's live display.
+    Any lux command that could reach the operator's own Hub on port 8430. Any model
+    check, probcli or fuzz. If a command is denied, report it; do not reach the same
+    end another way.
+    Ratchet. If check-oo or check-coupling reports a regression, do not extract a
+    class to move the number. Report the file, the metric, before and after, and
+    keep working; the leader decides.
+    Evidence, not claims. Run the checks in the background under `TMPDIR=/tmp
+    nice`, output saved under .tmp/, split into independent parts that run at the
+    same time (at most four), and cite each file and its final summary line. No code
+    edits while they run.
+    Commands. Short, single shell commands, one per call. Run executables directly,
+    never through bash.
+    Time. A failing test or a first file change within 15 minutes, the button on
+    screen within 30, everything within 90 minutes. Keep .tmp/progress.md current.
