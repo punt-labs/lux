@@ -11,7 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { executable } from '../../scripts/executable.ts'
 
@@ -133,8 +133,11 @@ export async function installProduct(wheels, home, endpoint, socket) {
   assert.match(output, /0 failed/)
   assert.match(output, /lux is ready!/)
   assert.deepEqual(readFileSync(config), before)
-  const link = join(home, '.config/opencode/plugins/punt-lux')
-  assert.equal(realpathSync(link), readFileSync(registration, 'utf8'))
+  const target = readFileSync(registration, 'utf8')
+  const plugins = join(home, '.config/opencode/plugins')
+  const links = readdirSync(plugins).filter((name) => name.startsWith('punt-lux'))
+  assert.deepEqual(links, ['punt-lux-' + basename(target)])
+  assert.equal(realpathSync(join(plugins, 'punt-lux-' + basename(target))), target)
   assert.deepEqual(
     readFileSync(join(bin, 'services'), 'utf8').trim().split('\n'),
     upgrade

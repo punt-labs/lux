@@ -233,13 +233,13 @@ async function terminal(id) {
     await submit('connect')
     await until(() => screen().includes('Lux connected'), 'explicit connect before reload')
     if (wheel && previousWheel) {
-      const link = join(home, '.config/opencode/plugins/punt-lux')
-      const old = await realpath(link)
+      const receipt = join(home, '.local/share/punt-labs/lux/registrations/opencode')
+      const old = await readFile(receipt, 'utf8')
       const config = join(home, '.config/opencode/opencode.json')
       const before = await readFile(config)
       const prior = await owners()
       await installProduct(wheel, home, url.href, env.LUX_SOCKET)
-      assert.notEqual(await realpath(link), old)
+      assert.notEqual(await readFile(receipt, 'utf8'), old)
       assert.deepEqual(await readFile(config), before)
       tmux('respawn-pane', '-k', 'opencode', '--standalone', '--session', id)
       await until(async () => {
@@ -253,10 +253,10 @@ async function terminal(id) {
     await submit('wake-on')
     await until(() => screen().includes('Wake on'), 'explicit wake-on')
     if (wheel) {
-      const link = join(home, '.config/opencode/plugins/punt-lux')
-      const target = await realpath(link)
+      const receipt = join(home, '.local/share/punt-labs/lux/registrations/opencode')
+      const target = await readFile(receipt, 'utf8')
       await installProduct(wheel, home, url.href, env.LUX_SOCKET)
-      assert.equal(await realpath(link), target)
+      assert.equal(await readFile(receipt, 'utf8'), target)
     }
     const previous = await owners()
     tmux('send-keys', '/reload')

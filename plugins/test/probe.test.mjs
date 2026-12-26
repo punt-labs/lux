@@ -10,7 +10,7 @@ import {
   symlinkSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import test from 'node:test'
 
 /** Exercise the wheel's standalone probe without a running host or Hub.
@@ -163,12 +163,21 @@ await test('doctor distinguishes a matching pin, managed installation and stale 
     probe(inventory(link), home, script),
     /managed plugins\/punt-lux.*ok Display response/s,
   )
+  // Each release now has its own link name.
+  const named = join(config, 'punt-lux-' + basename(target))
+  rmSync(link)
+  symlinkSync(target, named, 'dir')
+  assert.match(
+    probe(inventory(named), home, script),
+    /managed plugins\/punt-lux.*ok Display response/s,
+  )
   writeFileSync(receipt, join(store, 'private-token'))
   assert.match(
     probe(inventory(target, true), home, script),
     /manual version pin.*ok Display response/s,
   )
   assert.match(probe(inventory(link), home, script), /fail OpenCode installation source:/)
+  assert.match(probe(inventory(named), home, script), /fail OpenCode installation source:/)
 })
 
 await test('doctor reports registration drift without printing paths or reading input', (t) => {
@@ -186,6 +195,11 @@ await test('doctor reports registration drift without printing paths or reading 
   const manual = probe(inventory(resolve('plugins/opencode'), true), dir)
   assert.match(manual, /info OpenCode source: manual/)
   assert.match(manual, /ok Display response/)
+  // A name like a managed link, but not one the installer makes.
+  const own = join(dir, '.config/opencode/plugins/punt-lux-dev')
+  symlinkSync(resolve('plugins/opencode'), own, 'dir')
+  rmSync(join(registration, 'opencode'))
+  assert.match(probe(inventory(own), dir), /info OpenCode source: manual/)
 })
 
 await test('doctor reads the packaged catalog and reports failed diagnostic session cleanup', () => {

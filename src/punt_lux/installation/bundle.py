@@ -42,14 +42,36 @@ class Bundle:
         """Return the per-host cache of immutable release directories."""
         return Path.home() / ".local/share/punt-labs" / f"lux-{self.host}"
 
+    def link(self, target: str) -> Path:
+        """Return the discovery path of one release.
+
+        A running OpenCode server drops a plugin whose link changes target and
+        does not load it again until it restarts. A new name loads at once.
+        """
+        return self._plugins / f"punt-lux-{Path(target).name}"
+
+    def links(self) -> list[Path]:
+        """Return every Lux discovery link, with the one name used up to 0.40.0."""
+        names = re.compile(r"punt-lux(-[\w.+-]+-[a-f0-9]{64})?")
+        if not self._plugins.is_dir():
+            return []
+        return [path for path in self._plugins.iterdir() if names.fullmatch(path.name)]
+
+    def named(self, link: Path) -> bool:
+        """Return whether a link is one this installer named for its target."""
+        if not link.is_symlink():
+            return False
+        target = str(link.readlink())
+        return self.owns(target) and link == self.link(target)
+
     @property
-    def link(self) -> Path:
-        """Return the native OpenCode discovery path."""
+    def _plugins(self) -> Path:
+        """Return the native OpenCode discovery directory."""
         base = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
         config = Path(os.getenv("OPENCODE_CONFIG_DIR") or base / "opencode")
         if not config.is_absolute() or (config / "plugins").is_symlink():
             raise RuntimeError("Unsafe OpenCode plugin directory")
-        return config / "plugins/punt-lux"
+        return config / "plugins"
 
     def _verified_archive(self) -> tuple[str, bytes]:
         root = Path(__file__).parent

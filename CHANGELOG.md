@@ -16,6 +16,13 @@
   order, and the Room you were in is on screen. A frame that is late or gone
   takes no space until it returns. A frame that was closed opens as new.
 
+### Fixed
+
+- Upgrading Lux while OpenCode runs no longer unloads the Lux plugin or fails
+  the installer with `OpenCode registration`. OpenCode drops a plugin whose
+  link changes target until it restarts, so each release now has its own link,
+  `punt-lux-<release>`. The upgrade removes the old one.
+
 ## [0.40.0] - 2026-12-25
 
 - Projects lists OpenCode conversations by title. Renaming a conversation

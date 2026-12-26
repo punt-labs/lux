@@ -1,18 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  cpSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
   mkdirSync,
   existsSync,
   readlinkSync,
+  realpathSync,
   rmSync,
   symlinkSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { resolve, join } from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { basename, dirname, join, resolve } from 'node:path'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const cli = resolve(process.env.LUX_TEST_CLI ?? '.venv/bin/lux')
 const version = readFileSync('pyproject.toml', 'utf8').match(/^version = "([^"]+)"/m)?.[1]
@@ -21,7 +26,8 @@ assert.ok(version, 'Missing project version')
  * @param {import('node:test').TestContext} t
  */
 function home(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'lux-plugins-'))
+  // OpenCode does not see plugin changes under a symlinked path, such as macOS /var.
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lux-plugins-')))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   /** @type {NodeJS.ProcessEnv} */
   const env = {
@@ -44,11 +50,26 @@ function home(t) {
     assert.equal(r.status, 0, r.stdout + r.stderr)
     return r.stdout
   }
-  return { dir, run, ok, env, link: join(dir, '.config/opencode/plugins/punt-lux') }
+  const plugins = join(dir, '.config/opencode/plugins')
+  const links = () =>
+    existsSync(plugins)
+      ? readdirSync(plugins)
+          .filter((name) => name.startsWith('punt-lux'))
+          .map((name) => join(plugins, name))
+      : []
+  // Exactly one release may be discoverable at a time.
+  const link = () => {
+    const [only, ...others] = links()
+    assert.ok(only, 'No Lux discovery link')
+    assert.deepEqual(others, [])
+    return only
+  }
+  // Releases up to 0.40.0 used this one name for every version.
+  return { dir, run, ok, env, links, link, legacy: join(plugins, 'punt-lux') }
 }
 
 await test('CLI only, dry run and invalid requests never register a plugin', (t) => {
-  const { ok, run, link } = home(t)
+  const { ok, run, links } = home(t)
   ok('install', '--plugins', 'none')
   const invalid = home(t)
   invalid.env.LUX_NO_PLUGIN = 'yes'
@@ -57,32 +78,32 @@ await test('CLI only, dry run and invalid requests never register a plugin', (t)
   for (const bad of ['', 'opencode,none', 'pi,pi', 'unknown']) {
     assert.notEqual(run('install', '--plugins', bad).status, 0)
   }
-  assert.equal(existsSync(link), false)
+  assert.deepEqual(links(), [])
 })
 
 await test('OpenCode and Pi: repeat install and selective removal preserve other settings', (t) => {
-  const { dir, link, ok } = home(t)
+  const { dir, ok, links, link } = home(t)
   const config = join(dir, '.config/opencode/opencode.json')
   mkdirSync(join(dir, '.config/opencode'), { recursive: true })
   const original = '{"plugins":[],"skills":["./another"]}\n'
   writeFileSync(config, original)
   ok('install', '--plugins', 'opencode,pi', '--non-interactive')
-  const target = readlinkSync(link)
+  const target = readlinkSync(link())
   /** @type {unknown} */
   const pkg = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'))
   assert.ok(pkg && typeof pkg === 'object' && 'name' in pkg)
   assert.equal(pkg.name, '@punt-labs/lux-opencode')
   ok('install', '--plugins', 'opencode,pi')
-  assert.equal(readlinkSync(link), target)
+  assert.equal(readlinkSync(link()), target)
   ok('uninstall', '--plugins', 'pi')
-  assert.equal(readlinkSync(link), target)
+  assert.equal(readlinkSync(link()), target)
   ok('uninstall', '--plugins', 'opencode')
-  assert.equal(existsSync(link), false)
+  assert.deepEqual(links(), [])
   assert.equal(readFileSync(config, 'utf8'), original)
 })
 
 await test('manual MCP configuration is preserved and reported', (t) => {
-  const { dir, run, link } = home(t)
+  const { dir, run, links } = home(t)
   const config = join(dir, '.config/opencode/opencode.json')
   mkdirSync(join(dir, '.config/opencode'), { recursive: true })
   const original = '{"mcp":{"servers":{"lux":{"type":"remote","url":"http://127.0.0.1:1/mcp"}}}}'
@@ -91,7 +112,7 @@ await test('manual MCP configuration is preserved and reported', (t) => {
   assert.notEqual(r.status, 0)
   assert.match(r.stdout + r.stderr, /manual|conflict/i)
   assert.equal(readFileSync(config, 'utf8'), original)
-  assert.equal(existsSync(link), false)
+  assert.deepEqual(links(), [])
 })
 
 /** Put a host stub first on the child process search path.
@@ -142,12 +163,12 @@ esac`,
 })
 
 await test('failure in a later manager rolls back an earlier registration', (t) => {
-  const { dir, env, link, run } = home(t)
+  const { dir, env, run, links } = home(t)
   manager(dir, env, 'pi', `case "$1" in list) exit 0 ;; install) touch attempted; exit 1 ;; esac`)
   const result = run('install', '--plugins', 'opencode,pi')
   assert.notEqual(result.status, 0)
   assert.equal(existsSync(join(dir, 'attempted')), true)
-  assert.equal(existsSync(link), false)
+  assert.deepEqual(links(), [])
   assert.equal(existsSync(join(dir, '.local/share/punt-labs/lux/registrations/opencode')), false)
 })
 
@@ -233,13 +254,13 @@ await test('auto detection skips a signed-out Devin; explicit selection gives a 
 })
 
 await test('failed OpenCode upgrade restores the previous target and receipt', (t) => {
-  const { dir, env, link, run } = home(t)
+  const { dir, env, run, link, legacy } = home(t)
   const previous = join(dir, '.local/share/punt-labs/lux-opencode', '0.36.0-' + 'a'.repeat(64))
   const receipts = join(dir, '.local/share/punt-labs/lux/registrations')
   mkdirSync(previous, { recursive: true })
   mkdirSync(receipts, { recursive: true })
   mkdirSync(join(dir, '.config/opencode/plugins'), { recursive: true })
-  symlinkSync(previous, link)
+  symlinkSync(previous, legacy)
   writeFileSync(join(receipts, 'opencode'), previous)
   manager(
     dir,
@@ -254,12 +275,12 @@ await test('failed OpenCode upgrade restores the previous target and receipt', (
   const r = run('install', '--plugins', 'opencode')
   assert.notEqual(r.status, 0)
   assert.equal(existsSync(join(dir, 'verification')), true)
-  assert.equal(readlinkSync(link), previous)
+  assert.equal(readlinkSync(link()), previous)
   assert.equal(readFileSync(join(receipts, 'opencode'), 'utf8'), previous)
 })
 
 await test('an OpenCode upgrade keeps one discovery path and leaves user settings alone', (t) => {
-  const { dir, link, ok } = home(t)
+  const { dir, ok, link, legacy } = home(t)
   const config = join(dir, '.config/opencode/opencode.json')
   const receipt = join(dir, '.local/share/punt-labs/lux/registrations/opencode')
   const prior = join(dir, '.local/share/punt-labs/lux-opencode', '0.37.0-' + 'b'.repeat(64))
@@ -268,28 +289,111 @@ await test('an OpenCode upgrade keeps one discovery path and leaves user setting
   mkdirSync(join(dir, '.local/share/punt-labs/lux/registrations'), { recursive: true })
   writeFileSync(config, '{"plugins":[],"skills":["./mine"]}\n')
   const original = readFileSync(config)
-  symlinkSync(prior, link)
+  symlinkSync(prior, legacy)
   writeFileSync(receipt, prior)
   ok('install', '--plugins', 'opencode', '--non-interactive')
-  const current = readlinkSync(link)
+  const current = readlinkSync(link())
   assert.notEqual(current, prior)
   assert.equal(readFileSync(receipt, 'utf8'), current)
-  assert.ok(existsSync(join(link, 'src/index.ts')))
+  assert.ok(existsSync(join(link(), 'src/index.ts')))
   assert.deepEqual(readFileSync(config), original)
   ok('install', '--plugins', 'opencode')
-  assert.equal(readlinkSync(link), current)
+  assert.equal(readlinkSync(link()), current)
   ok('uninstall', '--plugins', 'opencode')
   assert.equal(existsSync(receipt), false)
   assert.deepEqual(readFileSync(config), original)
 })
 
+await test('a running OpenCode server loads an upgrade without a restart', async (t) => {
+  const { dir, env, ok, link, legacy } = home(t)
+  const store = join(dir, '.local/share/punt-labs')
+  const receipt = join(store, 'lux/registrations/opencode')
+  ok('install', '--plugins', 'opencode')
+  const prior = join(store, 'lux-opencode', '0.37.0-' + 'c'.repeat(64))
+  cpSync(readFileSync(receipt, 'utf8'), prior, { recursive: true })
+  ok('uninstall', '--plugins', 'opencode')
+  symlinkSync(prior, legacy)
+  writeFileSync(receipt, prior)
+  env.OPENCODE_PASSWORD = 'lux-test'
+  const server = spawn('opencode', ['serve', '--port', '0'], {
+    cwd: dir,
+    env,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+  t.after(async () => {
+    if (server.exitCode === null && server.kill()) {
+      await once(server, 'exit')
+    }
+  })
+  let output = ''
+  server.stdout.setEncoding('utf8').on('data', (/** @type {string} */ part) => (output += part))
+  const states = () => {
+    const url = output.match(/http:\/\/\S+/)?.[0]
+    if (!url) {
+      return 'server not listening'
+    }
+    const directory = 'x-opencode-directory:' + encodeURIComponent(dir)
+    const listed = spawnSync('opencode', ['api', 'plugin.list', '--server', url, '-H', directory], {
+      cwd: dir,
+      env,
+      encoding: 'utf8',
+      timeout: 20000,
+    }).stdout
+    // The path proves which release is loaded, not only that one is.
+    const found = /"id":\s*"lux"[^]*?"path":\s*"([^"]+)"[^]*?"status":\s*"(\w+)"/.exec(listed)
+    return found ? `${found[2]} ${basename(String(found[1]))}` : 'lux not loaded'
+  }
+  /** @param {string} path @param {string} step */
+  const active = async (path, step) => {
+    const expected = 'active ' + basename(path)
+    const deadline = Date.now() + 20000
+    while (states() !== expected && Date.now() < deadline) {
+      await delay(500)
+    }
+    assert.equal(states(), expected, step)
+  }
+  await active(legacy, 'before the upgrade')
+  ok('install', '--plugins', 'opencode')
+  assert.notEqual(readFileSync(receipt, 'utf8'), prior)
+  await active(link(), 'after the upgrade')
+})
+
+await test('a rollback by an older installer does not block a later upgrade or removal', (t) => {
+  const { dir, ok, run, links, link, legacy } = home(t)
+  const store = join(dir, '.local/share/punt-labs')
+  const receipt = join(store, 'lux/registrations/opencode')
+  ok('install', '--plugins', 'opencode')
+  const current = readFileSync(receipt, 'utf8')
+  const prior = join(store, 'lux-opencode', '0.40.0-' + 'd'.repeat(64))
+  mkdirSync(prior)
+  // 0.40.0 knows only this name and leaves the newer link in place.
+  const rollback = () => {
+    symlinkSync(prior, legacy)
+    writeFileSync(receipt, prior)
+  }
+  rollback()
+  assert.equal(links().length, 2)
+  ok('install', '--plugins', 'opencode')
+  assert.equal(readlinkSync(link()), current)
+  rollback()
+  ok('uninstall', '--plugins', 'opencode')
+  assert.deepEqual(links(), [])
+  ok('install', '--plugins', 'opencode')
+  const foreign = join(dirname(legacy), 'punt-lux-0.1.0-' + 'e'.repeat(64))
+  symlinkSync(dir, foreign)
+  const refused = run('uninstall', '--plugins', 'opencode')
+  assert.notEqual(refused.status, 0)
+  assert.match(refused.stderr, /preserve an unmanaged plugin at punt-lux-0\.1\.0/)
+  assert.equal(readlinkSync(foreign), dir)
+})
+
 await test('preserve unrelated plugin registrations and refuse tampered caches', (t) => {
-  const { dir, link, run, ok } = home(t)
+  const { dir, run, ok, link } = home(t)
   const other = join(dir, '.config/opencode/plugins/punt-biff')
   mkdirSync(other, { recursive: true })
   writeFileSync(join(other, 'README'), 'unrelated')
   ok('install', '--plugins', 'opencode')
-  writeFileSync(join(readlinkSync(link), 'src/index.ts'), 'modified')
+  writeFileSync(join(readlinkSync(link()), 'src/index.ts'), 'modified')
   const result = run('install', '--plugins', 'opencode')
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /Modified Lux plugin file/)
@@ -297,13 +401,13 @@ await test('preserve unrelated plugin registrations and refuse tampered caches',
 })
 
 await test('automatic removal retires an owned link even when other hosts are unavailable', (t) => {
-  const { dir, env, link, ok } = home(t)
+  const { dir, env, ok, links } = home(t)
   ok('install', '--plugins', 'opencode')
   const receipts = join(dir, '.local/share/punt-labs/lux/registrations')
   writeFileSync(join(receipts, 'devin'), 'retained')
   manager(dir, env, 'devin', 'exit 1')
   env.PATH = dir
   assert.match(ok('uninstall'), /devin auth login/)
-  assert.equal(existsSync(link), false)
+  assert.deepEqual(links(), [])
   assert.equal(readFileSync(join(receipts, 'devin'), 'utf8'), 'retained')
 })

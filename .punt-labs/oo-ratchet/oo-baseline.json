@@ -13375,20 +13375,20 @@
   },
   "src/punt_lux/installation/bundle.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.62,
+    "avg_params": 0.64,
     "max_complexity": 9.0,
-    "avg_complexity": 3.62,
-    "module_size": 86.0,
+    "avg_complexity": 3.36,
+    "module_size": 98.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "src/punt_lux/installation/host.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.65,
+    "avg_params": 0.61,
     "max_complexity": 6.0,
     "avg_complexity": 4.0,
-    "module_size": 175.0,
+    "module_size": 184.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
