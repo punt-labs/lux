@@ -32,8 +32,9 @@ Set `LUX_OPENCODE_URL` in both environments for a non-default endpoint.
   to check the active owner. Permission prompts belong to the conversation.
 - **Events:** `/lux/topic-recv` takes one queued event. The diagnostic leaves
   the queue alone. Use Escape to cancel a timed receive.
-- **Display unavailable:** This is an `info` line and does not fail the check,
+- **Display closed:** This is an `info` line and does not fail the check,
   because you can close the window at any time. Run `lux display start` to open
-  it. A working Hub alone cannot paint a scene.
+  it. A Display that is running but does not answer still fails. Run
+  `lux display restart`. A working Hub alone cannot paint a scene.
 - **Untested OpenCode release:** This is an `info` line. The registration,
   feature and connection checks still fail if the plugin does not work there.

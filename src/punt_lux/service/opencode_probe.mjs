@@ -300,11 +300,19 @@ async function hub() {
     )
     const ping = await rpc('tools/call', { name: 'ping', arguments: {} })
     const message = rows(ping?.content ?? [])[0]?.text
-    advise(
-      !ping?.isError && typeof message === 'string' && message.startsWith('pong'),
-      'Display response',
-      'the Display is not answering. Run lux display start to open its window.',
-    )
+    // Only a closed window is normal. A Display that is up but silent or broken
+    // answers `timeout` or `error: <reason>`, and still fails.
+    const closed =
+      ping?.isError === true && typeof message === 'string' && /(?:^|: )not running$/.test(message)
+    if (closed) {
+      info('Display response: the Display is closed. Run lux display start to open its window.')
+    } else {
+      report(
+        !ping?.isError && typeof message === 'string' && message.startsWith('pong'),
+        'Display response',
+        'the Display is running but not answering. Run lux display restart',
+      )
+    }
   } finally {
     if (headers.has('mcp-session-id')) {
       const warning = 'Could not confirm cleanup of the temporary diagnostic session.'

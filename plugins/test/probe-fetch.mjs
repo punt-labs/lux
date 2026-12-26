@@ -35,8 +35,9 @@ async function fakeFetch(url, options) {
   }
   assert.ok('params' in request)
   assert.deepEqual(request.params, { name: 'ping', arguments: {} })
-  const result = process.env.LUX_TEST_DISPLAY_DOWN
-    ? { isError: true, content: [{ text: 'Display not running' }] }
+  const fault = process.env.LUX_TEST_PING_FAULT
+  const result = fault
+    ? { isError: true, content: [{ text: fault }] }
     : { content: [{ text: 'pong' }] }
   return Response.json({ id: 3, result })
 }

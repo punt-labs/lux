@@ -17,14 +17,9 @@ import test from 'node:test'
  * @param {string} input
  * @param {string} [home]
  * @param {string} [script]
- * @param {boolean} [displayDown] Make the fake Hub answer ping with an error.
+ * @param {string} [pingFault] Make the fake Hub answer ping with this error.
  */
-function probe(
-  input,
-  home,
-  script = 'src/punt_lux/service/opencode_probe.mjs',
-  displayDown = false,
-) {
+function probe(input, home, script = 'src/punt_lux/service/opencode_probe.mjs', pingFault = '') {
   /** @type {unknown} */
   const pkg = JSON.parse(readFileSync('plugins/opencode/package.json', 'utf8'))
   assert.ok(pkg && typeof pkg === 'object' && 'version' in pkg && typeof pkg.version === 'string')
@@ -39,7 +34,7 @@ function probe(
       env: {
         HOME: home ?? '/nonexistent',
         LUX_OPENCODE_URL: 'http://127.0.0.1:1/mcp',
-        ...(displayDown && { LUX_TEST_DISPLAY_DOWN: '1' }),
+        ...(pingFault && { LUX_TEST_PING_FAULT: pingFault }),
       },
     },
   )
@@ -81,9 +76,19 @@ await test('doctor recognizes tested OpenCode patches and only notes untested ve
 })
 
 await test('doctor notes a closed Display without failing the installation', () => {
-  const output = probe(inventory('plugins/opencode'), undefined, undefined, true)
-  assert.match(output, /^info Display response: /m)
-  assert.doesNotMatch(output, /^(?:ok|fail) Display response/m)
+  for (const fault of ['not running', 'Error executing tool ping: not running']) {
+    const output = probe(inventory('plugins/opencode'), undefined, undefined, fault)
+    assert.match(output, /^info Display response: /m)
+    assert.doesNotMatch(output, /^(?:ok|fail) Display response/m)
+  }
+})
+
+await test('doctor fails a Display that is running but does not answer properly', () => {
+  for (const fault of ['timeout', 'error: bad frame']) {
+    const output = probe(inventory('plugins/opencode'), undefined, undefined, fault)
+    assert.match(output, /^fail Display response: /m)
+    assert.doesNotMatch(output, /^(?:ok|info) Display response/m)
+  }
 })
 
 await test('doctor checks the registry location before trusting manual MCP settings', () => {

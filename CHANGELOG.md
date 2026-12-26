@@ -27,8 +27,8 @@
 
 - `install.sh` and `lux doctor --host opencode` no longer fail because the
   Display window is closed or the OpenCode release is untested. Both are shown
-  as notices. A missing registration, a wrong plugin version or an unreachable
-  Hub still fails.
+  as notices. A missing registration, a wrong plugin version, an unreachable Hub
+  or a Display that is running but not answering still fails.
 
 ## [0.39.0] - 2026-12-25
 
