@@ -84,6 +84,9 @@ def desk(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Desk]:
     imgui.create_context()
     io = imgui.get_io()
     io.set_ini_filename(None)
+    # The desk binds Platform.OTHER's keys, so ImGui must read keys as it does
+    # there: a macOS build otherwise swaps Ctrl and Cmd.
+    io.config_mac_osx_behaviors = False
     io.display_size = ImVec2(800, 700)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     monkeypatch.setattr(Painter, "paint", Mock())
