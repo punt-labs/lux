@@ -56,6 +56,19 @@ class FloatingFrames:
             self._floating.add(frame)
         return frame in self._floating
 
+    def add(self, frame: HubScopedKey) -> None:
+        """Float ``frame``."""
+        self._floating.add(frame)
+
+    def shelve_as(self, frame: HubScopedKey, *, floated: bool) -> None:
+        """Set ``frame`` aside for the dock as one that did or did not float."""
+        self._shelved[frame] = floated
+        self._floating.discard(frame)
+
+    def shelved_floating(self, frame: HubScopedKey) -> bool:
+        """Return whether the docked ``frame`` floated before it was docked."""
+        return self._shelved.get(frame, False)
+
     def shelve(self, frame: HubScopedKey) -> None:
         """Set ``frame`` aside for the dock, keeping whether it floated."""
         self._shelved[frame] = frame in self._floating

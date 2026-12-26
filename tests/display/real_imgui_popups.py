@@ -134,6 +134,10 @@ class RealImguiPopups:
         named = [w for w in LiveContext().windows if w.name.endswith(f"\x1f{frame}")]
         return named[0]
 
+    def windows_back_to_front(self) -> list[imgui.internal.Window]:
+        """Return every ImGui window in the order it is painted."""
+        return list(LiveContext().windows)
+
     def focused_window_name(self) -> str:
         """Return the name of the window that holds ImGui's keyboard focus."""
         window = cast("imgui.internal.Window | None", LiveContext()._context.nav_window)
@@ -141,7 +145,7 @@ class RealImguiPopups:
 
     def untile(self) -> None:
         """Float the frames, so their geometry is their content's, not a tile's."""
-        self._server._tiles.set_tiling(on=False)
+        self._server._tiles.toggle_tiling()
 
     def destroy(self) -> None:
         """Tear the ImGui context down."""

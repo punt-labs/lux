@@ -13,7 +13,7 @@ import sys
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self
 
 import pytest
 
@@ -339,6 +339,22 @@ def test_screenshot_writes_a_png(
     state, _, _ = stack
     out = StackDriver(state).screenshot(tmp_path / "shot.png")
     assert out.read_bytes().startswith(b"\x89PNG")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("name", ["display", "hub"])
+def test_restart_replaces_one_process_and_keeps_the_others(
+    stack: tuple[StackState, Path, tuple[int | None, bool, int | None]],
+    name: Literal["display", "hub"],
+) -> None:
+    before, state_path, _ = stack
+    after = StackLauncher(state_path).restart(name)
+    assert before.processes[name].is_gone()
+    assert after.processes[name].pid != before.processes[name].pid
+    kept: Literal["display", "hub"] = "hub" if name == "display" else "display"
+    others: tuple[Literal["xvfb", "display", "hub"], ...] = ("xvfb", kept)
+    assert all(after.processes[n].pid == before.processes[n].pid for n in others)
+    StackDriver(after).ping()
 
 
 @pytest.mark.integration
@@ -812,3 +828,17 @@ def test_key_holds_modifiers_down_around_the_key() -> None:
 
 def test_a_bare_key_is_a_plain_press() -> None:
     assert StackDriver.key_command("Escape") == ["xdotool", "key", "Escape"]
+
+
+def test_scroll_presses_the_wheel_button_once_per_notch() -> None:
+    assert StackDriver.scroll_command("down", 3) == [
+        "xdotool",
+        "click",
+        "--repeat",
+        "3",
+        "5",
+    ]
+
+
+def test_scrolling_up_uses_the_other_wheel_button() -> None:
+    assert StackDriver.scroll_command("up", 1)[-1] == "4"

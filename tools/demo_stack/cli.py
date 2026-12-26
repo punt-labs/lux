@@ -51,12 +51,14 @@ class StackCli:
             "stop": self._stop,
             "list": self._list,
             "status": self._status,
+            "restart": self._restart,
             "show": self._show,
             "inspect": self._inspect,
             "scenes": self._scenes,
             "events": self._events,
             "screenshot": self._screenshot,
             "move": self._move,
+            "scroll": self._scroll,
             "click": self._click,
             "click-element": self._click_element,
             "key": self._key,
@@ -108,6 +110,10 @@ class StackCli:
             raise StackError(msg)
         print(state.describe())
 
+    def _restart(self) -> None:
+        launcher = StackLauncher(self._args.state)
+        print(launcher.restart(self._args.process).describe())
+
     def _show(self) -> None:
         print(
             self._driver().show(self._args.scene_id, self._args.elements_file), end=""
@@ -129,6 +135,10 @@ class StackCli:
     def _move(self) -> None:
         args = self._args
         print(self._driver().move(args.x, args.y))
+
+    def _scroll(self) -> None:
+        args = self._args
+        print(self._driver().scroll(args.x, args.y, args.direction, args.notches))
 
     def _click(self) -> None:
         args = self._args

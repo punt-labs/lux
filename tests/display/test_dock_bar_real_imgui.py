@@ -18,8 +18,9 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
+    from punt_lux.display.replica import Frame
     from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
 
@@ -102,7 +103,7 @@ class _Screen:
                 imgui.text("item")
                 imgui.end_popup()
         scenes: Any = SimpleNamespace(docked_frames=list)
-        DockBar(imgui, scenes, _ADDRESSING).render(self)
+        DockBar(scenes).render(imgui, _ADDRESSING, self)
         imgui.render()
 
     def settle(self, *, floating: bool = False, popup: bool = False) -> None:
@@ -128,6 +129,9 @@ class _Screen:
 
     def reclaim_focus(self) -> None:
         self._driver.reclaim()
+
+    def dock_order(self, docked: Sequence[Frame]) -> list[Frame]:
+        return list(docked)
 
 
 @pytest.fixture(autouse=True)
@@ -202,7 +206,7 @@ def test_the_world_panel_stays_above_the_bar() -> None:
         imgui.begin("background", None, flags)
         panel.check_background_click(imgui)
         imgui.end()
-        DockBar(imgui, scenes, _ADDRESSING).render(screen)
+        DockBar(scenes).render(imgui, _ADDRESSING, screen)
         panel.render(imgui, lambda: MenuModel([]))
         imgui.render()
 

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.replica import PopupLedger, SceneReplica
+from punt_lux.display.settings.rooms_file import RoomsFile
+from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.tiled_frames import TiledFrames
 from punt_lux.display.tiling.placement import Mode
 from punt_lux.display.tiling.tile_action import TileAction
@@ -20,6 +24,8 @@ from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 _HUB = HubId.stub()
+
+_THEME = LuxTheme.dark()
 
 
 class _Imgui:
@@ -40,7 +46,27 @@ class _Imgui:
     def is_mouse_released(self, _button: int) -> bool:
         return False
 
+    def is_any_mouse_down(self) -> bool:
+        return False
+
     PopupFlags_ = SimpleNamespace(any_popup_id=SimpleNamespace(value=0))
+
+    Key = SimpleNamespace(
+        **{
+            name: name
+            for name in (
+                *("enter", "keypad_enter", "tab", "backspace", "delete", "escape"),
+                *("left_arrow", "right_arrow", "up_arrow", "down_arrow"),
+                *("home", "end", "page_up", "page_down"),
+            )
+        }
+    )
+
+    def get_io(self) -> Any:
+        return SimpleNamespace(input_queue_characters=[], key_ctrl=False)
+
+    def is_key_pressed(self, _key: object) -> bool:
+        return False
 
 
 def _tiles(*names: str) -> tuple[TiledFrames, SceneReplica]:
@@ -56,7 +82,9 @@ def _tiles(*names: str) -> tuple[TiledFrames, SceneReplica]:
 
 
 def _pass(tiles: TiledFrames, scenes: SceneReplica) -> Any:
-    return tiles.begin_pass(scenes.on_screen_frames(), cast("Any", _Imgui()))
+    return tiles.begin_pass(
+        scenes.on_screen_frames(), cast("Any", _Imgui()), theme=_THEME
+    )
 
 
 def _key(name: str) -> HubScopedKey:
@@ -79,10 +107,10 @@ def test_tile_all_tiles_a_floating_frame() -> None:
     _pass(tiles, scenes)
     tiles.apply(TileAction.TOGGLE_FLOAT)
     assert _pass(tiles, scenes).placements[_key("b")].mode is not Mode.TILED
-    assert tiles.has_floating is True
+    assert tiles.can_tile_all is True
     tiles.tile_all()
     assert _pass(tiles, scenes).placements[_key("b")].mode is Mode.TILED
-    assert tiles.has_floating is False
+    assert tiles.can_tile_all is False
 
 
 def test_tile_all_undocks_a_docked_frame_and_tiles_it() -> None:
@@ -128,8 +156,9 @@ def test_a_pass_tells_each_tile_whether_to_paint_its_name() -> None:
     tiles, scenes = _tiles("a")
     frames = scenes.on_screen_frames()
     imgui = cast("Any", _Imgui())
-    assert tiles.begin_pass(frames, imgui).shows_names is True
-    assert tiles.begin_pass(frames, imgui, shows_names=False).shows_names is False
+    assert tiles.begin_pass(frames, imgui, theme=_THEME).shows_names is True
+    hidden = tiles.begin_pass(frames, imgui, theme=_THEME, shows_names=False)
+    assert hidden.shows_names is False
 
 
 def test_tiles_stop_above_the_dock_bar_when_a_frame_is_docked() -> None:
@@ -227,5 +256,74 @@ def test_tile_all_is_unavailable_while_tiling_is_off() -> None:
     tiles, scenes = _tiles("a", "b")
     _pass(tiles, scenes)
     scenes.minimize("b")
-    tiles.set_tiling(on=False)
+    tiles.toggle_tiling()
     assert tiles.can_tile_all is False
+
+
+def _unexpected_error(severity: str, category: str, message: str) -> None:
+    raise AssertionError(f"{severity} {category}: {message}")
+
+
+def _restarted(path: Path, *names: str) -> tuple[TiledFrames, SceneReplica]:
+    tiles, scenes = _tiles(*names)
+    tiles.keep(_unexpected_error, RoomsFile(path))
+    return tiles, scenes
+
+
+def test_a_float_returns_after_a_restart(tmp_path: Path) -> None:
+    path = tmp_path / "rooms.json"
+    tiles, scenes = _restarted(path, "a", "b")
+    _pass(tiles, scenes)
+    tiles.apply(TileAction.TOGGLE_FLOAT)
+    _pass(tiles, scenes)
+    frame = next(f for f in scenes.on_screen_frames() if f.frame_id == "b")
+    window = SimpleNamespace(
+        get_window_pos=lambda: SimpleNamespace(x=300.0, y=200.0),
+        get_window_size=lambda: SimpleNamespace(x=420.0, y=260.0),
+    )
+    tiles.painted(frame, window, is_open=True)
+    tiles.save()
+
+    after, shown = _restarted(path, "b", "a")
+    placements = _pass(after, shown).placements
+
+    returned = placements[_key("b")]
+    assert (returned.mode, returned.rect) == (Mode.RETURNING, Rect(300, 200, 420, 260))
+
+
+class _Typing(_Imgui):
+    """A scripted ImGui with one character typed this pass."""
+
+    def get_io(self) -> Any:
+        return SimpleNamespace(input_queue_characters=[ord("x")], key_ctrl=False)
+
+
+def test_typing_keeps_a_returning_frame_from_taking_the_keys(tmp_path: Path) -> None:
+    path = tmp_path / "rooms.json"
+    tiles, scenes = _restarted(path, "a", "b")
+    _pass(tiles, scenes)
+    tiles.raised(_key("a"))
+    _pass(tiles, scenes)
+    tiles.save()
+    after, shown = _restarted(path, "b")
+    _pass(after, shown)
+    after.begin_pass(shown.on_screen_frames(), cast("Any", _Typing()), theme=_THEME)
+    msg = SceneMessage(
+        id="s-a", elements=[TextElement(id="t-a", content="x")], frame_id="a"
+    )
+    shown.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+
+    assert _pass(after, shown).selected == _key("b")
+
+
+def test_a_scene_closed_in_the_replica_loses_its_place(tmp_path: Path) -> None:
+    path = tmp_path / "rooms.json"
+    tiles, scenes = _restarted(path, "a", "b")
+    _pass(tiles, scenes)
+    closing = SceneMessage(id="s-a", elements=[], frame_id="a")
+    scenes.handle_framed_scene(closing, owner_fd=1, hub=_HUB)
+
+    _pass(tiles, scenes)
+    tiles.save()
+
+    assert [p["frame"][-1] for p in json.loads(path.read_text())["places"]] == ["b"]

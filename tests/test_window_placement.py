@@ -9,6 +9,7 @@ import pytest
 
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.tiling.placement import Mode, Placement
+from punt_lux.display.title_bar_floor import TitleBarFloor
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.geometry import Rect
@@ -116,6 +117,41 @@ def test_a_markdown_frame_may_open_as_tall_as_the_work_area_allows() -> None:
 
 def test_any_other_frame_still_stops_at_the_cap() -> None:
     assert _placement().max_height(_frame()) == 750.0
+
+
+def test_a_floating_page_is_not_cut_down_to_a_later_slots_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Frames take cascade slots as they arrive, so after a restart a page can
+    # hold a later slot than the one it was sized in.
+    page = MarkdownElement(id="doc", content="# A page")
+    frame = cast(
+        "Frame",
+        SimpleNamespace(
+            hub=_HUB,
+            frame_id="f1",
+            cascade_index=20,
+            scenes={"s": SimpleNamespace(elements=[page])},
+            hints=SimpleNamespace(initial_size=None, flags={}),
+        ),
+    )
+    imgui: Any = _Calls()
+    imgui.windows["f1"] = SimpleNamespace(size_full=SimpleNamespace(y=900.0))
+    caps: list[tuple[float, float]] = []
+    imgui.get_frame_height = lambda: 20.0
+
+    def narrow(*_: object) -> float:
+        return 100.0
+
+    def constrain(_low: object, high: tuple[float, float]) -> None:
+        caps.append(high)
+
+    monkeypatch.setattr(TitleBarFloor, "minimum_width", narrow)
+    imgui.set_next_window_size_constraints = constrain
+
+    _placement().place(frame, imgui, "f1")
+
+    assert caps[0][1] == 900.0
 
 
 def test_a_tile_is_pinned_to_its_rect_every_frame() -> None:

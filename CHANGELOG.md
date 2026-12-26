@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- The mouse wheel over the Room numbers switches Rooms: down for the next, up
+  for the previous, stopping at the first and last.
+- Your layout survives a restart of the Lux window. Tiles return to their Room
+  and split, floating frames to their place and size, docked frames to their
+  order, and the Room you were in is on screen. A frame that is late or gone
+  takes no space until it returns. A frame that was closed opens as new.
+
 ## [0.40.0] - 2026-12-25
 
 - Projects lists OpenCode conversations by title. Renaming a conversation

@@ -24,6 +24,7 @@ from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.menu_replica import MenuReplica
+from punt_lux.display.tiling.room import RoomEntry
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
@@ -1053,21 +1054,24 @@ class FakeRooms:
     selected: HubScopedKey | None
     homes: dict[HubScopedKey, int]
     asked: list[LayoutAction]
+    listed: tuple[int, ...]
 
     def __init__(
         self,
         *,
+        listed: tuple[int, ...] = (1, 2, 3, 4),
         current: int = 1,
         selected: HubScopedKey | None = None,
         homes: dict[HubScopedKey, int] | None = None,
     ) -> None:
+        self.listed = listed
         self.current_room = current
         self.selected = selected
         self.homes = homes or {}
         self.asked = []
 
-    def offered_rooms(self) -> tuple[int, ...]:
-        return (1, 2, 3, 4, 5)
+    def room_entries(self) -> tuple[RoomEntry, ...]:
+        return tuple(RoomEntry(n, n == self.current_room, False) for n in self.listed)
 
     def room_of(self, frame: HubScopedKey) -> int:
         return self.homes.get(frame, self.current_room)

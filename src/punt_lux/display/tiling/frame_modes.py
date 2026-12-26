@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.settings import TILE_FRAMES, SettingsStore
-from punt_lux.display.tiling.placement import Mode, Placement
+from punt_lux.display.tiling.placement import Placement
 
 if TYPE_CHECKING:
     from collections.abc import Container
@@ -57,12 +57,6 @@ class FrameModes:
         room: Room,
     ) -> Placement:
         """Return how ``frame`` is placed in ``room``."""
-        if not self._tiling.value:
+        if not self._tiling.value or (frame in self._floating and not room.is_full):
             return Placement.free()
-        if room.is_full:
-            if frame == selected:
-                return Placement(Mode.FULLSCREEN, room.area.region)
-            return Placement.hidden()
-        if frame in self._floating:
-            return Placement.free()
-        return Placement(Mode.TILED, room.area.rects[frame])
+        return room.placement(frame, selected)

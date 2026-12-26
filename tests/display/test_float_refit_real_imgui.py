@@ -92,7 +92,7 @@ def test_frame_windows_dock_again_when_tiling_is_off(
     display: RealImguiPopups,
 ) -> None:
     _show_player(display)
-    display.layout.set_tiling(on=False)
+    display.layout.toggle_tiling()
     display.frames(8)
 
     assert (
@@ -144,7 +144,7 @@ def test_a_tile_freed_by_turning_tiling_off_takes_its_free_size(
 ) -> None:
     display.show_text("plain")
     display.frames(6)
-    display.layout.set_tiling(on=False)
+    display.layout.toggle_tiling()
     display.show_text("ref")
     display.frames(8)
 

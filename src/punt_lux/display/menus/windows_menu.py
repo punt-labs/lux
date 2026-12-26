@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Protocol, Self, final
 from punt_lux.display.menus.entries import MenuItem, MenuSeparator
 from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.menus.model import Submenu
-from punt_lux.display.tiling.tile_action import MoveToRoom
+from punt_lux.display.menus.move_to_room_menu import MoveToRoomMenu
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
@@ -32,6 +32,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.frame import Frame
+    from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
     from punt_lux.wire.model.identity import HubId
 
@@ -51,8 +52,8 @@ class MenuRooms(Protocol):
         """Return the selected frame."""
         ...
 
-    def offered_rooms(self) -> tuple[int, ...]:
-        """Return the Rooms a frame may be moved to."""
+    def room_entries(self) -> tuple[RoomEntry, ...]:
+        """Return the Rooms listed, by number."""
         ...
 
     def room_of(self, frame: HubScopedKey) -> int:
@@ -124,11 +125,13 @@ class WindowsMenu:
     _on_tile_all: Callable[[], None]
     _can_tile: Callable[[], bool]
     _entries: FrameEntries
+    _move: MoveToRoomMenu
     _rooms: MenuRooms
     __slots__ = (
         "_can_tile",
         "_entries",
         "_get_all",
+        "_move",
         "_on_tile_all",
         "_rooms",
     )
@@ -146,6 +149,7 @@ class WindowsMenu:
         """Build the menu; ``can_tile`` says tiling is on and a frame is untiled."""
         self = super().__new__(cls)
         self._rooms = rooms
+        self._move = MoveToRoomMenu(rooms)
         self._on_tile_all = on_tile_all
         self._can_tile = can_tile
         self._get_all = get_all
@@ -174,7 +178,7 @@ class WindowsMenu:
                     enabled=any(not frame.is_on_screen for frame in frames),
                 ),
                 MenuItem("Tile All", self._on_tile_all, enabled=self._can_tile()),
-                self._move_menu(),
+                self._move.submenu(),
                 *self._entries.entries(),
             ],
         )
@@ -189,22 +193,6 @@ class WindowsMenu:
         key = HubScopedKey(frame.hub, frame.frame_id)
         rooms = self._rooms
         return frame.is_on_screen and rooms.room_of(key) == rooms.current_room
-
-    def _move_menu(self) -> Submenu:
-        """Build Move to Room: the current Room is checked and takes no click."""
-        return Submenu(
-            "Move to Room",
-            [self._move_item(number) for number in self._rooms.offered_rooms()],
-        )
-
-    def _move_item(self, number: int) -> MenuItem:
-        is_current = number == self._rooms.current_room
-        return MenuItem(
-            f"Room {number}",
-            lambda: self._rooms.apply(MoveToRoom(number)),
-            checked=is_current,
-            enabled=self._rooms.selected is not None and not is_current,
-        )
 
     def _undock_all(self) -> None:
         """Bring every docked frame back on screen, taking no focus."""

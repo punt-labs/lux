@@ -329,7 +329,9 @@ Display       & \modpath{display/}               & The ImGui render loop
                 state, and only the current Room is painted, DES-144; a new frame
                 splits the selected tile, a closed tile gives its space to its
                 sibling, and typed keys go to the most recently selected frame
-                that reads them, per \texttt{KeyboardAcceptance}),
+                that reads them, per \texttt{KeyboardAcceptance}; the
+                layout is kept in \texttt{rooms.json}, where a lost frame
+                keeps its place and a closed one does not, DES-145),
                 replicated menus in
                 \texttt{replica/menu\_replica.py}, \texttt{idle\_screen.py}, and
                 \texttt{texture\_cache.py}. \\
@@ -1094,9 +1096,10 @@ the two cannot show different menus, and a click on a leaf sends the same
 \texttt{RemoteEventHandlerInvocation} whichever one it came from.  The
 dock bar at the bottom is always shown.  It holds one numbered chip per Room
 (\texttt{RoomStrip}, DES-144), then a button for each docked frame; clicking a
-chip goes to that Room, and clicking a button restores the frame into the Room
-on screen.  Each docking takes the next number from one count shared by
-all frames, so \texttt{FrameBook} can bring back the latest first (DES-143).
+chip or turning the wheel over the chips goes to a Room, and clicking a button
+restores the frame into the Room on screen.  The tile layout keeps the order in
+which frames were docked (\texttt{PlaceMemory}), so the latest comes back first
+(DES-143), also after a restart (DES-145).
 
 % ===================================================================
 \section{Identity and Multi-Hub Addressing}\label{sec:addressing}
