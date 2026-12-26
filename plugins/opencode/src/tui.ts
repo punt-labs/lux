@@ -62,13 +62,20 @@ export default Plugin.define({
         void view.changed(id)
       },
     )
+    let entering = true
     const view = panel(
       ctx,
       current,
       async (sessionID, signal) => {
         let state
         try {
-          state = await rpc.sidebar({ sessionID, origin }, { location: location(), signal })
+          state = await rpc.sidebar(
+            { sessionID, origin, selected: entering },
+            { location: location(), signal },
+          )
+          if (!signal.aborted && current() === sessionID) {
+            entering = false
+          }
         } catch (error) {
           if (!profile.id || manual.has(sessionID) || signal.aborted) {
             throw error
@@ -82,7 +89,10 @@ export default Plugin.define({
           ? reconnect.observe(sessionID, state)
           : state
       },
-      () => reconnect.reset(),
+      () => {
+        entering = true
+        reconnect.reset()
+      },
     )
     const refreshConnection = () => {
       reconnect.reset()

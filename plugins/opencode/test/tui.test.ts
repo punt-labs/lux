@@ -250,6 +250,26 @@ test('server reconnection refreshes the visible session and disconnect failures 
   assert.match(messages.at(-1) ?? '', /Open an OpenCode/)
 })
 
+test('a failed first read retries terminal selection before passive refreshes', async (t) => {
+  const { dispose, rpc, dataEvents } = await terminal()
+  t.after(async () => {
+    await dispose?.()
+  })
+  const selected: boolean[] = []
+  rpc.sidebar = async (input: { sessionID: string; selected?: boolean }) => {
+    selected.push(!!input.selected)
+    if (selected.length === 1) {
+      throw Error('temporarily unavailable')
+    }
+    return { status: 'connected', wake: false, scenes: [] }
+  }
+  for (let n = 0; n < 3; n++) {
+    dataEvents.get('server.connected')!()
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  assert.deepEqual(selected, [true, true, false])
+})
+
 test('a failed sidebar read is retried on Lux transport changes but not unrelated traffic', async (t) => {
   const { dispose, rpc, run, dataEvents } = await terminal()
   t.after(async () => {

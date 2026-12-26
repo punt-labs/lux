@@ -98,7 +98,14 @@ export const Lux = Rpc.define({
     changed: { schema: z.strictObject({ sessionID }) },
   },
   methods: {
-    sidebar: { input: z.strictObject({ sessionID, origin: origin.optional() }), output: sidebar },
+    sidebar: {
+      input: z.strictObject({
+        sessionID,
+        origin: origin.optional(),
+        selected: z.boolean().optional(),
+      }),
+      output: sidebar,
+    },
     connect: {
       input: z.strictObject({
         sessionID,

@@ -396,11 +396,17 @@ test('manager records one summary without a turn and never exposes the shared ro
       { scene_id: 'test' },
       AbortSignal.timeout(3000),
     )
-    await run('sidebar', { origin: { terminal: 't-moved', pane: '%3' } })
+    await run('sidebar', { selected: true, origin: { terminal: 't-moved', pane: '%3' } })
     await pending
     assert.deepEqual(routed.at(-1), origin)
     await sessions.call('ses_test', 'ping', {}, AbortSignal.timeout(3000))
     assert.deepEqual(routed.at(-1), { terminal: 't-moved', pane: '%3' })
+    await run('connect', { origin })
+    const passive = { terminal: 't-background', pane: '' }
+    await run('sidebar', { origin: passive })
+    await run('connect', { origin: passive, automatic: true })
+    await sessions.call('ses_test', 'ping', {}, AbortSignal.timeout(3000))
+    assert.deepEqual(routed.at(-1), origin)
     assert.equal(history.length, 1)
     assert.match(JSON.stringify(history), /"resume":false/)
     assert.deepEqual(await run('snapshot'), {

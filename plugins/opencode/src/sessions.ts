@@ -128,9 +128,9 @@ export class Sessions {
   readonly #owners = new Map<string, Owner>()
   readonly #origins = new Map<string, TerminalOrigin>()
 
-  /** TUIs share one server. A session can move terminals while its Hub connection stays open. */
-  setOrigin(id: string, origin?: TerminalOrigin) {
-    if (origin) {
+  /** A passive refresh can seed a missing origin but cannot displace an active terminal. */
+  setOrigin(id: string, origin?: TerminalOrigin, passive = false) {
+    if (origin && (!passive || !this.#origins.has(id))) {
       this.#origins.set(id, origin)
     }
   }
