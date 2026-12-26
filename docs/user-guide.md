@@ -83,6 +83,27 @@ To configure a session by hand and check the connection, see
   in the window. When an agent asks you something in Lux, your answer reaches
   it this way.
 
+## Rooms
+
+A **Room** is one screen of frames. Lux starts with Rooms 1 to 4, shown as
+numbered chips at the left of the dock bar, which is always on screen. Every
+tiled or floating frame is in one Room; the dock is shared by all of them.
+
+- **Go to a Room**: click its number, or press Ctrl+Shift+1 to 9, or 0 for
+  Room 10 (Cmd+1 to 0 on macOS). A new frame opens in the Room on screen.
+- **Move the selected frame to another Room** and stay where you are:
+  Ctrl+Shift+Alt+number (Cmd+Option+number), right-click the Room's number, or
+  choose **Frames ▸ Move to Room**.
+- Rooms 5 to 10 appear when you go to them or move a frame there, and leave the
+  bar again once they are empty and you are elsewhere. Numbers never shift.
+- Each Room remembers its selected frame and whether it was full screen.
+- Undocking a frame, from any Room, opens it in the Room on screen.
+- A terminal in another Room keeps running and receives no keys.
+
+As with the other shortcuts, the Room keys do nothing while you are typing in a
+text field; click the Room's number instead. Rooms are not yet saved: restarting
+the window puts every frame back in Room 1.
+
 ## Tiled Frames and Their Names
 
 By default Lux **tiles** its frames: each is a tiled frame, and together they
@@ -98,17 +119,19 @@ with three buttons: **i** opens the frame's info popup, **–** docks the
 frame, and **×** ends its content (only where the owner offers it). Full screen
 and float are on their shortcuts only; the **Frames** menu does not list them.
 
-The **Frames** menu acts on all frames at once: **Dock All** sends every frame
-on screen to the dock, **Undock All** brings every docked frame back, **Tile
-All** undocks every docked frame and tiles every floating one (a frame that
-floats by default included). Below a rule comes one entry per frame, marked
-with a down arrow after its name ("Deploys ▾") when it is in the dock; choosing
-it focuses that frame, undocking it first. Dock All and Undock All go dim when
-there is nothing to do, and Tile All also while Tile Frames is off.
+The **Frames** menu acts on many frames at once: **Dock All** sends the frames of
+the Room on screen to the dock, **Undock All** brings every docked frame back,
+and **Tile All** tiles this Room's floating frames (a frame that floats by
+default included) and every docked one here. **Move to Room** moves the selected
+frame. Below a rule comes one entry per frame of every Room, marked with its
+Room number ("Deploys · 3") when it is in another Room and with a down arrow
+("Deploys ▾") when it is in the dock; choosing it goes there and focuses the
+frame, undocking it first. Dock All and Undock All go dim when there is nothing
+to do, and Tile All also while Tile Frames is off.
 
 Every shortcut is listed in the **Keys panel**: press Ctrl+Shift+K (Cmd+K on
 macOS) or choose **Help ▸ Keys**. The panel groups the shortcuts as Frames,
-Focus, Layout and Display, and floats above the tiled frames. Close it with its
+Focus, Layout, Rooms and Display, and floats above the tiled frames. Close it with its
 × button, by pressing the same shortcut again (from anywhere), or, while it has
 keyboard focus (click its title bar), with Escape or Close Frame (Ctrl+Shift+W,
 Cmd+W on macOS). Close then
@@ -377,8 +400,10 @@ and could never see them pressed. A key is a letter, a digit, one of
 `dock-frame` (`Mod+Alt+S`), `undock-frame` (the last one docked, `Mod+S`),
 `focus-left`, `focus-up`, `focus-right`, `focus-down`, `swap-left`,
 `swap-right`, `swap-up`, `swap-down`, `toggle-split`, `toggle-fullscreen`,
-`toggle-float`, `toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names`
-(Frame Names, `Mod+N`). The Keys panel (**Help ▸ Keys**) lists the shortcuts in
+`toggle-float`, `room-1` to `room-10` (go to a Room, `Mod+1` to `Mod+0`),
+`to-room-1` to `to-room-10` (move the frame there, `Mod+Alt+1` to `Mod+Alt+0`),
+`toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names` (Frame Names,
+`Mod+N`). The Keys panel (**Help ▸ Keys**) lists the shortcuts in
 force, so an override you make shows there.
 
 **Restart the Display after editing the file** (`lux display restart`). An

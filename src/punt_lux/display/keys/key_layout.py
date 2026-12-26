@@ -15,7 +15,11 @@ from punt_lux.display.keys.key_listing import KeyCatalogue, KeyGroupRows
 from punt_lux.display.keys.key_map import KeyMap
 from punt_lux.display.keys.key_names import KeyNames
 from punt_lux.display.keys.shortcut import Shortcut
-from punt_lux.display.tiling.tile_action import TileAction
+from punt_lux.display.tiling.tile_action import (
+    MoveToRoom,
+    SwitchRoom,
+    TileAction,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -97,7 +101,10 @@ class KeyLayout:
             {
                 c: target
                 for a, c in self._chords.items()
-                if isinstance(target := a.target, TileAction | DisplayCommand)
+                if isinstance(
+                    target := a.target,
+                    TileAction | SwitchRoom | MoveToRoom | DisplayCommand,
+                )
             },
         )
 

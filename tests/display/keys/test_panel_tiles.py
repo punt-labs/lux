@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.keys.keys_panel import KeysPanel
@@ -10,14 +12,17 @@ from punt_lux.display.keys.panel_tiles import PanelTiles
 from punt_lux.display.tiling.tile_action import TileAction
 from tests.menu_doubles import FakeImGui
 
+if TYPE_CHECKING:
+    from punt_lux.display.tiling.tile_action import LayoutAction
+
 
 class _Tiles:
     """Record the tile actions that reached the tiles."""
 
     def __init__(self) -> None:
-        self.applied: list[TileAction] = []
+        self.applied: list[LayoutAction] = []
 
-    def apply(self, action: TileAction) -> None:
+    def apply(self, action: LayoutAction) -> None:
         self.applied.append(action)
 
 

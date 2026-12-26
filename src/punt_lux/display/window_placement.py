@@ -49,6 +49,7 @@ class WindowPlacement:
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.dark)
+    revealed: frozenset[HubScopedKey] = frozenset()
 
     _FILL: ClassVar[float] = 0.75
     _CASCADE_BASE: ClassVar[tuple[float, float]] = (30.0, 40.0)
@@ -75,6 +76,7 @@ class WindowPlacement:
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
         theme: LuxTheme | None = None,  # PY-TS-14 OK: None is the default theme
+        revealed: frozenset[HubScopedKey] = frozenset(),
     ) -> Self:
         """Build the placement of one render pass over ``frames``.
 
@@ -94,6 +96,7 @@ class WindowPlacement:
             focus_target=focus_target,
             selected=selected,
             theme=LuxTheme.dark() if theme is None else theme,
+            revealed=revealed,
         )
 
     def of(self, frame: Frame) -> Placement:
@@ -119,6 +122,7 @@ class WindowPlacement:
         self.place(frame, imgui, label)
         self._claim_focus(frame, imgui)
         flags |= self.window_flags(frame, imgui)
+        flags |= self._reveal_flags(frame, imgui)
         if self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN):
             return self._begin_marked(frame, imgui, (label, p_open, flags))
         with FloatBorder(
@@ -126,6 +130,16 @@ class WindowPlacement:
         ):
             expanded, still_open = imgui.begin(label, p_open, flags)
         return expanded, still_open
+
+    def _reveal_flags(self, frame: Frame, imgui: Any) -> int:
+        """Return the flag that keeps a window a Room switch brought back quiet.
+
+        ImGui focuses a window that reappears, which would take the keys and the
+        front from the Room's selected frame.
+        """
+        if HubScopedKey(frame.hub, frame.frame_id) in self.revealed:
+            return int(imgui.WindowFlags_.no_focus_on_appearing.value)
+        return 0
 
     def _is_selected(self, frame: Frame) -> bool:
         return HubScopedKey(frame.hub, frame.frame_id) == self.selected

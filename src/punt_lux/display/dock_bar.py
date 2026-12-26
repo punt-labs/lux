@@ -1,6 +1,6 @@
 # pyright: reportUnknownMemberType=false, reportUnknownArgumentType=false
 # pyright: reportMissingModuleSource=false
-"""The strip along the bottom edge holding one pill per docked frame.
+"""The strip along the bottom edge: the Rooms, then one pill per docked frame.
 
 ``imgui`` is typed ``Any``: imgui_bundle ships no type stubs. It is handed in
 rather than imported so the bar paints into the caller's frame.
@@ -8,36 +8,63 @@ rather than imported so the bar paints into the caller's frame.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Self, final
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Any, Protocol, Self, final
 
 from imgui_bundle import ImVec2
 
 from punt_lux.display.dock_pill import DockPill
+from punt_lux.display.room_strip import RoomStrip
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
+    from punt_lux.display.tiling.room import RoomEntry
+    from punt_lux.display.tiling.tile_action import LayoutAction
 
-__all__ = ["DockBar"]
+__all__ = ["DockBar", "DockRooms"]
 
 _PILL_SIDE = 10.0  # from the bar's ends
 _PILL_TOP = 5.0  # leaves a 20 px chip in the 30 px bar
 _PILL_GAP = 6.0
+_GROUP_GAP = 8.0  # each side of the hairline between Rooms and pills
+_HAIRLINE_TOP = 7.0
+_WINDOW = "##dock_bar"
+
+
+class DockRooms(Protocol):
+    """The Rooms the bar lists, and what a click on one of them runs."""
+
+    def room_entries(self) -> tuple[RoomEntry, ...]:
+        """Return the Rooms, by number."""
+        ...
+
+    def apply(self, action: LayoutAction) -> None:
+        """Do what ``action`` asks."""
+        ...
+
+    def reclaim_focus(self) -> None:
+        """Give window focus back to the frame that reads the keys."""
+        ...
 
 
 @final
 class DockBar:
-    """Lay docked frames out as pills, and restore the one that was clicked.
+    """Lay the Room chips and docked pills out, and act on the one clicked.
 
-    The bar is drawn on ImGui's foreground draw list so it stays visible whatever
-    the window stacking is. What each pill looks like and where its edges are is
+    The bar is a window of its own, kept above every frame. A popup, a menu or a
+    panel of the Display's covers it and takes its clicks. It never keeps keyboard
+    focus: a click in it hands the focus back.
+    What each pill looks like and where its edges are is
     :class:`~punt_lux.display.dock_pill.DockPill`'s; what the strip holds and in
     what order is here.
 
-    Every docked frame gets a pill, and only a docked frame does: the pill is the
-    dock's affordance for restoring what the user minimized.
+    The bar is always there. Every docked frame gets a pill, and only a docked
+    frame does; chips are never dropped, so a narrow bar leaves pills out.
     """
 
     _imgui: Any  # the caller's imgui module; imgui_bundle ships no type stubs
@@ -59,44 +86,101 @@ class DockBar:
         self._addressing = addressing
         return self
 
-    def render(self, *, any_frame_hovered: bool) -> None:
-        """Paint the bar and restore any frame whose pill was clicked.
-
-        *any_frame_hovered* is True when the mouse is over a visible frame
-        window, which suppresses pill clicks: a frame overlapping the bar would
-        otherwise restore a different frame out from under the click.
-        """
-        docked = self._scenes.docked_frames()
-        if not docked:
-            return
-        viewport = self._imgui.get_main_viewport()
+    def render(self, rooms: DockRooms) -> None:
+        """Paint the bar; a click switches or moves Rooms, or restores a pill."""
+        imgui = self._imgui
+        viewport = imgui.get_main_viewport()
         top = viewport.pos.y + viewport.size.y - self.height()
-        self._paint_chrome(left=viewport.pos.x, top=top, width=viewport.size.x)
-        self._paint_pills(
-            docked,
-            ImVec2(viewport.pos.x + Scale.px(_PILL_SIDE), top + Scale.px(_PILL_TOP)),
-            viewport.pos.x + viewport.size.x - Scale.px(_PILL_SIDE),
-            clickable=self._clickable(any_frame_hovered=any_frame_hovered),
+        with self._window(left=viewport.pos.x, top=top, width=viewport.size.x):
+            self._paint_chrome(left=viewport.pos.x, top=top, width=viewport.size.x)
+            actions = self._paint_contents(
+                rooms,
+                ImVec2(
+                    viewport.pos.x + Scale.px(_PILL_SIDE), top + Scale.px(_PILL_TOP)
+                ),
+                viewport.pos.x + viewport.size.x - Scale.px(_PILL_SIDE),
+            )
+        self._stay_on_top()
+        for action in actions:
+            rooms.apply(action)
+
+    def _paint_contents(
+        self, rooms: DockRooms, anchor: ImVec2, max_x: float
+    ) -> tuple[LayoutAction, ...]:
+        """Paint the chips and pills; return what a click on a chip asks for."""
+        imgui = self._imgui
+        draw = imgui.get_window_draw_list()
+        hovered = imgui.is_window_hovered()
+        buttons = imgui.MouseButton_
+        if hovered and any(
+            imgui.is_mouse_clicked(b) for b in (buttons.left, buttons.right)
+        ):
+            # ImGui focuses a window on any click in it, and no flag stops that.
+            rooms.reclaim_focus()
+        strip = RoomStrip(imgui, rooms.room_entries(), anchor)
+        strip.paint(draw)
+        if docked := self._scenes.docked_frames():
+            rule = strip.right + Scale.px(_GROUP_GAP)
+            self._paint_hairline(draw, rule, anchor.y - Scale.px(_PILL_TOP))
+            self._paint_pills(
+                docked,
+                ImVec2(rule + Scale.px(_GROUP_GAP + 1.0), anchor.y),
+                max_x,
+                clickable=hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left),
+            )
+        return strip.clicked() if hovered else ()
+
+    @contextmanager
+    def _window(self, *, left: float, top: float, width: float) -> Generator[None]:
+        """Hold the bare window the bar paints and is clicked in."""
+        imgui = self._imgui
+        flags = imgui.WindowFlags_
+        imgui.set_next_window_pos((left, top))
+        imgui.set_next_window_size((width, self.height()))
+        imgui.push_style_var(imgui.StyleVar_.window_padding.value, (0.0, 0.0))
+        imgui.push_style_var(imgui.StyleVar_.window_min_size.value, (1.0, 1.0))
+        imgui.push_style_var(imgui.StyleVar_.window_border_size.value, 0.0)
+        imgui.begin(
+            _WINDOW,
+            None,
+            flags.no_decoration.value
+            | flags.no_move.value
+            | flags.no_saved_settings.value
+            | flags.no_focus_on_appearing.value
+            | flags.no_nav.value
+            | flags.no_docking.value
+            | flags.no_background.value,
         )
+        try:
+            yield
+        finally:
+            imgui.end()
+            imgui.pop_style_var(3)
 
-    def _clickable(self, *, any_frame_hovered: bool) -> bool:
-        """Report whether this frame's click belongs to the dock bar.
+    def _stay_on_top(self) -> None:
+        """Keep the bar above every frame and below popups.
 
-        The obvious `is_window_hovered(any_window)` guard is always true here —
-        `dock_space_over_viewport` covers the whole viewport — so the caller's
-        explicit hover flag is what decides.
+        The Display's own panels are painted later and raise themselves.
         """
         imgui = self._imgui
-        return bool(
-            imgui.is_mouse_clicked(imgui.MouseButton_.left)
-            and not imgui.is_any_item_hovered()
-            and not any_frame_hovered
+        if imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id.value):
+            return
+        if (window := imgui.internal.find_window_by_name(_WINDOW)) is not None:
+            imgui.internal.bring_window_to_display_front(window)
+
+    def _paint_hairline(self, draw: Any, left: float, top: float) -> None:
+        """Rule off the Rooms from the docked pills."""
+        imgui = self._imgui
+        draw.add_rect_filled(
+            ImVec2(left, top + Scale.px(_HAIRLINE_TOP)),
+            ImVec2(left + Scale.px(1.0), top + self.height() - Scale.px(_HAIRLINE_TOP)),
+            imgui.get_color_u32(imgui.get_style().color_(imgui.Col_.separator)),
         )
 
     def _paint_chrome(self, *, left: float, top: float, width: float) -> None:
         """Fill the bar's background and rule its top edge, in theme colours."""
         imgui = self._imgui
-        draw = imgui.get_foreground_draw_list()
+        draw = imgui.get_window_draw_list()
         style = imgui.get_style()
         draw.add_rect_filled(
             ImVec2(left, top),
@@ -113,13 +197,18 @@ class DockBar:
     def _paint_pills(
         self, docked: list[Frame], anchor: ImVec2, max_x: float, *, clickable: bool
     ) -> None:
-        """Lay pills out left to right, ellipsizing once they run out of room."""
+        """Lay pills out left to right, ending in an ellipsis when out of room.
+
+        Room is kept for the ellipsis, so it always shows when a pill is left out.
+        """
         imgui = self._imgui
-        draw = imgui.get_foreground_draw_list()
+        draw = imgui.get_window_draw_list()
         height = self.height() - Scale.px(_PILL_TOP) * 2.0
         pill_x = anchor.x
 
-        for frame in docked:
+        ellipsis = imgui.calc_text_size("...").x + Scale.px(_PILL_GAP)
+
+        for index, frame in enumerate(docked):
             pill = DockPill.at(
                 imgui,
                 frame,
@@ -127,7 +216,8 @@ class DockBar:
                 ImVec2(pill_x, anchor.y),
                 height,
             )
-            if pill.right > max_x:
+            kept = 0.0 if index == len(docked) - 1 else ellipsis
+            if pill.right + kept > max_x:
                 self._paint_ellipsis(draw, ImVec2(pill_x, anchor.y), height)
                 return
             hovered = pill.hovered()

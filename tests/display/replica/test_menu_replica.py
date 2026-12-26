@@ -329,7 +329,7 @@ class TestFrameItems:
         assert imgui.line("Undock All").enabled is True
         assert imgui.line("Dock All").enabled is False
 
-    def test_the_frames_menu_is_three_commands_with_no_frames(self) -> None:
+    def test_the_frames_menu_is_four_commands_with_no_frames(self) -> None:
         imgui = FakeImGui()
 
         _manager().render_bar(imgui)
@@ -338,6 +338,7 @@ class TestFrameItems:
             "Dock All",
             "Undock All",
             "Tile All",
+            "Move to Room",
         )
         assert imgui.line("Tile Frames").path == ("Lux", "Settings")
         assert imgui.line("Frame Names").path == ("Lux", "Settings")
@@ -359,6 +360,7 @@ class TestTheFrameList:
             "Dock All",
             "Undock All",
             "Tile All",
+            "Move to Room",
             SEPARATOR,
             "Music",
             "Notes ▾",

@@ -20,12 +20,12 @@ def ring_of(*frames: HubScopedKey) -> FocusRing:
 
 
 def test_a_new_ring_has_no_selection() -> None:
-    assert FocusRing().selected is None
+    assert FocusRing().history == ()
 
 
 def test_select_makes_the_frame_selected_and_most_recent() -> None:
     ring = ring_of(A, B, C)
-    assert ring.selected == C
+    assert ring.history[0] == C
     assert ring.history == (C, B, A)
 
 
@@ -38,19 +38,19 @@ def test_reselecting_moves_a_frame_to_the_front() -> None:
 def test_forget_selected_falls_to_most_recent_survivor() -> None:
     ring = ring_of(A, B, C)
     ring.forget(C)
-    assert ring.selected == B
+    assert ring.history[0] == B
 
 
 def test_forget_another_frame_keeps_the_selection() -> None:
     ring = ring_of(A, B, C)
     ring.forget(A)
-    assert ring.selected == C
+    assert ring.history[0] == C
 
 
 def test_forget_the_last_frame_leaves_no_selection() -> None:
     ring = ring_of(A)
     ring.forget(A)
-    assert ring.selected is None
+    assert ring.history == ()
 
 
 def test_forget_unknown_is_a_no_op() -> None:
@@ -91,18 +91,18 @@ def test_input_owner_is_none_when_no_frame_accepts() -> None:
 def test_pointer_moves_selection_only_on_motion() -> None:
     ring = ring_of(A, B)
     assert not ring.pointer_over(A, moved=False, button_held=False, popup_open=False)
-    assert ring.selected == B
+    assert ring.history[0] == B
     assert ring.pointer_over(A, moved=True, button_held=False, popup_open=False)
-    assert ring.selected == A
+    assert ring.history[0] == A
 
 
 def test_pointer_ignored_with_popup() -> None:
     ring = ring_of(A, B)
     assert not ring.pointer_over(A, moved=True, button_held=False, popup_open=True)
-    assert ring.selected == B
+    assert ring.history[0] == B
 
 
 def test_pointer_ignored_while_a_button_is_held() -> None:
     ring = ring_of(A, B)
     assert not ring.pointer_over(A, moved=True, button_held=True, popup_open=False)
-    assert ring.selected == B
+    assert ring.history[0] == B

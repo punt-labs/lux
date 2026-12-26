@@ -19,7 +19,11 @@ _SNAPSHOT = DisplayStateSnapshot(
     scenes={},
     frames=[
         FramePresentation(
-            frame_id="f1", visibility="on_screen", active_tab=None, cascade_index=0
+            frame_id="f1",
+            visibility="on_screen",
+            active_tab=None,
+            cascade_index=0,
+            room=1,
         )
     ],
 )

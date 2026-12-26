@@ -4,12 +4,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.keys.display_command import DisplayCommand
-from punt_lux.display.tiling.tile_action import TileAction
+from punt_lux.display.tiling.tile_action import (
+    MoveToRoom,
+    SwitchRoom,
+    TileAction,
+)
 from punt_lux.wire.model.session_callback import MenuLeaf
 from punt_lux.wire.stream.launcher_callback import LauncherCallback
+
+if TYPE_CHECKING:
+    from punt_lux.display.tiling.tile_action import LayoutAction
 
 __all__ = ["HubItem", "KeyAction"]
 
@@ -33,7 +40,8 @@ class HubItem:
 class KeyAction(Enum):
     """One bindable action, named as a keymap file spells it.
 
-    Every tile action is one, spelled with hyphens (``toggle-split``). The Hub's
+    Every tile action is one, as is going or moving to each Room, spelled with
+    hyphens (``toggle-split``). The Hub's
     New terminal menu item is one, and so are the Display commands: the New
     terminal panel, the Keys panel and Frame Names.
     """
@@ -56,6 +64,26 @@ class KeyAction(Enum):
     TOGGLE_FLOAT = "toggle-float"
     TOGGLE_KEYS = "toggle-keys"
     TOGGLE_NAMES = "toggle-names"
+    ROOM_1 = "room-1"
+    ROOM_2 = "room-2"
+    ROOM_3 = "room-3"
+    ROOM_4 = "room-4"
+    ROOM_5 = "room-5"
+    ROOM_6 = "room-6"
+    ROOM_7 = "room-7"
+    ROOM_8 = "room-8"
+    ROOM_9 = "room-9"
+    ROOM_10 = "room-10"
+    TO_ROOM_1 = "to-room-1"
+    TO_ROOM_2 = "to-room-2"
+    TO_ROOM_3 = "to-room-3"
+    TO_ROOM_4 = "to-room-4"
+    TO_ROOM_5 = "to-room-5"
+    TO_ROOM_6 = "to-room-6"
+    TO_ROOM_7 = "to-room-7"
+    TO_ROOM_8 = "to-room-8"
+    TO_ROOM_9 = "to-room-9"
+    TO_ROOM_10 = "to-room-10"
 
     @classmethod
     def named(cls, name: str) -> Self:
@@ -67,7 +95,7 @@ class KeyAction(Enum):
             raise ValueError(msg) from None
 
     @property
-    def target(self) -> TileAction | DisplayCommand | HubItem:
+    def target(self) -> LayoutAction | DisplayCommand | HubItem:
         """Return what pressing this action's chord runs."""
         if self is KeyAction.NEW_TERMINAL:
             return HubItem(LauncherCallback().callback_id)
@@ -79,4 +107,8 @@ class KeyAction(Enum):
             return DisplayCommand.UNDOCK_FRAME
         if self is KeyAction.TOGGLE_NAMES:
             return DisplayCommand.TOGGLE_NAMES
+        if self.value.startswith("room-"):
+            return SwitchRoom(int(self.value.removeprefix("room-")))
+        if self.value.startswith("to-room-"):
+            return MoveToRoom(int(self.value.removeprefix("to-room-")))
         return TileAction(self.value.replace("-", "_"))

@@ -1,21 +1,25 @@
 """What the dock bar paints, and which clicks it is entitled to act on.
 
-The bar draws on ImGui's foreground draw list, which has no window in the
-z-order, so it hit-tests the raw mouse position instead of using widgets. That
-makes "is this click mine?" a decision the bar takes rather than one ImGui takes
-for it, and these tests are where that decision is pinned down. Extracting the
+The bar paints in a bare window of its own and hit-tests the mouse position
+instead of using widgets: a click is the bar's only while its window is the one
+under the mouse. Extracting the
 bar out of the render loop is what made them possible: it now takes its ImGui in,
 so a fake stands in for the GL context none of this needs.
 """
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Self, cast, final
+
+import pytest
 
 from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
+from punt_lux.display.tiling.room import RoomEntry
+from punt_lux.display.tiling.tile_action import MoveToRoom, SwitchRoom
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
@@ -23,6 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from punt_lux.display.replica import SceneReplica
+    from punt_lux.display.tiling.tile_action import LayoutAction
 
 _VIEWPORT_W = 800.0
 _VIEWPORT_H = 600.0
@@ -94,6 +99,7 @@ class _Colors:
 @final
 class _Buttons:
     left = "left"
+    right = "right"
 
 
 @final
@@ -109,6 +115,15 @@ class _Viewport:
     size = _Vec(_VIEWPORT_W, _VIEWPORT_H)
 
 
+class _Enum:
+    """Any ImGui flag or style name, each a distinct value of no effect here."""
+
+    value = 0
+
+    def __getattr__(self, _name: str) -> _Enum:
+        return self
+
+
 @final
 class _FakeImGui:
     """The slice of ImGui the dock bar touches: a viewport, a mouse, a draw list."""
@@ -119,27 +134,63 @@ class _FakeImGui:
     draw: _DrawList
     _mouse: _Vec
     _clicked: bool
-    _item_hovered: bool
-    __slots__ = ("_clicked", "_item_hovered", "_mouse", "draw")
+    _covered: bool
+    _button: str
+    __slots__ = ("_button", "_clicked", "_covered", "_mouse", "draw")
 
     def __new__(
         cls,
         *,
         mouse: _Vec | None = None,
         clicked: bool = False,
-        item_hovered: bool = False,
+        covered: bool = False,
+        button: str = "left",
     ) -> Self:
         self = super().__new__(cls)
         self.draw = _DrawList()
         self._mouse = mouse if mouse is not None else _Vec(-1.0, -1.0)
         self._clicked = clicked
-        self._item_hovered = item_hovered
+        self._covered = covered
+        self._button = button
         return self
+
+    WindowFlags_ = _Enum()
+    PopupFlags_ = _Enum()
+    internal = SimpleNamespace(find_window_by_name={}.get)
+
+    def is_popup_open(self, _name: str, _flags: int) -> bool:
+        return False
+
+    StyleVar_ = _Enum()
+
+    def set_next_window_pos(self, _pos: object) -> None:
+        pass
+
+    def set_next_window_size(self, _size: object) -> None:
+        pass
+
+    def push_style_var(self, _var: int, _value: object) -> None:
+        pass
+
+    def pop_style_var(self, _count: int) -> None:
+        pass
+
+    def begin(self, _name: str, _open: None, _flags: int) -> None:
+        pass
+
+    def end(self) -> None:
+        pass
+
+    def is_window_hovered(self) -> bool:
+        """Say whether no other window lies over the bar at the mouse."""
+        return not self._covered
+
+    ImVec4 = staticmethod(lambda *rgba: rgba)
 
     def get_main_viewport(self) -> type[_Viewport]:
         return _Viewport
 
-    def get_foreground_draw_list(self) -> _DrawList:
+    def get_window_draw_list(self) -> _DrawList:
         return self.draw
 
     def get_style(self) -> type[_Style]:
@@ -155,11 +206,8 @@ class _FakeImGui:
     def get_mouse_pos(self) -> _Vec:
         return self._mouse
 
-    def is_mouse_clicked(self, _button: str) -> bool:
-        return self._clicked
-
-    def is_any_item_hovered(self) -> bool:
-        return self._item_hovered
+    def is_mouse_clicked(self, button: str) -> bool:
+        return self._clicked and button == self._button
 
 
 @final
@@ -201,20 +249,94 @@ def _frame(frame_id: str, title: str, *, visibility: FrameVisibility) -> Frame:
     )
 
 
+@final
+class _FakeRooms:
+    """The Rooms the bar lists, and the actions clicks asked of them."""
+
+    entries: tuple[RoomEntry, ...]
+    asked: list[LayoutAction]
+    reclaimed: int
+
+    def __init__(self, count: int = 4) -> None:
+        self.reclaimed = 0
+        self.entries = tuple(RoomEntry(n, n == 1, False) for n in range(1, count + 1))
+        self.asked = []
+
+    def room_entries(self) -> tuple[RoomEntry, ...]:
+        return self.entries
+
+    def apply(self, action: LayoutAction) -> None:
+        self.asked.append(action)
+
+    def reclaim_focus(self) -> None:
+        self.reclaimed += 1
+
+
 def _bar(scenes: _FakeScenes, imgui: _FakeImGui) -> DockBar:
     return DockBar(imgui, cast("SceneReplica", scenes), AddressRendering())
 
 
-def test_nothing_is_painted_when_no_frame_is_docked() -> None:
-    """An empty bar is no bar — it must not eat the bottom of the viewport."""
+_PILL_X = 140.0  # inside the first pill, right of four chips
+_BAR_Y = _VIEWPORT_H - 15.0
+
+
+def _chips(imgui: _FakeImGui) -> list[str]:
+    return [text for _, _, text in imgui.draw.texts if text.isdigit()]
+
+
+def _pills(imgui: _FakeImGui) -> list[str]:
+    return [text for _, _, text in imgui.draw.texts if not text.isdigit()]
+
+
+def test_the_bar_is_there_with_nothing_docked_and_has_no_rule() -> None:
     imgui = _FakeImGui()
     scenes = _FakeScenes(
         {"f1": _frame("f1", "Board", visibility=FrameVisibility.ON_SCREEN)}
     )
-    _bar(scenes, imgui).render(any_frame_hovered=False)
+    _bar(scenes, imgui).render(_FakeRooms())
 
-    assert imgui.draw.rects == []
-    assert imgui.draw.texts == []
+    assert _chips(imgui) == ["1", "2", "3", "4"]
+    assert _pills(imgui) == []
+    # The strip, the line along its top, and four chips.
+    assert len(imgui.draw.rects) == 6
+
+
+@pytest.mark.parametrize(
+    ("button", "action"), [("left", SwitchRoom(2)), ("right", MoveToRoom(2))]
+)
+def test_a_click_on_a_chip_asks_for_its_room(button: str, action: LayoutAction) -> None:
+    second = _Vec(10.0 + 24.0 + 10.0, _BAR_Y)
+    rooms = _FakeRooms()
+    imgui = _FakeImGui(mouse=second, clicked=True, button=button)
+    _bar(_FakeScenes({}), imgui).render(rooms)
+
+    assert rooms.asked == [action]
+
+
+def test_a_click_on_a_chip_under_another_window_does_nothing() -> None:
+    rooms = _FakeRooms()
+    imgui = _FakeImGui(mouse=_Vec(20.0, _BAR_Y), clicked=True, covered=True)
+    _bar(_FakeScenes({}), imgui).render(rooms)
+
+    assert rooms.asked == []
+
+
+@pytest.mark.parametrize("width", [800.0, 420.0, 300.0])
+def test_ten_chips_are_never_dropped_and_the_ellipsis_always_shows(
+    width: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(_Viewport, "size", _Vec(width, _VIEWPORT_H))
+    docked = {
+        f"f{i}": _frame(f"f{i}", f"Frame {i}", visibility=FrameVisibility.DOCKED)
+        for i in range(12)
+    }
+    imgui = _FakeImGui()
+    _bar(_FakeScenes(docked), imgui).render(_FakeRooms(10))
+
+    assert _chips(imgui) == [str(n) for n in range(1, 11)]
+    assert _pills(imgui)[-1] == "..."
+    for x, _, text in imgui.draw.texts:
+        assert x + len(text) * _CHAR_W <= width
 
 
 def test_the_bar_holds_the_docked_frames_and_leaves_the_on_screen_ones_out() -> None:
@@ -226,9 +348,9 @@ def test_the_bar_holds_the_docked_frames_and_leaves_the_on_screen_ones_out() -> 
             "f2": _frame("f2", "Up", visibility=FrameVisibility.ON_SCREEN),
         }
     )
-    _bar(scenes, imgui).render(any_frame_hovered=False)
+    _bar(scenes, imgui).render(_FakeRooms())
 
-    assert [text for _, _, text in imgui.draw.texts] == ["Docked"]
+    assert _pills(imgui) == ["Docked"]
 
 
 def test_a_pill_reads_the_title_the_seam_gives_not_the_raw_frame_title() -> None:
@@ -238,9 +360,9 @@ def test_a_pill_reads_the_title_the_seam_gives_not_the_raw_frame_title() -> None
     scenes.frames["f1"].heading.relabel("lux")
     bar = DockBar(imgui, cast("SceneReplica", scenes), AddressRendering())
 
-    bar.render(any_frame_hovered=False)
+    bar.render(_FakeRooms())
 
-    assert [text for _, _, text in imgui.draw.texts] == ["lux :: Vox"]
+    assert _pills(imgui) == ["lux :: Vox"]
 
 
 def test_the_bar_spans_the_viewport_along_its_bottom_edge() -> None:
@@ -249,7 +371,7 @@ def test_the_bar_spans_the_viewport_along_its_bottom_edge() -> None:
     scenes = _FakeScenes(
         {"f1": _frame("f1", "Board", visibility=FrameVisibility.DOCKED)}
     )
-    _bar(scenes, imgui).render(any_frame_hovered=False)
+    _bar(scenes, imgui).render(_FakeRooms())
 
     chrome = imgui.draw.rects[0]
     left, top, right, bottom = chrome
@@ -268,53 +390,36 @@ def test_each_pill_sits_inside_the_bar_and_pills_do_not_overlap() -> None:
             "f2": _frame("f2", "Second", visibility=FrameVisibility.DOCKED),
         }
     )
-    _bar(scenes, imgui).render(any_frame_hovered=False)
+    _bar(scenes, imgui).render(_FakeRooms())
 
     bar_top = _VIEWPORT_H - DockBar.height()
-    # The strip and the line along its top come before the pills.
-    first, second = imgui.draw.rects[2], imgui.draw.rects[3]
+    # The strip, its line, four chips and the rule come before the pills.
+    first, second = imgui.draw.rects[7], imgui.draw.rects[8]
     assert first[2] <= second[0], "pills overlap"
     for pill in (first, second):
         assert pill[1] > bar_top, "pill escapes the top of the bar"
         assert pill[3] < _VIEWPORT_H, "pill escapes the bottom of the bar"
-    assert [text for _, _, text in imgui.draw.texts] == ["First", "Second"]
+    assert _pills(imgui) == ["First", "Second"]
 
 
 def test_clicking_a_pill_restores_its_frame_and_asks_for_focus() -> None:
     """The pill under the mouse is the frame that comes back."""
-    on_pill = _Vec(20.0, _VIEWPORT_H - DockBar.height() / 2)
+    on_pill = _Vec(_PILL_X, _BAR_Y)
     imgui = _FakeImGui(mouse=on_pill, clicked=True)
     frame = _frame("f1", "Board", visibility=FrameVisibility.DOCKED)
     scenes = _FakeScenes({"f1": frame})
-    _bar(scenes, imgui).render(any_frame_hovered=False)
+    _bar(scenes, imgui).render(_FakeRooms())
 
     assert frame.is_on_screen
     assert scenes.focused == ["f1"]
 
 
-def test_a_click_over_a_visible_frame_leaves_the_pill_alone() -> None:
-    """A frame overlapping the bar owns the click, so no frame is restored.
-
-    Without this the user clicking inside a window that happens to sit over the
-    bar would restore some unrelated frame out from under the click.
-    """
-    on_pill = _Vec(20.0, _VIEWPORT_H - DockBar.height() / 2)
-    imgui = _FakeImGui(mouse=on_pill, clicked=True)
+def test_a_click_under_another_window_leaves_the_pill_alone() -> None:
+    """A frame, panel or popup over the bar owns the click."""
+    imgui = _FakeImGui(mouse=_Vec(_PILL_X, _BAR_Y), clicked=True, covered=True)
     frame = _frame("f1", "Board", visibility=FrameVisibility.DOCKED)
     scenes = _FakeScenes({"f1": frame})
-    _bar(scenes, imgui).render(any_frame_hovered=True)
-
-    assert frame.is_docked
-    assert scenes.focused == []
-
-
-def test_a_click_on_an_imgui_widget_leaves_the_pill_alone() -> None:
-    """An ImGui item under the cursor owns the click before the bar does."""
-    on_pill = _Vec(20.0, _VIEWPORT_H - DockBar.height() / 2)
-    imgui = _FakeImGui(mouse=on_pill, clicked=True, item_hovered=True)
-    frame = _frame("f1", "Board", visibility=FrameVisibility.DOCKED)
-    scenes = _FakeScenes({"f1": frame})
-    _bar(scenes, imgui).render(any_frame_hovered=False)
+    _bar(scenes, imgui).render(_FakeRooms())
 
     assert frame.is_docked
     assert scenes.focused == []
@@ -330,9 +435,9 @@ def test_pills_that_run_out_of_room_end_in_an_ellipsis() -> None:
             for i in range(8)
         }
     )
-    _bar(scenes, imgui).render(any_frame_hovered=False)
+    _bar(scenes, imgui).render(_FakeRooms())
 
-    painted = [text for _, _, text in imgui.draw.texts]
+    painted = _pills(imgui)
     assert painted[-1] == "..."
     assert len(painted) < 8, "every pill was painted despite running out of room"
     for x, _, _ in imgui.draw.texts:
@@ -344,9 +449,36 @@ def test_the_line_above_the_dock_is_one_whole_pixel() -> None:
     scenes = _FakeScenes(
         {"f1": _frame("f1", "Board", visibility=FrameVisibility.DOCKED)}
     )
-    _bar(scenes, imgui).render(any_frame_hovered=False)
+    _bar(scenes, imgui).render(_FakeRooms())
 
     top = _VIEWPORT_H - DockBar.height()
 
     assert (0.0, top, _VIEWPORT_W, top + 1.0) in imgui.draw.rects
     assert imgui.draw.lines == []
+
+
+@pytest.mark.parametrize("button", ["left", "right"])
+@pytest.mark.parametrize(
+    "x",
+    [32.0, 150.0, 700.0],
+    ids=["gap between chips", "beside the hairline", "blank end"],
+)
+def test_a_click_on_an_empty_part_of_the_bar_hands_the_keys_back(
+    x: float, button: str
+) -> None:
+    """The click focuses the bar's window; the selected frame must get it back."""
+    rooms = _FakeRooms()
+    imgui = _FakeImGui(mouse=_Vec(x, _BAR_Y), clicked=True, button=button)
+
+    _bar(_FakeScenes({}), imgui).render(rooms)
+
+    assert (rooms.reclaimed, rooms.asked) == (1, [])
+
+
+def test_a_click_that_lands_on_another_window_is_not_the_bars() -> None:
+    rooms = _FakeRooms()
+    imgui = _FakeImGui(mouse=_Vec(700.0, _BAR_Y), clicked=True, covered=True)
+
+    _bar(_FakeScenes({}), imgui).render(rooms)
+
+    assert rooms.reclaimed == 0

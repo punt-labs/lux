@@ -7,7 +7,11 @@ import pytest
 from punt_lux.display.keys.chord import Chord, Modifier, Platform
 from punt_lux.display.keys.key_action import KeyAction
 from punt_lux.display.keys.key_layout import KeyLayout
-from punt_lux.display.tiling.tile_action import TileAction
+from punt_lux.display.tiling.tile_action import (
+    MoveToRoom,
+    SwitchRoom,
+    TileAction,
+)
 
 
 @pytest.fixture(params=list(Platform))
@@ -29,8 +33,9 @@ def test_every_action_but_the_hub_and_display_ones_is_a_tile_action() -> None:
         KeyAction.TOGGLE_NAMES,
         KeyAction.UNDOCK_FRAME,
     }
-    tiles = {a.target for a in KeyAction if a not in others}
-    assert tiles == set(TileAction)
+    targets = {a.target for a in KeyAction if a not in others}
+    rooms = {kind(n) for kind in (SwitchRoom, MoveToRoom) for n in range(1, 11)}
+    assert targets == set(TileAction) | rooms
 
 
 def test_an_entry_rebinds_its_action_and_leaves_the_rest(platform: Platform) -> None:

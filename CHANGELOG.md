@@ -5,6 +5,24 @@
 - Projects lists OpenCode conversations by title. Renaming a conversation
   updates its entry, and matching titles receive separate numbers.
 
+### Added
+
+- Rooms: spread your frames over several screens. Lux starts with four, shown as
+  numbers at the left of the dock bar, and goes up to ten. Ctrl+Shift+1 to 9, or
+  0 for Room 10 (Cmd+digit on macOS), goes to a Room. Adding Alt (Cmd+Option on
+  macOS) moves the selected frame there while you stay where you are. You can
+  also click a number, right-click one to move the frame, or use **Frames ▸ Move
+  to Room**. In `keymap.toml` the actions are `room-1` to `room-10` and
+  `to-room-1` to `to-room-10`. Rooms are not yet kept across a Display restart.
+- `lux display state` reports the Room of each frame.
+
+### Changed
+
+- The dock bar is always shown, not only while a frame is docked.
+- **Dock All** and **Tile All** act on the Room on screen. Tile All also brings
+  every docked frame into it. The Frames menu lists the frames of every Room and
+  marks those in another Room with its number.
+
 ## [0.39.0] - 2026-12-25
 
 ### OpenCode

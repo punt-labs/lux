@@ -8,6 +8,7 @@ from punt_lux.display.tiling.tile_action import TileAction
 
 if TYPE_CHECKING:
     from punt_lux.display.keys.key_dispatch import TileSink
+    from punt_lux.display.tiling.tile_action import LayoutAction
 
 __all__ = ["ClosingPanel", "PanelTiles"]
 
@@ -44,7 +45,7 @@ class PanelTiles:
         self._tiles = tiles
         return self
 
-    def apply(self, action: TileAction) -> None:
+    def apply(self, action: LayoutAction) -> None:
         """Do what ``action`` asks, unless the panel takes it."""
         if action is TileAction.CLOSE and self._panel.take_close():
             return

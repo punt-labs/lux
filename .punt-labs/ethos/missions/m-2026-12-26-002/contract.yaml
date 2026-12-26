@@ -1,0 +1,101 @@
+mission_id: m-2026-12-26-002
+status: closed
+type: implement
+created_at: "2026-12-26T00:43:18Z"
+updated_at: "2026-12-26T02:34:45Z"
+closed_at: "2026-12-26T02:34:45Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T00:43:18Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2413
+    references:
+        - docs/adr/0010-rooms-and-terminal-names.md
+        - DESIGN.md
+        - src/punt_lux/display/tiling/
+        - src/punt_lux/display/dock_bar.py
+write_set:
+    - src/punt_lux/display/
+    - packages/punt-lux-client/src/punt_lux/wire/operations/display_state.py
+    - tests/display/
+    - tests/wire/
+    - tests/operations/
+    - tests/e2e/
+    - tests/tools/
+    - docs/user-guide.md
+    - docs/adr/README.md
+success_criteria:
+    - Every behaviour in ADR-0010 sections 1, 2, 3, 6 and 7 that belongs to unit 1 works on the demo stack, driven by key, mouse and menu
+    - The tests listed for unit 1 in ADR-0010 exist and pass, including randomised sequences over ten Rooms
+    - Keys never reach a frame that is not on screen, proved by a test and by typing into a terminal or text field on the demo stack after a switch
+    - Screenshots of two Rooms, a moved tile, a moved floating frame, a frame docked in Room 1 and undocked in Room 2, Room 5, and a narrow window with ten Rooms and docked frames, in both themes, with no visible defect
+    - Nothing is logged on the per-frame path, and existing tiling, floating, docking and full-screen behaviour in one Room is unchanged
+    - make check is run with its output saved, and any ratchet regression is reported with its numbers
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Build unit 1 of ADR-0010: Rooms. The operator approved the design. Work only in
+    <repo>/.claude/worktrees/rooms. Read ADR-0010
+    sections 1, 2, 3, 5, 6, 7, Classes (Display) and Unit 1 first, then DES-129,
+    DES-136 and DES-143 in DESIGN.md. Another agent is editing the ADR; do not.
+
+    WHAT A USER GETS. Rooms 1 to 4, more on demand up to ten. Ctrl+Shift+number
+    goes to a Room. Move to Room sends the selected frame, tiled or floating, to
+    another Room and the view stays: Ctrl+Shift+Alt+number, a right-click on a
+    Room's number, or a Move to Room submenu in the Frames menu. Every tiled or
+    floating frame is in exactly one Room. The dock is shared by all Rooms, and
+    undocking opens a frame in the Room on screen. The dock bar is always shown.
+
+    NOT IN THIS UNIT. Saving Rooms across a restart, naming a Room, opening a
+    frame in its agent's Room, the arrival mark. A new frame opens in the Room on
+    screen. Build no hook, field or parameter for them that nothing uses yet.
+
+    LOOK AS YOU CODE. Lux is visual first. Get two Rooms switching in the demo
+    stack early, then iterate. From the worktree: `uv run --extra display python
+    -m tools.demo_stack --state .tmp/demo-stack.json start`, then show, click,
+    move, key, screenshot <abs.png>, stop. A shown file is an object with title
+    and elements. key takes one chord per call. Use realistic frames, no
+    hand-set frame_size. Read every screenshot and judge it as a user would:
+    alignment, clipped text, empty space, chip contrast in both the Dark and
+    Light themes. Only then test and check.
+
+    OO RULES (.claude/rules/python-*.md), cited because they are easy to miss:
+    classes own data and behaviour (PY-OO-5), __new__ not __init__ (PY-CC-1),
+    private attributes with properties (PY-EN-1), no `T | None` for "could not"
+    (PY-EH-8), no free helper beside a class (PY-OO-7).
+    BEFORE: def room_of(rooms: dict[int, list[Key]], key: Key) -> int | None
+    AFTER:  class Rooms: def holding(self, key: HubScopedKey) -> Room
+    A Room owns its tiles, selected frame and full-screen flag. Rooms owns which
+    is current and which Room holds each frame. TileLayout stays the only object
+    that applies an action.
+
+    STANDING WORKER CONTRACT.
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which
+    object owns what, who depends on what. The OO and coupling ratchet numbers are
+    signals of that design, never targets. A change that moves a number without
+    improving responsibilities is rejected even when the gate goes green.
+    Forbidden. Writing any file under .punt-labs/oo-ratchet/. Running rebaseline.
+    Restoring any file from git (git show REV:path > path, checkout --, restore,
+    reset, stash), rm, clean, or switching branches. Committing, pushing, or
+    touching a PR: the leader does those. MCP tools, except biff's plan once,
+    before your first edit. Piping a gate through head, tail or grep. make
+    restart, make reload, and lux display commands: they touch the operator's live
+    display. Any model check, probcli or fuzz. Starting OpenCode.
+    Ratchet. If check-oo or check-coupling reports a regression, do not extract a
+    class to move the number. Report the file, the metric, before and after, and
+    keep working; the leader decides.
+    Evidence, not claims. Run `TMPDIR=/tmp nice make check` in the background with
+    output saved under .tmp/, and cite the file and its final summary line.
+    Commands. Short, single shell commands, one per call. Run executables
+    directly, never through bash.
+    Time. A failing test or a first file change within 15 minutes, two Rooms
+    switching on screen within 45, everything within 3 hours. Keep
+    .tmp/progress.md current with what works and what is next.

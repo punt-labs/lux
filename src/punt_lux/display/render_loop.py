@@ -102,7 +102,9 @@ class RenderLoop:
             on_terminals_held=TerminalActivity.retain,
             on_frame_raised=lambda key: self._tiles.raised(key),
         )
-        self._query_router = QueryRouter(self._scenes, handoff.log)
+        self._query_router = QueryRouter(
+            self._scenes, handoff.log, lambda key: self._tiles.room_of(key)
+        )
         delivery = InteractionDelivery(handoff=handoff, scenes=self._scenes)
         pending = PendingInteractions() if pending is None else pending
         self._outbox = InteractionOutbox(
@@ -132,17 +134,17 @@ class RenderLoop:
         )
         self._menus = MenuReplica(
             emit_event=self._outbox.emit,
-            on_raise_frame=self._raise_frame,
-            get_frames=lambda: self._scenes.frames,
+            on_raise_frame=self._tiles.raise_frame,
             own=OwnMenus(
                 settings=self._settings,
                 get_all_frames=self._scenes.all_frames,
                 addressing=self._addressing,
                 on_tile_all=self._tiles.tile_all,
                 can_tile_all=lambda: self._tiles.can_tile_all,
+                rooms=self._tiles,
                 is_tiling=lambda: self._tiles.is_tiling,
                 on_toggle_tiling=self._tiles.toggle_tiling,
-                on_raise_frame=self._raise_frame,
+                on_raise_frame=self._tiles.raise_frame,
                 on_open_keys=self._keys.open_panel,
                 on_open_performance=self._smoothness.open_window,
                 chrome=self._chrome,
@@ -263,10 +265,6 @@ class RenderLoop:
         self._settings.start()
         self._intake.window_opened()
 
-    def _raise_frame(self, frame_id: str, hub: HubId) -> None:
-        """Raise a replicated menu's frame in its owning Hub's scope."""
-        self._scenes.raise_frame(frame_id, hub)
-
     def _on_exit(self) -> None:
         """Release graphics resources before the window closes."""
         TerminalActivity.close()
@@ -314,15 +312,15 @@ class RenderLoop:
         self._imgui_renderer_factory.popups.begin_frame()
         self._keys.run()
 
-        # World menu: background click to toggle, floating panel.
+        # A click on the background opens the World menu.
         self._menus.check_world_menu_background_click(imgui)
-        self._menus.render_world_panel(imgui)
 
         # Every scene renders inside a frame (workspace model); there is no
         # unframed scene surface — the Hub frames every scene at the boundary.
         self._render_frames(imgui)
 
         # Display-owned windows float above the frames: they are drawn after them.
+        self._menus.render_world_panel(imgui)
         self._keys.render_panel(imgui)
 
         # Info popup in ImGui's popup layer, above its frame: after the frames, so
@@ -346,10 +344,8 @@ class RenderLoop:
         )
 
         minimized_frames: list[str] = []
-        any_frame_hovered = False
         for frame in placement.frames:
             result, hovered = self._painter.paint(frame, imgui, placement)
-            any_frame_hovered = any_frame_hovered or hovered
             if hovered:
                 self._tiles.select_under_pointer(frame, imgui)
             if result == "minimized":
@@ -361,10 +357,7 @@ class RenderLoop:
         )
         for fid in minimized_frames:
             sm.minimize(fid)
-        # Dock bar for docked frames.
-        self._tiles.paint_dock(
-            imgui, self._addressing, any_frame_hovered=any_frame_hovered
-        )
+        self._tiles.paint_dock(imgui, self._addressing)
 
     def _render_framed_scene(self, frame: Frame, scene_id: str) -> None:
         """Render a scene's elements inside a frame."""

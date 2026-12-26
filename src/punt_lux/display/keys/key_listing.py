@@ -20,6 +20,7 @@ class KeyGroup(Enum):
     FRAMES = "Frames"
     FOCUS = "Focus"
     LAYOUT = "Layout"
+    ROOMS = "Rooms"
     DISPLAY = "Display"
 
 
@@ -39,29 +40,64 @@ class KeyGroupRows:
     entries: tuple[KeyEntry, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class KeyRow:
+    """One action's line in the panel."""
+
+    group: KeyGroup
+    action: KeyAction
+    label: str
+
+    def entries(self, chord_text: Callable[[KeyAction], str]) -> tuple[KeyEntry, ...]:
+        """Return the action's one line."""
+        return (KeyEntry(self.label, chord_text(self.action)),)
+
+
+@dataclass(frozen=True, slots=True)
+class RoomKeyRun:
+    """One thing the ten Room digit keys do: an action per Room."""
+
+    group: KeyGroup
+    label: str
+    prefix: str
+
+    def entries(self, chord_text: Callable[[KeyAction], str]) -> tuple[KeyEntry, ...]:
+        """Return one line for a run of digit keys, else a line for every Room."""
+        rooms = range(1, 11)
+        chords = [chord_text(KeyAction(f"{self.prefix}{n}")) for n in rooms]
+        stem = chords[0].removesuffix("1")
+        if chords == [f"{stem}{n % 10}" for n in rooms]:
+            return (KeyEntry(self.label, f"{stem}1 … 0"),)
+        return tuple(
+            KeyEntry(f"{self.label} {n}", c) for n, c in zip(rooms, chords, strict=True)
+        )
+
+
 @final
 class KeyCatalogue:
     """What the Keys panel calls each action, and its group."""
 
-    _ENTRIES: ClassVar[tuple[tuple[KeyGroup, KeyAction, str], ...]] = (
-        (KeyGroup.FRAMES, KeyAction.NEW_TERMINAL, "New Terminal"),
-        (KeyGroup.FRAMES, KeyAction.PICK_TERMINAL, "New Terminal On..."),
-        (KeyGroup.FRAMES, KeyAction.CLOSE, "Close Frame"),
-        (KeyGroup.FRAMES, KeyAction.DOCK_FRAME, "Dock Frame"),
-        (KeyGroup.FRAMES, KeyAction.UNDOCK_FRAME, "Undock Frame"),
-        (KeyGroup.FRAMES, KeyAction.TOGGLE_FLOAT, "Float / Tile Frame"),
-        (KeyGroup.FRAMES, KeyAction.TOGGLE_FULLSCREEN, "Full Screen"),
-        (KeyGroup.FOCUS, KeyAction.FOCUS_LEFT, "Focus Left"),
-        (KeyGroup.FOCUS, KeyAction.FOCUS_UP, "Focus Up"),
-        (KeyGroup.FOCUS, KeyAction.FOCUS_RIGHT, "Focus Right"),
-        (KeyGroup.FOCUS, KeyAction.FOCUS_DOWN, "Focus Down"),
-        (KeyGroup.LAYOUT, KeyAction.SWAP_LEFT, "Swap Left"),
-        (KeyGroup.LAYOUT, KeyAction.SWAP_RIGHT, "Swap Right"),
-        (KeyGroup.LAYOUT, KeyAction.SWAP_UP, "Swap Up"),
-        (KeyGroup.LAYOUT, KeyAction.SWAP_DOWN, "Swap Down"),
-        (KeyGroup.LAYOUT, KeyAction.TOGGLE_SPLIT, "Toggle Split"),
-        (KeyGroup.DISPLAY, KeyAction.TOGGLE_KEYS, "Keys"),
-        (KeyGroup.DISPLAY, KeyAction.TOGGLE_NAMES, "Frame Names"),
+    _ROWS: ClassVar[tuple[KeyRow | RoomKeyRun, ...]] = (
+        KeyRow(KeyGroup.FRAMES, KeyAction.NEW_TERMINAL, "New Terminal"),
+        KeyRow(KeyGroup.FRAMES, KeyAction.PICK_TERMINAL, "New Terminal On..."),
+        KeyRow(KeyGroup.FRAMES, KeyAction.CLOSE, "Close Frame"),
+        KeyRow(KeyGroup.FRAMES, KeyAction.DOCK_FRAME, "Dock Frame"),
+        KeyRow(KeyGroup.FRAMES, KeyAction.UNDOCK_FRAME, "Undock Frame"),
+        KeyRow(KeyGroup.FRAMES, KeyAction.TOGGLE_FLOAT, "Float / Tile Frame"),
+        KeyRow(KeyGroup.FRAMES, KeyAction.TOGGLE_FULLSCREEN, "Full Screen"),
+        KeyRow(KeyGroup.FOCUS, KeyAction.FOCUS_LEFT, "Focus Left"),
+        KeyRow(KeyGroup.FOCUS, KeyAction.FOCUS_UP, "Focus Up"),
+        KeyRow(KeyGroup.FOCUS, KeyAction.FOCUS_RIGHT, "Focus Right"),
+        KeyRow(KeyGroup.FOCUS, KeyAction.FOCUS_DOWN, "Focus Down"),
+        KeyRow(KeyGroup.LAYOUT, KeyAction.SWAP_LEFT, "Swap Left"),
+        KeyRow(KeyGroup.LAYOUT, KeyAction.SWAP_RIGHT, "Swap Right"),
+        KeyRow(KeyGroup.LAYOUT, KeyAction.SWAP_UP, "Swap Up"),
+        KeyRow(KeyGroup.LAYOUT, KeyAction.SWAP_DOWN, "Swap Down"),
+        KeyRow(KeyGroup.LAYOUT, KeyAction.TOGGLE_SPLIT, "Toggle Split"),
+        KeyRow(KeyGroup.DISPLAY, KeyAction.TOGGLE_KEYS, "Keys"),
+        KeyRow(KeyGroup.DISPLAY, KeyAction.TOGGLE_NAMES, "Frame Names"),
+        RoomKeyRun(KeyGroup.ROOMS, "Go to Room", "room-"),
+        RoomKeyRun(KeyGroup.ROOMS, "Move to Room", "to-room-"),
     )
 
     @classmethod
@@ -73,9 +109,10 @@ class KeyCatalogue:
             KeyGroupRows(
                 group.value,
                 tuple(
-                    KeyEntry(label, chord_text(action))
-                    for g, action, label in cls._ENTRIES
-                    if g is group
+                    entry
+                    for row in cls._ROWS
+                    if row.group is group
+                    for entry in row.entries(chord_text)
                 ),
             )
             for group in KeyGroup

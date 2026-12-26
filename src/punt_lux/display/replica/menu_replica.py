@@ -15,12 +15,11 @@ from punt_lux.display.replica.replicated_menus import ReplicatedMenus
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Sequence
 
     from punt_lux.display.keys.hub_item_chords import HubItemChords
     from punt_lux.display.menus.model import Submenu
     from punt_lux.display.menus.wire import WireMenu
-    from punt_lux.display.replica.frame import Frame
     from punt_lux.display.replica.menu_stats import MenuStats
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
@@ -45,7 +44,6 @@ class MenuReplica:
         *,
         emit_event: Callable[[RemoteEventHandlerInvocation], None],
         on_raise_frame: Callable[[str, HubId], None],
-        get_frames: Callable[[], Mapping[str, Frame]],
         own: OwnMenus,
         hub_chords: HubItemChords,
     ) -> Self:
@@ -54,7 +52,7 @@ class MenuReplica:
         self._own = own
         self._menus = ReplicatedMenus()
         self._hub_sections = HubSections(emit_event, on_raise_frame, hub_chords)
-        self._surfaces = MenuSurfaces(menu_model=self.menu_model, get_frames=get_frames)
+        self._surfaces = MenuSurfaces(menu_model=self.menu_model)
         return self
 
     @property

@@ -13,10 +13,9 @@ from typing import TYPE_CHECKING, Any, Self, final
 from punt_lux.display.menus import GuardedMenu, MenuBar, WorldPanel
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
     from punt_lux.display.menus import MenuModel
-    from punt_lux.display.replica.frame import Frame
 
 __all__ = ["MenuSurfaces"]
 
@@ -30,15 +29,10 @@ class MenuSurfaces:
     _world: GuardedMenu
     __slots__ = ("_bar", "_panel", "_world")
 
-    def __new__(
-        cls,
-        *,
-        menu_model: Callable[[], MenuModel],
-        get_frames: Callable[[], Mapping[str, Frame]],
-    ) -> Self:
+    def __new__(cls, *, menu_model: Callable[[], MenuModel]) -> Self:
         self = super().__new__(cls)
         self._bar = GuardedMenu(MenuBar(), menu_model)
-        self._panel = WorldPanel(get_frames)
+        self._panel = WorldPanel()
         self._world = GuardedMenu(self._panel, menu_model)
         return self
 

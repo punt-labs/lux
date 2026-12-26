@@ -145,6 +145,7 @@ class TestTheStandardTurn:
         router = QueryRouter(
             SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _i: None),
             DisplayLog(),
+            lambda _key: 1,
         )
         meter = FrameMeter.standard()
 

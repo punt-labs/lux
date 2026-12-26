@@ -9,13 +9,18 @@ from punt_lux.display.keys.imgui_chords import ImGuiChords
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.key_map import KeyMap, MenuFire
 from punt_lux.display.keys.shortcut_index import HubMenus, ShortcutIndex
-from punt_lux.display.tiling.tile_action import TileAction
+from punt_lux.display.tiling.tile_action import (
+    MoveToRoom,
+    SwitchRoom,
+    TileAction,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
     from punt_lux.display.keys.chord import Chord
     from punt_lux.display.keys.key_map import MenuShortcut
+    from punt_lux.display.tiling.tile_action import LayoutAction
 
 __all__ = ["ChordSource", "CommandSink", "KeyDispatch", "MenuShortcuts", "TileSink"]
 
@@ -29,9 +34,9 @@ class ChordSource(Protocol):
 
 
 class TileSink(Protocol):
-    """What carries out a tile action."""
+    """What carries out a layout action."""
 
-    def apply(self, action: TileAction) -> None:
+    def apply(self, action: LayoutAction) -> None:
         """Do what ``action`` asks."""
         ...
 
@@ -133,7 +138,7 @@ class KeyDispatch:
 
     def _handle(self, chord: Chord) -> None:
         bound = self._map.resolve(chord)
-        if isinstance(bound, TileAction):
+        if isinstance(bound, TileAction | SwitchRoom | MoveToRoom):
             self._tiles.apply(bound)
         elif isinstance(bound, DisplayCommand):
             self._commands.run(bound)

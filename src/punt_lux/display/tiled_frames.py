@@ -22,8 +22,10 @@ if TYPE_CHECKING:
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.settings import Choice
-    from punt_lux.display.tiling.tile_action import TileAction
+    from punt_lux.display.tiling.room import RoomEntry
+    from punt_lux.display.tiling.tile_action import LayoutAction
     from punt_lux.wire.model import RemoteEventHandlerInvocation
+    from punt_lux.wire.model.hub_id import HubId
 
 __all__ = ["TiledFrames"]
 
@@ -94,9 +96,13 @@ class TiledFrames:
         """Bring back the frame docked latest, tiled or floating as it was."""
         self._scenes.restore_last_docked()
 
-    def apply(self, action: TileAction) -> None:
+    def apply(self, action: LayoutAction) -> None:
         """Do what ``action`` asks to the selected frame."""
         self._layout.apply(action)
+
+    def reclaim_focus(self) -> None:
+        """Ask again for window focus on the frame that reads the keys."""
+        self._driver.reclaim()
 
     def toggle_tiling(self) -> None:
         """Flip tiling, as the Lux > Settings switch does."""
@@ -109,16 +115,45 @@ class TiledFrames:
 
     @property
     def can_tile_all(self) -> bool:
-        """Return whether Tile All has work: tiling is on and a frame is untiled."""
+        """Return whether Tile All has work: tiling is on and a frame is untiled.
+
+        A docked frame counts, and a floating one in the current Room.
+        """
         return self.is_tiling and (
             bool(self._scenes.docked_frames()) or self.has_floating
         )
 
     def tile_all(self) -> None:
-        """Undock every docked frame and tile every floating one on the next pass."""
+        """Undock every docked frame and tile the Room's floats on the next pass."""
         for frame in self._scenes.docked_frames():
             frame.restore()
         self._tile_pending = True
+
+    def raise_frame(self, frame_id: str, hub: HubId) -> None:
+        """Raise the frame a menu chose, and go to the Room that holds it."""
+        if self._scenes.raise_frame(frame_id, hub):
+            self._layout.visit(HubScopedKey(hub, frame_id))
+
+    @property
+    def current_room(self) -> int:
+        """Return the number of the Room on screen."""
+        return self._layout.rooms.current.number
+
+    def room_entries(self) -> tuple[RoomEntry, ...]:
+        """Return the Rooms the dock bar lists."""
+        return self._layout.rooms.entries()
+
+    def offered_rooms(self) -> tuple[int, ...]:
+        """Return the Rooms a frame may be moved to from a menu."""
+        return self._layout.rooms.offered()
+
+    def room_of(self, frame: HubScopedKey) -> int:
+        """Return the Room of a frame on screen.
+
+        One the layout has yet to place opens in the current Room.
+        """
+        rooms = self._layout.rooms
+        return rooms.holding(frame).number if frame in rooms else self.current_room
 
     def raised(self, frame: HubScopedKey) -> None:
         """Select ``frame``, which a menu or the Hub brought forward."""
@@ -141,11 +176,7 @@ class TiledFrames:
         # The viewport's work area is what the menu bar leaves.
         viewport = imgui.get_main_viewport()
         region = viewport.work_size
-        bounds = self._bounds(
-            viewport.work_pos,
-            region,
-            docked=bool(self._scenes.docked_frames()),
-        )
+        bounds = self._bounds(viewport.work_pos, region)
         keys = [HubScopedKey(f.hub, f.frame_id) for f in frames]
         docked = {HubScopedKey(f.hub, f.frame_id) for f in self._scenes.docked_frames()}
         self._layout.sync(keys, bounds, docked)
@@ -166,6 +197,7 @@ class TiledFrames:
             theme=theme,
             focus_target=self._driver.focus_for(imgui, panel_held=panel_held),
             selected=self._layout.selected,
+            revealed=self._layout.take_revealed(),
         )
 
     @staticmethod
@@ -204,19 +236,14 @@ class TiledFrames:
                 is_open=is_open,
             )
 
-    def paint_dock(
-        self, imgui: Any, addressing: AddressRendering, *, any_frame_hovered: bool
-    ) -> None:
-        """Paint the dock bar tiles leave room for, and restore a clicked pill."""
-        DockBar(imgui, self._scenes, addressing).render(
-            any_frame_hovered=any_frame_hovered
-        )
+    def paint_dock(self, imgui: Any, addressing: AddressRendering) -> None:
+        """Paint the dock bar tiles leave room for, and act on a click in it."""
+        DockBar(imgui, self._scenes, addressing).render(self)
 
     @staticmethod
-    def _bounds(origin: Any, region: Any, *, docked: bool) -> Rect:
-        """Return the area tiles fill: the region, less the dock bar when one shows."""
-        dock = DockBar.height() if docked else 0.0
-        return Rect(origin.x, origin.y, region.x, region.y - dock)
+    def _bounds(origin: Any, region: Any) -> Rect:
+        """Return the area tiles fill: the region, less the dock bar."""
+        return Rect(origin.x, origin.y, region.x, region.y - DockBar.height())
 
     def select_under_pointer(self, frame: Frame, imgui: Any) -> None:
         """Select the hovered frame on a click, or when the pointer moved onto it."""
