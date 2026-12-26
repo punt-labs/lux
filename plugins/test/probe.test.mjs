@@ -16,8 +16,10 @@ import test from 'node:test'
 /** Exercise the wheel's standalone probe without a running host or Hub.
  * @param {string} input
  * @param {string} [home]
+ * @param {string} [script]
+ * @param {string} [pingFault] Make the fake Hub answer ping with this error.
  */
-function probe(input, home, script = 'src/punt_lux/service/opencode_probe.mjs') {
+function probe(input, home, script = 'src/punt_lux/service/opencode_probe.mjs', pingFault = '') {
   /** @type {unknown} */
   const pkg = JSON.parse(readFileSync('plugins/opencode/package.json', 'utf8'))
   assert.ok(pkg && typeof pkg === 'object' && 'version' in pkg && typeof pkg.version === 'string')
@@ -29,7 +31,11 @@ function probe(input, home, script = 'src/punt_lux/service/opencode_probe.mjs') 
       input,
       encoding: 'utf8',
       timeout: 5000,
-      env: { HOME: home ?? '/nonexistent', LUX_OPENCODE_URL: 'http://127.0.0.1:1/mcp' },
+      env: {
+        HOME: home ?? '/nonexistent',
+        LUX_OPENCODE_URL: 'http://127.0.0.1:1/mcp',
+        ...(pingFault && { LUX_TEST_PING_FAULT: pingFault }),
+      },
     },
   )
   assert.ifError(result.error)
@@ -57,13 +63,31 @@ await test('doctor directs missing OpenCode installations to the product install
   assert.match(output, /fail OpenCode registration: .*sh install\.sh --plugins opencode/)
 })
 
-await test('doctor recognizes tested OpenCode patches and refuses unknown versions', () => {
-  for (const version of ['opencode v2.6.6', '2.6.4', '2.6.7']) {
+await test('doctor recognizes tested OpenCode patches and only notes untested versions', () => {
+  for (const version of ['opencode v2.6.6', '2.6.4', '2.6.7', 'opencode v2.5.1']) {
     const output = probe(JSON.stringify({ version, 'config.get': '[]', 'plugin.list': '[]' }))
+    const tested = version.endsWith('2.6.6') || version === '2.6.4'
     assert.match(
       output,
-      version === '2.6.7' ? /fail OpenCode compatibility/ : /ok OpenCode compatibility/,
+      tested ? /^ok OpenCode compatibility$/m : /^info OpenCode compatibility: /m,
     )
+    assert.doesNotMatch(output, /fail OpenCode compatibility/)
+  }
+})
+
+await test('doctor notes a closed Display without failing the installation', () => {
+  for (const fault of ['not running', 'Error executing tool ping: not running']) {
+    const output = probe(inventory('plugins/opencode'), undefined, undefined, fault)
+    assert.match(output, /^info Display response: /m)
+    assert.doesNotMatch(output, /^(?:ok|fail) Display response/m)
+  }
+})
+
+await test('doctor fails a Display that is running but does not answer properly', () => {
+  for (const fault of ['timeout', 'error: bad frame']) {
+    const output = probe(inventory('plugins/opencode'), undefined, undefined, fault)
+    assert.match(output, /^fail Display response: /m)
+    assert.doesNotMatch(output, /^(?:ok|info) Display response/m)
   }
 })
 
