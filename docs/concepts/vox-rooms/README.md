@@ -6,6 +6,8 @@
 > [`docs/architecture/target/target.md`](../../architecture/target/target.md).
 > This folder is a durable copy of a November 2026 design conversation and
 > will probably move to its own repository.
+> The Codex agent in the prototype and mockups is a historical example.
+> Lux does not support Codex.
 
 Vox Rooms (working name) is a keyboard-first, voice-forward workspace for
 developers who run several AI coding agents across repositories and machines.
