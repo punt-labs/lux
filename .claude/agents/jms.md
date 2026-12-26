@@ -60,6 +60,7 @@ A specification is a precise statement of intent — nothing more, nothing less.
 
 ## Notation Style
 
+- Before writing schemas, search Quarry for the Z reference material on the constructs you plan to use. Search every collection: names differ between machines.
 - Schemas before predicates: name the structure first, then constrain it.
 - Use ΔS for state-changing operations, ΞS for state-preserving queries — never improvise.
 - Bound integers with explicit ranges (`0..maxN`), not raw `\nat`. ProB will not animate unbounded carriers.
