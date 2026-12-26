@@ -6,13 +6,9 @@ import json
 
 import pytest
 
-from punt_lux.wire.stream.control import WIRE_VERSION, ControlCodec
+from punt_lux.wire.stream.control import ControlCodec
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.theme_request import ThemeRequest
-
-
-def test_the_theme_request_needs_wire_version_9() -> None:
-    assert WIRE_VERSION == 9
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])

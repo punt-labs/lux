@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Self, final
 
+from punt_lux.pty.name_text import NameText
+from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.wire.stream.menu_name import MenuName
 
 
@@ -58,18 +60,48 @@ class SessionName:
         return self._base
 
     @property
+    def typed(self) -> str:
+        """The name a person typed; empty when none."""
+        return self._typed
+
+    @property
     def follows(self) -> bool:
         """Whether a running program may name this session."""
         return not (self._typed or self._is_launchers)
+
+    @property
+    def is_launchers(self) -> bool:
+        """Whether a launcher names this session, so no program ever does."""
+        return self._is_launchers
 
     @property
     def reserved(self) -> frozenset[str]:
         """Labels no other session may take, whichever name shows."""
         return frozenset({self._born, self._typed} - {""})
 
+    @staticmethod
+    def spelled(typed: str) -> str:
+        """Return the label a person's typing asks for; empty for a blank one.
+
+        Raises:
+            SessionRejectedError: The text shows nothing, or is too long.
+        """
+        label = NameText(typed).cleaned
+        if not label and typed.strip():
+            raise SessionRejectedError("this name has nothing that can be seen")
+        if len(label) > MenuName.MAX_LENGTH:
+            raise SessionRejectedError(
+                f"this name is longer than {MenuName.MAX_LENGTH} characters"
+            )
+        return label
+
     def type_as(self, label: str) -> None:
-        """Take a name a person typed; an empty one gives it up."""
+        """Take a name a person typed; an empty one gives it up.
+
+        The followed name is forgotten: it may be stale by the time it shows.
+        """
         self._typed = label
+        self._base, self._number = "", 1
 
     def follow(self, base: str, number: int = 1) -> None:
         """Take the followed program's name; an empty ``base`` gives it up."""

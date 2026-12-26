@@ -17,10 +17,12 @@ from punt_lux.wire.stream.control import (
     LauncherRemoveRequest,
     ListRequest,
     NewRequest,
+    RenameRequest,
     Request,
     ThemeRequest,
     WatchRequest,
 )
+from punt_lux.wire.stream.rename_request import Renamed
 
 if TYPE_CHECKING:
     from punt_lux.pty.peer import Peer
@@ -76,6 +78,9 @@ class ControlDispatch:
         elif isinstance(request, WatchRequest):
             self._roster.watch(peer)
             StreamPublisher.success(peer, request.request_id, {})
+        elif isinstance(request, RenameRequest):
+            answer = Renamed(self._roster.rename(request.session, request.label))
+            StreamPublisher.success(peer, request.request_id, answer.to_result())
         elif isinstance(request, KillRequest):
             self._roster.kill(request.session)
             StreamPublisher.success(peer, request.request_id, {})

@@ -19,9 +19,12 @@ from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.session_events import (
     LaunchersChanged,
     SessionEvent,
+)
+from punt_lux.wire.stream.session_requests import (
+    KillRequest,
+    ListRequest,
     WatchRequest,
 )
-from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
 
 
 @pytest.mark.parametrize(

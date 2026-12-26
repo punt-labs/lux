@@ -1,4 +1,4 @@
-"""List and kill requests for terminal-session housekeeping."""
+"""List, kill and watch requests for terminal-session housekeeping."""
 
 from __future__ import annotations
 
@@ -59,4 +59,29 @@ class KillRequest:
         fields.shape(cls.OP, frozenset({"id", "op", "session"}))
         fields.request_id()
         fields.session()
+        return fields
+
+
+@dataclass(frozen=True, slots=True)
+class WatchRequest:
+    """Turn this connection into a subscriber of the daemon's events."""
+
+    request_id: int
+    OP: ClassVar[Literal["watch"]] = "watch"
+
+    def __post_init__(self) -> None:
+        self._validate(self.to_dict())
+
+    def to_dict(self) -> dict[str, object]:
+        return {"id": self.request_id, "op": self.OP}
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, object]) -> Self:
+        return cls(cls._validate(raw).request_id())
+
+    @classmethod
+    def _validate(cls, raw: Mapping[str, object]) -> ControlFields:
+        fields = ControlFields(raw)
+        fields.shape(cls.OP, frozenset({"id", "op"}))
+        fields.request_id()
         return fields
