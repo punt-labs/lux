@@ -106,6 +106,19 @@ class StackDriver:
         time.sleep(CLICK_SETTLE)
         return f"moved to ({x}, {y}) in window {window} {title!r}"
 
+    def scroll(self, x: int, y: int, direction: str, notches: int) -> str:
+        """Turn the mouse wheel with the pointer at (x, y) in the Display window."""
+        moved = self.move(x, y)
+        self._run(self.scroll_command(direction, notches))
+        time.sleep(CLICK_SETTLE)
+        return f"scrolled {direction} {notches}; {moved}"
+
+    @staticmethod
+    def scroll_command(direction: str, notches: int) -> list[str]:
+        """Return the xdotool call for notches of the wheel up or down."""
+        button = {"up": "4", "down": "5"}[direction]
+        return ["xdotool", "click", "--repeat", str(notches), button]
+
     def _press(self) -> None:
         """Press and release button 1; release even if the press or wait failed."""
         try:

@@ -162,11 +162,6 @@ class Frame:
         """Whether the frame is in the dock bar, carrying a pill."""
         return self._placement.is_docked
 
-    @property
-    def docked_at(self) -> int:
-        """When a docked frame was docked, comparable across frames; else 0."""
-        return self._placement.docked_at
-
     def minimize(self) -> None:
         """Put the frame in the dock: not painted, but still carrying a pill."""
         self._placement.minimize()

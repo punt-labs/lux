@@ -91,6 +91,8 @@ tiled or floating frame is in one Room; the dock is shared by all of them.
 
 - **Go to a Room**: click its number, or press Ctrl+Shift+1 to 9, or 0 for
   Room 10 (Cmd+1 to 0 on macOS). A new frame opens in the Room on screen.
+  The mouse wheel over the numbers steps one Room per notch: down for the next,
+  up for the previous, stopping at the first and last.
 - **Move the selected frame to another Room** and stay where you are:
   Ctrl+Shift+Alt+number (Cmd+Option+number), right-click the Room's number, or
   choose **Frames ▸ Move to Room**.
@@ -101,8 +103,22 @@ tiled or floating frame is in one Room; the dock is shared by all of them.
 - A terminal in another Room keeps running and receives no keys.
 
 As with the other shortcuts, the Room keys do nothing while you are typing in a
-text field; click the Room's number instead. Rooms are not yet saved: restarting
-the window puts every frame back in Room 1.
+text field; click the Room's number instead.
+
+### After a Restart
+
+Restart the window and every frame returns to its own Room and place: tiled
+frames with their splits, floating frames where they were and at the size you
+gave them, docked frames in the same order, and the Room that was on screen.
+Frames can come back in any order. One that is not back yet takes no space; its
+neighbours fill it until it returns. A frame you or its owner closed is
+forgotten. A frame lost because a service restarted or a connection dropped keeps
+its place; Lux keeps the 64 most recently lost.
+
+Full screen is not saved. The layout is kept in `~/.punt-labs/lux/rooms.json`,
+which Lux writes and you need not edit. If Lux cannot read it, it renames it to
+`rooms.json.unread`, starts with a fresh layout and reports it in
+`lux error ls`. If saving fails, Lux keeps trying and reports that too.
 
 ## Tiled Frames and Their Names
 
@@ -148,8 +164,8 @@ shows or hides the names in the frame borders; both are on by default.
 Every choice under Lux ▸ Settings, and the font size from **Lux ▸ Increase
 Font** and **Decrease Font**, is saved and is back when the window restarts. A
 window manager may ignore Always on Top, Borderless or Opacity; your choice is
-saved all the same. Where frames sit, and which ones float or are docked, is not
-saved.
+saved all the same. Where frames sit is saved separately; see
+[After a Restart](#after-a-restart).
 
 The choices are kept in `~/.punt-labs/lux/display.toml`, which holds only what
 you have chosen:

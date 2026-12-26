@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from punt_lux.display.float_geometry import FloatGeometry
+from punt_lux.display.tiling.place_key import PlaceKey
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -72,11 +73,11 @@ def test_a_frame_removed_while_tiled_is_placed_free_again_when_it_floats() -> No
     assert geometry.decide(_A, _FREE) == _FREE
 
 
-def test_a_removed_frame_floating_again_keeps_no_remembered_rect() -> None:
+def test_a_closed_frame_floating_again_keeps_no_remembered_rect() -> None:
     geometry = FloatGeometry()
     geometry.remember(_A, _RECT, is_open=True)
     geometry.decide(_A, _TILE)
-    geometry.keep_only([_B])
+    geometry.forget(_A)
 
     assert geometry.decide(_A, _FLOATING) == Placement(Mode.RETURNING, _SEED)
 
@@ -90,11 +91,66 @@ def test_a_frame_that_never_left_keeps_the_size_the_user_gave_it() -> None:
     assert geometry.decide(_A, _FREE) == Placement(Mode.RETURNING, _RECT)
 
 
-def test_keep_only_forgets_the_frames_that_left() -> None:
+def test_a_frame_that_was_lost_returns_to_where_it_floated() -> None:
     geometry = FloatGeometry()
     geometry.remember(_A, _RECT, is_open=True)
-    geometry.decide(_A, _TILE)
 
     geometry.keep_only([_B])
 
-    assert _tile_then_float(geometry, _FREE).mode is Mode.FREE_AGAIN
+    assert geometry.decide(_A, _FREE) == Placement(Mode.RETURNING, _RECT)
+
+
+def test_saved_rects_place_a_restored_floating_frame() -> None:
+    before = FloatGeometry()
+    before.remember(_A, _RECT, is_open=True)
+    after = FloatGeometry()
+
+    after.restore(before.rects)
+
+    assert after.decide(_A, _FLOATING) == Placement(Mode.RETURNING, _RECT)
+
+
+def test_a_restored_rect_outside_the_area_is_brought_inside_it() -> None:
+    geometry = FloatGeometry()
+    geometry.restore({PlaceKey.of(_A): Rect(900, 500, 300, 700)})
+    geometry.fit(Rect(0, 20, 1000, 600))
+
+    assert geometry.decide(_A, _FLOATING).rect == Rect(700, 20, 300, 600)
+
+
+def test_a_briefly_small_area_does_not_change_the_saved_rect() -> None:
+    saved = Rect(200, 100, 300, 600)
+    geometry = FloatGeometry()
+    geometry.restore({PlaceKey.of(_A): saved})
+    geometry.fit(Rect(0, 0, 1000, 400))
+    shown = geometry.decide(_A, _FREE).rect
+    geometry.remember(_A, shown, is_open=True)
+
+    assert (shown.height, geometry.rects[PlaceKey.of(_A)]) == (400, saved)
+
+
+def test_a_held_frame_gets_its_size_back_when_the_area_grows() -> None:
+    saved = Rect(200, 100, 300, 600)
+    geometry = FloatGeometry()
+    geometry.restore({PlaceKey.of(_A): saved})
+    geometry.fit(Rect(0, 0, 1000, 400))
+    geometry.remember(_A, geometry.decide(_A, _FREE).rect, is_open=True)
+
+    geometry.fit(Rect(0, 30, 1000, 740))
+
+    assert geometry.decide(_A, _FREE) == Placement(Mode.RETURNING, saved)
+
+
+def test_a_held_frame_the_user_moves_keeps_where_they_put_it() -> None:
+    geometry = FloatGeometry()
+    geometry.restore({PlaceKey.of(_A): Rect(200, 100, 300, 600)})
+    geometry.fit(Rect(0, 0, 1000, 400))
+    geometry.decide(_A, _FREE)
+    moved = Rect(10, 20, 300, 350)
+    geometry.remember(_A, moved, is_open=True)
+    geometry.fit(Rect(0, 30, 1000, 740))
+
+    assert (geometry.decide(_A, _FREE), geometry.rects[PlaceKey.of(_A)]) == (
+        _FREE,
+        moved,
+    )

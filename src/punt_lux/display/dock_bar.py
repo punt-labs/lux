@@ -15,11 +15,12 @@ from imgui_bundle import ImVec2
 
 from punt_lux.display.dock_pill import DockPill
 from punt_lux.display.room_strip import RoomStrip
+from punt_lux.display.room_wheel import RoomWheel
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Sequence
 
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
@@ -51,6 +52,10 @@ class DockRooms(Protocol):
         """Give window focus back to the frame that reads the keys."""
         ...
 
+    def dock_order(self, docked: Sequence[Frame]) -> list[Frame]:
+        """Return the docked frames from left to right."""
+        ...
+
 
 @final
 class DockBar:
@@ -63,6 +68,9 @@ class DockBar:
     :class:`~punt_lux.display.dock_pill.DockPill`'s; what the strip holds and in
     what order is here.
 
+    One bar lasts as long as the frames it lists, so part of a wheel notch carries
+    from one frame to the next.
+
     The bar is always there. Every docked frame gets a pill, and only a docked
     frame does; chips are never dropped, so a narrow bar leaves pills out.
     """
@@ -70,25 +78,26 @@ class DockBar:
     _imgui: Any  # the caller's imgui module; imgui_bundle ships no type stubs
     _scenes: SceneReplica
     _addressing: AddressRendering
-    __slots__ = ("_addressing", "_imgui", "_scenes")
+    _wheel: RoomWheel
+    __slots__ = ("_addressing", "_imgui", "_scenes", "_wheel")
 
     @staticmethod
     def height() -> float:
         """Return the bar's height at the worn scale."""
         return Scale.px(LuxTheme.BAR_HEIGHT)
 
-    def __new__(
-        cls, imgui: Any, scenes: SceneReplica, addressing: AddressRendering
-    ) -> Self:
+    def __new__(cls, scenes: SceneReplica) -> Self:
         self = super().__new__(cls)
-        self._imgui = imgui
         self._scenes = scenes
-        self._addressing = addressing
+        self._wheel = RoomWheel()
         return self
 
-    def render(self, rooms: DockRooms) -> None:
+    def render(
+        self, imgui: Any, addressing: AddressRendering, rooms: DockRooms
+    ) -> None:
         """Paint the bar; a click switches or moves Rooms, or restores a pill."""
-        imgui = self._imgui
+        self._imgui = imgui
+        self._addressing = addressing
         viewport = imgui.get_main_viewport()
         top = viewport.pos.y + viewport.size.y - self.height()
         with self._window(left=viewport.pos.x, top=top, width=viewport.size.x):
@@ -107,7 +116,7 @@ class DockBar:
     def _paint_contents(
         self, rooms: DockRooms, anchor: ImVec2, max_x: float
     ) -> tuple[LayoutAction, ...]:
-        """Paint the chips and pills; return what a click on a chip asks for."""
+        """Paint the chips and pills; return what the pointer asks of the chips."""
         imgui = self._imgui
         draw = imgui.get_window_draw_list()
         hovered = imgui.is_window_hovered()
@@ -119,7 +128,7 @@ class DockBar:
             rooms.reclaim_focus()
         strip = RoomStrip(imgui, rooms.room_entries(), anchor)
         strip.paint(draw)
-        if docked := self._scenes.docked_frames():
+        if docked := rooms.dock_order(self._scenes.docked_frames()):
             rule = strip.right + Scale.px(_GROUP_GAP)
             self._paint_hairline(draw, rule, anchor.y - Scale.px(_PILL_TOP))
             self._paint_pills(
@@ -128,7 +137,8 @@ class DockBar:
                 max_x,
                 clickable=hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left),
             )
-        return strip.clicked() if hovered else ()
+        scrolled = strip.scrolled(self._wheel, hovered=hovered)
+        return (*strip.clicked(), *scrolled) if hovered else scrolled
 
     @contextmanager
     def _window(self, *, left: float, top: float, width: float) -> Generator[None]:

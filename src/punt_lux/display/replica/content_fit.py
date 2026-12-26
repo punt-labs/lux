@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Self, final  # Any: ImGui has no type stubs
+from typing import Any, ClassVar, Self, final  # Any: ImGui has no type stubs
 
 __all__ = ["ContentFit"]
 
@@ -16,17 +16,29 @@ class ContentFit:
     from then on the size is theirs. Display-local: never sent to the Hub.
     """
 
+    # The passes a window put back at a saved size takes to measure its content.
+    _SETTLE_PASSES: ClassVar[int] = 5
+
     _seen: float
+    _settling: int
     _is_user_sized: bool
     _has_room: bool
-    __slots__ = ("_has_room", "_is_user_sized", "_seen")
+    __slots__ = ("_has_room", "_is_user_sized", "_seen", "_settling")
 
-    def __new__(cls) -> Self:
+    def __new__(
+        cls, *, is_user_sized: bool = False, is_returning: bool = False
+    ) -> Self:
         self = super().__new__(cls)
         self._seen = 0.0
-        self._is_user_sized = False
+        self._is_user_sized = is_user_sized
         self._has_room = False
+        self._settling = cls._SETTLE_PASSES if is_returning else 0
         return self
+
+    @property
+    def is_user_sized(self) -> bool:
+        """Return whether the user has set the size by hand."""
+        return self._is_user_sized
 
     def must_refit(self, content: float, *, user_resizing: bool) -> bool:
         """Return whether the frame must be sized to ``content`` again.
@@ -39,6 +51,9 @@ class ContentFit:
             self._is_user_sized = True
         changed = content != self._seen
         self._seen = content
+        if self._settling:
+            self._settling -= 1
+            return False
         return changed and not self._is_user_sized
 
     def width_for_scrollbar(self, *, has_scrollbar: bool, bar: float) -> float:
@@ -54,6 +69,8 @@ class ContentFit:
         if self._is_user_sized or has_scrollbar == self._has_room:
             return 0.0
         self._has_room = has_scrollbar
+        if self._settling:  # a saved width already counts the scrollbar
+            return 0.0
         return bar if has_scrollbar else -bar
 
     @staticmethod

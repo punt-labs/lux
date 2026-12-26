@@ -225,3 +225,19 @@ class TestTheScopeLabel:
         eviction.from_holder(HubScopedKey(_HUB, "s1"), None, "lux")
 
         assert disposer.disposed == ["f"]
+
+
+def test_a_dismissed_scene_that_empties_its_frame_closes_it() -> None:
+    eviction, book, _, _ = _eviction(emptied=True)
+
+    eviction.from_frame(_hold(book, "s1"), "s1", None)
+
+    assert book.take_closed() == (_FRAME,)
+
+
+def test_a_purged_scene_loses_its_frame_without_closing_it() -> None:
+    eviction, book, _, _ = _eviction(emptied=True)
+
+    eviction.from_frame(_hold(book, "s1"), "s1", None, "purged")
+
+    assert book.take_closed() == ()

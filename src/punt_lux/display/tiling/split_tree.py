@@ -5,12 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.tiling.gaps import Gaps
+from punt_lux.display.tiling.place_key import PlaceKey
 from punt_lux.display.tiling.split_nodes import (
     EmptyNode,
     Leaf,
     Node,
     Orientation,
     Split,
+    Vacant,
 )
 
 if TYPE_CHECKING:
@@ -84,7 +86,12 @@ class SplitTree:
             msg = f"frame already tiled: {new}"
             raise ValueError(msg)
         if not self:
-            self._root = Leaf(new)
+            if isinstance(self._root, EmptyNode):
+                self._root = Leaf(new)
+                return
+            # Only absent tiles: the new one has the region until they return.
+            orientation = Orientation.for_rect(region)
+            self._root = Split(orientation, self._root, Leaf(new))
             return
         if focused not in self:
             msg = f"cannot split a frame that is not tiled: {focused}"
@@ -97,6 +104,30 @@ class SplitTree:
     def remove(self, frame: HubScopedKey) -> None:
         """Take ``frame`` out; its sibling takes the space. Unknown is a no-op."""
         self._root = self._root.without(frame)
+
+    def vacate(self, frame: HubScopedKey) -> None:
+        """Keep ``frame``'s tile while it is away; it takes no space meanwhile."""
+        self._root = self._root.replaced(frame, Vacant(PlaceKey.of(frame)))
+
+    def occupy(self, place: PlaceKey, frame: HubScopedKey) -> None:
+        """Put ``frame`` back in the tile kept under ``place``."""
+        self._root = self._root.occupied(place, frame)
+
+    def give_up(self, place: PlaceKey) -> None:
+        """Forget the absent tile ``place``. Unknown is a no-op."""
+        self._root = self._root.without_place(place)
+
+    def to_wire(self) -> dict[str, object] | None:
+        """Return every tile, here or away, as the layout file holds them."""
+        return self._root.to_wire()
+
+    def read(self, raw: object) -> None:
+        """Take the saved tiles, all of them away.
+
+        Raises:
+            ValueError: ``raw`` is not a saved tree.
+        """
+        self._root = Node.from_wire(raw)
 
     def swap(self, a: HubScopedKey, b: HubScopedKey) -> None:
         """Exchange the places of two tiled frames.

@@ -13,6 +13,7 @@ from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from tests.geometry_doubles import no_window
 
 if TYPE_CHECKING:
     from punt_lux.display.content_fits import ContentFits
@@ -34,7 +35,10 @@ class _Imgui:
             always=SimpleNamespace(value=_ALWAYS),
             first_use_ever=SimpleNamespace(value=_FIRST_USE_EVER),
         )
-        self.internal = SimpleNamespace(get_current_window=lambda: self.window)
+        self.internal = SimpleNamespace(
+            get_current_window=lambda: self.window,
+            find_window_by_name=no_window,
+        )
 
     def get_frame_height(self) -> float:
         """Return a title-bar height."""

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from string import ascii_lowercase
 from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 from punt_lux.display.tiling.placement import Mode
@@ -72,6 +73,11 @@ class LayoutDriver:
             return self._layout.input_owner or self._layout.selected
         return self._owner_claim(imgui)
 
+    def note_typing(self, imgui: Any) -> None:
+        """Tell a layout still awaiting a frame that the user has typed."""
+        if self._layout.is_awaiting and self._is_typing(imgui):
+            self._layout.typed()
+
     def reclaim(self) -> None:
         """Ask for focus again: a click outside every frame has taken it."""
         self._is_reclaiming = True
@@ -141,6 +147,33 @@ class LayoutDriver:
         if self._layout.placement(frame).mode is not Mode.TILED:
             return True
         return frame == self._layout.input_owner
+
+    @staticmethod
+    def _is_typing(imgui: Any) -> bool:
+        """Return whether text, an editing key or a Ctrl letter arrived."""
+        io = imgui.get_io()
+        if len(io.input_queue_characters):
+            return True
+        key = imgui.Key
+        editing = (
+            key.enter,
+            key.keypad_enter,
+            key.tab,
+            key.backspace,
+            key.delete,
+            key.escape,
+            key.left_arrow,
+            key.right_arrow,
+            key.up_arrow,
+            key.down_arrow,
+            key.home,
+            key.end,
+            key.page_up,
+            key.page_down,
+        )
+        letters = ascii_lowercase if io.key_ctrl else ""
+        pressed = (*editing, *(getattr(key, letter) for letter in letters))
+        return any(imgui.is_key_pressed(k) for k in pressed)
 
     @staticmethod
     def _popup_open(imgui: Any) -> bool:

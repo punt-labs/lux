@@ -54,8 +54,12 @@ class SceneDeparture:
             self._eviction.from_frame(old_frame, key.local, None, "moved")
 
     def of_dismissal(self, frame: Frame, scene_id: str) -> None:
-        """Drop a scene with no word from the Hub: a closed tab, or a purged orphan."""
+        """Drop a scene whose tab the user closed."""
         self._eviction.from_frame(frame, scene_id, None)
+
+    def of_purge(self, frame: Frame, scene_id: str) -> None:
+        """Drop an orphan of a dead or reconnected Hub; its frame is lost."""
+        self._eviction.from_frame(frame, scene_id, None, "purged")
 
     @property
     def sweep(self) -> PurgeSweep:

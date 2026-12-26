@@ -115,7 +115,7 @@ def test_selection_falls_to_the_most_recent_survivor() -> None:
 
 def test_a_docked_frame_that_returns_is_inserted_as_new() -> None:
     layout = layout_of(A, B)
-    layout.sync([B], REGION)
+    layout.sync([B], REGION, docked=[A])
     layout.sync([B, A], REGION)
     assert layout.selected == A
     assert layout.rects[B] == Rect(0, 0, 500, 600)

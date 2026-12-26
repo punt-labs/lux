@@ -8,6 +8,8 @@ from punt_lux.display.tiling.direction import Direction
 from punt_lux.display.tiling.floating_frames import FloatingFrames
 from punt_lux.display.tiling.focus_ring import FocusRing
 from punt_lux.display.tiling.frame_modes import FrameModes
+from punt_lux.display.tiling.place_key import PlaceKey
+from punt_lux.display.tiling.place_memory import PlaceMemory
 from punt_lux.display.tiling.placement import Placement
 from punt_lux.display.tiling.rooms import Rooms
 from punt_lux.display.tiling.tile_action import (
@@ -22,6 +24,7 @@ if TYPE_CHECKING:
     from punt_lux.display.settings import Choice
     from punt_lux.display.tiling.frame_port import FramePort
     from punt_lux.display.tiling.gaps import Gaps
+    from punt_lux.display.tiling.layout_snapshot import LayoutSnapshot
     from punt_lux.display.tiling.room import Room
     from punt_lux.display.tiling.tile_action import LayoutAction
     from punt_lux.wire.model.geometry import Rect
@@ -57,16 +60,18 @@ class TileLayout:
     _ring: FocusRing
     _floats: FloatingFrames
     _modes: FrameModes
+    _memory: PlaceMemory
     _focus_request: HubScopedKey | None  # PY-TS-14 OK: absence is the contract
-    _revealed: frozenset[HubScopedKey]  # came back on screen with a Room switch
+    _seen: frozenset[HubScopedKey]  # on screen when last asked, or new since
     __slots__ = (
         "_floats",
         "_focus_request",
+        "_memory",
         "_modes",
         "_port",
-        "_revealed",
         "_ring",
         "_rooms",
+        "_seen",
     )
 
     def __new__(
@@ -81,8 +86,9 @@ class TileLayout:
         self._ring = FocusRing()
         self._floats = FloatingFrames()
         self._modes = FrameModes(self._floats, tiling)
+        self._memory = PlaceMemory(self._rooms, self._floats, self._ring)
         self._focus_request = None
-        self._revealed = frozenset()
+        self._seen = frozenset()
         return self
 
     # -- what the layout answers ---------------------------------------------
@@ -117,9 +123,30 @@ class TileLayout:
         return self._modes.is_tiling
 
     @property
+    def is_awaiting(self) -> bool:
+        """Return whether a frame still to return would take the selection."""
+        return self._memory.is_awaiting(self._rooms.current.id)
+
+    def typed(self) -> None:
+        """Note that the user typed: the keys stay with the frame that had them."""
+        self._user_acted()
+
+    @property
     def is_full_screen(self) -> bool:
         """Return whether the selected frame fills the region."""
         return self._rooms.current.is_full
+
+    def dock_rank(self, frame: HubScopedKey) -> int:
+        """Return where a docked ``frame`` sits in the dock, from the left."""
+        return self._memory.rank(frame)
+
+    def snapshot(self) -> LayoutSnapshot:
+        """Return the arrangement as the layout file keeps it."""
+        return self._memory.snapshot()
+
+    def restore(self, saved: LayoutSnapshot) -> None:
+        """Take a saved arrangement; each frame returns to its place."""
+        self._memory.restore(saved)
 
     def holds(self, frame: HubScopedKey) -> bool:
         """Return whether ``frame`` is in the Room on screen."""
@@ -139,8 +166,13 @@ class TileLayout:
         return request
 
     def take_revealed(self) -> frozenset[HubScopedKey]:
-        """Return the frames a Room switch brought back, then forget them."""
-        revealed, self._revealed = self._revealed, frozenset()
+        """Return the frames back on screen since last asked, new ones apart.
+
+        A Room switch, leaving full screen and a lost frame's return all bring
+        frames back; none of them may take the keyboard from the selected one.
+        """
+        visible = frozenset(f for f in self._ring.history if self._is_visible(f))
+        revealed, self._seen = visible - self._seen, visible
         return revealed
 
     # -- what happens to it --------------------------------------------------
@@ -174,9 +206,10 @@ class TileLayout:
         if self._is_covered:
             return
         before = self.selected
-        self._ring.pointer_over(
+        if self._ring.pointer_over(
             frame, moved=moved, button_held=button_held, popup_open=popup_open
-        )
+        ):
+            self._user_acted()
         if self.selected != before:
             self._focus_request = self.selected
 
@@ -184,28 +217,44 @@ class TileLayout:
         self,
         on_screen: Sequence[HubScopedKey],
         region: Rect,
-        docked: Collection[HubScopedKey] = (),
+        docked: Sequence[HubScopedKey] = (),
+        closed: Collection[HubScopedKey] = (),
     ) -> None:
         """Reconcile with the frames on screen, in arrival order.
 
-        A frame that left (ended, docked) leaves its Room and its space goes to
-        its sibling. A frame that arrived joins the current Room: it splits the
-        selected tile, takes the selection and leaves full screen. A frame in
-        ``docked`` is remembered as floating or not, for its return.
+        A frame that left (lost, closed, docked) leaves its Room and its space
+        goes to its sibling; only a closed one gives up its place. A frame with
+        a kept place returns to it and takes no selection, unless it had it. Any
+        other that arrived joins the current Room: it splits the selected tile,
+        takes the selection and leaves full screen. ``docked`` is the dock from
+        left to right.
         """
         self._rooms.fit(region)
+        for frame in closed:
+            self._discard(frame)
         live = set(on_screen)
         for gone in [f for f in self._ring.history if f not in live]:
             if gone in docked:
                 self._floats.shelve(gone)
+            else:
+                room = self._rooms.holding(gone)
+                was_selected = gone == self._selected_in(room)
+                self._memory.lose(gone, was_selected=was_selected)
             self._forget(gone)
+        self._memory.follow_dock(docked, live)
+        redocked: list[HubScopedKey] = []
         for frame in on_screen:
-            if frame not in self._rooms:
+            if frame in self._rooms:
+                continue
+            if not self._memory.holds(frame):
                 self._arrive(frame)
-        self._floats.keep_shelved(docked)
+            elif self._return(frame):
+                redocked.append(frame)
+        self._floats.keep_shelved({*docked, *redocked})
 
     def apply(self, action: LayoutAction) -> None:
         """Do what ``action`` asks; ignore what cannot apply."""
+        self._user_acted()
         if isinstance(action, SwitchRoom):
             self._switch(action.number)
         elif isinstance(action, MoveToRoom):
@@ -223,6 +272,7 @@ class TileLayout:
 
         Each floating frame is tiled as the float toggle does for the selected one.
         """
+        self._user_acted()
         room = self._rooms.current
         room.set_full(on=False)
         for frame in self._floats:
@@ -243,6 +293,10 @@ class TileLayout:
             return frame == self.selected
         return self._rooms.shows(frame)
 
+    def _user_acted(self) -> None:
+        """Let the selection this Room saved lapse: the user has chosen since."""
+        self._memory.stop_awaiting(self._rooms.current.id)
+
     def _selected_in(
         self, room: Room
     ) -> HubScopedKey | None:  # PY-TS-14 OK: an empty Room selects nothing
@@ -253,10 +307,8 @@ class TileLayout:
     def _switch(self, number: int) -> None:
         if number == self._rooms.current.number:
             return
+        self._user_acted()
         self._rooms.switch(number)
-        self._revealed = frozenset(
-            f for f in self._ring.history if self._rooms.shows(f)
-        )
         self._focus_request = self.selected
 
     def _move(self, number: int) -> None:
@@ -305,6 +357,7 @@ class TileLayout:
 
     def _select(self, frame: HubScopedKey) -> None:
         room = self._rooms.holding(frame)
+        self._memory.stop_awaiting(room.id)  # the user's choice outranks it
         if frame != self._selected_in(room):
             room.set_full(on=False)
         self._ring.select(frame)
@@ -313,14 +366,32 @@ class TileLayout:
 
     def _arrive(self, frame: HubScopedKey) -> None:
         room = self._rooms.current
-        self._rooms.admit(frame)
+        self._memory.stop_awaiting(room.id)
+        self._rooms.admit(frame, room)
         self._ring.select(frame)
+        self._seen |= {frame}  # a new window takes the keyboard as it appears
         room.set_full(on=False)
         self._focus_request = frame
         default = self._port.floats_by_default(frame)
         if self._floats.admit(frame, floats_by_default=default):
             return
         room.area.insert(frame, self._ring.history)
+
+    def _return(self, frame: HubScopedKey) -> bool:
+        """Put ``frame`` back in its place; return whether that is the dock."""
+        absent = self._memory.recall(frame)
+        if absent.kind == "docked":
+            self._port.dock(frame)
+            return True
+        if frame == self.selected:
+            self._focus_request = frame
+        return False
+
+    def _discard(self, frame: HubScopedKey) -> None:
+        """Forget ``frame``, which was closed: it keeps no place."""
+        if frame in self._rooms:
+            self._forget(frame)
+        self._memory.forget(PlaceKey.of(frame))
 
     def _forget(self, frame: HubScopedKey) -> None:
         room = self._rooms.holding(frame)

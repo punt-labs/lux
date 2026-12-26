@@ -1,0 +1,115 @@
+mission_id: m-2026-12-26-003
+status: closed
+type: implement
+created_at: "2026-12-26T03:37:03Z"
+updated_at: "2026-12-26T05:59:23Z"
+closed_at: "2026-12-26T05:59:23Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T03:37:03Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2413
+    references:
+        - docs/adr/0010-rooms-and-terminal-names.md
+        - DESIGN.md
+        - src/punt_lux/display/tiling/
+        - src/punt_lux/display/settings/
+write_set:
+    - src/punt_lux/display/
+    - tools/demo_stack.py
+    - tests/display/
+    - tests/tools/
+    - tests/e2e/
+    - docs/user-guide.md
+success_criteria:
+    - Tiles, split sizes, floating frames, docked frames and their order, and the current Room survive a Display restart on the demo stack
+    - Frames returning in any order reach the same layout, and an absent frame takes no space
+    - A frame closed by the user or its owner is forgotten, and one lost to a restart or a dropped link keeps its place
+    - A restored frame does not take the selection unless it was the selected frame of the Room on screen
+    - The tests listed for unit 2 in ADR-0010 exist and pass, including the 64 limit and a bad or unwritable file
+    - Screenshots before and after a restart, one with a frame missing, show no visible defect
+    - The file is not written on every painted frame, and nothing is logged on the per-frame path
+    - make check is run with its output saved, and any ratchet regression is reported with its numbers
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Build unit 2 of ADR-0010: the layout survives a Display restart. The operator
+    approved the design and unit 1 (Rooms) is on main. Work only in
+    <repo>/.claude/worktrees/rooms-restart. Read
+    ADR-0010 sections 4 and 6, Classes (Display) and Unit 2 first, then DES-071,
+    DES-141 and DES-144 in DESIGN.md. Do not edit the ADR or DESIGN.md.
+
+    WHAT A USER GETS. Restart the Lux window and every frame returns to its own
+    Room and place: tiles with their split sizes, floating frames with their
+    position and size, docked frames in their order, and the Room that was on
+    screen. Frames may come back in any order, late, or never; an absent one
+    takes no space. A frame the user or its owner closed is forgotten. A frame
+    lost to a restart or a dropped link keeps its place.
+
+    KNOW FIRST. Check on the demo stack which identity a frame keeps when the
+    Display restarts and when the Hub restarts, for a shown scene and for a
+    terminal. ADR-0010 keys a place by the Hub's host name and the frame id,
+    without the process id. Report to the leader at once if a frame id changes
+    across a restart, because the design rests on it.
+
+    THE FILE. ~/.punt-labs/lux/rooms.json, written by the Display only, following
+    DES-141 as display/settings/ does: atomic replace, retry until it saves, a
+    warning in lux error ls, a bad file set aside and never fatal. It carries a
+    version, keeps keys it does not know, and keeps what a Room is (id, number)
+    apart from where its tiles sit, keyed by id. Reuse the existing save and
+    retry classes. Never write on every painted frame: write when the layout has
+    changed, and not continuously during a drag. The last change before a normal
+    Display stop must reach the file. Tests and the demo stack must never touch
+    the operator's real file.
+
+    NOT IN THIS UNIT. Room names, opening a frame in its agent's Room, the
+    arrival mark. Build no hook, field or parameter that nothing uses yet.
+
+    LOOK AS YOU CODE. Lux is visual first. Get two tiles returning to place on
+    the demo stack early, then iterate. From the worktree: `uv run --extra display
+    python -m tools.demo_stack --state .tmp/demo-stack.json start`, then show,
+    click, move, key, screenshot <abs.png>, stop. If the demo stack cannot
+    restart its Display alone, add that to it. A shown file is an object with
+    title and elements. key takes one chord per call. Use realistic frames, no
+    hand-set frame_size. Read every screenshot and judge it as a user would.
+
+    OO RULES (.claude/rules/python-*.md), cited because they are easy to miss:
+    classes own data and behaviour (PY-OO-5), __new__ not __init__ (PY-CC-1),
+    private attributes with properties (PY-EN-1), no `T | None` for "could not"
+    (PY-EH-8), no free helper beside a class (PY-OO-7).
+    BEFORE: def room_to_dict(room: Room) -> dict[str, object]
+    AFTER:  class SavedRoom: def to_dict(self) and @classmethod def from_dict(cls, d)
+    SplitTree owns which leaves are absent and what the present ones are given.
+    SavedRooms owns what the file should hold, RoomsFile getting it there.
+    TileLayout stays the only object that applies an action.
+
+    STANDING WORKER CONTRACT.
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which
+    object owns what, who depends on what. The OO and coupling ratchet numbers are
+    signals of that design, never targets. A change that moves a number without
+    improving responsibilities is rejected even when the gate goes green.
+    Forbidden. Writing any file under .punt-labs/oo-ratchet/. Running rebaseline.
+    Restoring any file from git (git show REV:path > path, checkout --, restore,
+    reset, stash), rm, clean, or switching branches. Committing, pushing, or
+    touching a PR: the leader does those. MCP tools, except biff's plan once,
+    before your first edit. Piping a gate through head, tail or grep. make
+    restart, make reload, and lux display commands: they touch the operator's live
+    display. Any model check, probcli or fuzz. Starting OpenCode.
+    Ratchet. If check-oo or check-coupling reports a regression, do not extract a
+    class to move the number. Report the file, the metric, before and after, and
+    keep working; the leader decides.
+    Evidence, not claims. Run `TMPDIR=/tmp nice make check` in the background with
+    output saved under .tmp/, and cite the file and its final summary line.
+    Commands. Short, single shell commands, one per call. Run executables
+    directly, never through bash.
+    Time. A failing test or a first file change within 15 minutes, two tiles
+    returning to place on screen within 45, everything within 3 hours. Keep
+    .tmp/progress.md current with what works and what is next.

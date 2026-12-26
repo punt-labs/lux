@@ -78,7 +78,7 @@ def test_tiling_off_frees_the_frames_to_move_and_resize(
     pinned = imgui.WindowFlags_.no_move.value
     assert display.frame_window("fa").flags & pinned
 
-    display.layout.set_tiling(on=False)
+    display.layout.toggle_tiling()
     display.frames(3)
 
     assert not display.frame_window("fa").flags & pinned
@@ -118,7 +118,7 @@ def test_a_tile_has_no_title_bar_and_a_floating_frame_keeps_its_own(
     no_title = imgui.WindowFlags_.no_title_bar.value
     assert display.frame_window("fa").flags & no_title
 
-    display.layout.set_tiling(on=False)
+    display.layout.toggle_tiling()
     display.frames(3)
 
     assert not display.frame_window("fa").flags & no_title
