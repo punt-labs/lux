@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING, ClassVar
 
 from punt_lux.display.handoff import Handoff
@@ -11,6 +11,7 @@ from punt_lux.display.terminal.remote_pool import RemotePool
 if TYPE_CHECKING:
     from punt_lux.display.terminal.idling_decision import IdlingDecision
     from punt_lux.display.terminal.remote import RemoteSession
+    from punt_lux.wire.stream.rename_request import RenameAnswer
 
 
 class RemoteSessions:
@@ -29,6 +30,12 @@ class RemoteSessions:
     @classmethod
     def get(cls, name: str) -> RemoteSession:
         return cls._pool.get(name)
+
+    @classmethod
+    def rename(
+        cls, session: str, label: str, answer: Callable[[RenameAnswer], None]
+    ) -> None:
+        cls._pool.rename(session, label, answer)
 
     @classmethod
     def retain_only(cls, names: Collection[str]) -> None:

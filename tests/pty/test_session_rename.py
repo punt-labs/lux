@@ -121,6 +121,20 @@ def test_a_launcher_sessions_name_is_refused(tmp_path: Path) -> None:
     assert daemon.labels() == ["Tool", "Terminal 1"]
 
 
+def test_clearing_a_launcher_terminals_name_gives_the_launchers_back(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "terminals.toml"
+    path.write_text('[[launcher]]\nname = "Tool"\ncommand = "tool"\n')
+    daemon = _Daemon(LauncherCatalogue(LauncherFile(path)))
+    session = daemon.roster.create(NewRequest(1, launcher="Tool")).name
+    assert daemon.roster.rename(session, "Deploys") == "Deploys"
+    daemon.run("vim", 0)
+    assert daemon.labels() == ["Deploys"]
+    assert daemon.roster.rename(session, "") == "Tool"
+    assert daemon.labels() == ["Tool"]
+
+
 def test_a_retried_new_with_a_cleaned_label_returns_the_first_terminal() -> None:
     daemon = _Daemon()
     request = NewRequest(1, "okinos :: lux", token="a")

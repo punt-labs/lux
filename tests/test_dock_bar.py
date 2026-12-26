@@ -21,6 +21,7 @@ from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.tiling.room import RoomEntry
 from punt_lux.display.tiling.tile_action import MoveToRoom, NameRoom, SwitchRoom
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
@@ -291,7 +292,11 @@ class _FakeRooms:
         self.asked.append(action)
 
     @property
-    def naming(self) -> Self:
+    def editing(self) -> Self:
+        return self
+
+    @property
+    def room(self) -> Self:
         return self
 
     @property
@@ -465,6 +470,15 @@ def test_the_bar_spans_the_viewport_along_its_bottom_edge() -> None:
     assert right == _VIEWPORT_W
     assert bottom == _VIEWPORT_H
     assert bottom - top == DockBar.height()
+
+
+def test_the_area_above_the_bar_is_the_work_area_less_its_height() -> None:
+    viewport = SimpleNamespace(
+        work_pos=SimpleNamespace(x=0.0, y=30.0),
+        work_size=SimpleNamespace(x=800.0, y=570.0),
+    )
+
+    assert DockBar.area_above(viewport) == Rect(0.0, 30.0, 800.0, 570.0 - 30.0)
 
 
 def test_each_pill_sits_inside_the_bar_and_pills_do_not_overlap() -> None:

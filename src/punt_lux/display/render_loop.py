@@ -360,7 +360,7 @@ class RenderLoop:
         )
         for fid in minimized_frames:
             sm.minimize(fid)
-        self._tiles.paint_dock(imgui, self._addressing)
+        self._tiles.paint_over(imgui, self._addressing, placement)
 
     def _render_framed_scene(self, frame: Frame, scene_id: str) -> None:
         """Render a scene's elements inside a frame."""

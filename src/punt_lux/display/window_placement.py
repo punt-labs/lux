@@ -44,6 +44,8 @@ class WindowPlacement:
     frames: Sequence[Frame]
     is_tiling: bool = False
     shows_names: bool = True
+    # The tile whose rename field stands where its name would be.
+    renaming: HubScopedKey | None = None  # PY-TS-14 OK: None is no field open
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.dark)
@@ -73,6 +75,7 @@ class WindowPlacement:
         fits: ContentFits,
         is_tiling: bool = False,
         shows_names: bool = True,
+        renaming: HubScopedKey | None = None,  # PY-TS-14 OK: no field open
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
         theme: LuxTheme | None = None,  # PY-TS-14 OK: None is the default theme
@@ -93,6 +96,7 @@ class WindowPlacement:
             frames=frames,
             is_tiling=is_tiling,
             shows_names=shows_names,
+            renaming=renaming,
             focus_target=focus_target,
             selected=selected,
             theme=LuxTheme.dark() if theme is None else theme,
@@ -290,7 +294,9 @@ class WindowPlacement:
                 has_title=not flags.get("no_title_bar", False),
                 casts_shadow=not flags.get("no_background", False),
             )
-        elif self.shows_names:
+        elif self.shows_names and HubScopedKey(frame.hub, frame.frame_id) != (
+            self.renaming
+        ):
             TileBorder(imgui, self.theme, is_selected=is_selected).paint_name(title)
 
     def item_width(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:

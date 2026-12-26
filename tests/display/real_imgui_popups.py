@@ -226,6 +226,7 @@ class RealImguiPopups:
         flags: dict[str, bool] | None = None,
         end_action: EndAction = "hub_remove",
         title: str | None = None,
+        hub: HubId = _HUB,
     ) -> None:
         """Push a scene decoded from wire dicts into ``frame``, as the Hub does.
 
@@ -242,6 +243,7 @@ class RealImguiPopups:
             flags=flags,
             end_action=end_action,
             title=title,
+            hub=hub,
         )
 
     def render_bare(self, element: AbcElement) -> None:

@@ -21,8 +21,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
     from punt_lux.display.replica import Frame
+    from punt_lux.display.tiling.name_editing import NameEditing
     from punt_lux.display.tiling.room import RoomEntry
-    from punt_lux.display.tiling.room_naming import RoomNaming
     from punt_lux.display.tiling.tile_action import LayoutAction
 
 _TABLE = HubScopedKey(HubId.stub(), "table")
@@ -47,6 +47,15 @@ class _Port:
 
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return False
+
+    def terminal_of(self, frame: HubScopedKey) -> None:
+        """No fake frame is a terminal."""
+
+    def rename(self, session: str, label: str, answer: object) -> None:
+        """Nothing is renamed here."""
+
+    def retitle(self, frame: HubScopedKey, title: str) -> None:
+        """No fake frame is retitled."""
 
     def end(self, frame: HubScopedKey) -> None:
         raise AssertionError(frame)
@@ -132,8 +141,8 @@ class _Screen:
         self._layout.apply(action)
 
     @property
-    def naming(self) -> RoomNaming:
-        return self._layout.naming
+    def editing(self) -> NameEditing:
+        return self._layout.editing
 
     def reclaim_focus(self) -> None:
         self._driver.reclaim()

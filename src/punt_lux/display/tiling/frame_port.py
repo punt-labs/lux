@@ -5,7 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+    from punt_lux.wire.stream.rename_request import RenameAnswer
 
 __all__ = ["FramePort"]
 
@@ -27,6 +31,22 @@ class FramePort(Protocol):
 
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         """Return the frames showing the terminal ``frame`` was sent from."""
+        ...
+
+    def terminal_of(
+        self, frame: HubScopedKey
+    ) -> DaemonTerminal | None:  # PY-TS-14 OK: most frames are not a terminal
+        """Return the daemon terminal ``frame`` is the window of, if it is one."""
+        ...
+
+    def rename(
+        self, session: str, label: str, answer: Callable[[RenameAnswer], None]
+    ) -> None:
+        """Ask the terminal daemon to name ``session``."""
+        ...
+
+    def retitle(self, frame: HubScopedKey, title: str) -> None:
+        """Show ``frame`` under ``title`` from now."""
         ...
 
     def end(self, frame: HubScopedKey) -> None:

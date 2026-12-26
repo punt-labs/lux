@@ -149,6 +149,16 @@ its frame ends in "…". A floating frame keeps its title bar and has no border
 name. Float / Tile Frame (Ctrl+Shift+T, Cmd+T on macOS) lifts the selected
 frame out of the tiling and puts it back.
 
+**Rename a terminal** where its name is: press Ctrl+Shift+, (Cmd+, on macOS)
+for the selected frame, tiled or floating, or double-click the name on a tiled
+frame's top border. Only the last part of the name turns into a field; the
+machine and owner stay. Return keeps the new name, which also shows in the
+**Frames** menu and on the dock bar. Delete the name and press Return to have it
+follow the running program again; a terminal opened by a launcher gets the launcher's name back. Escape, an unchanged name, a click elsewhere,
+moving the selection or changing Room leaves the name as it was. If the terminal
+service refuses a name or cannot be reached, the field stays open and says why.
+Only terminals of this machine's terminal service can be renamed.
+
 Move the pointer over a tiled frame and a small chip appears at its top right
 with three buttons: **i** opens the frame's info popup, **–** docks the
 frame, and **×** ends its content (only where the owner offers it). Full screen
@@ -447,7 +457,7 @@ could never see them pressed. A key is a letter, a digit, one of
 `toggle-float`, `room-1` to `room-10` (go to a Room, `Mod+1` to `Mod+0`),
 `to-room-1` to `to-room-10` (move the frame there, `Alt+Shift+1` to
 `Alt+Shift+0`; `Mod+Alt+1` to `Mod+Alt+0` on macOS),
-`name-room` (`Mod+.`),
+`name-room` (`Mod+.`), `rename-terminal` (`Mod+,`),
 `toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names` (Frame Names,
 `Mod+N`). The Keys panel (**Help ▸ Keys**) lists the shortcuts in
 force, so an override you make shows there.

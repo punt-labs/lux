@@ -12,6 +12,7 @@ from punt_lux.display.keys.shortcut_index import HubMenus, ShortcutIndex
 from punt_lux.display.tiling.tile_action import (
     MoveToRoom,
     NameRoom,
+    RenameTerminal,
     SwitchRoom,
     TileAction,
 )
@@ -159,7 +160,9 @@ class KeyDispatch:
 
     def _handle(self, chord: Chord) -> None:
         bound = self._map.resolve(chord)
-        if isinstance(bound, TileAction | SwitchRoom | MoveToRoom | NameRoom):
+        if isinstance(
+            bound, TileAction | SwitchRoom | MoveToRoom | NameRoom | RenameTerminal
+        ):
             self._tiles.apply(bound)
         elif isinstance(bound, DisplayCommand):
             self._commands.run(bound)
@@ -168,5 +171,5 @@ class KeyDispatch:
         else:
             return
         self._claims.claim(chord)
-        if not isinstance(bound, NameRoom):
+        if not isinstance(bound, NameRoom | RenameTerminal):  # these open a field
             self._naming.cancel_name()  # whatever acted, the user moved on

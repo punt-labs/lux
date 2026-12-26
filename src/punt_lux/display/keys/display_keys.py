@@ -36,8 +36,8 @@ class DisplayTiles(TileSink, SelectedFrame, Protocol):
         ...
 
     @property
-    def naming(self) -> NameEntry:
-        """Return the name field, as keys read and give it up."""
+    def editing(self) -> NameEntry:
+        """Return the name fields, as keys read and give them up."""
         ...
 
 
@@ -127,7 +127,7 @@ class DisplayKeys:
     def bind(self, tiles: DisplayTiles, menus: DisplayMenus) -> None:
         """Wire the key dispatch to the tiles and the Hub menus it acts on."""
         self._picker = TerminalPicker(menus, tiles)
-        self._quiet = TerminalQuiet(self._picker, tiles.naming)
+        self._quiet = TerminalQuiet(self._picker, tiles.editing)
         behind = PanelTiles(self._performance, tiles)
         self._dispatch = KeyDispatch.standard(
             keys=self._layout.keymap(),
@@ -141,7 +141,7 @@ class DisplayKeys:
                 }
             ),
             menus=menus,
-            naming=tiles.naming,
+            naming=tiles.editing,
         )
 
     def run(self) -> None:

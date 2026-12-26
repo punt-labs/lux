@@ -146,7 +146,7 @@ class _Desk:
     def name_room_1(self) -> None:
         """Double-click the current Room's chip and type into the field."""
         self.click(self.chip(1), times=2)
-        assert self.display.layout.naming.is_naming
+        assert self.display.layout.editing.room.is_naming
         type_text(self.display, "Deploys")
 
     def panel(self, ident: str) -> tuple[float, float]:
@@ -193,7 +193,7 @@ def test_a_double_click_on_another_chip_names_that_room(desk: _Desk) -> None:
 
     desk.click(desk.chip(2), times=2)
 
-    assert (desk.room, desk.display.layout.naming.is_naming, desk.docked) == (
+    assert (desk.room, desk.display.layout.editing.room.is_naming, desk.docked) == (
         2,
         True,
         1,
@@ -210,7 +210,7 @@ def test_a_double_click_in_a_narrow_bar_names_the_room_clicked(desk: _Desk) -> N
 
     desk.click(desk.chip(2), times=2)
 
-    assert (desk.room, desk.display.layout.naming.is_naming, desk.docked) == (
+    assert (desk.room, desk.display.layout.editing.room.is_naming, desk.docked) == (
         2,
         True,
         1,
@@ -226,7 +226,7 @@ def test_leaving_by_a_panel_leaves_the_panel_the_keyboard(desk: _Desk) -> None:
     desk.click(desk.panel("###keys"))
     type_text(desk.display, "ls")
 
-    assert not desk.display.layout.naming.is_naming
+    assert not desk.display.layout.editing.room.is_naming
     assert desk.display.focused_window_name().endswith("###keys")
     assert desk.typed("left") == b""
 
@@ -241,7 +241,7 @@ def test_leaving_by_a_button_presses_it_once(desk: _Desk, field_open: bool) -> N
 
     desk.click(desk.go)
 
-    assert (desk.display.layout.naming.is_naming, len(desk.presses)) == (False, 1)
+    assert (desk.display.layout.editing.room.is_naming, len(desk.presses)) == (False, 1)
 
 
 def test_leaving_by_another_terminal_gives_it_the_keyboard(desk: _Desk) -> None:
@@ -288,7 +288,7 @@ def test_a_panel_opened_over_the_field_takes_the_keys(
     desk.chord(key, alt=alt)
     type_text(desk.display, "ls")
 
-    assert not desk.display.layout.naming.is_naming
+    assert not desk.display.layout.editing.room.is_naming
     assert panel in desk.display.focused_window_name()
     assert desk.typed("left") == b""
 
@@ -301,7 +301,7 @@ def test_the_undock_chord_cancels_the_field(desk: _Desk) -> None:
 
     desk.chord(imgui.Key.s)
 
-    assert (desk.display.layout.naming.is_naming, desk.docked) == (False, 0)
+    assert (desk.display.layout.editing.room.is_naming, desk.docked) == (False, 0)
 
 
 def test_a_chord_that_switches_rooms_cancels_the_field(desk: _Desk) -> None:
@@ -311,7 +311,7 @@ def test_a_chord_that_switches_rooms_cancels_the_field(desk: _Desk) -> None:
     desk.display.layout.apply(SwitchRoom(2))
     desk.display.frames(3)
 
-    assert (desk.room, desk.display.layout.naming.is_naming) == (2, False)
+    assert (desk.room, desk.display.layout.editing.room.is_naming) == (2, False)
 
 
 @pytest.mark.parametrize("how", ["typed", "pasted"])
@@ -330,7 +330,7 @@ def test_the_limit_counts_characters_not_bytes(desk: _Desk, how: str) -> None:
             io.add_key_event(imgui.Key.v, down)
             desk.display.frames(3)
 
-    field = desk.display.layout.naming.name_field
+    field = desk.display.layout.editing.room.name_field
     assert field is not None
     assert field.text == text[:24]
 
@@ -365,7 +365,7 @@ def test_another_button_on_a_terminal_cancels_the_field(
     selected = desk.display.layout.selected
     assert selected is not None
     other = "left" if selected.local == "right" else "right"
-    assert not desk.display.layout.naming.is_naming
+    assert not desk.display.layout.editing.room.is_naming
     assert desk.display.layout.room_entries()[0].name == ""
     assert (desk.typed(selected.local), desk.typed(other)) == (b"ls", b"")
 
@@ -380,7 +380,7 @@ def test_a_right_press_on_another_room_still_moves_the_frame_there(
 
     desk.press_button(desk.chip(2), 1)
 
-    assert not desk.display.layout.naming.is_naming
+    assert not desk.display.layout.editing.room.is_naming
     assert desk.display.layout.room_of(desk.display.key("right")) == 2
 
 
@@ -392,7 +392,7 @@ def test_a_right_press_inside_the_field_keeps_it_open(desk: _Desk) -> None:
 
     desk.press_button((x + 60, y), 1)
 
-    field = desk.display.layout.naming.name_field
+    field = desk.display.layout.editing.room.name_field
     assert field is not None
     assert (field.outcome, field.text) == ("editing", "Deploys")
     assert desk.typed("left") == b""

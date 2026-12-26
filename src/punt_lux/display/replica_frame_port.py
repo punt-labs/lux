@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.keyboard_acceptance import KeyboardAcceptance
 from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
+from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.display.tiling.frame_port import FramePort
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -14,6 +16,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.replica import SceneReplica
     from punt_lux.wire.model import RemoteEventHandlerInvocation
+    from punt_lux.wire.stream.rename_request import RenameAnswer
 
 __all__ = ["ReplicaFramePort"]
 
@@ -72,6 +75,24 @@ class ReplicaFramePort(FramePort):
                 for scene in other.scenes.values()
             )
         )
+
+    def terminal_of(
+        self, frame: HubScopedKey
+    ) -> DaemonTerminal | None:  # PY-TS-14 OK: most frames are not a terminal
+        """Return the daemon terminal ``frame`` is the window of, if it is one."""
+        held = self._scenes.frame(frame.local, frame.hub)
+        return None if held is None else DaemonTerminal.of(held)
+
+    def rename(
+        self, session: str, label: str, answer: Callable[[RenameAnswer], None]
+    ) -> None:
+        """Ask the terminal daemon to name ``session``."""
+        RemoteSessions.rename(session, label, answer)
+
+    def retitle(self, frame: HubScopedKey, title: str) -> None:
+        """Show the daemon's answer before its window is sent again."""
+        if (held := self._scenes.frame(frame.local, frame.hub)) is not None:
+            held.heading.adopt(title, None)
 
     def end(self, frame: HubScopedKey) -> None:
         """Ask the Hub to end the frame, as its close button does."""

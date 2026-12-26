@@ -60,14 +60,7 @@ class TileName:
         moves and no row is taken.
         """
         imgui = self._imgui
-        room = imgui.get_window_width() - 2.0 * (
-            Scale.px(self._INDENT) + Scale.px(self._PAD)
-        )
-        name = ElidedName(imgui, title, room, self._face)
-        head, tail = self._split(name)
-        head_width = imgui.calc_text_size(head).x if head else 0.0
-        with self._face():
-            last = imgui.calc_text_size(tail)
+        head, tail, head_width, last = self._fitted(title, imgui.get_window_width())
         origin = imgui.get_window_pos()
         left = origin.x + Scale.px(self._INDENT)
         line = Scale.px(self._theme.TILE_BORDER)
@@ -95,6 +88,25 @@ class TileName:
                 tail,
             )
         draw.pop_clip_rect()
+
+    @classmethod
+    def inset(cls) -> float:
+        """Return how far in from its tile's left edge the name's text starts."""
+        return Scale.px(cls._INDENT) + Scale.px(cls._PAD)
+
+    def extent(self, title: str, width: float) -> tuple[float, float]:
+        """Return the width and height ``title`` takes in a tile ``width`` wide."""
+        _head, _tail, head_width, last = self._fitted(title, width)
+        return head_width + last.x, last.y
+
+    def _fitted(self, title: str, width: float) -> tuple[str, str, float, Any]:
+        """Cut ``title`` to a tile ``width`` wide, measuring its two parts."""
+        imgui = self._imgui
+        name = ElidedName(imgui, title, width - 2.0 * self.inset(), self._face)
+        head, tail = self._split(name)
+        head_width = imgui.calc_text_size(head).x if head else 0.0
+        with self._face():
+            return head, tail, head_width, imgui.calc_text_size(tail)
 
     @staticmethod
     def _parted(name: ElidedName) -> tuple[str, str]:

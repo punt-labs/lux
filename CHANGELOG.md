@@ -16,6 +16,13 @@
   used when there is one, and a second `vim` reads `vim (2)`. Terminals opened
   from a launcher keep their name. This needs a restart of the terminal service,
   which closes open terminals.
+- Rename a terminal. Press Ctrl+Shift+, (Cmd+, on macOS) or double-click the name
+  in a tile's border, type, and press Return; Escape cancels. Your name stays
+  until you clear it. An empty name follows the running program again, or gives a
+  launcher's terminal its launcher's name back. A name another terminal has is
+  refused, with the reason under the field. This needs a restart of the terminal
+  service, which closes open terminals. If your keymap file already uses that key,
+  Lux reports the clash and keeps it for renaming.
 
 ### Changed
 

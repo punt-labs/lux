@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 from punt_lux.display.float_geometry import FloatGeometry
 from punt_lux.display.tiling.place_key import PlaceKey
 from punt_lux.display.tiling.placement import Mode, Placement
@@ -154,3 +157,14 @@ def test_a_held_frame_the_user_moves_keeps_where_they_put_it() -> None:
         _FREE,
         moved,
     )
+
+
+def test_the_window_being_painted_is_remembered_as_where_the_frame_floats() -> None:
+    geometry = FloatGeometry()
+    imgui = Mock()
+    imgui.get_window_pos.return_value = SimpleNamespace(x=_RECT.x, y=_RECT.y)
+    imgui.get_window_size.return_value = SimpleNamespace(x=_RECT.width, y=_RECT.height)
+
+    geometry.remember_painted(_A, imgui, is_open=True)
+
+    assert _tile_then_float(geometry, _FREE) == Placement(Mode.RETURNING, _RECT)

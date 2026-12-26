@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 from punt_lux.display.tiling.place_key import PlaceKey
 from punt_lux.display.tiling.placement import Mode, Placement
@@ -89,6 +89,16 @@ class FloatGeometry:
             self._rects[place] = painted
         while len(self._rects) > self._LIMIT:
             del self._rects[next(iter(self._rects))]
+
+    def remember_painted(
+        self, frame: HubScopedKey, imgui: Any, *, is_open: bool
+    ) -> None:
+        """Remember the window being painted now as where ``frame`` floats.
+
+        Call between the frame's ``begin`` and ``end``.
+        """
+        pos, size = imgui.get_window_pos(), imgui.get_window_size()
+        self.remember(frame, Rect(pos.x, pos.y, size.x, size.y), is_open=is_open)
 
     def decide(self, frame: HubScopedKey, placement: Placement) -> Placement:
         """Return ``placement``, or the return placement when ``frame`` floats again.

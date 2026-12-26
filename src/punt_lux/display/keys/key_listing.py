@@ -80,6 +80,7 @@ class KeyCatalogue:
     _ROWS: ClassVar[tuple[KeyRow | RoomKeyRun, ...]] = (
         KeyRow(KeyGroup.FRAMES, KeyAction.NEW_TERMINAL, "New Terminal"),
         KeyRow(KeyGroup.FRAMES, KeyAction.PICK_TERMINAL, "New Terminal On..."),
+        KeyRow(KeyGroup.FRAMES, KeyAction.RENAME_TERMINAL, "Rename Terminal"),
         KeyRow(KeyGroup.FRAMES, KeyAction.CLOSE, "Close Frame"),
         KeyRow(KeyGroup.FRAMES, KeyAction.DOCK_FRAME, "Dock Frame"),
         KeyRow(KeyGroup.FRAMES, KeyAction.UNDOCK_FRAME, "Undock Frame"),

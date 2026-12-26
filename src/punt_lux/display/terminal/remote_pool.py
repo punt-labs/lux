@@ -8,7 +8,7 @@ the hello/attach protocol through the handoff's outbox, and never touches a sock
 from __future__ import annotations
 
 import time
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from itertools import count
 from typing import TYPE_CHECKING, Self, assert_never
 
@@ -23,12 +23,14 @@ from punt_lux.display.terminal.idling_decision import IdlingDecision
 from punt_lux.display.terminal.pool_link import PoolLink
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
+from punt_lux.display.terminal.rename_requests import RenameRequests
 from punt_lux.terminal.colours import TerminalColours
 from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
     from punt_lux.wire.model.messages.menu import ThemeName
+    from punt_lux.wire.stream.rename_request import RenameAnswer
 
 _DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
@@ -39,6 +41,7 @@ class RemotePool:
     _channels: dict[int, RemoteSession]
     _released: set[int]
     _requests: AttachmentRequests
+    _renames: RenameRequests
     _ids: count[int]
     _refused: tuple[RemoteSession, ...]  # sessions failed by the last refusal
     _last_output_at: float
@@ -52,6 +55,7 @@ class RemotePool:
         self._sessions, self._channels = {}, {}
         self._released = set()
         self._requests = AttachmentRequests(self._link.send, self._released.add)
+        self._renames = RenameRequests(self._link.send)
         self._ids = count(1)
         self._refused = ()
         self._last_output_at = 0
@@ -85,6 +89,15 @@ class RemotePool:
         if self._requests.ready:
             self._attach(session)
         return session
+
+    def rename(
+        self, session: str, label: str, answer: Callable[[RenameAnswer], None]
+    ) -> None:
+        """Name ``session`` ``label``; ``answer`` hears what the daemon said."""
+        if not self._requests.ready:
+            self._renames.refuse(answer)
+            return
+        self._renames.send(next(self._ids), session, label, answer)
 
     def wear(self, theme: ThemeName) -> None:
         """Repaint every replica in ``theme`` and tell the daemon when it changes.
@@ -136,7 +149,7 @@ class RemotePool:
         self._link.up()
         for session in self._refused:
             if session.phase is RemotePhase.FAILED:
-                session.disconnected("reconnecting to luxd-pty")
+                session.disconnected("reconnecting to the terminal service")
         self._refused = ()
         self._requests.hello(next(self._ids))
 
@@ -204,6 +217,8 @@ class RemotePool:
             self._channels.pop(frame.channel)
 
     def _reply(self, data: bytes) -> None:
+        if self._renames.consume(data):
+            return
         ready = self._requests.ready
         pending = self._requests.receive(data)
         if not ready and self._requests.ready:
@@ -238,3 +253,4 @@ class RemotePool:
         self._link.down()
         self._channels.clear()
         self._released.clear()
+        self._renames.abandon()

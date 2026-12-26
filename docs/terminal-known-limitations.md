@@ -27,6 +27,7 @@ terminal; P2 is polish.
 | 1.8 | A daemon restart ends every shell | P2 | missing | The service stops its shells with SIGHUP, then SIGKILL, and new sessions get new ids. A window of an ended shell cannot re-attach. |
 | 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item under Services, its machine, Terminals; each machine has its own submenu, even with one machine. There is no terminal manager scene, and the Display routes to one local daemon only. |
 | 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
+| 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. The Display routes to one local daemon only (1.9). |
 
 ## 2. Input
 

@@ -16,23 +16,25 @@ type FieldOutcome = Literal["editing", "kept", "cancelled"]
 class NameField:
     """Edit one line of text in place, at most ``limit`` characters long.
 
-    The field takes the keyboard when first drawn, its text selected. It ends
-    once: Return keeps; Escape, a mouse button pressed outside it, or the
-    keyboard going elsewhere, cancels.
+    The field takes the keyboard when first drawn, its text selected. An edit
+    ends once: Return keeps; Escape, a mouse button pressed outside it, or the
+    keyboard going elsewhere, cancels. A kept field can be reopened, locked
+    while its text is awaiting an answer.
     """
 
     _text: str
     _limit: int
     _outcome: FieldOutcome
     _is_active: bool  # has the keyboard reached it yet?
-    __slots__ = ("_is_active", "_limit", "_outcome", "_text")
+    _is_locked: bool
+    __slots__ = ("_is_active", "_is_locked", "_limit", "_outcome", "_text")
 
     def __new__(cls, text: str, limit: int) -> Self:
         self = super().__new__(cls)
         self._text = text
         self._limit = limit
         self._outcome = "editing"
-        self._is_active = False
+        self._is_active = self._is_locked = False
         return self
 
     @property
@@ -45,6 +47,21 @@ class NameField:
         """Return whether it is still being edited, was kept or was cancelled."""
         return self._outcome
 
+    @staticmethod
+    def lead(imgui: Any) -> float:
+        """Return how far before its first letter the box starts."""
+        return float(int(imgui.get_style().frame_padding.x * 0.5))
+
+    def reopen(self, *, is_locked: bool) -> None:
+        """Edit the same text again; a locked field shows it and takes no change."""
+        self._outcome = "editing"
+        self._is_active = False
+        self._is_locked = is_locked
+
+    def unlock(self) -> None:
+        """Take changes again."""
+        self._is_locked = False
+
     def render(self, imgui: Any, at: Any, right: float, height: float) -> None:
         """Draw the field so its first letter is at ``at.x``.
 
@@ -53,8 +70,7 @@ class NameField:
         if not self._is_active:
             imgui.set_window_focus()
             imgui.set_keyboard_focus_here()
-        padding = imgui.get_style().frame_padding
-        lead = float(int(padding.x * 0.5))
+        lead = self.lead(imgui)
         imgui.set_cursor_screen_pos((at.x - lead, at.y))
         inset = max((height - imgui.get_font_size()) * 0.5, 0.0)
         imgui.push_style_var(imgui.StyleVar_.frame_padding.value, (lead, inset))
@@ -63,7 +79,9 @@ class NameField:
         _, self._text = imgui.input_text(
             "##name_field",
             self._text,
-            flags.auto_select_all.value | flags.callback_edit.value,
+            flags.auto_select_all.value
+            | flags.callback_edit.value
+            | (flags.read_only.value if self._is_locked else 0),
             self._hold_to_limit,
         )
         imgui.pop_style_var()

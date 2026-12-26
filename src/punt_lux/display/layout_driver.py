@@ -82,7 +82,7 @@ class LayoutDriver:
 
         A click that closed it has put focus where the user wants it.
         """
-        is_naming = self._layout.naming.is_naming
+        is_naming = self._layout.editing.is_naming
         if is_naming and not self._was_naming:
             self._is_reclaiming = False  # asked for before the field opened
         if self._was_naming and not is_naming:

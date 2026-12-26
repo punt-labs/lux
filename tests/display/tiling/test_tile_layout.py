@@ -40,6 +40,15 @@ class FakePort:
     def can_end(self, frame: HubScopedKey) -> bool:
         return self.ends
 
+    def terminal_of(self, frame: HubScopedKey) -> None:
+        """No fake frame is a terminal."""
+
+    def rename(self, session: str, label: str, answer: object) -> None:
+        """Nothing is renamed here."""
+
+    def retitle(self, frame: HubScopedKey, title: str) -> None:
+        """No fake frame is retitled."""
+
     def end(self, frame: HubScopedKey) -> None:
         self.ended.append(frame)
 

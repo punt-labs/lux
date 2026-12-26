@@ -70,6 +70,14 @@ class AddressRendering:
             connection_shown=heading.names_owner,
         )
 
+    @staticmethod
+    def last_part(frame: Frame) -> str:
+        """Return the last part of the frame's name, after the host and owner.
+
+        It is the sender's own label, the one part of the name a rename changes.
+        """
+        return frame.heading.title
+
     def frame_window_label(self, frame: Frame) -> str:
         """Combine the visible title and unique window ID for ImGui.
 

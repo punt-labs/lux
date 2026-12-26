@@ -51,9 +51,9 @@ class PanelPlacement:
         if not self._is_held:
             return
         viewport = imgui.get_main_viewport()
-        left, top = viewport.work_pos.x, viewport.work_pos.y
-        right = left + viewport.work_size.x
-        bottom = viewport.pos.y + viewport.size.y - DockBar.height()
+        area = DockBar.area_above(viewport)
+        left, top = area.x, area.y
+        right, bottom = left + area.width, top + area.height
         (x, y), (width, height) = self._anchor, self._size
         imgui.set_next_window_pos(
             (max(left, min(x, right - width)), max(top, min(y, bottom - height))),
