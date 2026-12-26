@@ -12,6 +12,7 @@ from punt_lux.display.terminal import font
 
 _MENLO = "/System/Library/Fonts/Menlo.ttc"  # mono cover for U+276F prompt ornament
 _ARIAL = "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"
+_HIRAGINO = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 
 
 def test_menlo_precedes_proportional_arial_for_mono_ornaments() -> None:
@@ -23,6 +24,12 @@ def test_menlo_precedes_proportional_arial_for_mono_ornaments() -> None:
     paths = [path for path, _color in font._FALLBACKS]
     assert _MENLO in paths, "Menlo fallback dropped; U+276F renders as tofu"
     assert paths.index(_MENLO) < paths.index(_ARIAL)
+
+
+def test_menlo_precedes_the_cjk_face_for_cyrillic_and_greek() -> None:
+    """Hiragino draws these a full em wide, which one cell shrinks to half size."""
+    paths = [path for path, _color in font._FALLBACKS]
+    assert paths.index(_MENLO) < paths.index(_HIRAGINO)
 
 
 @pytest.mark.parametrize("fallbacks", [False, True])
@@ -70,7 +77,7 @@ def test_missing_primary_font_leaves_ui_font_in_place() -> None:
 
 
 # Claude Code's tree corner and mode arrows, and a joined-squares mark.
-_SYMBOLS = (0x23BF, 0x23F5, 0x29C9)
+_SYMBOLS = (0x23BF, 0x23F5, 0x23FA, 0x29C9)
 _SYSTEM_SYMBOLS = (
     Path("/System/Library/Fonts/Apple Symbols.ttf"),
     Path("/System/Library/Fonts/Supplemental/STIXTwoMath.otf"),

@@ -5,13 +5,16 @@ from __future__ import annotations
 import dataclasses
 from collections import Counter
 from collections.abc import Callable, Iterator
+from unittest.mock import Mock
 
 import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.terminal import font as terminal_font
+from punt_lux.display.terminal.cell_text import CellText
 from punt_lux.display.terminal.font import TerminalFont
+from punt_lux.display.terminal.model import Run
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.render_state import RenderState
 from punt_lux.display.terminal.view import TerminalView
@@ -415,3 +418,51 @@ def test_a_letter_with_a_combining_accent_stays_in_its_cell() -> None:
 
     assert max(right for _, right in spans[:-1]) <= 1.0 + 1.0 / screen.grid.cell_w
     assert 1.0 - 1.0 / screen.grid.cell_w <= spans[-1][0]
+
+
+@pytest.mark.usefixtures("font")
+def test_letters_stay_evenly_spaced_on_a_dense_display_beside_an_accent() -> None:
+    imgui.get_io().display_framebuffer_scale = imgui.ImVec2(2.0, 2.0)
+
+    plain = _columns(Screen("n" * 16, LuxTheme.dark()))
+    accented = _columns(Screen("n" * 15 + "\u00e9", LuxTheme.dark()))
+
+    assert [left for left, _ in accented[:15]] == [left for left, _ in plain[:15]]
+
+
+def _calls(text: str, *, cell: float | None = None) -> list[tuple[str, int]]:
+    """Return each call made to draw ``text``, with the cell it starts in."""
+    imgui.new_frame()
+    imgui.push_font(TerminalFont.font, TerminalFont.size)
+    cell_w = cell or CellGrid.for_current_font(imgui.ImVec2(0, 0)).cell_w
+    canvas = Mock()
+    run = Run(0, text, len(text), _INK)
+    CellText().draw(canvas, cell_w, imgui.ImVec2(0, 0), 0, run)
+    imgui.pop_font()
+    imgui.end_frame()
+    made = []
+    for call in canvas.add_text.call_args_list:
+        # (at, ink, text), or (font, size, at, ink, text) for a shrunk glyph
+        at, drawn = call.args[-3], call.args[-1]
+        made.append((drawn, round(at.x / cell_w)))
+    return made
+
+
+@pytest.mark.usefixtures("wide_fallback", "font")
+def test_glyphs_that_fit_their_cells_are_drawn_in_one_call() -> None:
+    assert _calls("nn\u2014\u00e9nn") == [("nn\u2014\u00e9nn", 0)]
+
+
+@pytest.mark.usefixtures("wide_fallback", "font")
+def test_a_wide_glyph_is_drawn_apart_from_the_stretches_beside_it() -> None:
+    drawn = _calls("a\u00e9\u25a0\u00e9b")
+
+    assert [text for text, _ in drawn] == ["a\u00e9", "\u25a0", "\u00e9b"]
+    assert [drawn[0][1], drawn[2][1]] == [0, 3]
+
+
+@pytest.mark.usefixtures("font")
+def test_a_glyph_narrower_than_its_cell_ends_the_stretch() -> None:
+    cell = 40.0  # every glyph is narrower than this
+
+    assert _calls("\u00e9\u00e9", cell=cell) == [("\u00e9", 0), ("\u00e9", 1)]

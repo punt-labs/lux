@@ -21,8 +21,6 @@ from punt_lux.terminal.colours import TerminalColours
 
 __all__ = ["CellGrid", "Painter", "rgba"]
 
-FAKE_BOLD_OFFSET = 0.6  # px; double-strike until a bold face is loaded
-
 
 def rgba(color: RGB, alpha: int = 0xFF) -> int:
     """Pack an RGB colour into ImGui's ABGR ``ImU32``."""
@@ -157,11 +155,13 @@ class Painter:
     """Replays the cached rows with the selection tint, then the cursor."""
 
     _colours: TerminalColours
-    __slots__ = ("_colours",)
+    _cell_text: CellText
+    __slots__ = ("_cell_text", "_colours")
 
     def __new__(cls, colours: TerminalColours) -> Self:
         self = super().__new__(cls)
         self._colours = colours
+        self._cell_text = CellText()
         return self
 
     def paint(self, state: RenderState, grid: CellGrid, *, focused: bool) -> None:
@@ -178,24 +178,19 @@ class Painter:
                 corner = grid.on_pixel(x1 + 1, y + 1)
                 self._quads(dl, [(grid.on_pixel(x0, y), corner, tint)])
             for run in row.runs:
-                self._text(dl, grid, run, y)
+                at = grid.top_left(run.x, y)
+                self._cell_text.draw(dl, grid.cell_w, at, rgba(run.fg), run)
+                self._underline(dl, grid, run, y)
         self._cursor(dl, state, grid, focused=focused)
 
     @staticmethod
-    def _text(dl: imgui.ImDrawList, grid: CellGrid, run: Run, row: int) -> None:
-        """Draw the glyphs and underline of ``run``; painted cells have no glyphs."""
-        if run.painted and not run.underline:
+    def _underline(dl: imgui.ImDrawList, grid: CellGrid, run: Run, row: int) -> None:
+        if not run.underline:
             return
-        pos, col = grid.top_left(run.x, row), rgba(run.fg)
-        if not run.painted:
-            text = CellText(grid.cell_w)
-            text.draw(dl, pos, col, run)
-            if run.bold:
-                text.draw(dl, ImVec2(pos.x + FAKE_BOLD_OFFSET, pos.y), col, run)
-        if run.underline:
-            base = pos.y + grid.cell_h - 1
-            end = pos.x + run.ncells * grid.cell_w
-            dl.add_line(ImVec2(pos.x, base), ImVec2(end, base), col)
+        pos = grid.top_left(run.x, row)
+        base = pos.y + grid.cell_h - 1
+        end = pos.x + run.ncells * grid.cell_w
+        dl.add_line(ImVec2(pos.x, base), ImVec2(end, base), rgba(run.fg))
 
     @staticmethod
     def _fill_window(dl: imgui.ImDrawList, bg: RGB) -> None:
