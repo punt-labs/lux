@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.scene_element_codec import SceneElementCodec
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.frame_ending import EndAction
@@ -59,6 +60,7 @@ class SceneCodec:
                     else None
                 ),
                 "frame_scope_label": msg.frame_scope_label,
+                "frame_origin": msg.frame_origin.session or None,
             }
         )
 
@@ -84,6 +86,7 @@ class SceneCodec:
             frame_generation=cls._parse_generation(d.get("frame_generation")),
             frame_owner_facts=cls._parse_owner_facts(d.get("frame_owner_facts")),
             frame_scope_label=cls._parse_scope_label(d.get("frame_scope_label")),
+            frame_origin=TerminalOrigin.parse(d.get("frame_origin")),
         )
 
     @staticmethod

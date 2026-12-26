@@ -25,6 +25,7 @@ from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.local_host import LocalHost
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_header_field import IdentityHeaderField
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -58,7 +59,24 @@ class ClientHeaders:
         IdentityHeaderField("lease_ttl", "X-Lux-Client-Lease-Ttl", is_encoded=False),
         IdentityHeaderField("friendly", "X-Lux-Client-Friendly"),
     )
+    # The kinds a person or agent runs in a terminal; a daemon or applet started
+    # from one must not tie its frames to it.
+    _IN_A_TERMINAL: ClassVar[frozenset[str]] = frozenset({"cli", "mcp-session"})
     __slots__ = ()
+
+    @classmethod
+    def of_process(
+        cls, identity: ClientIdentity, environ: Mapping[str, str]
+    ) -> dict[str, str]:
+        """Return the headers a process with ``environ`` sends as ``identity``.
+
+        The terminal travels beside the identity, never in it: the connection id
+        comes from the identity, and one client may run in many terminals.
+        """
+        headers = cls.to_wire(identity)
+        if identity.kind in cls._IN_A_TERMINAL:
+            headers |= TerminalOrigin.from_environment(environ).to_headers()
+        return headers
 
     @classmethod
     def to_wire(cls, identity: ClientIdentity) -> dict[str, str]:

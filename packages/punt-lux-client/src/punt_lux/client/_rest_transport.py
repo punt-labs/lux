@@ -17,6 +17,7 @@ visibly wrong at review time. Every consumer reaches this class through
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING, Self, final
 from urllib.parse import quote, urlencode
 
@@ -131,7 +132,7 @@ class _RestTransport:
         self = super().__new__(cls)
         self._transport = transport
         self._identity = identity
-        self._headers = ClientHeaders.to_wire(identity)
+        self._headers = ClientHeaders.of_process(identity, os.environ)
         self._scenes = _SceneRestOps(transport, self._headers)
         self._display = _DisplayRestOps(transport, self._headers)
         self._ends = ends

@@ -42,6 +42,9 @@ class _Port:
     def can_end(self, frame: HubScopedKey) -> bool:
         return False
 
+    def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
+        return ()
+
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return False
 

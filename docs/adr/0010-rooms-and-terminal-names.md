@@ -41,7 +41,7 @@ rulings and decides what they left open.
 | The bottom edge | A bar only while a frame is docked | Always a bar: `1 2 3 4`, a hairline, docked frames |
 | Ctrl+Shift+2 | Nothing | Room 2's frames show |
 | Ctrl+Shift+5 | Nothing | Room 5 appears, empty, and shows |
-| Ctrl+Shift+Alt+2 | Nothing | The selected frame goes to Room 2; you stay |
+| Alt+Shift+2 | Nothing | The selected frame goes to Room 2; you stay |
 | Display restart | Tiles rebuilt in arrival order | Each frame returns to its Room and place |
 | `vim` runs in a shell | `Terminal 3` | `vim`, then `Terminal 3` again |
 | tmux runs | `Terminal 4` | The tmux session name |
@@ -79,12 +79,21 @@ setting and no command to add or remove a Room.
 | Keys | What they do | `keymap.toml` |
 | --- | --- | --- |
 | Ctrl+Shift+1 to 9, 0 | Go to Room 1 to 9, 10 | `room-1` to `room-10` |
-| Ctrl+Shift+Alt+1 to 9, 0 | Move the selected frame there | `to-room-1` to `to-room-10` |
+| Alt+Shift+1 to 9, 0 | Move the selected frame there | `to-room-1` to `to-room-10` |
 
 - 0 is Room 10, as in Omarchy. Every Room has its own key.
-- **Free on the operator's desktop:** GNOME and IBus bind none of Ctrl+Shift or
-  Ctrl+Shift+Alt with 1 to 9 and 0, nor Ctrl+Shift with `,` or `.`. The leader
-  read the bindings.
+- **Why Move to Room has no Ctrl.** Ubuntu's dock opens apps with Super and a
+  digit. Dell's Ubuntu image, which the operator uses, moves those keys to
+  Ctrl+Alt, so the dock takes Ctrl+Shift+Alt+digit and Lux never sees it.
+  Alt+Shift+digit is also the closest to Hyprland's Super+Shift+digit. No
+  GNOME, dock or IBus shortcut on that desktop uses it, nor Ctrl+Shift with a
+  digit, `,` or `.`; the leader read every binding.
+- **macOS moves with Cmd+Option and the digit,** because Option+Shift and a
+  digit types a character there.
+- **AltGr counts as Alt.** On a layout that types with AltGr+Shift and a digit, that
+  press moves the frame instead. The character reaches Lux a frame or two after the
+  key, so the two cannot be told apart, and refusing right Alt would take the chord
+  from every other layout. `keymap.toml` can move it.
 - **macOS, not tried on a Mac**, from knowledge of its defaults: Cmd+digit is
   free system-wide. Cmd+Option+8 toggles Zoom when "Use keyboard shortcuts to
   zoom" is on, so `to-room-8` would not arrive. Cmd+comma (Settings) and
@@ -94,7 +103,7 @@ setting and no command to add or remove a Room.
 - **Move to Room** is one action with one rule: the selected frame, tiled or
   floating, goes to that Room, and the view stays. Moving it to the current
   Room does nothing. There are three ways in:
-  1. Ctrl+Shift+Alt and the number.
+  1. Alt+Shift and the number.
   2. A right-click on another Room's chip.
   3. **Move to Room** in the Frames menu, a submenu listing the Rooms by number,
      and name where there is one. It also offers the lowest number with no chip,
@@ -383,8 +392,8 @@ member per Room.
 
 | Class | Owns |
 | --- | --- |
-| `Room` (new, `display/tiling/`) | Its permanent id, number, name, `TiledArea` and mark. Its selected frame is not stored: it is the latest one in the `FocusRing` that is in this Room |
-| `Rooms` (new) | Rooms by number, made on demand and dropped when empty; the current one; which Room holds each tiled or floating frame; switch and move. `DEFAULT_COUNT = 4` and `MAX_COUNT = 10` are the only counts |
+| `Room` (new, `display/tiling/`) | Its permanent id, number, name and `TiledArea`. Its selected frame is not stored: it is the latest one in the `FocusRing` that is in this Room |
+| `Rooms` (new) | Rooms by number, made on demand and dropped when empty; the current one; which Room holds each tiled or floating frame; which are marked; switch and move. `DEFAULT_COUNT = 4` and `MAX_COUNT = 10` are the only counts |
 | `TileLayout` (changed) | Composes `Rooms`, one `FocusRing` and the floating set. Still the only object that applies a `TileAction`. A frame outside the current Room is placed `Mode.HIDDEN`, tiling on or off. It stays in the sync, so it is not mistaken for a closed one |
 | `TiledArea` (changed) | Which of its tree's frames are present, and whether one fills the region (full screen) |
 | `SplitTree` (changed) | Rects and neighbours skip absent leaves. Toggle split acts on the nearest split with both sides present |
@@ -493,10 +502,11 @@ chooses only the Room its frame opens in.
 ### Tested and assumed
 
 - **Read in the code:** each shell already gets `LUX_TERM_SESSION`, and an
-  inherited one is removed first; the plugin sends no headers today;
-  `ClientIdentity` has no terminal field.
-- **Documented, not run:** header expansion.
-- **Not tested:** that `TMUX_PANE` reaches the headers from a pane.
+  inherited one is removed first; `ClientIdentity` has no terminal field.
+- **Run on 2026-12-26:** Claude Code 2.1, with a plugin declaring both headers
+  and a listener recording them. The terminal id arrived expanded, the tmux
+  header arrived blank outside tmux, and it carried the pane id when
+  `TMUX_PANE` was set.
 
 ## Room for the Vox rooms vision
 
@@ -588,7 +598,7 @@ and no terminal wire change**. Agents pick the headers up when they next start.
   `rest/identity.py`, `hub/{ws_transport,mcp_session_scope}.py`,
   `tools/session_binding.py` and the Hub's scene store,
   `display/replica/frame_book.py`, `display/tiling/{rooms,room}.py`,
-  `display/room_strip.py`, the OpenCode plugin's MCP setup
+  `display/room_strip.py`. The OpenCode plugin's MCP setup follows on its own
 - Tests: each row of both tables; a moved terminal; a saved place wins; view,
   selection and keys unmoved; the mark appears and clears; blank and unexpanded
   headers; the connection id unchanged by origin; two clients with one identity
@@ -657,12 +667,12 @@ daemon is single-threaded.
 - An agent inside tmux opens its frames in the Room on screen.
 - A frame's position is now a saved choice, so a layout bug can outlive a
   restart. Deleting `rooms.json` resets it.
-- Programs in a terminal lose Ctrl+Shift, and Ctrl+Shift+Alt, with the digits,
-  and Ctrl+Shift with `,` and `.`. `keymap.toml` can move them.
+- Programs in a terminal lose Ctrl+Shift, and Alt+Shift, with the digits, and
+  Ctrl+Shift with `,` and `.`. `keymap.toml` can move them.
 - Process names are what the system reports, and Linux cuts them at 15
   characters.
-- The chords are free on the operator's GNOME and IBus. They have not been
-  tried on a Mac.
+- The chords are free on the operator's desktop. They have not been tried on a
+  Mac.
 - Hyprland's and Omarchy's behaviour is described from knowledge of them, not
   from a copy of their files.
 

@@ -395,12 +395,13 @@ class HubDisplay:
                 self._clients.require_listener(scope.connection_id)
             self._frame_lifecycle.require_consistent_ending(presentation)
             admitted = self._frame_lifecycle.admit_push(presentation.frame_id, push)
+            framed = self._frame_lifecycle.framed_from(presentation, scope.origin)
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
             if not admitted:
                 return generation
             with self._updates.replacing(scene_id, presentation.title or ""):
                 self.replace_scene(scope, scene_id, roots)
-                self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)
+                self._frame_lifecycle.present(scene_id, framed, ttl_seconds)
             return generation
 
         with self._lock.write():

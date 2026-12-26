@@ -90,11 +90,12 @@ numbered chips at the left of the dock bar, which is always on screen. Every
 tiled or floating frame is in one Room; the dock is shared by all of them.
 
 - **Go to a Room**: click its number, or press Ctrl+Shift+1 to 9, or 0 for
-  Room 10 (Cmd+1 to 0 on macOS). A new frame opens in the Room on screen.
+  Room 10 (Cmd+1 to 0 on macOS). A new frame opens in the Room on screen,
+  unless a terminal in another Room asked for it (below).
   The mouse wheel over the numbers steps one Room per notch: down for the next,
   up for the previous, stopping at the first and last.
 - **Move the selected frame to another Room** and stay where you are:
-  Ctrl+Shift+Alt+number (Cmd+Option+number), right-click the Room's number, or
+  Alt+Shift+number (Cmd+Option+number), right-click the Room's number, or
   choose **Frames ▸ Move to Room**.
 - Rooms 5 to 10 appear when you go to them or move a frame there, and leave the
   bar again once they are empty, unnamed and you are elsewhere. Numbers never
@@ -108,6 +109,12 @@ tiled or floating frame is in one Room; the dock is shared by all of them.
 - Each Room remembers its selected frame and whether it was full screen.
 - Undocking a frame, from any Room, opens it in the Room on screen.
 - A terminal in another Room keeps running and receives no keys.
+- What an agent or a `lux` command in a Lux terminal shows opens in that
+  terminal's Room. You stay where you are, and the Room's number gets a small
+  dot until you visit it. Moving the terminal moves where its next new frame
+  opens; frames already open stay put, and a saved place wins. Daemons,
+  applets, Services, agents inside tmux or on another machine, and a docked
+  or closed terminal open in the Room on screen.
 
 As with the other shortcuts, the Room keys do nothing while you are typing in a
 text field; click the Room's number instead.
@@ -413,9 +420,10 @@ toggle-float = "Mod+Alt+T"
 `Mod` is Ctrl+Shift on Linux and Windows and Cmd on macOS, and
 `Ctrl+Shift+Y` means the same as `Mod+Y` off macOS. Every Lux shortcut starts
 with `Mod`; a plain Ctrl, Shift or Alt chord is refused because the terminal
-and your typing use those. Add Alt if you need a second modifier: `Mod+Shift+T`
-and `Mod+Ctrl+T` are refused, because Lux reads Ctrl and Shift as part of `Mod`
-and could never see them pressed. A key is a letter, a digit, one of
+and your typing use those. The one exception is `Alt+Shift` with a digit on
+Linux and Windows. Add Alt if you need a second modifier: `Mod+Shift+T` and
+`Mod+Ctrl+T` are refused, because Lux reads Ctrl and Shift as part of `Mod` and
+could never see them pressed. A key is a letter, a digit, one of
 `= - ; , . / ' [ ] \` and the backtick, or `Return`, `Left`, `Right`, `Up`,
 `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`,
 `Backspace`, `Delete`, `Insert` or `F1` to `F12`. The actions are `new-terminal`,
@@ -424,11 +432,15 @@ and could never see them pressed. A key is a letter, a digit, one of
 `focus-left`, `focus-up`, `focus-right`, `focus-down`, `swap-left`,
 `swap-right`, `swap-up`, `swap-down`, `toggle-split`, `toggle-fullscreen`,
 `toggle-float`, `room-1` to `room-10` (go to a Room, `Mod+1` to `Mod+0`),
-`to-room-1` to `to-room-10` (move the frame there, `Mod+Alt+1` to `Mod+Alt+0`),
+`to-room-1` to `to-room-10` (move the frame there, `Alt+Shift+1` to
+`Alt+Shift+0`; `Mod+Alt+1` to `Mod+Alt+0` on macOS),
 `name-room` (`Mod+.`),
 `toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names` (Frame Names,
 `Mod+N`). The Keys panel (**Help ▸ Keys**) lists the shortcuts in
 force, so an override you make shows there.
+If your keyboard layout types a character with AltGr+Shift and a digit, that press
+moves the frame instead. Give `to-room-1` to `to-room-10` other keys, such as
+`Mod+Alt+1`, to type it.
 
 **Restart the Display after editing the file** (`lux display restart`). An
 entry Lux cannot use, such as an unknown action or a chord another action

@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 from typing import TYPE_CHECKING, Self, final
 
 import websockets
@@ -129,7 +130,7 @@ class LuxHubClient:
         self = super().__new__(cls)
         self._url = url
         self._reresolve = reresolve
-        self._headers = ClientHeaders.to_wire(identity)
+        self._headers = ClientHeaders.of_process(identity, os.environ)
         self._on_callback = on_callback
         self._on_event = on_event
         self._on_connect = on_connect

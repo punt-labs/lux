@@ -34,6 +34,7 @@ from punt_lux.operations.identity import IdentityOperations
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_headers import ClientHeaders
 from punt_lux.wire.model.scope import Scope
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
     from punt_lux.operations import Operations
@@ -125,7 +126,7 @@ class RestCaller:
         declaration = self._declaration(request)
         scope = Scope.observed(
             ConnectionSeed(declaration).connection_id, ClientHost.of_connection(request)
-        )
+        ).from_terminal(TerminalOrigin.from_headers(request.headers))
         ctx: CommandCtx[SessionOps] = CommandCtx(ops=self._ops, identity=ANONYMOUS_REST)
         outcome: Identified | OpError = asyncio.run(
             session_identify_command.execute(ctx, declaration, scope=scope)

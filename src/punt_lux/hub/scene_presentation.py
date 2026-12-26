@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from operator import attrgetter
 from typing import TYPE_CHECKING, Self, final
 
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.frame_ending import FrameEnding
     from punt_lux.wire.model.ids import SceneId
+    from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 __all__ = ["ScenePresentationRegistry"]
 
@@ -51,6 +53,27 @@ class ScenePresentationRegistry:
         if held.frame_id != presentation.frame_id:
             del self._presentations[scene_id]
         self._presentations[scene_id] = presentation
+
+    def framed_from(
+        self,
+        presentation: scene_presentation.ScenePresentation,
+        origin: TerminalOrigin,
+        holds_roots: Callable[[SceneId], bool],
+    ) -> scene_presentation.ScenePresentation:
+        """Return ``presentation`` carrying the terminal that created its frame.
+
+        A frame that holds content keeps the one it has; ``origin``, the calling
+        request's, is taken only by a request that creates the frame.
+        """
+        held = next(
+            (
+                entry.origin
+                for scene_id, entry in self._presentations.items()
+                if entry.frame_id == presentation.frame_id and holds_roots(scene_id)
+            ),
+            origin,
+        )
+        return replace(presentation, origin=held)
 
     def forget(self, scene_id: SceneId) -> None:
         """Drop a scene's presentation; a no-op if it was never recorded."""

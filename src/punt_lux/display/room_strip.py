@@ -7,7 +7,7 @@ docked pills are; the bar decides whether a click reaches them.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Self, final
+from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 from imgui_bundle import ImVec2
 
@@ -63,6 +63,8 @@ class RoomStrip:
     one is open, and clicks on that chip are the field's.
     """
 
+    _MARK: ClassVar[float] = 4.0  # the dot's width
+
     _imgui: Any  # the caller's imgui module; imgui_bundle ships no type stubs
     _chips: RoomChips
     _origin: ImVec2
@@ -104,6 +106,8 @@ class RoomStrip:
             draw.add_text(ImVec2(chip.number_x, top), self._u32(ink), number)
             if chip.name:
                 draw.add_text(ImVec2(chip.name_x, top), self._u32(ink), chip.name)
+            if chip.room.is_marked:
+                self._paint_mark(draw, high.x, low.y)
             if self._field is not None and chip.room.is_current:
                 edge = Scale.px(1.0)
                 self._field.render(
@@ -112,6 +116,13 @@ class RoomStrip:
                     chip.right - edge,
                     side - edge * 2.0,
                 )
+
+    def _paint_mark(self, draw: Any, right: float, top: float) -> None:
+        """Dot a chip's top right corner: something new waits in that Room."""
+        radius = Scale.px(RoomStrip._MARK) * 0.5
+        inset = radius + Scale.px(1.0)
+        colour = self._u32(WornPalette.current().text)
+        draw.add_circle_filled(ImVec2(right - inset, top + inset), radius, colour)
 
     @property
     def is_over_a_chip(self) -> bool:

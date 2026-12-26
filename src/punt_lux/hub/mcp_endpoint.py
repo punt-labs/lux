@@ -9,6 +9,7 @@ from starlette.requests import Request
 from punt_lux.hub.session_key import SessionKey
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.tools.server import bind_session, unbind_session
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
     from starlette.types import Receive, Scope, Send
@@ -22,9 +23,9 @@ __all__ = ["McpAsgiApp"]
 class McpAsgiApp:
     """The ``/mcp`` endpoint: resolve the request's contact, then serve.
 
-    Bind the proposed ``?session_key=`` (or a generated handle) and observed
-    socket peer to the request context. The manager retains the contact from
-    initialization for subsequent tool calls and cleanup.
+    Bind the proposed ``?session_key=`` (or a generated handle), the observed
+    socket peer and the declared terminal to the request context. The manager
+    retains the contact from initialization for subsequent tool calls and cleanup.
     """
 
     _manager: LuxSessionManager
@@ -40,7 +41,11 @@ class McpAsgiApp:
         """Serve the MCP request under its session context."""
         request = Request(scope)
         session = SessionKey.from_request(request.query_params.get("session_key", ""))
-        binding = bind_session(session.value, ClientHost.of_connection(request))
+        binding = bind_session(
+            session.value,
+            ClientHost.of_connection(request),
+            TerminalOrigin.from_headers(request.headers),
+        )
         try:
             await self._manager.handle_request(scope, receive, send)
         finally:

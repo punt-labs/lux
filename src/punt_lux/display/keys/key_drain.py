@@ -1,4 +1,4 @@
-"""KeyDrain -- keep a panel's key presses from the terminal that gets focus next."""
+"""KeyDrain -- keep the Display's own key presses from the focused terminal."""
 
 from __future__ import annotations
 
@@ -32,9 +32,9 @@ class DrainedPanel(Protocol):
 
 @final
 class KeyDrain:
-    """Withhold from terminals the keys a panel took, until they are up.
+    """Withhold from terminals the keys a chord or a panel took, until they are up.
 
-    A panel acts on the press. Its repeats and release arrive on later frames,
+    Both act on the press. Its repeats and release arrive on later frames,
     when the panel may be gone or a new terminal may have taken focus. Only the
     keys down at that moment are withheld, so typing that follows gets through.
     """

@@ -49,6 +49,21 @@ class KeyboardEvents:
         ]
 
     @staticmethod
+    def _typed(chars: list[str]) -> list[str]:
+        """Return the characters no key took that are the user's typing.
+
+        With only withheld keys down they are the system repeating one. An input
+        method hands a typed character over frames after its key, so one whose
+        key is down is typing.
+        """
+        claims = KeyClaims.shared()
+        if not claims.is_withholding or any(
+            imgui.is_key_down(imgui.Key(key)) for key, _ in claims.unwithheld(KEYMAP)
+        ):
+            return chars
+        return []
+
+    @staticmethod
     def poll(emit: Callable[[int, int, str | None, int], bool]) -> bool:
         mods = terminal_mods()
         chars = KeyboardEvents._characters()
@@ -71,7 +86,7 @@ class KeyboardEvents:
                 sent |= emit(ghostty_key, mods, text, action)
             if imgui.is_key_released(key):
                 sent |= emit(ghostty_key, mods, None, lib.GHOSTTY_KEY_ACTION_RELEASE)
-        for char in chars:
+        for char in KeyboardEvents._typed(chars):
             sent |= emit(
                 lib.GHOSTTY_KEY_UNIDENTIFIED,
                 mods & ~SHIFT,

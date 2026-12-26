@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal, Self, get_args
 
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 __all__ = ["Provenance", "Scope"]
 
@@ -26,15 +27,16 @@ class Scope:
     For an MCP tool this is the session's ``ConnectionId``; it scopes owned
     scenes, subscriptions, and the publish sink of any element the tree installs.
 
-    ``client_host`` and ``provenance`` are facts about the contact, not part of
-    the scope's identity, so they are left out of equality and hashing: two scopes
-    for one connection stay equal. Build one through a named constructor, which
+    ``client_host``, ``provenance`` and ``origin`` are facts about the contact, not
+    part of the scope's identity, so they are left out of equality and hashing: two
+    scopes for one connection stay equal. Build one through a named constructor, which
     says where it came from.
     """
 
     connection_id: ConnectionId
     client_host: ClientHost = field(compare=False)
     provenance: Provenance = field(compare=False)
+    origin: TerminalOrigin = field(compare=False, default_factory=TerminalOrigin.none)
 
     def __post_init__(self) -> None:
         if self.provenance not in get_args(Provenance):
@@ -72,6 +74,10 @@ class Scope:
     def client_side(cls, connection_id: ConnectionId) -> Self:
         """Create a request scope for a remote client without claiming a contact."""
         return cls(connection_id, UNOBSERVED, "client_side")
+
+    def from_terminal(self, origin: TerminalOrigin) -> Self:
+        """Return this scope as contacted from the terminal ``origin``."""
+        return replace(self, origin=origin)
 
     @property
     def is_contact(self) -> bool:
