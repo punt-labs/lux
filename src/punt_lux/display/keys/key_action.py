@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.tiling.tile_action import (
     MoveToRoom,
+    NameRoom,
     SwitchRoom,
     TileAction,
 )
@@ -84,6 +85,7 @@ class KeyAction(Enum):
     TO_ROOM_8 = "to-room-8"
     TO_ROOM_9 = "to-room-9"
     TO_ROOM_10 = "to-room-10"
+    NAME_ROOM = "name-room"
 
     @classmethod
     def named(cls, name: str) -> Self:
@@ -97,6 +99,8 @@ class KeyAction(Enum):
     @property
     def target(self) -> LayoutAction | DisplayCommand | HubItem:
         """Return what pressing this action's chord runs."""
+        if self is KeyAction.NAME_ROOM:
+            return NameRoom()
         if self is KeyAction.NEW_TERMINAL:
             return HubItem(LauncherCallback().callback_id)
         if self is KeyAction.PICK_TERMINAL:

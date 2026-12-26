@@ -1,0 +1,119 @@
+"""Which keys terminals are kept from, with a real ImGui keyboard."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Self, final
+
+import pytest
+from imgui_bundle import imgui
+
+from punt_lux.display.keys.key_claims import KeyClaims
+from punt_lux.display.keys.terminal_quiet import TerminalQuiet
+
+
+@final
+class _Screen:
+    """A terminal panel and a name field, as TerminalQuiet sees them."""
+
+    is_open: bool
+    is_awaiting_release: bool
+    is_naming: bool
+    quiet: TerminalQuiet
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self.is_open = self.is_awaiting_release = self.is_naming = False
+        self.quiet = TerminalQuiet(self, self)
+        return self
+
+    def frame(
+        self, *, down: tuple[imgui.Key, ...] = (), up: tuple[imgui.Key, ...] = ()
+    ) -> None:
+        """Run one frame in which ``down`` go down and ``up`` come up."""
+        io = imgui.get_io()
+        for key in down:
+            io.add_key_event(key, True)
+        for key in up:
+            io.add_key_event(key, False)
+        io.delta_time = 1 / 60
+        imgui.new_frame()
+        KeyClaims.shared().begin_frame()
+        self.quiet.run()
+        imgui.render()
+
+    @staticmethod
+    def withheld(key: imgui.Key) -> bool:
+        return not list(KeyClaims.shared().unwithheld({key.value: 0}))
+
+
+@pytest.fixture
+def screen() -> Iterator[_Screen]:
+    created = imgui.create_context()
+    io = imgui.get_io()
+    io.set_ini_filename("")
+    io.display_size = imgui.ImVec2(800, 600)
+    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    yield _Screen()
+    KeyClaims.shared().begin_frame()
+    imgui.destroy_context(created)
+
+
+def test_every_key_is_held_while_a_name_is_typed(screen: _Screen) -> None:
+    screen.is_naming = True
+
+    screen.frame()
+
+    assert KeyClaims.shared().any_claimed
+
+
+def test_nothing_is_held_without_a_field(screen: _Screen) -> None:
+    screen.frame(down=(imgui.Key.a,))
+
+    assert not KeyClaims.shared().any_claimed
+    assert not screen.withheld(imgui.Key.a)
+
+
+@pytest.mark.parametrize("closing", [imgui.Key.enter, imgui.Key.escape])
+def test_the_closing_key_is_withheld_until_it_is_up(
+    screen: _Screen, closing: imgui.Key
+) -> None:
+    screen.is_naming = True
+    screen.frame(down=(closing,))
+    screen.is_naming = False
+
+    screen.frame()
+    held_down = screen.withheld(closing)
+    screen.frame(up=(closing,))
+    screen.frame()
+
+    assert (held_down, screen.withheld(closing)) == (True, False)
+
+
+def test_the_panels_chord_is_withheld_until_it_is_up(screen: _Screen) -> None:
+    screen.quiet.take()
+    screen.frame(down=(imgui.Key.enter,))
+    screen.frame()
+    held_down = screen.withheld(imgui.Key.enter)
+
+    screen.frame(up=(imgui.Key.enter,))
+    screen.frame()
+
+    assert (held_down, screen.withheld(imgui.Key.enter)) == (True, False)
+
+
+def test_naming_while_the_panels_keys_drain_loses_neither_hold(
+    screen: _Screen,
+) -> None:
+    screen.quiet.take()
+    screen.frame(down=(imgui.Key.enter,))
+    screen.is_naming = True
+    screen.frame(down=(imgui.Key.escape,))
+    while_open = screen.withheld(imgui.Key.enter), KeyClaims.shared().any_claimed
+    screen.is_naming = False
+
+    screen.frame()
+
+    assert while_open == (True, True)
+    assert screen.withheld(imgui.Key.enter)
+    assert screen.withheld(imgui.Key.escape)

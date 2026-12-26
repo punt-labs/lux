@@ -1,16 +1,17 @@
 """LayoutSnapshot -- the whole arrangement as a value the layout file holds.
 
-What a Room is (id, number) is written apart from where its tiles sit, which is
+What a Room is (id, number, name) is written apart from where its tiles sit, which is
 keyed by the id.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Self, final
 
 from punt_lux.display.tiling.json_shape import JsonShape
 from punt_lux.display.tiling.place_key import PlaceKey
+from punt_lux.display.tiling.room_name import RoomName
 from punt_lux.display.tiling.split_nodes import Node
 
 __all__ = ["AbsentPlace", "LayoutSnapshot", "PlaceKind", "SavedRoom"]
@@ -81,10 +82,11 @@ class SavedRoom:
     number: int
     selected: tuple[PlaceKey, ...]  # none, or the one
     tiles: dict[str, object] | None  # PY-TS-14 OK: None is an empty tree on the wire
+    name: RoomName = field(default_factory=RoomName)
 
     def to_dict(self) -> dict[str, object]:
         """Return what the Room is, without its tiles."""
-        return {"id": self.id, "number": self.number}
+        return {"id": self.id, "number": self.number, "name": self.name.text}
 
     @classmethod
     def from_parts(cls, room: object, layout: object) -> Self:
@@ -99,11 +101,16 @@ class SavedRoom:
                 {"selected": selected, "tiles": tiles},
             ) if 1 <= number <= SavedRoom.MAX_NUMBER:
                 Node.from_wire(tiles)  # a bad tree is refused here, not on restore
+                name = JsonShape.mapping(room).get("name", "")
+                if not isinstance(name, str):
+                    msg = f"not a room's name: {name!r}"
+                    raise ValueError(msg)
                 return cls(
                     ident,
                     number,
                     tuple(PlaceKey.from_wire(p) for p in JsonShape.items(selected)),
                     None if tiles is None else JsonShape.mapping(tiles),
+                    RoomName(name),
                 )
             case _:
                 msg = f"not a room: {room!r} with {layout!r}"

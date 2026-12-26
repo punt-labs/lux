@@ -57,6 +57,8 @@ class FrameModes:
         room: Room,
     ) -> Placement:
         """Return how ``frame`` is placed in ``room``."""
-        if not self._tiling.value or (frame in self._floating and not room.is_full):
+        if not self._tiling.value or (
+            frame in self._floating and not room.area.is_full
+        ):
             return Placement.free()
-        return room.placement(frame, selected)
+        return room.area.placement(frame, selected)

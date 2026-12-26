@@ -98,6 +98,7 @@ class KeyCatalogue:
         KeyRow(KeyGroup.DISPLAY, KeyAction.TOGGLE_NAMES, "Frame Names"),
         RoomKeyRun(KeyGroup.ROOMS, "Go to Room", "room-"),
         RoomKeyRun(KeyGroup.ROOMS, "Move to Room", "to-room-"),
+        KeyRow(KeyGroup.ROOMS, KeyAction.NAME_ROOM, "Name Room"),
     )
 
     @classmethod

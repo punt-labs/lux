@@ -19,7 +19,7 @@ from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.tiling.room import RoomEntry
-from punt_lux.display.tiling.tile_action import MoveToRoom, SwitchRoom
+from punt_lux.display.tiling.tile_action import MoveToRoom, NameRoom, SwitchRoom
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
@@ -137,7 +137,16 @@ class _FakeImGui:
     _covered: bool
     _button: str
     _wheel: float
-    __slots__ = ("_button", "_clicked", "_covered", "_mouse", "_wheel", "draw")
+    _double: bool
+    __slots__ = (
+        "_button",
+        "_clicked",
+        "_covered",
+        "_double",
+        "_mouse",
+        "_wheel",
+        "draw",
+    )
 
     def __new__(
         cls,
@@ -147,9 +156,11 @@ class _FakeImGui:
         covered: bool = False,
         button: str = "left",
         wheel: float = 0.0,
+        double: bool = False,
     ) -> Self:
         self = super().__new__(cls)
         self._wheel = wheel
+        self._double = double
         self.draw = _DrawList()
         self._mouse = mouse if mouse is not None else _Vec(-1.0, -1.0)
         self._clicked = clicked
@@ -215,6 +226,9 @@ class _FakeImGui:
     def is_mouse_clicked(self, button: str) -> bool:
         return self._clicked and button == self._button
 
+    def is_mouse_double_clicked(self, _button: str) -> bool:
+        return self._double
+
 
 @final
 class _FakeScenes:
@@ -263,9 +277,11 @@ class _FakeRooms:
     asked: list[LayoutAction]
     reclaimed: int
 
-    def __init__(self, count: int = 4) -> None:
+    def __init__(self, count: int = 4, name: str = "") -> None:
         self.reclaimed = 0
-        self.entries = tuple(RoomEntry(n, n == 1, False) for n in range(1, count + 1))
+        self.entries = tuple(
+            RoomEntry(n, n == 1, False, name) for n in range(1, count + 1)
+        )
         self.asked = []
 
     def room_entries(self) -> tuple[RoomEntry, ...]:
@@ -273,6 +289,17 @@ class _FakeRooms:
 
     def apply(self, action: LayoutAction) -> None:
         self.asked.append(action)
+
+    @property
+    def naming(self) -> Self:
+        return self
+
+    @property
+    def name_field(self) -> None:
+        return None
+
+    def settle_name(self) -> None:
+        pass
 
     def reclaim_focus(self) -> None:
         self.reclaimed += 1
@@ -320,6 +347,37 @@ def test_a_click_on_a_chip_asks_for_its_room(button: str, action: LayoutAction) 
     _bar(_FakeScenes({})).render(imgui, AddressRendering(), rooms)
 
     assert rooms.asked == [action]
+
+
+def test_a_double_click_on_a_chip_asks_to_name_the_room() -> None:
+    rooms, bar = _FakeRooms(), _bar(_FakeScenes({}))
+    chip = _Vec(20.0, _BAR_Y)
+    bar.render(_FakeImGui(mouse=chip, clicked=True), AddressRendering(), rooms)
+    second = _FakeImGui(mouse=chip, clicked=True, double=True)
+    bar.render(second, AddressRendering(), rooms)
+
+    assert rooms.asked == [SwitchRoom(1), NameRoom()]
+
+
+def _labels(imgui: _FakeImGui) -> list[str]:
+    return [text for _, _, text in imgui.draw.texts]
+
+
+def test_a_named_room_shows_number_and_name() -> None:
+    imgui = _FakeImGui()
+    _bar(_FakeScenes({})).render(imgui, AddressRendering(), _FakeRooms(name="Deploys"))
+
+    assert _labels(imgui) == [text for n in range(1, 5) for text in (str(n), "Deploys")]
+
+
+def test_a_narrow_bar_keeps_only_the_current_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_Viewport, "size", _Vec(300.0, _VIEWPORT_H))
+    imgui = _FakeImGui()
+    _bar(_FakeScenes({})).render(imgui, AddressRendering(), _FakeRooms(name="Deploys"))
+
+    assert _labels(imgui) == ["1", "Deploys", "2", "3", "4"]
 
 
 def test_the_wheel_over_the_chips_asks_for_the_next_room() -> None:

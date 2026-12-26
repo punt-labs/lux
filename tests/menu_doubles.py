@@ -1055,6 +1055,7 @@ class FakeRooms:
     homes: dict[HubScopedKey, int]
     asked: list[LayoutAction]
     listed: tuple[int, ...]
+    names: dict[int, str]
 
     def __init__(
         self,
@@ -1063,7 +1064,9 @@ class FakeRooms:
         current: int = 1,
         selected: HubScopedKey | None = None,
         homes: dict[HubScopedKey, int] | None = None,
+        names: dict[int, str] | None = None,
     ) -> None:
+        self.names = names or {}
         self.listed = listed
         self.current_room = current
         self.selected = selected
@@ -1071,7 +1074,10 @@ class FakeRooms:
         self.asked = []
 
     def room_entries(self) -> tuple[RoomEntry, ...]:
-        return tuple(RoomEntry(n, n == self.current_room, False) for n in self.listed)
+        return tuple(
+            RoomEntry(n, n == self.current_room, False, self.names.get(n, ""))
+            for n in self.listed
+        )
 
     def room_of(self, frame: HubScopedKey) -> int:
         return self.homes.get(frame, self.current_room)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, final
 
 from imgui_bundle import imgui
 
@@ -25,9 +25,6 @@ class ImGuiChords:
     """
 
     __slots__ = ()
-
-    def __new__(cls) -> Self:
-        return super().__new__(cls)
 
     @staticmethod
     def lux_held() -> bool:
@@ -52,9 +49,14 @@ class ImGuiChords:
             held.add(Modifier.SHIFT)
         return frozenset(held)
 
-    def pressed(self, names: Iterable[str]) -> tuple[Chord, ...]:
-        """Return a chord for each named key pressed this frame."""
-        if imgui.get_io().want_text_input:
+    def pressed(
+        self, names: Iterable[str], *, in_name_field: bool = False
+    ) -> tuple[Chord, ...]:
+        """Return a chord for each named key pressed this frame.
+
+        A text field keeps them all, but a name field, which a chord cancels.
+        """
+        if imgui.get_io().want_text_input and not in_name_field:
             # Ctrl+Shift+arrows and the like are the text field's to edit with.
             return ()
         keys = [(name, self._imgui_key(name)) for name in sorted(names)]

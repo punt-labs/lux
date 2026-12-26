@@ -9,6 +9,7 @@ from punt_lux.display.keys.key_action import KeyAction
 from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.tiling.tile_action import (
     MoveToRoom,
+    NameRoom,
     SwitchRoom,
     TileAction,
 )
@@ -35,7 +36,7 @@ def test_every_action_but_the_hub_and_display_ones_is_a_tile_action() -> None:
     }
     targets = {a.target for a in KeyAction if a not in others}
     rooms = {kind(n) for kind in (SwitchRoom, MoveToRoom) for n in range(1, 11)}
-    assert targets == set(TileAction) | rooms
+    assert targets == set(TileAction) | rooms | {NameRoom()}
 
 
 def test_an_entry_rebinds_its_action_and_leaves_the_rest(platform: Platform) -> None:
@@ -168,7 +169,10 @@ def test_mod_with_alt_binds(platform: Platform) -> None:
     "key", ["=", "-", ";", ",", ".", "/", "'", "[", "]", "\\", "`"]
 )
 def test_a_punctuation_key_binds(platform: Platform, key: str) -> None:
-    layout = KeyLayout.requested(platform, {"toggle-float": f"Mod+{key}"})
+    # name-room holds '.' by default, so it moves out of the way.
+    layout = KeyLayout.requested(
+        platform, {"name-room": "Mod+U", "toggle-float": f"Mod+{key}"}
+    )
     assert layout.refusals == ()
     assert layout.chords[KeyAction.TOGGLE_FLOAT] == Chord.lux(key)
 

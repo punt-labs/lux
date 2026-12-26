@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from punt_lux.display.tiling.layout_snapshot import SavedRoom
-from punt_lux.display.tiling.room import Room, RoomEntry
+from punt_lux.display.tiling.room import Room
 from punt_lux.wire.model.geometry import Rect
 
 if TYPE_CHECKING:
     from punt_lux.display.tiling.gaps import Gaps
+    from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["Rooms"]
@@ -19,12 +20,11 @@ __all__ = ["Rooms"]
 class Rooms:
     """Own the Rooms, made on demand, and each frame's Room.
 
-    The first ``DEFAULT_COUNT`` Rooms are always there. Any other is listed while
-    it is current or holds a frame, and kept, unlisted, while it is named to
-    :meth:`hold`. A docked frame is in no Room.
+    The first Rooms are always there. Any other is listed while
+    it is current, has a name or holds a frame, and kept, unlisted, while its id
+    is given to :meth:`hold`. A docked frame is in no Room.
     """
 
-    DEFAULT_COUNT: ClassVar[int] = 4
     MAX_COUNT: ClassVar[int] = SavedRoom.MAX_NUMBER
 
     _gaps: Gaps | None  # PY-TS-14 OK: None is the minimal spacing
@@ -43,7 +43,7 @@ class Rooms:
         self._gaps = gaps
         self._region = Rect(0.0, 0.0, 0.0, 0.0)
         self._rooms = {
-            number: Room(number, gaps) for number in range(1, cls.DEFAULT_COUNT + 1)
+            number: Room(number, gaps) for number in range(1, Room.DEFAULT_COUNT + 1)
         }
         self._current = self._rooms[1]
         self._homes = {}
@@ -145,18 +145,18 @@ class Rooms:
         """Return the Rooms that are there, by number."""
         occupied = set(self._homes.values())
         return tuple(
-            RoomEntry(n, room is self._current, room in occupied)
-            for n, room in sorted(self._rooms.items())
-            if n <= self.DEFAULT_COUNT or room in occupied or room is self._current
+            room.entry(is_current=room is self._current, has_frames=room in occupied)
+            for room in self.all()
+            if room.stays_when_empty or room in occupied or room is self._current
         )
 
     def _drop_empty(self) -> None:
-        """Drop each Room past the default ones that is empty and not on screen."""
+        """Drop each empty Room off screen, unless it is named or a first one."""
         kept = {*self._homes.values(), self._current}
         self._rooms = {
             number: room
             for number, room in self._rooms.items()
-            if number <= self.DEFAULT_COUNT or room in kept or room.id in self._held
+            if room.stays_when_empty or room in kept or room.id in self._held
         }
 
     @classmethod

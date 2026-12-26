@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.replica import Frame
     from punt_lux.display.tiling.room import RoomEntry
+    from punt_lux.display.tiling.room_naming import RoomNaming
     from punt_lux.display.tiling.tile_action import LayoutAction
 
 _TABLE = HubScopedKey(HubId.stub(), "table")
@@ -126,6 +127,10 @@ class _Screen:
 
     def apply(self, action: LayoutAction) -> None:
         self._layout.apply(action)
+
+    @property
+    def naming(self) -> RoomNaming:
+        return self._layout.naming
 
     def reclaim_focus(self) -> None:
         self._driver.reclaim()

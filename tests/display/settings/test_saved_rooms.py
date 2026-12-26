@@ -123,14 +123,28 @@ def test_a_room_entry_keeps_the_keys_it_does_not_know(tmp_path: Path) -> None:
     path = tmp_path / "rooms.json"
     kept(path, Errors(), content())
     held = json.loads(path.read_text())
-    held["rooms"][0]["name"] = "ops"
+    held["rooms"][0]["colour"] = "teal"
     held["layout"]["r1"]["later"] = 7
     path.write_text(json.dumps(held))
 
     kept(path, Errors(), content(current=2))
 
     after = json.loads(path.read_text())
-    assert (after["rooms"][0]["name"], after["layout"]["r1"]["later"]) == ("ops", 7)
+    assert (after["rooms"][0]["colour"], after["layout"]["r1"]["later"]) == ("teal", 7)
+
+
+def test_a_removed_name_is_not_brought_back_from_the_file(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "rooms.json"
+    kept(path, Errors(), content())
+    held = json.loads(path.read_text())
+    held["rooms"][0]["name"] = "ops"
+    path.write_text(json.dumps(held))
+
+    kept(path, Errors(), content(current=2))
+
+    assert json.loads(path.read_text())["rooms"][0]["name"] == ""
 
 
 @pytest.mark.parametrize("version", [2, "1", None, True])

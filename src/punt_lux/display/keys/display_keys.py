@@ -6,13 +6,12 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, final
 
 from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.display_commands import DisplayCommands
-from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.key_dispatch import KeyDispatch, TileSink
-from punt_lux.display.keys.key_drain import KeyDrain
 from punt_lux.display.keys.keys_panel import KeysPanel
 from punt_lux.display.keys.keys_table import KeysTable
 from punt_lux.display.keys.panel_tiles import ClosingPanel, PanelTiles
 from punt_lux.display.keys.shortcut_index import HubMenus
+from punt_lux.display.keys.terminal_quiet import TerminalQuiet
 from punt_lux.display.picker.terminal_picker import (
     SelectedFrame,
     TerminalMenus,
@@ -23,6 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.keys.key_layout import KeyLayout
+    from punt_lux.display.keys.naming import NameEntry
     from punt_lux.display.menus.wire import WireMenu
 
 __all__ = ["DisplayKeys", "DisplayMenus", "DisplayTiles"]
@@ -33,6 +33,11 @@ class DisplayTiles(TileSink, SelectedFrame, Protocol):
 
     def undock_last(self) -> None:
         """Bring back the frame docked latest."""
+        ...
+
+    @property
+    def naming(self) -> NameEntry:
+        """Return the name field, as keys read and give it up."""
         ...
 
 
@@ -72,14 +77,14 @@ class DisplayKeys:
     _picker: TerminalPicker
     _performance: DisplayPanel
     _dispatch: KeyDispatch
-    _drain: KeyDrain
+    _quiet: TerminalQuiet
     __slots__ = (
         "_dispatch",
-        "_drain",
         "_layout",
         "_panel",
         "_performance",
         "_picker",
+        "_quiet",
         "_toggle_names",
     )
 
@@ -122,7 +127,7 @@ class DisplayKeys:
     def bind(self, tiles: DisplayTiles, menus: DisplayMenus) -> None:
         """Wire the key dispatch to the tiles and the Hub menus it acts on."""
         self._picker = TerminalPicker(menus, tiles)
-        self._drain = KeyDrain(self._picker, KeyClaims.shared())
+        self._quiet = TerminalQuiet(self._picker, tiles.naming)
         behind = PanelTiles(self._performance, tiles)
         self._dispatch = KeyDispatch.standard(
             keys=self._layout.keymap(),
@@ -136,14 +141,15 @@ class DisplayKeys:
                 }
             ),
             menus=menus,
+            naming=tiles.naming,
         )
 
     def _pick_terminal(self) -> None:
         """Toggle the panel; its chord reaches no terminal, opened or not."""
         self._picker.toggle()
-        self._drain.take()
+        self._quiet.take()
 
     def run(self) -> None:
         """Act on this frame's key presses."""
         self._dispatch.run()
-        self._drain.run()
+        self._quiet.run()

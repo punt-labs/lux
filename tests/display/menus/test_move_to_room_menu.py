@@ -61,3 +61,9 @@ def test_with_nothing_selected_no_room_takes_a_click() -> None:
     imgui = _drawn(FakeRooms())
 
     assert imgui.line("Room 3").enabled is False
+
+
+def test_a_named_room_is_listed_by_number_and_name() -> None:
+    imgui = _drawn(FakeRooms(names={2: "Deploys"}))
+
+    assert list(imgui.labels_under("Move to Room"))[1] == "Room 2 \u00b7 Deploys"

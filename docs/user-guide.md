@@ -97,7 +97,14 @@ tiled or floating frame is in one Room; the dock is shared by all of them.
   Ctrl+Shift+Alt+number (Cmd+Option+number), right-click the Room's number, or
   choose **Frames ▸ Move to Room**.
 - Rooms 5 to 10 appear when you go to them or move a frame there, and leave the
-  bar again once they are empty and you are elsewhere. Numbers never shift.
+  bar again once they are empty, unnamed and you are elsewhere. Numbers never
+  shift.
+- **Name the Room on screen**: press Ctrl+Shift+. (Cmd+. on macOS), or
+  double-click a Room's number. Type up to 24 characters; Return keeps the
+  name, Escape cancels, and an empty name removes it. Clicking elsewhere,
+  switching Rooms or another Room shortcut also cancels. The name shows
+  beside the number and in **Move to Room**, and is kept across restarts.
+  When the bar is too narrow, only the current Room shows its name.
 - Each Room remembers its selected frame and whether it was full screen.
 - Undocking a frame, from any Room, opens it in the Room on screen.
 - A terminal in another Room keeps running and receives no keys.
@@ -418,6 +425,7 @@ and could never see them pressed. A key is a letter, a digit, one of
 `swap-right`, `swap-up`, `swap-down`, `toggle-split`, `toggle-fullscreen`,
 `toggle-float`, `room-1` to `room-10` (go to a Room, `Mod+1` to `Mod+0`),
 `to-room-1` to `to-room-10` (move the frame there, `Mod+Alt+1` to `Mod+Alt+0`),
+`name-room` (`Mod+.`),
 `toggle-keys` (the Keys panel, `Mod+K`) and `toggle-names` (Frame Names,
 `Mod+N`). The Keys panel (**Help ▸ Keys**) lists the shortcuts in
 force, so an override you make shows there.
