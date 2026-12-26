@@ -26,6 +26,9 @@ Set `LUX_OPENCODE_URL` in both environments for a non-default endpoint.
 - **Upgrade:** Run the new release's `sh install.sh --plugins opencode`.
   This can restart the Hub and Display. To roll back, use the previous
   OpenCode-compatible release's installer with the same selection.
+  To roll back to 0.40.0 or older, first run
+  `lux uninstall --plugins opencode`. Those installers do not remove the newer
+  link, and OpenCode would find Lux twice.
 - **Disabled checkout:** Use `/lux/enable` if you want to opt in. The diagnostic
   does not grant permissions or change activation.
 - **Attribution:** Run `/lux/ping` then `/lux/session-ls` in the conversation

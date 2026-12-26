@@ -144,19 +144,29 @@ class Host:
                     raise RuntimeError("OpenCode: preserve manual Lux registration")
 
     def _native(self, target: str) -> bool:
-        links = Bundle(self.name).links()
+        package = Bundle(self.name)
+        links = package.links()
         if self.executable:
             self._conflicts()
+        present = False
         for link in links:
-            if not link.is_symlink() or str(link.readlink()) != target:
+            if link.is_symlink() and str(link.readlink()) == target:
+                present = True
+            elif not package.named(link):
                 raise RuntimeError(
                     f"OpenCode: preserve an unmanaged plugin at {link.name}"
                 )
-        return bool(links)
+        return present
+
+    def _retire(self) -> None:
+        """Unlink every release, including one an older installer left behind."""
+        for link in Bundle(self.name).links():
+            link.unlink()
 
     def add(self, target: str) -> None:
         """Activate a staged release or the official Claude marketplace entry."""
         if self.name == "opencode":
+            self._retire()
             link = Bundle(self.name).link(target)
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(target, target_is_directory=True)
@@ -193,8 +203,7 @@ class Host:
         if not self.inventory(target):
             return
         if self.name == "opencode":
-            for link in Bundle(self.name).links():
-                link.unlink()
+            self._retire()
         elif self.name == "pi":
             self.run("remove", target, "--no-approve")
         elif self.name == "devin":

@@ -57,6 +57,13 @@ class Bundle:
             return []
         return [path for path in self._plugins.iterdir() if names.fullmatch(path.name)]
 
+    def named(self, link: Path) -> bool:
+        """Return whether a link is one this installer named for its target."""
+        if not link.is_symlink():
+            return False
+        target = str(link.readlink())
+        return self.owns(target) and link == self.link(target)
+
     @property
     def _plugins(self) -> Path:
         """Return the native OpenCode discovery directory."""

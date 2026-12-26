@@ -13,7 +13,7 @@ import {
   symlinkSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { resolve, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -303,7 +303,7 @@ await test('an OpenCode upgrade keeps one discovery path and leaves user setting
 })
 
 await test('a running OpenCode server loads an upgrade without a restart', async (t) => {
-  const { dir, env, ok, legacy } = home(t)
+  const { dir, env, ok, link, legacy } = home(t)
   const store = join(dir, '.local/share/punt-labs')
   const receipt = join(store, 'lux/registrations/opencode')
   ok('install', '--plugins', 'opencode')
@@ -337,22 +337,52 @@ await test('a running OpenCode server loads an upgrade without a restart', async
       encoding: 'utf8',
       timeout: 20000,
     }).stdout
-    return /"id":\s*"lux"[^]*?"status":\s*"(\w+)"/.exec(listed)?.[1] ?? 'lux not loaded'
+    // The path proves which release is loaded, not only that one is.
+    const found = /"id":\s*"lux"[^]*?"path":\s*"([^"]+)"[^]*?"status":\s*"(\w+)"/.exec(listed)
+    return found ? `${found[2]} ${basename(String(found[1]))}` : 'lux not loaded'
   }
-  /** @param {string} step */
-  const active = async (step) => {
+  /** @param {string} path @param {string} step */
+  const active = async (path, step) => {
+    const expected = 'active ' + basename(path)
     const deadline = Date.now() + 20000
-    while (states() !== 'active' && Date.now() < deadline) {
+    while (states() !== expected && Date.now() < deadline) {
       await delay(500)
     }
-    assert.equal(states(), 'active', step)
+    assert.equal(states(), expected, step)
   }
-  await active('before the upgrade')
+  await active(legacy, 'before the upgrade')
   ok('install', '--plugins', 'opencode')
   assert.notEqual(readFileSync(receipt, 'utf8'), prior)
-  // Let the server notice the change, so its earlier state cannot pass.
-  await delay(3000)
-  await active('after the upgrade')
+  await active(link(), 'after the upgrade')
+})
+
+await test('a rollback by an older installer does not block a later upgrade or removal', (t) => {
+  const { dir, ok, run, links, link, legacy } = home(t)
+  const store = join(dir, '.local/share/punt-labs')
+  const receipt = join(store, 'lux/registrations/opencode')
+  ok('install', '--plugins', 'opencode')
+  const current = readFileSync(receipt, 'utf8')
+  const prior = join(store, 'lux-opencode', '0.40.0-' + 'd'.repeat(64))
+  mkdirSync(prior)
+  // 0.40.0 knows only this name and leaves the newer link in place.
+  const rollback = () => {
+    symlinkSync(prior, legacy)
+    writeFileSync(receipt, prior)
+  }
+  rollback()
+  assert.equal(links().length, 2)
+  ok('install', '--plugins', 'opencode')
+  assert.equal(readlinkSync(link()), current)
+  rollback()
+  ok('uninstall', '--plugins', 'opencode')
+  assert.deepEqual(links(), [])
+  ok('install', '--plugins', 'opencode')
+  const foreign = join(dirname(legacy), 'punt-lux-0.1.0-' + 'e'.repeat(64))
+  symlinkSync(dir, foreign)
+  const refused = run('uninstall', '--plugins', 'opencode')
+  assert.notEqual(refused.status, 0)
+  assert.match(refused.stderr, /preserve an unmanaged plugin at punt-lux-0\.1\.0/)
+  assert.equal(readlinkSync(foreign), dir)
 })
 
 await test('preserve unrelated plugin registrations and refuse tampered caches', (t) => {

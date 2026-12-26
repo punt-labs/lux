@@ -165,6 +165,7 @@ await test('doctor distinguishes a matching pin, managed installation and stale 
   )
   // Each release now has its own link name.
   const named = join(config, 'punt-lux-' + basename(target))
+  rmSync(link)
   symlinkSync(target, named, 'dir')
   assert.match(
     probe(inventory(named), home, script),
