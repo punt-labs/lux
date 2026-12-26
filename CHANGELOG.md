@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-25
+
 - Projects lists OpenCode conversations by title. Renaming a conversation
   updates its entry, and matching titles receive separate numbers.
 
