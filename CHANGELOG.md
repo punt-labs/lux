@@ -23,6 +23,13 @@
   every docked frame into it. The Frames menu lists the frames of every Room and
   marks those in another Room with its number.
 
+### Fixed
+
+- `install.sh` and `lux doctor --host opencode` no longer fail because the
+  Display window is closed or the OpenCode release is untested. Both are shown
+  as notices. A missing registration, a wrong plugin version or an unreachable
+  Hub still fails.
+
 ## [0.39.0] - 2026-12-25
 
 ### OpenCode

@@ -15,6 +15,10 @@ if (process.argv.length !== 3 || !version || !/^\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?$
 const report = (ok, label, repair) => console.log(ok ? `ok ${label}` : `fail ${label}: ${repair}`)
 /** @param {string} message */
 const info = (message) => console.log(`info ${message}`)
+/** An advisory check never fails the run: the installation works without it.
+ * @param {boolean} ok @param {string} label @param {string} note
+ */
+const advise = (ok, label, note) => (ok ? report(true, label, note) : info(`${label}: ${note}`))
 
 /** @typedef {Record<string, unknown>} Row */
 /** @param {unknown} value @returns {value is Row} */
@@ -296,10 +300,10 @@ async function hub() {
     )
     const ping = await rpc('tools/call', { name: 'ping', arguments: {} })
     const message = rows(ping?.content ?? [])[0]?.text
-    report(
+    advise(
       !ping?.isError && typeof message === 'string' && message.startsWith('pong'),
       'Display response',
-      'run lux display status and lux display start',
+      'the Display is not answering. Run lux display start to open its window.',
     )
   } finally {
     if (headers.has('mcp-session-id')) {
@@ -324,10 +328,10 @@ async function hub() {
 
 try {
   const registry = row(parse(readFileSync(0, 'utf8')))
-  report(
+  advise(
     /^(?:opencode )?v?2\.6\.(?:4|6)$/.test(text(registry.version)),
     'OpenCode compatibility',
-    'use a tested OpenCode release: 2.6.4 or 2.6.6',
+    'this OpenCode release is untested. Lux is tested with 2.6.4 and 2.6.6.',
   )
   if (registration(registry)) {
     await hub().catch(() =>

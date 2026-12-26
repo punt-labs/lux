@@ -35,7 +35,10 @@ async function fakeFetch(url, options) {
   }
   assert.ok('params' in request)
   assert.deepEqual(request.params, { name: 'ping', arguments: {} })
-  return Response.json({ id: 3, result: { content: [{ text: 'pong' }] } })
+  const result = process.env.LUX_TEST_DISPLAY_DOWN
+    ? { isError: true, content: [{ text: 'Display not running' }] }
+    : { content: [{ text: 'pong' }] }
+  return Response.json({ id: 3, result })
 }
 
 // The doctor converts network errors into diagnostics. Keep test assertions
