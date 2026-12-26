@@ -1,0 +1,170 @@
+results:
+    - mission: m-2026-12-26-005
+      round: 1
+      created_at: "2026-12-26T07:25:19Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/user-guide.md
+          added: 9
+          removed: 1
+        - path: src/punt_lux/display/dock_bar.py
+          added: 77
+          removed: 10
+        - path: src/punt_lux/display/keys/default_chords.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/keys/display_keys.py
+          added: 13
+          removed: 7
+        - path: src/punt_lux/display/keys/imgui_chords.py
+          added: 9
+          removed: 7
+        - path: src/punt_lux/display/keys/key_action.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/display/keys/key_claims.py
+          added: 11
+          removed: 4
+        - path: src/punt_lux/display/keys/key_dispatch.py
+          added: 28
+          removed: 5
+        - path: src/punt_lux/display/keys/key_layout.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/display/keys/key_listing.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/keys/naming.py
+          added: 24
+          removed: 0
+        - path: src/punt_lux/display/keys/terminal_quiet.py
+          added: 51
+          removed: 0
+        - path: src/punt_lux/display/layout_driver.py
+          added: 20
+          removed: 2
+        - path: src/punt_lux/display/menus/move_to_room_menu.py
+          added: 7
+          removed: 3
+        - path: src/punt_lux/display/room_chips.py
+          added: 114
+          removed: 0
+        - path: src/punt_lux/display/room_strip.py
+          added: 100
+          removed: 43
+        - path: src/punt_lux/display/theme/name_field.py
+          added: 94
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 9
+          removed: 1
+        - path: src/punt_lux/display/tiling/frame_modes.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/display/tiling/layout_snapshot.py
+          added: 10
+          removed: 3
+        - path: src/punt_lux/display/tiling/room.py
+          added: 29
+          removed: 34
+        - path: src/punt_lux/display/tiling/room_name.py
+          added: 24
+          removed: 0
+        - path: src/punt_lux/display/tiling/room_naming.py
+          added: 57
+          removed: 0
+        - path: src/punt_lux/display/tiling/rooms.py
+          added: 11
+          removed: 11
+        - path: src/punt_lux/display/tiling/tile_action.py
+          added: 7
+          removed: 2
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 31
+          removed: 16
+        - path: src/punt_lux/display/tiling/tiled_area.py
+          added: 46
+          removed: 2
+        - path: tests/display/keys/test_key_dispatch.py
+          added: 55
+          removed: 1
+        - path: tests/display/keys/test_key_layout.py
+          added: 6
+          removed: 2
+        - path: tests/display/keys/test_terminal_quiet.py
+          added: 119
+          removed: 0
+        - path: tests/display/menus/test_move_to_room_menu.py
+          added: 6
+          removed: 0
+        - path: tests/display/settings/test_saved_rooms.py
+          added: 16
+          removed: 2
+        - path: tests/display/test_dock_bar_real_imgui.py
+          added: 5
+          removed: 0
+        - path: tests/display/test_room_chip_alignment.py
+          added: 179
+          removed: 0
+        - path: tests/display/test_room_naming_exits_real_imgui.py
+          added: 398
+          removed: 0
+        - path: tests/display/test_room_naming_real_imgui.py
+          added: 149
+          removed: 0
+        - path: tests/display/test_room_naming_terminal_real_imgui.py
+          added: 119
+          removed: 0
+        - path: tests/display/test_room_wheel.py
+          added: 8
+          removed: 1
+        - path: tests/display/tiling/test_frame_modes.py
+          added: 2
+          removed: 1
+        - path: tests/display/tiling/test_room_full_screen.py
+          added: 78
+          removed: 0
+        - path: tests/display/tiling/test_room_name.py
+          added: 25
+          removed: 0
+        - path: tests/display/tiling/test_room_names.py
+          added: 162
+          removed: 0
+        - path: tests/display/tiling/test_room_naming.py
+          added: 54
+          removed: 0
+        - path: tests/menu_doubles.py
+          added: 7
+          removed: 1
+        - path: tests/test_dock_bar.py
+          added: 62
+          removed: 4
+        - path: tests/tools/test_demo_stack_typing.py
+          added: 19
+          removed: 0
+        - path: tools/demo_stack/arguments.py
+          added: 10
+          removed: 0
+        - path: tools/demo_stack/cli.py
+          added: 12
+          removed: 0
+        - path: tools/demo_stack/driver.py
+          added: 32
+          removed: 0
+      evidence:
+        - name: 'unit tests on the final code: all three groups passed, run by the leader'
+          status: pass
+        - name: 'make test-integration: 254 passed, run by the leader'
+          status: pass
+        - name: 'lint, type, suppressions, layers, plugins: exit 0; scores blessed within caps'
+          status: pass
+        - name: 'evaluator round: one defect (right-click left the field open), fixed with 4 tests that failed first'
+          status: pass
+        - name: 'demo with real terminals: keep, Escape, clicks with all three buttons, Room switch and Display restart; nothing typed in a name reached a terminal'
+          status: pass
+      prose: |
+        Submitted by the leader after repeating the tests and the demo.
+        Full screen moved from Room to TiledArea; ADR-0010's class table says so.
+        Cmd+. on macOS is untested: no Mac was available.

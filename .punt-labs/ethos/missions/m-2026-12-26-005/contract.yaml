@@ -1,0 +1,133 @@
+mission_id: m-2026-12-26-005
+status: closed
+type: implement
+created_at: "2026-12-26T06:00:45Z"
+updated_at: "2026-12-26T07:25:20Z"
+closed_at: "2026-12-26T07:25:20Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T06:00:45Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2413
+    references:
+        - docs/adr/0010-rooms-and-terminal-names.md
+        - DESIGN.md
+        - src/punt_lux/display/room_strip.py
+        - src/punt_lux/display/settings/rooms_content.py
+write_set:
+    - src/punt_lux/display/
+    - tools/demo_stack/
+    - tests/display/
+    - tests/display_dock/
+    - tests/display_picker/
+    - tests/render/
+    - tests/tools/
+    - tests/geometry_doubles.py
+    - tests/menu_doubles.py
+    - tests/test_dock_bar.py
+    - tests/test_window_placement.py
+    - docs/user-guide.md
+success_criteria:
+    - Ctrl+Shift+. and a double-click on a chip open the field; Return keeps, Escape cancels, an empty name removes
+    - While the field is open no terminal receives keys and the layout claims no focus, shown with a real terminal or a real-ImGui test
+    - A click elsewhere, a selection key and a Room switch cancel the field and then take effect
+    - The name shows on the chip and in Move to Room, and survives a Display restart
+    - Screenshots in both themes, with long names, ten Rooms and a narrow window, show no visible defect
+    - The unit, integration and static checks are run with their output saved, and any ratchet regression is reported with its numbers
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Build unit 3 of ADR-0010: Room names. The operator approved the design. Units
+    1 (Rooms) and 2 (the layout survives a restart) are in this branch. Work only
+    in <repo>/.claude/worktrees/room-names. Read
+    ADR-0010 sections 2, 3, 8 and 10, Classes (Display) and Unit 3 first, then
+    DES-141, DES-143, DES-144 and DES-145 in DESIGN.md. Do not edit the ADR,
+    DESIGN.md or CHANGELOG.md.
+
+    WHAT A USER GETS. Press Ctrl+Shift+. (name-room, Cmd+. on macOS) or
+    double-click a Room's number, and the chip becomes a small edit field holding
+    the current name, selected. Return keeps it, Escape cancels it, an empty name
+    removes it. At most 24 characters. The chip then shows number and name. A
+    click elsewhere, a change of selection by key, or a Room switch cancels the
+    field and then does what it would have done. While the field is open no
+    terminal receives keys, hovering does not move the selection, and the layout
+    claims no window focus. The name shows in the Move to Room submenu and is
+    back after a Display restart. A Room that has a name but is past the fourth
+    and empty: follow the ADR; if it does not say, report it, do not decide it.
+    When the bar is too narrow, names leave every chip but the current one first
+    (section 3). The Keys panel lists the new key under Rooms.
+
+    A single click still goes to the Room at once, with no wait for a second one.
+    The mouse wheel over the numbers still switches Rooms.
+
+    THE FIELD. NameField in display/theme/ is one inline edit field: text, Return,
+    Escape, error line. Unit 6 uses the same class to rename a terminal in its
+    frame's border, so it must know nothing of Rooms. Build no hook or parameter
+    that nothing uses yet, the error line included unless a Room name can be
+    refused.
+
+    THE FILE. rooms.json keeps a Room's name with its id and number. A file
+    without names still loads. Older Lux must not lose the name when it rewrites
+    the file: unknown keys are kept.
+
+    NOT IN THIS UNIT. An agent's frames opening in its Room, the arrival mark,
+    renaming terminals.
+
+    LOOK AS YOU CODE. Lux is visual first. Get one named chip on screen early,
+    then iterate. From the worktree: `uv run --extra display python -m
+    tools.demo_stack --state .tmp/demo-stack.json start`, then show, click, move,
+    scroll, key, restart display, screenshot <abs.png>, stop. If the demo stack
+    cannot type text or double-click, add that to it. A shown file is an object
+    with title and elements. key takes one chord per call. Use realistic frames,
+    no hand-set frame_size. Look at both themes, at a 24-character name, at ten
+    Rooms with names, and at a narrow window. Read every screenshot and judge it
+    as a user would: no clipped text, no jump in the bar when the field opens.
+
+    LEARNED IN UNIT 2. A cleanup edit deleted a command and Lux no longer started,
+    while a narrow test run passed. After every edit, start the demo stack. Run
+    tests/display, tests/display_dock, tests/display_picker and tests/render
+    together, not tests/display alone.
+
+    OO RULES (.claude/rules/python-*.md), cited because they are easy to miss:
+    classes own data and behaviour (PY-OO-5), __new__ not __init__ (PY-CC-1),
+    private attributes with properties (PY-EN-1), no `T | None` for "could not"
+    (PY-EH-8), no free helper beside a class (PY-OO-7).
+    BEFORE: def set_room_name(room: Room, text: str) -> Room
+    AFTER:  class Room: def rename(self, text: str) -> None
+    Room owns its name and the 24 limit. NameField owns the typing. TileLayout
+    stays the only object that applies an action.
+
+    STANDING WORKER CONTRACT.
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which
+    object owns what, who depends on what. The OO and coupling ratchet numbers are
+    signals of that design, never targets. A change that moves a number without
+    improving responsibilities is rejected even when the gate goes green.
+    Forbidden. Writing any file under .punt-labs/oo-ratchet/. Running rebaseline.
+    Restoring any file from git (git show REV:path > path, checkout --, restore,
+    reset, stash), rm, clean, or switching branches. Committing, pushing, or
+    touching a PR: the leader does those. MCP tools, except biff's plan once,
+    before your first edit. Piping a gate through head, tail or grep. make
+    restart, make reload, and lux display commands: they touch the operator's live
+    display. Any model check, probcli or fuzz. Starting OpenCode.
+    Ratchet. If check-oo or check-coupling reports a regression, do not extract a
+    class to move the number. Report the file, the metric, before and after, and
+    keep working; the leader decides. Several display files sit near their caps
+    (max_lcom 0.8, avg_lcom 0.5, efferent coupling 10, render_loop coupling 27),
+    so measure early.
+    Evidence, not claims. Run the checks in the background under
+    `TMPDIR=/tmp nice`, output saved under .tmp/, split into independent parts
+    that run at the same time (at most four), and cite each file and its final
+    summary line. No code edits while they run.
+    Commands. Short, single shell commands, one per call. Run executables
+    directly, never through bash.
+    Time. A failing test or a first file change within 15 minutes, a named chip
+    on screen within 45, everything within 3 hours. Keep .tmp/progress.md current
+    with what works and what is next.
