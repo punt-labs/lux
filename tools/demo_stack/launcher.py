@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from types import FrameType
-from typing import Self, final
+from typing import Literal, Self, final
 
 from tools.demo_stack.driver import StackDriver
 from tools.demo_stack.errors import StackError, StackInterruptedError
@@ -132,6 +132,38 @@ class StackLauncher:
                 raise StackError(msg) from exc
             raise
         return self.state
+
+    def restart(self, name: Literal["hub", "display"]) -> StackState:
+        """Stop one child the normal way (SIGTERM) and start it again.
+
+        The private directory is kept, so what the child saved there is there
+        for its successor.
+
+        Raises:
+            StackError: another start or stop is running, the child could not be
+                stopped, or its successor did not come up.
+        """
+        with StackLock(self._state_path):
+            self._state = StackState.load(self._state_path)
+            old = self.state.processes.get(name)
+            if old is None or old.identity() in ("reused", "exe-changed"):
+                msg = f"the state records no {name} process that can be stopped"
+                raise StackError(msg)
+            if not old.terminate():
+                msg = f"{name} (pid {old.pid}) is still running after SIGKILL"
+                raise StackError(msg)
+            # Reap it if this process started it; another's child is not ours to.
+            with suppress(ChildProcessError):
+                os.waitpid(old.pid, os.WNOHANG)
+            if name == "hub":
+                # The old port would be read before the new Hub has written its own.
+                self._port_file.unlink(missing_ok=True)
+                self._start_hub()
+            else:
+                self._start_display()
+                self._await_window()
+            self._await_linked()
+            return self.state
 
     @contextmanager
     def _interruptible(self) -> Iterator[None]:
@@ -290,7 +322,7 @@ class StackLauncher:
         # Port 0 asks the OS for a free port; the Hub records the real one.
         hub = str(self._bin_dir / "luxd-hub")
         self._spawn("hub", [hub, "--port", "0"], self.state.env())
-        port_file = self.state.home / ".punt-labs" / "lux" / "hub.port"
+        port_file = self._port_file
         deadline = time.monotonic() + START_TIMEOUT
         while time.monotonic() < deadline:
             self._require_alive("hub")
@@ -301,6 +333,10 @@ class StackLauncher:
                 return
             time.sleep(0.1)
         raise self._failure("hub", f"wrote no port file in {START_TIMEOUT:.0f}s")
+
+    @property
+    def _port_file(self) -> Path:
+        return self.state.home / ".punt-labs" / "lux" / "hub.port"
 
     @staticmethod
     def _read_port(port_file: Path) -> int:
@@ -369,7 +405,14 @@ class StackLauncher:
         )
 
     def _require_alive(self, name: ProcessName) -> None:
-        if self._children[name].poll() is not None:
+        child = self._children.get(name)
+        # A restart leaves the other children to whoever started them.
+        alive = (
+            self.state.processes[name].is_running()
+            if child is None
+            else child.poll() is None
+        )
+        if not alive:
             raise self._failure(name, "exited early")
 
     def _failure(self, name: ProcessName, what: str) -> StackError:

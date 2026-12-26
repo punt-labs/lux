@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from punt_lux.display.tiling.direction import Direction
+    from punt_lux.display.tiling.place_key import PlaceKey
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["TiledArea"]
@@ -76,6 +77,33 @@ class TiledArea:
     def remove(self, frame: HubScopedKey) -> None:
         """Take ``frame`` out; its sibling takes the space. Unknown is a no-op."""
         self._tree.remove(frame)
+        self._refit()
+
+    def vacate(self, frame: HubScopedKey) -> None:
+        """Keep ``frame``'s tile while it is away; the others take its space."""
+        self._tree.vacate(frame)
+        self._refit()
+
+    def occupy(self, place: PlaceKey, frame: HubScopedKey) -> None:
+        """Put ``frame`` back in the tile kept under ``place``."""
+        self._tree.occupy(place, frame)
+        self._refit()
+
+    def give_up(self, place: PlaceKey) -> None:
+        """Forget the absent tile ``place``."""
+        self._tree.give_up(place)
+
+    def to_wire(self) -> dict[str, object] | None:
+        """Return every tile as the layout file holds them."""
+        return self._tree.to_wire()
+
+    def read(self, raw: object) -> None:
+        """Take the saved tiles, all of them away.
+
+        Raises:
+            ValueError: ``raw`` is not a saved tree.
+        """
+        self._tree.read(raw)
         self._refit()
 
     def swap(self, a: HubScopedKey, b: HubScopedKey) -> None:

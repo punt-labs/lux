@@ -37,7 +37,8 @@ class FrameBook:
     _frames: HubScopedStore[Frame]
     _on_raised: Callable[[HubScopedKey], None]
     _scene_index: SceneIndex
-    __slots__ = ("_frames", "_on_raised", "_scene_index")
+    _closed: list[HubScopedKey]
+    __slots__ = ("_closed", "_frames", "_on_raised", "_scene_index")
 
     def __new__(
         cls,
@@ -48,6 +49,7 @@ class FrameBook:
         self._frames = HubScopedStore()
         self._on_raised = on_raised
         self._scene_index = SceneIndex()
+        self._closed = []
         return self
 
     @property
@@ -190,12 +192,14 @@ class FrameBook:
         self._on_raised(HubScopedKey(frame.hub, frame.frame_id))
         return True
 
-    def restore_last_docked(self) -> None:
-        """Bring back the frame docked latest; with nothing docked, do nothing."""
-        if docked := self.docked():
-            last = max(docked, key=lambda f: f.docked_at)
-            last.restore()
-            self._on_raised(HubScopedKey(last.hub, last.frame_id))
+    def note_closed(self, key: HubScopedKey) -> None:
+        """Record that ``key``'s frame was closed, not merely lost."""
+        self._closed.append(key)
+
+    def take_closed(self) -> tuple[HubScopedKey, ...]:
+        """Return the frames closed since last asked, then forget them."""
+        closed, self._closed = tuple(self._closed), []
+        return closed
 
     def reassign_scenes_of(self, departed_fd: int, orphan_fd: int) -> None:
         """Transfer framed scenes to a surviving co-owner or the orphan descriptor.

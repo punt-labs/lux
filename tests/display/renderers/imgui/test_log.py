@@ -42,7 +42,7 @@ class _Screen:
         io.config_flags |= imgui.ConfigFlags_.docking_enable.value
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
         self._loop = RenderLoop("/tmp/test-lux-log-real.sock")
-        self._loop._tiles.set_tiling(on=False)  # the frame keeps its declared size
+        self._loop._tiles.toggle_tiling()  # the frame keeps its declared size
         return self
 
     def push(self, log: LogElement) -> None:

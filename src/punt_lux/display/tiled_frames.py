@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.float_geometry import FloatGeometry
+from punt_lux.display.kept_layout import KeptLayout
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
-from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.tiling.tile_layout import TileLayout
 from punt_lux.display.window_placement import WindowPlacement
@@ -19,17 +19,18 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from punt_lux.display.content_fits import ContentFits
+    from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.settings import Choice
+    from punt_lux.display.settings.rooms_file import RoomsFile
+    from punt_lux.display.theme.lux_theme import LuxTheme
     from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.hub_id import HubId
 
 __all__ = ["TiledFrames"]
-
-_DEFAULT_THEME = LuxTheme.dark()
 
 
 @final
@@ -42,15 +43,19 @@ class TiledFrames:
     """
 
     _layout: TileLayout
+    _dock: DockBar
     _driver: LayoutDriver
     _scenes: SceneReplica
     _fits: ContentFits
     _floats: FloatGeometry
+    _kept: KeptLayout
     _tile_pending: bool
     __slots__ = (
+        "_dock",
         "_driver",
         "_fits",
         "_floats",
+        "_kept",
         "_layout",
         "_scenes",
         "_tile_pending",
@@ -70,8 +75,27 @@ class TiledFrames:
         self._scenes = scenes
         self._fits = fits
         self._floats = FloatGeometry()
+        self._kept = KeptLayout(self._layout, self._floats, fits)
         self._tile_pending = False
+        self._dock = DockBar(scenes)
         return self
+
+    def keep(
+        self,
+        record_error: ErrorRecorder,
+        file: RoomsFile | None = None,  # PY-TS-14 OK: None is the user's own file
+    ) -> None:
+        """Restore the saved layout, and keep it up to date from here on."""
+        self._kept.start(record_error, file)
+
+    def save(self) -> None:
+        """Save the layout as it stands now, as the Display stops."""
+        self._kept.save()
+
+    def dock_order(self, docked: Sequence[Frame]) -> list[Frame]:
+        """Return the docked frames from left to right."""
+        rank = self._layout.dock_rank
+        return sorted(docked, key=lambda f: rank(HubScopedKey(f.hub, f.frame_id)))
 
     @property
     def is_tiling(self) -> bool:
@@ -88,13 +112,10 @@ class TiledFrames:
         """Return the frame typed keys reach."""
         return self._layout.input_owner
 
-    def set_tiling(self, *, on: bool) -> None:
-        """Turn tiling on or off; frames keep their place in the tree either way."""
-        self._layout.set_tiling(on=on)
-
     def undock_last(self) -> None:
         """Bring back the frame docked latest, tiled or floating as it was."""
-        self._scenes.restore_last_docked()
+        if docked := self.dock_order(self._scenes.docked_frames()):
+            self._scenes.raise_frame(docked[-1].frame_id, docked[-1].hub)
 
     def apply(self, action: LayoutAction) -> None:
         """Do what ``action`` asks to the selected frame."""
@@ -106,12 +127,7 @@ class TiledFrames:
 
     def toggle_tiling(self) -> None:
         """Flip tiling, as the Lux > Settings switch does."""
-        self.set_tiling(on=not self.is_tiling)
-
-    @property
-    def has_floating(self) -> bool:
-        """Return whether any frame floats above the tiles."""
-        return self._layout.has_floating
+        self._layout.set_tiling(on=not self._layout.is_tiling)
 
     @property
     def can_tile_all(self) -> bool:
@@ -119,8 +135,8 @@ class TiledFrames:
 
         A docked frame counts, and a floating one in the current Room.
         """
-        return self.is_tiling and (
-            bool(self._scenes.docked_frames()) or self.has_floating
+        return self._layout.is_tiling and (
+            bool(self._scenes.docked_frames()) or self._layout.has_floating
         )
 
     def tile_all(self) -> None:
@@ -143,10 +159,6 @@ class TiledFrames:
         """Return the Rooms the dock bar lists."""
         return self._layout.rooms.entries()
 
-    def offered_rooms(self) -> tuple[int, ...]:
-        """Return the Rooms a frame may be moved to from a menu."""
-        return self._layout.rooms.offered()
-
     def room_of(self, frame: HubScopedKey) -> int:
         """Return the Room of a frame on screen.
 
@@ -165,7 +177,7 @@ class TiledFrames:
         imgui: Any,
         *,
         shows_names: bool = True,
-        theme: LuxTheme = _DEFAULT_THEME,
+        theme: LuxTheme,
         panel_held: bool = False,
     ) -> WindowPlacement:
         """Reconcile the layout with ``frames`` and place each of them for this pass.
@@ -178,8 +190,13 @@ class TiledFrames:
         region = viewport.work_size
         bounds = self._bounds(viewport.work_pos, region)
         keys = [HubScopedKey(f.hub, f.frame_id) for f in frames]
-        docked = {HubScopedKey(f.hub, f.frame_id) for f in self._scenes.docked_frames()}
-        self._layout.sync(keys, bounds, docked)
+        docked = [HubScopedKey(f.hub, f.frame_id) for f in self._scenes.docked_frames()]
+        closed = self._scenes.take_closed()
+        self._floats.fit(bounds)
+        self._layout.sync(keys, bounds, docked, closed)
+        for gone in closed:
+            self._floats.forget(gone)
+            self._fits.forget(gone)
         self._forget_departed(frames)
         if self._tile_pending:
             self._tile_pending = False
@@ -187,6 +204,8 @@ class TiledFrames:
         placements = {
             k: self._floats.decide(k, self._layout.placement(k)) for k in keys
         }
+        self._driver.note_typing(imgui)
+        self._kept.hold(is_dragging=imgui.is_any_mouse_down())
         return WindowPlacement.for_pass(
             region,
             placements=placements,
@@ -238,7 +257,7 @@ class TiledFrames:
 
     def paint_dock(self, imgui: Any, addressing: AddressRendering) -> None:
         """Paint the dock bar tiles leave room for, and act on a click in it."""
-        DockBar(imgui, self._scenes, addressing).render(self)
+        self._dock.render(imgui, addressing, self)
 
     @staticmethod
     def _bounds(origin: Any, region: Any) -> Rect:

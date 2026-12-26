@@ -72,7 +72,8 @@ class Desk:
 
     def sync(self) -> None:
         on_screen = [f for f in self.open if f not in self.port.docked]
-        self.layout.sync(on_screen, REGION, self.port.docked)
+        docked = [f for f in self.open if f in self.port.docked]
+        self.layout.sync(on_screen, REGION, docked)
 
     def apply(self, action: TileAction | SwitchRoom | MoveToRoom) -> None:
         self.layout.apply(action)
@@ -239,7 +240,6 @@ def test_an_occupied_room_stays_and_numbers_do_not_shift() -> None:
     desk = Desk(A, B)
     desk.apply(MoveToRoom(7))
     assert desk.numbers() == [1, 2, 3, 4, 7]
-    assert desk.layout.rooms.offered() == (1, 2, 3, 4, 5, 7)
 
 
 def test_there_is_no_eleventh_room() -> None:
@@ -251,7 +251,7 @@ def test_there_is_no_eleventh_room() -> None:
     for number in range(5, 11):
         desk.apply(SwitchRoom(number))
         desk.arrive(key(str(number)))
-    assert desk.layout.rooms.offered() == tuple(range(1, Rooms.MAX_COUNT + 1))
+    assert desk.numbers() == list(range(1, Rooms.MAX_COUNT + 1))
 
 
 ACTIONS: tuple[TileAction | SwitchRoom | MoveToRoom, ...] = (

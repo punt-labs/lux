@@ -373,8 +373,21 @@ class WindowPlacement:
                     min(max(self._MIN_BANDS[0] * band, title_floor), max_width),
                     self._MIN_BANDS[1] * band,
                 ),
-                (max_width, self.max_height(frame)),
+                (max_width, self._tallest(frame, imgui, title)),
             )
+
+    def _tallest(self, frame: Frame, imgui: Any, title: str) -> float:
+        """Return the height cap, never less than an open window already has.
+
+        The cap bounds a fit to content. It comes from the frame cascade slot,
+        which a restart can change under a window returned at its saved size. A
+        frame freed from a tile still has the tile height, so it is capped.
+        """
+        cap = self.max_height(frame)
+        window = imgui.internal.find_window_by_name(title)
+        if window is None or self.of(frame).mode is Mode.FREE_AGAIN:
+            return cap
+        return max(cap, float(window.size_full.y))
 
     def max_height(self, frame: Frame) -> float:
         """Return the tallest a content-fit frame opens: a page reads top to bottom.

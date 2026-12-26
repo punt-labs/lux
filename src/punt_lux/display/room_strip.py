@@ -16,6 +16,7 @@ from punt_lux.display.theme.worn_palette import WornPalette
 from punt_lux.display.tiling.tile_action import MoveToRoom, SwitchRoom
 
 if TYPE_CHECKING:
+    from punt_lux.display.room_wheel import RoomWheel
     from punt_lux.display.theme.palette import Rgba
     from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
@@ -80,6 +81,20 @@ class RoomStrip:
                 return (MoveToRoom(room.number),)
         return ()
 
+    def scrolled(self, wheel: RoomWheel, *, hovered: bool) -> tuple[LayoutAction, ...]:
+        """Return the Room this frame's wheel movement over the chips asks for.
+
+        Wheel down goes to the next chip and up to the previous, stopping at the
+        ends. hovered is false while a menu or popup covers the bar.
+        """
+        if not (hovered and self._is_over_strip()):
+            wheel.reset()
+            return ()
+        notches = wheel.turn(self._imgui.get_io().mouse_wheel)
+        here = next(i for i, room in enumerate(self._rooms) if room.is_current)
+        there = min(max(here - notches, 0), len(self._rooms) - 1)
+        return () if there == here else (SwitchRoom(self._rooms[there].number),)
+
     def _colours(self, room: RoomEntry) -> tuple[Rgba, Rgba]:
         """Return a chip's fill and number colour by what its Room holds."""
         palette = WornPalette.current()
@@ -94,6 +109,13 @@ class RoomStrip:
     def _left_of(self, index: int) -> float:
         step = Scale.px(self._SIDE) + Scale.px(self._GAP)
         return float(self._origin.x + index * step)
+
+    def _is_over_strip(self) -> bool:
+        mouse = self._imgui.get_mouse_pos()
+        return bool(
+            self._origin.x <= mouse.x < self.right
+            and self._origin.y <= mouse.y <= self._origin.y + Scale.px(self._SIDE)
+        )
 
     def _is_over(self, index: int) -> bool:
         mouse = self._imgui.get_mouse_pos()

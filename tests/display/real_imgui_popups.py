@@ -141,7 +141,7 @@ class RealImguiPopups:
 
     def untile(self) -> None:
         """Float the frames, so their geometry is their content's, not a tile's."""
-        self._server._tiles.set_tiling(on=False)
+        self._server._tiles.toggle_tiling()
 
     def destroy(self) -> None:
         """Tear the ImGui context down."""

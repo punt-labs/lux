@@ -75,6 +75,8 @@ class SceneEviction:
         was_oldest = frame.scene_order[:1] == [scene_id]
         if self._disposer.dismiss_framed_scene(frame, scene_id, cause):
             self._disposer.dispose_frame(frame.frame_id, frame.hub)
+            if cause != "purged":  # a purged frame was lost, and keeps its place
+                self._book.note_closed(HubScopedKey(frame.hub, frame.frame_id))
             return
         frame_key = HubScopedKey(frame.hub, frame.frame_id)
         carried = facts_after if was_oldest else self._owner_facts.rows_for(frame_key)

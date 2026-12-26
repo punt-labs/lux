@@ -237,7 +237,9 @@ class RenderLoop:
         """
         from imgui_bundle import immapp
 
-        DisplaySetup.keep_settings(self._saved, self._query_router.record_error)
+        record_error = self._query_router.record_error
+        DisplaySetup.keep_settings(self._saved, record_error)
+        self._tiles.keep(record_error)
         runner_params = DisplaySetup.parameters()
         self._chrome.configure(runner_params)
         runner_params.callbacks.post_init = self._on_post_init
@@ -269,6 +271,7 @@ class RenderLoop:
         """Release graphics resources before the window closes."""
         TerminalActivity.close()
         self._saved.save_owed()
+        self._tiles.save()
         self._textures.cleanup()
         self._intake.window_closing()
         logger.info("Display server stopped")

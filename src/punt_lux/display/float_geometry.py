@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
+from punt_lux.display.tiling.place_key import PlaceKey
 from punt_lux.display.tiling.placement import Mode, Placement
+from punt_lux.wire.model.geometry import Rect
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
-    from punt_lux.wire.model.geometry import Rect
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["FloatGeometry"]
@@ -25,22 +26,51 @@ class FloatGeometry:
     When a displaced frame floats again the layout puts it back at the rect it
     last painted floating (whether that size came from its content, its
     declaration or the user's hand), or places it afresh if it has none. A frame
-    that left keeps its mark for good: one key per departed frame id, which is
-    no more than ImGui keeps of its window. Display-local: never sent to the Hub.
+    that is lost keeps its rect for its return; only a closed one gives it up.
+    Display-local: never sent to the Hub.
     """
 
     _FLOATING: ClassVar[frozenset[Mode]] = frozenset({Mode.FREE, Mode.FLOATING})
     _TILES: ClassVar[frozenset[Mode]] = frozenset({Mode.TILED, Mode.FULLSCREEN})
+    _LIMIT: ClassVar[int] = 128  # rects kept; the longest untouched goes first
 
-    _rects: dict[HubScopedKey, Rect]
-    _displaced: set[HubScopedKey]
-    __slots__ = ("_displaced", "_rects")
+    _rects: dict[PlaceKey, Rect]
+    _displaced: set[PlaceKey]
+    _held: dict[PlaceKey, Rect]  # where a frame is shown while its own rect cannot fit
+    _region: Rect  # where a returning frame must lie; empty until known
+    __slots__ = ("_displaced", "_held", "_rects", "_region")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._rects = {}
         self._displaced = set()
+        self._held = {}
+        self._region = Rect(0.0, 0.0, 0.0, 0.0)
         return self
+
+    def fit(self, region: Rect) -> None:
+        """Hold returning frames inside region, between the two bars."""
+        self._region = region
+
+    @property
+    def rects(self) -> dict[PlaceKey, Rect]:
+        """Return each frame's last floating rect."""
+        return dict(self._rects)
+
+    def restore(self, rects: Mapping[PlaceKey, Rect]) -> None:
+        """Take saved rects; each frame returns to its own when it floats."""
+        self._rects = dict(rects)
+        self._displaced = set(rects)
+        self._held = {}
+
+    def forget(self, frame: HubScopedKey) -> None:
+        """Give up the rect of ``frame``: it was closed.
+
+        It stays displaced, so it opens as new, not where ImGui last had it.
+        """
+        self._rects.pop(PlaceKey.of(frame), None)
+        self._held.pop(PlaceKey.of(frame), None)
+        self._displaced.add(PlaceKey.of(frame))
 
     def remember(self, frame: HubScopedKey, painted: Rect, *, is_open: bool) -> None:
         """Record the rect a floating ``frame`` painted this pass, if it is open.
@@ -48,8 +78,17 @@ class FloatGeometry:
         A collapsed window is only its title bar; that height is not the frame's
         size, so it is not kept.
         """
-        if is_open:
-            self._rects[frame] = painted
+        if not is_open:
+            return
+        place = PlaceKey.of(frame)
+        if self._held.get(place) == painted:
+            return  # still where it was put to fit; its own rect stands
+        self._held.pop(place, None)
+        if self._rects.get(place) != painted:
+            self._rects.pop(place, None)  # newest last
+            self._rects[place] = painted
+        while len(self._rects) > self._LIMIT:
+            del self._rects[next(iter(self._rects))]
 
     def decide(self, frame: HubScopedKey, placement: Placement) -> Placement:
         """Return ``placement``, or the return placement when ``frame`` floats again.
@@ -59,22 +98,50 @@ class FloatGeometry:
         it never did; every other pass the layout's placement stands, so the user's
         moves and resizes stick.
         """
+        place = PlaceKey.of(frame)
         if placement.mode in self._TILES:
-            self._displaced.add(frame)
-        elif placement.mode in self._FLOATING and frame in self._displaced:
-            self._displaced.discard(frame)
-            return self._returning(frame, placement)
+            self._displaced.add(place)
+            self._held.pop(place, None)
+        elif placement.mode in self._FLOATING and place in self._displaced:
+            self._displaced.discard(place)
+            return self._returning(place, placement)
+        elif placement.mode in self._FLOATING and place in self._held:
+            return self._refitted(place, placement)
         return placement
 
-    def _returning(self, frame: HubScopedKey, placement: Placement) -> Placement:
-        if (rect := self._rects.get(frame)) is not None:
-            return Placement(Mode.RETURNING, rect)
+    def _returning(self, place: PlaceKey, placement: Placement) -> Placement:
+        if (rect := self._rects.get(place)) is not None:
+            return Placement(Mode.RETURNING, self._shown(place, rect))
         if placement.mode is Mode.FLOATING:
             return Placement(Mode.RETURNING, placement.rect)
         return Placement(Mode.FREE_AGAIN, placement.rect)
 
+    def _refitted(self, place: PlaceKey, placement: Placement) -> Placement:
+        """Move a held frame when the area has changed, else leave it be."""
+        before, rect = self._held[place], self._rects[place]
+        if self._inside(rect) == before:
+            return placement
+        return Placement(Mode.RETURNING, self._shown(place, rect))
+
+    def _shown(self, place: PlaceKey, rect: Rect) -> Rect:
+        """Return where to show ``rect``, noting when that is not ``rect`` itself."""
+        shown = self._inside(rect)
+        if shown == rect:
+            self._held.pop(place, None)
+        else:
+            self._held[place] = shown
+        return shown
+
+    def _inside(self, rect: Rect) -> Rect:
+        area = self._region
+        if not (area.width and area.height):
+            return rect
+        width = min(rect.width, area.width)
+        height = min(rect.height, area.height)
+        x = min(max(rect.x, area.x), area.x + area.width - width)
+        y = min(max(rect.y, area.y), area.y + area.height - height)
+        return Rect(x, y, width, height)
+
     def keep_only(self, frames: Iterable[HubScopedKey]) -> None:
-        """Forget the rect of every frame not in ``frames``, and mark it displaced."""
-        keep = set(frames)
-        self._displaced |= self._rects.keys() - keep
-        self._rects = {k: v for k, v in self._rects.items() if k in keep}
+        """Mark every frame not in ``frames`` displaced; its rect stays."""
+        self._displaced |= self._rects.keys() - {PlaceKey.of(f) for f in frames}

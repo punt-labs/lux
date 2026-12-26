@@ -106,14 +106,19 @@ class FakeGeomImgui:
         return _Vec(105.0, 46.0)
 
 
+def no_window(_label: str) -> None:
+    """Find no window: every frame is new to this ImGui."""
+
+
 def fake_imgui_internal() -> SimpleNamespace:
     """Return ``imgui.internal`` for a scripted ImGui: a window nothing resizes."""
     return SimpleNamespace(
+        find_window_by_name=no_window,
         get_current_window=lambda: SimpleNamespace(
             content_size=SimpleNamespace(x=0.0, y=0.0),
             resize_border_held=-1,
             auto_fit_only_grows=True,
             scrollbar_y=False,
             auto_fit_frames_y=0,
-        )
+        ),
     )

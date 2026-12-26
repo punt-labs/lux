@@ -83,3 +83,12 @@ def test_a_dead_hubs_scene_is_swept() -> None:
     departure.sweep.run(_HUB, frozenset(), frozenset({_HUB}))
 
     assert disposer.dismissed == [("f", "s1")]
+
+
+def test_a_swept_scene_is_purged_so_its_frame_keeps_its_place() -> None:
+    departure, book, disposer = _departure()
+    _hold(book, "s1", "f")
+
+    departure.sweep.run(_HUB, frozenset(), frozenset({_HUB}))
+
+    assert disposer.causes == ["purged"]

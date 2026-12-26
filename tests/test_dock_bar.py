@@ -24,7 +24,7 @@ from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from punt_lux.display.replica import SceneReplica
     from punt_lux.display.tiling.tile_action import LayoutAction
@@ -136,7 +136,8 @@ class _FakeImGui:
     _clicked: bool
     _covered: bool
     _button: str
-    __slots__ = ("_button", "_clicked", "_covered", "_mouse", "draw")
+    _wheel: float
+    __slots__ = ("_button", "_clicked", "_covered", "_mouse", "_wheel", "draw")
 
     def __new__(
         cls,
@@ -145,8 +146,10 @@ class _FakeImGui:
         clicked: bool = False,
         covered: bool = False,
         button: str = "left",
+        wheel: float = 0.0,
     ) -> Self:
         self = super().__new__(cls)
+        self._wheel = wheel
         self.draw = _DrawList()
         self._mouse = mouse if mouse is not None else _Vec(-1.0, -1.0)
         self._clicked = clicked
@@ -205,6 +208,9 @@ class _FakeImGui:
 
     def get_mouse_pos(self) -> _Vec:
         return self._mouse
+
+    def get_io(self) -> SimpleNamespace:
+        return SimpleNamespace(mouse_wheel=self._wheel)
 
     def is_mouse_clicked(self, button: str) -> bool:
         return self._clicked and button == self._button
@@ -271,9 +277,12 @@ class _FakeRooms:
     def reclaim_focus(self) -> None:
         self.reclaimed += 1
 
+    def dock_order(self, docked: Sequence[Frame]) -> list[Frame]:
+        return list(docked)
 
-def _bar(scenes: _FakeScenes, imgui: _FakeImGui) -> DockBar:
-    return DockBar(imgui, cast("SceneReplica", scenes), AddressRendering())
+
+def _bar(scenes: _FakeScenes) -> DockBar:
+    return DockBar(cast("SceneReplica", scenes))
 
 
 _PILL_X = 140.0  # inside the first pill, right of four chips
@@ -293,7 +302,7 @@ def test_the_bar_is_there_with_nothing_docked_and_has_no_rule() -> None:
     scenes = _FakeScenes(
         {"f1": _frame("f1", "Board", visibility=FrameVisibility.ON_SCREEN)}
     )
-    _bar(scenes, imgui).render(_FakeRooms())
+    _bar(scenes).render(imgui, AddressRendering(), _FakeRooms())
 
     assert _chips(imgui) == ["1", "2", "3", "4"]
     assert _pills(imgui) == []
@@ -308,15 +317,34 @@ def test_a_click_on_a_chip_asks_for_its_room(button: str, action: LayoutAction) 
     second = _Vec(10.0 + 24.0 + 10.0, _BAR_Y)
     rooms = _FakeRooms()
     imgui = _FakeImGui(mouse=second, clicked=True, button=button)
-    _bar(_FakeScenes({}), imgui).render(rooms)
+    _bar(_FakeScenes({})).render(imgui, AddressRendering(), rooms)
 
     assert rooms.asked == [action]
+
+
+def test_the_wheel_over_the_chips_asks_for_the_next_room() -> None:
+    rooms = _FakeRooms()
+    imgui = _FakeImGui(mouse=_Vec(20.0, _BAR_Y), wheel=-1.0)
+    _bar(_FakeScenes({})).render(imgui, AddressRendering(), rooms)
+
+    assert rooms.asked == [SwitchRoom(2)]
+
+
+def test_parts_of_a_wheel_notch_add_up_from_one_frame_to_the_next() -> None:
+    rooms = _FakeRooms()
+    bar = _bar(_FakeScenes({}))
+    half = _FakeImGui(mouse=_Vec(20.0, _BAR_Y), wheel=-0.5)
+
+    bar.render(half, AddressRendering(), rooms)
+    bar.render(half, AddressRendering(), rooms)
+
+    assert rooms.asked == [SwitchRoom(2)]
 
 
 def test_a_click_on_a_chip_under_another_window_does_nothing() -> None:
     rooms = _FakeRooms()
     imgui = _FakeImGui(mouse=_Vec(20.0, _BAR_Y), clicked=True, covered=True)
-    _bar(_FakeScenes({}), imgui).render(rooms)
+    _bar(_FakeScenes({})).render(imgui, AddressRendering(), rooms)
 
     assert rooms.asked == []
 
@@ -331,7 +359,7 @@ def test_ten_chips_are_never_dropped_and_the_ellipsis_always_shows(
         for i in range(12)
     }
     imgui = _FakeImGui()
-    _bar(_FakeScenes(docked), imgui).render(_FakeRooms(10))
+    _bar(_FakeScenes(docked)).render(imgui, AddressRendering(), _FakeRooms(10))
 
     assert _chips(imgui) == [str(n) for n in range(1, 11)]
     assert _pills(imgui)[-1] == "..."
@@ -348,7 +376,7 @@ def test_the_bar_holds_the_docked_frames_and_leaves_the_on_screen_ones_out() -> 
             "f2": _frame("f2", "Up", visibility=FrameVisibility.ON_SCREEN),
         }
     )
-    _bar(scenes, imgui).render(_FakeRooms())
+    _bar(scenes).render(imgui, AddressRendering(), _FakeRooms())
 
     assert _pills(imgui) == ["Docked"]
 
@@ -358,9 +386,9 @@ def test_a_pill_reads_the_title_the_seam_gives_not_the_raw_frame_title() -> None
     imgui = _FakeImGui()
     scenes = _FakeScenes({"f1": _frame("f1", "Vox", visibility=FrameVisibility.DOCKED)})
     scenes.frames["f1"].heading.relabel("lux")
-    bar = DockBar(imgui, cast("SceneReplica", scenes), AddressRendering())
+    bar = _bar(scenes)
 
-    bar.render(_FakeRooms())
+    bar.render(imgui, AddressRendering(), _FakeRooms())
 
     assert _pills(imgui) == ["lux :: Vox"]
 
@@ -371,7 +399,7 @@ def test_the_bar_spans_the_viewport_along_its_bottom_edge() -> None:
     scenes = _FakeScenes(
         {"f1": _frame("f1", "Board", visibility=FrameVisibility.DOCKED)}
     )
-    _bar(scenes, imgui).render(_FakeRooms())
+    _bar(scenes).render(imgui, AddressRendering(), _FakeRooms())
 
     chrome = imgui.draw.rects[0]
     left, top, right, bottom = chrome
@@ -390,7 +418,7 @@ def test_each_pill_sits_inside_the_bar_and_pills_do_not_overlap() -> None:
             "f2": _frame("f2", "Second", visibility=FrameVisibility.DOCKED),
         }
     )
-    _bar(scenes, imgui).render(_FakeRooms())
+    _bar(scenes).render(imgui, AddressRendering(), _FakeRooms())
 
     bar_top = _VIEWPORT_H - DockBar.height()
     # The strip, its line, four chips and the rule come before the pills.
@@ -408,7 +436,7 @@ def test_clicking_a_pill_restores_its_frame_and_asks_for_focus() -> None:
     imgui = _FakeImGui(mouse=on_pill, clicked=True)
     frame = _frame("f1", "Board", visibility=FrameVisibility.DOCKED)
     scenes = _FakeScenes({"f1": frame})
-    _bar(scenes, imgui).render(_FakeRooms())
+    _bar(scenes).render(imgui, AddressRendering(), _FakeRooms())
 
     assert frame.is_on_screen
     assert scenes.focused == ["f1"]
@@ -419,7 +447,7 @@ def test_a_click_under_another_window_leaves_the_pill_alone() -> None:
     imgui = _FakeImGui(mouse=_Vec(_PILL_X, _BAR_Y), clicked=True, covered=True)
     frame = _frame("f1", "Board", visibility=FrameVisibility.DOCKED)
     scenes = _FakeScenes({"f1": frame})
-    _bar(scenes, imgui).render(_FakeRooms())
+    _bar(scenes).render(imgui, AddressRendering(), _FakeRooms())
 
     assert frame.is_docked
     assert scenes.focused == []
@@ -435,7 +463,7 @@ def test_pills_that_run_out_of_room_end_in_an_ellipsis() -> None:
             for i in range(8)
         }
     )
-    _bar(scenes, imgui).render(_FakeRooms())
+    _bar(scenes).render(imgui, AddressRendering(), _FakeRooms())
 
     painted = _pills(imgui)
     assert painted[-1] == "..."
@@ -449,7 +477,7 @@ def test_the_line_above_the_dock_is_one_whole_pixel() -> None:
     scenes = _FakeScenes(
         {"f1": _frame("f1", "Board", visibility=FrameVisibility.DOCKED)}
     )
-    _bar(scenes, imgui).render(_FakeRooms())
+    _bar(scenes).render(imgui, AddressRendering(), _FakeRooms())
 
     top = _VIEWPORT_H - DockBar.height()
 
@@ -470,7 +498,7 @@ def test_a_click_on_an_empty_part_of_the_bar_hands_the_keys_back(
     rooms = _FakeRooms()
     imgui = _FakeImGui(mouse=_Vec(x, _BAR_Y), clicked=True, button=button)
 
-    _bar(_FakeScenes({}), imgui).render(rooms)
+    _bar(_FakeScenes({})).render(imgui, AddressRendering(), rooms)
 
     assert (rooms.reclaimed, rooms.asked) == (1, [])
 
@@ -479,6 +507,6 @@ def test_a_click_that_lands_on_another_window_is_not_the_bars() -> None:
     rooms = _FakeRooms()
     imgui = _FakeImGui(mouse=_Vec(700.0, _BAR_Y), clicked=True, covered=True)
 
-    _bar(_FakeScenes({}), imgui).render(rooms)
+    _bar(_FakeScenes({})).render(imgui, AddressRendering(), rooms)
 
     assert rooms.reclaimed == 0

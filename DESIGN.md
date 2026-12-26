@@ -11944,5 +11944,38 @@ first unit.
 **Consequences.**
 
 - The dock bar always takes one bar's height from the tiles.
-- Rooms are not saved yet: a Display restart puts every frame in Room 1.
 - A new frame opens in the Room on screen, whoever sent it.
+
+## DES-145: The layout survives a Display restart
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-25
+
+**Tracker:** PL-2413
+
+**Builds on:** DES-141 (saved settings), DES-144 (Rooms).
+
+**Context.** Restarting the Display put every frame in one Room in arrival
+order, which undid the user's arrangement on each upgrade. This is the second
+unit of [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
+
+**Decision.**
+
+1. *A place outlives its frame.* A Room keeps every frame's place in its split
+   tree. A place whose frame is absent takes no space, and the frame takes it
+   back whenever it arrives, in any order. There is no timeout.
+2. *Closed is forgotten, lost is kept.* Only a frame closed by the user or its
+   owner loses its place. The 64 most recently lost places are kept.
+3. *Restoring never takes the keys.* A returning frame is selected only if it
+   was the selection and the user has not acted in that Room since.
+4. *One file, `~/.punt-labs/lux/rooms.json`,* under the rules of DES-141. It is
+   written once the layout is still, and on a normal stop. A file it cannot
+   read, or from a newer version, is set aside with a warning.
+5. *The mouse wheel over the Room numbers switches Rooms,* one per notch,
+   stopping at both ends as Ubuntu's workspace switcher does.
+
+**Consequences.**
+
+- A layout fault can outlive a restart. Deleting `rooms.json` resets it.
+- Full screen is not saved.

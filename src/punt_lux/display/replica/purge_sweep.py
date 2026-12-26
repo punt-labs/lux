@@ -42,4 +42,4 @@ class PurgeSweep:
         for frame_key, scene_id in self._purge.candidates(hub, manifest, live_hubs):
             frame = self._book.frame(frame_key.local, frame_key.hub)
             if frame is not None:
-                self._departure.of_dismissal(frame, scene_id)
+                self._departure.of_purge(frame, scene_id)

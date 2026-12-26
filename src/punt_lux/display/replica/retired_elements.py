@@ -13,7 +13,9 @@ if TYPE_CHECKING:
 
 __all__ = ["RetiredCause", "RetiredElements"]
 
-type RetiredCause = Literal["replaced", "cleared", "dismissed", "frame_closed", "moved"]
+type RetiredCause = Literal[
+    "replaced", "cleared", "dismissed", "frame_closed", "moved", "purged"
+]
 
 
 @final
