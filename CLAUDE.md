@@ -409,7 +409,7 @@ probcli.
 
 ## Ethos & Delegation
 
-Identity: `agent: claude` per `.punt-labs/ethos.yaml`. The registry at `.punt-labs/ethos/` is **vendored** (not a submodule) and holds only lux's roster — 15 members on the `lux` team (`teams/lux.yaml`): the operator, the COO and 13 specialists, not the org's full engineering roster. Upstream changes to `punt-labs/team` don't propagate; a real org-standard change worth pulling in gets deliberately synced by copying the specific files. Persona tuning for lux (e.g. rmh's tool list) lives here and never leaks to other repos.
+Identity: `agent: claude` per `.punt-labs/ethos.yaml`. The registry at `.punt-labs/ethos/` is **vendored** (not a submodule) and holds only lux's roster — 15 members on the `lux` team (`teams/lux.yaml`): the operator, the COO and 13 specialists — plus the `opencode` identity for OpenCode sessions, not the org's full engineering roster. Upstream changes to `punt-labs/team` don't propagate; a real org-standard change worth pulling in gets deliberately synced by copying the specific files. Persona tuning for lux (e.g. rmh's tool list) lives here and never leaks to other repos.
 
 All code delegation uses ethos missions. Every non-trivial delegation has two phases: (1) **design mission** — describes problem, constraints, and invariants but does NOT prescribe a write set; (2) **implementation mission** — uses the write set produced by the design phase. The design mission's output IS the write set — the specialist decides what to create, split, or extract.
 
@@ -417,7 +417,7 @@ The COO must not read implementation files before writing the design spec. "Add 
 
 ### Why these pairings
 
-Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, interaction — designed by `dna` and reviewed by `edt`; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — written by `rmh` (Python) and `mdm` (CLI, MCP tools), with `djb` reviewing the IPC trust boundary. The protocol is the contract between these domains. A new element kind therefore takes two missions, one from each domain: design, then implementation.
+Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, interaction — designed by `dna` and reviewed by `edt`; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — written by `rmh` (Python) and `mdm` (CLI, MCP tools), with `djb` reviewing the IPC trust boundary. The protocol is the contract between these domains. A new element kind therefore draws on both: in its `standard` pipeline, `dna` and `edt` take the design stage, and `rmh` and `gvr` take the implement stage.
 
 | Task type | Worker | Evaluator |
 |-----------|--------|-----------|
