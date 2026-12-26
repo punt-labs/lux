@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import TYPE_CHECKING, Self
+import time
+from collections.abc import Callable, Iterator
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.session_ids import SessionIds
 from punt_lux.pty.session_labels import SessionLabels
+from punt_lux.pty.session_name import SessionName
 from punt_lux.pty.session_refusal import SessionNotFoundError
 from punt_lux.pty.session_spec import SessionSpec
 
@@ -22,9 +24,16 @@ class LiveSessions:
     _sessions: dict[str, TerminalSession]
     _ids: SessionIds
     _labels: SessionLabels
+    _clock: Callable[[], float]
+    _next_look: float
+    _renamed: list[str]
 
-    def __new__(cls) -> Self:
+    # How often each shell's foreground leader is looked at.
+    LOOK_S: ClassVar[float] = 0.25
+
+    def __new__(cls, clock: Callable[[], float] = time.monotonic) -> Self:
         self = super().__new__(cls)
+        self._clock, self._next_look, self._renamed = clock, 0.0, []
         self._sessions = {}
         self._ids = SessionIds.fresh()
         self._labels = SessionLabels()
@@ -48,15 +57,37 @@ class LiveSessions:
         session = self._sessions.get(name)
         return session if session is not None and session.live else None
 
-    def spec(self, request: NewRequest, launcher: Launcher) -> SessionSpec:
-        """Name a session about to start: a fresh id and a label no other one holds."""
+    def spec(
+        self, request: NewRequest, launcher: Launcher
+    ) -> tuple[SessionSpec, SessionName]:
+        """Name a session about to start: a fresh id and a label no other reserves."""
         label = self._labels.unique(request.label, launcher.name)
-        return SessionSpec(self._ids.next(), label, request, launcher)
+        if request.label:
+            naming = SessionName.given(label)
+        elif launcher.name:
+            naming = SessionName.launched(label)
+        else:
+            naming = SessionName(label)
+        return SessionSpec(self._ids.next(), request, launcher), naming
 
     def add(self, session: TerminalSession) -> None:
         """Hold ``session`` and reserve its label."""
-        self._labels.claim(session)
+        self._renamed += self._labels.claim(session)
         self._sessions[session.name] = session
+
+    def renames(self) -> tuple[str, ...]:
+        """Follow each shell's program; return the sessions renamed since asked."""
+        renamed, self._renamed = self._renamed, []
+        if (now := self._clock()) >= self._next_look:
+            self._next_look = now + self.LOOK_S
+            renamed += [
+                session.name
+                for session in self._sessions.values()
+                if session.running
+                and session.naming.follows
+                and self._labels.follow(session.name, session.followed_name())
+            ]
+        return tuple(n for n in dict.fromkeys(renamed) if n in self._sessions)
 
     def get(self, name: str) -> TerminalSession:
         """Return the held session ``name``; ``KeyError`` when none is held."""

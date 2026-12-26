@@ -18,8 +18,10 @@ pytest.importorskip("pyghostty")
 
 from punt_lux.pty.core import SessionCore
 from punt_lux.pty.holder import PtyHolder
+from punt_lux.pty.program_watch import ProgramWatch
 from punt_lux.pty.server import PtyServer
 from punt_lux.pty.session import TerminalSession
+from punt_lux.pty.session_name import SessionName
 from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.attach import AttachRequest
@@ -155,7 +157,11 @@ def test_a_holder_offers_its_master_only_while_it_will_be_read() -> None:
 
 def test_a_session_that_is_not_running_offers_no_descriptors() -> None:
     process = FakeProcess(descriptors=(7,))
-    session = TerminalSession(SessionSpec("t1", "one", NewRequest(1, "one")), process)
+    session = TerminalSession(
+        SessionSpec("t1", NewRequest(1, "one")),
+        process,
+        ProgramWatch(process, SessionName.given("one")),
+    )
     assert session.wake_descriptors() == (7,)
     session.close()
     assert session.wake_descriptors() == ()

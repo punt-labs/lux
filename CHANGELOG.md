@@ -11,6 +11,11 @@
   in the Room on screen. Agents already running pick this up when they restart.
 - OpenCode now sends the originating Lux terminal and tmux pane to the Hub
   for Room placement. Conversations on a shared server keep separate hints.
+- A terminal's name follows the program running in it. Run `top` and the frame
+  reads `top`; quit and it reads `Terminal N` again. A title the program sets is
+  used when there is one, and a second `vim` reads `vim (2)`. Terminals opened
+  from a launcher keep their name. This needs a restart of the terminal service,
+  which closes open terminals.
 
 ### Changed
 
@@ -19,9 +24,14 @@
   never reached Lux. macOS keeps Cmd+Option+number.
 - The Hub and the Display speak protocol 0.12: run `lux display restart` after
   upgrading. Terminals stay open.
+- A name too long for its tile's border is cut from the front, so the last part
+  stays readable.
 
 ### Fixed
 
+- The tails of letters such as g, p and y are no longer cut off in tile borders.
+- A shell opened in Lux no longer inherits `TMUX` variables from the terminal
+  service, so tmux starts in it normally.
 - A Lux shortcut held down no longer types into the terminal it moves to.
 
 ## [0.41.0] - 2026-12-26

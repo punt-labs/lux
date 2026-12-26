@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Self
 
-from punt_lux.terminal.ffi import Terminal
+from punt_lux.terminal.ffi import Terminal, terminal_title, watch_title
 
 
 class TerminalIO:
@@ -13,6 +13,7 @@ class TerminalIO:
 
     _native: Terminal
     _closed: bool
+    _title_callback: object  # a cffi callback, opaque to Python
 
     def __new__(cls, native: Terminal) -> Self:
         self = super().__new__(cls)
@@ -33,6 +34,18 @@ class TerminalIO:
     def on_reply(self, write: Callable[[bytes], None]) -> None:
         self._check_open()
         self._native.on_reply(write)
+
+    @property
+    def title(self) -> str:
+        """The title last set, as the program wrote it."""
+        self._check_open()
+        return terminal_title(self._native)
+
+    def on_title(self, changed: Callable[[], None]) -> None:
+        """Call ``changed`` whenever a feed sets the title."""
+        self._check_open()
+        # Held so the callback the library points at stays alive.
+        self._title_callback = watch_title(self._native, changed)
 
     def feed(self, data: bytes) -> None:
         self._check_open()

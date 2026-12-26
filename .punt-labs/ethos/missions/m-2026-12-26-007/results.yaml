@@ -1,0 +1,178 @@
+results:
+    - mission: m-2026-12-26-007
+      round: 1
+      created_at: "2026-12-26T17:56:45Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/user-guide.md
+          added: 8
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/session_events.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/display/theme/elided_name.py
+          added: 91
+          removed: 0
+        - path: src/punt_lux/display/theme/tile_name.py
+          added: 13
+          removed: 15
+        - path: src/punt_lux/pty/core.py
+          added: 11
+          removed: 4
+        - path: src/punt_lux/pty/environment.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/pty/foreground_program.py
+          added: 30
+          removed: 2
+        - path: src/punt_lux/pty/invocation.py
+          added: 136
+          removed: 0
+        - path: src/punt_lux/pty/live_sessions.py
+          added: 38
+          removed: 7
+        - path: src/punt_lux/pty/local_host.py
+          added: 24
+          removed: 0
+        - path: src/punt_lux/pty/name_follower.py
+          added: 80
+          removed: 0
+        - path: src/punt_lux/pty/name_text.py
+          added: 40
+          removed: 0
+        - path: src/punt_lux/pty/process_arguments.py
+          added: 71
+          removed: 0
+        - path: src/punt_lux/pty/program_title.py
+          added: 67
+          removed: 0
+        - path: src/punt_lux/pty/program_watch.py
+          added: 62
+          removed: 0
+        - path: src/punt_lux/pty/session.py
+          added: 28
+          removed: 4
+        - path: src/punt_lux/pty/session_birth.py
+          added: 25
+          removed: 7
+        - path: src/punt_lux/pty/session_labels.py
+          added: 58
+          removed: 18
+        - path: src/punt_lux/pty/session_name.py
+          added: 84
+          removed: 0
+        - path: src/punt_lux/pty/session_roster.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/pty/session_spec.py
+          added: 1
+          removed: 3
+        - path: src/punt_lux/pty/shown_window.py
+          added: 20
+          removed: 0
+        - path: src/punt_lux/pty/sync_plan.py
+          added: 8
+          removed: 7
+        - path: src/punt_lux/pty/terminal_keeper.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/pty/terminal_windows.py
+          added: 22
+          removed: 7
+        - path: src/punt_lux/terminal/ffi.py
+          added: 44
+          removed: 1
+        - path: src/punt_lux/terminal/ffi_terminal.py
+          added: 14
+          removed: 1
+        - path: tests/display/test_name_border.py
+          added: 54
+          removed: 0
+        - path: tests/display/theme/test_tile_border.py
+          added: 1
+          removed: 1
+        - path: tests/display/theme/test_tile_name.py
+          added: 1
+          removed: 1
+        - path: tests/display/theme/test_tile_name_ink.py
+          added: 103
+          removed: 0
+        - path: tests/pty/launchers.py
+          added: 1
+          removed: 1
+        - path: tests/pty/stub_hub.py
+          added: 12
+          removed: 2
+        - path: tests/pty/test_control_faults.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_exit_line.py
+          added: 6
+          removed: 2
+        - path: tests/pty/test_foreground_program.py
+          added: 39
+          removed: 0
+        - path: tests/pty/test_invocation.py
+          added: 82
+          removed: 0
+        - path: tests/pty/test_launcher_spawn_live.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_live_names.py
+          added: 91
+          removed: 0
+        - path: tests/pty/test_name_follower.py
+          added: 144
+          removed: 0
+        - path: tests/pty/test_process_arguments.py
+          added: 34
+          removed: 0
+        - path: tests/pty/test_program_title.py
+          added: 137
+          removed: 0
+        - path: tests/pty/test_session_core.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_session_endings.py
+          added: 4
+          removed: 4
+        - path: tests/pty/test_session_name.py
+          added: 117
+          removed: 0
+        - path: tests/pty/test_session_names.py
+          added: 14
+          removed: 13
+        - path: tests/pty/test_session_renames.py
+          added: 109
+          removed: 0
+        - path: tests/pty/test_sync_plan.py
+          added: 7
+          removed: 7
+        - path: tests/pty/test_wake_on_output.py
+          added: 7
+          removed: 1
+        - path: tests/pty/test_window_renames.py
+          added: 116
+          removed: 0
+      evidence:
+        - name: 'unit tests on the final code: all three groups passed, run by the leader'
+          status: pass
+        - name: make test-integration passed, run by the leader
+          status: pass
+        - name: 'lint, type, suppressions, layers, plugins: exit 0; scores blessed within caps'
+          status: pass
+        - name: 'evaluator gvr and security reviewer djb: findings fixed with tests that failed first'
+          status: pass
+        - name: code review found Node 24 and bun naming errors; fixed, red-6 then green-6
+          status: pass
+        - name: 'error-handling review: no findings; 50000 random titles, no rename refused'
+          status: pass
+        - name: 'demo by the leader with real terminals: names follow and return, a launcher keeps its name, a secret on a command line and an imitating title stay out'
+          status: pass
+      prose: |
+        Submitted by the leader after repeating the tests and the demo.
+        The tmux session lookup is left out by the operator's choice.
+        In a pipeline the first command gives the name.
+        Untested: macOS, and OpenCode's own title.

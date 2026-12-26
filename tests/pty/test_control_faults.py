@@ -49,7 +49,7 @@ def test_transport_fault_boundary_preserves_other_sessions_and_operator_signals(
     peer.mark_ready()
     control = Controls.input(core, ViewerBindings())
 
-    def fail(_spec: SessionSpec, _process: ProcessPort) -> Never:
+    def fail(_spec: SessionSpec, _process: ProcessPort, *_more: object) -> Never:
         factory.created[-1].refuse_close = refuse_cleanup
         raise fault_type(message)
 

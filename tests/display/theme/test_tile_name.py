@@ -167,7 +167,7 @@ def test_a_name_too_long_for_the_tile_is_cut_and_stays_inside(
 
     shown = "".join(text.text for text in draw.texts)
     assert shown.endswith("\u2026")
-    assert title.startswith(shown.removesuffix("\u2026"))
+    assert title.rpartition(" :: ")[2].startswith(shown.removesuffix("\u2026"))
     final = draw.texts[-1]
     edge = _LEFT + width - Scale.px(14.0)
     assert final.at.x + _CHAR * len(final.text) <= edge

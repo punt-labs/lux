@@ -99,14 +99,16 @@ the helper sends `list` only after the daemon acknowledges its `watch`
 subscription, not merely after the socket connects. This barrier prevents an
 exit between connect and subscribe from being missed. The helper buffers events
 while it acquires and applies the list. The list is a snapshot of the running and held
-sessions; applying it adds buffered creations and removes buffered exits, and an
-exit wins over a creation for the same id. Watch loss invalidates a pending
-snapshot and requires another reconcile. This is why a lost event cannot strand
-a window.
+sessions; applying it adds buffered creations, takes buffered renames and removes
+buffered exits, and an exit wins over any other event for the same id. A window
+whose title differs from its session's label is shown again with the new title,
+unless the Hub has quarantined it. Watch loss invalidates a pending snapshot and
+requires another reconcile. This is why a lost event cannot strand a window or
+leave it with an old name.
 
 **The watch.** A `watch` request turns a connection into an event subscriber.
-The daemon queues `created` and `ended` events per watcher in a bounded queue;
-overflow drops the watcher, which re-dials and reconciles. An event carries no
+The daemon queues `created`, `renamed` and `ended` events per watcher in a
+bounded queue; overflow drops the watcher, which re-dials and reconciles. An event carries no
 content, only `{event, session, label}`. A watching connection cannot attach,
 and a connection with viewers cannot watch.
 

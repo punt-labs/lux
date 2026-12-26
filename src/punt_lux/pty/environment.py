@@ -22,6 +22,9 @@ class UserEnvironment:
             "LUX_TERM_SESSION",  # another terminal's id; only ``extra`` may set it
             "TERM_PROGRAM",
             "TERM_PROGRAM_VERSION",
+            # A shell is not inside whatever tmux the daemon was started from.
+            "TMUX",
+            "TMUX_PANE",
         }
         env = {key: value for key, value in os.environ.items() if key not in excluded}
         env.update(

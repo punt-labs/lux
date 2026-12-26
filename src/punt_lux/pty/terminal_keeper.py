@@ -135,7 +135,7 @@ class TerminalKeeper:
             plan = SyncPlan.reconcile(
                 listing.live,
                 (e for e in drained if isinstance(e, SessionEvent)),
-                self._windows.shown,
+                self._windows.titles,
             )
             await self._windows.apply(plan)
             while not self._stale.is_set():
@@ -150,6 +150,9 @@ class TerminalKeeper:
         elif event.kind == "ended":
             await self._windows.close(event.session)
         else:
+            if event.kind == "renamed":
+                # The Hub says whether the window is quarantined or already titled.
+                await self._windows.refresh()
             await self._windows.open(
                 ListedSession(event.session, event.label, "running")
             )

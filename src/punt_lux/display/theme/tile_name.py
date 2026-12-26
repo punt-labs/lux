@@ -6,7 +6,7 @@ from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.theme.elided_text import ElidedText
+from punt_lux.display.theme.elided_name import ElidedName
 from punt_lux.display.theme.scale import Scale
 
 if TYPE_CHECKING:
@@ -31,13 +31,13 @@ class TileName:
     # Clip to the name's own box, not to its overlap with the window's clip.
     _KEEP_ONLY_THIS_CLIP: ClassVar[bool] = False
     _PAD = 6.0
-    # What parts a name's host and owner from its last part.
-    _PARTS: ClassVar[str] = " :: "
+    # Inter's tails reach a pixel below the box ImGui measures for a line.
+    _TAIL = 2.0
 
     _imgui: Any  # imgui_bundle ships no type stubs
     _theme: LuxTheme
     _face: Callable[[], AbstractContextManager[object]]  # of the last part
-    _split: Callable[[str], tuple[str, str]]  # into lead and last part
+    _split: Callable[[ElidedName], tuple[str, str]]  # into dim and inked
     _ink: tuple[float, float, float, float]  # of the last part
     __slots__ = ("_face", "_imgui", "_ink", "_split", "_theme")
 
@@ -48,7 +48,7 @@ class TileName:
         self._theme = theme
         self._ink = theme.name_for(is_selected=is_selected).as_tuple()
         if is_selected:
-            self._face, self._split = FontLoader.header_face, self._at_last_part
+            self._face, self._split = FontLoader.header_face, self._parted
         else:
             self._face, self._split = nullcontext, self._whole
         return self
@@ -63,9 +63,8 @@ class TileName:
         room = imgui.get_window_width() - 2.0 * (
             Scale.px(self._INDENT) + Scale.px(self._PAD)
         )
-        with self._face():
-            shown = ElidedText(imgui, title, room).shown
-        head, tail = self._split(shown)
+        name = ElidedName(imgui, title, room, self._face)
+        head, tail = self._split(name)
         head_width = imgui.calc_text_size(head).x if head else 0.0
         with self._face():
             last = imgui.calc_text_size(tail)
@@ -78,7 +77,7 @@ class TileName:
         draw = imgui.get_window_draw_list()
         draw.push_clip_rect(
             imgui.ImVec2(left, top),
-            imgui.ImVec2(right, top + last.y),
+            imgui.ImVec2(right, top + last.y + Scale.px(self._TAIL)),
             self._KEEP_ONLY_THIS_CLIP,
         )
         draw.add_rect_filled(
@@ -97,11 +96,10 @@ class TileName:
             )
         draw.pop_clip_rect()
 
-    @classmethod
-    def _at_last_part(cls, shown: str) -> tuple[str, str]:
-        head, parted, tail = shown.rpartition(cls._PARTS)
-        return head + parted, tail
+    @staticmethod
+    def _parted(name: ElidedName) -> tuple[str, str]:
+        return name.lead, name.last
 
     @staticmethod
-    def _whole(shown: str) -> tuple[str, str]:
-        return "", shown
+    def _whole(name: ElidedName) -> tuple[str, str]:
+        return "", name.lead + name.last

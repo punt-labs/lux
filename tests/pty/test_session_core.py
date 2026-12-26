@@ -215,7 +215,7 @@ def test_failed_start_and_cleanup_preserve_the_unclaimed_process(
     def start(_spec: SessionSpec) -> ProcessPort:
         return process
 
-    def fail(_spec: SessionSpec, _process: ProcessPort) -> Never:
+    def fail(_spec: SessionSpec, _process: ProcessPort, *_more: object) -> Never:
         raise MemoryError("terminal construction failed")
 
     monkeypatch.setattr("punt_lux.pty.session_birth.TerminalSession", fail)

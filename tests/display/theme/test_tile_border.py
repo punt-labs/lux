@@ -188,7 +188,7 @@ def test_a_long_name_is_elided_to_the_tile_width() -> None:
     imgui = _name(title, tile_width=120.0)
     (pos, _colour, text) = imgui.draw.texts[0]
     assert text.endswith("\u2026")
-    assert title.startswith(text.removesuffix("\u2026"))
+    assert title.rpartition(" :: ")[2].startswith(text.removesuffix("\u2026"))
     assert pos[0] + 7.0 * len(text) <= 100.0 + 120.0
 
 

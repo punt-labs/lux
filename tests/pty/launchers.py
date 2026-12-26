@@ -66,7 +66,7 @@ class TestLaunchers:
         return cls(LauncherTable(Path(os.environ[ENVIRONMENT_KEY])))
 
     def __call__(self, spec: SessionSpec) -> ProcessPort:
-        command = self._table.commands().get(spec.label)
+        command = self._table.commands().get(spec.request.label)
         if command is None:
             return ProcessFactory.start(spec)
         return PtyHolder(

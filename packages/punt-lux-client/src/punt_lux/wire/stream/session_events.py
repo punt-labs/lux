@@ -20,7 +20,7 @@ class SessionEvent:
     watcher that misses one reconciles against ``ListRequest``.
     """
 
-    kind: Literal["created", "ended"]
+    kind: Literal["created", "renamed", "ended"]
     session: str
     label: str
     KEYS: ClassVar[frozenset[str]] = frozenset({"event", "session", "label"})
@@ -45,14 +45,16 @@ class SessionEvent:
         session, label = fields.session(), SessionLabel.assigned(fields).text
         if raw["event"] == "created":
             return cls("created", session, label)
+        if raw["event"] == "renamed":
+            return cls("renamed", session, label)
         return cls("ended", session, label)
 
     @classmethod
     def _validate(cls, raw: Mapping[str, object]) -> ControlFields:
         fields = ControlFields(raw)
         fields.exact("event", cls.KEYS)
-        if raw["event"] not in ("created", "ended"):
-            raise ControlError("event must be 'created' or 'ended'")
+        if raw["event"] not in ("created", "renamed", "ended"):
+            raise ControlError("event must be 'created', 'renamed' or 'ended'")
         fields.session()
         SessionLabel.assigned(fields)
         return fields
