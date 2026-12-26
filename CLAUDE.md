@@ -409,7 +409,7 @@ probcli.
 
 ## Ethos & Delegation
 
-Identity: `agent: claude` per `.punt-labs/ethos.yaml`. The registry at `.punt-labs/ethos/` is **vendored** (not a submodule) and holds only lux's roster — 12 identities on the `lux` team (`teams/lux.yaml`), not the org's full engineering roster. Upstream changes to `punt-labs/team` don't propagate; a real org-standard change worth pulling in gets deliberately synced by copying the specific files. Persona tuning for lux (e.g. rmh's tool list) lives here and never leaks to other repos.
+Identity: `agent: claude` per `.punt-labs/ethos.yaml`. The registry at `.punt-labs/ethos/` is **vendored** (not a submodule) and holds only lux's roster — 15 members on the `lux` team (`teams/lux.yaml`): the operator, the COO and 13 specialists, not the org's full engineering roster. Upstream changes to `punt-labs/team` don't propagate; a real org-standard change worth pulling in gets deliberately synced by copying the specific files. Persona tuning for lux (e.g. rmh's tool list) lives here and never leaks to other repos.
 
 All code delegation uses ethos missions. Every non-trivial delegation has two phases: (1) **design mission** — describes problem, constraints, and invariants but does NOT prescribe a write set; (2) **implementation mission** — uses the write set produced by the design phase. The design mission's output IS the write set — the specialist decides what to create, split, or extract.
 
@@ -417,20 +417,27 @@ The COO must not read implementation files before writing the design spec. "Add 
 
 ### Why these pairings
 
-Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, composability — owned by `edt` (information design) and `dna` (interaction design), with `kpz` for GPU/performance; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — owned by `rmh`/`gvr` for Python, `mdm` for CLI, `djb` for IPC trust boundary. The protocol is the contract between these domains — changes to it require a worker from one domain and an evaluator from the other.
+Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, interaction — designed by `dna` and reviewed by `edt`; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — written by `rmh` (Python) and `mdm` (CLI, MCP tools), with `djb` reviewing the IPC trust boundary. The protocol is the contract between these domains. A new element kind therefore takes two missions, one from each domain: design, then implementation.
 
 | Task type | Worker | Evaluator |
 |-----------|--------|-----------|
-| New element kind / protocol extension | `edt` (Tufte) | `dna` (Norman) |
+| New element kind — design | `dna` (Norman) | `edt` (Tufte) |
 | Visual / layout / theming change | `dna` | `edt` |
-| Python implementation (rendering, IPC, scenes) | `rmh` (Hettinger) | `gvr` (van Rossum) |
-| Protocol amendment (JSON patch, Unix-socket schema) | `gvr` | `rmh` |
+| New element kind — implementation | `rmh` (Hettinger) | `gvr` (van Rossum) |
+| Python implementation (rendering, IPC, scenes) | `rmh` | `gvr` |
+| Protocol amendment (JSON patch, Unix-socket schema) | `rmh` | `gvr` |
+| Security-sensitive Python (socket auth, IPC trust boundary) | `rmh` | `djb` (Bernstein) |
+| GPU, frame-rate and latency-sensitive code | `rmh` | `kpz` (Karpathy) |
+| Cryptography (keys, signing, credential protection) | `bcs` (Schneier) | `djb` |
 | CLI (`lux …` commands, plugin shell) | `mdm` (McIlroy) | `rop` (Pike) |
-| MCP tools (`scene_show`, `scene_update`, `scene_clear`, etc.) | `mdm` | `rmh` |
-| GPU / perf-sensitive rendering paths | `kpz` (Karpathy) | `rmh` |
-| Security review (socket auth, IPC trust boundary) | `djb` (Bernstein) | `rmh` |
-| Release / packaging / hybrid plugin pipeline | `adb` (Lovelace) | `mdm` |
-| Frame-rate / latency budget verification | `kpz` | `edt` |
+| MCP tools (`scene_show`, `scene_update`, `scene_clear`, etc.) | `mdm` | `rop` |
+| Z specifications and model checks | `jms` (Spivey) | `jra` (Abrial) |
+| Release / packaging / hybrid plugin pipeline | `adb` (Lovelace) | `gvr` |
+| Manual QA and test framework development | `gstack-qa` | `gvr` |
+
+- **An evaluator runs on a higher model tier than its worker** (sonnet < opus < fable). `gvr`, `rop`, `edt`, `djb` and `jra` review only and hold no `Write` or `Edit` tool. `kpz` sets performance budgets and writes benchmarks; `rmh` writes the production fix.
+- **Developers write their own tests.** `gstack-qa` drives features by hand on the demo stack and builds fixtures and harnesses. It reports a coverage gap to the developer who owns the code.
+- **Regenerate agent files from a standalone clone or the main checkout, not a linked worktree.** In a linked worktree, `ethos enable --agents-only` and `ethos doctor` read the main checkout's team, so they report success without applying the worktree's changes.
 
 ### Pipeline selection
 
