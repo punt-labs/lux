@@ -1,23 +1,16 @@
-"""GlyphFits -- which glyphs may share a draw call, and how to draw the rest.
+"""GlyphFits -- how each glyph sits in a cell, measured once.
 
-A fallback face draws symbols at its own width, and printing a run in one call
-would move everything after such a glyph off the grid. Printing every glyph
-apart is uneven and slow instead: ImGui starts each call on a whole pixel. So
-glyphs that advance one cell are printed together, and only the others apart.
+A fallback face draws symbols at its own width. A glyph wider than its cell is
+shrunk onto the baseline of the text beside it.
 """
 
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Self
+from math import floor
+from typing import Self
 
 from imgui_bundle import ImVec2, imgui
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
-    from punt_lux.display.terminal.model import Run
 
 __all__ = ["GlyphFit", "GlyphFits"]
 
@@ -46,12 +39,14 @@ class GlyphFit:
         if self.scale == 1.0:
             dl.add_text(at, ink, text)
             return
-        size = imgui.get_font_size()
-        x, y = at.x - self.left * self.scale, at.y + size * (1 - self.scale) / 2
-        dl.add_text(imgui.get_font(), size * self.scale, ImVec2(x, y), ink, text)
-
-
-_SHARED = GlyphFit(advances_a_cell=True)
+        font, size = imgui.get_font(), imgui.get_font_size()
+        # the smaller size bakes its own baseline, on a whole pixel of its own
+        small = font.get_font_baked(size * self.scale)
+        ascent = small.ascent * size * self.scale / small.size
+        drop = font.get_font_baked(size).ascent - ascent
+        # ImGui cuts a start down to a whole pixel, so round it here
+        corner = ImVec2(at.x - self.left * self.scale, floor(at.y + drop + 0.5))
+        dl.add_text(font, size * self.scale, corner, ink, text)
 
 
 class GlyphFits:
@@ -70,37 +65,3 @@ class GlyphFits:
         if (fit := self._fits.get(key)) is None:
             fit = self._fits[key] = GlyphFit.measure(glyph, size, cell_w)
         return fit
-
-    def pieces(self, run: Run, cell_w: float) -> Iterator[tuple[int, str, GlyphFit]]:
-        """Split ``run`` into what each draw call takes.
-
-        Each piece is its first cell, its text and how to draw it. ASCII is the
-        monospace face's own, so it is never measured; a wide glyph owns two
-        cells and ends its run. Both share one call.
-        """
-        if run.wide or run.text.isascii():
-            yield 0, run.text, _SHARED
-        elif len(run.text) != run.ncells:  # a cluster: one glyph to the eye
-            # ImGui shapes nothing, so compose what has a single code point
-            text = unicodedata.normalize("NFC", run.text)
-            yield 0, text, self.of(text[0], imgui.get_font_size(), cell_w)
-        else:
-            yield from self._stretches(run.text, imgui.get_font_size(), cell_w)
-
-    def _stretches(
-        self, text: str, size: float, cell_w: float
-    ) -> Iterator[tuple[int, str, GlyphFit]]:
-        """Split ``text``, a glyph per cell, around the glyphs that draw apart."""
-        start = 0
-        for index, glyph in enumerate(text):
-            if glyph.isascii():
-                continue
-            fit = self.of(glyph, size, cell_w)
-            if fit.advances_a_cell:
-                continue
-            if start < index:
-                yield start, text[start:index], _SHARED
-            yield index, glyph, fit
-            start = index + 1
-        if start < len(text):
-            yield start, text[start:], _SHARED

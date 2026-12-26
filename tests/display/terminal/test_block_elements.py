@@ -466,3 +466,22 @@ def test_a_glyph_narrower_than_its_cell_ends_the_stretch() -> None:
     cell = 40.0  # every glyph is narrower than this
 
     assert _calls("\u00e9\u00e9", cell=cell) == [("\u00e9", 0), ("\u00e9", 1)]
+
+
+@pytest.mark.parametrize("density", [1.0, 2.0], ids=["1x", "2x"])
+@pytest.mark.usefixtures("font")
+def test_a_shrunk_letter_stands_on_the_baseline_of_its_neighbours(
+    density: float,
+) -> None:
+    imgui.get_io().display_framebuffer_scale = imgui.ImVec2(density, density)
+    screen = Screen("H\u00c9", LuxTheme.dark())
+
+    # cells too narrow for the accented letter, so it shrinks to one
+    screen.paint(
+        (16.0, 32.0),
+        lambda grid: dataclasses.replace(grid, cell_w=grid.cell_w * 0.7),
+    )
+
+    ink = screen.ink()
+    plain, shrunk = (max(y for _, y in ink[i : i + 4]) for i in (0, 4))
+    assert shrunk == pytest.approx(plain, abs=0.5)
