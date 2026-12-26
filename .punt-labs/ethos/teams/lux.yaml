@@ -11,29 +11,37 @@ members:
     role: python-specialist
   - identity: gvr
     role: python-language-design
-  # CLI / MCP surface
+  # CLI and MCP tools
   - identity: mdm
     role: cli-specialist
   - identity: rop
     role: cli-minimalist
-  # Security
-  - identity: djb
-    role: security-engineer
-  # UX — info design + interaction/cognitive engineering
-  - identity: edt
-    role: ux-designer
+  # Visual and interaction design
   - identity: dna
     role: ux-cognitive
-  # GPU / perf / inference
-  - identity: kpz
-    role: ml-specialist
-  # Formal methods (Z + probcli, per CLAUDE.md's z-spec workflow)
+  - identity: edt
+    role: ux-designer
+  # Formal methods (Z, fuzz, probcli)
   - identity: jms
     role: z-specialist
-  # Infrastructure — releases, packaging, hybrid plugin pipeline
+  - identity: jra
+    role: z-reviewer
+  # Security and cryptography
+  - identity: djb
+    role: security-engineer
+  - identity: bcs
+    role: crypto-implementer
+  # Releases, packaging, CI
   - identity: adb
     role: infra-engineer
+  # GPU and frame rate
+  - identity: kpz
+    role: ml-specialist
+  # Manual QA and test framework
+  - identity: gstack-qa
+    role: qa-engineer
 collaborations:
+  # Reporting lines
   - from: coo
     to: ceo
     type: reports_to
@@ -49,21 +57,58 @@ collaborations:
   - from: cli-minimalist
     to: coo
     type: reports_to
-  - from: security-engineer
+  - from: ux-cognitive
     to: coo
     type: reports_to
   - from: ux-designer
     to: coo
     type: reports_to
-  - from: ux-cognitive
+  - from: z-specialist
+    to: coo
+    type: reports_to
+  - from: z-reviewer
+    to: coo
+    type: reports_to
+  - from: security-engineer
+    to: coo
+    type: reports_to
+  - from: crypto-implementer
+    to: coo
+    type: reports_to
+  - from: infra-engineer
     to: coo
     type: reports_to
   - from: ml-specialist
     to: coo
     type: reports_to
-  - from: z-specialist
+  - from: qa-engineer
     to: coo
     type: reports_to
+  # Review: the reviewer runs on a higher model tier than the worker
+  - from: python-specialist
+    to: python-language-design
+    type: reports_to
+  - from: python-specialist
+    to: security-engineer
+    type: reports_to
+  - from: python-specialist
+    to: ml-specialist
+    type: reports_to
+  - from: cli-specialist
+    to: cli-minimalist
+    type: reports_to
+  - from: ux-cognitive
+    to: ux-designer
+    type: reports_to
+  - from: z-specialist
+    to: z-reviewer
+    type: reports_to
+  - from: crypto-implementer
+    to: security-engineer
+    type: reports_to
   - from: infra-engineer
-    to: coo
+    to: python-language-design
+    type: reports_to
+  - from: qa-engineer
+    to: python-language-design
     type: reports_to
