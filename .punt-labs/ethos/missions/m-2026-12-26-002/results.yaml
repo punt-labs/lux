@@ -1,0 +1,184 @@
+results:
+    - mission: m-2026-12-26-002
+      round: 1
+      created_at: "2026-12-26T02:34:44Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/adr/README.md
+          added: 1
+          removed: 0
+        - path: docs/user-guide.md
+          added: 35
+          removed: 10
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/display_state.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/dock_bar.py
+          added: 129
+          removed: 39
+        - path: src/punt_lux/display/dock_pill.py
+          added: 2
+          removed: 3
+        - path: src/punt_lux/display/keys/default_chords.py
+          added: 34
+          removed: 1
+        - path: src/punt_lux/display/keys/key_action.py
+          added: 36
+          removed: 4
+        - path: src/punt_lux/display/keys/key_dispatch.py
+          added: 9
+          removed: 4
+        - path: src/punt_lux/display/keys/key_layout.py
+          added: 9
+          removed: 2
+        - path: src/punt_lux/display/keys/key_listing.py
+          added: 59
+          removed: 22
+        - path: src/punt_lux/display/keys/key_map.py
+          added: 8
+          removed: 6
+        - path: src/punt_lux/display/keys/panel_tiles.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/display/layout_driver.py
+          added: 18
+          removed: 1
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/display/menus/panel_placement.py
+          added: 66
+          removed: 0
+        - path: src/punt_lux/display/menus/projections.py
+          added: 22
+          removed: 30
+        - path: src/punt_lux/display/menus/windows_menu.py
+          added: 84
+          removed: 14
+        - path: src/punt_lux/display/query_dispatcher.py
+          added: 8
+          removed: 2
+        - path: src/punt_lux/display/render_loop.py
+          added: 9
+          removed: 16
+        - path: src/punt_lux/display/replica/menu_replica.py
+          added: 2
+          removed: 4
+        - path: src/punt_lux/display/replica/menu_surfaces.py
+          added: 3
+          removed: 9
+        - path: src/punt_lux/display/room_strip.py
+          added: 105
+          removed: 0
+        - path: src/punt_lux/display/scene_reports.py
+          added: 21
+          removed: 3
+        - path: src/punt_lux/display/theme/palette.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 47
+          removed: 20
+        - path: src/punt_lux/display/tiling/focus_ring.py
+          added: 5
+          removed: 5
+        - path: src/punt_lux/display/tiling/frame_modes.py
+          added: 12
+          removed: 27
+        - path: src/punt_lux/display/tiling/room.py
+          added: 65
+          removed: 0
+        - path: src/punt_lux/display/tiling/rooms.py
+          added: 133
+          removed: 0
+        - path: src/punt_lux/display/tiling/tile_action.py
+          added: 31
+          removed: 3
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 158
+          removed: 61
+        - path: src/punt_lux/display/window_placement.py
+          added: 14
+          removed: 0
+        - path: tests/display/keys/test_key_catalogue.py
+          added: 2
+          removed: 2
+        - path: tests/display/keys/test_key_dispatch.py
+          added: 4
+          removed: 2
+        - path: tests/display/keys/test_key_layout.py
+          added: 8
+          removed: 3
+        - path: tests/display/keys/test_key_map.py
+          added: 16
+          removed: 1
+        - path: tests/display/keys/test_keys_listing.py
+          added: 25
+          removed: 2
+        - path: tests/display/keys/test_panel_tiles.py
+          added: 7
+          removed: 2
+        - path: tests/display/menus/test_menu_identity.py
+          added: 4
+          removed: 0
+        - path: tests/display/menus/test_settings_switches.py
+          added: 8
+          removed: 1
+        - path: tests/display/menus/test_windows_menu_rooms.py
+          added: 76
+          removed: 0
+        - path: tests/display/menus/test_windows_menu_tiles.py
+          added: 8
+          removed: 1
+        - path: tests/display/menus/test_world_panel_real_imgui.py
+          added: 138
+          removed: 0
+        - path: tests/display/replica/test_menu_replica.py
+          added: 3
+          removed: 1
+        - path: tests/display/test_dock_bar_real_imgui.py
+          added: 219
+          removed: 0
+        - path: tests/display/test_frame_turn.py
+          added: 1
+          removed: 0
+        - path: tests/display/test_query_dispatcher.py
+          added: 12
+          removed: 1
+        - path: tests/display/test_window_placement_names.py
+          added: 27
+          removed: 0
+        - path: tests/display/tiling/test_focus_ring.py
+          added: 9
+          removed: 9
+        - path: tests/display/tiling/test_frame_modes.py
+          added: 22
+          removed: 22
+        - path: tests/display/tiling/test_rooms.py
+          added: 339
+          removed: 0
+        - path: tests/operations/test_display_state_proxy.py
+          added: 8
+          removed: 1
+        - path: tests/wire/operations/test_operation_models.py
+          added: 7
+          removed: 2
+      evidence:
+        - name: 'make test: 0 failures on the final code'
+          status: pass
+        - name: 'make check-oo check-coupling check-suppressions check-layers lint type check-plugins: exit 0'
+          status: pass
+        - name: 'make test-integration: 252 passed'
+          status: pass
+        - name: 'Demo stack: keys, chip clicks, dock, undock and Move to Room menu driven and read from screenshots'
+          status: pass
+      prose: |
+        Unit 1 of ADR-0010, built by rmh and submitted by the leader. Every finding
+        of the first review was fixed. The second review and Qodo left nothing to fix.
+        Clicking a frame that takes no keys still leaves the terminal without keys,
+        as before; the obvious fix broke copying with Ctrl+C.
+        Also changed, outside the write set: tests/commands/test_display_state_get.py,
+        tests/menu_doubles.py, tests/test_dock_bar.py, tests/test_menu_projections.py
+        and tests/test_display_state_surface_parity.py.

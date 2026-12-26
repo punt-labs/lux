@@ -1,0 +1,118 @@
+mission_id: m-2026-12-25-016
+status: closed
+type: implement
+created_at: "2026-12-25T23:53:48Z"
+updated_at: "2026-12-26T00:43:41Z"
+closed_at: "2026-12-26T00:43:41Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-25T23:53:48Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2413
+    references:
+        - DESIGN.md
+        - docs/architecture/target/target.md
+        - docs/architecture/target/ui-model.md
+        - docs/adr/README.md
+        - src/punt_lux/display/tiling/
+        - src/punt_lux/pty/foreground_program.py
+        - src/punt_lux/display/terminal/view.py
+write_set:
+    - docs/adr/0010-rooms-and-terminal-names.md
+success_criteria:
+    - Every OPEN item has one recommendation, its reason and what the user sees
+    - Every SETTLED item is met, and none is reopened
+    - Each behaviour has a before and after, stated as what the user sees
+    - Names the classes and what each one owns, building on TiledArea and TileLayout, with who depends on whom
+    - Lists the ADRs it builds on, amends or supersedes
+    - Splits the work into units that each merge alone and give the user something, in order, with the files each one touches and the tests that prove it
+    - Lists separately the few questions only the operator can answer, each with a recommendation, or says there are none
+    - markdownlint passes on the file
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 7fd71515b3d2cacc56cf6f05d79ab208
+          round: 1
+          created_at: "2026-12-25T23:58:04Z"
+          author: claude
+          recommendation: continue
+context: |
+    Design Rooms (PL-2413), renaming a terminal in place (PL-2416) and terminal
+    names that follow the running program (PL-2527), as one design. Work only in
+    <repo>/.claude/worktrees/rooms. This is a design:
+    write no production code.
+
+    PROBLEM. The operator runs seven or more terminals. One screenful of tiles is
+    too small, and the names (Terminal 1, Terminal 2...) do not say what is in them.
+
+    SETTLED BY THE OPERATOR. Design to these; do not reopen them.
+    Rooms:
+    - A Room is one screenful of tiles. Never call it a workspace. Four Rooms,
+      numbered 1 to 4, each with its own tile tree.
+    - Ctrl+Shift+1-4 switches Room. Ctrl+Shift+Alt+1-4 moves the selected tile to
+      a Room and the view stays where it is. Cmd variants on macOS.
+    - Rooms sit at the left of the dock bar, followed directly by the docked
+      frames, left aligned, no label. A Room shows its bare number; a name appears
+      beside it only once the user gives one. A Room is a filled chip with no
+      outline, a docked frame keeps its outline, a hairline separates the groups,
+      and the current Room is filled with the theme's ink colour.
+    - The dock bar is always on screen, with the same height and hairline as the
+      menu bar.
+    - Floating and docked frames belong to the Display, not to a Room. Switching
+      Room changes the tiles only.
+    - A Room keeps its layout across a Display restart.
+    - Rooms are a Display feature, not a Hub feature (DES-129).
+    Renaming:
+    - Ctrl+Shift+, turns the last part of the selected terminal's name, in its
+      border, into an edit field. Return keeps, Escape cancels. Host and owner are
+      fixed (DES-100). The terminal daemon holds the label and keeps labels unique
+      among live terminals; a refused label is reported at the field.
+    Following the program:
+    - A plain shell's terminal takes the name of the program running in it, and
+      goes back when it ends. A launcher's terminal keeps the launcher's name. A
+      name the user typed always wins until they clear it.
+    - The operator's tmux sends the title "#H :: #S" (host, then session). For
+      tmux use the title it sends, without repeating the host. Programs put marks
+      in titles, for example a status glyph before the name, or "OC | lux-oc".
+    General:
+    - Do what Omarchy and Hyprland do. Add no needless complexity. macOS and Linux
+      are both first class. The user's choices are kept through restarts, crashes
+      and upgrades, and off is as durable as on. Failures are visible.
+
+    OPEN. Settle each one with a recommendation and its reason:
+    - How a layout is matched to frames after a Display restart, when frames
+      arrive again from the Hub one by one, some late and some never. What happens
+      to a place whose frame never returns.
+    - What a user sees when a frame arrives while another Room is showing, and
+      where frames opened by an agent go.
+    - Full screen, selection and input focus when switching Room and back.
+    - What Services, Frames > Tile All, Dock All and undocking do across Rooms,
+      and how choosing a frame in another Room from the Frames menu behaves.
+    - Whether a Room can be named in this work, and how.
+    - When the program's own title is used and when its process name; what is
+      trimmed; how quick commands avoid flicker; how two terminals running the
+      same program are told apart.
+    - How a user clears a typed name.
+    - Whether renaming frames from other programs fits here. The label of those
+      comes from their sender. Recommend yes or no.
+    - Whether the terminal wire version changes, since that forces a restart that
+      ends open terminals.
+    - The Vox rooms vision later adds repositories, agents and shared facts to a
+      Room. Name what this design must not close off. Build none of it.
+
+    Read in full before writing: DES-022, DES-089, DES-099, DES-100, DES-129,
+    DES-131, DES-134, DES-143, and the ADRs under docs/adr that govern terminals.
+    State which ones the design builds on, amends or supersedes.
+
+    DO NOT run probcli, fuzz, any model check or make check-models. Do not run
+    make restart, make reload or lux display commands. Never use git stash, reset,
+    checkout --, restore, clean or rm. Do not commit, push or switch branch. Use
+    short, single shell commands; run executables directly, never through bash. The
+    one MCP call allowed is biff's plan tool, before your first edit.

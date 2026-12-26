@@ -1,0 +1,45 @@
+results:
+    - mission: m-2026-12-25-016
+      round: 1
+      created_at: "2026-12-25T23:57:35Z"
+      author: dna
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/adr/0010-rooms-and-terminal-names.md
+          added: 358
+          removed: 0
+      evidence:
+        - name: 'npx markdownlint-cli2 docs/adr/0010-rooms-and-terminal-names.md: 0 errors'
+          status: pass
+        - name: design read against DESIGN.md entries, ADR 0006/0007/0009 and the named source files; nothing executed
+          status: pass
+      open_questions:
+        - 'When may the terminals be restarted? Unit 5 changes the wire version. Recommendation: merge unit 4 without restarting, restart once after unit 5 at a time the operator names.'
+      prose: |
+        docs/adr/README.md needs an index row for 0010; it is outside this write set,
+        so unit 1 carries it. New chords are unchecked on GNOME and macOS.
+    - mission: m-2026-12-25-016
+      round: 2
+      created_at: "2026-12-26T00:01:52Z"
+      author: dna
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/adr/0010-rooms-and-terminal-names.md
+          added: 464
+          removed: 0
+      evidence:
+        - name: 'npx markdownlint-cli2 docs/adr/0010-rooms-and-terminal-names.md: 0 errors'
+          status: pass
+        - name: 'Linux pty probe using ForegroundProgram.of: claude, pi, top, vim, python3 and node scripts, bun; opencode not run'
+          status: pass
+        - name: 'GNOME and IBus bindings for digits, comma and period: read by the leader, not by the worker'
+          status: skip
+      open_questions:
+        - 'When may the terminals be restarted? Unchanged: once, after unit 5.'
+      prose: |
+        Any number of Rooms; interpreter rule for command names; program table with
+        tested and assumed marked; double-click limited to the name text, since a
+        floating title bar double-click docks the frame today. That docking was read
+        from FramePresentation.gesture and ImGui defaults, not run.
