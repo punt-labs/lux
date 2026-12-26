@@ -1,0 +1,39 @@
+mission_id: m-2026-12-26-004
+status: closed
+type: implement
+created_at: "2026-12-26T05:31:37Z"
+updated_at: "2026-12-26T05:59:24Z"
+closed_at: "2026-12-26T05:59:24Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T05:31:37Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2413
+    references:
+        - docs/adr/0010-rooms-and-terminal-names.md
+write_set:
+    - tools/demo_stack/
+    - tests/geometry_doubles.py
+    - tests/menu_doubles.py
+    - tests/test_dock_bar.py
+    - tests/test_window_placement.py
+success_criteria:
+    - The demo stack can restart its Display or its Hub alone, and turn the mouse wheel at a point
+    - The shared doubles and the two test modules match the new layout classes, and the unit tests pass
+budget:
+    rounds: 1
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Companion to m-2026-12-26-003 (the layout survives a Display restart). That
+    contract named tools/demo_stack.py, but the demo stack is the package
+    tools/demo_stack/, and it left out shared test doubles and two test modules
+    that sit directly under tests/. This record covers those files. It was
+    written by the leader after the work was done, to correct the write set, and
+    adds no new work.
