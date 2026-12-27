@@ -71,6 +71,8 @@
 
 ### Fixed
 
+- The last line of a finished terminal, such as `[process exited: status 1]`, no
+  longer loses its closing bracket when the terminal is exactly as wide as it.
 - Typing keeps going to your terminal after you click a document, table, picture
   or button. Before, the click swallowed it until you clicked the terminal again.
   Ctrl+C reaches the terminal too, unless the frame you clicked shows selected
