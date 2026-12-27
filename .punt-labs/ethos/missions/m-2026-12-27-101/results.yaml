@@ -1,0 +1,82 @@
+results:
+    - mission: m-2026-12-27-101
+      round: 1
+      created_at: "2026-12-27T04:50:01Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/adr/0005-cell-geometry-from-glyph-advance.md
+          added: 3
+          removed: 1
+        - path: docs/adr/0011-bundled-jetbrains-mono-sized-in-points.md
+          added: 76
+          removed: 0
+        - path: docs/adr/README.md
+          added: 2
+          removed: 1
+        - path: docs/terminal-known-limitations.md
+          added: 6
+          removed: 5
+        - path: src/punt_lux/display/fonts/jetbrains_mono/OFL.txt
+          added: 93
+          removed: 0
+        - path: src/punt_lux/display/point_size.py
+          added: 38
+          removed: 0
+        - path: src/punt_lux/display/terminal/cell_text.py
+          added: 4
+          removed: 7
+        - path: src/punt_lux/display/terminal/fallback_fonts.py
+          added: 121
+          removed: 0
+        - path: src/punt_lux/display/terminal/font.py
+          added: 92
+          removed: 51
+        - path: src/punt_lux/display/terminal/frame_size.py
+          added: 3
+          removed: 9
+        - path: src/punt_lux/display/terminal/glyph_fit.py
+          added: 19
+          removed: 7
+        - path: src/punt_lux/display/terminal/painter.py
+          added: 4
+          removed: 6
+        - path: src/punt_lux/display/terminal/presenter.py
+          added: 1
+          removed: 7
+        - path: tests/display/terminal/test_block_elements.py
+          added: 81
+          removed: 14
+        - path: tests/display/test_point_size.py
+          added: 33
+          removed: 0
+        - path: tests/pty/test_terminal_font.py
+          added: 189
+          removed: 33
+      evidence:
+        - name: 'scoped tests: tests/display/terminal, test_terminal_font, test_point_size, test_terminal_presenter, test_fonts, test_terminal_frame_size (exit 0)'
+          status: pass
+        - name: make lint, make type (exit 0)
+          status: pass
+        - name: make check-oo check-coupling check-suppressions check-layers under oo-ratchet 0.15.0 (exit 0)
+          status: pass
+        - name: 'after.png from commit c483131d read back: no clipping or overlap'
+          status: pass
+        - name: built wheel holds the four JetBrains Mono faces and OFL.txt
+          status: pass
+      open_questions:
+        - The interface text also passes its em size to ImGui as a line height, so Inter draws smaller than its nominal points. Should it multiply by its own line height?
+      prose: |
+        The full make check was not run, by instruction. An earlier run of all of
+        tests/display stalled at about 79 percent and was stopped; the test was not
+        identified or compared with main.
+        Changed outside the write set: tests/display/test_fonts.py (removed the test
+        that pinned the old 15.4 px size), tests/pty/test_terminal_presenter.py (its
+        patches follow TerminalFont.worn) and the four ratchet files.
+        The commits carry a Mission trailer of m-2026-12-27-103, set by the hook; the
+        work is m-2026-12-27-101.
+        Font scaling was run on macOS with hello_imgui's factor forced to 2, not on a
+        Linux screen.
+        The four JetBrainsMono .ttf files are also added; --verify cannot count binary
+        files, so they are named here instead of in files_changed.

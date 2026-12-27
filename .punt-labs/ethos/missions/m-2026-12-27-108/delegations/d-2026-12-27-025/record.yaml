@@ -1,0 +1,10 @@
+id: d-2026-12-27-025
+tier: B
+mission: m-2026-12-27-108
+parent_session: 31563142-27b9-4f9c-a8d1-945311f521e0
+agent_type: silent-failure-hunter
+created_at: "2026-12-27T11:06:01Z"
+closed_at: "2026-12-27T21:17:28Z"
+verdict: pass
+prompt_hash: 12532deecfed0521f3ebb0b95525f021a20d38962fe94a41363eb7d48db552a3
+bound_via: active_mission_sidecar_claim

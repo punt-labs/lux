@@ -1,0 +1,35 @@
+mission_id: m-2026-12-27-110
+status: closed
+type: implement
+created_at: "2026-12-27T15:50:11Z"
+updated_at: "2026-12-27T21:40:13Z"
+closed_at: "2026-12-27T21:40:13Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-27T15:50:11Z"
+    hash: 51323029e214666e5ba905051564343ee3efa0f05d3f32b5eb87440422da2ca2
+inputs:
+    ticket: PL-2355
+write_set:
+    - src/punt_lux/display/terminal/font.py
+    - src/punt_lux/display/terminal/terminal_face.py
+    - tests/display/terminal/test_terminal_font_choice.py
+    - docs/adr/0014-terminal-font-choice.md
+success_criteria:
+    - make check passes
+    - new code has tests
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 150
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement terminal-font-choice in src/punt_lux/display/terminal/font.py src/punt_lux/display/terminal/terminal_face.py tests/display/terminal/test_terminal_font_choice.py docs/adr/0014-terminal-font-choice.md
+
+    Worktree .tmp/worktrees/terminal-font-choice, branch feat/terminal-font-choice, based on the Fonts menu branch. Adds the terminal's face and size to Lux > Fonts as a second FontChoice. Builds on DES-152, DES-141 and ADR-0012.
+pipeline: quick-2026-12-27-f6e20d

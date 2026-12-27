@@ -1,0 +1,10 @@
+id: d-2026-12-27-033
+tier: B
+mission: m-2026-12-27-109
+parent_session: 31563142-27b9-4f9c-a8d1-945311f521e0
+agent_type: code-reviewer
+created_at: "2026-12-27T15:57:18Z"
+closed_at: "2026-12-27T21:40:13Z"
+verdict: fail
+prompt_hash: 6e231fabfa72a17a74393b29c12e0a7a2e35553ebfdbf001746d00baa60be9cc
+bound_via: active_mission_sidecar_claim

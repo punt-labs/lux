@@ -1,0 +1,41 @@
+mission_id: m-2026-12-27-103
+status: closed
+type: implement
+created_at: "2026-12-27T02:42:57Z"
+updated_at: "2026-12-27T21:17:23Z"
+closed_at: "2026-12-27T21:17:23Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-27T02:42:57Z"
+    hash: 51323029e214666e5ba905051564343ee3efa0f05d3f32b5eb87440422da2ca2
+inputs:
+    ticket: PL-2330
+write_set:
+    - src/punt_lux/display/menus/
+    - src/punt_lux/display/settings/
+    - src/punt_lux/display/fonts.py
+    - src/punt_lux/display/render_loop.py
+    - src/punt_lux/display/window_settings.py
+    - tests/display/menus/
+    - tests/display/settings/
+    - tests/display/test_fonts.py
+    - DESIGN.md
+    - README.md
+success_criteria:
+    - make check passes
+    - new code has tests
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 150
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement fonts-menu in src/punt_lux/display/menus/ src/punt_lux/display/settings/ src/punt_lux/display/fonts.py src/punt_lux/display/render_loop.py src/punt_lux/display/window_settings.py tests/display/menus/ tests/display/settings/ tests/display/test_fonts.py DESIGN.md README.md
+
+    Worktree .tmp/worktrees/fonts-menu, branch feat/fonts-menu. Lux > Fonts menu chooses the interface face (Inter or the system sans) and size (Larger, Smaller, Reset in 1 pt steps, replacing Increase/Decrease Font). Choices are saved in display.toml under DES-141, not a new fonts.json. Builds on DES-059, DES-127, DES-131, DES-135, DES-141.
+pipeline: pl-2330-fonts-menu
