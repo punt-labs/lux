@@ -77,7 +77,7 @@ class ScreenText:
             return False
         return True
 
-    def settle(self) -> None:
+    def end_missed_drag(self) -> None:
         """End a drag whose release will not be seen, copying it if it moved.
 
         Call once on every frame the terminal is drawn, before input. A release

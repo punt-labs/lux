@@ -157,7 +157,7 @@ class TerminalView:
         if LiveContext().focus_is_on_root_of_current:
             imgui.set_window_focus()
         focused = imgui.is_window_focused()
-        self._buffer.screen.settle()  # before any key or wheel can scroll
+        self._buffer.screen.end_missed_drag()  # before any key or wheel can scroll
         if focused and (hovered or not imgui.is_mouse_clicked(imgui.MouseButton_.left)):
             self._handle_keys()
         captured = self._buffer.input.mouse_captured
