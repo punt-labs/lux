@@ -1,10 +1,16 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
 
+import { session } from './session.ts'
+
 type Context = Pick<ExtensionCommandContext, 'cwd'> & {
   ui: Pick<ExtensionCommandContext['ui'], 'notify'>
 }
 
 type Host = Pick<ExtensionAPI, 'exec'> & {
+  on(
+    name: 'session_start' | 'session_shutdown',
+    handler: (event: unknown, ctx: Context & { sessionManager: { getSessionId(): string } }) => Promise<void>,
+  ): void
   registerCommand(
     name: string,
     command: { description: string; handler(input: string, ctx: Context): Promise<void> },
@@ -38,13 +44,34 @@ async function probe(pi: Host, ctx: Context, command: 'status' | 'ping'): Promis
 }
 
 /** Register explicit diagnostics. Loading the extension never starts Lux. */
-export default function lux(pi: Host): void {
+export default function lux(pi: Host, create: typeof session = session): void {
+  let current: ReturnType<typeof session> | undefined
+  pi.on(
+    'session_start',
+    async (_event: unknown, ctx: Context & { sessionManager: { getSessionId(): string } }): Promise<void> => {
+      current = create(ctx.cwd, ctx.sessionManager.getSessionId(), (message: string): void =>
+        ctx.ui.notify(message, 'info'),
+      )
+      // A slow Hub must not delay startup. Connection owns cancellation and recovery.
+      void current.restore()
+    },
+  )
+  pi.on('session_shutdown', async (): Promise<void> => {
+    const previous = current
+    current = undefined
+    await previous?.stop()
+  })
   pi.registerCommand('lux', {
-    description: 'Check Lux activation and Display status or ping the Display without a model turn',
+    description: 'Check Lux status, ping the Display, connect or disconnect this conversation',
     async handler(input: string, ctx: Context): Promise<void> {
       const command = input.trim() || 'status'
+      if (command === 'connect' || command === 'disconnect') {
+        if (!current) return ctx.ui.notify('Lux session unavailable. Reload Pi.', 'error')
+        await current.choose(command === 'connect')
+        return
+      }
       if (command !== 'status' && command !== 'ping') {
-        ctx.ui.notify('Usage: /lux status | ping', 'warning')
+        ctx.ui.notify('Usage: /lux status | ping | connect | disconnect', 'warning')
         return
       }
       const status = await probe(pi, ctx, 'status')

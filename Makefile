@@ -72,18 +72,36 @@ design-shadow: ## Report advisory design changes; never part of check
 lock-plugin-pi:
 	npm --prefix plugins/pi install --package-lock-only --ignore-scripts --no-audit --no-fund
 
-check-plugin-pi:
+check-plugin-pi: opencode-plugin-deps
 	npm --prefix plugins/pi ci --ignore-scripts --no-audit --no-fund --prefer-offline
+	$(MAKE) verify-plugin-pi
+
+.PHONY: verify-plugin-pi
+verify-plugin-pi:
 	npm --prefix plugins/pi run check
 
 test-plugin-pi:
 	npm --prefix plugins/pi run coverage
 
+.PHONY: test-pi-connection
+test-pi-connection:
+	node --experimental-strip-types --test plugins/pi/connection.test.ts
+
 test-plugin-bundles:
 	uv run --locked node --test plugins/test/bundle.test.mjs
 
-check-plugins: check-plugin-pi ## Verify the native package, scripts, types, lint, formatting and coverage
+.PHONY: check-plugin-opencode
+check-plugins: check-plugin-pi check-plugin-opencode ## Verify native packages, scripts, types, lint, formatting and coverage
+
+.PHONY: opencode-plugin-deps
+opencode-plugin-deps:
 	npm --prefix plugins/opencode ci --ignore-scripts --no-audit --no-fund --prefer-offline
+
+check-plugin-opencode: opencode-plugin-deps
+	$(MAKE) verify-plugin-opencode
+
+.PHONY: verify-plugin-opencode
+verify-plugin-opencode:
 	npm --prefix plugins/opencode run check
 	npm --prefix plugins/opencode run coverage
 	node --test plugins/test/probe.test.mjs

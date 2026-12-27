@@ -45,11 +45,16 @@ await test('Pi and Devin package the same skill and only their own host metadata
         ? {
             name: '@punt-labs/lux-pi',
             type: 'module',
-            pi: { skills: ['./skills'], extensions: ['./index.ts'] },
+            pi: { skills: ['./skills'], extensions: ['./pi/index.ts'] },
           }
         : { name: 'lux', description: 'Lux visual tools for Devin' }
     if (host === 'pi') {
-      assert.deepEqual(readFileSync(join(dir, 'index.ts')), readFileSync('plugins/pi/index.ts'))
+      for (const file of ['index', 'session', 'connection', 'preference']) {
+        const entry = `pi/${file}.ts`
+        assert.deepEqual(readFileSync(join(dir, entry)), readFileSync(join('plugins', entry)))
+      }
+      assert.ok(readFileSync(join(dir, 'opencode/src/hub.ts')).length)
+      assert.ok(readFileSync(join(dir, 'node_modules/ws/package.json')).length)
     } else {
       assert.deepEqual(JSON.parse(readFileSync('plugins/devin/plugin.json', 'utf8')), meta)
     }
@@ -58,7 +63,9 @@ await test('Pi and Devin package the same skill and only their own host metadata
     assert.deepEqual(readFileSync(join(dir, skill)), readFileSync(join('plugins/shared', skill)))
     assert.deepEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'))
     const expected = [path, skill, 'LICENSE']
-    if (host === 'pi') expected.push('index.ts')
+    if (host === 'pi') {
+      expected.push('pi/index.ts', 'pi/connection.ts', 'pi/session.ts', 'pi/preference.ts')
+    }
     if (host === 'devin') {
       expected.push('.mcp.json')
       assert.deepEqual(readFileSync(join(dir, '.mcp.json')), readFileSync('plugins/devin/mcp.json'))
@@ -66,7 +73,8 @@ await test('Pi and Devin package the same skill and only their own host metadata
     const files = readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
-    assert.deepEqual(files.sort(), expected.sort())
+    const top = files.filter((file) => host !== 'pi' || !/^(node_modules|opencode)\//.test(file))
+    assert.deepEqual(top.sort(), expected.sort())
   }
 })
 

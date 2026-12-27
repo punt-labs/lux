@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
+import type { Hub } from '../opencode/src/hub.ts'
+import lux from './index.ts'
+import { session } from './session.ts'
+
+type Host = Parameters<typeof lux>[0]
+type EventHandler = Parameters<Host['on']>[1]
+type Command = Parameters<Host['registerCommand']>[1]
+
+await test('Pi commands reconnect only the consenting session and retire its owner on shutdown', async (t: TestContext): Promise<void> => {
+  const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-owner-')))
+  t.after((): Promise<void> => rm(cwd, { recursive: true }))
+  execFileSync('git', ['init', '-q'], { cwd })
+  const markers = join(cwd, '.punt-labs/lux')
+  await mkdir(markers, { recursive: true })
+  const notices: string[] = []
+  const resumed = Promise.withResolvers<void>()
+  let restoring = false
+  let closed = 0
+  let refused = true
+  let ready = false
+  const dial = async (): Promise<Hub> => ({
+    connectionID: ready ? '0123456789abcdef' : undefined,
+    lost: new AbortController().signal,
+    async call(name: string, args: Record<string, unknown>): Promise<{ content: []; isError: boolean }> {
+      assert.equal(name, 'session_identify')
+      assert.equal(args.agent, 'pi')
+      return { content: [], isError: refused }
+    },
+    async close(): Promise<void> {
+      closed++
+    },
+  })
+  const handlers = new Map<string, EventHandler>()
+  let command: Command | undefined
+  const ctx = {
+    cwd,
+    sessionManager: { getSessionId: (): string => 'one' },
+    ui: {
+      notify: (message: string): void => {
+        notices.push(message)
+        if (restoring && message === 'Lux connected.') resumed.resolve()
+      },
+    },
+  }
+  lux(
+    {
+      on(event: string, handler: EventHandler): void {
+        handlers.set(event, handler)
+      },
+      exec: async (): Promise<never> => {
+        throw Error('unexpected CLI call')
+      },
+      registerCommand(_name: string, value: Command): void {
+        command = value
+      },
+    },
+    (root: string, id: string, report: (message: string) => void): ReturnType<typeof session> =>
+      session(root, id, report, dial, join(cwd, 'prefs')),
+  )
+  const start = handlers.get('session_start')
+  const stop = handlers.get('session_shutdown')
+  assert.ok(start && stop && command)
+  t.after(async (): Promise<void> => stop({}, ctx))
+  await command.handler('connect', ctx)
+  assert.match(notices.join(' '), /unavailable/)
+  await start({}, ctx)
+  await command.handler('connect', ctx)
+  assert.equal(closed, 0)
+  await writeFile(join(markers, 'enabled'), '')
+  await command.handler('connect', ctx)
+  assert.equal(closed, 1)
+  ready = true
+  await command.handler('connect', ctx)
+  assert.equal(closed, 2)
+  refused = false
+  await command.handler('connect', ctx)
+  assert.equal(notices.at(-1), 'Lux connected.')
+  await stop({}, ctx)
+  assert.equal(closed, 3)
+  restoring = true
+  await start({}, ctx)
+  assert.equal(notices.filter((value: string): boolean => value === 'Lux connected.').length, 1)
+  await resumed.promise
+  await command.handler('disconnect', ctx)
+  assert.equal(notices.at(-1), 'Lux disconnected.')
+  assert.equal(closed, 4)
+})
+
+await test('a nested checkout cannot inherit a parent connection', async (t: TestContext): Promise<void> => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-root-')))
+  t.after((): Promise<void> => rm(root, { recursive: true }))
+  const cwd = join(root, 'nested')
+  await mkdir(cwd)
+  const notices: string[] = []
+  let attempts = 0
+  const create = (): ReturnType<typeof session> =>
+    session(
+      cwd,
+      'id',
+      (message: string): void => {
+        notices.push(message)
+      },
+      async (): Promise<never> => {
+        attempts++
+        throw Error('unexpected dial')
+      },
+      join(root, 'prefs'),
+    )
+  const outside = create()
+  await outside.restore()
+  assert.deepEqual(notices, [])
+  await outside.choose(true)
+  await outside.stop()
+  assert.match(notices.join(' '), /Git checkout/)
+  execFileSync('git', ['init', '-q'], { cwd: root })
+  const owner = create()
+  await owner.restore()
+  execFileSync('git', ['init', '-q'], { cwd })
+  await mkdir(join(cwd, '.punt-labs/lux'), { recursive: true })
+  await writeFile(join(cwd, '.punt-labs/lux/enabled'), '')
+  await owner.choose(true)
+  await owner.stop()
+  assert.equal(attempts, 0)
+  assert.match(notices.at(-1) ?? '', /checkout changed/)
+  const original = session(
+    root,
+    'id',
+    (message: string): void => {
+      notices.push(message)
+    },
+    async (): Promise<never> => {
+      throw Error('unexpected')
+    },
+    join(root, 'prefs'),
+  )
+  notices.length = 0
+  await original.restore()
+  await original.stop()
+  assert.deepEqual(notices, [])
+})

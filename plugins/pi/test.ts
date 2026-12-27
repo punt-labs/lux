@@ -13,6 +13,9 @@ async function invoke(input: string, result: Result | Error = ok, ping?: Result)
   const calls: string[][] = []
   let run: Command['handler'] | undefined
   lux({
+    on(name: string): void {
+      assert.match(name, /^session_(start|shutdown)$/)
+    },
     registerCommand(name: string, command: Command): void {
       assert.equal(name, 'lux')
       run = command.handler
@@ -59,7 +62,7 @@ await test('Pi returns a failed spawn as a result', async (): Promise<void> => {
 
 await test('unknown commands never reach the CLI', async (): Promise<void> => {
   for (const input of ['other', 'ping --help', 'status; exit']) {
-    assert.deepEqual(await invoke(input), ['warning: Usage: /lux status | ping'])
+    assert.deepEqual(await invoke(input), ['warning: Usage: /lux status | ping | connect | disconnect'])
   }
 })
 

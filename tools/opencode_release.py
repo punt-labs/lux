@@ -13,6 +13,46 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
+def _stage_pi(root: Path, folder: Path, native: Path, npm: str) -> None:
+    """Stage Pi with just the shared transport and its locked runtime dependencies."""
+    source = root / "plugins/pi"
+    for name in ("package.json", "package-lock.json"):
+        shutil.copy(source / name, folder / name)
+    subprocess.run(
+        [
+            npm,
+            "ci",
+            "--ignore-scripts",
+            "--omit=dev",
+            "--omit=optional",
+            "--no-bin-links",
+            "--no-audit",
+            "--no-fund",
+        ],
+        cwd=folder,
+        check=True,
+    )
+    (folder / "package-lock.json").unlink()
+    (folder / "pi").mkdir()
+    for name in ("index", "session", "preference", "connection"):
+        shutil.copy(source / f"{name}.ts", folder / "pi", follow_symlinks=False)
+    shared = folder / "opencode/src"
+    shared.mkdir(parents=True)
+    for name in (
+        "checkout",
+        "hub",
+        "listener",
+        "notices",
+        "origin",
+        "payload",
+        "scene-index",
+        "sessions",
+        "version",
+    ):
+        shutil.copy(native / "src" / f"{name}.ts", shared, follow_symlinks=False)
+    shutil.copy(native / "package.json", shared.parent)
+
+
 def build(root: Path, version: str | None = None) -> None:
     """Package the native plugin and CLI skills with the matching release."""
     source = root / "plugins/opencode"
@@ -25,7 +65,7 @@ def build(root: Path, version: str | None = None) -> None:
         "plugins/shared/skills",
         "plugins/pi",
         "plugins/pi/package.json",
-        "plugins/pi/index.ts",
+        "plugins/pi/package-lock.json",
         "plugins/devin",
         "plugins/devin/plugin.json",
         "plugins/devin/mcp.json",
@@ -81,7 +121,7 @@ def build(root: Path, version: str | None = None) -> None:
             shutil.copytree(skills, folder / "skills", symlinks=True)
             if host == "pi":
                 path = folder / "package.json"
-                shutil.copy(root / "plugins/pi/index.ts", folder / "index.ts")
+                _stage_pi(root, folder, native, npm)
             else:
                 path = folder / ".devin-plugin/plugin.json"
                 path.parent.mkdir()
@@ -92,6 +132,7 @@ def build(root: Path, version: str | None = None) -> None:
                 raise SystemExit(f"Unexpected {host} manifest name or version")
             if host == "pi":
                 meta = {key: meta[key] for key in ("name", "type", "pi")}
+                meta["pi"]["extensions"] = ["./pi/index.ts"]
             path.write_text(json.dumps({**meta, "version": version}) + "\n")
         for host in ("opencode", "pi", "devin"):
             folder = work / host

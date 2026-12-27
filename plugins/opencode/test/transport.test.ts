@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { createServer, request } from 'node:http'
 import { text } from 'node:stream/consumers'
 import test from 'node:test'
+import { WebSocketServer } from 'ws'
 import { z } from 'zod'
 import { serve } from '../src/bridge.ts'
 import { connect, endpoint } from '../src/hub.ts'
@@ -17,6 +18,7 @@ const input = z.object({
 
 for (const [scenario, stateful, terminal, pane] of [
   ['stateless', false, '', ''],
+  ['Pi', true, 't-pi', ''],
   ['tmux', true, 't-origin.1', '%42'],
   ['Lux terminal', true, 't-origin.1', ''],
   ['outside Lux', true, '', ''],
@@ -24,6 +26,7 @@ for (const [scenario, stateful, terminal, pane] of [
 ] as const) {
   test(`MCP handshake and origin: ${scenario}`, { timeout: 10000 }, async (t) => {
     const operations: string[] = []
+    let clientName: string | undefined
     const origins = new Set<unknown>()
     const senders = new Map<string, unknown>()
     const previous = process.env
@@ -48,7 +51,12 @@ for (const [scenario, stateful, terminal, pane] of [
       }
       void text(req)
         .then((body) => {
-          const { id, method, params } = input.parse(JSON.parse(body))
+          const message: unknown = JSON.parse(body)
+          const { id, method, params } = input.parse(message)
+          if (method === 'initialize') {
+            const info = z.object({ clientInfo: z.object({ name: z.string() }) })
+            clientName = z.object({ params: info }).parse(message).params.clientInfo.name
+          }
           if (params?.name) {
             senders.set(params.name, source)
           }
@@ -96,8 +104,27 @@ for (const [scenario, stateful, terminal, pane] of [
       await assert.rejects(connect(url), /requires stateful MCP/)
       return
     }
-    const hub = await connect(url)
+    if (scenario === 'Pi') {
+      const sockets = new WebSocketServer({ server })
+      t.after(() => {
+        for (const socket of sockets.clients) {
+          socket.terminate()
+        }
+        sockets.close()
+      })
+      sockets.on('connection', (socket, req) => {
+        assert.equal(req.headers['x-lux-client-agent'], 'pi')
+        socket.send(JSON.stringify({ kind: 'ready', connection_id: '0123456789abcdef' }))
+      })
+    }
+    const hub = await connect(
+      url,
+      scenario === 'Pi'
+        ? { kind: 'mcp-session', name: 'Pi', agent: 'pi', repo: '/fixture', host: 'localhost' }
+        : undefined,
+    )
     try {
+      assert.equal(clientName, scenario === 'Pi' ? 'lux-pi' : 'lux-opencode')
       assert.deepEqual(
         (await hub.catalog()).tools.map((t) => t.name),
         ['first', 'second'],
