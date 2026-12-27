@@ -261,7 +261,7 @@ These checks produce warnings, not hard failures. They flag code smell.
 | Rule | Check | Command |
 |------|-------|---------|
 | PY-OO-1 | Function:class ratio | `grep -c "^def " mod.py` vs `grep -c "^class " mod.py` — flag ratio > 5:1 |
-| PY-OO-2 | Module size | `wc -l mod.py` — flag if > 300 |
+| PY-OO-2 | Module size | `oo-ratchet oo show --per-file <src>` — flag `module_size` > 400 |
 | PY-OO-2 | Classes per module | AST: count `ClassDef` nodes — flag if > 3 |
 | PY-OO-3 | Parameter count | `ruff check --select PLR0913` (set max-args=4) |
 
