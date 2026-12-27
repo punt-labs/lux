@@ -12267,23 +12267,35 @@ terminals too.
    never releases fonts it loaded itself, so contexts are ended when the face
    changes, and the context the application starts with paints nothing.
 7. *The system sans.* On macOS, San Francisco, whose bold is a named instance of a
-   variable font, else Helvetica Neue. On Linux, DejaVu Sans, else Noto Sans. A
-   missing style uses the nearest one, and a face that is not installed gives
-   Inter while the choice stays saved. Letters must look the same size in either
+   variable font, else Helvetica Neue. On Linux, DejaVu Sans, else Noto Sans; a
+   family with all four styles is preferred. A missing style uses the nearest one
+   and is logged. Letters must look the same size in either
    face. Capitals of San Francisco, Helvetica Neue and DejaVu Sans are within 4%
    of Inter's at one setting and are left alone. Noto Sans has a taller line, so
    its capitals are 13% lower; it is drawn 15% larger, which makes them equal.
-8. *A key that is no setting gives one warning* in `lux error ls`, and is kept in
+8. *A font that cannot be drawn changes nothing.* All four styles load, or none is
+   kept and the face in use stays. At start the next face on offer is used. Either
+   way `lux error ls` has one entry naming the file, or saying that the face is not
+   installed, and the choice stays saved. It is tried again when it is next chosen
+   or the Display starts, not on each frame. With no face at all the Display runs
+   in ImGui's own font and says to reinstall Lux.
+9. *A floating frame is sized again when the font changes.* Content of a new face
+   or size needs a new width, so a frame sized to its content is fitted once in
+   both directions, unless the person sized it. `FittedGroup` keeps a stretched
+   table from holding its frame at the old width.
+10. *A key that is no setting gives one warning* in `lux error ls`, and is kept in
    the file. That covers an old `font_scale`, which is not converted, and a
    misspelled key.
-9. *No new keys.* Neither old command had a shortcut, so the Keys panel and
+11. *No new keys.* Neither old command had a shortcut, so the Keys panel and
    `keymap.toml` are unchanged.
 
 **Consequences.**
 
 - A zoom saved as `font_scale` is not carried over: the size starts at its
   default.
-- `lux display window get` still reports `font_scale`: the interface size as a
+- A frame of columns that holds a table can stay wider than a fresh one after the
+  text shrinks.
+- `lux display window` still reports `font_scale`: the interface size as a
   multiple of its default.
 
 **Alternatives rejected.** *A separate `fonts.json`:* DES-141 has one file. *Keep

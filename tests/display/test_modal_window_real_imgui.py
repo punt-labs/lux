@@ -36,7 +36,7 @@ def dpi(request: pytest.FixtureRequest) -> float:
 def display(monkeypatch: pytest.MonkeyPatch, dpi: float) -> Iterator[RealImguiPopups]:
     popups = RealImguiPopups(monkeypatch)
     fonts = imgui.get_io().fonts
-    files, size = InterfaceFace.nearest("inter").files, FontLoader.default_size
+    files, size = InterfaceFace.named("inter").files, FontLoader.default_size
     regular = fonts.add_font_from_file_ttf(str(files.regular.path), size)
     bold = fonts.add_font_from_file_ttf(str(files.bold.path), size)
     face = LoadedFace(regular, bold, regular, bold)

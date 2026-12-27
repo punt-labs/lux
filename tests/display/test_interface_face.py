@@ -33,7 +33,7 @@ def test_the_setting_names_the_faces_offered() -> None:
 
 
 def test_inter_ships_in_four_styles() -> None:
-    files = InterfaceFace.nearest("inter").files
+    files = InterfaceFace.named("inter").files
 
     styles = (files.regular, files.bold, files.italic, files.bold_italic)
     assert len({style.path for style in styles}) == 4
@@ -46,7 +46,7 @@ def test_the_first_installed_family_is_the_system_sans(
     present = _family(tmp_path / "present", *_STYLES)
     _system_is(monkeypatch, absent, present)
 
-    face = InterfaceFace.nearest("system")
+    face = InterfaceFace.named("system")
 
     assert (face.name, face.files) == ("system", present)
 
@@ -57,22 +57,34 @@ def test_a_missing_style_is_drawn_in_the_nearest_one(
     family = _family(tmp_path / "core", "Regular.ttf", "Bold.ttf")
     _system_is(monkeypatch, family)
 
-    files = InterfaceFace.nearest("system").files
+    files = InterfaceFace.named("system").files.installed()
 
     assert (files.italic, files.bold_italic) == (family.regular, family.bold)
 
 
-def test_a_face_this_machine_lacks_gives_inter(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_family_with_all_four_styles_is_preferred(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _system_is(monkeypatch)
+    core = _family(tmp_path / "core", "Regular.ttf", "Bold.ttf")
+    whole = _family(tmp_path / "whole", *_STYLES)
+    _system_is(monkeypatch, core, whole)
 
-    assert InterfaceFace.nearest("system").name == "inter"
+    assert InterfaceFace.named("system").files == whole
+
+
+def test_each_style_drawn_in_another_is_named(tmp_path: Path) -> None:
+    family = _family(tmp_path / "core", "Regular.ttf", "Bold.ttf")
+
+    assert family.missing() == (family.italic, family.bold_italic)
+    assert InterfaceFace.named("inter").files.missing() == ()
 
 
 def test_a_face_with_no_files_says_so() -> None:
-    with pytest.raises(FileNotFoundError, match="Nowhere"):
-        _ = InterfaceFace("nowhere", "Nowhere", ()).files
+    face = InterfaceFace("nowhere", "Nowhere", ())
+
+    assert face.is_installed is False
+    with pytest.raises(FileNotFoundError, match="Nowhere is not installed"):
+        _ = face.files
 
 
 def test_a_named_instance_is_numbered_above_the_face_index() -> None:

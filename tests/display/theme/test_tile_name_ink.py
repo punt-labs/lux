@@ -75,7 +75,7 @@ def fonts(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     io.display_size = ImVec2(800, 600)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     faces = []
-    files = InterfaceFace.nearest("inter").files
+    files = InterfaceFace.named("inter").files
     for path in (files.regular.path, files.bold.path):
         config = imgui.ImFontConfig()
         config.font_loader_flags = 1 << 2  # the hinting FontLoader asks for

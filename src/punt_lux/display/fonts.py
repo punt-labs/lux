@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import platform
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, cast, final
 
 from punt_lux.display.loaded_face import LoadedFace
 from punt_lux.display.settings import INTERFACE_SIZE
@@ -16,13 +16,22 @@ if TYPE_CHECKING:
 
     from imgui_bundle import imgui
 
-    from punt_lux.display.interface_face import FontFile, InterfaceFace
+    from punt_lux.display.interface_face import FaceFiles, FontFile, InterfaceFace
 
 logger = logging.getLogger(__name__)
-__all__ = ["FontLoader"]
+__all__ = ["FontFileError", "FontLoader"]
 # ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter keeps stems crisp
 # where the font's native hinting blurs them at this size.
 _FORCE_AUTO_HINT = 1 << 2
+
+
+class FontFileError(ValueError):
+    """A font file that exists but that ImGui cannot read."""
+
+    @classmethod
+    def at(cls, path: Path) -> Self:
+        """Return the error for the file at ``path``."""
+        return cls(f"cannot read the font file {path}")
 
 
 class _BoldFace:
@@ -105,38 +114,61 @@ class FontLoader:
         return points if platform.system() == "Darwin" else points * 96.0 / 72.0
 
     @classmethod
-    def load(cls, face: InterfaceFace) -> None:
-        """Fill an empty atlas: ``face``, markdown's code face, the terminal's."""
-        cls.face = None  # whatever an earlier window loaded went with its atlas
-        cls.wear(face)
-        cls.code = cls._load_code()
-        cls._load_terminal_font()
+    def clear(cls) -> None:
+        """Forget what an earlier window loaded: it went with that window's atlas."""
+        cls.face = None
+        cls.code = None
 
     @classmethod
     def wear(cls, face: InterfaceFace) -> None:
         """Draw the interface in ``face`` from here on, and release the old face.
 
         Call it between frames: ImGui holds the current font while one is painted.
+        A face that cannot be loaded whole changes nothing.
+
+        Raises:
+            FileNotFoundError: this machine does not have ``face``.
+            FontFileError: one of its files is not a font ImGui can read.
         """
         from imgui_bundle import imgui
 
-        try:
-            files = face.files
-        except FileNotFoundError as exc:
-            logger.error("%s -- keeping the font in use", exc)
-            return
-        worn = cls.face
-        # Only running text needs the large symbol fonts the system has.
-        cls.face = LoadedFace(
-            regular=cls._add(files.regular, (cls.SYMBOLS, *cls._system_symbols())),
-            bold=cls._add(files.bold, (cls.SYMBOLS,)),
-            italic=cls._add(files.italic, (cls.SYMBOLS,)),
-            bold_italic=cls._add(files.bold_italic, (cls.SYMBOLS,)),
-        )
-        imgui.get_io().font_default = cls.face.regular
+        family = face.files
+        for style in family.missing():
+            logger.warning("%s is missing; drawing in its nearest style", style.path)
+        added = cls._add_face(family.installed())
+        worn, cls.face = cls.face, added
+        imgui.get_io().font_default = added.regular
         if worn is not None:
             worn.release()
-        logger.info("interface font: %s", files.regular.path)
+        logger.info("interface font: %s", family.regular.path)
+
+    @classmethod
+    def load_others(cls) -> None:
+        """Add markdown's code face and the terminal's font."""
+        cls.code = cls._load_code()
+        cls._load_terminal_font()
+
+    @classmethod
+    def _add_face(cls, files: FaceFiles) -> LoadedFace:
+        """Add all four styles, or none and raise ``FontFileError``."""
+        from imgui_bundle import imgui
+
+        # Only running text needs the large symbol fonts the system has.
+        plan = (
+            (files.regular, (cls.SYMBOLS, *cls._system_symbols())),
+            (files.bold, (cls.SYMBOLS,)),
+            (files.italic, (cls.SYMBOLS,)),
+            (files.bold_italic, (cls.SYMBOLS,)),
+        )
+        added: list[imgui.ImFont] = []
+        try:
+            for file, symbols in plan:
+                added.append(cls._add(file, symbols))
+        except FontFileError:
+            for font in added:
+                imgui.get_io().fonts.remove_font(font)
+            raise
+        return LoadedFace(*added)
 
     @classmethod
     def resize(cls, points: float) -> None:
@@ -150,32 +182,53 @@ class FontLoader:
         cls.size = cls.pixels(points)
         imgui.get_style().font_size_base = cls.size
 
+    @classmethod
+    def in_force(cls) -> tuple[LoadedFace | None, float]:
+        """Return the face and size text is drawn in; it differs when either does."""
+        return cls.face, cls.size
+
     @staticmethod
     def header_face() -> AbstractContextManager[None]:
         """Draw what follows in the interface's bold, or unchanged without one."""
         return _BoldFace()
 
-    @staticmethod
+    @classmethod
     def _add(
-        file: FontFile, merged: tuple[Path, ...], hinting: int = _FORCE_AUTO_HINT
+        cls, file: FontFile, merged: tuple[Path, ...], hinting: int = _FORCE_AUTO_HINT
     ) -> imgui.ImFont:
         """Add ``file`` to the atlas with the glyphs of ``merged`` behind its own."""
         from imgui_bundle import imgui
 
-        atlas = imgui.get_io().fonts
         config = imgui.ImFontConfig()
         config.font_no = file.index
         config.extra_size_scale = file.enlarge
         config.font_loader_flags = hinting
-        font = atlas.add_font_from_file_ttf(str(file.path), FontLoader.size, config)
+        font = cls._read(file.path, config)
         for path in merged:
-            if not path.is_file():
-                logger.warning("symbol font %s is missing", path)
-                continue
             extra = imgui.ImFontConfig()
             extra.merge_mode = True
             extra.font_loader_flags = hinting
-            atlas.add_font_from_file_ttf(str(path), FontLoader.size, extra)
+            try:
+                cls._read(path, extra)
+            except FontFileError as exc:
+                logger.warning("%s; its symbols are not drawn", exc)
+        return font
+
+    @staticmethod
+    def _read(path: Path, config: imgui.ImFontConfig) -> imgui.ImFont:
+        """Have ImGui read one font file, or raise ``FontFileError``."""
+        from imgui_bundle import imgui
+
+        atlas = imgui.get_io().fonts
+        try:
+            font = cast(
+                "imgui.ImFont | None",  # the stub omits the None of a refused file
+                atlas.add_font_from_file_ttf(str(path), FontLoader.size, config),
+            )
+        except RuntimeError as exc:  # an empty, missing or unreadable file
+            raise FontFileError.at(path) from exc
+        if font is None:
+            raise FontFileError.at(path)
         return font
 
     @classmethod
@@ -189,8 +242,12 @@ class FontLoader:
         file = FontFile(assets / "Inconsolata-Medium.ttf")
         if not file.is_installed:
             return None
-        # The auto-hinter would narrow this face's columns.
-        return cls._add(file, (cls.SYMBOLS,), hinting=0)
+        try:
+            # The auto-hinter would narrow this face's columns.
+            return cls._add(file, (cls.SYMBOLS,), hinting=0)
+        except FontFileError as exc:
+            logger.warning("%s; markdown code keeps its own font", exc)
+            return None
 
     @staticmethod
     def _load_terminal_font() -> None:

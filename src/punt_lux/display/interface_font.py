@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, ClassVar, Protocol, Self, final
 
-from punt_lux.display.fonts import FontLoader
+from punt_lux.display.fonts import FontFileError, FontLoader
 from punt_lux.display.interface_face import InterfaceFace
 from punt_lux.display.settings import INTERFACE_FACE, INTERFACE_SIZE
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.display.display_log import ErrorRecorder, ErrorSeverity
     from punt_lux.display.settings import Choice, SettingsStore
 
 __all__ = ["InterfaceFont"]
+
+logger = logging.getLogger(__name__)
 
 
 class _Callbacks(Protocol):
@@ -40,8 +44,10 @@ class InterfaceFont:
 
     _face: Choice[str]
     _size: Choice[float]
-    _loaded: str  # the face the atlas was asked for; empty until there is one
-    __slots__ = ("_face", "_loaded", "_size")
+    _asked: str  # the face last tried; empty until the atlas is filled
+    _worn: str  # the title of the face drawn in; empty while there is none
+    _record_error: ErrorRecorder
+    __slots__ = ("_asked", "_face", "_record_error", "_size", "_worn")
 
     _STEP: ClassVar[float] = 1.0  # points
 
@@ -49,7 +55,9 @@ class InterfaceFont:
         self = super().__new__(cls)
         self._face = face
         self._size = size
-        self._loaded = ""
+        self._asked = ""
+        self._worn = ""
+        self._record_error = lambda _severity, _message, _context: None
         return self
 
     @classmethod
@@ -108,23 +116,57 @@ class InterfaceFont:
         """Take on the default size."""
         self._resize(INTERFACE_SIZE.default)
 
-    def configure(self, params: _Runner) -> None:
-        """Have the window load the chosen face, and follow later choices."""
+    def configure(self, params: _Runner, record_error: ErrorRecorder) -> None:
+        """Have the window load the chosen face, and follow later choices.
+
+        ``record_error`` hears of a face that cannot be drawn.
+        """
+        self._record_error = record_error
         params.callbacks.load_additional_fonts = self.load
         params.callbacks.pre_new_frame = self.follow
 
     def load(self) -> None:
         """Fill the window's empty atlas; call it once, before the first frame."""
-        FontLoader.load(InterfaceFace.nearest(self._face.value))
-        self._loaded = self._face.value
+        FontLoader.clear()
+        self._worn = ""
+        self._asked = self._face.value
+        others = [face for face in self.faces if face.name != self._asked]
+        self._wear_first(InterfaceFace.named(self._asked), *others)
+        FontLoader.load_others()
         FontLoader.resize(self._size.value)
 
     def follow(self) -> None:
-        """Make the choices true for the frame about to begin."""
-        if self._loaded and self._loaded != self._face.value:
-            FontLoader.wear(InterfaceFace.nearest(self._face.value))
-            self._loaded = self._face.value
+        """Make the choices true for the frame about to begin.
+
+        A face that cannot be drawn is tried once for each time it is chosen.
+        """
+        if self._asked and self._asked != self._face.value:
+            self._asked = self._face.value
+            self._wear_first(InterfaceFace.named(self._asked))
         FontLoader.resize(self._size.value)
+
+    def _wear_first(self, *faces: InterfaceFace) -> None:
+        """Wear the first of ``faces`` that loads; report each one that does not."""
+        refused: list[tuple[ErrorSeverity, str]] = []
+        for face in faces:
+            try:
+                FontLoader.wear(face)
+            except FileNotFoundError as exc:
+                refused.append(("warning", str(exc)))
+            except FontFileError as exc:
+                refused.append(("error", str(exc)))
+            else:
+                self._worn = face.title
+                break
+        for severity, problem in refused:
+            using = f"; using {self._worn}" if self._worn else ""
+            self._report(severity, f"{problem}{using}")
+        if not self._worn:
+            self._report("error", "no interface font found; reinstall Lux")
+
+    def _report(self, severity: ErrorSeverity, message: str) -> None:
+        logger.warning("%s", message)
+        self._record_error(severity, message, "interface font")
 
     def _resize(self, points: float) -> None:
         self._size.choose(INTERFACE_SIZE.nearest(points))

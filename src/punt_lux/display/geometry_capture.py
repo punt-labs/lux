@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import imgui
 
+from punt_lux.display.fitted_group import FittedGroup
 from punt_lux.display.geometry import ElementRef, GeometryRecorder
 from punt_lux.wire.model.geometry import Rect
 
@@ -75,11 +76,12 @@ class GeometryCapture:
         ``kind`` keys an anonymous leaf (an empty-id separator) — see
         :class:`ElementRef`.
         """
-        imgui.begin_group()
+        group = FittedGroup()
+        group.open()
         try:
             yield
         finally:
-            imgui.end_group()
+            group.close()
             self._record_item(element_id, kind)
 
     def _record_item(self, element_id: str, kind: str) -> None:

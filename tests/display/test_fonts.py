@@ -8,10 +8,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.interface_face import InterfaceFace
+from punt_lux.display.interface_face import FaceFiles, InterfaceFace
 from punt_lux.display.settings import INTERFACE_SIZE
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from imgui_bundle import imgui
 
 # ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter, not the font's.
@@ -54,7 +56,8 @@ def test_the_terminal_font_loads_after_the_interface_and_code_fonts(
     with patch.object(
         FontLoader, "_load_terminal_font", lambda: seen.append(len(atlas.added))
     ):
-        FontLoader.load(InterfaceFace.nearest("inter"))
+        FontLoader.wear(InterfaceFace.named("inter"))
+        FontLoader.load_others()
 
     own = [name for name, _flags, merges in atlas.added if not merges]
     assert own == [
@@ -67,21 +70,26 @@ def test_the_terminal_font_loads_after_the_interface_and_code_fonts(
     assert seen == [len(atlas.added)]
 
 
-def test_the_terminal_font_loads_on_a_machine_with_no_interface_font(
-    atlas: _Atlas, caplog: pytest.LogCaptureFixture
+def test_a_style_drawn_in_another_is_logged_once_per_load(
+    atlas: _Atlas, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with patch.object(FontLoader, "_load_terminal_font") as load_terminal:
-        FontLoader.load(InterfaceFace("nowhere", "Nowhere", ()))
+    names = ("Regular.ttf", "Bold.ttf", "Oblique.ttf", "BoldOblique.ttf")
+    for name in names[:2]:
+        (tmp_path / name).write_bytes(b"")
+    family = FaceFiles.in_directory(tmp_path, *names)
 
-    load_terminal.assert_called_once_with()
-    assert FontLoader.face is None
-    assert "Nowhere" in caplog.text
+    with caplog.at_level("WARNING"):
+        FontLoader.wear(InterfaceFace("core", "Core", (family,)))
+
+    messages = [record.getMessage() for record in caplog.records]
+    said = [text for text in messages if "Oblique.ttf" in text]
+    assert len(said) == 2
 
 
 def test_every_interface_font_is_hinted_and_has_the_symbols_behind_it(
     atlas: _Atlas,
 ) -> None:
-    FontLoader.wear(InterfaceFace.nearest("inter"))
+    FontLoader.wear(InterfaceFace.named("inter"))
 
     assert {flags for _name, flags, _merges in atlas.added} == {FORCE_AUTO_HINT}
     symbols = [merges for name, _, merges in atlas.added if name.startswith("DejaVu")]

@@ -242,7 +242,7 @@ class RenderLoop:
         self._tiles.keep(record_error)
         runner_params = DisplaySetup.parameters()
         self._chrome.configure(runner_params)
-        self._settings.interface_font.configure(runner_params)
+        self._settings.interface_font.configure(runner_params, record_error)
         runner_params.callbacks.post_init = self._on_post_init
         runner_params.callbacks.setup_imgui_style = self._settings.restyle
         runner_params.callbacks.show_gui = functools.partial(

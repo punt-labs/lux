@@ -55,7 +55,7 @@ def test_the_hint_shows_arrows_not_words(
 
 
 @pytest.mark.parametrize(
-    "face", [InterfaceFace.nearest("inter").files.regular.path, FontLoader.SYMBOLS]
+    "face", [InterfaceFace.named("inter").files.regular.path, FontLoader.SYMBOLS]
 )
 def test_the_shipped_faces_have_the_arrows(
     display: PickerDisplay, face: object

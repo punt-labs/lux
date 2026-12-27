@@ -192,10 +192,11 @@ shows or hides the names in the frame borders; both are on by default.
 
 **Lux ▸ Fonts** restyles the menus, tables, buttons and markdown. **Interface**
 chooses Inter (the default) or the system sans: San Francisco on macOS, DejaVu
-Sans or Noto Sans on Linux. A typeface this computer does not have is dim.
+Sans or Noto Sans on Linux. A typeface this computer does not have is dim. If a
+typeface cannot be read, Lux keeps the one in use and `lux error ls` says why.
 **Interface size** shows the size and has **Larger**, **Smaller** (one point
 each) and **Reset**, and stays open so you can click again. The menus take the new
-size when they close. Bars and spacing grow with the text. Terminals keep their own typeface and size.
+size when they close. Bars, spacing and frames sized to their content grow with the text. Terminals keep their own typeface and size.
 
 Every choice under Lux ▸ Settings and Lux ▸ Fonts is saved and is back when the
 window restarts. A

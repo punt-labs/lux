@@ -57,6 +57,11 @@ class FaceFiles:
         """Return the styles in ``directory``: regular, bold, italic, bold italic."""
         return cls(*(FontFile(directory / name, enlarge=enlarge) for name in names))
 
+    def missing(self) -> tuple[FontFile, ...]:
+        """Return the styles this machine lacks."""
+        styles = (self.regular, self.bold, self.italic, self.bold_italic)
+        return tuple(style for style in styles if not style.is_installed)
+
     def installed(self) -> FaceFiles:
         """Return the styles with each missing file replaced by its nearest style."""
         bold = self.bold.otherwise(self.regular)
@@ -72,7 +77,8 @@ class FaceFiles:
 class InterfaceFace:
     """A typeface the person can choose: its name, its title and its files.
 
-    A face can come from any of several families; the first one installed is it.
+    A face can come from any of several families: the first with all four styles,
+    else the first installed.
     """
 
     _name: str
@@ -135,12 +141,10 @@ class InterfaceFace:
         )
 
     @classmethod
-    def nearest(cls, name: str) -> Self:
-        """Return the face called ``name``, or one installed when it is not."""
-        faces = cls.offered()
-        installed = [face for face in faces if face.is_installed]
-        [asked] = [face for face in faces if face.name == name]
-        return asked if asked in installed else next(iter(installed), asked)
+    def named(cls, name: str) -> Self:
+        """Return the face on offer called ``name``, installed or not."""
+        [asked] = [face for face in cls.offered() if face.name == name]
+        return asked
 
     @property
     def name(self) -> str:
@@ -159,16 +163,16 @@ class InterfaceFace:
 
     @property
     def files(self) -> FaceFiles:
-        """The four styles to draw with.
+        """The four styles of the family to draw with, some perhaps missing.
 
         Raises:
             FileNotFoundError: this machine has none of its families.
         """
-        for files in self._families:
-            if files.regular.is_installed:
-                return files.installed()
-        msg = f"no font file for {self._title} on this machine"
-        raise FileNotFoundError(msg)
+        installed = [files for files in self._families if files.regular.is_installed]
+        if not installed:
+            msg = f"{self._title} is not installed on this machine"
+            raise FileNotFoundError(msg)
+        return min(installed, key=lambda files: bool(files.missing()))
 
     @staticmethod
     def _inter() -> FaceFiles:

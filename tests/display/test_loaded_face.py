@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 def face() -> Iterator[LoadedFace]:
     context = imgui.create_context()
     imgui.get_io().set_ini_filename("")
-    files = InterfaceFace.nearest("inter").files
+    files = InterfaceFace.named("inter").files
     atlas = imgui.get_io().fonts
     styles = (files.regular, files.bold, files.italic, files.bold_italic)
     yield LoadedFace(

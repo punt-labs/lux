@@ -70,11 +70,11 @@ def _cap_height(files: FaceFiles) -> float:
 
 
 # What this machine has, read before a test puts a stand-in for it.
-_SYSTEM = InterfaceFace.nearest("system").files
+_SYSTEM = InterfaceFace.named("system").files
 
 
 def test_the_system_sans_draws_letters_the_size_of_inters(font: InterfaceFont) -> None:
-    inter = _cap_height(InterfaceFace.nearest("inter").files)
+    inter = _cap_height(InterfaceFace.named("inter").files)
 
     assert _cap_height(_SYSTEM) == pytest.approx(inter, rel=0.06)
 

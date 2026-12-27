@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any, Self, final
 
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.replica import Frame
 from punt_lux.display.replica.content_fit import ContentFit
@@ -69,14 +70,16 @@ class ContentFits:
         if FramePresentation.is_content_fit(frame):
             key = HubScopedKey(frame.hub, frame.frame_id)
             place = PlaceKey.of(key)
+            font = FontLoader.in_force()
             if (fit := self._by_frame.get(key)) is None:
                 fit = ContentFit(
                     is_user_sized=place in self._hand_sized,
                     is_returning=place in self._sized,
+                    font=font,
                 )
                 self._by_frame[key] = fit
                 self._sized.add(place)
-            fit.follow(window, imgui)
+            fit.follow(window, imgui, font)
             if fit.is_user_sized:
                 self._hand_sized.add(place)
 
