@@ -85,7 +85,7 @@ const sidebar = z.strictObject({
   ]),
   wake: z.boolean(),
   wakeRequested: z.boolean().optional(),
-  delivery: z.enum(['saving', 'retrying', 'unavailable', 'paused']).optional(),
+  delivery: z.enum(['saving', 'retrying', 'unavailable', 'paused', 'denied']).optional(),
   scenes: z.array(z.string()),
 })
 /** Passive view of checkout status, wake consent and cached scene titles for one conversation. */

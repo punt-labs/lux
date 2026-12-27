@@ -120,7 +120,13 @@ export async function registerManager(
     const name = JSON.stringify([root, id])
     let saved = plans.get(name)
     if (!saved) {
-      saved = new DeliverySettings(ctx.storage, root, id, () => sessions.saved(id, root))
+      saved = new DeliverySettings(
+        ctx.storage,
+        root,
+        id,
+        () => sessions.saved(id, root),
+        () => sessions.policyChanged(id, root),
+      )
       plans.set(name, saved)
     }
     return saved
@@ -166,6 +172,8 @@ export async function registerManager(
         }
         if (saved.pending) {
           state.delivery = 'saving'
+        } else if (wake && saved.blocked && state.status !== 'disabled') {
+          state.delivery = 'denied'
         } else if ((wake && !state.wake) || sessions.restoring(sessionID, topics)) {
           state.delivery =
             state.status === 'disabled' || (await settings.read(sessionKey(sessionID))) === false
@@ -236,8 +244,13 @@ export async function registerManager(
     /** Query or change wake consent. On refusal return the remaining grant state alongside the error. */
     async wake({ sessionID, enabled }, { signal }) {
       signal.throwIfAborted()
-      if (enabled === false) {
-        await sessions.wake(sessionID, false, signal)
+      const currentSettings = sessions.wakeSettings(sessionID)
+      if (
+        enabled === false ||
+        (enabled === 'toggle' && (currentSettings?.wakeConsent || sessions.grant(sessionID)))
+      ) {
+        currentSettings?.revoke()
+        void sessions.wake(sessionID, false, signal)
       }
       const root = await sessions.root(sessionID)
       const saved = plan(sessionID, root)
@@ -252,7 +265,10 @@ export async function registerManager(
         }
         const choice = await saved.edit((current) => {
           requested = enabled === 'toggle' ? !current.wake : enabled
-          if (!requested) {
+          if (requested) {
+            saved.requestWake()
+          } else {
+            saved.revoke()
             void sessions.wake(sessionID, false, signal)
           }
           return { ...current, wake: requested }

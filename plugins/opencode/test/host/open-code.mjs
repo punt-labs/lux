@@ -80,7 +80,11 @@ function reply(body, response, turns) {
       assert.notEqual(m.content, undefined, 'Missing wake result')
       return JSON.stringify(m.content)
     })
-    if (results.length === 1 && auto.results[0]?.includes(`event:${auto.topic}:`)) {
+    if (
+      auto.scene_id &&
+      results.length === 1 &&
+      auto.results[0]?.includes(`event:${auto.topic}:`)
+    ) {
       turns.set('inspect', { name: 'lux_scene_inspect', args: { scene_id: auto.scene_id } })
     }
   }

@@ -3,6 +3,86 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Plugin } from '@opencode/plugin'
 import { Refusal } from './sessions.ts'
+import type { DeliverySettings } from './delivery-settings.ts'
+import type { PermissionEvaluation } from '@opencode/plugin/promise/permission'
+
+const deliveryOperations = new Set(['ping', 'wake', 'topic_recv', 'topic_subscribe', 'session_ls'])
+
+/** Bind consent to one pending assertion. Never accept an operation list or a caller-supplied flag. */
+export class WakePermissions {
+  readonly #requests = new Map<
+    string,
+    {
+      sessionID: string
+      operation: string
+      signal: AbortSignal
+      settings: DeliverySettings
+      consent: symbol
+      used: boolean
+    }
+  >()
+
+  /** Refresh saved consent before submitting a permission request to OpenCode. */
+  async begin(
+    token: string,
+    sessionID: string,
+    operation: string,
+    signal: AbortSignal,
+    settings: DeliverySettings | undefined,
+  ) {
+    if (!settings || !deliveryOperations.has(operation)) {
+      return
+    }
+    await settings.refresh()
+    signal.throwIfAborted()
+    const consent = settings.wakeConsent
+    if (consent) {
+      this.#requests.set(token, { sessionID, operation, signal, settings, consent, used: false })
+    }
+  }
+
+  /** Match the actual permission evaluation from this plugin and conversation. */
+  evaluate(event: PermissionEvaluation) {
+    const token = event.metadata?.token
+    if (event.action !== 'lux' || typeof token !== 'string' || event.resources.length !== 1) {
+      return
+    }
+    const request = this.#requests.get(token)
+    if (
+      !request ||
+      request.sessionID !== event.sessionID ||
+      request.operation !== event.resources[0] ||
+      request.signal.aborted ||
+      request.settings.wakeConsent !== request.consent
+    ) {
+      return
+    }
+    if (event.effect === 'ask') {
+      request.used = true
+      event.effect = 'allow'
+    }
+  }
+
+  /** Explicit denies can bypass the hook. Record the host's final decision. */
+  result(token: string, denied: boolean) {
+    const request = this.#requests.get(token)
+    if (!request || request.signal.aborted) {
+      return
+    }
+    const { settings, operation } = request
+    if (request.used && settings.wakeConsent !== request.consent) {
+      throw new Refusal('Lux wake consent changed.')
+    }
+    if (settings.wakeConsent === request.consent) {
+      settings.decision(operation, denied)
+    }
+  }
+
+  /** Never reuse a request token across assertions. */
+  end(token: string) {
+    this.#requests.delete(token)
+  }
+}
 
 /** Background ping needs a permission rule before the next attempt can succeed. */
 export class ReconnectDenied extends Refusal {}
@@ -20,6 +100,7 @@ export async function authorize(
   signal: AbortSignal,
   manager: boolean,
   automatic = false,
+  wake?: { permissions: WakePermissions; settings: DeliverySettings | undefined },
 ): Promise<void> {
   signal.throwIfAborted()
   const token = randomUUID()
@@ -45,15 +126,24 @@ export async function authorize(
   }
   signal.addEventListener('abort', abort, { once: true })
   try {
+    await wake?.permissions.begin(token, sessionID, operation, signal, wake.settings)
+    signal.throwIfAborted()
     await ctx.permission.assert({
       sessionID,
       action: 'lux',
       resources: [operation],
       metadata: { token, ...(automatic && { luxReconnect: true }) },
     })
+    wake?.permissions.result(token, false)
   } catch (error) {
+    if (error instanceof Refusal) {
+      throw error
+    }
+    if (error instanceof Error && error.name === 'Tool.Error') {
+      wake?.permissions.result(token, true)
+    }
     if (automatic && !signal.aborted) {
-      throw new ReconnectDenied('Allow Lux ping to reconnect.')
+      throw new ReconnectDenied(`Allow Lux ${operation} to reconnect.`)
     }
     if (error instanceof Error && error.name === 'Tool.Error') {
       throw new Refusal(error.message)
@@ -68,6 +158,7 @@ export async function authorize(
     }
     throw new Refusal('Lux cannot verify OpenCode permissions. No operation was sent.')
   } finally {
+    wake?.permissions.end(token)
     pending = false
     signal.removeEventListener('abort', abort)
   }

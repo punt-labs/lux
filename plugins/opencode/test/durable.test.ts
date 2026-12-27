@@ -7,6 +7,8 @@ import { registerManager } from '../src/manager.ts'
 import { Sessions } from '../src/sessions.ts'
 import { Notices } from '../src/notices.ts'
 import { DeliverySettings } from '../src/delivery-settings.ts'
+import { WakePermissions } from '../src/permission.ts'
+import type { PermissionEvaluation } from '@opencode/plugin/promise/permission'
 
 type Handler = (input: object, options: { signal: AbortSignal }) => Promise<unknown>
 const id = 'ses_original'
@@ -122,6 +124,104 @@ function fixture(t: TestContext) {
   return { values, storage, effects, run, denied, faults }
 }
 
+test('wake consent matches only a live assertion for the same owner and operation', async (t) => {
+  const { run } = fixture(t)
+  const owner = await run()
+  const permissions = new WakePermissions()
+  assert.equal(owner.sessions.wakeSettings(id), undefined)
+  await owner.wake(true)
+  const settings = owner.sessions.wakeSettings(id)
+  assert.ok(settings)
+  const evaluate = (
+    resources: string[],
+    sessionID = id,
+    token = 'token',
+    effect = 'ask',
+    action = 'lux',
+  ) => {
+    const event = {
+      sessionID,
+      action,
+      resources,
+      metadata: { token },
+      effect,
+    } as unknown as PermissionEvaluation
+    permissions.evaluate(event)
+    return event.effect
+  }
+  for (const operation of ['ping', 'wake', 'topic_recv', 'topic_subscribe', 'session_ls']) {
+    await permissions.begin('token', id, operation, signal, settings)
+    assert.equal(evaluate([operation]), 'allow')
+    assert.equal(evaluate([operation], id, 'token', 'deny'), 'deny')
+    assert.equal(evaluate([operation], 'ses_peer'), 'ask')
+    assert.equal(evaluate([operation], id, 'wrong'), 'ask')
+    assert.equal(evaluate([operation], id, 'token', 'ask', 'other'), 'ask')
+    assert.equal(evaluate([operation, 'scene_show']), 'ask')
+    assert.equal(evaluate(['scene_show']), 'ask')
+    permissions.end('token')
+    assert.equal(evaluate([operation]), 'ask')
+  }
+  for (const op of ['topic_publish', 'scene_show', 'topic_unsubscribe', 'enablement', 'scene_ls']) {
+    await permissions.begin('token', id, op, signal, settings)
+    assert.equal(evaluate([op]), 'ask')
+  }
+  await permissions.begin('token', id, 'ping', signal, settings)
+  assert.equal(evaluate(['ping']), 'allow')
+  const off = owner.wake(false)
+  assert.equal(evaluate(['ping']), 'ask', 'off revokes before storage IO')
+  await off
+  assert.throws(() => permissions.result('token', false), /consent changed/)
+})
+
+test('the wake row revokes pending permission immediately and a later on cannot revive it', async (t) => {
+  const owner = await fixture(t).run()
+  await owner.wake(true)
+  const settings = owner.sessions.wakeSettings(id)
+  assert.ok(settings)
+  const permissions = new WakePermissions()
+  await permissions.begin('old', id, 'topic_recv', signal, settings)
+  const event = {
+    sessionID: id,
+    action: 'lux',
+    resources: ['topic_recv'],
+    metadata: { token: 'old' },
+    effect: 'ask',
+  } as unknown as PermissionEvaluation
+  const off = owner.wake('toggle')
+  permissions.evaluate(event)
+  assert.equal(event.effect, 'ask')
+  assert.equal(owner.sessions.grant(id), undefined)
+  await off
+  await owner.wake('toggle')
+  assert.ok(owner.sessions.grant(id))
+  permissions.evaluate(event)
+  assert.equal(event.effect, 'ask')
+})
+
+test('a denial stays visible until that operation succeeds or the user turns wake off', async (t) => {
+  const { run } = fixture(t)
+  const owner = await run()
+  await owner.wake(true)
+  const settings = owner.sessions.wakeSettings(id)
+  assert.ok(settings)
+  const permissions = new WakePermissions()
+  const attempt = async (operation: string, denied: boolean) => {
+    await permissions.begin('token', id, operation, signal, settings)
+    permissions.result('token', denied)
+    permissions.end('token')
+  }
+  await attempt('topic_recv', true)
+  await attempt('ping', false)
+  assert.match(JSON.stringify(await owner.invoke('sidebar')), /denied/)
+  await attempt('topic_recv', false)
+  assert.doesNotMatch(JSON.stringify(await owner.invoke('sidebar')), /denied/)
+  await attempt('session_ls', true)
+  await owner.wake(false)
+  assert.doesNotMatch(JSON.stringify(await owner.invoke('sidebar')), /denied/)
+  await attempt('wake', true)
+  assert.equal(settings.blocked, false)
+})
+
 test('fresh grant follows restored subscriptions; a backlog, fork and moved checkout cannot inherit a turn', async (t) => {
   const { run, effects } = fixture(t)
   const original = await run()
@@ -164,6 +264,21 @@ test('fresh grant follows restored subscriptions; a backlog, fork and moved chec
   effects.length = 0
   await last.invoke('connect')
   assert.deepEqual(effects, ['session_identify', 'ping', 'scene_ls'])
+})
+
+test('explicit on restores consent after a failed off read even if storage still says on', async (t) => {
+  const { run, faults } = fixture(t)
+  const owner = await run()
+  await owner.wake(true)
+  const settings = owner.sessions.wakeSettings(id)
+  assert.ok(settings?.wakeConsent)
+  faults.read = true
+  await owner.wake(false)
+  assert.equal(settings.wakeConsent, undefined)
+  assert.equal(owner.sessions.grant(id), undefined)
+  faults.read = false
+  await owner.wake(true)
+  assert.ok(settings.wakeConsent)
 })
 
 test('failed off saves mute immediately, retry and stay off after a restart', async (t) => {
