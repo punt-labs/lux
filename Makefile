@@ -59,7 +59,7 @@ build-api-docs: ## Build and verify the generated Python API reference
 
 type: ## Type check with mypy and pyright
 	uv run --extra display mypy $(PYTHON_SOURCES) tests/
-	npx pyright $(PYTHON_SOURCES) tests/
+	npx pyright --warnings $(PYTHON_SOURCES) tests/
 
 DESIGN_BASE ?= origin/main
 
@@ -169,7 +169,7 @@ report: ## Full diagnostics (OO score + all checks, no fail-fast)
 	-uv run --extra display mypy $(PYTHON_SOURCES) tests/
 	-uv run --extra display ruff format --check .
 	-uv run --extra display ruff check --preview --select PLR6301,PLR0913,UP035,UP040,UP007,N,I,SIM,S101 .
-	-npx pyright $(PYTHON_SOURCES) tests/
+	-npx pyright --warnings $(PYTHON_SOURCES) tests/
 	-uv run --extra display pytest
 	@echo "Report complete."
 

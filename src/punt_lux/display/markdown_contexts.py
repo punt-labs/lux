@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator
     from contextlib import AbstractContextManager
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     from punt_lux.display.markdown_font import MarkdownFont
     from punt_lux.display.markdown_images import MarkdownImages
@@ -48,8 +48,10 @@ class MarkdownContexts:
     _options: ContextOptions
     _reports: MarkdownReports
     _tables: FencedSupport
-    _default: rich_md.Context | None  # unknown until the first block paints
-    _made: dict[ContextKey, rich_md.Context]
+    _default: (
+        imgui_bundle.rich_md.Context | None
+    )  # unknown until the first block paints
+    _made: dict[ContextKey, imgui_bundle.rich_md.Context]
     __slots__ = ("_default", "_made", "_options", "_reports", "_tables")
 
     def __new__(
@@ -72,38 +74,38 @@ class MarkdownContexts:
         dialect: MarkdownDialect,
         sizes: MarkdownSizes,
         register: Callable[[str], None],
-    ) -> rich_md.MarkdownOptions:
+    ) -> imgui_bundle.rich_md.MarkdownOptions:
         """Return rich_md's options for ``dialect``, wired to this Display."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
-        options = rich_md.MarkdownOptions()
+        options = imgui_bundle.rich_md.MarkdownOptions()
         self._options.apply(options, dialect, sizes, register)
         return options
 
     @contextmanager
     def using(self, features: MarkdownFeatures, elem_id: str) -> Generator[None]:
         """Make the context for the block's features current while it paints."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
         if self._default is None:
-            self._default = rich_md.get_current_context()
+            self._default = imgui_bundle.rich_md.get_current_context()
         self._warn_missing(self._reports, features, elem_id)
         key: ContextKey = (features.dialect, features.fenced, features.sizes)
         if key == _DEFAULT:
-            rich_md.set_current_context(self._default)
+            imgui_bundle.rich_md.set_current_context(self._default)
         else:
-            rich_md.set_current_context(self._context(key))
+            imgui_bundle.rich_md.set_current_context(self._context(key))
         try:
             yield
         finally:
-            rich_md.set_current_context(self._default)
+            imgui_bundle.rich_md.set_current_context(self._default)
 
     def close(self) -> None:
         """Destroy every context this made; call while the GPU backend is alive."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
         for context in self._made.values():
-            rich_md.destroy_context(context)
+            imgui_bundle.rich_md.destroy_context(context)
         self._made.clear()
 
     @staticmethod
@@ -111,33 +113,33 @@ class MarkdownContexts:
         reports: MarkdownReports, features: MarkdownFeatures, elem_id: str
     ) -> None:
         """Record once each option the block asked for that this build cannot do."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
-        if features.dialect.latex and not rich_md.has_latex():
+        if features.dialect.latex and not imgui_bundle.rich_md.has_latex():
             reports.warn_once(
                 "latex", "formulas are not available in this build", elem_id
             )
-        if features.sources.image_urls and not rich_md.has_url_images():
+        if features.sources.image_urls and not imgui_bundle.rich_md.has_url_images():
             reports.warn_once(
                 "image_urls", "image downloads are not available in this build", elem_id
             )
 
-    def _context(self, key: ContextKey) -> rich_md.Context:
+    def _context(self, key: ContextKey) -> imgui_bundle.rich_md.Context:
         """Return the context for ``key``, making it on first use."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
         found = self._made.get(key)
         if found is not None:
             return found
         dialect, fenced, sizes = key
-        options = rich_md.MarkdownOptions()
+        options = imgui_bundle.rich_md.MarkdownOptions()
         self._options.apply(options, dialect, sizes, lambda _dir: None)
-        context = rich_md.create_context(options)
+        context = imgui_bundle.rich_md.create_context(options)
         # A new context is not current while another exists, and renderers
         # register on the current one.
-        rich_md.set_current_context(context)
+        imgui_bundle.rich_md.set_current_context(context)
         for kind in fenced:
-            rich_md.register_fenced_block_renderer(
+            imgui_bundle.rich_md.register_fenced_block_renderer(
                 kind, FencedTable.drawing(kind, self._tables)
             )
         self._made[key] = context
@@ -174,8 +176,10 @@ class FencedSupport:
         return self._reports.guarding(elem.id, "drawing a table")
 
     @staticmethod
-    def bold_face() -> rich_md.SizedFont:
+    def bold_face() -> imgui_bundle.rich_md.SizedFont:
         """Return the face rich_md draws bold text in."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
-        return rich_md.get_font(rich_md.MarkdownFontSpec(bold_=True))
+        return imgui_bundle.rich_md.get_font(
+            imgui_bundle.rich_md.MarkdownFontSpec(bold_=True)
+        )

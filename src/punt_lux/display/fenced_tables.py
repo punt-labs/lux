@@ -11,7 +11,7 @@ from punt_lux.display.fenced_rows import FencedRows
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     from punt_lux.display.fenced_support import TableSupport
     from punt_lux.wire.model.elements.markdown_features import FencedKind
@@ -76,7 +76,7 @@ class FencedTable:
                 imgui.end_table()
 
     @classmethod
-    def _fill(cls, rows: FencedRows, bold: rich_md.SizedFont) -> None:
+    def _fill(cls, rows: FencedRows, bold: imgui_bundle.rich_md.SizedFont) -> None:
         numeric = [rows.is_numeric(c) for c in range(rows.columns)]
         for column, name in enumerate(rows.header):
             # Columns share the width in proportion to their widest cell, as

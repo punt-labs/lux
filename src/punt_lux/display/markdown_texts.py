@@ -52,7 +52,7 @@ class MarkdownTexts:
     @staticmethod
     def _resolved(reports: MarkdownReports, elem: MarkdownElement, root: str) -> str:
         """Return the source with its common indent removed and its embeds resolved."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
         text = textwrap.dedent(elem.content)
         if not root:
@@ -63,7 +63,7 @@ class MarkdownTexts:
         return reports.attempt(
             elem.id,
             "resolving embeds",
-            lambda: rich_md.resolve_transclusions(
+            lambda: imgui_bundle.rich_md.resolve_transclusions(
                 text, files.text, str(Path(root) / "document.md"), root
             ),
             text,

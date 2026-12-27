@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Self, final
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     from punt_lux.display.markdown_font import MarkdownFont
     from punt_lux.display.markdown_images import MarkdownImages
@@ -40,7 +40,7 @@ class ContextOptions:
 
     def apply(
         self,
-        options: rich_md.MarkdownOptions,
+        options: imgui_bundle.rich_md.MarkdownOptions,
         dialect: MarkdownDialect,
         sizes: MarkdownSizes,
         register: Callable[[str], None],

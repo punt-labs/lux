@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import ClassVar, Self
 
+import imgui_bundle
 import pytest
-from imgui_bundle import hello_imgui
 
 from punt_lux.display.keys import app_focus
 from punt_lux.display.keys.app_focus import AppFocus
@@ -34,7 +34,7 @@ class _Window:
 
 @pytest.fixture
 def window(monkeypatch: pytest.MonkeyPatch) -> type[_Window]:
-    monkeypatch.setattr(hello_imgui, "get_glfw_window_address", lambda: 1)
+    monkeypatch.setattr(imgui_bundle.hello_imgui, "get_glfw_window_address", lambda: 1)
     monkeypatch.setattr(app_focus, "GlfwWindow", _Window)
     monkeypatch.setattr(_Window, "reads", [])
     monkeypatch.setattr(_Window, "failure", None)

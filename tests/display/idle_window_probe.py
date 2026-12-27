@@ -16,7 +16,8 @@ import threading
 import time
 from typing import Any
 
-from imgui_bundle import hello_imgui, immapp
+import imgui_bundle
+from imgui_bundle import immapp
 
 from punt_lux.display.glfw_loader import GlfwLibrary
 
@@ -45,7 +46,7 @@ class IdleProbe:
 
     def run(self) -> dict[str, Any]:
         """Open the window, let the poker thread measure, and return its findings."""
-        params = hello_imgui.RunnerParams()
+        params = imgui_bundle.hello_imgui.RunnerParams()
         params.app_window_params.window_title = _WINDOW_TITLE
         params.app_window_params.window_geometry.size = (200, 200)
         params.fps_idling.enable_idling = True
@@ -83,7 +84,7 @@ class IdleProbe:
             len(self._frames) - f2
         ) / _COUNTING_SECONDS
         self._result["withdrawn_wake_seconds"] = self._wake_latencies()
-        hello_imgui.get_runner_params().app_shall_exit = True
+        imgui_bundle.hello_imgui.get_runner_params().app_shall_exit = True
         self._glfw.post_empty_event()
 
     def _wake_latencies(self) -> list[float]:
