@@ -53,7 +53,8 @@ separately with `--namespace punt_service`. Baseline and waiver keys are
 repository-relative paths, and the shared baseline files hold rows for both
 scans.
 
-`make check-oo` requires an improvement on the Lux scan. The `punt_service`
+`make check-oo` requires an improvement on the Lux scan, unless every touched
+file already meets every target. The `punt_service`
 scan runs with `--allow-no-improvement`: it rejects regressions but does not
 demand an improvement.
 

@@ -29,8 +29,10 @@ the broad stateless-value LCOM exemption. Exact-path hub caps live in
 `[tool.oo-ratchet.coupling.caps]`. Run `make update-coupling` after improvements;
 use repository-relative paths with
 `make bless-coupling FILES=src/punt_lux/a.py,src/punt_lux/b.py REASON="explanation"`
-for an audited bounded bless (`--rebaseline-files ... --reason ...`). Metrics above both
-their cap and baseline are refused.
+for an audited bounded bless (`coupling rebaseline --file ... --reason ...`).
+Metrics above both their cap and baseline are refused. `efferent_coupling`,
+`public_names`, `max_lcom` and `avg_lcom` are ceilings: a rise that stays at or
+under the target passes.
 
 ## PL-CU-2: Circular Imports
 

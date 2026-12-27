@@ -14,6 +14,8 @@ touch disjoint data is doing multiple jobs and should be split.
 
 **Computation**: For each pair of instance methods (excluding static and
 class methods), check whether their `self._*` attribute sets intersect.
+A method also uses the fields of every method it calls through `self`, and
+public fields count as well as `_` ones.
 LCOM = (pairs with empty intersection) / (total pairs). Range 0.0
 (perfectly cohesive) to 1.0 (no methods share any data). Classes with
 0 or 1 instance methods have LCOM 0.0 (trivially cohesive).
