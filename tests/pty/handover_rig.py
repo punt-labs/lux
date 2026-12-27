@@ -44,6 +44,11 @@ _SUPERVISOR = """#!{python}
 import json, os, signal, subprocess, sys, time
 from pathlib import Path
 
+if "is-active" in sys.argv:
+    last = json.loads(Path({pids!r}).read_text())[-1]
+    stat = Path(f"/proc/{{last}}/stat")
+    running = stat.exists() and stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    print("active" if running else "inactive")
 if "restart" in sys.argv:
     owned = Path({pids!r})
     old = json.loads(owned.read_text())[-1]
@@ -73,7 +78,9 @@ class HandoverRig:
     _environment: dict[str, str]
     _next_id: int
 
-    def __new__(cls, root: Path, *, launchers: str = "", prelude: str = "") -> Self:
+    def __new__(
+        cls, root: Path, *, launchers: str = "", prelude: str = "", menu: bool = False
+    ) -> Self:
         self = super().__new__(cls)
         self._root = root
         self._next_id = 0
@@ -92,6 +99,8 @@ class HandoverRig:
             PYTHONPATH=str(_REPOSITORY),
             LUX_PTY_NO_MENU="1",
         )
+        if menu:
+            del environment["LUX_PTY_NO_MENU"]
         self._environment = environment
         if launchers:
             self.state.mkdir(parents=True, mode=0o700)
@@ -150,6 +159,21 @@ class HandoverRig:
             timeout=60,
             check=False,
         )
+
+    def second_daemon(self) -> subprocess.CompletedProcess[str]:
+        """Start another daemon on the same socket, as a second start would."""
+        return subprocess.run(
+            [str(self.build), "--socket", str(self.socket)],
+            env=self._environment,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    def exit_status(self) -> int:
+        """Wait for the daemon to end and return its status."""
+        return self._process.wait(timeout=10)
 
     def new(
         self,
@@ -261,13 +285,23 @@ class HandoverRig:
 
     def close(self) -> None:
         for pid in self.supervised_pids[1:]:
-            with contextlib.suppress(ProcessLookupError):
-                os.kill(pid, signal.SIGTERM)  # started by the rig's supervisor
+            self._end_supervised(pid)
         if self.state.is_dir():
             self.state.chmod(0o700)  # a test may have made it unwritable
         if self.running:
             self._process.send_signal(signal.SIGTERM)
             self._process.wait(timeout=10)
+
+    @staticmethod
+    def _end_supervised(pid: int) -> None:
+        """End a daemon the rig's supervisor started, and wait: it writes a log."""
+        stat = Path(f"/proc/{pid}/stat")
+        with contextlib.suppress(ProcessLookupError, FileNotFoundError):
+            os.kill(pid, signal.SIGTERM)
+            deadline = time.monotonic() + 10
+            while stat.read_text().rsplit(")", 1)[1].split()[0] != "Z":
+                assert time.monotonic() < deadline, f"daemon {pid} did not end"
+                time.sleep(0.02)
 
     def _attach(
         self, client: WireClient, session: str, rows: int = 24
@@ -303,9 +337,11 @@ class HandoverRig:
 
 
 @contextmanager
-def handover_rig(launchers: str = "", prelude: str = "") -> Generator[HandoverRig]:
+def handover_rig(
+    launchers: str = "", prelude: str = "", *, menu: bool = False
+) -> Generator[HandoverRig]:
     with tempfile.TemporaryDirectory(prefix="lxh-", dir="/tmp") as name:
-        rig = HandoverRig(Path(name), launchers=launchers, prelude=prelude)
+        rig = HandoverRig(Path(name), launchers=launchers, prelude=prelude, menu=menu)
         try:
             yield rig
         finally:

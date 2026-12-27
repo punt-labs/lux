@@ -39,7 +39,7 @@ class MenuProcess:
                     self._child.exit_code, logging.ERROR
                 ),
                 "Terminal menu helper exited (status %s); retrying. "
-                "After upgrading, restart luxd-pty with make restart.",
+                "After upgrading, run `lux terminal restart`.",
                 self._child.exit_code,
             )
             self._child = None

@@ -23,6 +23,27 @@ class HeldSocket:
     _identity: tuple[int, int]
 
     @classmethod
+    def holding(cls, claim: DaemonClaim, endpoint: LocalEndpoint) -> Self:
+        """Return where a daemon holding ``claim`` listens on ``endpoint``."""
+        return cls(
+            claim.descriptor,
+            endpoint.listener.fileno(),
+            endpoint.path,
+            endpoint.identity,
+        )
+
+    def record(self) -> dict[str, object]:
+        """Return the fields a hand-over carries."""
+        device, inode = self._identity
+        return {
+            "lock": self._lock,
+            "listener": self._listener,
+            "socket": str(self._path),
+            "device": device,
+            "inode": inode,
+        }
+
+    @classmethod
     def from_record(cls, fields: RecordFields) -> Self:
         return cls(
             fields.integer("lock"),

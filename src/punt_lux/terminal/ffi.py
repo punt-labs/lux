@@ -33,6 +33,7 @@ __all__ = [
     "handle",
     "init_sized",
     "lib",
+    "retain_continuation",
     "scroll_viewport",
     "snapshot_version",
     "string_value",
@@ -75,6 +76,16 @@ class _TitleLibrary(Protocol):
         terminal: Pointer[GhosttyTerminalImpl],
         option: int,
         value: object,
+    ) -> int: ...
+
+
+class _DecoderLibrary(Protocol):
+    """The snapshot decoder option, which pyghostty's stubs leave out."""
+
+    GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION: int
+
+    def ghostty_snapshot_decoder_set(
+        self, decoder: object, option: int, value: object
     ) -> int: ...
 
 
@@ -147,6 +158,16 @@ class GhosttyAccess:
         return callback
 
     @staticmethod
+    def retain_continuation(decoder: object, *, is_kept: bool) -> int:
+        """Say whether ``decoder`` keeps a sequence cut in half; return its result."""
+        library = cast("_DecoderLibrary", lib)
+        return library.ghostty_snapshot_decoder_set(
+            decoder,
+            library.GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION,
+            ffi.new("bool*", is_kept),
+        )
+
+    @staticmethod
     def snapshot_version() -> str:
         """Identify the binary snapshot format this process can decode.
 
@@ -159,6 +180,7 @@ class GhosttyAccess:
 
 
 handle = GhosttyAccess.handle
+retain_continuation = GhosttyAccess.retain_continuation
 scroll_viewport = GhosttyAccess.scroll_viewport
 string_value = GhosttyAccess.string_value
 terminal_title = GhosttyAccess.terminal_title

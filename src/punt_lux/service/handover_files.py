@@ -19,12 +19,14 @@ class _PrivateJson:
     """One private JSON object, replaced whole so no reader sees half of it."""
 
     @staticmethod
-    def write(path: Path, fields: dict[str, object]) -> None:
+    def write(path: Path, fields: dict[str, object]) -> bool:
         """Replace ``path``, or log why not: a daemon outlives a failing disk."""
         try:
             _PrivateJson.replace(path, fields)
         except OSError:
             logger.exception("Terminal daemon could not write %s", path.name)
+            return False
+        return True
 
     @staticmethod
     def replace(path: Path, fields: dict[str, object]) -> None:
@@ -95,7 +97,8 @@ class OwnerNote:
 class HandoverOutcome:
     """``pty-handover.json``: what became of one hand-over."""
 
-    result: Literal["pending", "kept", "refused", "ended"]
+    # "unrecorded": the daemon finished but could not write what became of it.
+    result: Literal["pending", "kept", "refused", "ended", "unrecorded"]
     terminals: tuple[str, ...] = ()
     reason: str = ""
 
@@ -118,6 +121,8 @@ class HandoverOutcome:
             return cls("refused", terminals, reason)
         if result == "ended":
             return cls("ended", terminals)
+        if result is None and not cls.path().exists():
+            return cls("unrecorded")
         return cls("pending", terminals)
 
     @classmethod
@@ -130,14 +135,22 @@ class HandoverOutcome:
         _PrivateJson.replace(cls.path(), {"result": "pending"})
 
     def write(self) -> None:
-        _PrivateJson.write(
-            self.path(),
-            {
-                "result": self.result,
-                self._NAMES: list(self.terminals),
-                "reason": self.reason,
-            },
-        )
+        """Record this outcome.
+
+        A final one that cannot be written removes the file, so a waiting
+        command stops waiting: removing works on a full disk.
+        """
+        fields: dict[str, object] = {
+            "result": self.result,
+            self._NAMES: list(self.terminals),
+            "reason": self.reason,
+        }
+        is_written = _PrivateJson.write(self.path(), fields)
+        if not is_written and self.result in ("kept", "refused"):
+            try:
+                self.path().unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Terminal daemon could not remove the old outcome")
 
     def summary(self) -> str:
         """Say how many terminals were kept and which.
@@ -145,6 +158,12 @@ class HandoverOutcome:
         Raises:
             RuntimeError: The hand-over was refused.
         """
+        if self.result == "unrecorded":
+            raise RuntimeError(
+                "The terminal daemon could not write the result of the restart. "
+                "Your programs are still running. "
+                "See ~/.punt-labs/lux/logs/lux.log."
+            )
         if self.result != "kept":
             raise RuntimeError(
                 f"The terminal daemon kept its old code: {self.reason}. "

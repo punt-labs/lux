@@ -80,6 +80,15 @@ class Rehearsal:
             return "the new build is too old to take over"
         return "the new build does not start"
 
+    def abandon(self) -> None:
+        """End a candidate whose answer no one will read."""
+        self._record.close()
+        os.close(self._errors)
+        try:
+            self._child.kill()
+        except TimeoutError:
+            logger.exception("Candidate build outlived the daemon that started it")
+
     def collect(self) -> bool:
         """Reap a candidate that was told to die; return whether it is gone."""
         return self._child.poll()

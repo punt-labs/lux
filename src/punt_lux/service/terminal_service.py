@@ -34,7 +34,8 @@ class TerminalService(ServiceManager):
 
     def restart(self, *, end_programs: bool = False) -> str:
         """Take the installed build, keeping the programs where the daemon can."""
-        return TerminalRestart(super().restart).run(end_programs=end_programs)
+        restart = TerminalRestart(super().restart, lambda: self.is_active)
+        return restart.run(end_programs=end_programs)
 
     def disable(self) -> str:
         """Explicit disable stops held programs and removes supervisor registration."""

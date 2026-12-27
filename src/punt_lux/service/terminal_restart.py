@@ -21,28 +21,37 @@ class TerminalRestart:
 
     _socket: Path
     _supervised: Callable[[], str]
+    _is_active: Callable[[], bool]
 
-    def __new__(cls, supervised: Callable[[], str]) -> Self:
-        """``supervised`` restarts the daemon the way its supervisor does."""
+    def __new__(
+        cls, supervised: Callable[[], str], is_active: Callable[[], bool]
+    ) -> Self:
+        """``supervised`` restarts the daemon the way its supervisor does.
+
+        ``is_active`` asks that supervisor whether the daemon is running.
+        """
         self = super().__new__(cls)
-        self._socket = LuxHome.display_pty_socket()
-        self._supervised = supervised
+        # Where the supervisor starts the daemon; LUX_PTY_SOCKET names another.
+        self._socket = LuxHome.resolve().pty_socket
+        self._supervised, self._is_active = supervised, is_active
         return self
 
     def run(self, *, end_programs: bool = False) -> str:
         """Restart the daemon and say what happened to the terminals.
 
         Raises:
-            RuntimeError: The hand-over was refused or lost, or this shell
-                would be ended by the restart.
+            RuntimeError: The hand-over was refused or lost, the running daemon
+                does not answer, or this shell would be ended by the restart.
         """
         daemon = RunningDaemon(self._socket)
         if daemon.takes_signal and not end_programs:
             return daemon.hand_over().summary()
-        if not daemon.pid:
+        if daemon.pid:
+            InsideTerminal.require_outside(self._socket)
+            return self._end(daemon)
+        if not self._is_active():
             return self._supervised()
-        InsideTerminal.require_outside(self._socket)
-        return self._end(daemon)
+        return self._end_unanswering(end_programs=end_programs)
 
     def _end(self, daemon: RunningDaemon) -> str:
         """Restart through the supervisor and say how many terminals that ended."""
@@ -57,3 +66,17 @@ class TerminalRestart:
         noun = "terminal" if count == 1 else "terminals"
         which = f": {', '.join(names)}" if names else ""
         return f"Ended {count} {noun}{which}.\n{restarted}"
+
+    def _end_unanswering(self, *, end_programs: bool) -> str:
+        """Restart a running daemon that does not answer, only when told to."""
+        if not end_programs:
+            raise RuntimeError(
+                "The terminal service is running but its daemon does not answer, "
+                "so a restart could end programs. Nothing was changed. "
+                "'lux terminal restart --end-programs' restarts it anyway."
+            )
+        InsideTerminal.require_outside(self._socket)
+        return (
+            "The daemon did not answer, so how many terminals ended is not known.\n"
+            f"{self._supervised()}"
+        )

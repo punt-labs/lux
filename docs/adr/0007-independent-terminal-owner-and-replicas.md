@@ -45,7 +45,8 @@ biff, a distributed blackboard, a remote transport or an agent API.
   abandoned after a grace period.
 - Viewer close/detach and scene removal do not imply kill. Explicit session kill
   or daemon shutdown terminates held processes with bounded cleanup/reaping.
-  Display crash survival does **not** imply daemon crash/upgrade survival.
+  A daemon crash ends its sessions. An upgrade hands them to the new code
+  (ADR-0011).
 
 ### Attach and flow
 

@@ -12099,8 +12099,8 @@ name, a title and a process's arguments, are text Lux did not write.
 
 **Consequences.**
 
-- The terminal daemon restarts once, which ends its sessions. The terminal wire
-  version stays 9.
+- The terminal daemon restarts once, which ends its sessions. Later upgrades
+  hand sessions over (ADR-0011). The terminal wire version stays 9.
 - OpenCode's and `claude`'s own titles, and process arguments on a real Mac, are
   untested.
 
@@ -12177,6 +12177,6 @@ for. Only the person using it knows that.
 **Consequences.**
 
 - The terminal wire version is 10, so the terminal daemon restarts once, which
-  ends its sessions.
+  ends its sessions. Later upgrades hand sessions over (ADR-0011).
 - Ctrl+Shift+, is taken by default. A keymap file that already gives that key to
   another action has that entry refused by name until `rename-terminal` is moved.

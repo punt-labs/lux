@@ -21,7 +21,7 @@ class HelloVersions:
     # Each command is run where that process runs, which may be another host.
     RESTART_TERMINAL: ClassVar[str] = (
         "Run `lux terminal restart` on the terminal daemon's host. "
-        "This ends the programs in its open terminals."
+        "Its programs keep running if it can."
     )
     RESTART_DISPLAY: ClassVar[str] = "Run `lux display restart` on the Display's host."
 

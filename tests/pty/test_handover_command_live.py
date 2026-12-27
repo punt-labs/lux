@@ -129,6 +129,39 @@ def test_a_build_that_cannot_be_executed_changes_nothing(rig: HandoverRig) -> No
     assert printed == "the new build would not start (No such file or directory)"
 
 
+_DISK_FILLS_AT_ADOPTION = """
+import sys
+from punt_lux.service import handover_files
+if "--adopt" in sys.argv:
+    real = handover_files._PrivateJson.replace
+
+    def full(path, fields):
+        if fields.get("result") == "kept":
+            raise OSError(28, "No space left on device")
+        real(path, fields)
+
+    handover_files._PrivateJson.replace = staticmethod(full)
+"""
+
+
+def test_a_result_that_cannot_be_written_after_exec_is_said_at_once(
+    rig: HandoverRig,
+) -> None:
+    pids = _two_shells(rig)
+    rig.replace_build(_DISK_FILLS_AT_ADOPTION)
+    started = time.monotonic()
+
+    said = rig.command("restart")
+
+    assert time.monotonic() - started < 15
+    assert said.returncode == 1
+    assert _show(said) == (
+        "The terminal daemon could not write the result of the restart. Your "
+        "programs are still running. See ~/.punt-labs/lux/logs/lux.log.\n"
+    )
+    assert [item["pid"] for item in rig.listed()] == pids
+
+
 def test_end_programs_says_how_many_and_which(rig: HandoverRig) -> None:
     _two_shells(rig)
 
@@ -190,6 +223,54 @@ def test_a_hand_over_is_allowed_inside_a_lux_terminal(rig: HandoverRig) -> None:
     said = rig.command("restart", LUX_IN_TERMINAL="1")
 
     assert (said.returncode, _show(said)) == (0, "Kept 2 terminals: Build, Test.\n")
+
+
+def test_another_socket_in_the_environment_does_not_end_the_programs(
+    rig: HandoverRig,
+) -> None:
+    pids = _two_shells(rig)
+    elsewhere = str(rig.build.parent / "elsewhere.sock")
+
+    said = rig.command("restart", LUX_PTY_SOCKET=elsewhere)
+
+    assert (said.returncode, _show(said)) == (0, "Kept 2 terminals: Build, Test.\n")
+    assert [item["pid"] for item in rig.listed()] == pids
+    assert len(rig.supervised_pids) == 1
+
+
+def test_an_active_service_that_does_not_answer_is_left_running(
+    rig: HandoverRig,
+) -> None:
+    _two_shells(rig)
+    rig.socket.unlink()
+
+    said = rig.command("restart")
+
+    assert said.returncode == 1
+    assert _show(said) == (
+        "The terminal service is running but its daemon does not answer, so a "
+        "restart could end programs. Nothing was changed. "
+        "'lux terminal restart --end-programs' restarts it anyway.\n"
+    )
+    assert rig.running
+    assert len(rig.supervised_pids) == 1
+
+
+def test_end_programs_restarts_a_daemon_that_does_not_answer(
+    rig: HandoverRig,
+) -> None:
+    _two_shells(rig)
+    rig.socket.unlink()
+
+    said = rig.command("restart", "--end-programs")
+
+    assert said.returncode == 0, _show(said)
+    assert _show(said) == (
+        "The daemon did not answer, so how many terminals ended is not known.\n"
+        "luxd-pty restarted.\n"
+    )
+    assert len(rig.supervised_pids) == 2
+    rig.wait_restarted()
 
 
 def test_a_daemon_that_dies_mid_hand_over_is_noticed_at_once(

@@ -69,7 +69,7 @@ def test_exited_helper_logs_upgrade_guidance_once_before_retry(
     helper.poll()
     assert len(caplog.records) == 1
     assert "exited (status 1)" in caplog.text
-    assert "restart luxd-pty with make restart" in caplog.text
+    assert "run `lux terminal restart`" in caplog.text
     assert spawn.call_count == 1
     now[0] = 5
     helper.poll()

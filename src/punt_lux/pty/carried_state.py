@@ -13,6 +13,8 @@ from punt_lux.terminal.ffi_snapshot import SnapshotError
 
 if TYPE_CHECKING:
     from punt_lux.pty.record_fields import RecordFields
+    from punt_lux.terminal.daemon_claim import DaemonClaim
+    from punt_lux.terminal.local_endpoint import LocalEndpoint
 
 
 @final
@@ -26,6 +28,20 @@ class CarriedState:
         self = super().__new__(cls)
         self._record, self._socket = record, HeldSocket.from_record(record)
         return self
+
+    @staticmethod
+    def written(
+        claim: DaemonClaim,
+        endpoint: LocalEndpoint,
+        dispatch: SessionDispatch,
+        core: SessionCore,
+    ) -> dict[str, object]:
+        """Return the record of a daemon, in the fields this class reads back."""
+        return {
+            **HeldSocket.holding(claim, endpoint).record(),
+            "theme": dispatch.themes.theme,
+            "core": core.record(),
+        }
 
     @property
     def socket(self) -> HeldSocket:

@@ -10,7 +10,7 @@
   over, nothing changes and the command says why. `lux terminal restart
   --end-programs` ends every terminal and starts afresh. The first upgrade to this
   version still ends open terminals once, because the older service cannot hand
-  them over.
+  them over. Running `install.sh` again keeps terminals open in the same way.
 - What an agent shows opens in the agent's own Room. When an agent or a `lux`
   command runs in a Lux terminal, its new frames open in the Room that terminal
   is in. You stay where you are, and that Room's number gets a dot until you
@@ -50,6 +50,9 @@
 - Closing a terminal now hangs it up even while newer terminals are open. Before,
   each new terminal's program also held a handle on the older ones, so a program
   that had left the closed terminal's process group could keep running.
+- A floating frame Lux places stays between the menu bar and the Room bar, also
+  when its content grows or the Lux window shrinks. Once you move or resize it,
+  Lux leaves it where you put it.
 - The tails of letters such as g, p and y are no longer cut off in tile borders.
 - A shell opened in Lux no longer inherits `TMUX` variables from the terminal
   service, so tmux starts in it normally.

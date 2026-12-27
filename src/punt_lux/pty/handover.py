@@ -34,6 +34,7 @@ class Handover:
     _rehearsal: Rehearsal | None  # None unless a candidate is being tried
     _late: list[Rehearsal]  # told to die, not yet reaped
     _is_asked: bool
+    _is_stopped: bool  # a stop wins over any hand-over
     _retry_at: float
     _give_up_at: float  # infinite until a screen first cannot be cut
 
@@ -47,6 +48,7 @@ class Handover:
         self = super().__new__(cls)
         self._server, self._menu, self._build = server, menu, build
         self._rehearsal, self._late, self._is_asked = None, [], False
+        self._is_stopped = False
         self._retry_at, self._give_up_at = 0.0, math.inf
         return self
 
@@ -54,9 +56,19 @@ class Handover:
         """Start a hand-over at the next turn; safe to call from a signal handler."""
         self._is_asked = True
 
+    def stop(self) -> None:
+        """Start no new code from here on; safe to call from a signal handler."""
+        self._is_stopped = True
+
     @property
     def has_late_candidates(self) -> bool:
         return bool(self._late)
+
+    def close(self) -> None:
+        """Give up a hand-over still being rehearsed; the daemon is stopping."""
+        if self._rehearsal is not None:
+            rehearsal, self._rehearsal = self._rehearsal, None
+            rehearsal.abandon()
 
     def advance(self) -> None:
         """Take the next step; whatever fails is a refusal, never an exit."""
@@ -103,30 +115,39 @@ class Handover:
             record.close()
 
     def _replace(self, record: HandoverRecord) -> None:
-        """``exec`` the build on ``record``; put everything back if that fails."""
+        """``exec`` the build on ``record``; put everything back if that fails.
+
+        ``exec`` forgets a stop already handled, so one seen once signals are
+        held ends the hand-over; a later one stays pending across ``exec``.
+        """
         kept = (*self._server.inherited_descriptors, record.descriptor)
+        held = signal.pthread_sigmask(signal.SIG_BLOCK, StopSignals.all())
+        try:
+            if not self._is_stopped:
+                self._exec(record, kept)
+        finally:
+            try:
+                Inheritance.withhold(kept)
+            finally:
+                signal.pthread_sigmask(signal.SIG_SETMASK, held)
+
+    def _exec(self, record: HandoverRecord, kept: tuple[int, ...]) -> None:
+        """Become the new build; return only if it could not be started."""
         terminals = self._server.terminals
         logger.info("Handing %d terminals to new code", len(terminals))
         # The command names these if the new code never answers.
         HandoverOutcome("pending", terminals).write()
         for handler in logging.getLogger().handlers:
             handler.flush()  # ``exec`` runs no exit hook
-        held = signal.pthread_sigmask(signal.SIG_BLOCK, StopSignals.all())
+        Inheritance.keep(kept)
+        if self._menu is not None:
+            self._menu.discard()  # last: its windows stay until the next one
+        argv = self._build.argv("--adopt", record.descriptor)
         try:
-            Inheritance.keep(kept)
-            if self._menu is not None:
-                self._menu.discard()  # last: its windows stay until the next one
-            argv = self._build.argv("--adopt", record.descriptor)
-            try:
-                os.execv(argv[0], argv)  # noqa: S606 -- our own installed build
-            except OSError as error:
-                logger.exception("Terminal hand-over could not start the new build")
-                self._refuse(f"the new build would not start ({error.strerror})")
-        finally:
-            try:
-                Inheritance.withhold(kept)
-            finally:
-                signal.pthread_sigmask(signal.SIG_SETMASK, held)
+            os.execv(argv[0], argv)  # noqa: S606 -- our own installed build
+        except OSError as error:
+            logger.exception("Terminal hand-over could not start the new build")
+            self._refuse(f"the new build would not start ({error.strerror})")
 
     def _try_later(self, error: ScreenUncapturableError) -> None:
         """Keep reading the programs for a while, then refuse."""

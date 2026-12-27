@@ -54,6 +54,7 @@ class PtyApplication:
 
     def stop(self) -> None:
         self._server.stop()
+        self._handover.stop()
         if self._menu is not None:
             self._menu.request_stop()
 
@@ -74,6 +75,7 @@ class PtyApplication:
             # A restart that ends programs says which ones.
             HandoverOutcome("ended", self._server.terminals).write()
             try:
+                self._handover.close()
                 if self._menu is not None:
                     self._menu.close()
             finally:

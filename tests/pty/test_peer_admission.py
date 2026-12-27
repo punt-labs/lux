@@ -18,7 +18,7 @@ from punt_lux.wire.stream.hello import HelloRequest
 
 _RESTART_TERMINAL = (
     "Run `lux terminal restart` on the terminal daemon's host. "
-    "This ends the programs in its open terminals. "
+    "Its programs keep running if it can. "
 )
 
 

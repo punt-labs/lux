@@ -97,16 +97,9 @@ class PtyServer:
 
     def record(self) -> dict[str, object]:
         """Return everything new daemon code needs to carry on serving."""
-        device, inode = self._endpoint.identity
-        return {
-            "lock": self._claim.descriptor,
-            "listener": self._endpoint.listener.fileno(),
-            "socket": str(self._endpoint.path),
-            "device": device,
-            "inode": inode,
-            "theme": self._dispatch.themes.theme,
-            "core": self._core.record(),
-        }
+        return CarriedState.written(
+            self._claim, self._endpoint, self._dispatch, self._core
+        )
 
     @property
     def session_count(self) -> int:

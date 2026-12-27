@@ -9,7 +9,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from punt_lux.terminal.ffi import Terminal, ffi, handle, init_sized, lib
+from punt_lux.terminal.ffi import (
+    Terminal,
+    ffi,
+    handle,
+    init_sized,
+    lib,
+    retain_continuation,
+)
 
 if TYPE_CHECKING:
     from pyghostty._ffi import GhosttySelectionPointer, Pointer
@@ -43,7 +50,8 @@ class NativeSnapshotCodec:
     @staticmethod
     def restore_tracked(data: bytes) -> Terminal:
         """Restore a terminal that can be cut into a snapshot again."""
-        term = NativeSnapshotCodec.restore_binary(data)
+        # The decoder must keep a sequence cut in half, or no later cut exists.
+        term = NativeSnapshotCodec._decode(data, keeps_continuation=True)
         NativeSnapshotCodec._track(term)
         return term
 
@@ -70,6 +78,10 @@ class NativeSnapshotCodec:
     @staticmethod
     def restore_binary(data: bytes) -> Terminal:
         """Restore a terminal and transfer ownership out of the decoder."""
+        return NativeSnapshotCodec._decode(data, keeps_continuation=False)
+
+    @staticmethod
+    def _decode(data: bytes, *, keeps_continuation: bool) -> Terminal:
         if not data or len(data) > MAX_SNAPSHOT_BYTES:
             raise SnapshotError("snapshot size is outside the supported bounds")
         decoder = ffi.new("GhosttySnapshotDecoder*")
@@ -81,6 +93,10 @@ class NativeSnapshotCodec:
         )
         raw = ffi.new("GhosttyTerminal*")
         try:
+            NativeSnapshotCodec._check(
+                retain_continuation(decoder[0], is_kept=keeps_continuation),
+                "snapshot decoder continuation option",
+            )
             NativeSnapshotCodec._check(
                 lib.ghostty_snapshot_decoder_decode(decoder[0], raw), "snapshot decode"
             )
