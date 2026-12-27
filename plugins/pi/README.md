@@ -23,6 +23,11 @@ the native extension before running `lux install --plugins pi`.
 3. Run `/lux connect`. The footer shows the connection, the scene count when
    supported by the Hub, and whether wake is active.
 
+In **Projects**, choose your checkout and then **Pi** to see connection details.
+If you name the conversation with `/name Board design`, its entry becomes
+**Pi · Board design** without changing ownership of scenes or subscriptions.
+That name is visible to everyone who can see the Display or read the Hub roster.
+
 Type `/lux` and a space for completion or `/lux help` for commands. Connection and
 subscription preferences live under `~/.punt-labs/lux/pi/`, keyed by checkout
 and Pi session. Resume the same session to restore them; a fork has its own

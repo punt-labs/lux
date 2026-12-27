@@ -42,6 +42,24 @@ await test('registered tools and commands use the same validated owner', async (
   await assert.rejects(scenes.command('scene-clear-all'), /Use/)
 })
 
+await test('a board can request floating on first show without forcing the layout later', async (): Promise<void> => {
+  const sent: Record<string, unknown>[] = []
+  const owner = fixture(async (_name: string, args: Record<string, unknown>) => {
+    sent.push(args)
+    return { content: [{ type: 'text', text: 'shown:board' }] }
+  })
+  const scenes = new Scenes((): Owner => owner)
+  const board = { scene_id: 'board', elements: [] }
+  const first = { ...board, frame_flags: { floating: true } }
+  await scenes.command(`scene-show ${JSON.stringify(first)}`)
+  await scenes.command(`scene-show ${JSON.stringify(board)}`)
+  assert.deepEqual(sent, [first, board])
+  await assert.rejects(
+    scenes.command('scene-show {"scene_id":"board","elements":[],"frame_flags":{"floating":"false"}}'),
+    /Invalid arguments/,
+  )
+})
+
 await test('inspection recognizes structured errors even without the transport error flag', async (): Promise<void> => {
   let text = JSON.stringify({ kind: 'error', code: 'not_found', reason: 'no such board' })
   const owner = fixture(async () => ({ content: [{ type: 'text', text }], isError: false }))

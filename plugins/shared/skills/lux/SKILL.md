@@ -13,6 +13,10 @@ Use a distinct scene ID for each task. In Pi, prefer `lux_scene_show`,
 If disconnected, ask the user to run `/lux connect`; a separate CLI process
 cannot share this conversation's inbox. Never enable wake on the user's behalf.
 
+Open games floating by default. On first show use `frame_flags: {"floating": true}`
+with the native tool or `"frame":{"flags":{"floating":true}}` in a CLI payload.
+Update the same scene so a user's choice to tile or float it stays in effect.
+
 For a clickable Pi scene, call `lux_topic_subscribe` with an application topic
 before showing buttons. Use a button's `publish` mapping with that `topic` and
 a JSON `payload`. Check the topic and current scene revision before acting on a

@@ -48,7 +48,7 @@ export class Game {
       layout: 'columns',
       children: squares.slice(row * 3, row * 3 + 3),
     }))
-    return { scene_id: sceneId, title: 'Tic-tac-toe', elements: rows }
+    return { scene_id: sceneId, title: 'Tic-tac-toe', frame_flags: { floating: true }, elements: rows }
   }
 
   /** Validate the actual event retrieved by Pi, then advance both players atomically. */

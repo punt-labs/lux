@@ -55,7 +55,27 @@ const scenes = [
     name: 'scene_show',
     description:
       'Show or replace a Lux scene owned by this conversation. Elements are Lux JSON objects with kind and id. Never put private data on the shared Display.',
-    parameters: Type.Object({ scene_id: id, elements: records, title: Type.Optional(Type.String()) }, strict),
+    parameters: Type.Object(
+      {
+        scene_id: id,
+        elements: records,
+        title: Type.Optional(Type.String()),
+        frame_flags: Type.Optional(
+          Type.Object(
+            {
+              floating: Type.Optional(
+                Type.Boolean({
+                  description:
+                    'Open a game or small panel floating on first show. The user can tile it afterward.',
+                }),
+              ),
+            },
+            strict,
+          ),
+        ),
+      },
+      strict,
+    ),
   },
   {
     name: 'scene_update',

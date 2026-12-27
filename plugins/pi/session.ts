@@ -3,6 +3,7 @@ import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { active, checkout, monitor } from '../opencode/src/checkout.ts'
 import { connect, endpoint, type Hub } from '../opencode/src/hub.ts'
+import { menuTitle } from '../opencode/src/sessions.ts'
 import { CheckoutRefusal, Connection, type Lease } from './connection.ts'
 import { Preference, PrivateFile } from './preference.ts'
 import { Topics } from './topics.ts'
@@ -23,7 +24,8 @@ async function open(
   signal: AbortSignal,
   dial: Dial,
   topics: Topics,
-): Promise<Owner> {
+  title: () => string,
+): Promise<Owner & { refreshTitle(): Promise<void> }> {
   const revoked = new AbortController()
   const unwatch = monitor(root, (): void => revoked.abort())
   const cancel = AbortSignal.any([signal, revoked.signal])
@@ -35,6 +37,7 @@ async function open(
       kind: 'mcp-session',
       agent: 'pi',
       name: `Pi ${randomBytes(8).toString('hex')}`,
+      friendly: title(),
       host: hostname(),
       repo: root,
     } as const
@@ -44,7 +47,17 @@ async function open(
     if (!client.lost || !client.connectionID) throw Error('No Lux inbox')
     const result = await client.call('session_identify', identity, cancel)
     if (result.isError) throw Error('Lux refused session identity')
-    const owner: Owner = {
+    let shown = identity.friendly
+    const owner: Owner & { refreshTitle(): Promise<void> } = {
+      async refreshTitle(): Promise<void> {
+        const friendly = title()
+        if (shown === friendly) return
+        await this.authorize()
+        this.lost.throwIfAborted()
+        const updated = await client.call('session_identify', { ...identity, friendly }, this.lost)
+        if (updated.isError) throw Error('Lux refused the menu title.')
+        shown = friendly
+      },
       topics,
       hub: client,
       lost: AbortSignal.any([client.lost, cancel]),
@@ -77,7 +90,21 @@ export function session(
   dial: Dial = connect,
   directory: string = join(homedir(), '.punt-labs', 'lux', 'pi'),
   delivery?: Pick<WakeHost, 'idle' | 'send'>,
-): Connection<Owner> & { wake?: Wake } {
+  name: () => string | undefined = (): undefined => undefined,
+): Connection<Owner> & { wake?: Wake; refreshTitle(): Promise<void> } {
+  const title = (): string => menuTitle(name() ?? '', 'Pi')
+  let activeOwner: Awaited<ReturnType<typeof open>> | undefined
+  let changes = Promise.resolve()
+  function refreshTitle(): Promise<void> {
+    const owner = activeOwner
+    if (!owner || owner.lost.aborted) return Promise.resolve()
+    changes = changes
+      .then((): Promise<void> => owner.refreshTitle())
+      .catch((): void => {
+        if (!owner.lost.aborted) report('Lux could not update the Projects menu title.')
+      })
+    return changes
+  }
   const initial = checkout(cwd).catch((): undefined => undefined)
   const bound = async (check: boolean): Promise<string> => {
     const root = await initial
@@ -114,11 +141,15 @@ export function session(
     async open(signal: AbortSignal): Promise<Owner> {
       const root = await bound(true)
       topics ??= new Topics(new PrivateFile(directory, root, id, 'topics'), report)
-      const owner = await open(cwd, root, signal, dial, topics)
-      if (!owner.lost.aborted) await wake?.attach(owner)
+      const owner = await open(cwd, root, signal, dial, topics, title)
+      if (!owner.lost.aborted) {
+        activeOwner = owner
+        await refreshTitle()
+        await wake?.attach(owner)
+      }
       return owner
     },
     report,
   })
-  return Object.assign(connection, { wake })
+  return Object.assign(connection, { wake, refreshTitle })
 }

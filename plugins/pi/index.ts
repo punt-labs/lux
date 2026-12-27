@@ -18,9 +18,15 @@ type Runtime = Context & { ui: Pick<ExtensionCommandContext['ui'], 'setStatus'> 
     sessionManager: { getSessionId(): string }
   }
 
-type Host = Pick<ExtensionAPI, 'exec' | 'sendMessage'> & {
+type Host = Pick<ExtensionAPI, 'exec' | 'sendMessage' | 'getSessionName'> & {
   on(
-    name: 'session_start' | 'session_shutdown' | 'agent_settled' | 'ui_prompt_start' | 'ui_prompt_end',
+    name:
+      | 'session_start'
+      | 'session_shutdown'
+      | 'agent_settled'
+      | 'ui_prompt_start'
+      | 'ui_prompt_end'
+      | 'session_info_changed',
     handler: (event: unknown, ctx: Runtime) => Promise<void>,
   ): void
   registerTool(tool: SceneTool | ReturnType<typeof screenshot>): void
@@ -95,6 +101,9 @@ export default function lux(pi: Host, create: typeof session = session): void {
       !!event && typeof event === 'object' && 'aborted' in event && event.aborted === true,
     )
   })
+  pi.on('session_info_changed', async (): Promise<void> => {
+    await current?.refreshTitle()
+  })
   pi.on('session_start', async (_event: unknown, ctx: Runtime): Promise<void> => {
     prompting = false
     let observed: Session['current']
@@ -127,6 +136,7 @@ export default function lux(pi: Host, create: typeof session = session): void {
         send: (text: string): void =>
           pi.sendMessage({ customType: 'lux-input', content: text, display: true }, { triggerTurn: true }),
       },
+      (): string | undefined => pi.getSessionName(),
     )
     current = connection
     // A slow Hub must not delay startup. Connection owns cancellation and recovery.

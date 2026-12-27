@@ -13,6 +13,7 @@ async function invoke(input: string, result: Result | Error = ok, ping?: Result)
   const calls: string[][] = []
   let run: Command['handler'] | undefined
   lux({
+    getSessionName: (): string | undefined => undefined,
     sendMessage(): never {
       throw Error('unexpected turn')
     },
@@ -20,7 +21,7 @@ async function invoke(input: string, result: Result | Error = ok, ping?: Result)
       assert.match(tool.name, /^lux_(scene_|topic_|display_screenshot$)/)
     },
     on(name: string): void {
-      assert.match(name, /^(session_(start|shutdown)|agent_settled|ui_prompt_(start|end))$/)
+      assert.match(name, /^(session_(start|shutdown|info_changed)|agent_settled|ui_prompt_(start|end))$/)
     },
     registerCommand(name: string, command: Command): void {
       assert.equal(name, 'lux')

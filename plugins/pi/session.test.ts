@@ -26,6 +26,8 @@ await test('Pi commands reconnect only the consenting session and retire its own
   let closed = 0
   let refused = true
   let ready = false
+  let name: string | undefined
+  const identities: Record<string, unknown>[] = []
   const inbox = new Notices()
   const scenes = new SceneIndex()
   const footer: (string | undefined)[] = []
@@ -41,6 +43,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
       if (name === 'scene_ls') return { content: [], isError: false }
       assert.equal(name, 'session_identify')
       assert.equal(args.agent, 'pi')
+      identities.push(args)
       return { content: [], isError: refused }
     },
     async close(): Promise<void> {
@@ -67,6 +70,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
   }
   lux(
     {
+      getSessionName: (): string | undefined => name,
       sendMessage(
         message: Parameters<Host['sendMessage']>[0],
         options: Parameters<Host['sendMessage']>[1],
@@ -90,7 +94,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
       },
     },
     (...args: Parameters<typeof session>): ReturnType<typeof session> =>
-      session(args[0], args[1], args[2], dial, join(cwd, 'prefs'), args[5]),
+      session(args[0], args[1], args[2], dial, join(cwd, 'prefs'), args[5], args[6]),
   )
   const start = handlers.get('session_start')
   const stop = handlers.get('session_shutdown')
@@ -99,6 +103,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
   await command.handler('connect', ctx)
   assert.match(notices.join(' '), /unavailable/)
   await start({}, ctx)
+  await handlers.get('session_info_changed')?.({ name }, ctx)
   await command.handler('connect', ctx)
   assert.equal(closed, 0)
   await writeFile(join(markers, 'enabled'), '')
@@ -110,6 +115,21 @@ await test('Pi commands reconnect only the consenting session and retire its own
   refused = false
   await command.handler('connect', ctx)
   assert.equal(notices.at(-1), 'Lux connected.')
+  const first = identities.at(-1)
+  assert.equal(first?.friendly, 'Pi')
+  name = '  Board\n  design  '
+  await handlers.get('session_info_changed')?.({ name }, ctx)
+  assert.deepEqual(identities.at(-1), { ...first, friendly: 'Pi · Board design' })
+  name = undefined
+  await handlers.get('session_info_changed')?.({ name }, ctx)
+  assert.deepEqual(identities.at(-1), first)
+  refused = true
+  name = 'Private title'
+  await handlers.get('session_info_changed')?.({ name }, ctx)
+  assert.equal(notices.at(-1), 'Lux could not update the Projects menu title.')
+  refused = false
+  name = undefined
+  assert.equal(closed, 2)
   assert.equal(footer.at(-1), 'Lux · connected · 0 scenes · wake off')
   scenes.accept({ kind: 'scene', scene_id: 'game', title: 'Private title' })
   assert.equal(footer.at(-1), 'Lux · connected · 1 scene · wake off')
