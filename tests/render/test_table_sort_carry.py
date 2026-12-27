@@ -6,9 +6,12 @@ from typing import TYPE_CHECKING
 
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
+from punt_lux.display.renderers.imgui.table_heading import TableHeading
 from punt_lux.display.renderers.imgui.table_sort_carry import TableSortCarry
 from punt_lux.display.replica.saved_sort import SortSpecs
 from punt_lux.display.replica.table_state import TableState
+from punt_lux.wire.model.elements.table_style import TableStyle
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -50,11 +53,11 @@ def _draw(
     click: tuple[int, bool] | None = None,
 ) -> SortSpecs:
     """Draw one header row (a ``click`` lands inside it); return the live sort."""
-    real = imgui.table_headers_row
+    real = TableHeading.draw
     live: list[SortSpecs] = []
 
-    def clicking() -> None:
-        real()
+    def clicking(heading: TableHeading) -> None:
+        real(heading)
         if click is not None:
             _sort(click[0], ascending=click[1])
 
@@ -62,14 +65,15 @@ def _draw(
         if imgui.begin_table("t", columns, _SORTABLE):
             for index in range(columns):
                 imgui.table_setup_column(f"c{index}")
+            names = tuple(f"c{index}" for index in range(columns))
             carry.header_row(
-                tuple(f"c{index}" for index in range(columns)),
+                TableHeading(names, CellPainter(TableStyle(), sortable=True)),
                 reset_has_run=reset_has_run,
             )
             live.append(TableSortCarry.live())
             imgui.end_table()
 
-    monkeypatch.setattr(imgui, "table_headers_row", clicking)
+    monkeypatch.setattr(TableHeading, "draw", clicking)
     frame(body)
     return live[-1]
 

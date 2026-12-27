@@ -32,6 +32,7 @@ from punt_lux.display.replica.table_states import TableStates
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from punt_lux.display.renderers.imgui.table_heading import TableHeading
     from punt_lux.display.replica.saved_sort import SortSpecs
 
 __all__ = ["TableColumnSync"]
@@ -94,13 +95,13 @@ class TableColumnSync:
             imgui.internal.get_current_table().columns_auto_fit_width
         )
 
-    def header_row(self, columns: Sequence[str]) -> None:
+    def header_row(self, heading: TableHeading) -> None:
         """Draw the header row, carrying the sort across a reset that has run."""
         reset_has_run = (
             self._table.is_reset_pending and not self._reset_is_armed_this_frame()
         )
         with FontLoader.header_face():
-            self._sort.header_row(columns, reset_has_run=reset_has_run)
+            self._sort.header_row(heading, reset_has_run=reset_has_run)
         if reset_has_run:
             self._table.reset_ran()
 

@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Self, final
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
+from punt_lux.display.renderers.imgui.table_heading import TableHeading
 from punt_lux.display.renderers.imgui.table_row_arbiter import TableSelectionArbiter
 from punt_lux.display.renderers.imgui.table_selection import TableRowSelection
 from punt_lux.wire.model.elements.table_style import TableStyle
@@ -26,7 +27,7 @@ from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.wire.model.elements.table import TableElement
@@ -49,12 +50,20 @@ class TableRowPainter:
     __slots__ = ("_cells", "_widget_state")
 
     def __new__(
-        cls, widget_state: WidgetState, style: TableStyle = _PLAIN_STYLE
+        cls,
+        widget_state: WidgetState,
+        style: TableStyle = _PLAIN_STYLE,
+        *,
+        sortable: bool = False,
     ) -> Self:
         self = super().__new__(cls)
         self._widget_state = widget_state
-        self._cells = CellPainter(style)
+        self._cells = CellPainter(style, sortable=sortable)
         return self
+
+    def heading(self, columns: Sequence[str]) -> TableHeading:
+        """Return the header row whose labels align as this painter's cells do."""
+        return TableHeading(columns, self._cells)
 
     @staticmethod
     def _visible_indices(count: int, *, ensure: int = -1) -> Iterator[int]:
@@ -167,9 +176,10 @@ class TableRowPainter:
             imgui.set_next_item_selection_user_data(index)
             label = self._cell_text(row, 0)
             offset = self._cells.label_offset(0, label)
+            aligned = self._cells.is_aligned(0)
             with self._cells.styled(row_id, 0, label, shift_cursor=False):
                 origin = imgui.get_cursor_screen_pos()
-                shown = "" if offset else label
+                shown = "" if aligned else label
                 clicked, _ = imgui.selectable(
                     f"{shown}##row_{index}",
                     storage.contains(index),
@@ -180,8 +190,9 @@ class TableRowPainter:
                 )
                 if clicked:
                     clicked_id = row_id
-                if offset:
+                if aligned:
                     self._cells.label_at(origin, offset, label)
+                    self._cells.keep_arrow_room(0)
             for col in range(1, num_cols):
                 imgui.table_next_column()
                 text = self._cell_text(row, col)

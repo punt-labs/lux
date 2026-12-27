@@ -1,0 +1,84 @@
+results:
+    - mission: m-2026-12-27-028
+      round: 1
+      created_at: "2026-12-27T11:03:13Z"
+      author: dna
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/table.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/display/renderers/imgui/table_cell_painter.py
+          added: 48
+          removed: 17
+        - path: src/punt_lux/display/renderers/imgui/table_heading.py
+          added: 62
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/table_row_painter.py
+          added: 16
+          removed: 5
+        - path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+          added: 6
+          removed: 4
+        - path: tests/render/test_table_heading.py
+          added: 136
+          removed: 0
+        - path: tests/render/test_table_real_imgui.py
+          added: 25
+          removed: 24
+        - path: tests/render/test_table_sort_carry.py
+          added: 9
+          removed: 5
+      evidence:
+        - name: 'before fix: pytest tests/render/test_table_heading.py, FFFF.... (right: heading ink ends 345.0, cells 591.0; centre: 21.5 vs 151.5)'
+          status: pass
+        - name: 'after fix: pytest tests/render, all pass'
+          status: pass
+        - name: make lint; make type check-oo check-coupling check-suppressions (after update-oo/update-coupling)
+          status: pass
+        - name: 'demo stack: before/after Dark and Light, sort both ways by click, fitted floating frames, markdown table'
+          status: pass
+      open_questions:
+        - 'WRITE SET: table_column_sync.py also changed (+3 -2, header_row takes the TableHeading); it is outside the write set, so the tool refused it in files_changed. Leader to accept.'
+        - In sortable tables, right and centred columns now keep the sort arrow's width free on the right (cells and heading alike), sorted or not.
+      prose: |
+        Builds on DES-069 (the only per-frame work added is one text measure per heading).
+        Screenshots are in .tmp/ of the worktree: before-dark.png, after-dark.png,
+        before-light.png, after-light.png, sort-asc.png, sort-desc.png, fitted.png, markdown.png.
+        Markdown tables do not have the fault. Column menu and drag resize were not
+        driven on the demo stack; the existing resize tests pass.
+        Leader's text: CHANGELOG.md needs an entry.
+    - mission: m-2026-12-27-028
+      round: 2
+      created_at: "2026-12-27T11:15:05Z"
+      author: dna
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/table_cell_painter.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/display/renderers/imgui/table_heading.py
+          added: 16
+          removed: 9
+        - path: tests/render/test_table_heading_fit.py
+          added: 146
+          removed: 0
+      evidence:
+        - name: 'before fix: pytest tests/render/test_table_heading_fit.py, FFFFFFFFF.F.....FF (188 wide at frame 10, 488 at 60; right-click opens column 1 in header and a menu in body)'
+          status: pass
+        - name: 'after fix: pytest tests/render, all pass'
+          status: pass
+        - name: make lint type, update-oo, update-coupling, check-oo, check-coupling, check-suppressions
+          status: pass
+        - name: 'demo stack: Dark, Light, floating sortable table same width 8 s apart'
+          status: pass
+      prose: |
+        The arrow room is ImGui's full arrow width, for right and centred alike: that is
+        what ImGui adds to a heading's ideal width, so room + label never exceeds the
+        column. Builds on DES-069; per frame it adds one text measure per heading, and
+        each aligned cell in a sortable table also adds a same_line and a dummy.
+        The header right-click now needs the mouse in the header row and names the whole
+        table (column count; -1 meant the last column drawn).
+        Commit 5eac20a4.
