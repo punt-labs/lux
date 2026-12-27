@@ -1,0 +1,208 @@
+{
+  "provenance": {
+    "issue": "PL-2606",
+    "experiment": "Combined Hub trust checks",
+    "sources": [
+      "spike4-evidence.json"
+    ],
+    "run_date_utc": null,
+    "date_note": "Run date not recorded in the supplied evidence."
+  },
+  "scope": "Loopback TLS 1.3 and real Lux REST/Hub components, with a lab-only trust gate and local Biff verification. No live Buzz, GUI, or shipped Lux entry point. Each case includes a new TLS connection; elapsed times are not benchmarks. Null means the check or HTTP handler was not reached.",
+  "summary": {
+    "run_result": "passed",
+    "expected_outcomes": 11,
+    "allowed": 2,
+    "http_denials": 7,
+    "tls_denials": 2
+  },
+  "cases": [
+    {
+      "case": "valid_write",
+      "checks": {
+        "service_certificate": true,
+        "agent_signature": true,
+        "buzz_delegation": true,
+        "receiver_permission": true
+      },
+      "reason": "all_checks_passed",
+      "decision": "allow",
+      "http_status": 200,
+      "hub_state_delta": "scene_created_and_content_read_back",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 0,
+      "hub_scene_count_after": 1,
+      "latency_ms": 49.731
+    },
+    {
+      "case": "missing_client_certificate",
+      "checks": {
+        "service_certificate": false,
+        "agent_signature": null,
+        "buzz_delegation": null,
+        "receiver_permission": null
+      },
+      "reason": "tls_handshake_rejected",
+      "decision": "deny",
+      "http_status": null,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 1.824
+    },
+    {
+      "case": "untrusted_client_certificate",
+      "checks": {
+        "service_certificate": false,
+        "agent_signature": null,
+        "buzz_delegation": null,
+        "receiver_permission": null
+      },
+      "reason": "tls_handshake_rejected",
+      "decision": "deny",
+      "http_status": null,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 2.319
+    },
+    {
+      "case": "unauthorized_certificate_role",
+      "checks": {
+        "service_certificate": false,
+        "agent_signature": true,
+        "buzz_delegation": true,
+        "receiver_permission": true
+      },
+      "reason": "service_certificate",
+      "decision": "deny",
+      "http_status": 403,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 42.867
+    },
+    {
+      "case": "tampered_request_body",
+      "checks": {
+        "service_certificate": true,
+        "agent_signature": false,
+        "buzz_delegation": true,
+        "receiver_permission": true
+      },
+      "reason": "agent_signature",
+      "decision": "deny",
+      "http_status": 403,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 43.265
+    },
+    {
+      "case": "unpinned_owner",
+      "checks": {
+        "service_certificate": true,
+        "agent_signature": true,
+        "buzz_delegation": false,
+        "receiver_permission": true
+      },
+      "reason": "owner_not_pinned",
+      "decision": "deny",
+      "http_status": 403,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 43.164
+    },
+    {
+      "case": "expired_delegation",
+      "checks": {
+        "service_certificate": true,
+        "agent_signature": true,
+        "buzz_delegation": false,
+        "receiver_permission": true
+      },
+      "reason": "expired",
+      "decision": "deny",
+      "http_status": 403,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 43.212
+    },
+    {
+      "case": "delegation_for_different_agent",
+      "checks": {
+        "service_certificate": true,
+        "agent_signature": true,
+        "buzz_delegation": false,
+        "receiver_permission": true
+      },
+      "reason": "bad_owner_sig",
+      "decision": "deny",
+      "http_status": 403,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 43.196
+    },
+    {
+      "case": "delegation_for_different_action",
+      "checks": {
+        "service_certificate": true,
+        "agent_signature": true,
+        "buzz_delegation": false,
+        "receiver_permission": true
+      },
+      "reason": "conditions_unmet",
+      "decision": "deny",
+      "http_status": 403,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 43.18
+    },
+    {
+      "case": "receiver_denies_write",
+      "checks": {
+        "service_certificate": true,
+        "agent_signature": true,
+        "buzz_delegation": true,
+        "receiver_permission": false
+      },
+      "reason": "receiver_permission",
+      "decision": "deny",
+      "http_status": 403,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 43.246
+    },
+    {
+      "case": "receiver_allows_read",
+      "checks": {
+        "service_certificate": true,
+        "agent_signature": true,
+        "buzz_delegation": true,
+        "receiver_permission": true
+      },
+      "reason": "all_checks_passed",
+      "decision": "allow",
+      "http_status": 200,
+      "hub_state_delta": "scene_ids_and_inspected_content_unchanged",
+      "hub_state_delta_verified": true,
+      "hub_scene_count_before": 1,
+      "hub_scene_count_after": 1,
+      "latency_ms": 43.895
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "provenance": {
+    "issue": "PL-2607",
+    "experiment": "Display Locator and Replica Publisher",
+    "sources": [
+      "Loopback measured rows: spike5-metrics.json; setup and limits: spike5-evidence.md",
+      "Namespace measured rows: spike5-namespace-metrics.json; setup and limits: spike5-namespace-evidence.md"
+    ],
+    "run_date_utc": null,
+    "date_note": "Run date not recorded in the supplied evidence."
+  },
+  "proof": "Partial. Both data paths used real Lux TLS framing, ACKs and headless replica dispatch. Discovery and reconnect polling were lab adapters. No separate machines, GPU/window rendering, production discovery, or layout recovery. Each topology was measured once.",
+  "loopback": {
+    "scope": "One VM; loopback TLS and prototype locator.",
+    "runs": 1,
+    "passed": 6,
+    "scenarios": [
+      {
+        "id": "S1",
+        "scenario": "Discover Display and replicate from two Hubs",
+        "status": "PASS",
+        "elapsed_ms": 194.67,
+        "flattened_scene_count": 1,
+        "hub_scoped_scenes": 2,
+        "scene_acks": [
+          1,
+          1
+        ],
+        "registration_to_scene_ack_ms": [
+          193.737,
+          152.569
+        ]
+      },
+      {
+        "id": "S2",
+        "scenario": "Route clicks to their owning Hubs",
+        "status": "PASS",
+        "elapsed_ms": 80.678,
+        "click_round_trip_ms": [
+          59.927,
+          20.279
+        ]
+      },
+      {
+        "id": "S3",
+        "scenario": "Coalesce a mutation burst",
+        "status": "PASS",
+        "elapsed_ms": 23.643,
+        "display_count": 21,
+        "mutations": 20,
+        "scene_frames_delivered": 1,
+        "scene_frames_acked": 1
+      },
+      {
+        "id": "S4",
+        "scenario": "Replace active Display without layout recovery",
+        "status": "PASS",
+        "elapsed_ms": 286.759,
+        "both_detected_disconnect_ms": 2.98,
+        "initial_b_scenes": 0,
+        "new_port": true,
+        "registration_to_both_replicas_ms": 203.63,
+        "replayed_counts": [
+          21,
+          1
+        ],
+        "click_round_trip_ms": [
+          58.213,
+          18.787
+        ]
+      },
+      {
+        "id": "S5",
+        "scenario": "Reject stale and duplicate registration",
+        "status": "PASS",
+        "elapsed_ms": 4.796,
+        "stale_put_http_status": 409,
+        "duplicate_put_http_status": 409,
+        "stale_put_ms": 0.737,
+        "still_active_generation": 2
+      },
+      {
+        "id": "S6",
+        "scenario": "Reject an untrusted TLS peer",
+        "status": "PASS",
+        "elapsed_ms": 96.573,
+        "accepted_frames_delta": 0,
+        "replica_unchanged": true,
+        "server_tls_handshake_failures_delta": 1
+      }
+    ]
+  },
+  "network_namespaces": {
+    "scope": "Real non-loopback TLS across isolated Linux network namespaces on one shared-kernel VM.",
+    "runs": 1,
+    "passed": 6,
+    "scenarios": [
+      {
+        "id": "S1",
+        "scenario": "Discover Display and replicate from two Hubs",
+        "status": "PASS",
+        "elapsed_ms": 188,
+        "flattened_scene_count": 1,
+        "scope_safe_frames": 2,
+        "scene_acks": [
+          1,
+          1
+        ]
+      },
+      {
+        "id": "S2",
+        "scenario": "Route clicks to their owning Hubs",
+        "status": "PASS",
+        "elapsed_ms": 87.587,
+        "click_round_trip_ms": [
+          62.126,
+          24.839
+        ]
+      },
+      {
+        "id": "S3",
+        "scenario": "Coalesce a mutation burst",
+        "status": "PASS",
+        "elapsed_ms": 20.849,
+        "final_count": 21,
+        "mutations": 20,
+        "scene_frames_acked": 1
+      },
+      {
+        "id": "S4",
+        "scenario": "Replace active Display without layout recovery",
+        "status": "PASS",
+        "elapsed_ms": 1210.157,
+        "disconnect_ms": 3.331,
+        "registration_to_replicas_and_acks_ms": 247.007,
+        "started_without_replica": true,
+        "replayed_counts": [
+          21,
+          1
+        ],
+        "click_round_trip_ms": [
+          19.66,
+          20.019
+        ]
+      },
+      {
+        "id": "S5",
+        "scenario": "Reject stale and duplicate registration",
+        "status": "PASS",
+        "elapsed_ms": 1.964,
+        "stale_http": 409,
+        "equal_generation_http": 409,
+        "stale_put_ms": 0.927,
+        "active_generation": 2
+      },
+      {
+        "id": "S6",
+        "scenario": "Reject an untrusted TLS peer",
+        "status": "PASS",
+        "elapsed_ms": 463.807,
+        "accepted_frames_delta": 0,
+        "replica_unchanged": true,
+        "failed_handshakes": 1
+      }
+    ],
+    "namespace_count": 6,
+    "separate_kernel_vms": 0
+  }
+}

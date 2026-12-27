@@ -1,7 +1,7 @@
 # Lux Python OO Scorecard
 
-Measured 2026-12-20 at commit `11107a8e` on `main`, with `punt-oo-ratchet`
-as pinned in `pyproject.toml`.
+Measured 2026-12-26 at commit `a633c03b` on `main`, with `punt-oo-ratchet`
+0.15.0.
 
 This scorecard reports how far the code meets
 [the Lux Python OO standard](python-oo.md). The standard says what must be
@@ -30,26 +30,34 @@ touched files with the committed baselines in `.punt-labs/oo-ratchet/`. A
 file can miss an absolute target here and still pass the ratchet, as long as
 it does not get worse.
 
-## `punt_lux` (1,270 files): OO scores
+## `punt_lux` (1,467 files): OO scores
 
 | Metric | Value | Target | Grade |
 |--------|-------|--------|-------|
 | `encapsulation_ratio` | 1.00 | >= 1.0 | PASS |
-| `avg_params` | 0.97 | <= 4.0 | PASS |
+| `avg_params` | 0.98 | <= 4.0 | PASS |
 | `max_complexity` | 15.00 | <= 10 | FAIL |
-| `avg_complexity` | 1.61 | <= 5.0 | PASS |
-| `module_size` | 365.00 | <= 400 | PASS |
+| `complexity_excess` | 13.00 | <= 5 | FAIL |
+| `module_size` | 356.00 | <= 400 | PASS |
 | `init_violations` | 0 | == 0 | PASS |
 | `public_attr_violations` | 0 | == 0 | PASS |
 | `future_annotations` | 1 | == 1 | PASS |
 
+`complexity_excess` adds up, over a file's functions, the cyclomatic
+complexity above 5.
+
 Files that miss a per-file OO target:
 
 - `max_complexity` over 10: `wire/model/handler_decoder.py` (15).
-- `avg_complexity` over 5.0: `hub/display_replies.py` (5.14).
-- `avg_params` over 4.0 (7 files): `tools/composite_tools.py` (10.0),
+- `complexity_excess` over 5 (21 files). The top ten are
+  `display/terminal/view.py` (13), `display/terminal/row_builder.py` (12),
+  `installation/transaction.py` (12), `hub/display_replies.py` (11),
+  `wire/model/handler_decoder.py` (10), `display/layout_driver.py` (9),
+  `display/terminal/input_events.py` (9), `wire/model/nesting_cap.py` (8),
+  `display/renderers/draw_element_renderer.py` (8) and `pty/invocation.py` (8).
+- `avg_params` over 4.0 (6 files): `tools/composite_tools.py` (10.0),
   `cli/frame.py` (9.0), `cli/scene.py` (8.0), `display/idle_screen.py` (6.5),
-  `cli/menu.py` (6.5), `cli/session.py` (5.0), `cli/callback.py` (4.33).
+  `cli/menu.py` (6.5), `cli/session.py` (5.0).
 
 Paths in this file are relative to the `punt_lux` package root, in either
 `src/punt_lux/` or `packages/punt-lux-client/src/punt_lux/`.
@@ -62,7 +70,7 @@ Paths in this file are relative to the `punt_lux` package root, in either
 | `public_names` | 65 | <= 15 | FAIL |
 | `circular_imports` | 1 | == 0 | FAIL |
 | `max_lcom` | 0.90 | <= 0.8 | FAIL |
-| `avg_lcom` | 0.127 | <= 0.5 | PASS |
+| `avg_lcom` | 0.07 | <= 0.5 | PASS |
 
 `efferent_coupling` counts the modules a file imports. LCOM (lack of cohesion
 of methods) runs from 0, every method uses the same fields, to 1, no two
@@ -74,25 +82,23 @@ Files that miss a per-file coupling target:
   `display/renderers/imgui/bindings.py` (55), `wire/model/elements/__init__.py`
   (29), `commands/__init__.py` (28), `display/render_loop.py` (27),
   `wire/model/elements/element_union.py` (27), `wire/operations/__init__.py`
-  (24), `hub/hub_display.py` (21), `wire/model/elements/abc_value_leaf_kinds.py`
-  (21), `operations/facade.py` (20) and
-  `wire/model/elements/abc_static_leaf_kinds.py` (19).
+  (24), `wire/model/elements/abc_value_leaf_kinds.py` (21),
+  `hub/hub_display.py` (20), `wire/model/elements/abc_static_leaf_kinds.py`
+  (19) and `wire/model/elements/abc_action_leaf_kinds.py` (18).
 - `public_names` over 15 (7 files): `wire/model/__init__.py` (65),
   `commands/__init__.py` (43), `wire/operations/__init__.py` (38),
-  `tools/__init__.py` (28), `wire/model/elements/__init__.py` (28),
+  `tools/__init__.py` (32), `wire/model/elements/__init__.py` (28),
   `wire/model/messages/__init__.py` (25), `wire/model/messages/_wiring.py` (24).
-- `circular_imports` (10 files, one cycle): every module in `tools/` —
-  `__init__.py`, `composite_tools.py`, `display_write_tools.py`,
-  `frame_tools.py`, `read_tools.py`, `repo_gate.py`, `repo_tools.py`,
-  `service_tools.py`, `subscribe_tools.py`, `write_tools.py`.
-- `max_lcom` over 0.8 (11 files): `operations/display_facts.py` (0.90),
-  `display/renderers/imgui/leaf.py` (0.90), `display/menus/wire_field.py`
-  (0.891), `wire/model/element_abc.py` (0.891),
-  `display/renderers/imgui/split_pane.py` (0.89), `hub/inbox_phase.py` (0.867),
-  `operations/facade.py` (0.863), `wire/model/elements/dialog.py` (0.859),
-  `display/auto_click.py` (0.833), `wire/model/elements/input_number.py`
-  (0.828), `display/menus/menu_merge.py` (0.81).
-- `avg_lcom` over 0.5: 113 files.
+- `circular_imports` (17 files): the 11 modules of `tools/`; in `display/`,
+  `evicted_compensation.py`, `replica/__init__.py`,
+  `replica/eviction_compensator.py` and `replica/scene_replica.py`; in
+  `wire/model/`, `encoder_factory.py` and `elements/__init__.py`. The `display/`
+  and `wire/model/` circles run through a package's `__init__.py`. Each of those
+  six modules imports cleanly in a fresh interpreter.
+- `max_lcom` over 0.8 (5 files): `display/renderers/imgui/leaf.py` (0.90),
+  `display/renderers/imgui/split_pane.py` (0.89), `operations/facade.py`
+  (0.877), `display/auto_click.py` (0.833), `wire/model/element_abc.py` (0.815).
+- `avg_lcom` over 0.5: 51 files.
 
 ## `punt_service` (23 files)
 
@@ -106,16 +112,15 @@ Coupling scores, as `coupling show` grades them:
 | `efferent_coupling` | 12 | <= 10 | PASS |
 | `public_names` | 11 | <= 15 | PASS |
 | `circular_imports` | 0 | == 0 | PASS |
-| `max_lcom` | 0.91 | <= 0.8 | FAIL |
-| `avg_lcom` | 0.13 | <= 0.5 | PASS |
+| `max_lcom` | 0.40 | <= 0.8 | PASS |
+| `avg_lcom` | 0.07 | <= 0.5 | PASS |
 
-`max_lcom` misses in `_legacy_sweep_launchd.py` (0.911) and
-`_legacy_sweep_systemd.py` (0.911). `efferent_coupling` 12 comes from
-`__init__.py`; the tool grades it PASS.
+`efferent_coupling` 12 comes from `__init__.py`, whose cap in `pyproject.toml`
+is 14.
 
 ## Open debt named in `CLAUDE.md`
 
-- `display/render_loop.py` (`RenderLoop`) has 511 lines against the 300-line
+- `display/render_loop.py` (`RenderLoop`) has 380 lines against the 300-line
   target `CLAUDE.md` sets for it, and is the fourth-highest importer above.
 - Five modules in `wire/model/messages/` define module-level functions (20 in
   all): `introspect.py` (11), `menu.py` (5), `acceptance.py` (2),

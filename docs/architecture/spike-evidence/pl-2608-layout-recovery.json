@@ -1,0 +1,111 @@
+{
+  "provenance": {
+    "issue": "PL-2608",
+    "experiment": "Layout metadata and recovery",
+    "sources": [
+      "spike6-layout-recovery-evidence.json"
+    ],
+    "run_date_utc": null,
+    "date_note": "Run date not recorded in the supplied evidence.",
+    "related_source_issue": "PL-2555"
+  },
+  "environment": {
+    "python": "3.13.18",
+    "nats_server": "v2.12.1",
+    "nats_py": "2.17.0",
+    "os": "Linux",
+    "transport": "loopback",
+    "kv_storage": "file",
+    "kv_history": 5
+  },
+  "scope": "One VM with headless Display models, synthetic Hub arrivals and a loopback broker. The old profile was deleted, not a physical laptop removed. No real Hub, rendering, automatic conflict merge, abrupt broker crash or disk/power-loss test.",
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "not_run": 0
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "scenario": "Multi-Hub same-frame-ID write and serialization",
+      "passed": true,
+      "metrics": {
+        "write_ms": 0.513,
+        "payload_bytes": 1213
+      },
+      "observations": [
+        "Real Lux layout codecs round-tripped the saved layout and placement keys distinguished the two same-ID frames.",
+        "The original local profile was deleted."
+      ]
+    },
+    {
+      "id": "S2",
+      "scenario": "Fresh Display cold recovery in reverse Hub order",
+      "passed": true,
+      "metrics": {
+        "read_restore_ms": 1.056,
+        "payload_bytes": 1213
+      },
+      "observations": [
+        "A new headless Display restored the saved layout from KV with Hub arrivals reversed and changed process identities."
+      ]
+    },
+    {
+      "id": "S3",
+      "scenario": "Partial Hub availability and late recovery",
+      "passed": true,
+      "metrics": {
+        "read_restore_ms": 0.897,
+        "payload_bytes": 1213,
+        "late_hub_restore_ms": 0.058
+      },
+      "observations": [
+        "The available tile filled its room while its sibling was absent; the absent placements were retained and applied on arrival."
+      ]
+    },
+    {
+      "id": "S4",
+      "scenario": "Stale-writer CAS conflict and reapply",
+      "passed": true,
+      "metrics": {
+        "read_restore_ms": 0.825,
+        "payload_bytes": 1213,
+        "writer_b_cas_ms": 0.33,
+        "writer_b_payload_bytes": 1220,
+        "stale_payload_bytes": 1216,
+        "stale_cas_ms": 0.31,
+        "retry_cas_ms": 0.277,
+        "retry_payload_bytes": 1223
+      },
+      "observations": [
+        "The stale compare-and-swap did not change the stored bytes. After explicit reload and reapply both independent room-name edits survived."
+      ]
+    },
+    {
+      "id": "S5",
+      "scenario": "File-backed JetStream survives broker restart",
+      "passed": true,
+      "metrics": {
+        "read_restore_ms": 0.977,
+        "payload_bytes": 1223
+      },
+      "observations": [
+        "A clean broker restart on the same storage directory served the exact saved bytes."
+      ]
+    },
+    {
+      "id": "S6",
+      "scenario": "Explicit close clears a saved place",
+      "passed": true,
+      "metrics": {
+        "close_write_ms": 0.355,
+        "read_restore_ms": 0.79,
+        "payload_bytes": 1144
+      },
+      "observations": [
+        "An explicit close removed the saved placement."
+      ]
+    }
+  ]
+}

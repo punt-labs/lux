@@ -171,8 +171,8 @@ shares vocabulary or parameters with the class — operates on its types, builds
 its instances, formats its errors — it is almost certainly a missing method on
 the class.
 
-**The smell**: `oo-ratchet oo` flags it numerically as `method_ratio < 0.8` and
-`class_to_func_ratio < 0.5`. This rule names the design pattern those metrics
+**The smell**: fewer than 80% of a module's functions are methods, or it has
+more than two functions per class. This rule names the design pattern those ratios
 detect so an author can recognize and prevent it instead of catching it after
 the fact.
 
@@ -262,8 +262,8 @@ class WireContext:
 
 **Tooling**:
 
-- Primary numeric: `oo-ratchet oo` — `method_ratio >= 0.8` and
-  `class_to_func_ratio >= 0.5` per file.
+- `oo-ratchet design list` — `misplaced-function` reports a function that
+  belongs on a class. The `oo` gate does not score these ratios.
 - AST recipe: in any module where `count(ClassDef) >= 1`, list every
   `FunctionDef` at module scope; for each, check whether its parameter or
   return types reference any class defined in the same module. Each hit is a

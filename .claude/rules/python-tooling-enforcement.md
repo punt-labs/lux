@@ -50,25 +50,24 @@ make check
 ## Tier 0: OO Score (Custom, Deterministic, Exit Code 0/1)
 
 The [`punt-oo-ratchet`](https://pypi.org/project/punt-oo-ratchet/) dev package
-produces numeric OO quality metrics via AST analysis, with no runtime
-dependencies. Depend on the pinned package, not an embedded copy of the tool
-(see `python-oo-adoption.md`). Diagnostic output exits 1 when aggregate
+produces numeric OO quality metrics via AST analysis. Depend on the pinned
+package, not an embedded copy of the tool (see `python-oo-adoption.md`). Diagnostic output exits 1 when aggregate
 metrics miss absolute thresholds; the `--check` gate instead enforces the
 committed baseline's must-improve contract on touched files.
 
 | Metric | Threshold | What It Catches |
 |--------|-----------|----------------|
-| method_ratio | >= 0.80 | Procedural modules (functions not in classes) |
 | encapsulation_ratio | == 1.0 | Public attributes (missing _ prefix) |
 | avg_params | <= 4.0 | Parameter bloat (should be an object) |
 | max_complexity | <= 10 | God functions (worst single function) |
-| avg_complexity | <= 5.0 | Sustained complexity (many moderately-complex functions) |
-| module_size | <= 300 | God modules |
-| classes_per_module | <= 3 | Unfocused modules |
-| class_to_func_ratio | >= 0.5 | Procedural code disguised as a module |
+| complexity_excess | <= 5 | Sustained complexity (sum over functions of complexity above 5) |
+| module_size | <= 400 | God modules |
 | init_violations | == 0 | **init** used instead of **new** |
 | public_attr_violations | == 0 | self.name without underscore |
 | future_annotations | == 1 | Missing from **future** import annotations |
+
+`avg_params`, `max_complexity`, `complexity_excess` and `module_size` are
+ceilings: a value at or under its target neither regresses nor improves.
 
 **Usage**:
 
