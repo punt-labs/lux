@@ -203,11 +203,7 @@ class TerminalView:
             self._buffer.input.program_wants_mouse(hovered=hovered)
         ):
             self._buffer.input.poll_mouse(
-                MouseFrame.at_pointer(
-                    grid.origin,
-                    (grid.cell_w, grid.cell_h),
-                    self._sizing.actual,
-                )
+                MouseFrame.at_pointer(grid, self._sizing.actual)
             )
             return
         in_reach = hovered or self._buffer.screen.dragging

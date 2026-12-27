@@ -30,7 +30,12 @@ current modes.
 - **macOS:** ImGui swaps Cmd and Ctrl. `terminal_mods()` swaps them back, so
   physical Ctrl is CTRL (Ctrl-C interrupts) and Cmd stays free for copy/paste.
 - **Mouse** goes through `ghostty_mouse_encoder_*`, only when the program has
-  enabled tracking. Shift+drag always selects locally.
+  enabled tracking. Shift+drag always selects locally. Pointer positions use
+  the same snapped cell edges as the painter (ADR-0005). Map each hit to the
+  terminal's virtual 8×16 cell, not the local font dimensions. The program
+  learns that virtual size from in-band resize reports (mode 2048). In SGR
+  pixel mode (1016), send one-based pixel positions and preserve motion inside
+  a cell. In cell mode Ghostty adds one to the cell indices itself.
 - **Paste** goes through `ghostty_paste_encode`. It brackets the text when
   mode 2004 is on, and neutralises an embedded `ESC[201~`.
 - **Selection** is Ghostty's: it follows scrolling, and Ghostty supplies the
