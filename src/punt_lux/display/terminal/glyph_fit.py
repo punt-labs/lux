@@ -21,18 +21,33 @@ _SLACK = 0.01  # px; float error in a glyph that fits exactly
 class GlyphFit:
     """How one glyph sits in one cell at one font size."""
 
-    advances_a_cell: bool  # and its ink stays in it: it can share a call
+    advances_a_cell: bool  # and it can share a call
     scale: float = 1.0  # below 1.0 when the ink is wider than the cell
     left: float = 0.0  # where ink starts, when that is before the pen
 
     @classmethod
     def measure(cls, glyph: str, size: float, cell_w: float) -> Self:
         face = imgui.get_font().get_font_baked(size).find_glyph(ord(glyph))
+        advances_a_cell = abs(face.advance_x - cell_w) <= _SLACK
+        if advances_a_cell and cls._may_lean_out(glyph, face, cell_w):
+            return cls(advances_a_cell=True)
         left = min(0.0, face.x0)  # ink may start before the pen and run past it
-        extent = max(face.advance_x, face.x1) - left
-        if extent > cell_w + _SLACK:
-            return cls(advances_a_cell=False, scale=cell_w / extent, left=left)
-        return cls(advances_a_cell=abs(face.advance_x - cell_w) <= _SLACK)
+        width = max(face.advance_x, face.x1) - left
+        if width > cell_w + _SLACK:
+            return cls(advances_a_cell=False, scale=cell_w / width, left=left)
+        return cls(advances_a_cell=advances_a_cell)
+
+    @staticmethod
+    def _may_lean_out(glyph: str, face: imgui.ImFontGlyph, cell_w: float) -> bool:
+        """Whether a glyph that advances one cell keeps its size, ink and all.
+
+        A slanted letter leans out by design, and one smaller letter in a word
+        shows. A symbol may cover part of one device pixel on either side: its
+        ink is measured in whole pixels, so one as wide as its cell passes it.
+        """
+        pixel = 1.0 / imgui.get_io().display_framebuffer_scale.x + _SLACK
+        over = max(-face.x0, face.x1 - cell_w)
+        return glyph.isalpha() or over <= pixel
 
     def draw(self, dl: imgui.ImDrawList, at: ImVec2, ink: int, text: str) -> None:
         """Draw ``text`` in the cell at ``at``, shrunk when this glyph is wider."""
@@ -50,9 +65,9 @@ class GlyphFit:
 
 
 class GlyphFits:
-    """Measure each glyph once per font size, cell width and pixel density."""
+    """Measure each glyph once per face, size, cell width and pixel density."""
 
-    _fits: dict[tuple[str, float, float, float], GlyphFit]
+    _fits: dict[tuple[str, int, float, float, float], GlyphFit]
     __slots__ = ("_fits",)
 
     def __new__(cls) -> Self:
@@ -62,7 +77,8 @@ class GlyphFits:
 
     def of(self, glyph: str, size: float, cell_w: float) -> GlyphFit:
         # advances are rounded to device pixels, so a new density is a new fit
-        key = (glyph, size, cell_w, imgui.get_io().display_framebuffer_scale.x)
+        density = imgui.get_io().display_framebuffer_scale.x
+        key = (glyph, imgui.get_font().font_id, size, cell_w, density)
         if (fit := self._fits.get(key)) is None:
             fit = self._fits[key] = GlyphFit.measure(glyph, size, cell_w)
         return fit

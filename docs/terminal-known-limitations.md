@@ -47,13 +47,13 @@ terminal; P2 is polish.
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
 | 3.1 | Some programs keep the old theme | P2 | partial | A program is told of a change only if it set mode 2031, or is a local tmux (run directly, not through `ssh` or a script) that asked for the colours. Others see the new theme when they next ask. A shell opened in the second after the terminal daemon restarts starts Dark until Lux reconnects. A program that dies with mode 2031 set leaves it set, so the next change types a report into the shell. Only tmux 3.4 on Linux has been run. |
-| 3.2 | No font size control for the terminal | P1 | missing | The font is fixed at 14 px (times Lux's UI scale). Needs zoom (Cmd +/-/0) and a setting. ImGui 1.92 loads glyphs on demand at any size, so this is cheap. |
-| 3.3 | Font choice is fixed (Inconsolata) | P2 | missing | Let users pick an installed monospace font. |
-| 3.4 | Bold and italic are faked | P1 | partial | Bold is drawn twice, slightly offset; italic isn't drawn. Load the font's real bold, italic and bold-italic faces. |
+| 3.2 | No font size control for the terminal | P1 | missing | The font is fixed at 13 pt on macOS and 12 pt on Linux, whatever Lux's font size. Needs zoom (Cmd +/-/0) and a setting. ImGui 1.92 loads glyphs on demand at any size, so this is cheap. |
+| 3.3 | Font choice is fixed (JetBrains Mono) | P2 | missing | Let users pick an installed monospace font. |
+| 3.4 | Bold and italic are partly faked for some scripts | P2 | partial | JetBrains Mono has real bold and italic faces. Characters from the system fallback fonts (Chinese, Japanese, Korean, some symbols) are thickened for bold and stay upright in italic. |
 | 3.5 | Most colour emoji draw blank on macOS | P2 | missing | Apple Color Emoji glyphs bake with no visible pixels. Use an emoji font the loader can draw. |
-| 3.6 | Wide characters aren't exactly two cells wide | P1 | partial | CJK is 2.14 cells, Hangul 1.57, emoji 1.79, so wide text can drift. Scale or centre each wide glyph into exactly 2 cells. |
+| 3.6 | Wide characters aren't centred in their two cells | P2 | partial | Chinese, Japanese and Korean characters fit their two cells but start at the left edge: on macOS 13 px of 16. Centre each one. |
 | 3.7 | Fallback fonts are a fixed list of paths | P1 | partial | macOS and common Linux paths (DejaVu, Liberation, Noto) are tried; a font installed elsewhere is not found. A fontconfig lookup would fix it. |
-| 3.8 | Box drawing and block characters come from the font | P2 | missing | Gaps can appear between lines. Polished terminals draw these themselves. |
+| 3.8 | Double box lines come from the font | P2 | partial | Light and heavy lines, rounded corners, blocks and braille are painted from the cell. Double lines (U+2550 to U+256C) and diagonals are glyphs, so gaps can appear. |
 | 3.9 | Ligatures | P2 | missing | Not supported (single-glyph runs). |
 | 3.10 | Underline styles | P2 | partial | Only a straight underline; Ghostty reports curly, dotted, dashed and double, plus underline colour. |
 | 3.11 | Cursor blink and styles | P2 | partial | Block, bar, underline and hollow are drawn; blinking isn't. |
@@ -62,6 +62,7 @@ terminal; P2 is polish.
 | 3.14 | Inline images (kitty graphics, sixel) | P2 | missing | Ghostty decodes kitty graphics; nothing draws them. |
 | 3.15 | No padding or margin around the grid | P2 | missing | |
 | 3.16 | Bell | P2 | missing | No visual or sound bell. |
+| 3.17 | A slanted letter can lean past its cell | P2 | partial | By design: a letter that advances one cell keeps its size, so its ink may lean over the edge. A symbol is shrunk to its cell when it passes the edge by more than one device pixel. |
 
 ## 4. Scrollback and selection
 

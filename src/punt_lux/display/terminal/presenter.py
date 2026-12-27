@@ -27,11 +27,5 @@ class TerminalPresenter:
 
     @staticmethod
     def _render(elem: TerminalElement, session: RemoteSession) -> None:
-        font = TerminalFont.font
-        if font is not None:
-            imgui.push_font(font, TerminalFont.size)
-        try:
+        with TerminalFont.worn():
             session.render_in_child(f"##terminal-{elem.id}", ImVec2(0, elem.height))
-        finally:
-            if font is not None:
-                imgui.pop_font()

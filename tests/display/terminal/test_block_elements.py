@@ -11,9 +11,10 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.terminal import font as terminal_font
 from punt_lux.display.terminal.cell_text import CellText
+from punt_lux.display.terminal.fallback_fonts import FallbackFace, FallbackFonts
 from punt_lux.display.terminal.font import TerminalFont
+from punt_lux.display.terminal.glyph_fit import GlyphFit
 from punt_lux.display.terminal.model import Run
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.render_state import RenderState
@@ -151,10 +152,10 @@ def font(
     io.set_ini_filename(None)
     io.display_size = imgui.ImVec2(800.0, 600.0)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
-    # before the default font, which picks its form from the scale
     imgui.get_style().font_scale_dpi = request.param
-    io.fonts.add_font_default()
+    io.fonts.add_font_default_bitmap()  # named, so the density cannot change it
     monkeypatch.setattr(TerminalFont, "font", None)
+    monkeypatch.setattr(TerminalFont, "_styled", {})
     TerminalFont.load()
     yield
     imgui.destroy_context()
@@ -365,11 +366,15 @@ def test_a_blank_braille_character_paints_nothing_and_keeps_its_cell() -> None:
     assert screen.painted() == Counter(_expected(screen, 1, 0x01))
 
 
+# Symbols JetBrains Mono lacks, wider than a cell in the fallback face.
+_WIDE = ("\u21ba", "\u21b9")
+
+
 @pytest.fixture
 def wide_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     """Merge a face whose shapes are wider than a cell, on every platform."""
     monkeypatch.setattr(
-        terminal_font, "_FALLBACKS", ((str(FontLoader.SYMBOLS), False),)
+        FallbackFonts, "FACES", (FallbackFace(str(FontLoader.SYMBOLS)),)
     )
 
 
@@ -389,13 +394,14 @@ def _columns(screen: Screen) -> list[tuple[float, float]]:
 def _assert_in_cells(screen: Screen, cells: list[tuple[int, int]]) -> None:
     """Each glyph lies in its (first column, width), within a pixel of its edges."""
     spans = _columns(screen)
-    slack = 1.0 / screen.grid.cell_w
+    # a shrunk glyph is scaled by a fraction of a pixel after it is baked
+    slack = 1.05 / screen.grid.cell_w
     assert len(spans) == len(cells)
     for (left, right), (col, width) in zip(spans, cells, strict=True):
         assert col - slack <= left <= right <= col + width + slack, spans
 
 
-@pytest.mark.parametrize("glyph", ["\u25a0", "\u25b2", "\u25bc"], ids=ascii)
+@pytest.mark.parametrize("glyph", [*_WIDE, "\u25a0", "\u25b2", "\u25bc"], ids=ascii)
 @pytest.mark.usefixtures("wide_fallback", "font")
 def test_a_wide_shape_in_one_cell_stays_inside_it(glyph: str) -> None:
     screen = Screen(f"ab{glyph}{glyph}cd", LuxTheme.dark())
@@ -430,13 +436,19 @@ def test_letters_stay_evenly_spaced_on_a_dense_display_beside_an_accent() -> Non
     assert [left for left, _ in accented[:15]] == [left for left, _ in plain[:15]]
 
 
-def _calls(text: str, *, cell: float | None = None) -> list[tuple[str, int]]:
+def _calls(
+    text: str,
+    *,
+    cell: float | None = None,
+    bold: bool = False,
+    italic: bool = False,
+) -> list[tuple[str, int]]:
     """Return each call made to draw ``text``, with the cell it starts in."""
     imgui.new_frame()
     imgui.push_font(TerminalFont.font, TerminalFont.size)
     cell_w = cell or CellGrid.for_current_font(imgui.ImVec2(0, 0)).cell_w
     canvas = Mock()
-    run = Run(0, text, len(text), _INK)
+    run = Run(0, text, len(text), _INK, bold, italic)
     CellText().draw(canvas, cell_w, imgui.ImVec2(0, 0), 0, run)
     imgui.pop_font()
     imgui.end_frame()
@@ -455,9 +467,9 @@ def test_glyphs_that_fit_their_cells_are_drawn_in_one_call() -> None:
 
 @pytest.mark.usefixtures("wide_fallback", "font")
 def test_a_wide_glyph_is_drawn_apart_from_the_stretches_beside_it() -> None:
-    drawn = _calls("a\u00e9\u25a0\u00e9b")
+    drawn = _calls("a\u00e9\u21ba\u00e9b")
 
-    assert [text for text, _ in drawn] == ["a\u00e9", "\u25a0", "\u00e9b"]
+    assert [text for text, _ in drawn] == ["a\u00e9", "\u21ba", "\u00e9b"]
     assert [drawn[0][1], drawn[2][1]] == [0, 3]
 
 
@@ -496,7 +508,7 @@ def _vertices(text: CellText, density: float) -> list[tuple[float, float]]:
     imgui.begin("terminal")
     imgui.push_font(TerminalFont.font, TerminalFont.size)
     cell_w = CellGrid.for_current_font(imgui.ImVec2(0, 0)).cell_w
-    line = "\u0416" * 40 + "|"
+    line = _WIDE[0] * 40 + "|"
     dl = imgui.get_window_draw_list()
     first = len(dl.vtx_buffer)
     run = Run(0, line, len(line), _INK)
@@ -510,22 +522,25 @@ def _vertices(text: CellText, density: float) -> list[tuple[float, float]]:
 
 
 @pytest.fixture
-def zoomed_out(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Load the fonts at Lux's zoom 0.8, where 1x and 2x share a 6 px cell."""
+def same_cell_at_both_densities(
+    wide_fallback: None, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """Load the fonts at 14 px: 8 px cells at 1x and 2x, unlike the wide glyphs."""
     imgui.create_context()
     io = imgui.get_io()
     io.set_ini_filename(None)
     io.display_size = imgui.ImVec2(800.0, 600.0)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
-    imgui.get_style().font_scale_main = 0.8
-    io.fonts.add_font_default_bitmap()  # named, so the zoom cannot change it
+    io.fonts.add_font_default_bitmap()  # named, so the density cannot change it
     monkeypatch.setattr(TerminalFont, "font", None)
+    monkeypatch.setattr(TerminalFont, "_styled", {})
+    monkeypatch.setattr(TerminalFont, "size", 14.0 * TerminalFont.LINE_HEIGHT)
     TerminalFont.load()
     yield
     imgui.destroy_context()
 
 
-@pytest.mark.usefixtures("zoomed_out")
+@pytest.mark.usefixtures("same_cell_at_both_densities")
 def test_a_glyph_is_measured_again_when_the_display_density_changes() -> None:
     moved = CellText()
     _vertices(moved, 1.0)
@@ -534,3 +549,100 @@ def test_a_glyph_is_measured_again_when_the_display_density_changes() -> None:
 
     assert len(expected) == 41 * 4  # every glyph was drawn
     assert _vertices(moved, 2.0) == expected
+
+
+@pytest.mark.usefixtures("font")
+def test_bold_text_is_drawn_once() -> None:
+    plain = Screen("bold", LuxTheme.dark()).ink()
+
+    bold = Screen("\x1b[1mbold", LuxTheme.dark()).ink()
+
+    assert len(bold) == len(plain) == 4 * 4  # a quad a letter
+
+
+@pytest.mark.parametrize("sgr", ["1", "3", "1;3"])
+@pytest.mark.usefixtures("font")
+def test_styled_text_has_shapes_of_its_own_in_the_same_cells(sgr: str) -> None:
+    plain = Screen("Hamburg", LuxTheme.dark())
+
+    styled = Screen(f"\x1b[{sgr}mHamburg", LuxTheme.dark())
+
+    assert styled.ink() != plain.ink()
+    _assert_in_cells(styled, [(col, 1) for col in range(7)])
+
+
+@pytest.mark.parametrize("sgr", ["1", "3", "1;3"])
+@pytest.mark.usefixtures("wide_fallback", "font")
+def test_a_wide_symbol_in_styled_text_stays_in_its_cell(sgr: str) -> None:
+    plain_first = f"{_WIDE[0]}\x1b[{sgr}ma{_WIDE[0]}{_WIDE[0]}b"
+
+    screen = Screen(plain_first, LuxTheme.dark())
+
+    _assert_in_cells(screen, [(col, 1) for col in range(5)])
+
+
+@pytest.mark.parametrize("bold", [False, True], ids=["", "bold"])
+@pytest.mark.parametrize("italic", [False, True], ids=["", "italic"])
+@pytest.mark.usefixtures("font")
+def test_a_letter_that_leans_out_of_its_cell_keeps_its_size(
+    bold: bool, italic: bool
+) -> None:
+    drawn = _calls("a\u0416a", bold=bold, italic=italic)
+
+    assert [text for text, _ in drawn] == ["a\u0416a"]
+
+
+@pytest.mark.parametrize("bold", [False, True], ids=["", "bold"])
+@pytest.mark.parametrize("italic", [False, True], ids=["", "italic"])
+@pytest.mark.usefixtures("font")
+def test_a_symbol_that_leans_out_of_its_cell_is_drawn_apart_to_fit(
+    bold: bool, italic: bool
+) -> None:
+    drawn = _calls("a\u232ba", bold=bold, italic=italic)
+
+    assert [text for text, _ in drawn] == ["a", "\u232b", "a"]
+
+
+# Marks as wide as their cell: dashes, ellipsis, arrows, then solid shapes.
+_FULL_WIDTH = "\u2014\u2026\u2190\u2191\u2192\u2193\u25cf\u25a0\u25b2\u25bc"
+
+
+@pytest.fixture(params=[13.0, 16.0], ids=["macOS", "Linux"])
+def platform_size(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Draw the terminal at the pixels one platform gives its points."""
+    monkeypatch.setattr(TerminalFont, "size", request.param * TerminalFont.LINE_HEIGHT)
+
+
+@pytest.mark.parametrize(
+    ("font", "density"),
+    [(1.0, 1.0), (1.25, 1.0), (1.5, 1.0), (1.75, 1.0), (2.0, 1.0), (1.0, 2.0)],
+    indirect=["font"],
+    ids=["100%", "125%", "150%", "175%", "200%", "2x framebuffer"],
+)
+@pytest.mark.usefixtures("platform_size", "font")
+def test_a_full_width_mark_is_drawn_with_the_text_beside_it(density: float) -> None:
+    imgui.get_io().display_framebuffer_scale = imgui.ImVec2(density, density)
+
+    drawn = {glyph: _calls(f"n{glyph}{glyph}n") for glyph in _FULL_WIDTH}
+
+    assert drawn == {glyph: [(f"n{glyph}{glyph}n", 0)] for glyph in _FULL_WIDTH}
+
+
+@pytest.mark.parametrize("glyph", ["\u25a0", "\u25b2", "\u25bc"], ids=ascii)
+@pytest.mark.usefixtures("platform_size", "font")
+def test_a_shape_of_a_fallback_face_shrinks_to_one_cell(glyph: str) -> None:
+    symbols = imgui.get_io().fonts.add_font_from_file_ttf(str(FontLoader.SYMBOLS), 16.0)
+    imgui.new_frame()
+    with TerminalFont.worn():
+        cell_w = CellGrid.for_current_font(imgui.ImVec2(0, 0)).cell_w
+        imgui.push_font(symbols, 0.0)
+        size = imgui.get_font_size()
+        face = symbols.get_font_baked(size).find_glyph(ord(glyph))
+        fit = GlyphFit.measure(glyph, size, cell_w)
+        imgui.pop_font()
+    imgui.end_frame()
+
+    assert face.advance_x > cell_w
+    assert fit.scale * face.advance_x <= cell_w + 0.01

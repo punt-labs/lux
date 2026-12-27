@@ -1,6 +1,8 @@
 # ADR-0005: Measure the cell from the glyph advance, not `calc_text_size`
 
-- **Status:** SHIPPED (`src/punt_lux/display/terminal/painter.py`)
+- **Status:** SHIPPED (`src/punt_lux/display/terminal/painter.py`); the
+  font and the interface zoom are amended by
+  [ADR-0012](0012-bundled-jetbrains-mono-sized-in-points.md)
 - **Date:** 2026-11-15
 - **Evidence:** `src/punt_lux/display/terminal/painter.py` (`CellGrid`)
 

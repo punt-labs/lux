@@ -1,0 +1,130 @@
+"""FallbackFonts -- system faces for the characters JetBrains Mono lacks."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import ClassVar, Self, final
+
+from imgui_bundle import imgui
+
+from punt_lux.display.terminal.font_atlas import FontAtlas, FontRejectedError
+
+__all__ = ["FallbackFace", "FallbackFonts"]
+
+logger = logging.getLogger(__name__)
+
+# imgui_freetype.h. Bitmap also sizes a face by its em instead of its line
+# height, so every face is drawn at the size of the text beside it.
+_FREETYPE_BOLD = 1 << 5  # thickens a glyph
+_FREETYPE_LOAD_COLOR = 1 << 8
+_FREETYPE_BITMAP = 1 << 9
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class FallbackFace:
+    """One font file, and how its glyphs are drawn."""
+
+    path: str
+    is_color: bool = False
+    scale: float = 1.0  # of the em, for a face that draws small
+
+    def config(self) -> imgui.ImFontConfig:
+        """Return how ImGui merges this face into the one before it."""
+        config = imgui.ImFontConfig()
+        config.merge_mode = True
+        config.font_loader_flags = (
+            _FREETYPE_LOAD_COLOR if self.is_color else _FREETYPE_BITMAP
+        )
+        return config
+
+
+@final
+class FallbackFonts:
+    """Merges the installed fallback faces into each terminal face.
+
+    The files are large, one of them 190 MB, so each is read once and its bytes
+    are shared by every face it is merged into.
+
+    The paths cover macOS and Linux. ImGui draws a character from the first
+    face that has it, so the order matters.
+    """
+
+    FACES: ClassVar[tuple[FallbackFace, ...]] = (
+        # Before the CJK face, whose Greek and Cyrillic are a full em wide.
+        FallbackFace("/System/Library/Fonts/Menlo.ttc"),  # mono symbols
+        FallbackFace("/System/Library/Fonts/Hiragino Sans GB.ttc"),  # Chinese, kana
+        FallbackFace("/System/Library/Fonts/AppleSDGothicNeo.ttc"),  # Hangul
+        FallbackFace("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
+        # Symbols the faces above lack (U+23BF, U+23F5, U+29C9); macOS only.
+        FallbackFace("/System/Library/Fonts/Apple Symbols.ttf", scale=1.3),
+        FallbackFace("/System/Library/Fonts/Supplemental/STIXTwoMath.otf"),
+        FallbackFace("/System/Library/Fonts/Apple Color Emoji.ttc", is_color=True),
+        FallbackFace("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"),
+        FallbackFace(
+            "/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf"
+        ),
+        FallbackFace("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"),
+        FallbackFace("/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf"),
+        FallbackFace("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+        FallbackFace("/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf"),
+        FallbackFace(
+            "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", is_color=True
+        ),
+    )
+
+    _atlas: FontAtlas
+    _em: float
+    _unread: tuple[FallbackFace, ...]
+    _read: list[imgui.ImFontConfig]
+    __slots__ = ("_atlas", "_em", "_read", "_unread")
+
+    def __new__(cls, atlas: FontAtlas, em: float) -> Self:
+        """Merge into the faces of ``atlas``, drawn at ``em`` pixels to the em."""
+        self = super().__new__(cls)
+        self._atlas = atlas
+        self._em = em
+        self._unread = tuple(face for face in cls.FACES if Path(face.path).exists())
+        self._read = []
+        return self
+
+    def merge(self, *, bold: bool) -> int:
+        """Merge every installed face into the last one added; return how many.
+
+        The faces have no bold of their own here, so ``bold`` thickens them. The
+        first face added is the regular one, and it reads the files.
+        """
+        self._merge_read(bold=bold)
+        self._merge_files()
+        return len(self._read)
+
+    def _merge_read(self, *, bold: bool) -> None:
+        """Merge the bytes already read into the last face added."""
+        for config in self._read:
+            flags = config.font_loader_flags
+            config.font_loader_flags = flags | _FREETYPE_BOLD if bold else flags
+            self._atlas.add_read(config)
+            config.font_loader_flags = flags
+
+    def _merge_files(self) -> None:
+        """Merge the files not read yet, leaving out those that cannot be loaded."""
+        unread, self._unread = self._unread, ()
+        for face in unread:
+            try:
+                self._read.append(self._from_file(face))
+            except FontRejectedError as error:
+                logger.warning("terminal fallback font skipped: %s", error)
+
+    def _from_file(self, face: FallbackFace) -> imgui.ImFontConfig:
+        """Merge ``face`` from its file; return how to merge the same bytes again."""
+        config = face.config()
+        size = self._em * face.scale
+        font = self._atlas.add_file(face.path, size, config)
+        source = font.sources[len(font.sources) - 1]
+        config.size_pixels = size
+        config.font_data = source.font_data
+        config.font_data_size = source.font_data_size
+        config.font_data_owned_by_atlas = False  # the first face frees them
+        return config

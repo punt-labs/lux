@@ -39,6 +39,10 @@
 
 ### Changed
 
+- Terminals draw in JetBrains Mono, which now comes with Lux, with real bold and
+  italic letters. The text is 13 pt on macOS and 12 pt on Linux, so a terminal of
+  the same size in columns and rows is a little larger on screen. Terminal text
+  no longer changes size with Increase Font and Decrease Font.
 - For contributors: the code-quality gates run `punt-oo-ratchet` 0.15.0, which
   scores `complexity_excess` instead of `avg_complexity`.
 - Moving a frame to a Room is now Alt+Shift+number on Linux and Windows. Some

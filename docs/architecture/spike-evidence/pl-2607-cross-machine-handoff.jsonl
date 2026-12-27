@@ -1,0 +1,24 @@
+{"source":"cloud/display-A","event": "display_ready", "pid": 18054, "unix_ns": 1798351145790767730, "monotonic_ns": 3038381484570, "display": "A", "empty": true}
+{"source":"cloud/display-A","event": "replicas", "pid": 18054, "unix_ns": 1798351212685490400, "monotonic_ns": 3105276206954, "display": "A", "elapsed_ms": 66895.01, "counters": {"cloud": 10, "okinos": 20}, "hubs": {"cloud": "cloud.lux-lab.invalid\u001f18106", "okinos": "okinos.lux-lab.invalid\u001f1472797"}}
+{"source":"cloud/display-A","event": "click", "pid": 18054, "unix_ns": 1798351212707065561, "monotonic_ns": 3105297781804, "display": "A", "target": "cloud", "counters": {"cloud": 11, "okinos": 20}, "elapsed_ms": 21.51}
+{"source":"cloud/display-A","event": "click", "pid": 18054, "unix_ns": 1798351212768404525, "monotonic_ns": 3105359121181, "display": "A", "target": "okinos", "counters": {"cloud": 11, "okinos": 21}, "elapsed_ms": 61.29}
+{"source":"cloud/display-A","event": "pass", "pid": 18054, "unix_ns": 1798351212768467736, "monotonic_ns": 3105359183768, "display": "A"}
+{"source":"cloud/hub-cloud","event": "hub_ready", "pid": 18106, "unix_ns": 1798351152448621530, "monotonic_ns": 3045039338094, "hub": "cloud", "hub_id": "cloud.lux-lab.invalid\u001f18106"}
+{"source":"cloud/hub-cloud","event": "attached", "pid": 18106, "unix_ns": 1798351152576559900, "monotonic_ns": 3045167276342, "hub": "cloud", "display": "A"}
+{"source":"cloud/hub-cloud","event": "handler", "pid": 18106, "unix_ns": 1798351212688223520, "monotonic_ns": 3105278939813, "hub": "cloud", "count": 11, "owner": "cloud-agent"}
+{"source":"cloud/hub-cloud","event": "detached", "pid": 18106, "unix_ns": 1798351245414989301, "monotonic_ns": 3138005706853, "hub": "cloud", "display": "A"}
+{"source":"cloud/hub-cloud","event": "attached", "pid": 18106, "unix_ns": 1798351278102874199, "monotonic_ns": 3170693590870, "hub": "cloud", "display": "B"}
+{"source":"cloud/hub-cloud","event": "handler", "pid": 18106, "unix_ns": 1798351278192161213, "monotonic_ns": 3170782877783, "hub": "cloud", "count": 12, "owner": "cloud-agent"}
+{"source":"cloud/a-exited","event": "a_exited", "pid": 18054, "exit_status": 137, "unix_ns": 1798351245398721787, "monotonic_ns": 3137989438506}
+{"source":"okinos/hub-okinos","event": "hub_ready", "pid": 1472797, "unix_ns": 1798351212418895898, "monotonic_ns": 1442306458681667, "hub": "okinos", "hub_id": "okinos.lux-lab.invalid\u001f1472797"}
+{"source":"okinos/hub-okinos","event": "attached", "pid": 1472797, "unix_ns": 1798351212641682841, "monotonic_ns": 1442306681468360, "hub": "okinos", "display": "A"}
+{"source":"okinos/hub-okinos","event": "handler", "pid": 1472797, "unix_ns": 1798351212730310321, "monotonic_ns": 1442306770096010, "hub": "okinos", "count": 21, "owner": "okinos-agent"}
+{"source":"okinos/hub-okinos","event": "detached", "pid": 1472797, "unix_ns": 1798351245386498236, "monotonic_ns": 1442339426284635, "hub": "okinos", "display": "A"}
+{"source":"okinos/hub-okinos","event": "attached", "pid": 1472797, "unix_ns": 1798351278136002253, "monotonic_ns": 1442372175787802, "hub": "okinos", "display": "B"}
+{"source":"okinos/hub-okinos","event": "handler", "pid": 1472797, "unix_ns": 1798351278226773852, "monotonic_ns": 1442372266559291, "hub": "okinos", "count": 22, "owner": "okinos-agent"}
+{"source":"okinos/hub-okinos","event": "detached", "pid": 1472797, "unix_ns": 1798351374170252014, "monotonic_ns": 1442468210038173, "hub": "okinos", "display": "B"}
+{"source":"okinos/display-B","event": "display_ready", "pid": 1522638, "unix_ns": 1798351277941288771, "monotonic_ns": 1442371981074390, "display": "B", "empty": true}
+{"source":"okinos/display-B","event": "replicas", "pid": 1522638, "unix_ns": 1798351278165342770, "monotonic_ns": 1442372205128309, "display": "B", "elapsed_ms": 224.21, "counters": {"cloud": 11, "okinos": 21}, "hubs": {"okinos": "okinos.lux-lab.invalid\u001f1472797", "cloud": "cloud.lux-lab.invalid\u001f18106"}}
+{"source":"okinos/display-B","event": "click", "pid": 1522638, "unix_ns": 1798351278226096925, "monotonic_ns": 1442372265882364, "display": "B", "target": "cloud", "counters": {"cloud": 12, "okinos": 21}, "elapsed_ms": 60.72}
+{"source":"okinos/display-B","event": "click", "pid": 1522638, "unix_ns": 1798351278246526592, "monotonic_ns": 1442372286311861, "display": "B", "target": "okinos", "counters": {"cloud": 12, "okinos": 22}, "elapsed_ms": 20.4}
+{"source":"okinos/display-B","event": "pass", "pid": 1522638, "unix_ns": 1798351278246546872, "monotonic_ns": 1442372286332061, "display": "B"}

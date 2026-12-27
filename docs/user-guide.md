@@ -200,7 +200,8 @@ shows or hides the names in the frame borders; both are on by default.
 Every choice under Lux ▸ Settings, and the font size from **Lux ▸ Increase
 Font** and **Decrease Font**, is saved and is back when the window restarts. A
 window manager may ignore Always on Top, Borderless or Opacity; your choice is
-saved all the same. Where frames sit is saved separately; see
+saved all the same. The font size does not change the text in terminals. Where
+frames sit is saved separately; see
 [After a Restart](#after-a-restart).
 
 The choices are kept in `~/.punt-labs/lux/display.toml`, which holds only what
