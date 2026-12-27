@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -278,6 +279,9 @@ def test_a_new_program_holds_no_other_master(rig: HandoverRig) -> None:
     _settle(rig)  # a starting shell opens and closes files of its own
 
     pid = next(item["pid"] for item in rig.listed() if item["session"] == session)
-    held = [str(entry.readlink()) for entry in Path(f"/proc/{pid}/fd").iterdir()]
+    held: list[str] = []
+    for entry in Path(f"/proc/{pid}/fd").iterdir():
+        with contextlib.suppress(FileNotFoundError):  # closed since it was listed
+            held.append(str(entry.readlink()))
     assert held
     assert not [target for target in held if "ptmx" in target]
