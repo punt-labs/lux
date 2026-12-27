@@ -26,6 +26,7 @@ from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.menu_replica import MenuReplica
 from punt_lux.display.settings import SettingsStore
+from punt_lux.display.terminal.terminal_text import TerminalText
 from punt_lux.display.tiling.room import RoomEntry
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -52,6 +53,7 @@ __all__ = [
     "make_frame",
     "make_interface_font",
     "make_menu_replica",
+    "make_terminal_font",
     "wire_menu",
 ]
 
@@ -1013,6 +1015,11 @@ def make_interface_font() -> InterfaceFont:
     return InterfaceFont.from_store(SettingsStore())
 
 
+def make_terminal_font() -> TerminalText:
+    """Return the terminal font at its defaults, kept in no file."""
+    return TerminalText.from_store(SettingsStore())
+
+
 _SETTING_KEYS = (
     "on_theme_selected",
     "on_decorated_toggled",
@@ -1021,6 +1028,7 @@ _SETTING_KEYS = (
     "get_decorated",
     "get_opacity",
     "get_interface_font",
+    "get_terminal_font",
 )
 
 
@@ -1037,6 +1045,7 @@ class FakeSettings:
             "get_decorated": lambda: True,
             "get_opacity": lambda: 1.0,
             "get_interface_font": make_interface_font,
+            "get_terminal_font": make_terminal_font,
             "get_names_shown": lambda: True,
         }
         self._hooks = defaults | hooks
@@ -1060,6 +1069,10 @@ class FakeSettings:
     @property
     def interface_font(self) -> InterfaceFont:
         return cast("InterfaceFont", self._hooks["get_interface_font"]())
+
+    @property
+    def terminal_font(self) -> TerminalText:
+        return cast("TerminalText", self._hooks["get_terminal_font"]())
 
     @property
     def tile_names_shown(self) -> bool:

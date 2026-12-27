@@ -14,6 +14,8 @@ from punt_lux.display.settings import (
     INTERFACE_FACE,
     INTERFACE_SIZE,
     OPACITY,
+    TERMINAL_FACE,
+    TERMINAL_SIZE,
     THEME,
     TILE_FRAMES,
     SettingsFile,
@@ -178,6 +180,11 @@ class TestABadFile:
             "interface_size = nan",
             'interface_size = "large"',
             'interface_face = "comic"',
+            "terminal_size = 900",
+            "terminal_size = 0",
+            'terminal_size = "large"',
+            'terminal_face = "comic"',
+            "terminal_face = 3",
         ],
     )
     def test_one_bad_value_is_one_warning_and_the_rest_is_kept(
@@ -194,6 +201,8 @@ class TestABadFile:
             "interface_size": store.choice(INTERFACE_SIZE).value
             == INTERFACE_SIZE.default,
             "interface_face": store.choice(INTERFACE_FACE).value == "inter",
+            "terminal_size": store.choice(TERMINAL_SIZE).value == TERMINAL_SIZE.default,
+            "terminal_face": store.choice(TERMINAL_FACE).value == "jetbrains_mono",
         }
         names = store.choice(FRAME_NAMES).value
 

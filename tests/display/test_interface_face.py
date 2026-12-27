@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from punt_lux.display.interface_face import FaceFiles, FontFile, InterfaceFace
+from punt_lux.display.interface_face import InterfaceFace
 from punt_lux.display.settings import INTERFACE_FACE
+from punt_lux.display.typeface import FaceFiles, FontFile
 
 _SYSTEMS = ("_SYSTEM_MACOS", "_SYSTEM_LINUX")
 _STYLES = ("Regular.ttf", "Bold.ttf", "Italic.ttf", "BoldItalic.ttf")

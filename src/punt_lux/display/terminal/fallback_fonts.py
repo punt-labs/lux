@@ -1,4 +1,4 @@
-"""FallbackFonts -- faces for the characters JetBrains Mono lacks."""
+"""FallbackFonts -- faces for the characters a terminal face lacks."""
 
 from __future__ import annotations
 

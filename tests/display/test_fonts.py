@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.interface_face import FaceFiles, InterfaceFace
-from punt_lux.display.settings import INTERFACE_SIZE
+from punt_lux.display.interface_face import InterfaceFace
+from punt_lux.display.settings import INTERFACE_SIZE, SettingsStore
+from punt_lux.display.terminal.fallback_fonts import FallbackFonts
+from punt_lux.display.terminal.font import TerminalFont
+from punt_lux.display.typeface import FaceFiles
+from punt_lux.display.window_fonts import WindowFonts
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -49,15 +53,15 @@ def atlas(monkeypatch: pytest.MonkeyPatch) -> _Atlas:
     return atlas
 
 
-def test_the_terminal_font_loads_after_the_interface_and_code_fonts(
-    atlas: _Atlas,
+def test_the_window_loads_the_interface_and_code_fonts_then_the_terminals(
+    atlas: _Atlas, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seen: list[int] = []
-    with patch.object(
-        FontLoader, "_load_terminal_font", lambda: seen.append(len(atlas.added))
-    ):
-        FontLoader.wear(InterfaceFace.named("inter"))
-        FontLoader.load_others()
+    monkeypatch.setattr(TerminalFont, "font", None)
+    monkeypatch.setattr(TerminalFont, "_styles", {})
+    monkeypatch.setattr("imgui_bundle.imgui.get_style", MagicMock())
+    monkeypatch.setattr(FallbackFonts, "FACES", ())
+
+    WindowFonts(SettingsStore()).load()
 
     own = [name for name, _flags, merges in atlas.added if not merges]
     assert own == [
@@ -66,8 +70,11 @@ def test_the_terminal_font_loads_after_the_interface_and_code_fonts(
         "Inter-RegularItalic.ttf",
         "Inter-BoldItalic.ttf",
         "Inconsolata-Medium.ttf",
+        "JetBrainsMono-Regular.ttf",
+        "JetBrainsMono-Bold.ttf",
+        "JetBrainsMono-Italic.ttf",
+        "JetBrainsMono-BoldItalic.ttf",
     ]
-    assert seen == [len(atlas.added)]
 
 
 def test_a_style_drawn_in_another_is_logged_once_per_load(

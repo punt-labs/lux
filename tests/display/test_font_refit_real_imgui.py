@@ -9,7 +9,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.display_log import DisplayLog
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.interface_face import FaceFiles, InterfaceFace
+from punt_lux.display.interface_face import InterfaceFace
 from punt_lux.display.point_size import PointSize
 from punt_lux.display.settings.rooms_file import RoomsFile
 from punt_lux.display.settings.setting import NumberSetting
@@ -17,6 +17,7 @@ from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.tiling.tile_action import MoveToRoom, SwitchRoom
 from punt_lux.display.title_bar_floor import TitleBarFloor
+from punt_lux.display.typeface import FaceFiles
 from tests.display.images.painted_picture import (
     FakeTextures,
     painted_quad,

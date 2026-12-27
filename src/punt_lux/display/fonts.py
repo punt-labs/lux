@@ -17,7 +17,8 @@ if TYPE_CHECKING:
 
     from imgui_bundle import imgui
 
-    from punt_lux.display.interface_face import FaceFiles, FontFile, InterfaceFace
+    from punt_lux.display.interface_face import InterfaceFace
+    from punt_lux.display.typeface import FaceFiles, FontFile
 
 logger = logging.getLogger(__name__)
 __all__ = ["FontLoader"]
@@ -131,10 +132,9 @@ class FontLoader:
         logger.info("interface font: %s", family.regular.path)
 
     @classmethod
-    def load_others(cls) -> None:
-        """Add markdown's code face and the terminal's font."""
-        cls.code = cls._load_code()
-        cls._load_terminal_font()
+    def load_code(cls) -> None:
+        """Add markdown's code face; without one rich_md keeps its own."""
+        cls.code = cls._code_font()
 
     @classmethod
     def _add_face(cls, files: FaceFiles) -> LoadedFace:
@@ -204,11 +204,11 @@ class FontLoader:
         return font
 
     @classmethod
-    def _load_code(cls) -> imgui.ImFont | None:
-        """Add the monospace face of markdown code; ``None`` leaves rich_md its own."""
+    def _code_font(cls) -> imgui.ImFont | None:
+        """Return the monospace face of markdown code, or ``None`` without one."""
         import imgui_bundle
 
-        from punt_lux.display.interface_face import FontFile
+        from punt_lux.display.typeface import FontFile
 
         assets = Path(imgui_bundle.__path__[0]) / "assets" / "fonts"
         file = FontFile(assets / "Inconsolata-Medium.ttf")
@@ -220,12 +220,6 @@ class FontLoader:
         except FontRejectedError as exc:
             logger.warning("%s; markdown code keeps its own font", exc)
             return None
-
-    @staticmethod
-    def _load_terminal_font() -> None:
-        from punt_lux.display.terminal.font import TerminalFont
-
-        TerminalFont.load()
 
     @classmethod
     def _system_symbols(cls) -> tuple[Path, ...]:

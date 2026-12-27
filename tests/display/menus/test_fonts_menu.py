@@ -1,4 +1,4 @@
-"""Lux > Fonts chooses the interface face and steps its size."""
+"""Lux > Fonts chooses a face and steps a size, for the interface and terminals."""
 
 from __future__ import annotations
 
@@ -10,54 +10,90 @@ from punt_lux.display.menus.entries import MenuItem
 from punt_lux.display.menus.fonts_menu import FontsMenu
 from punt_lux.display.menus.model import Submenu
 from punt_lux.display.menus.repeat_item import RepeatItem
-from punt_lux.display.settings import INTERFACE_SIZE
+from punt_lux.display.typeface import Typeface
 from tests.menu_doubles import (
     SEPARATOR,
     FakeImGui,
+    MenuLine,
     make_interface_font,
     make_menu_replica,
+    make_terminal_font,
 )
 
 if TYPE_CHECKING:
-    from punt_lux.display.interface_font import InterfaceFont
-    from punt_lux.display.menus.entries import MenuEntry
-
-_DEFAULT = INTERFACE_SIZE.default
+    from punt_lux.display.menus.fonts_menu import FontChoice
 
 
-def _click(font: InterfaceFont, label: str) -> None:
-    FontsMenu(font).section().render(FakeImGui((label,)))
+class _Menu:
+    """The Fonts menu, and the submenus that restyle one of its two texts."""
+
+    font: FontChoice
+
+    def __init__(self, title: str) -> None:
+        interface, terminal = make_interface_font(), make_terminal_font()
+        self.section = FontsMenu(interface, terminal).section
+        self.font = interface if title == "Interface" else terminal
+        self._title = title
+
+    def submenu(self, title: str) -> Submenu:
+        for entry in self.section().entries:
+            if isinstance(entry, Submenu) and entry.label == title:
+                return entry
+        raise LookupError(title)
+
+    def faces(self) -> list[MenuLine]:
+        return self._lines(self._title)
+
+    def sizes(self) -> dict[str, MenuLine]:
+        return {line.label: line for line in self._lines(f"{self._title} size")}
+
+    def click(self, label: str) -> None:
+        for title in (self._title, f"{self._title} size"):
+            self.submenu(title).render(FakeImGui((label,)))
+
+    def _lines(self, title: str) -> list[MenuLine]:
+        imgui = FakeImGui()
+        self.submenu(title).render(imgui)
+        return [line for line in imgui.lines if line.path == (title,)]
 
 
-def _submenu(menu: Submenu, label: str) -> Submenu:
-    for entry in menu.entries:
-        if isinstance(entry, Submenu) and entry.label == label:
-            return entry
-    raise LookupError(label)
+def _labels(menu: Submenu) -> list[str]:
+    return [item.label for entry in menu.entries for item in entry.items()]
 
 
-def _labels(entries: tuple[MenuEntry, ...]) -> list[str]:
-    return [item.label for entry in entries for item in entry.items()]
+@pytest.fixture(params=["Interface", "Terminal"])
+def menu(request: pytest.FixtureRequest) -> _Menu:
+    return _Menu(request.param)
 
 
-def _enabled(font: InterfaceFont, label: str) -> bool:
-    imgui = FakeImGui()
-    FontsMenu(font).section().render(imgui)
-    [line] = [line for line in imgui.lines if line.label == label]
-    return line.enabled
+def test_the_menu_holds_a_face_and_a_size_for_each_text() -> None:
+    entries = _Menu("Interface").section().entries
 
-
-def test_the_menu_holds_the_interface_face_and_size() -> None:
-    section = FontsMenu(make_interface_font()).section()
-
-    assert section.label == "Fonts"
-    assert _labels(_submenu(section, "Interface").entries) == ["Inter", "System sans"]
-    assert _labels(_submenu(section, "Interface size").entries) == [
-        f"{_DEFAULT:g} pt",
-        "Larger",
-        "Smaller",
-        "Reset",
+    labels = [e.label if isinstance(e, Submenu) else SEPARATOR for e in entries]
+    assert labels == [
+        "Interface",
+        "Interface size",
+        SEPARATOR,
+        "Terminal",
+        "Terminal size",
     ]
+
+
+@pytest.mark.parametrize(
+    ("title", "faces"),
+    [
+        ("Interface", ["Inter", "System sans"]),
+        ("Terminal", ["JetBrains Mono", "Inconsolata", "System monospace"]),
+    ],
+)
+def test_each_text_has_faces_of_its_own(title: str, faces: list[str]) -> None:
+    assert [line.label for line in _Menu(title).faces()] == faces
+
+
+def test_the_size_in_force_heads_the_steps(menu: _Menu) -> None:
+    size = f"{menu.font.points:g} pt"
+
+    assert list(menu.sizes()) == [size, "Larger", "Smaller", SEPARATOR, "Reset"]
 
 
 def test_the_lux_menu_has_fonts_and_no_font_steps_of_its_own() -> None:
@@ -68,47 +104,54 @@ def test_the_lux_menu_has_fonts_and_no_font_steps_of_its_own() -> None:
     assert names == ["Settings", "Fonts", SEPARATOR, "Quit"]
 
 
-def test_only_the_face_in_force_is_marked() -> None:
-    font = make_interface_font()
-    font.choose_face("system")
-    imgui = FakeImGui()
+def test_only_the_face_in_force_is_marked(menu: _Menu) -> None:
+    menu.font.choose_face("system")
 
-    FontsMenu(font).section().render(imgui)
+    marked = [line.label for line in menu.faces() if line.checked]
 
-    marked = [line.label for line in imgui.lines if line.checked]
-    assert marked == ["System sans"]
+    assert marked == [menu.font.faces[-1].title]
 
 
-@pytest.mark.parametrize(
-    ("label", "points"), [("Larger", _DEFAULT + 1.0), ("Smaller", _DEFAULT - 1.0)]
-)
-def test_a_step_is_one_point(label: str, points: float) -> None:
-    font = make_interface_font()
+@pytest.mark.parametrize(("label", "step"), [("Larger", 1.0), ("Smaller", -1.0)])
+def test_a_step_is_one_point(menu: _Menu, label: str, step: float) -> None:
+    before = menu.font.points
 
-    _click(font, label)
+    menu.click(label)
 
-    assert font.points == points
+    assert menu.font.points == before + step
 
 
-def test_reset_gives_the_default_back_and_is_dim_there() -> None:
-    font = make_interface_font()
-    assert _enabled(font, "Reset") is False
-    font.grow()
-    assert _enabled(font, "Reset") is True
+def test_reset_gives_the_default_back_and_is_dim_there(menu: _Menu) -> None:
+    default = menu.font.points
+    assert menu.sizes()["Reset"].enabled is False
+    menu.font.grow()
+    assert menu.sizes()["Reset"].enabled is True
 
-    _click(font, "Reset")
+    menu.click("Reset")
 
-    assert font.points == _DEFAULT
+    assert menu.font.points == default
 
 
-def test_a_step_past_either_end_is_dim() -> None:
-    font = make_interface_font()
-    while font.can_grow:
-        font.grow()
-    assert (_enabled(font, "Larger"), _enabled(font, "Smaller")) == (False, True)
-    while font.can_shrink:
-        font.shrink()
-    assert (_enabled(font, "Larger"), _enabled(font, "Smaller")) == (True, False)
+def test_a_step_past_either_end_is_dim(menu: _Menu) -> None:
+    while menu.font.can_grow:
+        menu.font.grow()
+    lines = menu.sizes()
+    assert (lines["Larger"].enabled, lines["Smaller"].enabled) == (False, True)
+    while menu.font.can_shrink:
+        menu.font.shrink()
+    lines = menu.sizes()
+    assert (lines["Larger"].enabled, lines["Smaller"].enabled) == (True, False)
+
+
+def test_restyling_one_text_leaves_the_other_alone() -> None:
+    menu = _Menu("Terminal")
+    interface = _labels(menu.submenu("Interface size"))
+
+    menu.click("Larger")
+    menu.click("Inconsolata")
+
+    assert menu.font.face == "inconsolata"
+    assert _labels(menu.submenu("Interface size")) == interface
 
 
 def test_a_size_step_leaves_the_menu_open_for_the_next_one() -> None:
@@ -122,9 +165,12 @@ def test_a_size_step_leaves_the_menu_open_for_the_next_one() -> None:
     assert imgui.item_flags == []  # popped again
 
 
-def test_choosing_a_face_takes_it_on() -> None:
-    font = make_interface_font()
+def test_choosing_a_face_takes_it_on(
+    menu: _Menu, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A face the machine lacks cannot be clicked, and not every Linux has one.
+    monkeypatch.setattr(Typeface, "is_installed", True)
 
-    _click(font, "System sans")
+    menu.click(menu.font.faces[-1].title)
 
-    assert font.face == "system"
+    assert menu.font.face == "system"
