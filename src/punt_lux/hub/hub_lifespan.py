@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Protocol, Self, final
 
@@ -15,6 +16,7 @@ from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
 from punt_lux.hub.peripherals import peripherals
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.usage import capture_usage
+from punt_lux.wire.model.machine_name import MachineName, RememberedName
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -25,6 +27,8 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
+
+_NAME_FILE = "machine-name"
 
 
 class _PeriodicSweep(Protocol):
@@ -90,6 +94,7 @@ class HubLifespan:
 
     @asynccontextmanager
     async def _workers(self) -> AsyncGenerator[None]:
+        self._start_name_lookup()
         peripherals.start()
         expiry = ExpirySweep(hub_display.frames, display_workers.replicator)
         lease_reap = LeaseReapSweep(hub_lifecycle)
@@ -106,6 +111,27 @@ class HubLifespan:
             peripherals.stop()
             self._remove_port_file()
             self._paths.pid_path.unlink(missing_ok=True)
+
+    def _start_name_lookup(self) -> None:
+        """Hold the stored name, then look the current one up without waiting."""
+        self._paths.prepare()
+        memory = RememberedName(self._paths.dir / _NAME_FILE)
+        recalled = MachineName.recall(memory)
+        # A lookup can take seconds. A daemon thread: neither shutdown nor process
+        # exit waits for it.
+        threading.Thread(
+            target=self._look_up_name,
+            args=(memory, recalled),
+            name="hub-machine-name",
+            daemon=True,
+        ).start()
+
+    @staticmethod
+    def _look_up_name(memory: RememberedName, recalled: str) -> None:
+        try:
+            MachineName.learn(memory, recalled)
+        except (OSError, ValueError):  # nothing new held; a later caller retries
+            logger.exception("machine name lookup failed at Hub start")
 
     def _remove_port_file(self) -> None:
         port_path = self._paths.port_path

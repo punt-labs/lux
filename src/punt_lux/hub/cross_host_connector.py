@@ -87,6 +87,7 @@ class CrossHostConnector:
             ValueError: If the Ready frame is malformed.
         """
         endpoint = f"{self._host}:{self._port}"
+        self._handshake.resolve_identity()
         sock = self._open_tls(connect_timeout, endpoint)
         return self._handshake.complete_handshake(sock, endpoint, connect_timeout)
 

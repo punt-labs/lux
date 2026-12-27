@@ -14,6 +14,7 @@ from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.replica.table_states import TableStates
 from punt_lux.hub.suspect_book import SuspectBook
 from punt_lux.wire.model.element_factory import JsonElementFactory
+from punt_lux.wire.model.machine_name import MachineName
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from tests.link_access import forget_handed_queues, recording_hand_over
 from tests.stray_guard import StrayGuard
@@ -92,6 +93,14 @@ def per_test_tmpdir(
         monkeypatch.setenv("TMPDIR", per_test)
         monkeypatch.setattr(tempfile, "tempdir", per_test)
         yield Path(per_test)
+
+
+@pytest.fixture(autouse=True)
+def fresh_machine_name() -> Generator[None]:
+    """Give each test its own lookup: a process holds the first name it gets."""
+    MachineName.forget()
+    yield
+    MachineName.forget()
 
 
 class _TestRecordingSink:

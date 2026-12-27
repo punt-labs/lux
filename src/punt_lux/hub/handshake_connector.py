@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import logging
 import socket
-from functools import cached_property
 from pathlib import Path
 from typing import Literal, Self, final
 
@@ -41,8 +40,7 @@ class HandshakeConnector:
 
     Owns the display-facing ``name`` and ``kind``, plus the local endpoint
     (``socket_path``) and whether to spawn the display when it is not already
-    running. Resolves its :class:`HubId` on the first named handshake and
-    keeps that wire identity for subsequent handshakes.
+    running.
     """
 
     _name: str | None
@@ -65,10 +63,19 @@ class HandshakeConnector:
         self._auto_spawn = auto_spawn
         return self
 
-    @cached_property
+    @property
     def _hub_token(self) -> str:
-        """Resolve this connection's stable identity only when declaring it."""
+        """The wire identity; a Hub's costs a name lookup the first time."""
         return (HubId.current() if self._kind == "hub" else HubId.stub()).wire_token
+
+    def resolve_identity(self) -> None:
+        """Work out the declared identity now; a dialer calls this before connecting.
+
+        It takes a name lookup that can last seconds, and the Display is waiting
+        for ``ConnectMessage`` from the moment it sends ``ReadyMessage``.
+        """
+        if self._name:
+            _ = self._hub_token
 
     def dial(self, connect_timeout: float) -> HandshakeResult:
         """Open the display socket and perform the Ready/Connect handshake.
@@ -83,6 +90,7 @@ class HandshakeConnector:
         path = dp.ensure(connect_timeout) if self._auto_spawn else dp.socket_path
         self._socket_path = path  # cache the resolved default for a later re-dial
 
+        self.resolve_identity()
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             sock.connect(str(path))

@@ -12443,3 +12443,39 @@ apart; only the owner sees the click.
 **Impacts.** No wire change and no version number moves. An application gets the
 fix with the new client library, without code of its own, when its menu entry
 is registered with a `frame_id`.
+
+## DES-159: A Hub Remembers Its Machine's Name
+
+**Status:** ACCEPTED (PL-2640). Builds on DES-089 (what a `HubId` is) and
+DES-090 (the certificate check compares its hostname).
+
+**Problem.** A Hub declares its machine's full name to a Display, and finding it
+can need DNS. One lost packet makes that take 5 seconds, and the Hub asked
+between the Display's Ready message and its own Connect message. The window
+stayed empty for that time after a restart.
+
+**Decision.**
+
+1. A Hub looks the name up once, in the background, when it starts. Every
+   connection and `Hub.hostname` read that one answer, and it does not change
+   for the life of the process.
+2. The answer is kept in `machine-name` in the Hub's state directory, with the
+   plain hostname it was found for. The next Hub declares it at once, and stores
+   what its own lookup finds for the start after that.
+3. A stored name is ignored when the plain hostname differs or the file is bad.
+   A plain name never replaces a stored full one, because a failed lookup also
+   returns the plain name.
+4. With nothing stored, a connection that comes during the lookup waits for it.
+   A Hub never declares a temporary name.
+
+**Cost.** A Hub can declare an old name; on a cross-host link the certificate
+check refuses it. After the DNS name changes, or when the first lookup ever
+failed, the next start still declares the old name and the one after it is right.
+A machine that leaves its domain keeps its full name until `machine-name` is
+deleted, because "no domain" and "the lookup failed" give the same answer. The
+log says when the lookup and the declared name differ.
+
+**Alternatives rejected.** *Declare the plain hostname until the lookup ends.*
+The Display keys a Hub's frames by the name it declared, so a second name would
+be a second Hub. *Only move the lookup before the connection.* The restart still
+waited for it.

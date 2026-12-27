@@ -5,6 +5,7 @@ from __future__ import annotations
 import socket
 from typing import TYPE_CHECKING
 
+from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.hub import Hub
 from punt_lux.wire.model.hub_id import HubId
 
@@ -50,5 +51,13 @@ def test_is_resolved_once_however_often_it_is_read(
     assert len(calls) == 1
 
 
-def test_each_hub_resolves_its_own() -> None:
-    assert Hub().hostname == Hub().hostname
+def test_the_hub_and_the_handshake_read_one_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers = iter(["first.example", "second.example"])
+    monkeypatch.setattr(socket, "getfqdn", lambda: next(answers))
+    connector = HandshakeConnector(name="lux", kind="hub")
+
+    connector.resolve_identity()
+
+    assert Hub().hostname == "first.example"

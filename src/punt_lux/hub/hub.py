@@ -51,27 +51,21 @@ class Hub:
 
     _subscriptions: SubscriptionRegistry
     _writers: WriterRegistry
-    # None until first read: HubId.current() resolves the machine's FQDN, which
-    # can touch DNS, so it must run once and never at construction or per push.
-    _hostname: str | None
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._subscriptions = SubscriptionRegistry()
         self._writers = WriterRegistry()
-        self._hostname = None
         return self
 
     @property
     def hostname(self) -> str:
-        """This Hub's own canonical hostname, resolved on first use and kept.
+        """This Hub's own canonical hostname, looked up once per process.
 
         The same value the Hub declares to a Display as its ``HubId``, so the
         host a popup reports for the Hub is the one the Display verified.
         """
-        if self._hostname is None:
-            self._hostname = HubId.current().hostname
-        return self._hostname
+        return HubId.current().hostname
 
     def register_writer(
         self,

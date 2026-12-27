@@ -2,22 +2,38 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 import signal
+import socket
 import sqlite3
 import stat
 import subprocess
 import sys
+import threading
 import time
 from contextlib import closing
 from typing import TYPE_CHECKING
+from unittest.mock import MagicMock
 
 import httpx
 import pytest
+from fastapi import FastAPI
 
 from punt_lux.applets.claim import SessionClaim
+from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.hub_lifespan import HubLifespan
 from punt_lux.kernel.hub_paths import HubPaths
+from punt_lux.wire.model import (
+    ConnectMessage,
+    ReadyMessage,
+    recv_message,
+    send_message,
+)
+from punt_lux.wire.model.hub_id import HubId
+from punt_lux.wire.model.machine_name import MachineName
+from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -114,6 +130,139 @@ def test_hub_and_claim_reject_a_symlink_below_the_namespace(
         SessionClaim.for_session("lux-notes", 4321)
     assert stat.S_IMODE(target.stat().st_mode) == 0o755
     assert not list(target.iterdir())
+
+
+class TestNameLookupAtStart:
+    @pytest.fixture(autouse=True)
+    def no_peripherals(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("punt_lux.hub.hub_lifespan.peripherals", MagicMock())
+
+    def test_a_connect_during_the_lookup_waits_for_it(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls: list[threading.Thread] = []
+        entered, release = threading.Event(), threading.Event()
+
+        def slow_fqdn() -> str:
+            calls.append(threading.current_thread())
+            entered.set()
+            release.wait(5.0)
+            return "okinos.example"
+
+        monkeypatch.setattr(socket, "getfqdn", slow_fqdn)
+        client, display = socket.socketpair()
+        connector = HandshakeConnector(name="lux", kind="hub")
+
+        def connect() -> None:
+            connector.resolve_identity()
+            connector.complete_handshake(client, "test", 5.0)
+
+        async def start_and_connect() -> None:
+            async with HubLifespan(HubPaths(tmp_path / "lux")).run(FastAPI()):
+                assert await asyncio.to_thread(entered.wait, 5.0)
+                dial = threading.Thread(target=connect)
+                send_message(display, ReadyMessage())
+                dial.start()
+                dial.join(0.1)
+                assert dial.is_alive()  # waiting, with no temporary name sent
+                release.set()
+                dial.join(5.0)
+
+        with client, display:
+            asyncio.run(start_and_connect())
+            message = recv_message(display, CLIENT_VOCABULARY, timeout=1)
+
+        assert isinstance(message, ConnectMessage)
+        assert message.hub_id == HubId("okinos.example", os.getpid()).wire_token
+        assert len(calls) == 1
+
+    def test_the_hub_starts_and_stops_without_waiting_for_the_lookup(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        threads: list[threading.Thread] = []
+        entered, release = threading.Event(), threading.Event()
+
+        def stuck_fqdn() -> str:
+            threads.append(threading.current_thread())
+            entered.set()
+            release.wait(5.0)
+            return "okinos.example"
+
+        monkeypatch.setattr(socket, "getfqdn", stuck_fqdn)
+
+        async def start_and_stop() -> None:
+            async with HubLifespan(HubPaths(tmp_path / "lux")).run(FastAPI()):
+                assert await asyncio.to_thread(entered.wait, 5.0)
+
+        asyncio.run(start_and_stop())
+        (lookup,) = threads
+        still_looking, daemon = lookup.is_alive(), lookup.daemon
+        release.set()
+        lookup.join(5.0)
+
+        assert (still_looking, daemon) == (True, True)  # nor will process exit
+
+    def test_a_restarted_hub_declares_the_remembered_name_without_waiting(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        paths = HubPaths(tmp_path / "lux")
+        monkeypatch.setattr(socket, "getfqdn", lambda: "okinos.example")
+
+        async def run_until_looked_up() -> None:
+            async with HubLifespan(paths).run(FastAPI()):
+                for thread in threading.enumerate():
+                    if thread.name == "hub-machine-name":
+                        await asyncio.to_thread(thread.join, 5.0)
+
+        asyncio.run(run_until_looked_up())
+        MachineName.forget()  # the next Hub is a new process
+        release = threading.Event()
+
+        def stuck_fqdn() -> str:
+            release.wait(5.0)
+            return "okinos.moved.example"
+
+        monkeypatch.setattr(socket, "getfqdn", stuck_fqdn)
+
+        async def declare_while_looking() -> str:
+            async with HubLifespan(paths).run(FastAPI()):
+                declared = HubId.current().hostname
+                assert not release.is_set()
+                release.set()
+                for thread in threading.enumerate():
+                    if thread.name == "hub-machine-name":
+                        await asyncio.to_thread(thread.join, 5.0)
+                assert HubId.current().hostname == declared
+                return declared
+
+        assert asyncio.run(declare_while_looking()) == "okinos.example"
+        assert "okinos.moved.example" in (paths.dir / "machine-name").read_text()
+
+    def test_a_failed_lookup_is_logged_and_the_hub_starts(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        failed = threading.Event()
+
+        def fail() -> str:
+            failed.set()
+            raise OSError("no hostname")
+
+        monkeypatch.setattr(socket, "getfqdn", fail)
+
+        async def start_and_stop() -> None:
+            async with HubLifespan(HubPaths(tmp_path / "lux")).run(FastAPI()):
+                assert await asyncio.to_thread(failed.wait, 5.0)
+                for thread in threading.enumerate():
+                    if thread.name == "hub-machine-name":
+                        thread.join(5.0)
+
+        with caplog.at_level(logging.ERROR, logger="punt_lux.hub.hub_lifespan"):
+            asyncio.run(start_and_stop())
+
+        assert "machine name lookup failed" in caplog.text
 
 
 @pytest.mark.integration
