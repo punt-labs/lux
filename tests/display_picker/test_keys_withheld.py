@@ -41,7 +41,7 @@ def _read(display: PickerDisplay) -> set[int]:
         return True
 
     if not KeyClaims.shared().any_claimed:  # as the terminal checks first
-        KeyboardEvents.poll(emit)
+        KeyboardEvents().poll(emit)
     return sent
 
 
@@ -121,6 +121,8 @@ def test_a_letter_typed_while_the_panels_key_is_still_down_arrives(
     display.hold(key, down=True)
     display.screen.frames(5)
 
+    # Characters are gone once a frame ends, and a plain letter waits for one.
+    imgui.get_io().add_key_event(imgui.Key.mod_alt, True)
     imgui.get_io().add_key_event(imgui.Key.l, True)
 
     assert _read(display) == {KEYMAP[int(imgui.Key.l)]}

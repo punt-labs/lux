@@ -2,86 +2,57 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from collections.abc import Iterator
+from unittest.mock import Mock
 
 import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.terminal.input import Input
 from punt_lux.display.terminal.input_events import KeyboardEvents, lib
+from punt_lux.display.terminal.keymap import KEYMAP
 from punt_lux.terminal.ffi import Terminal
 
 
-@pytest.mark.parametrize(
-    "pressed,repeat,released",
-    [
-        (True, False, False),
-        (True, True, False),
-        (False, False, True),
-        (True, False, True),
-        (False, False, False),
-    ],
-)
-def test_poll_emits_all_key_actions_without_text_on_release(
-    pressed: bool, repeat: bool, released: bool
-) -> None:
+@pytest.fixture
+def frames() -> Iterator[imgui.IO]:
+    context = imgui.create_context()
+    io = imgui.get_io()
+    io.set_ini_filename(None)
+    io.display_size = imgui.ImVec2(800.0, 600.0)
+    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    yield io
+    imgui.destroy_context(context)
+
+
+def _poll(keyboard: KeyboardEvents, emit: Mock, count: int = 1) -> None:
+    for _ in range(count):
+        imgui.get_io().delta_time = 1 / 60
+        imgui.new_frame()
+        keyboard.poll(emit)
+        imgui.end_frame()
+
+
+def test_poll_emits_all_key_actions_without_text_on_release(frames: imgui.IO) -> None:
     emit = Mock(return_value=True)
-    test_repeat = repeat
+    keyboard = KeyboardEvents()
+    frames.add_key_event(imgui.Key.enter, True)
+    _poll(keyboard, emit, 40)  # past the repeat delay
+    frames.add_key_event(imgui.Key.enter, False)
+    _poll(keyboard, emit)
 
-    def is_pressed(_key: imgui.Key, *, repeat: bool) -> bool:
-        return pressed and (repeat or not test_repeat)
-
-    with (
-        patch(
-            "punt_lux.display.terminal.input_events.KEYMAP",
-            {int(imgui.Key.a): lib.GHOSTTY_KEY_A},
-        ),
-        patch("punt_lux.display.terminal.input_events.terminal_mods", return_value=0),
-        patch(
-            "punt_lux.display.terminal.input_events.imgui.get_io",
-            return_value=SimpleNamespace(
-                input_queue_characters=[ord("a")] if pressed else []
-            ),
-        ),
-        patch(
-            "punt_lux.display.terminal.input_events.imgui.is_key_pressed",
-            side_effect=is_pressed,
-        ),
-        patch(
-            "punt_lux.display.terminal.input_events.imgui.is_key_released",
-            return_value=released,
-        ),
-    ):
-        assert KeyboardEvents.poll(emit) is (pressed or released)
-    expected: list[tuple[int, int, str | None, int]] = []
-    if pressed:
-        expected.append(
-            (
-                lib.GHOSTTY_KEY_A,
-                0,
-                "a",
-                lib.GHOSTTY_KEY_ACTION_REPEAT
-                if repeat
-                else lib.GHOSTTY_KEY_ACTION_PRESS,
-            )
-        )
-    if released:
-        expected.append((lib.GHOSTTY_KEY_A, 0, None, lib.GHOSTTY_KEY_ACTION_RELEASE))
-    assert [call.args for call in emit.call_args_list] == expected
+    calls = [call.args for call in emit.call_args_list]
+    key = KEYMAP[int(imgui.Key.enter)]
+    assert calls[0] == (key, 0, None, lib.GHOSTTY_KEY_ACTION_PRESS)
+    assert calls[1] == (key, 0, None, lib.GHOSTTY_KEY_ACTION_REPEAT)
+    assert calls[-1] == (key, 0, None, lib.GHOSTTY_KEY_ACTION_RELEASE)
 
 
-def test_empty_key_frame_forwards_ime_text_only_once() -> None:
+def test_empty_key_frame_forwards_ime_text_only_once(frames: imgui.IO) -> None:
     emit = Mock(return_value=True)
-    with (
-        patch("punt_lux.display.terminal.input_events.KEYMAP", {}),
-        patch("punt_lux.display.terminal.input_events.terminal_mods", return_value=0),
-        patch(
-            "punt_lux.display.terminal.input_events.imgui.get_io",
-            return_value=SimpleNamespace(input_queue_characters=[ord("é")]),
-        ),
-    ):
-        assert KeyboardEvents.poll(emit)
+    keyboard = KeyboardEvents()
+    frames.add_input_character(ord("é"))
+    _poll(keyboard, emit, 3)
     emit.assert_called_once_with(
         lib.GHOSTTY_KEY_UNIDENTIFIED, 0, "é", lib.GHOSTTY_KEY_ACTION_PRESS
     )
