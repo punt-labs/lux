@@ -41,7 +41,8 @@ wheel or the buttons, drags to pan, and can choose 100% or Fit. Leave the size o
 unless the picture must be small and fixed, such as an icon in a row. With only
 one of the two, the other follows the picture's shape. An image that is the only
 element of its scene floats in a frame of its own shape; set `"floating": false`
-in `frame_flags` to tile it. Always give `alt`: the user sees it if the picture
+in `frame_flags` to tile it. An image in a tab, a column or a split pane fills it;
+images stacked together stay small, so give each its own tab. Always give `alt`: the user sees it if the picture
 cannot be shown. URLs are not accepted; send a local `path` or base64 `data`. The
 pictures of one scene may be 5 MB together; save a larger one smaller first, or the
 user sees only its `alt`. After redrawing a file, show the scene again.
