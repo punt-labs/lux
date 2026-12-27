@@ -12,6 +12,7 @@ from punt_lux.display.fonts import FontLoader
 from punt_lux.display.interface_face import FaceFiles, InterfaceFace
 from punt_lux.display.point_size import PointSize
 from punt_lux.display.settings.rooms_file import RoomsFile
+from punt_lux.display.settings.setting import NumberSetting
 from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.tiling.tile_action import MoveToRoom, SwitchRoom
@@ -234,13 +235,20 @@ class _Desk:
 def pixels_per_inch(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> float:
-    """Draw at the text size of each platform: Linux's is a third larger."""
+    """Draw at the inch and the default sizes of each platform, on either one.
+
+    Both are needed: Lux scales a frame's bars and padding by how far the text
+    is from the platform's default size.
+    """
     inch = cast("float", request.param)
+    default = PointSize.INTERFACE.points_on("Darwin" if inch == 72.0 else "Linux")
+    size = NumberSetting("interface_size", default, 7.0, 24.0)
 
     def per_point(_system: str) -> float:
         return inch / 72.0
 
     monkeypatch.setattr(PointSize, "_per_point", staticmethod(per_point))
+    monkeypatch.setattr("punt_lux.display.interface_font.INTERFACE_SIZE", size)
     return inch
 
 
