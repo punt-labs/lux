@@ -33,6 +33,16 @@ export class Wake {
     this.#host = host
   }
 
+  get status(): 'on' | 'off' | 'paused' {
+    if (!this.#enabled) return 'off'
+    return this.#saved && Number.isFinite(this.#floor) && !this.#owner?.lost.aborted ? 'on' : 'paused'
+  }
+
+  /** Opening a disconnected session restores the choice, never a live grant. */
+  async restorePaused(): Promise<void> {
+    if (this.#generation === 0) await this.#start()
+  }
+
   attach(owner: Source): Promise<void> {
     if (owner !== this.#owner) this.#interrupted = 0
     this.#owner = owner

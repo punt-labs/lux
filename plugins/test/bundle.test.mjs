@@ -51,6 +51,7 @@ await test('Pi and Devin package the same skill and only their own host metadata
     if (host === 'pi') {
       for (const file of [
         'index',
+        'capture',
         'session',
         'connection',
         'preference',
@@ -74,6 +75,7 @@ await test('Pi and Devin package the same skill and only their own host metadata
     if (host === 'pi') {
       expected.push(
         'pi/index.ts',
+        'pi/capture.ts',
         'pi/connection.ts',
         'pi/session.ts',
         'pi/preference.ts',
@@ -89,6 +91,14 @@ await test('Pi and Devin package the same skill and only their own host metadata
     const files = readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
+    if (host === 'pi') {
+      /** @type {{ harnesses: { pi: { inputs: string[] } } }} */
+      const catalog = JSON.parse(readFileSync('plugins/catalog.json', 'utf8'))
+      const inputs = new Set(catalog.harnesses.pi.inputs)
+      for (const file of files.filter((name) => /^(pi|opencode)\//.test(name))) {
+        assert.ok(inputs.has(`plugins/${file}`), `Missing Pi input: ${file}`)
+      }
+    }
     const top = files.filter((file) => host !== 'pi' || !/^(node_modules|opencode)\//.test(file))
     assert.deepEqual(top.sort(), expected.sort())
   }

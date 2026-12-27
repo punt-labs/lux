@@ -25,6 +25,7 @@ export class Connection<T extends Lease> {
   #retry?: ReturnType<typeof setTimeout>
   #writes = Promise.resolve()
   #startup?: Promise<void>
+  #shutdown = false
 
   constructor(host: Host<T>) {
     this.#host = host
@@ -48,6 +49,7 @@ export class Connection<T extends Lease> {
 
   /** Invalidate pending work before releasing resources. Shutdown preserves the choice. */
   async stop(): Promise<void> {
+    this.#shutdown = true
     this.#cancel()
     await Promise.all([this.#writes, this.#host.stop?.()])
   }
@@ -106,6 +108,9 @@ export class Connection<T extends Lease> {
       )
       this.#host.report('Lux connected.')
     } catch (error) {
+      if (this.#shutdown && signal === this.#owner.signal && (step === 'enable' || step === 'disable')) {
+        this.#host.report('Lux connection setting was not saved. A restart may restore the earlier choice.')
+      }
       if (signal.aborted) return
       if (error instanceof CheckoutRefusal) {
         this.#host.report(error.message)

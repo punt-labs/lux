@@ -58,23 +58,54 @@
       ]
     },
     "pi": {
-      "target_tier": 1,
+      "target_tier": 3,
       "verified_tier": null,
       "dependencies": ["punt-lux"],
-      "delivery": "manual",
+      "delivery": "manual-or-opt-in-wake",
       "source": "plugins/pi",
       "published_root": "pi.zip",
       "install": "wheel",
-      "transport": "native-cli",
-      "host_minimum": ["skills"],
+      "transport": "native-mcp",
+      "host_minimum": ["extensions", "skills", "agent_settled"],
       "inputs": [
         "plugins/pi/package.json",
+        "plugins/pi/package-lock.json",
         "plugins/pi/index.ts",
+        "plugins/pi/capture.ts",
+        "plugins/pi/connection.ts",
+        "plugins/pi/preference.ts",
+        "plugins/pi/scenes.ts",
+        "plugins/pi/session.ts",
+        "plugins/pi/topics.ts",
+        "plugins/pi/wake.ts",
+        "plugins/opencode/src/preview.ts",
+        "plugins/opencode/package.json",
+        "plugins/opencode/src/checkout.ts",
+        "plugins/opencode/src/hub.ts",
+        "plugins/opencode/src/listener.ts",
+        "plugins/opencode/src/notices.ts",
+        "plugins/opencode/src/origin.ts",
+        "plugins/opencode/src/payload.ts",
+        "plugins/opencode/src/scene-index.ts",
+        "plugins/opencode/src/sessions.ts",
+        "plugins/opencode/src/version.ts",
         "plugins/shared/skills/lux/SKILL.md",
         "tools/opencode_release.py"
       ],
-      "features": ["cli-guidance", "native-status", "native-ping"],
-      "checks": ["plugins/test/bundle.test.mjs", "plugins/test/install.test.mjs"]
+      "features": [
+        "cli-guidance",
+        "native-status",
+        "confirmed-screenshot",
+        "native-ping",
+        "owned-scenes",
+        "topics",
+        "wake"
+      ],
+      "checks": [
+        "plugins/test/bundle.test.mjs",
+        "plugins/test/install.test.mjs",
+        "plugins/pi/acceptance/wake.test.ts"
+      ]
     },
     "devin": {
       "target_tier": 2,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +12,7 @@ import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Type } from 'typebox'
 import { Value } from 'typebox/value'
+import { Game, moveTopic, sceneId } from './board.ts'
 
 const project = fileURLToPath(new URL('../../../', import.meta.url))
 const bin = join(project, '.venv/bin')
@@ -39,8 +40,18 @@ async function stop(child: ChildProcess): Promise<void> {
   }
 }
 
-/** Return one tool request, then stop. No prompt is ever sent to an external provider. */
-function respond(res: ServerResponse, first: boolean): void {
+/** Script the opponent locally: receive the move, patch the board and end the turn. */
+function respond(res: ServerResponse, count: number, body: string, game: Game): void {
+  const imageTurn = count > 9
+  const step = imageTurn ? (count % 2 === 0 ? 1 : 3) : ((count - 1) % 3) + 1
+  let patch: object | undefined
+  if (step === 2) {
+    const request: unknown = JSON.parse(body)
+    assert.ok(Value.Check(Type.Object({ messages: Type.Array(Type.Unknown()) }), request))
+    const result = request.messages.at(-1)
+    assert.ok(Value.Check(Type.Object({ role: Type.Literal('tool'), content: Type.String() }), result))
+    patch = game.receive(result.content)
+  }
   res.writeHead(200, { 'content-type': 'text/event-stream' })
   const chunk = (delta: object, finish: string | null): void => {
     const body = {
@@ -54,12 +65,21 @@ function respond(res: ServerResponse, first: boolean): void {
   }
   const call = {
     index: 0,
-    id: 'call_one',
+    id: `call_${count}`,
     type: 'function',
-    function: { name: 'lux_topic_recv', arguments: '{"timeout_seconds":0}' },
+    function: imageTurn
+      ? { name: 'lux_display_screenshot', arguments: '{}' }
+      : step === 1
+        ? { name: 'lux_topic_recv', arguments: '{"timeout_seconds":0}' }
+        : { name: 'lux_scene_update', arguments: JSON.stringify(patch) },
   }
-  chunk(first ? { role: 'assistant', tool_calls: [call] } : { role: 'assistant', content: 'Received' }, null)
-  chunk({}, first ? 'tool_calls' : 'stop')
+  chunk(
+    step < 3
+      ? { role: 'assistant', tool_calls: [call] }
+      : { role: 'assistant', content: game.outcome ?? 'Your turn' },
+    null,
+  )
+  chunk({}, step < 3 ? 'tool_calls' : 'stop')
   res.end('data: [DONE]\n\n')
 }
 
@@ -78,14 +98,16 @@ await test(
       XDG_RUNTIME_DIR: home,
       LUX_SOCKET: join(home, 'display.sock'),
     }
+    const game = new Game()
     const calls: string[] = []
     const server = createServer((req: IncomingMessage, res: ServerResponse): void => {
       void text(req)
         .then((body: string): void => {
           calls.push(body)
-          respond(res, calls.length === 1)
+          respond(res, calls.length, body, game)
         })
-        .catch((): void => {
+        .catch((error: unknown): void => {
+          failure = String(error)
           res.destroy()
         })
     })
@@ -106,7 +128,7 @@ await test(
       api: 'openai-completions',
       baseUrl: `http://127.0.0.1:${address.port}/v1`,
       apiKey: 'local-only',
-      models: [{ id: 'local' }],
+      models: [{ id: 'local', input: ['text', 'image'] }],
     }
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, 'models.json'), JSON.stringify({ providers: { mock: model } }))
@@ -152,7 +174,9 @@ await test(
         '--model',
         'local',
         '--tools',
-        'lux_topic_recv',
+        'lux_topic_recv,lux_scene_update,lux_display_screenshot',
+        '-e',
+        fileURLToPath(new URL('./capture-fixture.ts', import.meta.url)),
         '-e',
         plugin,
       ],
@@ -164,6 +188,7 @@ await test(
     )
     await once(pi, 'spawn')
     children.push(pi)
+    const decisions: boolean[] = []
     const replies = new Set<string>()
     const notices: string[] = []
     let failure = ''
@@ -177,6 +202,14 @@ await test(
         if (msg.type === 'response' && msg.id && msg.success) replies.add(msg.id)
         if (msg.type === 'extension_ui_request' && msg.method === 'notify' && typeof msg.message === 'string')
           notices.push(msg.message)
+        if (msg.type === 'extension_ui_request' && msg.method === 'confirm') {
+          const confirmed = decisions.shift()
+          if (confirmed === undefined) failure = 'Unexpected confirmation request'
+          pi.stdin.write(
+            JSON.stringify({ type: 'extension_ui_response', id: msg.id, confirmed: confirmed === true }) +
+              '\n',
+          )
+        }
         if (msg.type === 'agent_start') starts++
         if (msg.type === 'agent_end') ends++
       } catch {
@@ -194,28 +227,35 @@ await test(
       assert.ok(!failure, failure)
     }
     let sequence = 0
+    let last = ''
     const run = async (command: string, expected: RegExp): Promise<void> => {
       const id = String(++sequence)
       pi.stdin.write(JSON.stringify({ id, type: 'prompt', message: `/lux ${command}` }) + '\n')
       await wait(command, (): boolean => replies.has(id) && notices.length > 0)
-      assert.match(notices.shift() ?? '', expected)
+      const result = notices.shift() ?? ''
+      assert.match(result, expected)
+      last = result
     }
     const quiet = async (turns: number): Promise<void> => {
       await delay(1000, undefined, { signal: t.signal })
       assert.equal(starts, turns)
-      assert.equal(calls.length, turns * 2)
+      assert.equal(calls.length, turns * 3)
     }
-    const publish = (cell: string): Promise<void> =>
-      run(`topic-publish ${JSON.stringify({ topic: 'game.move', payload: { cell } })}`, /delivered:1/)
+    const publish = (marker: string, cell: number = 1, revision: number = 0): Promise<void> =>
+      run(
+        `topic-publish ${JSON.stringify({ topic: moveTopic, payload: { cell, revision, marker } })}`,
+        /delivered:1/,
+      )
     await run('connect', /Lux connected/)
-    await run('topic-subscribe {"topic":"game.move"}', /subscribed:game.move/)
+    await run(`topic-subscribe ${JSON.stringify({ topic: moveTopic })}`, /subscribed:game.move/)
+    await run(`scene-show ${JSON.stringify(game.board())}`, /shown:pi-crosses/)
     await publish('before-marker')
     await run('wake-on', /wake on/)
     await quiet(0)
     await run('topic-recv', /before-marker/)
     await publish('fresh-marker')
     await wait('wake turn', (): boolean => ends === 1)
-    assert.equal(calls.length, 2)
+    assert.equal(calls.length, 3)
     const messages = Type.Object({ messages: Type.Array(Type.Unknown()) })
     const prompt = (body: string | undefined): string => {
       assert.ok(body)
@@ -226,12 +266,77 @@ await test(
     assert.match(prompt(calls[0]), /Lux input is waiting/)
     assert.doesNotMatch(prompt(calls[0]), /before-marker|fresh-marker|after-marker/)
     assert.match(prompt(calls[1]), /fresh-marker/)
+    assert.match(prompt(calls[2]), /shown:pi-crosses/)
     assert.doesNotMatch(prompt(calls[1]), /before-marker|after-marker/)
+    await run(`scene-inspect ${JSON.stringify({ scene_id: sceneId })}`, /cell-5/)
+    const inspection: unknown = JSON.parse(last)
+    const shape = Type.Object({
+      elements: Type.Array(
+        Type.Object({
+          children: Type.Array(
+            Type.Object({
+              id: Type.String(),
+              resolved_props: Type.Object({ label: Type.String(), disabled: Type.Boolean() }),
+            }),
+          ),
+        }),
+      ),
+    })
+    assert.ok(Value.Check(shape, inspection))
+    const cells = inspection.elements.flatMap((row: (typeof inspection.elements)[number]) => row.children)
+    assert.deepEqual(
+      cells.map((cell: (typeof cells)[number]) => cell.resolved_props.label),
+      ['X', '2', '3', '4', 'O', '6', '7', '8', '9'],
+    )
+    assert.deepEqual(
+      cells
+        .filter((cell: (typeof cells)[number]) => cell.resolved_props.disabled)
+        .map((cell: (typeof cells)[number]) => cell.id),
+      ['cell-1', 'cell-5'],
+    )
+    await publish('second', 2, 2)
+    await wait('second turn', (): boolean => ends === 2)
+    await publish('winning', 3, 4)
+    await wait('third turn', (): boolean => ends === 3)
+    await run(`scene-inspect ${JSON.stringify({ scene_id: sceneId })}`, /cell-9/)
+    const final: unknown = JSON.parse(last)
+    assert.ok(Value.Check(shape, final))
+    const finished = final.elements.flatMap((row: (typeof final.elements)[number]) => row.children)
+    assert.equal(
+      finished.every((cell: (typeof finished)[number]) => cell.resolved_props.disabled),
+      true,
+    )
+    assert.deepEqual(
+      finished.map((cell: (typeof finished)[number]) => cell.resolved_props.label),
+      ['X', 'X', 'X', '4', 'O', '6', '7', '8', 'O'],
+    )
+    assert.equal(game.outcome, 'X')
+    await run(`scene-clear ${JSON.stringify({ scene_id: sceneId })}`, /cleared/)
     await run('wake-off', /wake off/)
     await publish('after-marker')
-    await quiet(1)
+    await quiet(3)
     await run('topic-recv', /after-marker/)
+    assert.equal(calls.length, 9)
+    const attempt = async (answers: boolean[], files: number, shared: boolean): Promise<void> => {
+      const expected = ends + 1
+      decisions.push(...answers)
+      pi.stdin.write(
+        JSON.stringify({ type: 'prompt', id: String(++sequence), message: 'Test the synthetic capture.' }) +
+          '\n',
+      )
+      await wait('capture turn', (): boolean => ends === expected)
+      assert.equal(decisions.length, 0, `Unanswered confirmations: ${prompt(calls.at(-1)).slice(-450)}`)
+      const captures = await readdir(join(home, 'screenshots')).catch((error: unknown): string[] => {
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []
+        throw error
+      })
+      assert.equal(captures.length, files)
+      assert.equal(prompt(calls.at(-1)).includes('data:image/png;base64,'), shared)
+    }
+    await attempt([false], 0, false)
+    await attempt([true, false], 1, false)
+    await attempt([true, true], 2, true)
     await run('disconnect', /disconnected/)
-    assert.equal(calls.length, 2)
+    assert.equal(calls.length, 15)
   },
 )

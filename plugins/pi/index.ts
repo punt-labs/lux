@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
 
+import { screenshot } from './capture.ts'
 import { Scenes, type SceneTool } from './scenes.ts'
 import { session } from './session.ts'
 
@@ -7,8 +8,13 @@ type Context = Pick<ExtensionCommandContext, 'cwd'> & {
   ui: Pick<ExtensionCommandContext['ui'], 'notify'>
 }
 
-type Runtime = Context &
-  Pick<ExtensionCommandContext, 'isIdle' | 'hasPendingMessages'> & {
+type Completion = { value: string; label: string }
+const controls = ['status', 'ping', 'connect', 'disconnect', 'wake-on', 'wake-off', 'help']
+
+type Runtime = Context & { ui: Pick<ExtensionCommandContext['ui'], 'setStatus'> } & Pick<
+    ExtensionCommandContext,
+    'isIdle' | 'hasPendingMessages'
+  > & {
     sessionManager: { getSessionId(): string }
   }
 
@@ -17,10 +23,14 @@ type Host = Pick<ExtensionAPI, 'exec' | 'sendMessage'> & {
     name: 'session_start' | 'session_shutdown' | 'agent_settled' | 'ui_prompt_start' | 'ui_prompt_end',
     handler: (event: unknown, ctx: Runtime) => Promise<void>,
   ): void
-  registerTool(tool: SceneTool): void
+  registerTool(tool: SceneTool | ReturnType<typeof screenshot>): void
   registerCommand(
     name: string,
-    command: { description: string; handler(input: string, ctx: Context): Promise<void> },
+    command: {
+      description: string
+      getArgumentCompletions(prefix: string): Completion[] | null
+      handler(input: string, ctx: Context): Promise<void>
+    },
   ): void
 }
 
@@ -50,12 +60,29 @@ async function probe(pi: Host, ctx: Context, command: 'status' | 'ping'): Promis
   ctx.ui.notify(`Lux ${command} unavailable. ${advice} and run lux ${command} in this checkout.`, 'error')
 }
 
-/** Register explicit diagnostics. Loading the extension never starts Lux. */
+type Session = ReturnType<typeof session>
+
+/** Report only counts. Never copy shared scene names or message contents into the footer. */
+function footer(ctx: Runtime, connection: Session): void {
+  const owner = connection.current
+  const wake = connection.wake?.status ?? 'off'
+  if (!owner) {
+    ctx.ui.setStatus('lux', wake === 'paused' ? 'Lux · wake paused' : undefined)
+    return
+  }
+  const count = owner.hub.scenes?.titles.length
+  const inventory = count === undefined ? '' : ` · ${count} ${count === 1 ? 'scene' : 'scenes'}`
+  ctx.ui.setStatus('lux', `Lux · connected${inventory} · wake ${wake}`)
+}
+
+/** Register the native tools once; all state belongs to the active Pi session. */
 export default function lux(pi: Host, create: typeof session = session): void {
   let current: ReturnType<typeof session> | undefined
   const scenes = new Scenes((): ReturnType<typeof session>['current'] => current?.current)
   scenes.register(pi)
+  pi.registerTool(screenshot((): Session['current'] => current?.current))
   let prompting = false
+  let draining: Session | undefined
   pi.on('ui_prompt_start', async (): Promise<void> => {
     prompting = true
   })
@@ -70,10 +97,29 @@ export default function lux(pi: Host, create: typeof session = session): void {
   })
   pi.on('session_start', async (_event: unknown, ctx: Runtime): Promise<void> => {
     prompting = false
-    current = create(
+    let observed: Session['current']
+    const refresh = (): void => {
+      if (current !== connection) return
+      const owner = connection.current
+      if (owner && owner !== observed) {
+        observed = owner
+        owner.hub.scenes?.onChange(refresh, owner.lost)
+      }
+      footer(ctx, connection)
+    }
+    const connection: Session = create(
       ctx.cwd,
       ctx.sessionManager.getSessionId(),
-      (message: string): void => ctx.ui.notify(message, 'info'),
+      (message: string): void => {
+        if (draining === connection) {
+          // Report a failed final preference write without restoring a retired footer.
+          ctx.ui.notify(message, 'warning')
+          return
+        }
+        if (current !== connection) return
+        refresh()
+        ctx.ui.notify(message, 'info')
+      },
       undefined,
       undefined,
       {
@@ -82,16 +128,28 @@ export default function lux(pi: Host, create: typeof session = session): void {
           pi.sendMessage({ customType: 'lux-input', content: text, display: true }, { triggerTurn: true }),
       },
     )
+    current = connection
     // A slow Hub must not delay startup. Connection owns cancellation and recovery.
     void current.restore()
   })
-  pi.on('session_shutdown', async (): Promise<void> => {
-    const previous = current
+  pi.on('session_shutdown', async (_event: unknown, ctx: Runtime): Promise<void> => {
+    ctx.ui.setStatus('lux', undefined)
+    draining = current
     current = undefined
-    await previous?.stop()
+    try {
+      await draining?.stop()
+    } finally {
+      draining = undefined
+    }
   })
   pi.registerCommand('lux', {
     description: 'Lux connection, scenes, topics and wake-on / wake-off (automatic turns may be billed)',
+    getArgumentCompletions(prefix: string): Completion[] | null {
+      const matches = [...controls, ...scenes.commands].filter((name: string): boolean =>
+        name.startsWith(prefix),
+      )
+      return matches.length ? matches.map((value: string): Completion => ({ value, label: value })) : null
+    },
     async handler(input: string, ctx: Context): Promise<void> {
       const command = input.trim() || 'status'
       if (command.startsWith('scene-') || command.startsWith('topic-')) {

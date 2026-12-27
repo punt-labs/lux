@@ -103,7 +103,10 @@ export function session(
     },
     async read(): Promise<boolean> {
       const root = await initial
-      return root ? new Preference(directory, root, id).read() : false
+      if (!root) return false
+      const enabled = await new Preference(directory, root, id).read()
+      if (!enabled) await wake?.restorePaused()
+      return enabled
     },
     async save(on: boolean): Promise<void> {
       await new Preference(directory, await bound(on), id).save(on)

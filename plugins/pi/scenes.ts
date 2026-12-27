@@ -98,6 +98,10 @@ export class Scenes {
     this.#current = current
   }
 
+  get commands(): string[] {
+    return scenes.map((item: Scene): string => item.name.replace('_', '-'))
+  }
+
   register(pi: { registerTool(tool: SceneTool): void }): void {
     for (const scene of scenes) {
       pi.registerTool({

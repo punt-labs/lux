@@ -36,6 +36,7 @@ def _stage_pi(root: Path, folder: Path, native: Path, npm: str) -> None:
     (folder / "pi").mkdir()
     for name in (
         "index",
+        "capture",
         "session",
         "preference",
         "connection",
@@ -53,6 +54,7 @@ def _stage_pi(root: Path, folder: Path, native: Path, npm: str) -> None:
         "notices",
         "origin",
         "payload",
+        "preview",
         "scene-index",
         "sessions",
         "version",

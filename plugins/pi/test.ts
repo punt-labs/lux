@@ -17,7 +17,7 @@ async function invoke(input: string, result: Result | Error = ok, ping?: Result)
       throw Error('unexpected turn')
     },
     registerTool(tool: Parameters<Host['registerTool']>[0]): void {
-      assert.match(tool.name, /^lux_(scene|topic)_/)
+      assert.match(tool.name, /^lux_(scene_|topic_|display_screenshot$)/)
     },
     on(name: string): void {
       assert.match(name, /^(session_(start|shutdown)|agent_settled|ui_prompt_(start|end))$/)

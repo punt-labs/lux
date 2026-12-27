@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
+import { SceneIndex } from '../opencode/src/scene-index.ts'
 import { Notices } from '../opencode/src/notices.ts'
 import type { Hub } from '../opencode/src/hub.ts'
 import lux from './index.ts'
@@ -26,10 +27,13 @@ await test('Pi commands reconnect only the consenting session and retire its own
   let refused = true
   let ready = false
   const inbox = new Notices()
+  const scenes = new SceneIndex()
+  const footer: (string | undefined)[] = []
   const sent = Promise.withResolvers<void>()
   let turns = 0
   const dial = async (): Promise<Hub> => ({
     notices: inbox,
+    scenes,
     checkpoint: async (): Promise<number> => inbox.revision,
     connectionID: ready ? '0123456789abcdef' : undefined,
     lost: new AbortController().signal,
@@ -51,6 +55,10 @@ await test('Pi commands reconnect only the consenting session and retire its own
     hasPendingMessages: (): boolean => false,
     sessionManager: { getSessionId: (): string => 'one' },
     ui: {
+      setStatus(key: string, value?: string): void {
+        assert.equal(key, 'lux')
+        footer.push(value)
+      },
       notify: (message: string): void => {
         notices.push(message)
         if (restoring && message === 'Lux connected.') resumed.resolve()
@@ -69,7 +77,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
         sent.resolve()
       },
       registerTool(tool: Parameters<Host['registerTool']>[0]): void {
-        assert.match(tool.name, /^lux_(scene|topic)_/)
+        assert.match(tool.name, /^lux_(scene_|topic_|display_screenshot$)/)
       },
       on(event: string, handler: EventHandler): void {
         handlers.set(event, handler)
@@ -102,8 +110,12 @@ await test('Pi commands reconnect only the consenting session and retire its own
   refused = false
   await command.handler('connect', ctx)
   assert.equal(notices.at(-1), 'Lux connected.')
+  assert.equal(footer.at(-1), 'Lux · connected · 0 scenes · wake off')
+  scenes.accept({ kind: 'scene', scene_id: 'game', title: 'Private title' })
+  assert.equal(footer.at(-1), 'Lux · connected · 1 scene · wake off')
   await command.handler('wake-on', ctx)
   assert.match(notices.at(-1) ?? '', /wake on/)
+  assert.equal(footer.at(-1), 'Lux · connected · 1 scene · wake on')
   await handlers.get('ui_prompt_start')?.({}, ctx)
   inbox.accept({ kind: 'inbox', revision: 1, pending: true })
   await handlers.get('agent_settled')?.({ aborted: false }, ctx)
@@ -115,6 +127,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
   assert.match(notices.at(-1) ?? '', /Unexpected Lux response/)
   await stop({}, ctx)
   assert.equal(closed, 3)
+  assert.equal(footer.at(-1), undefined)
   restoring = true
   await start({}, ctx)
   assert.equal(notices.filter((value: string): boolean => value === 'Lux connected.').length, 1)
@@ -125,6 +138,43 @@ await test('Pi commands reconnect only the consenting session and retire its own
   await command.handler('disconnect', ctx)
   assert.equal(notices.at(-1), 'Lux disconnected.')
   assert.equal(closed, 4)
+  assert.equal(footer.at(-1), undefined)
+  assert.deepEqual(
+    command.getArgumentCompletions('wake-')?.map((entry: { value: string }): string => entry.value),
+    ['wake-on', 'wake-off'],
+  )
+  assert.equal(command.getArgumentCompletions('scene-show {'), null)
+  await command.handler('wake-on', ctx)
+  assert.equal(footer.at(-1), 'Lux · wake paused')
+  await chmod(join(cwd, 'prefs'), 0o755)
+  const revoking = command.handler('wake-off', ctx)
+  const disconnecting = command.handler('disconnect', ctx)
+  await Promise.all([revoking, disconnecting, stop({}, ctx)])
+  assert.equal(footer.at(-1), undefined)
+  assert.match(notices.join('\n'), /wake setting was not saved.*restart/)
+  assert.match(notices.join('\n'), /connection setting was not saved.*restart/)
+  await chmod(join(cwd, 'prefs'), 0o700)
+  const paused: string[] = []
+  const resumedOff = session(
+    cwd,
+    'one',
+    (message: string): void => {
+      paused.push(message)
+    },
+    dial,
+    join(cwd, 'prefs'),
+    {
+      idle: (): boolean => true,
+      send: (): never => {
+        throw Error('unexpected turn')
+      },
+    },
+  )
+  await resumedOff.restore()
+  assert.equal(resumedOff.current, undefined)
+  assert.equal(resumedOff.wake?.status, 'paused')
+  assert.match(paused.join(' '), /paused/)
+  await resumedOff.stop()
   const nested = join(cwd, 'nested')
   await mkdir(nested)
   const other = session(
