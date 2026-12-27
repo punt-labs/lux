@@ -142,11 +142,13 @@ class FreeWindow:
         The floor keeps the whole title clear of the title bar's buttons when the
         content is tiny. A content-fit frame is also never narrower than a few
         title bars; past the cap it scrolls, and a title wider than the cap is
-        cut short of the buttons. An ``auto_resize`` frame follows its content, so
-        it takes the title's floor alone, and none without a title bar.
+        cut short of the buttons. An ``auto_resize`` frame follows its content, and
+        a picture frame opens at its picture's shape, so both take the title's
+        floor alone, and none without a title bar.
         """
         is_fit = FramePresentation.is_content_fit(frame)
-        if not is_fit and not frame.hints.flags.get("auto_resize"):
+        is_picture = FrameContents.of(frame).viewed_picture
+        if not (is_fit or is_picture or frame.hints.flags.get("auto_resize")):
             return
         max_width = self.max_size[0]
         title_floor = TitleBarFloor(imgui).minimum_width(frame, title, max_width)

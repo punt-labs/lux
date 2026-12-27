@@ -23,20 +23,23 @@ __all__ = ["DataImage", "ImageSource", "PathImage", "TextureLoader"]
 
 
 @runtime_checkable
-class TextureLoader(Protocol):
-    """A cache that turns an image source into an uploaded texture id.
+class TextureLoader[TextureT](Protocol):
+    """A cache that turns an image source into an uploaded texture.
+
+    ``TextureT`` is the Display's own handle for an upload; the wire never
+    looks inside it.
 
     Declared here (not in the display layer) so ``ImageSource`` can name the
     collaborator without a protocol-to-display import; the Display's
     ``TextureCache`` satisfies it structurally.
     """
 
-    def get_or_load(self, path: str) -> int | None:
-        """Return a texture id for a filesystem *path*, or ``None`` on failure."""
+    def get_or_load(self, path: str) -> TextureT | None:
+        """Return a texture for a filesystem *path*, or ``None`` on failure."""
         ...
 
-    def get_or_load_data(self, data: str) -> int | None:
-        """Return a texture id for a base64 *data* blob, or ``None`` on failure."""
+    def get_or_load_data(self, data: str) -> TextureT | None:
+        """Return a texture for a base64 *data* blob, or ``None`` on failure."""
         ...
 
 
@@ -58,8 +61,10 @@ class ImageSource(Protocol):
         """Return the single wire key this variant owns (``path`` or ``data``)."""
         ...
 
-    def load_texture(self, loader: TextureLoader) -> int | None:
-        """Resolve this source to a texture id through *loader* (dispatch on kind).
+    def load_texture[TextureT](
+        self, loader: TextureLoader[TextureT]
+    ) -> TextureT | None:
+        """Resolve this source to a texture through *loader* (dispatch on kind).
 
         Polymorphism over a conditional: each variant knows which loader leg it
         uses, so the renderer asks the source instead of branching on path-vs-data.
@@ -102,7 +107,9 @@ class PathImage:
         """Return the ``path`` wire key."""
         return {"path": self._path}
 
-    def load_texture(self, loader: TextureLoader) -> int | None:
+    def load_texture[TextureT](
+        self, loader: TextureLoader[TextureT]
+    ) -> TextureT | None:
         """Load this path through the cache's path leg."""
         return loader.get_or_load(self._path)
 
@@ -142,6 +149,8 @@ class DataImage:
         """Return the ``data`` wire key."""
         return {"data": self._data}
 
-    def load_texture(self, loader: TextureLoader) -> int | None:
+    def load_texture[TextureT](
+        self, loader: TextureLoader[TextureT]
+    ) -> TextureT | None:
         """Decode this base64 blob through the cache's data leg."""
         return loader.get_or_load_data(self._data)

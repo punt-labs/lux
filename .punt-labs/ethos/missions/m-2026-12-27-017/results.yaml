@@ -1,0 +1,91 @@
+results:
+    - mission: m-2026-12-27-017
+      round: 1
+      created_at: "2026-12-27T07:45:15Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/images/picture_viewer.py
+          added: 160
+          removed: 0
+        - path: src/punt_lux/display/images/picture_view.py
+          added: 143
+          removed: 0
+        - path: src/punt_lux/display/images/picture_window.py
+          added: 49
+          removed: 0
+        - path: src/punt_lux/display/images/picture_loader.py
+          added: 68
+          removed: 0
+        - path: src/punt_lux/display/images/capped_image.py
+          added: 43
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/image.py
+          added: 28
+          removed: 3
+        - path: src/punt_lux/display/renderers/imgui/scene_arrival.py
+          added: 30
+          removed: 4
+        - path: src/punt_lux/display/replica/frame_contents.py
+          added: 51
+          removed: 5
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 17
+          removed: 7
+        - path: src/punt_lux/display/free_window.py
+          added: 5
+          removed: 3
+        - path: tests/display/test_image_viewer_real_imgui.py
+          added: 545
+          removed: 0
+      evidence:
+        - name: failing first, .tmp/red-017.log
+          status: pass
+        - name: top-level, display, render, wire, rest, tools and commands tests, .tmp/tests-full-017.log
+          status: pass
+        - name: make lint, type, check-layers, check-coupling, check-suppressions exit 0
+          status: pass
+        - name: demo stack, caption and picture, .tmp/shots/r5-dark.png and r5-light.png
+          status: pass
+        - name: 'make check-oo: baseline out of date, left for the leader'
+          status: fail
+    - mission: m-2026-12-27-017
+      round: 2
+      created_at: "2026-12-27T08:00:03Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/images/room_share.py
+          added: 54
+          removed: 0
+        - path: src/punt_lux/display/images/picture_view.py
+          added: 159
+          removed: 0
+        - path: src/punt_lux/display/images/picture_viewer.py
+          added: 154
+          removed: 0
+        - path: src/punt_lux/display/images/picture_header.py
+          added: 73
+          removed: 0
+        - path: src/punt_lux/display/images/capped_image.py
+          added: 53
+          removed: 0
+        - path: tests/display/images/test_damaged_exif.py
+          added: 85
+          removed: 0
+        - path: tests/display/test_image_viewer_real_imgui.py
+          added: 606
+          removed: 0
+      evidence:
+        - name: failing first, .tmp/red-017-r2.log
+          status: pass
+        - name: tests/display and tests/test_*.py, exit 0, .tmp/tests-full-017-r2.log
+          status: pass
+        - name: make lint, type, check-layers, check-coupling, check-suppressions exit 0
+          status: pass
+        - name: demo stack, .tmp/shots/r6-paragraph.png, r6-table.png, hand resize r6-d1.png and r6-d2.png
+          status: pass
+        - name: 'make check-oo: baseline out of date, left for the leader'
+          status: fail

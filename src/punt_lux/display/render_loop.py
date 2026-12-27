@@ -160,7 +160,7 @@ class RenderLoop:
         from punt_lux.display.json_decode_sentinel import JsonDecodeSentinel
 
         self._luxd_factory = JsonDecodeSentinel.install()
-        self._textures = TextureCache()
+        self._textures = TextureCache(self._query_router.record_error)
         self._test_auto_click = test_auto_click
         self._setup = DisplaySetup(self._query_router.record_error)
         self._imgui_renderer_factory = ImGuiRendererFactory(

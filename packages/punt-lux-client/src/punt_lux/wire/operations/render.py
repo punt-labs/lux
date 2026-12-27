@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_serializer,
+    model_validator,
+)
 
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_ending import (
@@ -19,6 +26,8 @@ from punt_lux.wire.operations.common import OpError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from pydantic import SerializerFunctionWrapHandler
 
 __all__ = ["FrameFlags", "FrameSpec", "RenderRequest"]
 
@@ -40,6 +49,12 @@ class FrameFlags(BaseModel):
     # Not an ImGui flag: the Display reads it once, on the frame's arrival, to
     # float the frame instead of tiling it (DES-130).
     floating: bool = False
+
+    @model_serializer(mode="wrap")
+    def _only_declared(self, dump: SerializerFunctionWrapHandler) -> dict[str, bool]:
+        """Dump the flags the sender set, so the rest keep the Display's defaults."""
+        flags: dict[str, bool] = dump(self)
+        return {name: flags[name] for name in flags if name in self.model_fields_set}
 
 
 class FrameSpec(BaseModel):

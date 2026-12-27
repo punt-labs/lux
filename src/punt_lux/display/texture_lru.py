@@ -1,4 +1,4 @@
-"""LRU index over texture cache entries — the eviction policy TextureCache composes."""
+"""LRU index over value cache entries — the eviction policy TextureCache composes."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 _DEFAULT_CAP = 256
 
 
-class TextureLru:
-    """Ordered, capped key→texture-id index with least-recently-used eviction.
+class TextureLru[Value = int | None]:
+    """Ordered, capped key→value index with least-recently-used eviction.
 
     Composed into ``TextureCache`` rather than folded into it inline: the
     move-to-end-on-touch, evict-oldest-on-overflow discipline is a single
@@ -26,7 +26,7 @@ class TextureLru:
     stay a coordinator over upload/decode instead of also owning ordering.
     """
 
-    _order: OrderedDict[str, int | None]
+    _order: OrderedDict[str, Value]
     _cap: int
 
     def __new__(cls) -> Self:
@@ -38,7 +38,7 @@ class TextureLru:
     def __contains__(self, key: str) -> bool:
         return key in self._order
 
-    def __getitem__(self, key: str) -> int | None:
+    def __getitem__(self, key: str) -> Value:
         return self._order[key]
 
     def __len__(self) -> int:
@@ -47,23 +47,23 @@ class TextureLru:
     def keys(self) -> KeysView[str]:
         return self._order.keys()
 
-    def values(self) -> ValuesView[int | None]:
+    def values(self) -> ValuesView[Value]:
         return self._order.values()
 
-    def items(self) -> ItemsView[str, int | None]:
+    def items(self) -> ItemsView[str, Value]:
         return self._order.items()
 
     def touch(self, key: str) -> None:
         """Mark *key* as most-recently-used without changing its value."""
         self._order.move_to_end(key)
 
-    def remember(self, key: str, tex_id: int | None) -> tuple[str, int | None] | None:
-        """Insert *key* as most-recently-used; return the evicted ``(key, tex_id)``.
+    def remember(self, key: str, value: Value) -> tuple[str, Value] | None:
+        """Insert *key* as most-recently-used; return the evicted ``(key, value)``.
 
         ``None`` means nothing was evicted. A caller keying a second index off
         the same key uses the evicted key to drop its own entry in step.
         """
-        self._order[key] = tex_id
+        self._order[key] = value
         self._order.move_to_end(key)
         if len(self._order) <= self._cap:
             return None

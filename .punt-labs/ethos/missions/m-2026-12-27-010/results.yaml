@@ -1,0 +1,202 @@
+results:
+    - mission: m-2026-12-27-010
+      round: 1
+      created_at: "2026-12-27T05:46:06Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/image_source.py
+          added: 19
+          removed: 10
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 17
+          removed: 7
+        - path: src/punt_lux/display/free_window.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/display/gl_texture.py
+          added: 13
+          removed: 3
+        - path: src/punt_lux/display/images/__init__.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/images/extent.py
+          added: 33
+          removed: 0
+        - path: src/punt_lux/display/images/picture_header.py
+          added: 46
+          removed: 0
+        - path: src/punt_lux/display/images/picture_view.py
+          added: 138
+          removed: 0
+        - path: src/punt_lux/display/images/picture_viewer.py
+          added: 121
+          removed: 0
+        - path: src/punt_lux/display/images/picture_window.py
+          added: 41
+          removed: 0
+        - path: src/punt_lux/display/renderers/image_renderer.py
+          added: 32
+          removed: 17
+        - path: src/punt_lux/display/renderers/imgui/image.py
+          added: 26
+          removed: 3
+        - path: src/punt_lux/display/renderers/imgui/scene_arrival.py
+          added: 16
+          removed: 3
+        - path: src/punt_lux/display/replica/frame_contents.py
+          added: 28
+          removed: 1
+        - path: src/punt_lux/display/replica/widget_state.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/replica_frame_port.py
+          added: 6
+          removed: 2
+        - path: src/punt_lux/display/texture_cache.py
+          added: 22
+          removed: 22
+        - path: src/punt_lux/display/texture_lru.py
+          added: 10
+          removed: 10
+        - path: tests/display/images/painted_picture.py
+          added: 93
+          removed: 0
+        - path: tests/display/images/test_picture_view.py
+          added: 109
+          removed: 0
+        - path: tests/display/test_image_viewer_real_imgui.py
+          added: 305
+          removed: 0
+        - path: tests/test_image_renderer.py
+          added: 8
+          removed: 7
+        - path: tests/test_texture_cache.py
+          added: 29
+          removed: 24
+      evidence:
+        - name: 'failing first: natural shape and fit, .tmp/red-fit.log'
+          status: pass
+        - name: 'failing first: stacked picture drawn 1x1, .tmp/red-stack.log'
+          status: pass
+        - name: viewer and view tests, .tmp/green-viewer.log
+          status: pass
+        - name: 'display, render, image, texture and wire/model tests, .tmp/tests-display.log: one socket test failed under load, 31 of 31 alone in .tmp/tests-link.log'
+          status: pass
+        - name: integration tests, .tmp/tests-integration.log
+          status: pass
+        - name: make lint, type, check-layers, check-coupling, check-suppressions exit 0
+          status: pass
+        - name: 'make check-oo: baseline out of date, every row PASS, baseline not written, .tmp/check-oo.log'
+          status: fail
+      open_questions:
+        - A sender who passes other frame flags without floating gets floating=false from render.py model_dump(); exclude_unset=True there fixes it, outside the write set
+    - mission: m-2026-12-27-010
+      round: 2
+      created_at: "2026-12-27T06:13:38Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/image_source.py
+          added: 19
+          removed: 10
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 17
+          removed: 7
+        - path: src/punt_lux/display/free_window.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/display/gl_texture.py
+          added: 18
+          removed: 4
+        - path: src/punt_lux/display/images/__init__.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/images/extent.py
+          added: 33
+          removed: 0
+        - path: src/punt_lux/display/images/own_filter.py
+          added: 42
+          removed: 0
+        - path: src/punt_lux/display/images/picture_header.py
+          added: 46
+          removed: 0
+        - path: src/punt_lux/display/images/picture_view.py
+          added: 138
+          removed: 0
+        - path: src/punt_lux/display/images/picture_viewer.py
+          added: 125
+          removed: 0
+        - path: src/punt_lux/display/images/picture_window.py
+          added: 41
+          removed: 0
+        - path: src/punt_lux/display/renderers/image_renderer.py
+          added: 35
+          removed: 17
+        - path: src/punt_lux/display/renderers/imgui/image.py
+          added: 26
+          removed: 3
+        - path: src/punt_lux/display/renderers/imgui/scene_arrival.py
+          added: 16
+          removed: 3
+        - path: src/punt_lux/display/replica/frame_contents.py
+          added: 28
+          removed: 1
+        - path: src/punt_lux/display/replica/widget_state.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/replica_frame_port.py
+          added: 6
+          removed: 2
+        - path: src/punt_lux/display/texture_cache.py
+          added: 22
+          removed: 22
+        - path: src/punt_lux/display/texture_lru.py
+          added: 10
+          removed: 10
+        - path: tests/display/images/painted_picture.py
+          added: 94
+          removed: 0
+        - path: tests/display/images/shrink_probe.py
+          added: 77
+          removed: 0
+        - path: tests/display/images/test_extent.py
+          added: 26
+          removed: 0
+        - path: tests/display/images/test_picture_header.py
+          added: 40
+          removed: 0
+        - path: tests/display/images/test_picture_view.py
+          added: 109
+          removed: 0
+        - path: tests/display/images/test_picture_viewer.py
+          added: 129
+          removed: 0
+        - path: tests/display/images/test_picture_window.py
+          added: 49
+          removed: 0
+        - path: tests/display/images/test_shrunk_detail.py
+          added: 33
+          removed: 0
+        - path: tests/display/test_image_viewer_real_imgui.py
+          added: 322
+          removed: 0
+        - path: tests/test_image_renderer.py
+          added: 8
+          removed: 7
+        - path: tests/test_texture_cache.py
+          added: 29
+          removed: 24
+      evidence:
+        - name: 'failing first: shrunk grid lines invisible on real GL, .tmp/red-mip.log, passes in .tmp/green-mip.log'
+          status: pass
+        - name: 'failing first: small picture off centre, .tmp/red-centre.log, passes in .tmp/green-centre.log'
+          status: pass
+        - name: display, render, wire, rest, tools, commands, image and texture tests, .tmp/tests-display.log
+          status: pass
+        - name: make lint, type, check-layers, check-coupling, check-suppressions exit 0
+          status: pass
+        - name: 'make check-oo: baseline out of date, baseline not written, .tmp/check-oo.log'
+          status: fail

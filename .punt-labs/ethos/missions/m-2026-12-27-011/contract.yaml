@@ -1,0 +1,39 @@
+mission_id: m-2026-12-27-011
+status: closed
+type: implement
+created_at: "2026-12-27T05:47:54Z"
+updated_at: "2026-12-27T06:20:37Z"
+closed_at: "2026-12-27T06:20:37Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T05:47:54Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-642
+    references:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - packages/punt-lux-client/src/punt_lux/wire/operations/render.py
+    - tests/wire/operations/
+success_criteria:
+    - A frame flag the sender did not set is not sent, so a lone picture sent with only no_collapse still floats; shown by a test that failed first
+    - An explicit floating flag, true or false, is still sent
+    - make lint, make type and the tests under the write set pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree <repo>/.claude/worktrees/image-viewer,
+    beside mission m-2026-12-27-010, whose standing contract applies here too.
+    FrameFlags is dumped with every default filled in, so a sender who passes any
+    flag also sends floating=false. The Display's content defaults (a lone
+    picture floats) then never apply. Check every reader of frame_flags that may
+    have relied on a filled-in false, on both the Hub and the Display.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Literal
 
+from punt_lux.display.images.picture_window import PictureWindow
 from punt_lux.display.replica import Frame
 from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
@@ -42,12 +43,14 @@ class FramePresentation:
 
     @staticmethod
     def document_flags(frame: Frame, imgui: Any) -> int:
-        """Return the flags that keep a frame still around a markdown document.
+        """Return the flags that keep a frame still around what scrolls itself.
 
         A document scrolls itself, so the frame holding it must not grow a second
-        scrollbar beside the document's.
+        scrollbar beside the document's. A lone picture's viewer fills its frame
+        and takes the wheel, so that frame does not scroll either.
         """
-        if not FrameContents(frame.scenes.values()).holds_document:
+        contents = FrameContents.of(frame)
+        if not (contents.holds_document or contents.viewed_picture):
             return 0
         flags = imgui.WindowFlags_
         return int(flags.no_scrollbar.value | flags.no_scroll_with_mouse.value)
@@ -57,11 +60,15 @@ class FramePresentation:
         """Return the size ``frame`` opens at.
 
         A declared size is used as given. A terminal frame opens at 132 by 40
-        cells; any other frame gets ``(0, 0)``, which lets ImGui fit its content.
+        cells and a lone picture at its own shape; any other frame gets
+        ``(0, 0)``, which lets ImGui fit its content.
         """
         if size := frame.hints.initial_size:
             return float(size[0]), float(size[1])
-        if FrameContents(frame.scenes.values()).holds_terminal:
+        contents = FrameContents.of(frame)
+        if picture := contents.viewed_picture:
+            return PictureWindow(picture, has_tabs=len(frame.scenes) > 1).size(imgui)
+        if contents.holds_terminal:
             has_tabs = len(frame.scenes) > 1 and frame.hints.layout == "tab"
             return TerminalFrameSize.measure(imgui, has_tabs=has_tabs)
         return 0.0, 0.0
@@ -72,13 +79,16 @@ class FramePresentation:
 
         A declared size is used as given, and ``auto_resize`` fits the content on
         every frame with no user resize, so neither is bounded by the cap. A
-        terminal sizes its grid to the frame, so its content cannot size the frame.
+        terminal sizes its grid to the frame, so its content cannot size the frame,
+        and nor can a viewer that fills it.
         """
         flags = frame.hints.flags
+        contents = FrameContents.of(frame)
         return (
             frame.hints.initial_size is None
             and not flags.get("auto_resize")
-            and not FrameContents(frame.scenes.values()).holds_terminal
+            and not contents.holds_terminal
+            and not contents.viewed_picture
         )
 
     @staticmethod

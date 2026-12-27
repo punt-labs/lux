@@ -383,11 +383,11 @@ def test_floating_flag_round_trips_to_the_frame_flags_the_display_gets() -> None
     assert flags["floating"] is True
 
 
-def test_floating_flag_defaults_to_false() -> None:
+def test_an_unset_floating_flag_is_not_sent() -> None:
     request = RenderRequest.parse(
         {"scene_id": "s", "elements": [], "frame": {"flags": {"no_resize": True}}}
     )
     assert isinstance(request, RenderRequest)
     flags = request.presentation().frame_flags
     assert flags is not None
-    assert flags["floating"] is False
+    assert "floating" not in flags

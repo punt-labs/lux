@@ -10,11 +10,19 @@ recorded rect covers the whole leaf.
 
 from __future__ import annotations
 
-from typing import final
+from typing import TYPE_CHECKING, final
 
+from imgui_bundle import imgui
+
+from punt_lux.display.images.extent import Extent
+from punt_lux.display.images.picture_view import PictureView
+from punt_lux.display.images.picture_viewer import PictureViewer
 from punt_lux.display.renderers.image_renderer import ImageRenderer
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.wire.model.elements.image import ImageElement
+
+if TYPE_CHECKING:
+    from punt_lux.display.gl_texture import Texture
 
 __all__ = ["ImGuiImageRenderer"]
 
@@ -26,5 +34,22 @@ class ImGuiImageRenderer(LeafRenderer[ImageElement]):
     __slots__ = ()
 
     def _paint_widget(self) -> None:
-        """Upload and draw the image, or its alt-text fallback."""
-        ImageRenderer(self._factory.texture_cache).render(self._elem)
+        """Draw the picture, its viewer, or its alt-text fallback."""
+        ImageRenderer(self._factory.texture_cache).render(self._elem, self._view)
+
+    def _view(self, texture: Texture, source: str) -> None:
+        """Paint the zoomable viewer over this element's kept view."""
+        state = self._factory.widget_state
+        key = f"{self._elem.id}{state.PICTURE_VIEW_SUFFIX}"
+        if not isinstance(view := state.get(key), PictureView):
+            state.set(key, view := PictureView())
+        imgui.push_id(self._elem.id)
+        PictureViewer(view).paint(
+            texture.id,
+            source,
+            Extent(float(texture.width), float(texture.height)),
+            room="own"
+            if state.get(f"frame{state.STACKED_SUFFIX}")
+            else self._factory.arrival.room_for(self._elem),
+        )
+        imgui.pop_id()

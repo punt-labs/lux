@@ -1,0 +1,146 @@
+mission_id: m-2026-12-27-010
+status: failed
+type: implement
+created_at: "2026-12-27T05:16:14Z"
+updated_at: "2026-12-27T06:22:58Z"
+closed_at: "2026-12-27T06:22:58Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-27T05:16:14Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-642
+    references:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/images/
+    - src/punt_lux/display/renderers/
+    - src/punt_lux/display/replica/
+    - src/punt_lux/display/tiling/
+    - src/punt_lux/display/theme/
+    - src/punt_lux/display/texture_cache.py
+    - src/punt_lux/display/texture_lru.py
+    - src/punt_lux/display/data_key_memo.py
+    - src/punt_lux/display/gl_texture.py
+    - src/punt_lux/display/replica_frame_port.py
+    - src/punt_lux/display/content_fits.py
+    - src/punt_lux/display/float_geometry.py
+    - src/punt_lux/display/free_window.py
+    - src/punt_lux/display/frame_presentation.py
+    - src/punt_lux/display/frame_body.py
+    - src/punt_lux/display/live_context.py
+    - src/punt_lux/display/window_placement.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/
+    - tests/display/images/
+    - tests/display/renderers/
+    - tests/display/replica/
+    - tests/display/theme/
+    - tests/display/tiling/
+    - tests/display/test_content_fits.py
+    - tests/display/test_float_geometry.py
+    - tests/display/test_image_viewer_real_imgui.py
+    - tests/display/test_image_frame_real_imgui.py
+    - tests/render/
+    - tests/wire/model/
+    - tests/test_image_element.py
+    - tests/test_image_renderer.py
+    - tests/test_texture_cache.py
+    - tests/integration/
+success_criteria:
+    - A 1280x800 picture sent with no width or height keeps its shape and is fitted to its frame, not drawn at 200 x 150; shown by a test that failed first
+    - The wheel zooms at the pointer and a drag pans; four always visible buttons zoom in, zoom out, show 100% and fit
+    - The picture is refitted when its frame changes size, unless the user has zoomed or panned
+    - Zoom and position survive a re-send of the same picture; a different picture starts fitted
+    - A frame that holds only a picture opens floating, at the picture's shape, never larger than the window; an explicit floating flag, true or false, wins
+    - A picture inside a larger scene, or one with a declared width or height, still lays out correctly beside its neighbours
+    - Memory stays bounded when many pictures are shown and when a picture's data changes; shown by a test
+    - A picture that cannot be loaded still shows its alt text
+    - Buttons and the space beside the picture follow the Dark and Light themes
+    - make lint, make type, make check-layers and the tests under the write set pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 120
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: f91007cb2e7504a45121fac0b69f64cc
+          round: 1
+          created_at: "2026-12-27T05:47:52Z"
+          author: claude
+          recommendation: continue
+context: |
+    Worktree: <repo>/.claude/worktrees/image-viewer
+    (branch feat/image-viewer, from main). Work only there.
+
+    Lux shows an `image` element at a fixed size with no interaction, 200 x 150
+    when the sender gives none, although ImageElement documents "natural size".
+
+    Settled by the operator on 2026-12-24, after trying a demo:
+    1. One plain picture, fitted, shape kept. Wheel zooms, drag pans. Four
+       buttons: zoom in, zoom out, 100%, fit, always visible.
+    2. No linked pictures, pixel values, image details, grid, settings panel or
+       resize handle.
+    3. The viewer floats by default. The leader reads this as: a frame whose
+       only content is one picture. The Display may decide it from the content;
+       a sender's explicit flag wins. Ctrl+Shift+T still tiles it.
+    4. The space beside the picture matches the theme if possible.
+    Not in this change: pictures from a URL, video, new keyboard shortcuts.
+
+    The demo the operator liked (tab "As I would set it up in Lux") is
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/image_viewer_demo.py
+    It uses ImmVision, which ships in our imgui-bundle. It takes pixel arrays and
+    keeps its own textures, while Lux bounds textures in TextureCache (DES-071).
+    Find out first how its cache is bounded and released, and whether its colours
+    and buttons can follow our themes. Use it if both can be met; otherwise draw
+    the picture from Lux's own texture with ImGui and keep the same behaviour.
+    Say which you chose and what you measured. Look up library behaviour with
+    Context7 or the installed library, not from memory.
+
+    View state (zoom, position) belongs to the Display and never crosses the wire
+    (DES-046). No protocol change is expected; stop and report if you need one.
+    Nothing on the per-frame path may log or decode a picture again. Keep the
+    pixel cap in TextureCache. Wheel and drag inside the picture must not scroll
+    or move the frame. Do not grow display/render_loop.py.
+
+    Read before coding: DES-046, DES-071, DES-111, DES-129, DES-130, DES-132,
+    DES-149 (grep '^## DES-' DESIGN.md). Name the ones you relied on.
+
+    New viewer classes go in a new package, src/punt_lux/display/images/. If you
+    need a file outside the write set, stop and tell the leader its name.
+
+    Look as you code. From the worktree:
+    `uv run --extra display python -m tools.demo_stack --state .tmp/image.json start`
+    then `show <scene-id> <json>`, `screenshot <abs.png>`, `scroll x y up`,
+    `click x y`, `move x y`, `resize`. The JSON is an object with `elements`,
+    `title` and optional `frame`. Use real pictures, such as the PNGs under
+    docs/assets, with no hand-set frame size. Look at: a wide picture, a tall
+    one, a small icon, a picture beside text, both themes, tiled and floating,
+    before and after zoom. Save screenshots under .tmp/shots/ and read each one.
+    Take a "before" picture on the unchanged code first. The pictures go in a
+    public repository: no user, host or private file names in them.
+
+    Commands: one per call, short, `cd` as its own call, then
+    `TMPDIR=/tmp nice uv run --extra display pytest ...` or
+    `TMPDIR=/tmp nice make ...`. Never `env ...`, `make -C` or `bash -c`. Run
+    long ones in the background and split them. Stop everything you start. Call
+    biff `plan` once before your first edit.
+
+    Standing contract. Goal: good SOLID object-oriented design, stated as
+    responsibilities: which object owns what, who depends on what. Ratchet
+    numbers are signals, never targets. Classes own data and behaviour; no
+    module-level helpers beside a class; no `| None` without a stated reason;
+    `__new__`, not `__init__`; no public attributes. Forbidden: writing any
+    ratchet baseline or audit file; relax or rebaseline; restoring files from
+    git, rm, clean, stash or switching branches; committing, pushing or touching
+    a PR; Lux MCP tools; piping a gate through head, tail or grep; make restart,
+    make reload and lux commands against the operator's Lux; the model checker
+    (operator ruling); running OpenCode; installing anything. On a ratchet
+    regression in new behaviour report the numbers and keep working. Evidence,
+    not claims: failing tests first, each gate's output saved under .tmp/ and
+    cited. DESIGN.md, CHANGELOG and the docs are the leader's: report the
+    decision text you suggest.

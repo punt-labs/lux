@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
-from punt_lux.display import texture_cache
-from punt_lux.display.gl_texture import GLTexture
+from punt_lux.display.gl_texture import GLTexture, Texture
+from punt_lux.display.images.capped_image import CappedImage
 from punt_lux.display.texture_cache import TextureCache
 
 if TYPE_CHECKING:
@@ -31,24 +31,28 @@ def _png_base64(size: tuple[int, int] = (2, 2)) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
+def _texture(tex_id: int) -> Texture:
+    return Texture(tex_id, 2, 2)
+
+
 class TestDataLeg:
     def test_valid_png_uploads_and_caches(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         uploads = {"n": 0}
 
-        def _fake_upload(_img: object) -> int:
+        def _fake_upload(_img: object) -> Texture:
             uploads["n"] += 1
-            return 4242
+            return _texture(4242)
 
         monkeypatch.setattr(GLTexture, "upload", _fake_upload)
         cache = TextureCache()
         data = _png_base64()
 
         tex_id = cache.get_or_load_data(data)
-        assert tex_id == 4242
+        assert tex_id == _texture(4242)
         # A second load hits the content-keyed cache — no re-decode, no re-upload.
-        assert cache.get_or_load_data(data) == 4242
+        assert cache.get_or_load_data(data) == _texture(4242)
         assert uploads["n"] == 1
 
     def test_repeated_loads_of_the_same_payload_hit_the_key_memo(
@@ -61,15 +65,15 @@ class TestDataLeg:
         """
         uploads = {"n": 0}
 
-        def _fake_upload(_img: object) -> int:
+        def _fake_upload(_img: object) -> Texture:
             uploads["n"] += 1
-            return 4242
+            return _texture(4242)
 
         monkeypatch.setattr(GLTexture, "upload", _fake_upload)
         cache = TextureCache()
         data = _png_base64()
 
-        assert [cache.get_or_load_data(data) for _ in range(3)] == [4242, 4242, 4242]
+        assert [cache.get_or_load_data(data) for _ in range(3)] == [_texture(4242)] * 3
         assert uploads["n"] == 1
 
     def test_bad_base64_returns_none_and_warns(
@@ -129,7 +133,7 @@ class TestDataLeg:
         PIL only warns between its limit and twice it, so the cache checks the
         header size itself, before ``convert`` allocates the pixels.
         """
-        monkeypatch.setattr(texture_cache, "_MAX_IMAGE_PIXELS", 3)
+        monkeypatch.setattr(CappedImage, "MAX_PIXELS", 3)
 
         def _no_convert(*_args: object, **_kwargs: object) -> Image.Image:
             raise AssertionError("convert ran on an image past the cap")
@@ -146,13 +150,13 @@ class TestDataLeg:
     ) -> None:
         ids: Iterator[int] = iter((1, 2))
 
-        def _fake_upload(_img: object) -> int:
-            return next(ids)
+        def _fake_upload(_img: object) -> Texture:
+            return _texture(next(ids))
 
         monkeypatch.setattr(GLTexture, "upload", _fake_upload)
         cache = TextureCache()
-        assert cache.get_or_load_data(_png_base64((2, 2))) == 1
-        assert cache.get_or_load_data(_png_base64((3, 3))) == 2
+        assert cache.get_or_load_data(_png_base64((2, 2))) == _texture(1)
+        assert cache.get_or_load_data(_png_base64((3, 3))) == _texture(2)
 
 
 class TestPathLeg:
@@ -175,8 +179,8 @@ class TestLruEviction:
         monkeypatch.setenv("LUX_TEXTURE_CACHE_CAP", "3")
         ids: Iterator[int] = iter(range(100))
 
-        def _fake_upload(_img: object) -> int:
-            return next(ids)
+        def _fake_upload(_img: object) -> Texture:
+            return _texture(next(ids))
 
         def _noop_delete(_tex_id: int) -> None:
             return None
@@ -197,8 +201,8 @@ class TestLruEviction:
         monkeypatch.setenv("LUX_TEXTURE_CACHE_CAP", "2")
         ids: Iterator[int] = iter(range(100))
 
-        def _fake_upload(_img: object) -> int:
-            return next(ids)
+        def _fake_upload(_img: object) -> Texture:
+            return _texture(next(ids))
 
         monkeypatch.setattr(GLTexture, "upload", _fake_upload)
         deleted: list[int] = []
@@ -226,8 +230,8 @@ class TestLruEviction:
         monkeypatch.setenv("LUX_TEXTURE_CACHE_CAP", "1")
         ids: Iterator[int] = iter((11, 22))
 
-        def _fake_upload(_img: object) -> int:
-            return next(ids)
+        def _fake_upload(_img: object) -> Texture:
+            return _texture(next(ids))
 
         monkeypatch.setattr(GLTexture, "upload", _fake_upload)
         deleted: list[int] = []
@@ -281,8 +285,8 @@ class TestDataKeysBounded:
         monkeypatch.setenv("LUX_TEXTURE_CACHE_CAP", "3")
         ids: Iterator[int] = iter(range(100))
 
-        def _fake_upload(_img: object) -> int:
-            return next(ids)
+        def _fake_upload(_img: object) -> Texture:
+            return _texture(next(ids))
 
         def _noop_delete(_tex_id: int | None) -> None:
             return None
@@ -306,8 +310,8 @@ class TestDataKeysBounded:
         monkeypatch.setenv("LUX_TEXTURE_CACHE_CAP", "1")
         ids: Iterator[int] = iter((1, 2, 3))
 
-        def _fake_upload(_img: object) -> int:
-            return next(ids)
+        def _fake_upload(_img: object) -> Texture:
+            return _texture(next(ids))
 
         def _noop_delete(_tex_id: int | None) -> None:
             return None
@@ -319,12 +323,13 @@ class TestDataKeysBounded:
         payload_a = _png_base64((1, 1))
         payload_b = _png_base64((2, 2))
 
-        assert cache.get_or_load_data(payload_a) == 1
+        assert cache.get_or_load_data(payload_a) == _texture(1)
         assert payload_a in cache._data_keys
         cache.get_or_load_data(payload_b)  # evicts A's data-key memo too
         assert payload_a not in cache._data_keys
 
-        assert cache.get_or_load_data(payload_a) == 3  # re-decoded, re-uploaded
+        # Re-decoded and re-uploaded.
+        assert cache.get_or_load_data(payload_a) == _texture(3)
 
     def test_path_keyed_entries_never_touch_data_keys(
         self, monkeypatch: pytest.MonkeyPatch

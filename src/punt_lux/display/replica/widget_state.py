@@ -76,6 +76,12 @@ class WidgetState:
     LOG_STICK_SUFFIX: ClassVar[str] = ":log_stick"
     LOG_VIEW_CACHE_SUFFIX: ClassVar[str] = ":log_view_cache"
 
+    # A picture viewer's zoom and pan (``PictureView``). A Display-local object,
+    # kept across a re-push and never observable.
+    PICTURE_VIEW_SUFFIX: ClassVar[str] = ":picture_view"
+    # Whether this scene is stacked with others in its frame; never observable.
+    STACKED_SUFFIX: ClassVar[str] = ":stacked"
+
     # True only for the width of one in-flight click -- excluded from
     # ``observable_snapshot``.
     _GESTURE_SUFFIXES: ClassVar[tuple[str, ...]] = (
@@ -89,6 +95,8 @@ class WidgetState:
         ROW_SELECTION_PENDING_SUFFIX,
         FOCUS_REFOCUS_SUFFIX,  # one-frame transient, armed by the enter-commit
         LOG_VIEW_CACHE_SUFFIX,  # derived Python objects, not a wire scalar
+        PICTURE_VIEW_SUFFIX,  # view state, never on the wire (DES-046)
+        STACKED_SUFFIX,  # frame composition, not the user's doing
     )
     # The commit queue's bookkeeping (pending carriers, expected Hub value, idle
     # count, replaced count, drop-announced flag): durable across a re-push but

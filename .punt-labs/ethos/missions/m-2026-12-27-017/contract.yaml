@@ -1,0 +1,79 @@
+mission_id: m-2026-12-27-017
+status: closed
+type: implement
+created_at: "2026-12-27T07:09:39Z"
+updated_at: "2026-12-27T08:02:06Z"
+closed_at: "2026-12-27T08:02:06Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T07:09:39Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-642
+    references:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/images/
+    - src/punt_lux/display/renderers/
+    - src/punt_lux/display/replica/
+    - src/punt_lux/display/texture_cache.py
+    - src/punt_lux/display/texture_lru.py
+    - src/punt_lux/display/gl_texture.py
+    - src/punt_lux/display/render_loop.py
+    - src/punt_lux/display/replica_frame_port.py
+    - src/punt_lux/display/free_window.py
+    - src/punt_lux/display/frame_presentation.py
+    - tests/display/images/
+    - tests/display/renderers/
+    - tests/display/replica/
+    - tests/display/test_image_viewer_real_imgui.py
+    - tests/test_image_renderer.py
+    - tests/test_texture_cache.py
+success_criteria:
+    - A scene of text and one picture, in a tiled frame, gives the picture the room the other elements leave; what follows the picture stays in view; shown for text above, text below and both, by tests that failed first
+    - The same scene in a floating frame still opens at a sensible size, and growing the frame grows the picture
+    - Scenes with two or more pictures, pictures in columns and stacked frames look as they do now
+    - A JPEG with an orientation tag shows upright and its frame takes the upright shape
+    - A floating frame with two lone-picture tabs opens at the picture's shape, not 150 px wide
+    - A picture the Hub sent empty (unreadable, not a picture, or over its size limit) gives an error_ls line that says those are the possible causes
+    - make lint, make type, make check-layers, make check-coupling, the top-level repo rule tests (tests/test_*.py) and the tests under the write set pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 614b16a85ec73f82eefec3bf8c0d122d
+          round: 1
+          created_at: "2026-12-27T07:50:31Z"
+          author: claude
+          recommendation: continue
+context: |
+    Worktree: <repo>/.claude/worktrees/image-viewer
+    (branch feat/image-viewer). This follows m-2026-12-27-014, accepted, whose work
+    is there, uncommitted. The same rules bind: commands, screenshots, standing
+    contract and forbidden list are those of m-2026-12-27-010.
+
+    The main fault, measured by the evaluator: a text line plus a 1600x900 picture
+    tiles at 980x715 and draws the picture at 416x234. PictureViewer._room caps it
+    at _TALL_EMS on every frame, though the comment says that is the size it opens
+    at; + and 100% only crop inside the small box. A log already takes the room
+    left below it: see LogRoom, which SceneArrival owns. The same rule for the one
+    picture of a scene is probably the smallest answer.
+
+    A picture must still leave elements after it in view; do not measure by
+    painting twice on every frame if one frame's result can serve the next.
+
+    Tests feed most pictures by path, but the Hub always sends data and the Display
+    refuses a path. Write the new tests with data.
+
+    Optional, only if it falls out of the change: SceneArrival.scene and
+    _SceneContents._walked each decide "this scene is one picture"; and "stacked"
+    reaches the renderer through a widget-state key.
+
+    docs/, plugin/, CHANGELOG.md and DESIGN.md are the leader's. Do not commit.
