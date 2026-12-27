@@ -1,0 +1,43 @@
+results:
+    - mission: m-2026-12-27-110
+      round: 1
+      created_at: "2026-12-27T21:40:12Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/terminal/font.py
+          added: 131
+          removed: 46
+        - path: src/punt_lux/display/terminal/terminal_face.py
+          added: 118
+          removed: 0
+        - path: tests/display/terminal/test_terminal_font_choice.py
+          added: 394
+          removed: 0
+        - path: docs/adr/0014-terminal-font-choice.md
+          added: 88
+          removed: 0
+      evidence:
+        - name: 'Menu tests, before and after the code: 7 failed, then 7 passed'
+          status: pass
+        - name: 'Double box line tests, before and after the fix: 177 failed, then 177 passed'
+          status: pass
+        - name: 'tests/display at 59fe783e: 6236 passed, 1 skipped, 6 deselected'
+          status: pass
+        - name: 'Lint, type and the four ratchets at ece2dd25: exit 0'
+          status: pass
+        - name: 'Live terminal test at ece2dd25, Mac and Linux sizes: 1 passed each'
+          status: pass
+        - name: 'Required CI checks on lux #859 at ffd8e2af'
+          status: pass
+      prose: |
+        Filed by the leader on 2026-12-27, after the merge, from dna's reports of
+        17:37Z and 20:50Z. dna did not submit a result.
+        The work is 1333accb, 5f26b463, 59fe783e and ece2dd25 on
+        feat/terminal-font-choice. The leader combined it with the icons work as
+        ffd8e2af, merged as 5ee25307 (lux #859). The line counts above are from that
+        merge. dna did not run make check as a single target.
+        The merge changed 54 files, most of them outside this contract's write set,
+        including chosen_font.py, typeface.py, point_steps.py, window_fonts.py,
+        terminal_text.py, face_metrics.py, system_monospace.py and double_line.py.

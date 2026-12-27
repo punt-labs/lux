@@ -1,0 +1,35 @@
+results:
+    - mission: m-2026-12-27-111
+      round: 1
+      created_at: "2026-12-27T17:48:00Z"
+      author: edt
+      verdict: pass
+      confidence: 0.85
+      files_changed: []
+      evidence:
+        - name: 'Reviewed 353d3f5c..59fe783e: source, docs and author''s screenshots. No blocking findings.'
+          status: pass
+        - name: 'Unit tests: terminal font choice, double lines, both font menus, interface font and broken fonts in real ImGui, settings restart, settings store'
+          status: pass
+        - name: tests/pty/test_terminal_font_live.py
+          status: pass
+        - name: 'Scratch probe, no window: three live zsh terminals, one hidden during the change; stty size matched each grid once painted'
+          status: pass
+        - name: 'Scratch probe, no window: font steps on zsh and bash, with short and rewrapped lines, left one prompt each'
+          status: pass
+      open_questions:
+        - Extra zsh prompts in float-menlo-15.png, float-inc-15.png and menlo-8.png did not reproduce; cause unknown.
+        - No screenshot shows several terminals, or tiled and floating terminals together, during a font change.
+      prose: |
+        Minor, by reading: docs/user-guide.md:211 says Linux uses the font
+        `fc-match monospace` names. src/punt_lux/display/terminal/system_monospace.py:114
+        asks for monospace:scalable=true:variable=false, so the two differ where the
+        default monospace is a variable or bitmap font.
+        Minor, by running: docs/user-guide.md:212 and docs/adr/0014-terminal-font-choice.md:47
+        say the same points look the same in every face. At 13 pt and one device pixel
+        per unit, capitals bake at 10 px in JetBrains Mono and 9 px in the other two.
+        Minor, by reading: src/punt_lux/display/chosen_font.py:110 reads every face at
+        start, so Linux runs fc-match even when JetBrains Mono is chosen, for up to 5 s.
+        The double box break in menu-after-9.png is Inconsolata at 22 pt, before
+        5f26b463. It is fixed; JetBrains Mono at 22 pt is clean in sheet-22.png.
+        None of the author's four stated limits blocks.

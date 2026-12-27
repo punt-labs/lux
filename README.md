@@ -222,6 +222,10 @@ Services, your computer, Terminals opens a shell in its own Lux frame. Shells ke
 window restarts. The [user guide](docs/user-guide.md#terminals) has the
 details.
 
+For local terminal clients, the Hub also exposes
+`~/.punt-labs/lux/terminal-relay.sock`. It forwards the terminal stream to the
+separate `luxd-pty` daemon. The Display's default connection is unchanged.
+
 ## Keyboard Shortcuts
 
 Press Ctrl+Shift+K (Cmd+K on macOS) or choose **Help ▸ Keys** to see every
