@@ -171,7 +171,9 @@ def test_plain_text_is_corrected_like_styled_text(theme: LuxTheme, own: str) -> 
 
 @pytest.mark.parametrize("theme", LuxTheme.offered(), ids=lambda t: t.name)
 @pytest.mark.parametrize(
-    "glyph", ["\u2580", "\u2584", "\u259f", "\ue0b0", "\ue0d7"], ids=ascii
+    "glyph",
+    ["\u2580", "\u2584", "\u259f", "\u2801", "\u28ff", "\ue0b0", "\ue0d7"],
+    ids=ascii,
 )
 def test_block_graphics_keep_their_colour(theme: LuxTheme, glyph: str) -> None:
     view = TerminalView()

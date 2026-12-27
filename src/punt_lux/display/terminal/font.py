@@ -27,10 +27,14 @@ _FREETYPE_LOAD_COLOR = 1 << 8  # ImGuiFreeTypeLoaderFlags_LoadColor (imgui_freet
 
 _MONO = Path(imgui_bundle.__path__[0]) / "assets/fonts/Inconsolata-Medium.ttf"
 _FALLBACKS: tuple[tuple[str, bool], ...] = (  # (path, colour glyphs)
+    # Before the CJK face, whose Greek and Cyrillic are a full em wide.
+    ("/System/Library/Fonts/Menlo.ttc", False),  # mono Greek, Cyrillic, U+276F
     ("/System/Library/Fonts/Hiragino Sans GB.ttc", False),  # Chinese, kana
     ("/System/Library/Fonts/AppleSDGothicNeo.ttc", False),  # Hangul
-    ("/System/Library/Fonts/Menlo.ttc", False),  # mono prompt ornaments (U+276F)
     ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", False),  # symbols
+    # Symbols the faces above lack (U+23BF, U+23F5, U+29C9); macOS only.
+    ("/System/Library/Fonts/Apple Symbols.ttf", False),
+    ("/System/Library/Fonts/Supplemental/STIXTwoMath.otf", False),
     ("/System/Library/Fonts/Apple Color Emoji.ttc", True),  # emoji
     ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", False),
     ("/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf", False),

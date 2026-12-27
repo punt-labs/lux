@@ -66,6 +66,8 @@ class RealImguiPopups:
         io.set_ini_filename(None)
         io.display_size = imgui.ImVec2(*_DISPLAY)
         io.config_flags |= imgui.ConfigFlags_.docking_enable.value
+        # On macOS ImGui swaps Cmd and Ctrl; the tests inject Ctrl chords.
+        io.config_mac_osx_behaviors = False
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
         self._server = RenderLoop("/tmp/test-lux-popups-real.sock")
         self._closes = []
