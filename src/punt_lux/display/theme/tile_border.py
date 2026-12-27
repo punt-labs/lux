@@ -10,7 +10,7 @@ from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.tile_name import TileName
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from punt_lux.display.theme.lux_theme import LuxTheme
 
@@ -81,7 +81,7 @@ class TileBorder:
         imgui.pop_style_var()
 
     @contextmanager
-    def content_below_name(self) -> Iterator[None]:
+    def content_below_name(self) -> Generator[None]:
         """Clip what is painted inside to under the name. Call inside the tile.
 
         The name hangs below the border, past where ImGui clips scrolled
