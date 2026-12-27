@@ -1,0 +1,30 @@
+mission_id: m-2026-12-27-105
+status: closed
+type: implement
+created_at: "2026-12-27T03:09:03Z"
+updated_at: "2026-12-27T04:35:00Z"
+closed_at: "2026-12-27T04:35:00Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T03:09:03Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-2600
+write_set:
+    - tools/demo_class.py
+    - tests/tools/test_demo_class.py
+success_criteria:
+    - 'A test added first fails on the unchanged tool: .punt-labs/ethos/missions.jsonl, a file under .punt-labs/ethos/missions/ and a file under .punt-labs/ethos/provenance/ classify as exempt'
+    - 'Other ethos files stay non-exempt and are tested: .punt-labs/ethos/teams/lux.yaml, .punt-labs/ethos/missions.jsonl.bak, sub/.punt-labs/ethos/missions.jsonl'
+    - make check passes, with failing and passing test output recorded in the result
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: docs/WORKFLOW.md defines demo_exempt; tools/demo_class.py implements it. Mission records published into a PR must not trigger a demo.
