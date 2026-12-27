@@ -2,22 +2,21 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Protocol, Self, final
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, ClassVar, Protocol, Self, final
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 __all__ = ["Scale", "ScaledStyle"]
 
 
 class ScaledStyle(Protocol):
-    """The two factors ImGui draws its text at."""
+    """The factor ImGui draws all its text at."""
 
     @property
     def font_scale_dpi(self) -> float:
         """The desktop's scale; 1.0 where the system scales the framebuffer."""
-        ...
-
-    @property
-    def font_scale_main(self) -> float:
-        """Lux's font size setting."""
         ...
 
 
@@ -25,8 +24,8 @@ class ScaledStyle(Protocol):
 class Scale:
     """Turn a size designed at scale 1 into the size to draw.
 
-    ImGui scales text by both factors itself, so only bars, borders and
-    spacing go through here.
+    Text has its own size and ImGui scales it by the desktop's factor, so only
+    bars, borders and spacing go through here.
     """
 
     _factor: ClassVar[float] = 1.0
@@ -37,9 +36,28 @@ class Scale:
         return super().__new__(cls)
 
     @classmethod
-    def follow(cls, style: ScaledStyle) -> None:
-        """Take the factors of ``style``."""
-        cls._factor = style.font_scale_dpi * style.font_scale_main
+    def follow(cls, style: ScaledStyle, text: float = 1.0) -> None:
+        """Take the desktop's factor from ``style``.
+
+        ``text`` is the interface's text size as a multiple of its default size.
+        """
+        cls._factor = style.font_scale_dpi * text
+
+    @classmethod
+    def factor(cls) -> float:
+        """Return the factor in force."""
+        return cls._factor
+
+    @classmethod
+    @contextmanager
+    def at(cls, factor: float) -> Generator[None]:
+        """Turn sizes at ``factor`` for a ``with`` block."""
+        worn = cls._factor
+        cls._factor = factor
+        try:
+            yield
+        finally:
+            cls._factor = worn
 
     @classmethod
     def px(cls, size: float) -> float:

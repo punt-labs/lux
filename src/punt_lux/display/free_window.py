@@ -42,9 +42,9 @@ class FreeWindow:
     _MIN_BANDS: ClassVar[tuple[float, float]] = (8.0, 4.0)
     # A maximum no frame reaches, where only the minimum is wanted.
     _UNBOUNDED: ClassVar[float] = 1.0e9
-    # What a content-fit window freed again is given for its first pass: ImGui
+    # What a content-fit window that opens anew is given for its first pass: ImGui
     # measures stretching widgets against the size the window has, so a window
-    # that kept a tile's width fits to that width again unless it starts small.
+    # that kept its old width fits to that width again unless it starts small.
     _SEED_SIZE: ClassVar[tuple[float, float]] = (1.0, 1.0)
 
     @classmethod
@@ -76,30 +76,77 @@ class FreeWindow:
         cond = (imgui.Cond_.always if is_again else imgui.Cond_.first_use_ever).value
         slot = self._slot(frame)
         width, height = slot.size(*FramePresentation.initial_size(frame, imgui))
-        if is_again and self._is_sized_by_content(frame, imgui):
-            width, height = self._SEED_SIZE
         self._bound_fitted_size(frame, imgui, title, is_again=is_again)
         imgui.set_next_window_pos(slot.position(width, height), cond)
         imgui.set_next_window_size((width, height), cond)
 
+    def opens_anew(self, frame: Frame, imgui: Any, mode: Mode) -> bool:
+        """Return whether ``frame`` is sized as a new window would be this pass.
+
+        One that fits its content is when it is freed with no size of its own to
+        return to. Any frame Lux sized is when that was done in another font, or for
+        a picture where it now shows other content, or the reverse.
+
+        Args:
+            frame: The frame about to be painted, or being painted.
+            imgui: The ImGui module, or its scripted stand-in.
+            mode: How the layout places the frame; never a tile or full screen.
+        """
+        if mode is Mode.FREE_AGAIN:
+            return FramePresentation.initial_size(frame, imgui) == (0.0, 0.0)
+        return self.fits.is_outdated(frame)
+
+    def seed(self, frame: Frame, imgui: Any, title: str, mode: Mode) -> None:
+        """Size a frame that opens anew, leaving its position alone.
+
+        A picture frame takes the size it would open at; a frame that fits its
+        content starts small, for ``keep`` to fit. ImGui would pull a small window
+        hung over an edge back into sight, so the frame's own place is set again. A
+        frame docked with another is left where it is: ImGui undocks a window that
+        is given a place.
+
+        Args:
+            frame: The frame about to be painted.
+            imgui: The ImGui module, or its scripted stand-in.
+            title: The window label ImGui will draw; text after ``##`` is hidden.
+            mode: How the layout places the frame; one it moves is left to it.
+        """
+        self._bound_fitted_size(frame, imgui, title, is_again=True)
+        size = self._SEED_SIZE
+        if FramePresentation.opens_at_picture(frame):
+            opening = FramePresentation.initial_size(frame, imgui)
+            size = self._slot(frame).size(*opening)
+        imgui.set_next_window_size(size, imgui.Cond_.always.value)
+        window = imgui.internal.find_window_by_name(title)
+        is_own = mode in (Mode.FREE, Mode.FLOATING)
+        if window is not None and window.dock_node is None and is_own:
+            place = (window.pos.x, window.pos.y)
+            imgui.set_next_window_pos(place, imgui.Cond_.always.value)
+
     def keep(self, frame: Frame, imgui: Any, mode: Mode) -> None:
         """Fit a free or floating window to its content and hold it inside.
 
-        Call right after ``begin``. A frame freed again that fits its content was
-        seeded small by ``place``; it is given the one fitting pass a window that
-        opens for the first time gets.
+        Call right after ``begin``. A frame that opens anew and fits its content
+        was started small by ``seed``; it is given the one fitting pass a window
+        that opens for the first time gets, and is not seen during it.
 
         Args:
             frame: The frame being painted.
             imgui: The ImGui module, or its scripted stand-in.
             mode: How the layout places the frame; never a tile or full screen.
         """
-        if mode is Mode.FREE_AGAIN and self._is_sized_by_content(frame, imgui):
-            window = imgui.internal.get_current_window()
-            window.auto_fit_frames_x = window.auto_fit_frames_y = 1
-            window.auto_fit_only_grows = False
-        self.fits.follow(frame, imgui.internal.get_current_window(), imgui)
-        self._hold_inside(frame, imgui, mode)
+        window = imgui.internal.get_current_window()
+        is_anew = self.opens_anew(frame, imgui, mode)
+        if not is_anew:
+            self.fits.follow(frame, window, imgui)
+        else:
+            self.fits.begin_again(frame)
+            if not FramePresentation.opens_at_picture(frame):
+                window.auto_fit_frames_x = window.auto_fit_frames_y = 1
+                window.auto_fit_only_grows = False
+                window.hidden = True
+        is_refit = is_anew or self.fits.is_font_new
+        self._hold_inside(frame, imgui, mode, is_refit=is_refit)
 
     def max_height(self, frame: Frame) -> float:
         """Return the tallest a content-fit frame opens: a page reads top to bottom.
@@ -115,24 +162,23 @@ class FreeWindow:
             tallest = max(tallest, work_height - slot.top - self._PAGE_MARGIN)
         return slot.size(self.max_size[0], tallest)[1]
 
-    def _hold_inside(self, frame: Frame, imgui: Any, mode: Mode) -> None:
-        """Keep a window Lux placed inside the work area."""
+    def _hold_inside(
+        self, frame: Frame, imgui: Any, mode: Mode, *, is_refit: bool
+    ) -> None:
+        """Keep a window Lux placed, or gives another size, inside the work area."""
         if not self._slot(frame).is_bounded:
             return
         hold = WindowHold(imgui, self.work_area)
         if mode is Mode.FREE_AGAIN:
             hold.forget()
-        if mode in (Mode.FREE, Mode.FREE_AGAIN):
-            hold.keep_inside()
-        else:
-            hold.restored()
+        elif mode is not Mode.FREE:
+            hold.restored(is_returning=mode is Mode.RETURNING)
+        if is_refit:
+            hold.refit()
+        hold.keep_inside()
 
     def _slot(self, frame: Frame) -> CascadeSlot:
         return CascadeSlot(frame.cascade_index, self.work_area)
-
-    @staticmethod
-    def _is_sized_by_content(frame: Frame, imgui: Any) -> bool:
-        return FramePresentation.initial_size(frame, imgui) == (0.0, 0.0)
 
     def _bound_fitted_size(
         self, frame: Frame, imgui: Any, title: str, *, is_again: bool
@@ -148,7 +194,7 @@ class FreeWindow:
         """
         is_fit = FramePresentation.is_content_fit(frame)
         is_picture = FrameContents.of(frame).viewed_picture
-        if not (is_fit or is_picture or frame.hints.flags.get("auto_resize")):
+        if not (is_fit or is_picture or FramePresentation.is_auto_resize(frame)):
             return
         max_width = self.max_size[0]
         title_floor = TitleBarFloor(imgui).minimum_width(frame, title, max_width)
@@ -159,7 +205,7 @@ class FreeWindow:
         width = min(max(self._MIN_BANDS[0] * band, title_floor), max_width)
         imgui.set_next_window_size_constraints(
             (width, self._MIN_BANDS[1] * band),
-            (max_width, self._tallest(frame, imgui, title, is_again=is_again)),
+            self._largest(frame, imgui, title, is_again=is_again),
         )
 
     def _bound_auto_resized(
@@ -171,17 +217,23 @@ class FreeWindow:
                 (title_floor, 0.0), slot.size(self._UNBOUNDED, self._UNBOUNDED)
             )
 
-    def _tallest(
+    def _largest(
         self, frame: Frame, imgui: Any, title: str, *, is_again: bool
-    ) -> float:
-        """Return the height cap, never less than an open window already has.
+    ) -> tuple[float, float]:
+        """Return the size cap, never less than an open window already has.
 
-        The cap bounds a fit to content. It comes from the frame cascade slot,
-        which a restart can change under a window returned at its saved size. A
-        frame freed from a tile still has the tile height, so it is capped.
+        The cap bounds a fit to content. Its height comes from the frame's cascade
+        slot, which a restart can change under a window returned at its saved size.
+        Its width gives way only to one the user set, up to the work area's. A
+        frame that opens anew still has a size it gives up, so it is capped.
         """
-        cap = self.max_height(frame)
+        width, height = self.max_size[0], self.max_height(frame)
         window = imgui.internal.find_window_by_name(title)
         if window is None or is_again:
-            return cap
-        return max(cap, float(window.size_full.y))
+            return width, height
+        if self.fits.is_hand_sized(frame):
+            by_hand = float(window.size_full.x)
+            if self._slot(frame).is_bounded:
+                by_hand = min(by_hand, self.work_area.width)
+            width = max(width, by_hand)
+        return width, max(height, float(window.size_full.y))

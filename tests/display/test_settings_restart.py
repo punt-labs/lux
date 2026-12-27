@@ -14,6 +14,7 @@ import pytest
 from imgui_bundle import immapp
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.settings import INTERFACE_SIZE
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 from punt_lux.display.window_chrome import WindowChrome
@@ -77,7 +78,6 @@ _CHOICES: list[tuple[str, Callable[[WindowSettings], None], object]] = [
     ("current_theme", lambda s: s.apply_theme("light"), "light"),
     ("decorated", lambda s: s.set_decorated(decorated=False), False),
     ("opacity", lambda s: s.set_opacity(0.5), 0.5),
-    ("font_scale", lambda s: s.set_font_scale(1.3), 1.3),
     ("tile_names_shown", lambda s: s.toggle_tile_names(), False),
 ]
 
@@ -89,6 +89,51 @@ def test_each_setting_is_back_after_a_restart(
     choose(_started_display()._settings)
 
     assert getattr(_started_display()._settings, name) == expected
+
+
+def test_the_interface_face_and_size_are_back_after_a_restart() -> None:
+    first = _started_display()._settings.interface_font
+    first.choose_face("system")
+    first.grow()
+    first.grow()
+
+    second = _started_display()._settings.interface_font
+
+    assert (second.face, second.points) == ("system", INTERFACE_SIZE.default + 2.0)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "font_scale = 1.3",
+        "interface_size = 900",
+        'interface_face = "comic"',
+        "size = =",
+    ],
+)
+def test_an_old_or_bad_font_value_gives_the_default_and_one_warning(
+    tmp_path: Path, line: str
+) -> None:
+    path = tmp_path / ".punt-labs" / "lux" / "display.toml"
+    path.parent.mkdir(parents=True)
+    path.write_text(f"{line}\n")
+
+    display = _started_display()
+
+    font = display._settings.interface_font
+    assert (font.face, font.points) == ("inter", INTERFACE_SIZE.default)
+    errors = display.query_router.handle_query("list_errors", {}).result
+    assert errors is not None
+    assert [e["severity"] for e in errors["errors"]] == ["warning"]
+
+
+def test_the_window_loads_the_chosen_face_and_follows_later_choices() -> None:
+    font = _started_display()._settings.interface_font
+
+    callbacks = _params().callbacks
+
+    assert callbacks.load_additional_fonts == font.load
+    assert callbacks.pre_new_frame == font.follow
 
 
 def test_tile_frames_stays_off_and_back_on_stays_on() -> None:

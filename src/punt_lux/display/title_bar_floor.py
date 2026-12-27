@@ -53,7 +53,7 @@ class TitleBarFloor:
         if frame.hints.flags.get("no_title_bar", False):
             return 0.0
         with FontLoader.header_face():
-            text = self._imgui.calc_text_size(title, hide_text_after_double_hash=True).x
+            text = ElidedName.whole_width(self._imgui, title.partition("##")[0])
         left, right, reserved = self._bounds(frame)
         # The title's text ends at ``left + align * (width - left - right - text)
         # + text``; solve for the width that puts that end before the buttons.

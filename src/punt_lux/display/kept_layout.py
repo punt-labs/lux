@@ -56,7 +56,11 @@ class KeptLayout:
         content = self._saved.open(file, record_error)
         self._layout.restore(content.layout)
         self._floats.restore(content.windows)
-        self._fits.restore(hand_sized=content.hand_sized, floated=content.windows)
+        self._fits.restore(
+            hand_sized=content.hand_sized,
+            floated=content.windows,
+            outdated=content.outdated,
+        )
 
     def hold(self, *, is_dragging: bool) -> None:
         """Note the arrangement as it is now; a drag is one change, noted after."""
@@ -71,5 +75,8 @@ class KeptLayout:
 
     def _content(self) -> RoomsContent:
         return RoomsContent(
-            self._layout.snapshot(), self._floats.rects, self._fits.hand_sized
+            self._layout.snapshot(),
+            self._floats.rects,
+            self._fits.hand_sized,
+            self._fits.outdated,
         )

@@ -417,8 +417,8 @@ def test_the_wikilink_callback_is_installed_only_for_a_dialect_that_asks() -> No
     links = _links(_Browser(), _Errors())
     host = MarkdownHost(links, MarkdownReports.detached())
     sizes = MarkdownSizes()
-    plain = host.options(MarkdownDialect(), sizes, lambda _dir: None)
-    wiki = host.options(MarkdownDialect(wikilinks=True), sizes, lambda _dir: None)
+    plain = host.options(MarkdownDialect(), sizes)
+    wiki = host.options(MarkdownDialect(wikilinks=True), sizes)
     assert (
         plain.callbacks.on_wiki_link is None,
         wiki.callbacks.on_wiki_link is None,

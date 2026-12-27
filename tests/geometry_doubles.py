@@ -119,6 +119,7 @@ def fake_imgui_internal() -> SimpleNamespace:
             resize_border_held=-1,
             auto_fit_only_grows=True,
             scrollbar_y=False,
+            auto_fit_frames_x=0,
             auto_fit_frames_y=0,
         ),
     )

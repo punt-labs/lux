@@ -152,17 +152,17 @@ def test_a_cell_is_the_size_ghostty_draws_at_the_same_points() -> None:
     assert (cell.cell_w, cell.cell_h) == (round(0.6 * em), round(1.32 * em))
 
 
-@pytest.mark.parametrize("zoom", [0.5, 0.8, 1.5, 3.0])
+@pytest.mark.parametrize("size", [7.0, 32.0])
 @pytest.mark.usefixtures("loaded")
-def test_the_terminal_does_not_follow_the_interface_zoom(zoom: float) -> None:
+def test_the_terminal_does_not_follow_the_interface_size(size: float) -> None:
     with font.TerminalFont.worn():
         plain = imgui.get_font_size()
-    imgui.get_style().font_scale_main = zoom
+    imgui.get_style().font_size_base = size
 
     with font.TerminalFont.worn():
-        zoomed = imgui.get_font_size()
+        after = imgui.get_font_size()
 
-    assert zoomed == plain
+    assert after == plain
 
 
 @pytest.mark.parametrize("scale", [1.25, 2.0])

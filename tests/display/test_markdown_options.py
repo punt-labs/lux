@@ -26,7 +26,7 @@ def _options(
         return cast(
             "imgui_bundle.rich_md.MarkdownOptions", addons.with_markdown_options
         )
-    return host.options(dialect, sizes or MarkdownSizes(), lambda _dir: None)
+    return host.options(dialect, sizes or MarkdownSizes())
 
 
 def test_math_is_on_by_default() -> None:
@@ -49,7 +49,7 @@ def test_the_default_dialect_matches_rich_md_own_defaults() -> None:
 def test_body_text_takes_the_interface_size_and_rich_md_headings() -> None:
     fonts = _options().font_options
     defaults = imgui_bundle.rich_md.MarkdownFontOptions()
-    assert fonts.regular_size == FontLoader.BODY_SIZE
+    assert fonts.regular_size == FontLoader.size
     assert list(fonts.header_size_factors) == list(defaults.header_size_factors)
 
 

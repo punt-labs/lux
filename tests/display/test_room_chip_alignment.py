@@ -68,7 +68,6 @@ class _Draw:
 @dataclass(frozen=True, slots=True)
 class _Style:
     font_scale_dpi: float
-    font_scale_main: float = 1.0
 
 
 @pytest.fixture(params=[1.0, 1.5])
