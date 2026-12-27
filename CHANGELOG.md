@@ -42,6 +42,10 @@
 
 ### Fixed
 
+- `install.sh` no longer fails when OpenCode has only just started. The check
+  waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34.
+  `lux doctor` now waits up to a minute for each step, and `install.sh` checks
+  again while OpenCode is still loading.
 - Braille characters, which programs such as `btop` use for graphs and
   spinners, draw in a Lux terminal on macOS instead of a missing-glyph mark.
 - So do `⎿`, `⏵` and `⏺`, which Claude Code uses, and `⧉`.

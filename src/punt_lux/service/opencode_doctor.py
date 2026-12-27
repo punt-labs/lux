@@ -17,6 +17,9 @@ from punt_lux.service.repo_activation import Checkout
 
 __all__ = ["OpenCodeDoctor"]
 
+# A host the installer has just started took 34 s to load Lux and connect to it.
+_STARTUP_SECONDS = 60
+
 
 @dataclass(frozen=True, slots=True)
 class OpenCodeDoctor:
@@ -59,7 +62,7 @@ class OpenCodeDoctor:
 
     def _registry(self, host: str, operation: str) -> str:
         header = "x-opencode-directory:" + quote(str(Path.cwd()), safe="")
-        deadline = time.monotonic() + 6
+        deadline = time.monotonic() + _STARTUP_SECONDS
         while True:
             raw = self._run(host, ["api", operation, "-H", header])
             if operation not in ("plugin.list", "mcp.list"):
