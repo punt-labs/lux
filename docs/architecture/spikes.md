@@ -12,6 +12,7 @@ the governing design, see [Cross-host transport and trust](./target/crosshost.md
 | [Network connectivity and mTLS enrollment](./network-connectivity-spikes.md) | Done: five isolated prototypes compared recovery, persistence, and enrollment. See the [observed rows](./spike-evidence/network-spikes-excerpts.md) and [PL-2558](https://linear.app/punt-labs/issue/PL-2558). | The comparison did not select a connectivity approach or CA provider. It does not change the existing mTLS decision (DES-090). |
 | [Trust, enrollment and authorization](./trust-enrollment-spikes.md) | Done: five isolated models and four bounded follow-ups. See the evidence index below. | No architecture ratified. The two-network run required separate initial approvals for the two devices. |
 | [L2/L3 components](./l2-l3-component-spikes.md) | Six experiments with evidence (PL-2603 through PL-2608). The Local Signer and Display Locator show partial proof. | Isolated component tests, not an integrated stack or architecture decision. |
+| [Signer isolation](./spike-evidence/pl-2605-signer-isolation.md) | Partial proof: a containerized Buzz CLI signed through an outside signer without the key directory mounted; 47/50 and 46/50 sends accepted. Follow-up in [PL-2605](https://linear.app/punt-labs/issue/PL-2605). | No architecture ratified. A stand-in signer, with no adversarial testing of the container. |
 
 Trust run data: [shared signer](./spike-evidence/shared-signer-results.json),
 [receiver](./spike-evidence/receiver-evidence.json),
