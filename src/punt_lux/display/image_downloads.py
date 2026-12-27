@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 from punt_lux.display.pinned_fetch import PinnedFetch
 
 if TYPE_CHECKING:
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
 __all__ = ["ImageDownloads"]
 
@@ -111,29 +111,29 @@ class ImageDownloads:
         )
         return self
 
-    def download(self, url: str) -> rich_md.MarkdownDownloadResult:
+    def download(self, url: str) -> imgui_bundle.rich_md.MarkdownDownloadResult:
         """Return the state of the download of ``url``, starting it when due."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
-        result = rich_md.MarkdownDownloadResult()
+        result = imgui_bundle.rich_md.MarkdownDownloadResult()
         future = self._fetches.poll(url)
         if not future.done():
-            result.status = rich_md.MarkdownDownloadStatus.downloading
+            result.status = imgui_bundle.rich_md.MarkdownDownloadStatus.downloading
         elif (failure := future.exception()) is not None:
-            result.status = rich_md.MarkdownDownloadStatus.failed
+            result.status = imgui_bundle.rich_md.MarkdownDownloadStatus.failed
             result.error_message = str(failure) or type(failure).__name__
         else:
             result.fill_from_bytes(future.result())
-            result.status = rich_md.MarkdownDownloadStatus.ready
+            result.status = imgui_bundle.rich_md.MarkdownDownloadStatus.ready
         return result
 
     @staticmethod
-    def refuse() -> rich_md.MarkdownDownloadResult:
+    def refuse() -> imgui_bundle.rich_md.MarkdownDownloadResult:
         """Return the answer for an element that did not turn image downloads on."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
-        result = rich_md.MarkdownDownloadResult()
-        result.status = rich_md.MarkdownDownloadStatus.failed
+        result = imgui_bundle.rich_md.MarkdownDownloadResult()
+        result.status = imgui_bundle.rich_md.MarkdownDownloadStatus.failed
         result.error_message = "image downloads are off for this element"
         return result
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+import imgui_bundle
 import pytest
-from imgui_bundle import hello_imgui
 
 from punt_lux.display import process_lifecycle
 from punt_lux.display.connection.wake_gate import WakeGate
@@ -32,7 +32,9 @@ class _Parts:
         monkeypatch.setattr(process_lifecycle, "GlfwLibrary", lambda: self.glfw)
         self.params = MagicMock()
         self.params.app_shall_exit = False
-        monkeypatch.setattr(hello_imgui, "get_runner_params", lambda: self.params)
+        monkeypatch.setattr(
+            imgui_bundle.hello_imgui, "get_runner_params", lambda: self.params
+        )
         self.lifecycle = ProcessLifecycle(
             wake=self.wake,
             thread=self.thread,

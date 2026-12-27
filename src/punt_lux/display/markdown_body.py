@@ -42,22 +42,22 @@ class MarkdownBody:
 
     def paint(self) -> None:
         """Paint the block as the features it set ask."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
         features = self._elem.features
         text = self._texts.of(self._elem)
         if features.document is not None:
             self._document(text)
         elif features.fold is not None:
-            options = rich_md.FoldingTextOptions()
+            options = imgui_bundle.rich_md.FoldingTextOptions()
             options.start_folded = features.fold.start_folded
             options.fold_on_click_elsewhere = features.fold.fold_on_click_elsewhere
             options.animation_seconds = features.fold.animation_seconds
             with self._dressed():
-                rich_md.render_folding(self._elem.id, text, options)
+                imgui_bundle.rich_md.render_folding(self._elem.id, text, options)
         else:
             with self._dressed():
-                rich_md.render_raw(text)
+                imgui_bundle.rich_md.render_raw(text)
             self._fold_headings()
 
     @staticmethod
@@ -68,10 +68,12 @@ class MarkdownBody:
         A task list's box sits on the page, so its tick is drawn in ink, not in
         the colour a filled box draws its tick in.
         """
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
-        from imgui_bundle.imgui_color_text_edit import TextEditor
+        import imgui_bundle  # optional extra, absent on stripped builds
 
-        with LinkInk(imgui, rich_md).over(), CodeInk(imgui, TextEditor).over():
+        with (
+            LinkInk(imgui, imgui_bundle.rich_md).over(),
+            CodeInk(imgui, imgui_bundle.imgui_color_text_edit.TextEditor).over(),
+        ):
             ink = WornPalette.current().ink.as_tuple()
             imgui.push_style_color(imgui.Col_.check_mark.value, ink)
             try:
@@ -88,30 +90,34 @@ class MarkdownBody:
 
     def _fold_headings(self) -> None:
         """Fold every foldable heading when the block opens folded."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
         if self._folds.is_due(self._elem):
-            rich_md.fold_all_headings(folded=True)
+            imgui_bundle.rich_md.fold_all_headings(folded=True)
 
     def _document(self, text: str) -> None:
         """Paint the text as a document: contents panel, search, scrolling."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+        import imgui_bundle  # optional extra, absent on stripped builds
 
         settings = self._elem.features.document
         if settings is None:
             return
-        options = rich_md.DocumentOptions()
+        options = imgui_bundle.rich_md.DocumentOptions()
         options.toc = settings.toc
         options.toc_min_headings = settings.toc_min_headings
         options.toc_max_level = settings.toc_max_level
         options.narrow_width = settings.narrow_width
         options.search = settings.search
-        options.scroll_animation = rich_md.ScrollAnimation[settings.scroll_animation]
+        options.scroll_animation = imgui_bundle.rich_md.ScrollAnimation[
+            settings.scroll_animation
+        ]
         options.scroll_animation_seconds = settings.scroll_animation_seconds
         options.scroll_anchoring = settings.scroll_anchoring
         options.foldable_headings = self._elem.features.dialect.is_foldable
         height = self._fitted_height(settings.lines)
-        with rich_md.document(self._elem.id, imgui.ImVec2(0.0, height), options):
+        with imgui_bundle.rich_md.document(
+            self._elem.id, imgui.ImVec2(0.0, height), options
+        ):
             with self._dressed():
-                rich_md.render_raw(text)
+                imgui_bundle.rich_md.render_raw(text)
             self._fold_headings()

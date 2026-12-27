@@ -36,7 +36,7 @@ from punt_lux.wire.model.wikilink_interaction import WikilinkClicked
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
 SECRET = "token=hunter2"
 _SCENE = HubScopedKey(HubId("host-a", 1), "main")
@@ -106,8 +106,8 @@ def _doc(*, handled: bool = True) -> tuple[MarkdownElement, _Clicks]:
     return elem, clicks
 
 
-def _options(links: MarkdownLinks) -> rich_md.MarkdownOptions:
-    options: rich_md.MarkdownOptions | None = (
+def _options(links: MarkdownLinks) -> imgui_bundle.rich_md.MarkdownOptions:
+    options: imgui_bundle.rich_md.MarkdownOptions | None = (
         DisplaySetup.routing(MarkdownHost(links, MarkdownReports.detached()))
         .addons()
         .with_markdown_options

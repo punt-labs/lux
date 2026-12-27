@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Literal, cast
 
+import imgui_bundle
 import pytest
-from imgui_bundle import rich_md
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.markdown_host import MarkdownHost
@@ -18,12 +18,14 @@ from punt_lux.wire.model.elements.markdown_option_groups import (
 
 def _options(
     dialect: MarkdownDialect | None = None, sizes: MarkdownSizes | None = None
-) -> rich_md.MarkdownOptions:
+) -> imgui_bundle.rich_md.MarkdownOptions:
     host = MarkdownHost.detached()
     if dialect is None:
         addons = DisplaySetup.routing(host).addons()
         assert addons.with_markdown_options is not None
-        return cast("rich_md.MarkdownOptions", addons.with_markdown_options)
+        return cast(
+            "imgui_bundle.rich_md.MarkdownOptions", addons.with_markdown_options
+        )
     return host.options(dialect, sizes or MarkdownSizes(), lambda _dir: None)
 
 
@@ -36,7 +38,7 @@ def test_text_is_selectable_by_default() -> None:
 
 
 def test_the_default_dialect_matches_rich_md_own_defaults() -> None:
-    options, upstream = _options(), rich_md.MarkdownOptions()
+    options, upstream = _options(), imgui_bundle.rich_md.MarkdownOptions()
     assert (options.subscripts, options.superscripts, options.highlight) == (
         upstream.subscripts,
         upstream.superscripts,
@@ -46,7 +48,7 @@ def test_the_default_dialect_matches_rich_md_own_defaults() -> None:
 
 def test_body_text_takes_the_interface_size_and_rich_md_headings() -> None:
     fonts = _options().font_options
-    defaults = rich_md.MarkdownFontOptions()
+    defaults = imgui_bundle.rich_md.MarkdownFontOptions()
     assert fonts.regular_size == FontLoader.BODY_SIZE
     assert list(fonts.header_size_factors) == list(defaults.header_size_factors)
 

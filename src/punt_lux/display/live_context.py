@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast, final
+from typing import Self, cast, final
 
 from imgui_bundle import imgui
-
-if TYPE_CHECKING:
-    from imgui_bundle.imgui.internal import Window
 
 __all__ = ["LiveContext"]
 
@@ -35,15 +32,15 @@ class LiveContext:
         return self
 
     @property
-    def windows(self) -> list[Window]:
+    def windows(self) -> list[imgui.internal.Window]:
         """Every window ImGui has created in this context."""
         return list(self._context.windows)
 
     @property
-    def current_window(self) -> Window:
+    def current_window(self) -> imgui.internal.Window:
         """The window being built right now."""
         # The binding yields None outside a frame, though the stub says Window.
-        window = cast("Window | None", self._context.current_window)
+        window = cast("imgui.internal.Window | None", self._context.current_window)
         if window is None:
             msg = "no ImGui window is being built"
             raise RuntimeError(msg)
@@ -57,7 +54,7 @@ class LiveContext:
         a child that wants the keys then claims them for itself.
         """
         window = self.current_window
-        focused = cast("Window | None", self._context.nav_window)
+        focused = cast("imgui.internal.Window | None", self._context.nav_window)
         return focused is not None and focused == window.root_window
 
     @property
@@ -68,7 +65,7 @@ class LiveContext:
         return window.auto_fit_frames_x > 0 or bool(window.flags & always)
 
     @property
-    def hovered_window(self) -> Window | None:
+    def hovered_window(self) -> imgui.internal.Window | None:
         # absence is the contract: the pointer may be over no window.
         return self._context.hovered_window
 
