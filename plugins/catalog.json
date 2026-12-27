@@ -69,10 +69,11 @@
       "host_minimum": ["skills"],
       "inputs": [
         "plugins/pi/package.json",
+        "plugins/pi/index.ts",
         "plugins/shared/skills/lux/SKILL.md",
         "tools/opencode_release.py"
       ],
-      "features": ["cli-guidance"],
+      "features": ["cli-guidance", "native-status"],
       "checks": ["plugins/test/bundle.test.mjs", "plugins/test/install.test.mjs"]
     },
     "devin": {

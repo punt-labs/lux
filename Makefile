@@ -68,8 +68,21 @@ DESIGN_BASE ?= origin/main
 design-shadow: ## Report advisory design changes; never part of check
 	uv run --extra display oo-ratchet design diff $(LUX_SOURCES) --base-ref "$(DESIGN_BASE)"
 
-.PHONY: check-plugins format-plugins
-check-plugins: ## Verify the native package, scripts, types, lint, formatting and coverage
+.PHONY: check-plugins format-plugins check-plugin-pi lock-plugin-pi test-plugin-bundles test-plugin-pi
+lock-plugin-pi:
+	npm --prefix plugins/pi install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+check-plugin-pi:
+	npm --prefix plugins/pi ci --ignore-scripts --no-audit --no-fund --prefer-offline
+	npm --prefix plugins/pi run check
+
+test-plugin-pi:
+	npm --prefix plugins/pi run coverage
+
+test-plugin-bundles:
+	uv run --locked node --test plugins/test/bundle.test.mjs
+
+check-plugins: check-plugin-pi ## Verify the native package, scripts, types, lint, formatting and coverage
 	npm --prefix plugins/opencode ci --ignore-scripts --no-audit --no-fund --prefer-offline
 	npm --prefix plugins/opencode run check
 	npm --prefix plugins/opencode run coverage

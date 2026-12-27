@@ -1,4 +1,19 @@
 {
   "name": "@punt-labs/lux-pi",
-  "pi": { "skills": ["./skills"] }
+  "type": "module",
+  "pi": { "skills": ["./skills"], "extensions": ["./index.ts"] },
+  "scripts": {
+    "check": "prettier --check index.ts test.ts && tsc && eslint index.ts test.ts && npm run coverage",
+    "coverage": "c8 --all --include=index.ts --check-coverage --lines 100 --functions 100 --statements 100 --branches 96 node --experimental-strip-types --test test.ts"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@types/node": "22.19.15",
+    "c8": "12.0.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-n": "18.6.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  }
 }

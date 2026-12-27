@@ -25,6 +25,7 @@ def build(root: Path, version: str | None = None) -> None:
         "plugins/shared/skills",
         "plugins/pi",
         "plugins/pi/package.json",
+        "plugins/pi/index.ts",
         "plugins/devin",
         "plugins/devin/plugin.json",
         "plugins/devin/mcp.json",
@@ -80,6 +81,7 @@ def build(root: Path, version: str | None = None) -> None:
             shutil.copytree(skills, folder / "skills", symlinks=True)
             if host == "pi":
                 path = folder / "package.json"
+                shutil.copy(root / "plugins/pi/index.ts", folder / "index.ts")
             else:
                 path = folder / ".devin-plugin/plugin.json"
                 path.parent.mkdir()
@@ -88,6 +90,8 @@ def build(root: Path, version: str | None = None) -> None:
             expected = "@punt-labs/lux-pi" if host == "pi" else "lux"
             if meta.get("name") != expected or "version" in meta:
                 raise SystemExit(f"Unexpected {host} manifest name or version")
+            if host == "pi":
+                meta = {key: meta[key] for key in ("name", "type", "pi")}
             path.write_text(json.dumps({**meta, "version": version}) + "\n")
         for host in ("opencode", "pi", "devin"):
             folder = work / host
