@@ -1,0 +1,47 @@
+name: visual
+description: "Change what the Display paints, looking at the screen at every step"
+stages:
+  - name: reproduce
+    archetype: test
+    description: "Capture the fault on unchanged code"
+    write_set:
+      - ".tmp/visual/{feature}/"
+    context: >-
+      Reproduce {feature}. Run this branch's own code as a second, visible Lux
+      with its own HOME, socket and port under /tmp. Never restart, install over,
+      click or type into the operator's Lux. Do not add to or change
+      tools/demo_stack. Capture with `lux display screenshot` against the second
+      instance. Write a fixed probe that prints every affected character, and
+      record the exact start, capture and stop commands.
+    success_criteria:
+      - "a screenshot from the second Lux shows each fault, and the worker has read it"
+      - "probe file and start, capture and stop commands saved under .tmp/visual/{feature}/"
+      - "the second Lux is stopped and the operator's Lux was not touched"
+  - name: implement
+    archetype: implement
+    description: "Change one fault at a time and look after every change"
+    inputs_from: reproduce
+    write_set:
+      - "{target}"
+    context: >-
+      Implement {feature} in {target}. For each fault: write a failing test,
+      change the code, restart the second Lux, take a screenshot, read the image,
+      and repeat until a user would find it clean. Run the gates only after the
+      screen looks right.
+    success_criteria:
+      - "each fault has a test that failed before the fix and passes after"
+      - "final screenshot path reported, with a verdict for each character"
+      - "make check passes"
+      - "first commit within 30 minutes"
+  - name: inspect
+    archetype: report
+    description: "Judge the screen independently"
+    inputs_from: implement
+    write_set:
+      - ".tmp/visual/{feature}/inspection.md"
+    context: >-
+      Start your own second Lux from this branch, take your own screenshot of the
+      probe and judge it as a user. Do not rely on the implementer's images.
+    success_criteria:
+      - "a pass or fail verdict for every probed character, with your screenshot path"
+      - "clipping, overlap and misalignment reported with file:line where known"
