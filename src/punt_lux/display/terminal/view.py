@@ -157,6 +157,7 @@ class TerminalView:
         if LiveContext().focus_is_on_root_of_current:
             imgui.set_window_focus()
         focused = imgui.is_window_focused()
+        self._buffer.screen.settle()  # before any key or wheel can scroll
         if focused and (hovered or not imgui.is_mouse_clicked(imgui.MouseButton_.left)):
             self._handle_keys()
         captured = self._buffer.input.mouse_captured
@@ -205,7 +206,8 @@ class TerminalView:
                 )
             )
             return
-        if hovered and (wheel := imgui.get_io().mouse_wheel):
+        in_reach = hovered or self._buffer.screen.dragging
+        if in_reach and (wheel := imgui.get_io().mouse_wheel):
             self._wheel(wheel)
         cols, rows = self.size
         self._buffer.screen.follow_mouse(grid, (cols, rows), hovered=hovered)
@@ -214,6 +216,8 @@ class TerminalView:
         """Scroll back, or send arrows to an alternate-screen program (xterm 1007)."""
         screen = self._buffer.screen
         if screen.on_alternate_screen and self._buffer.term.mode(1007):
+            if screen.dragging:  # the mouse is ours: no arrows for the program
+                return
             key = lib.GHOSTTY_KEY_ARROW_UP if wheel > 0 else lib.GHOSTTY_KEY_ARROW_DOWN
             for _ in range(WHEEL_SCROLL_LINES):
                 self._buffer.input.key(key, 0, None, lib.GHOSTTY_KEY_ACTION_PRESS)

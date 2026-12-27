@@ -12217,7 +12217,7 @@ the new rules.
 tool now follows imports through `__init__.py`. Each still imports cleanly alone.
 They are recorded as debt, not fixed here.
 
-## DES-152: Selecting copies, and programs may write the clipboard but not read it
+## DES-153: Selecting copies, and programs may write the clipboard but not read it
 
 **Status:** ACCEPTED
 
@@ -12236,8 +12236,12 @@ outer terminal's clipboard (OSC 52) was ignored.
 
 1. *Finishing a selection copies it.* A drag copies when the button comes up; a
    double-clicked word and a triple-clicked line copy on that click. There is no
-   setting, notice or prompt, and the text stays highlighted. A plain click, or a
-   drag that never left its cell, leaves the clipboard alone.
+   setting, notice or prompt, and the text stays highlighted. A plain click leaves
+   the clipboard alone. A drag has moved once the pointer is on another cell or
+   the user scrolled the view; output arriving under a still pointer is not
+   movement. A drag Lux began keeps the mouse until the button is up, even if
+   Shift comes up first, and then the program has it again. One that ended while
+   the terminal was hidden copies nothing.
 2. *A program's OSC 52 write sets the clipboard of the Display that shows the
    terminal*, whether its frame is focused, docked or in another Room. Clipboard,
    primary and selection all mean the one clipboard. The terminal service's own
