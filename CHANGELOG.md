@@ -40,6 +40,9 @@
 
 ### Fixed
 
+- `install.sh` no longer fails when OpenCode has only just started. The check
+  waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34. It now
+  waits up to a minute, and goes on as soon as Lux is ready.
 - The tails of letters such as g, p and y are no longer cut off in tile borders.
 - A shell opened in Lux no longer inherits `TMUX` variables from the terminal
   service, so tmux starts in it normally.
