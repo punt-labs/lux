@@ -125,7 +125,10 @@ export class Wake {
   settled(aborted: boolean): void {
     if (aborted) {
       this.#interrupted = this.#owner?.hub.notices?.revision ?? 0
+      const rearm = this.status === 'on' && this.#owner?.hub.notices?.pending
       this.#floor = Math.max(this.#floor, this.#interrupted)
+      // The Hub coalesces a nonempty inbox until a checkpoint requests a new edge.
+      if (rearm) void this.#start()
       return
     }
     this.#consider(this.#generation)

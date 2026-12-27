@@ -59,6 +59,28 @@ await test('off by default, fresh checkpoint, one fixed notice per burst', async
   await w.stop()
 })
 
+await test('interruption checkpoints an unread burst so the next publication can wake', async (): Promise<void> => {
+  const f = new Fixture()
+  f.consent = true
+  const wake = new Wake(f)
+  let armed = false
+  f.owner.hub.checkpoint = async (): Promise<number> => {
+    armed = f.notices.pending
+    return f.notices.revision
+  }
+  await wake.attach(f.owner)
+  f.event()
+  await setImmediate()
+  wake.settled(true)
+  await setImmediate()
+  assert.equal(f.messages.length, 1)
+  assert.ok(armed)
+  f.event()
+  await setImmediate()
+  assert.equal(f.messages.length, 2)
+  await wake.stop()
+})
+
 await test('idle delivery honors interrupt, drained input and lost ownership', async (): Promise<void> => {
   const f = new Fixture()
   f.consent = true

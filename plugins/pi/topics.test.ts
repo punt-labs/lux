@@ -80,6 +80,43 @@ await test('an ambiguous acknowledgement is reconciled in either direction', asy
   }
 })
 
+await test('a rejected topic cannot starve another unsubscribe', async (): Promise<void> => {
+  const f = new Fixture()
+  const owner = f.owner()
+  await f.topics.restore(owner)
+  await f.topics.change(owner, 'board', true)
+  const calls: string[] = []
+  owner.hub.call = async (name: string, args: Record<string, unknown>) => {
+    calls.push(`${name}:${String(args.topic)}`)
+    return { content: [], isError: args.topic === 'blocked' }
+  }
+  await assert.rejects(f.topics.change(owner, 'blocked', true), /Retrying/)
+  await f.topics.change(owner, 'board', false)
+  assert.equal(calls[1], 'topic_unsubscribe:board')
+  await f.topics.change(owner, 'other', true)
+  assert.ok(calls.includes('topic_subscribe:other'))
+  await f.topics.stop()
+})
+
+await test('cancellation during save or authorization undoes the new subscription', async (): Promise<void> => {
+  for (const stage of ['save', 'authorize']) {
+    const f = new Fixture()
+    const owner = f.owner()
+    await f.topics.restore(owner)
+    const cancel = new AbortController()
+    if (stage === 'save')
+      f.save = async (value: string): Promise<void> => {
+        f.saved = value
+        cancel.abort()
+      }
+    else owner.authorize = async (): Promise<void> => cancel.abort()
+    await assert.rejects(f.topics.change(owner, 'board', true, cancel.signal), { name: 'AbortError' })
+    assert.deepEqual(f.calls, [])
+    assert.equal(f.saved, '[]')
+    await f.topics.stop()
+  }
+})
+
 await test('a refused restore leaves an owner available for unsubscribe', async (): Promise<void> => {
   const f = new Fixture()
   const owner = f.owner()

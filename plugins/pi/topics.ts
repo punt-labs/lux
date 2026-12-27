@@ -48,14 +48,53 @@ export class Topics {
       signal.throwIfAborted()
       if (owner !== this.#owner) throw Error('Lux owner changed.')
       if (this.#unreadable) throw Error('Lux topic preferences unreadable. Retrying.')
-      if (on) this.#desired.add(topic)
-      else this.#desired.delete(topic)
-      this.#dirty = true
-      await this.#sync(500)
+      const previous = this.#desired.has(topic)
+      this.#set(topic, on)
+      try {
+        await this.#sync(500, signal, topic)
+        signal.throwIfAborted()
+      } catch (error) {
+        if (signal.aborted && !owner.lost.aborted) {
+          // The atomic save may already have landed. Restore the previous choice
+          // before letting a later command run; reconcile any uncertain reply.
+          this.#set(topic, previous)
+          await this.#sync(500).catch((): undefined => undefined)
+          signal.throwIfAborted()
+        }
+        throw error
+      }
     })
   }
 
-  async #sync(delay: number): Promise<void> {
+  #set(topic: string, on: boolean): void {
+    if (on) this.#desired.add(topic)
+    else this.#desired.delete(topic)
+    this.#dirty = true
+  }
+
+  async #reconcile(owner: Owner, signal: AbortSignal): Promise<void> {
+    const topics = new Set([...this.#uncertain, ...this.#live, ...this.#desired])
+    for (const on of [false, true]) {
+      for (const topic of topics) {
+        if (this.#desired.has(topic) !== on || (on && this.#dirty)) continue
+        if (!this.#uncertain.has(topic) && this.#live.has(topic) === on) continue
+        signal.throwIfAborted()
+        await owner.authorize()
+        signal.throwIfAborted()
+        this.#uncertain.add(topic)
+        const result = await owner.hub
+          .call(on ? 'topic_subscribe' : 'topic_unsubscribe', { topic }, signal)
+          .catch((): undefined => undefined)
+        signal.throwIfAborted()
+        if (!result || result.isError) continue
+        this.#uncertain.delete(topic)
+        if (on) this.#live.add(topic)
+        else this.#live.delete(topic)
+      }
+    }
+  }
+
+  async #sync(delay: number, signal?: AbortSignal, requested?: string): Promise<void> {
     clearTimeout(this.#timer)
     const owner = this.#owner
     if (this.#closed || !owner) return
@@ -74,24 +113,8 @@ export class Topics {
           )
         : Promise.resolve(true)
       this.#dirty = !(await pending)
-      if (!owner.lost.aborted) {
-        for (const topic of new Set([...this.#uncertain, ...this.#live, ...this.#desired])) {
-          const on = this.#desired.has(topic)
-          if ((!this.#uncertain.has(topic) && on === this.#live.has(topic)) || (on && this.#dirty)) continue
-          await owner.authorize()
-          owner.lost.throwIfAborted()
-          this.#uncertain.add(topic)
-          const result = await owner.hub.call(
-            on ? 'topic_subscribe' : 'topic_unsubscribe',
-            { topic },
-            owner.lost,
-          )
-          if (result.isError) throw Error('Lux subscription refused.')
-          this.#uncertain.delete(topic)
-          if (on) this.#live.add(topic)
-          else this.#live.delete(topic)
-        }
-      }
+      if (!owner.lost.aborted) await this.#reconcile(owner, signal ?? owner.lost)
+      if (this.#uncertain.size) throw Error('Pending Lux subscriptions.')
       if (this.#dirty) throw Error('Subscription save failed.')
     } catch {
       const message = this.#unreadable
@@ -108,6 +131,13 @@ export class Topics {
         }, delay)
         this.#timer.unref()
       }
+      if (
+        requested &&
+        !this.#dirty &&
+        !this.#uncertain.has(requested) &&
+        this.#live.has(requested) === this.#desired.has(requested)
+      )
+        return
       throw Error(message)
     }
   }

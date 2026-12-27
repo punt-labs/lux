@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { crc32, deflateSync } from 'node:zlib'
 import { formatResult } from '../src/results.ts'
-import { capture, existingCaptures, expectedDirectory, preview } from '../src/preview.ts'
+import { capture as readPng, existingCaptures, expectedDirectory, preview } from '../src/preview.ts'
 import { present } from '../src/presentation.ts'
 import type { Plugin } from '@opencode/plugin/tui'
 
@@ -48,8 +48,8 @@ test('a capture must have a new name and pass the private PNG checks', async (t)
   await mkdir(dir, { mode: 0o700 })
   const path = join(dir, 'lux-screenshot-123abc_d.png')
   await writeFile(path, png(), { mode: 0o600 })
-  assert.deepEqual(await capture(path, before), png())
-  await assert.rejects(capture(path, await existingCaptures()), /Invalid/)
+  assert.deepEqual(await readPng(path, before), png())
+  await assert.rejects(readPng(path, await existingCaptures()), /Invalid/)
 })
 
 test('a thin bright frame on the dark Lux canvas remains visible in a thumbnail', async (t) => {

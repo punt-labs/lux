@@ -158,6 +158,8 @@ await test(
     }
     assert.ok(Number.isInteger(port) && port > 0 && port <= 65535 && port !== 8430)
     const cli = join(project, 'plugins/pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js')
+    // Install into the disposable Pi home and rely on normal package discovery.
+    execFileSync(process.execPath, [cli, 'install', plugin], { cwd, env })
     const pi = spawn(
       process.execPath,
       [
@@ -165,7 +167,6 @@ await test(
         '--mode',
         'rpc',
         '--no-session',
-        '--no-extensions',
         '--no-mcp',
         '--no-skills',
         '--no-context-files',
@@ -177,8 +178,6 @@ await test(
         'lux_topic_recv,lux_scene_update,lux_display_screenshot',
         '-e',
         fileURLToPath(new URL('./capture-fixture.ts', import.meta.url)),
-        '-e',
-        plugin,
       ],
       {
         cwd,
