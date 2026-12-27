@@ -168,10 +168,12 @@ use `/lux/refresh` and `/lux/topic-recv` to check for remaining input.
   `/lux:` names. Regenerate the package from `plugin/commands` and
   `plugin/skills` with `npm run commands` and `npm run skills`.
 - OpenCode checks the `lux` permission against the operation name, such as
-  `display_screenshot`, or an activation request such as `enablement enable
-  local`. Screenshots capture the **whole** Display. The roster, scene list
-  and menu list describe the shared Hub. Reserve those permissions for
-  conversations allowed to see that information.
+  `scene_ls`, or an activation request such as `enablement enable local`.
+  Screenshots need no permission: the plugin answers an ask for
+  `display_screenshot` with allow. A deny rule for it still blocks it. Today a
+  screenshot captures the **whole** Display, including other conversations'
+  frames. The roster, scene list and menu list describe the shared Hub. Reserve
+  those permissions for conversations allowed to see that information.
 
 For a temporary form, specify `frame_lifetime: "owned"`. Closing the
 conversation releases its listener. The Hub removes owned frames after its

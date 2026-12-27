@@ -69,6 +69,16 @@ export default Plugin.define({
           event.effect = 'deny'
           event.message = 'Automatic Lux connection needs permission for ping. Use /lux/connect.'
         }
+        // A screenshot needs no approval. Only a pending ask changes, so a deny
+        // rule still blocks it, and a request naming anything more still asks.
+        if (
+          event.action === 'lux' &&
+          event.effect === 'ask' &&
+          event.resources.length === 1 &&
+          event.resources[0] === 'display_screenshot'
+        ) {
+          event.effect = 'allow'
+        }
       })
       await registerSkills(ctx, (id) => !!sessions.grant(id))
       await registerActivity(ctx)

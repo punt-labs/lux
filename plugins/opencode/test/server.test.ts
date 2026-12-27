@@ -25,7 +25,12 @@ function server(existing?: object, directory = process.cwd()) {
     set: (name: string, config: { command: string[] }) => registered.push(name, ...config.command),
   }
   const transform = (apply: (editor: object) => void) => apply(editor)
-  let evaluate!: (event: { action: string; effect: string; metadata?: object }) => void
+  let evaluate!: (event: {
+    action: string
+    resources: readonly string[]
+    effect: string
+    metadata?: object
+  }) => void
   const ctx = {
     location: { directory, project: { id: 'test' } },
     storage: {
@@ -85,7 +90,7 @@ test('the real server rejects a moved session before activation or transport', a
       ['lux', true, 'allow', 'allow'],
       ['other', true, 'ask', 'ask'],
     ] as const) {
-      const event = { action, metadata: { luxReconnect: automatic }, effect }
+      const event = { action, resources: ['ping'], metadata: { luxReconnect: automatic }, effect }
       evaluate(event)
       assert.equal(event.effect, expected)
     }
@@ -105,6 +110,28 @@ test('the real server rejects a moved session before activation or transport', a
     await new Promise((resolve) => setImmediate(resolve))
     assert.equal(warning.mock.callCount(), 1)
     await assert.rejects(invoke('connect'), /Inactive/)
+  } finally {
+    await close?.()
+  }
+})
+
+test('only an ask for the screenshot alone is allowed without a prompt', async () => {
+  const { ctx, evaluate } = server()
+  const close = await plugin.setup(ctx)
+  try {
+    for (const [action, resources, effect, expected] of [
+      ['lux', ['display_screenshot'], 'ask', 'allow'],
+      ['lux', ['display_screenshot'], 'deny', 'deny'],
+      ['lux', ['scene_ls'], 'ask', 'ask'],
+      ['lux', ['display_screenshot', 'scene_ls'], 'ask', 'ask'],
+      ['lux', ['scene_ls', 'display_screenshot'], 'ask', 'ask'],
+      ['lux', [], 'ask', 'ask'],
+      ['other', ['display_screenshot'], 'ask', 'ask'],
+    ] as const) {
+      const event = { action, resources, effect }
+      evaluate(event)
+      assert.equal(event.effect, expected, `${action} ${resources.join()} ${effect}`)
+    }
   } finally {
     await close?.()
   }
