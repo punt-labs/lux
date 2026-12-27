@@ -28,22 +28,26 @@ class GlyphFit:
     @classmethod
     def measure(cls, glyph: str, size: float, cell_w: float) -> Self:
         face = imgui.get_font().get_font_baked(size).find_glyph(ord(glyph))
+        advances_a_cell = abs(face.advance_x - cell_w) <= _SLACK
+        if advances_a_cell and cls._may_lean_out(glyph, face, cell_w):
+            return cls(advances_a_cell=True)
         left = min(0.0, face.x0)  # ink may start before the pen and run past it
-        width = cls._width_to_fit(glyph, face)
+        width = max(face.advance_x, face.x1) - left
         if width > cell_w + _SLACK:
             return cls(advances_a_cell=False, scale=cell_w / width, left=left)
-        return cls(advances_a_cell=abs(face.advance_x - cell_w) <= _SLACK)
+        return cls(advances_a_cell=advances_a_cell)
 
     @staticmethod
-    def _width_to_fit(glyph: str, face: imgui.ImFontGlyph) -> float:
-        """Return how much of ``glyph`` has to fit its cell.
+    def _may_lean_out(glyph: str, face: imgui.ImFontGlyph, cell_w: float) -> bool:
+        """Whether a glyph that advances one cell keeps its size, ink and all.
 
-        For a letter that is its advance: a slanted one leans out by design, and
-        one smaller letter in a word shows. For a symbol it is the ink as well.
+        A slanted letter leans out by design, and one smaller letter in a word
+        shows. A symbol may cover part of one device pixel on either side: its
+        ink is measured in whole pixels, so one as wide as its cell passes it.
         """
-        if glyph.isalpha():
-            return face.advance_x
-        return max(face.advance_x, face.x1) - min(0.0, face.x0)
+        pixel = 1.0 / imgui.get_io().display_framebuffer_scale.x + _SLACK
+        over = max(-face.x0, face.x1 - cell_w)
+        return glyph.isalpha() or over <= pixel
 
     def draw(self, dl: imgui.ImDrawList, at: ImVec2, ink: int, text: str) -> None:
         """Draw ``text`` in the cell at ``at``, shrunk when this glyph is wider."""

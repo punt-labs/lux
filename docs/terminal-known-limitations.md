@@ -62,7 +62,7 @@ terminal; P2 is polish.
 | 3.14 | Inline images (kitty graphics, sixel) | P2 | missing | Ghostty decodes kitty graphics; nothing draws them. |
 | 3.15 | No padding or margin around the grid | P2 | missing | |
 | 3.16 | Bell | P2 | missing | No visual or sound bell. |
-| 3.17 | A slanted letter can lean past its cell | P2 | partial | By design: a letter that advances one cell keeps its size, so its ink may lean over the edge. Symbols are shrunk to their cell. |
+| 3.17 | A slanted letter can lean past its cell | P2 | partial | By design: a letter that advances one cell keeps its size, so its ink may lean over the edge. A symbol is shrunk to its cell when it passes the edge by more than one device pixel. |
 
 ## 4. Scrollback and selection
 

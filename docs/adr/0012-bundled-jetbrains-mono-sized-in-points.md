@@ -45,7 +45,9 @@ text about a quarter smaller than the same 13 in Ghostty.
 - **Fit a letter by its advance, a symbol by its ink.** A slanted letter that
   advances one cell keeps its size, though its ink may lean past the edge: one
   smaller letter in a word shows. A symbol whose ink is wider than its cell is
-  still shrunk to it.
+  still shrunk to it. One that advances one cell may pass the edge by one device
+  pixel: an em dash is as wide as the cell, and its ink is measured in whole
+  pixels.
 
 A dense Linux screen needs nothing more. hello_imgui documents that it sets
 `style.font_scale_dpi` to the screen's pixels per inch over 96, and ImGui
