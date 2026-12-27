@@ -90,6 +90,12 @@ Retries start at half a second and double up to 30 seconds, then continue
 every 30 seconds until success or `/lux/disconnect`. No failed command is
 replayed. A disabled checkout stays inactive until enabled again.
 
+Removing or replacing a watched `.punt-labs/lux` or `.punt-labs/local/lux`
+directory retires the current connection. Lux cannot tell whether the old
+directory contained a short-lived opt-out just before it moved. This does
+not change your saved connection choice. A fresh connection checks the
+current directories, not a renamed backup.
+
 `/lux/disconnect` ends this conversation's connection and turns off automatic
 connection for this checkout and terminal profile. Other live conversations
 stay connected. Use `/lux/connect` to reverse an explicit disconnect.
