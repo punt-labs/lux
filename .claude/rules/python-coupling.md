@@ -5,6 +5,8 @@ paths:
 
 # Module Coupling Standards
 
+**Updated:** 2026-11-19
+
 ## PL-CU-1: Efferent Coupling (Fan-Out)
 
 **Statement**: A module should not import from too many other internal
@@ -15,24 +17,13 @@ the rest of the system — a change in any dependency can break it.
 
 - Pass: module imports from <= 10 internal modules
 - Pass (`__main__.py`): <= 15 (CLI entry points legitimately wire many modules)
-- Pass (three wiring hubs configured in `pyproject.toml`): <= 20
 - Fail: module imports from > 10 internal modules (> 15 for `__main__.py`)
 
 **Tooling**:
 
-- `oo-ratchet coupling` — `efferent_coupling` metric
+- `tools/oo_coupling.py` — `efferent_coupling` metric
 - Fix: extract a facade or mediator that the module imports instead of
   importing each dependency directly
-
-Lux uses `punt-oo-ratchet` 0.15.0 with `stateless-values = "any"` to retain
-the broad stateless-value LCOM exemption. Exact-path hub caps live in
-`[tool.oo-ratchet.coupling.caps]`. Run `make update-coupling` after improvements;
-use repository-relative paths with
-`make bless-coupling FILES=src/punt_lux/a.py,src/punt_lux/b.py REASON="explanation"`
-for an audited bounded bless (`coupling rebaseline --file ... --reason ...`).
-Metrics above both their cap and baseline are refused. `efferent_coupling`,
-`public_names`, `max_lcom` and `avg_lcom` are ceilings: a rise that stays at or
-under the target passes.
 
 ## PL-CU-2: Circular Imports
 
@@ -48,7 +39,7 @@ runtime `ImportError` when import order is wrong.
 
 **Tooling**:
 
-- `oo-ratchet coupling` — `circular_imports` metric (1 if in cycle, 0 if not)
+- `tools/oo_coupling.py` — `circular_imports` metric (1 if in cycle, 0 if not)
 - Fix: break the cycle by extracting shared types into a separate module
   that both sides import, or use `TYPE_CHECKING` guards for annotation-only
   imports
@@ -69,7 +60,7 @@ maintain module.
 
 **Tooling**:
 
-- `oo-ratchet coupling` — `public_names` metric
+- `tools/oo_coupling.py` — `public_names` metric
 - Fix: make internal helpers private (prefix with `_`), use `__all__` to
   control exports explicitly, extract internal utilities into separate modules
 
@@ -89,4 +80,4 @@ legitimately have high fan-in; implementation modules should not.
 **Tooling**:
 
 - LLM review: check import graph for high fan-in implementation modules
-- Future: afferent coupling metric in `oo-ratchet coupling`
+- Future: afferent coupling metric in `oo_coupling.py`
