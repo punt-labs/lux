@@ -275,6 +275,7 @@ def test_a_new_program_holds_no_other_master(rig: HandoverRig) -> None:
     _restarted(rig)
 
     session = rig.new("After")
+    _settle(rig)  # a starting shell opens and closes files of its own
 
     pid = next(item["pid"] for item in rig.listed() if item["session"] == session)
     held = [str(entry.readlink()) for entry in Path(f"/proc/{pid}/fd").iterdir()]
