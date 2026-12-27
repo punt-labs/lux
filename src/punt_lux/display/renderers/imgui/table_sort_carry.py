@@ -12,6 +12,8 @@ from punt_lux.display.replica.table_state import TableState
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from punt_lux.display.renderers.imgui.table_heading import TableHeading
+
 __all__ = ["TableSortCarry"]
 
 
@@ -44,15 +46,15 @@ class TableSortCarry:
         self._table.save_sort(live, columns)
         return live
 
-    def header_row(self, columns: Sequence[str], *, reset_has_run: bool) -> None:
+    def header_row(self, heading: TableHeading, *, reset_has_run: bool) -> None:
         """Draw the header row; carry a click in it, else restore after a reset."""
         before = self.live()
-        imgui.table_headers_row()
+        heading.draw()
         after = self.live()
         if after != before:
-            self._table.save_sort(after, columns)
+            self._table.save_sort(after, heading.columns)
         elif reset_has_run:
-            self._restore(columns)
+            self._restore(heading.columns)
 
     @staticmethod
     def live() -> SortSpecs:

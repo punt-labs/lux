@@ -6,6 +6,10 @@ right- or centre-aligned cell moves the cursor by the room left in the column
 after the text; a selectable first column uses ImGui's selectable text
 alignment instead. Text colour is a pushed style colour; a cell background is
 the table's per-cell background. A cell with no styling touches no ImGui state.
+
+A sortable table draws its sort arrow at a heading's right edge, so its right-
+and centre-aligned columns keep that much room there, in every cell as in the
+heading, whether or not the column is the sorted one.
 """
 
 from __future__ import annotations
@@ -26,6 +30,8 @@ __all__ = ["CellPainter"]
 
 # How far along the free space the text starts: 0 = left edge, 1 = right edge.
 _ALIGN_FRACTION: dict[Align, float] = {"left": 0.0, "center": 0.5, "right": 1.0}
+# ImGui's sort arrow is this much of the font size wide, plus the frame padding.
+_ARROW_SCALE = 0.65
 
 
 @final
@@ -34,11 +40,13 @@ class CellPainter:
 
     _style: TableStyle
     _colors: CellColors
-    __slots__ = ("_colors", "_style")
+    _sortable: bool
+    __slots__ = ("_colors", "_sortable", "_style")
 
-    def __new__(cls, style: TableStyle) -> Self:
+    def __new__(cls, style: TableStyle, *, sortable: bool = False) -> Self:
         self = super().__new__(cls)
         self._style = style
+        self._sortable = sortable
         self._colors = CellColors.of_style(style)
         return self
 
@@ -54,28 +62,48 @@ class CellPainter:
         ``label_at`` instead.
         """
         look = self._colors.of(row_id, column)
-        shift = self._room(self._style.align_of(column), text) if shift_cursor else 0.0
-        if look.is_plain and shift == 0.0:
-            yield
-            return
-        look.fill.apply()
+        shift = self.label_offset(column, text) if shift_cursor else 0.0
+        if not look.is_plain:
+            look.fill.apply()
         if shift:
             imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + shift)
-        look.text.push()
+        if not look.is_plain:
+            look.text.push()
         try:
             yield
         finally:
-            look.text.pop()
+            if not look.is_plain:
+                look.text.pop()
+        if shift_cursor:
+            self.keep_arrow_room(column)
 
     def label_offset(self, column: int, text: str) -> float:
-        """Return how far a selectable's label sits right of the cell start.
+        """Return how far ``text`` starts right of the cell start to be aligned.
 
         ``0.0`` for a left-aligned column, and when the text fills the column. A
         span-all selectable aligns its own label against the whole row, so an
         aligned first column draws the selectable empty and places the label
         itself.
         """
-        return self._room(self._style.align_of(column), text)
+        align = self._style.align_of(column)
+        if align == "left":
+            return 0.0
+        room = imgui.get_content_region_avail().x - self._arrow_room(column)
+        return max(room - imgui.calc_text_size(text).x, 0.0) * _ALIGN_FRACTION[align]
+
+    def is_aligned(self, column: int) -> bool:
+        """Report whether ``column`` places its text away from the left edge."""
+        return self._style.align_of(column) != "left"
+
+    def keep_arrow_room(self, column: int) -> None:
+        """Count the arrow's room into the width of the text just drawn.
+
+        A column that fits its content is then wide enough for the text and the
+        arrow beside it.
+        """
+        if room := self._arrow_room(column):
+            imgui.same_line(0.0, 0.0)
+            imgui.dummy(imgui.ImVec2(room, 0.0))
 
     @staticmethod
     def selectable_size(row_texts: Iterable[str]) -> imgui.ImVec2:
@@ -93,10 +121,15 @@ class CellPainter:
         imgui.set_cursor_screen_pos(imgui.ImVec2(origin.x + offset, origin.y))
         imgui.text(text)
 
-    @staticmethod
-    def _room(align: Align, text: str) -> float:
-        """Return the cursor shift that aligns ``text`` in the cell, never negative."""
-        if align == "left":
+    def _arrow_room(self, column: int) -> float:
+        """Return the width ``column`` leaves free on its right for the sort arrow.
+
+        This is the whole width ImGui adds to a heading when it works out how
+        wide a column must be. Keeping any less, an aligned heading asks for
+        more than the column has, and a column that fits its content grows on
+        every frame.
+        """
+        if not (self._sortable and self.is_aligned(column)):
             return 0.0
-        room = imgui.get_content_region_avail().x - imgui.calc_text_size(text).x
-        return max(room, 0.0) * _ALIGN_FRACTION[align]
+        style = imgui.get_style()
+        return int(imgui.get_font_size() * _ARROW_SCALE + style.frame_padding.x)

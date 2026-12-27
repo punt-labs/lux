@@ -18,6 +18,7 @@ from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
 from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
+from punt_lux.display.renderers.imgui.table_heading import TableHeading
 from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.table_states import TableStates
@@ -430,15 +431,15 @@ class TestTableStateOwnership:
             imgui.table_next_column()
             ratios.append(imgui.get_content_region_avail().x / first)
 
-        real_headers_row = imgui.table_headers_row
+        real_headers_row = TableHeading.draw
 
-        def headers_row_after_a_drag() -> None:
+        def headers_row_after_a_drag(heading: TableHeading) -> None:
             # A drag-resize lands between column setup and the first row.
             if len(ratios) == 2:
                 imgui.internal.table_set_column_width(0, 100.0)
-            real_headers_row()
+            real_headers_row(heading)
 
-        monkeypatch.setattr(imgui, "table_headers_row", headers_row_after_a_drag)
+        monkeypatch.setattr(TableHeading, "draw", headers_row_after_a_drag)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
         tables = TableStates()
         state = WidgetState(tables)
@@ -472,14 +473,14 @@ class TestTableStateOwnership:
             imgui.table_next_column()
             ratios.append(imgui.get_content_region_avail().x / first)
 
-        real_headers_row = imgui.table_headers_row
+        real_headers_row = TableHeading.draw
 
-        def headers_row_after_a_drag() -> None:
+        def headers_row_after_a_drag(heading: TableHeading) -> None:
             if len(ratios) == 2:
                 imgui.internal.table_set_column_width(0, 100.0)
-            real_headers_row()
+            real_headers_row(heading)
 
-        monkeypatch.setattr(imgui, "table_headers_row", headers_row_after_a_drag)
+        monkeypatch.setattr(TableHeading, "draw", headers_row_after_a_drag)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
         elem = TableElement(
             id="report",
@@ -525,7 +526,7 @@ class TestTableStateOwnership:
                 else (-1, True)
             )
 
-        real_headers_row = imgui.table_headers_row
+        real_headers_row = TableHeading.draw
         real_freeze = imgui.table_setup_scroll_freeze
 
         def freeze_after_a_drag(cols: int, rows: int) -> None:
@@ -534,15 +535,15 @@ class TestTableStateOwnership:
                 imgui.internal.table_set_column_width(0, 100.0)
             real_freeze(cols, rows)
 
-        def headers_row_with_a_click() -> None:
-            real_headers_row()
+        def headers_row_with_a_click(heading: TableHeading) -> None:
+            real_headers_row(heading)
             if frame_no[0] == 3:
                 imgui.internal.table_set_column_sort_direction(
                     1, imgui.SortDirection.descending, False
                 )
 
         monkeypatch.setattr(imgui, "table_setup_scroll_freeze", freeze_after_a_drag)
-        monkeypatch.setattr(imgui, "table_headers_row", headers_row_with_a_click)
+        monkeypatch.setattr(TableHeading, "draw", headers_row_with_a_click)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
         elem = TableElement(
             id="report",
@@ -659,10 +660,10 @@ class TestHeaderClickDuringAWidthChange:
         """
         frame_no = [0]
         seen: list[tuple[int, bool]] = []
-        real_headers_row = imgui.table_headers_row
+        real_headers_row = TableHeading.draw
 
-        def headers_row_with_clicks() -> None:
-            real_headers_row()
+        def headers_row_with_clicks(heading: TableHeading) -> None:
+            real_headers_row(heading)
             if frame_no[0] in clicks:
                 column, ascending = clicks[frame_no[0]]
                 direction = (
@@ -683,7 +684,7 @@ class TestHeaderClickDuringAWidthChange:
                     )
                 )
 
-        monkeypatch.setattr(imgui, "table_headers_row", headers_row_with_clicks)
+        monkeypatch.setattr(TableHeading, "draw", headers_row_with_clicks)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
         tables = TableStates()
         state = WidgetState(tables)
@@ -853,16 +854,16 @@ class TestSortFollowsTheColumnLabel:
         hovered = [-1]
         header_y = [0.0]
         span = [(0.0, 0.0)]
-        real_headers_row = imgui.table_headers_row
+        real_headers_row = TableHeading.draw
 
-        def headers_row_spy() -> None:
-            real_headers_row()
+        def headers_row_spy(heading: TableHeading) -> None:
+            real_headers_row(heading)
             table = imgui.internal.get_current_table()
             hovered[0] = imgui.table_get_hovered_column()
             header_y[0] = table.inner_rect.min.y + 6.0
             span[0] = (table.inner_rect.min.x, table.inner_rect.max.x)
 
-        monkeypatch.setattr(imgui, "table_headers_row", headers_row_spy)
+        monkeypatch.setattr(TableHeading, "draw", headers_row_spy)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
         tables = TableStates(capacity=capacity)
         state = WidgetState(tables)
@@ -1214,10 +1215,10 @@ class TestRealMouseInput:
         sorts: list[tuple[int, bool]] = []
         ratios: list[float] = []
         rect: list[imgui.internal.ImRect] = []
-        real_headers_row = imgui.table_headers_row
+        real_headers_row = TableHeading.draw
 
-        def headers_row_spy() -> None:
-            real_headers_row()
+        def headers_row_spy(heading: TableHeading) -> None:
+            real_headers_row(heading)
             rect[:] = [imgui.internal.get_current_table().inner_rect]
 
         def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
@@ -1237,7 +1238,7 @@ class TestRealMouseInput:
                 else (-1, True)
             )
 
-        monkeypatch.setattr(imgui, "table_headers_row", headers_row_spy)
+        monkeypatch.setattr(TableHeading, "draw", headers_row_spy)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
         tables = TableStates()
         state = WidgetState(tables)

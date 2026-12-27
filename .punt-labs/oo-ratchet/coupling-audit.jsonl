@@ -2307,3 +2307,9 @@
 {"ts":"2026-12-27T10:43:06Z","commit":"17554bb8","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-27T11:05:44Z","commit":"b9c7883a","source":null,"files_scored":1516,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-27T11:05:47Z","commit":"b9c7883a","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-27T11:00:57Z","commit":"abda6ba7","source":null,"files_scored":1517,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/renderers/imgui/table_heading.py":{"efferent_coupling":[0.0,0.0],"public_names":[0.0,1.0],"circular_imports":[0.0,0.0],"max_lcom":[0.0,0.0],"avg_lcom":[0.0,0.0]},"src/punt_lux/display/renderers/imgui/table_row_painter.py":{"efferent_coupling":[6.0,7.0],"max_lcom":[0.4,0.333],"avg_lcom":[0.4,0.333]}}}
+{"ts":"2026-12-27T11:00:58Z","commit":"abda6ba7","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-27T11:13:40Z","commit":"733edb61","source":null,"files_scored":1517,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-27T11:13:41Z","commit":"733edb61","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-27T11:27:28Z","commit":"5eac20a4","source":null,"files_scored":1517,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-27T11:27:29Z","commit":"5eac20a4","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

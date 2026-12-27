@@ -65,9 +65,11 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         try:
             sync.begin(elem.column_widths, elem.columns, is_new_table=is_new_table)
             self._setup_columns(elem)
-            sync.header_row(elem.columns)
+            painter = TableRowPainter(
+                self._factory.widget_state, elem.style, sortable=elem.flags.sortable
+            )
+            sync.header_row(painter.heading(elem.columns))
             pairs = self._ordered_pairs(elem, sync)
-            painter = TableRowPainter(self._factory.widget_state, elem.style)
             if elem.selection_mode == "none":
                 painter.paint_plain(pairs, num_cols)
             else:

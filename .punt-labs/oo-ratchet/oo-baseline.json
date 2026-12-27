@@ -8284,7 +8284,7 @@
     "avg_params": 1.2,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 117.0,
+    "module_size": 119.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8311,10 +8311,10 @@
   },
   "src/punt_lux/display/renderers/imgui/table_cell_painter.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.17,
-    "max_complexity": 5.0,
-    "complexity_excess": 0.0,
-    "module_size": 52.0,
+    "avg_params": 1.88,
+    "max_complexity": 7.0,
+    "complexity_excess": 2.0,
+    "module_size": 66.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8324,7 +8324,7 @@
     "avg_params": 1.0,
     "max_complexity": 3.0,
     "complexity_excess": 0.0,
-    "module_size": 71.0,
+    "module_size": 72.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8345,6 +8345,16 @@
     "max_complexity": 2.0,
     "complexity_excess": 0.0,
     "module_size": 26.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/renderers/imgui/table_heading.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.0,
+    "max_complexity": 4.0,
+    "complexity_excess": 0.0,
+    "module_size": 41.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8371,10 +8381,10 @@
   },
   "src/punt_lux/display/renderers/imgui/table_row_painter.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.7,
+    "avg_params": 2.64,
     "max_complexity": 8.0,
     "complexity_excess": 5.0,
-    "module_size": 164.0,
+    "module_size": 173.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8404,7 +8414,7 @@
     "avg_params": 1.0,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 48.0,
+    "module_size": 49.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
