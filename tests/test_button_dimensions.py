@@ -15,6 +15,7 @@ def test_a_square_stays_square_after_a_move() -> None:
     assert restored.resolved_props()["width"] == 76
     assert restored.resolved_props()["height"] == 76
     assert restored.disabled
+    assert restored.to_dict() == button.to_dict()
 
 
 def test_each_axis_can_return_to_content_sizing() -> None:

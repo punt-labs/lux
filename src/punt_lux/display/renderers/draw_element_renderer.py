@@ -10,7 +10,6 @@ dispatch and the draw subsystem each stay one responsibility (PY-IC-6).
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Self, final
 
 from imgui_bundle import ImVec2, ImVec4, imgui
@@ -24,8 +23,6 @@ from punt_lux.wire.model.elements.draw_commands_shape import Circle, Rect, Trian
 from punt_lux.wire.model.elements.draw_commands_text import TextGlyph
 
 __all__ = ["DrawElementRenderer"]
-
-logger = logging.getLogger(__name__)
 
 
 @final
@@ -171,7 +168,6 @@ class DrawElementRenderer:
                 channels += b"\xff"
             red, green, blue, alpha = channels
         except (TypeError, ValueError, OverflowError):
-            logger.warning("Invalid color %r; using fallback white", color)
             return (255, 255, 255, 255)
         return red, green, blue, alpha
 

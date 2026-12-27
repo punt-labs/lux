@@ -33,11 +33,11 @@ class Position:
         return self._cells
 
     @cached_property
-    def line(self) -> tuple[int, ...]:
+    def line(self) -> tuple[int, int, int] | None:
         for a, b, c in _LINES:
             if self.cells[a] != "-" and self.cells[a] == self.cells[b] == self.cells[c]:
                 return a, b, c
-        return ()
+        return None
 
     @cached_property
     def result(self) -> str:

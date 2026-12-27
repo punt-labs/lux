@@ -109,7 +109,7 @@ class Crosses(App[None]):
             cell = self.query_one(f"#cell-{i}", Static)
             cell.set_class(mark == "X", "cross")
             cell.set_class(mark == "O", "ring")
-            cell.set_class(i in pos.line, "won")
+            cell.set_class(pos.line is not None and i in pos.line, "won")
             cell.set_class(i in pos.moves, "open")
             cell.set_class(i == self.cursor_cell and not pos.result, "cursor")
             cell.update(glyph(mark, self.mark_rows))

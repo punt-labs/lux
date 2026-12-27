@@ -75,6 +75,8 @@
 
 ### Fixed
 
+- Showing or updating a drawing now rejects an invalid `bg_color` instead of
+  painting it white. Use `#RRGGBB` or `#RRGGBBAA`, as for drawing commands.
 - The last line of a finished terminal, such as `[process exited: status 1]`, no
   longer loses its closing bracket when the terminal is exactly as wide as it.
 - The first click on a program's menu entry works after Lux restarts. Before,

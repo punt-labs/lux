@@ -26,6 +26,7 @@ from punt_lux.wire.model.elements.draw_codec import JsonDrawDecoder, JsonDrawEnc
 from punt_lux.wire.model.elements.draw_decoder import DrawCommandDecoder
 from punt_lux.wire.model.elements.draw_region import DrawRegion
 from punt_lux.wire.model.elements.draw_selection import DrawSelection
+from punt_lux.wire.model.elements.draw_values import Color
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.value_change_handlers import (
     build_standalone_value_handler_decoder,
@@ -77,7 +78,7 @@ class DrawElement(Element):
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
         self._size = (width, height)
-        self._bg_color = bg_color
+        self._set_bg_color(bg_color)
         self._commands = commands
         self._selection = DrawSelection(id, regions, revision=region_revision)
         self._tooltip = tooltip
@@ -178,7 +179,8 @@ class DrawElement(Element):
 
     def _set_bg_color(self, value: object) -> None:
         """Replace the background color (used by ``Element.apply_patch``)."""
-        self._bg_color = PatchField("bg_color").as_optional_str(value)
+        color = PatchField("bg_color").as_optional_str(value)
+        self._bg_color = None if color is None else Color(color).value
 
     def _set_commands(self, value: object) -> None:
         """Replace the commands, rejecting a malformed one (``Element.apply_patch``)."""

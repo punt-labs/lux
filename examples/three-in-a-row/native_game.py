@@ -79,6 +79,14 @@ async def clear(client: LuxClient, board: Board) -> None:
             logger.warning("Could not clear the board: %s", result.reason)
 
 
+async def redraw_requested(changed: asyncio.Event, closed: asyncio.Event) -> bool:
+    """A close during a retry can arrive before the next wait starts."""
+    if not closed.is_set():
+        await changed.wait()
+        changed.clear()
+    return not closed.is_set()
+
+
 async def play() -> None:
     """Keep the local match authoritative; retry rendering, never a move."""
     board = Board(f"crosses-{uuid4().hex}")
@@ -113,11 +121,7 @@ async def play() -> None:
     async with asyncio.TaskGroup() as tasks:
         leg = tasks.create_task(listener.listen())
         try:
-            while not closed.is_set():
-                await changed.wait()
-                changed.clear()
-                if closed.is_set():
-                    break
+            while await redraw_requested(changed, closed):
                 try:
                     await show(client, board, closed, opening=opening)
                 except HubUnavailableError as exc:
@@ -129,7 +133,8 @@ async def play() -> None:
                         await asyncio.gather(leg, return_exceptions=True)
                         changed.clear()
                         # The listener processes owed ends before on_connect.
-                        leg = tasks.create_task(listener.listen())
+                        if not closed.is_set():
+                            leg = tasks.create_task(listener.listen())
                     else:
                         changed.set()
                 else:

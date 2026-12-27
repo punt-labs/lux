@@ -28,6 +28,11 @@ class Rules(TestCase):
         self.assertEqual(len(seen), 5478)
         self.assertEqual(totals, {"X": 626, "O": 316, "draw": 16})
 
+    def test_only_a_win_has_a_three_square_line(self) -> None:
+        self.assertIsNone(Position().line)
+        self.assertIsNone(Position("XOXXOOOXX").line)
+        self.assertEqual(Position("XXX-O---O").line, (0, 1, 2))
+
     def test_hard_never_loses(self) -> None:
         def visit(position: Position) -> None:
             self.assertNotEqual(position.result, "X")

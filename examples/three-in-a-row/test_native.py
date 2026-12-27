@@ -71,6 +71,36 @@ class Redraw(IsolatedAsyncioTestCase):
         self.assertEqual(connections, 2)
         self.assertEqual(client.scene.show.await_count, 1)
 
+    async def test_close_during_retry_does_not_start_another_listener(self) -> None:
+        client = MagicMock()
+        client.display.get_theme = AsyncMock(
+            return_value=ThemeState(theme="dark", available=["dark"])
+        )
+        client.scene.show = AsyncMock(
+            return_value=OpError(code="not_found", reason="frame missing")
+        )
+        client.scene.clear = AsyncMock()
+
+        async def listen() -> None:
+            client.listener.call_args.kwargs["on_connect"]()
+            await asyncio.Event().wait()
+
+        async def close(_closed: asyncio.Event, _delay: float) -> None:
+            await ends.call_args.args[0](
+                client.scene.show.await_args.args[0].scene_id, None
+            )
+
+        start = AsyncMock(side_effect=listen)
+        client.listener.return_value.listen = start
+        with (
+            patch("native_game.LuxClient.for_identity", return_value=client),
+            patch("native_game.EndServer") as ends,
+            patch("native_game.wait_to_retry", close),
+        ):
+            await asyncio.wait_for(play(), 3)
+        start.assert_called_once()
+        client.scene.clear.assert_awaited_once()
+
     async def test_permanent_theme_failure_is_reported(self) -> None:
         client = MagicMock()
         client.display.get_theme = AsyncMock(

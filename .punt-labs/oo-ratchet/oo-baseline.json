@@ -1464,7 +1464,7 @@
     "avg_params": 0.92,
     "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 143.0,
+    "module_size": 145.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -1574,7 +1574,7 @@
     "avg_params": 1.55,
     "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 125.0,
+    "module_size": 120.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7734,7 +7734,7 @@
     "avg_params": 2.77,
     "max_complexity": 9.0,
     "complexity_excess": 4.0,
-    "module_size": 145.0,
+    "module_size": 142.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
