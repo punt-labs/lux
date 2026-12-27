@@ -6454,7 +6454,7 @@
     "avg_params": 2.0,
     "max_complexity": 9.0,
     "complexity_excess": 4.0,
-    "module_size": 147.0,
+    "module_size": 150.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -6481,10 +6481,10 @@
   },
   "src/punt_lux/display/images/trailing_room.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.5,
+    "avg_params": 2.0,
     "max_complexity": 7.0,
     "complexity_excess": 2.0,
-    "module_size": 23.0,
+    "module_size": 31.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -6874,7 +6874,7 @@
     "avg_params": 0.0,
     "max_complexity": 2.0,
     "complexity_excess": 0.0,
-    "module_size": 57.0,
+    "module_size": 62.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7884,7 +7884,7 @@
     "avg_params": 0.8,
     "max_complexity": 2.0,
     "complexity_excess": 0.0,
-    "module_size": 41.0,
+    "module_size": 42.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8011,10 +8011,10 @@
   },
   "src/punt_lux/display/renderers/imgui/flow_room.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.83,
-    "max_complexity": 9.0,
-    "complexity_excess": 4.0,
-    "module_size": 68.0,
+    "avg_params": 0.89,
+    "max_complexity": 7.0,
+    "complexity_excess": 2.0,
+    "module_size": 96.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8054,7 +8054,7 @@
     "avg_params": 1.0,
     "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 41.0,
+    "module_size": 42.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8102,9 +8102,9 @@
   "src/punt_lux/display/renderers/imgui/log.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.5,
-    "max_complexity": 3.0,
+    "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 111.0,
+    "module_size": 112.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8284,7 +8284,7 @@
     "avg_params": 0.67,
     "max_complexity": 6.0,
     "complexity_excess": 1.0,
-    "module_size": 54.0,
+    "module_size": 56.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

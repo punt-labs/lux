@@ -35,14 +35,14 @@ class CellRows:
         below = int((clip.get_clip_rect_max().y - top) // line) + 2
         first, last = max(0, above), min(count, below)
         if first >= last:
-            cls._hold(count, line)
+            cls._skip(count, line)
             return
-        cls._hold(first, line)
+        cls._skip(first, line)
         yield first, last
-        cls._hold(count - last, line)
+        cls._skip(count - last, line)
 
     @staticmethod
-    def _hold(rows: int, line: float) -> None:
+    def _skip(rows: int, line: float) -> None:
         if rows:
             spacing = imgui.get_style().item_spacing.y
             imgui.dummy(imgui.ImVec2(0.0, rows * line - spacing))

@@ -70,6 +70,13 @@ class LiveContext:
         return window.auto_fit_frames_x > 0 or bool(window.flags & always)
 
     @property
+    def is_in_tile(self) -> bool:
+        """Whether the layout, not its content, sizes the window being built."""
+        flags = imgui.WindowFlags_
+        fixed = flags.no_move.value | flags.no_resize.value | flags.no_title_bar.value
+        return self.current_window.root_window.flags & fixed == fixed
+
+    @property
     def hovered_window(self) -> imgui.internal.Window | None:
         # absence is the contract: the pointer may be over no window.
         return self._context.hovered_window

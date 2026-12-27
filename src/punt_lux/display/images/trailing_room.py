@@ -20,14 +20,22 @@ class TrailingRoom:
     """
 
     _levels: tuple[frozenset[str], ...]
+    _unrecorded_rules: int  # separators with no id, so no painted rect
 
     def __bool__(self) -> bool:
         """Return whether anything follows the picture."""
-        return bool(self._levels)
+        return bool(self._levels) or self._unrecorded_rules > 0
 
-    def height(self, painted: GeometrySnapshot, scene_id: str, spacing: float) -> float:
+    def height(
+        self,
+        painted: GeometrySnapshot,
+        scene_id: str,
+        *,
+        spacing: float,
+        rule: float,
+    ) -> float:
         """Return the height to leave: each painted level and the gap above it."""
-        total = 0.0
+        total = self._unrecorded_rules * (rule + spacing)
         for ids in self._levels:
             rects = [
                 geometry.rect

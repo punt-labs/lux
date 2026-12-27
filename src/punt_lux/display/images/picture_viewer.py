@@ -26,7 +26,7 @@ class PictureViewer:
     *left* opens at its own size, then takes what the rest of the window does not
     use. One given its *own* room takes the picture's width, or less, and a
     height of the same shape, so it lays out beside its neighbours. While the
-    window is sizing itself, a viewer of the first two asks for a large box of
+    window is sizing itself, a viewer given the window asks for a large box of
     the picture's shape, which the window then takes its own size from.
     """
 
@@ -95,7 +95,7 @@ class PictureViewer:
         # A table's columns have their widths already, so only outside one can a
         # picture widen the window that is sizing itself.
         context = LiveContext()
-        if room != "own" and context.is_fitting_content and not context.is_in_table:
+        if room == "window" and context.is_fitting_content and not context.is_in_table:
             return self._opening(picture, bar)
         avail = imgui.get_content_region_avail()
         left = avail.y - bar.height - below
@@ -133,16 +133,20 @@ class PictureViewer:
         return Extent(max(width, bar.width), max(shown.height, 1.0))
 
     def _opening(self, picture: Extent, bar: Extent) -> Extent:
-        """Return the box to ask a window for: the picture's shape, on screen."""
+        """Return the box to ask a window for: large, and on screen if it can be."""
         screen = imgui.get_main_viewport().work_size
         pad = imgui.get_style().window_padding
         # What is already above the picture: title, tabs, a caption.
         above = imgui.get_cursor_screen_pos().y - imgui.get_window_pos().y
         limit = Extent(
             screen.x * self._OPENING_FILL - 2 * pad.x,
-            max(screen.y * self._OPENING_FILL - above - bar.height - pad.y, 1.0),
+            screen.y * self._OPENING_FILL - above - bar.height - pad.y,
         )
         shown = picture.scaled(picture.fit_scale(limit))
+        # A short screen scrolls the window rather than shrink the picture.
+        least = self._scaled_into(picture, self._WIDE_EMS * imgui.get_font_size())
+        if least.width > shown.width:
+            shown = least
         return Extent(max(shown.width, bar.width), max(shown.height, 1.0))
 
     def _scaled_into(self, picture: Extent, wide: float) -> Extent:

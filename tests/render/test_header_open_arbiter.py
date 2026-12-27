@@ -11,6 +11,7 @@ a sequence of frames and no single-frame assertion can see it.
 from __future__ import annotations
 
 import dataclasses
+from contextlib import nullcontext
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any, Self, cast, final
 
@@ -161,6 +162,16 @@ class _FactoryDouble:
     def widget_state(self) -> WidgetState:
         """Return the per-scene widget state the arbiter keys into."""
         return self._widget_state
+
+    @property
+    def geometry(self) -> Self:
+        """Stand in for the geometry capture, which records nothing here."""
+        return self
+
+    def measuring(self, element_id: str, kind: str) -> nullcontext[None]:
+        """Measure nothing."""
+        _ = element_id, kind
+        return nullcontext()
 
     def apply_tooltip(self, elem: object) -> None:
         """No-op — the tooltip pass is covered in ``test_imgui_adapters``."""

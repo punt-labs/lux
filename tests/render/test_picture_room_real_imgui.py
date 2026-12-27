@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Self
 import pytest
 from imgui_bundle import ImVec2, imgui
 
+from punt_lux.display.live_context import LiveContext
 from tests.display.images.painted_picture import FakeTextures, picture_file
 from tests.display.real_imgui_popups import RealImguiPopups
 
@@ -276,12 +277,10 @@ def test_a_captioned_column_picture_ignores_the_other_column(
 
 
 @pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
-@pytest.mark.parametrize("captioned", [False, True], ids=["bare", "captioned"])
-def test_a_tab_picture_opens_large_in_a_frame_sizing_itself(
-    frame: _Frame, flags: dict[str, bool] | None, *, captioned: bool
+def test_a_lone_tab_picture_opens_large_in_a_frame_sizing_itself(
+    frame: _Frame, flags: dict[str, bool] | None
 ) -> None:
-    content = [frame.picture("p"), *([_text("t")] if captioned else [])]
-    frame.show(_tabs(*content), size=None, flags=flags)
+    frame.show(_tabs(frame.picture("p")), size=None, flags=flags)
 
     box = frame.box()
 
@@ -289,3 +288,133 @@ def test_a_tab_picture_opens_large_in_a_frame_sizing_itself(
     assert box.width / box.height == pytest.approx(1.6, rel=0.1)
     assert frame.window.scroll_max.y == 0
     assert frame.box() == box
+
+
+@pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
+def test_a_captioned_tab_picture_opens_at_its_opening_size(
+    frame: _Frame, flags: dict[str, bool] | None
+) -> None:
+    frame.show(_tabs(frame.picture("p"), _text("t")), size=None, flags=flags)
+    wide = 28 * imgui.get_font_size()
+
+    painted = frame.painted()
+
+    assert painted == pytest.approx((wide, wide / 1.6), abs=1)
+    assert frame.painted() == painted
+
+
+@pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
+@pytest.mark.parametrize("holder", ["bare", "tabbed"])
+def test_tall_content_above_never_shrinks_the_picture_below_its_own_size(
+    frame: _Frame, flags: dict[str, bool] | None, holder: str
+) -> None:
+    content = [*(_text(f"t{n}") for n in range(20)), frame.picture("p")]
+    specs = [_tabs(*content)] if holder == "tabbed" else content
+    frame.show(*specs, size=None, flags=flags)
+    wide = 28 * imgui.get_font_size()
+
+    painted = frame.painted()
+    width = frame.window.size.x
+
+    assert painted == pytest.approx((wide, wide / 1.6), abs=1)
+    assert width > wide
+    for _ in range(30):
+        assert frame.painted() == painted
+    assert frame.window.size.x == width
+
+
+def _floating(kind: str, *children: _Spec) -> _Spec:
+    spec: _Spec = {"kind": kind, "id": "over", "title": "Notes"}
+    if kind == "window":
+        spec.update(x=300, y=80, width=400, height=500)
+    # A dialog holds buttons alone.
+    return spec if kind == "dialog" else {**spec, "children": list(children)}
+
+
+def _column(*children: _Spec) -> _Spec:
+    """A column beside a caption, where a picture fills and reserves below."""
+    return _group("g", "columns", _text("beside"), _group("c", "rows", *children))
+
+
+@pytest.mark.parametrize("kind", ["window", "dialog", "modal"])
+def test_a_floating_element_after_a_picture_takes_none_of_its_room(
+    frame: _Frame, kind: str
+) -> None:
+    frame.show(_column(frame.picture("p")))
+    alone = frame.painted()
+
+    # A fresh id, so no view state carries over.
+    frame.show(_column(frame.picture("q"), _floating(kind, _rows("r", 20))))
+
+    assert frame.painted() == alone
+
+
+def test_a_picture_in_a_window_fills_that_window(frame: _Frame) -> None:
+    frame.show(_column(_floating("window", frame.picture("p"))))
+    alone = frame.painted()
+
+    frame.show(_column(_floating("window", frame.picture("q")), _rows("after", 12)))
+
+    assert frame.painted() == alone
+
+
+def test_a_lone_picture_keeps_its_opening_size_on_a_short_display(
+    frame: _Frame,
+) -> None:
+    imgui.get_io().display_size = ImVec2(1000, 360)
+    frame.show(_tabs(frame.picture("p")), size=None, flags={"auto_resize": True})
+    wide = 28 * imgui.get_font_size()
+
+    assert frame.painted() == pytest.approx((wide, wide / 1.6), abs=1)
+
+
+_SHUT = {
+    "kind": "collapsing_header",
+    "id": "more",
+    "label": "More",
+    "open": False,
+    "children": [],
+}
+
+
+@pytest.mark.parametrize(
+    "after",
+    [[_SHUT], [{"kind": "separator"}], [_text("t"), {"kind": "separator"}]],
+    ids=["shut-header", "separator", "separator-last"],
+)
+def test_nothing_under_a_filling_picture_is_pushed_out_of_view(
+    frame: _Frame, after: list[_Spec]
+) -> None:
+    frame.show(_column(frame.picture("p"), *after))
+
+    assert frame.window.scroll_max.y == 0
+
+
+@pytest.mark.parametrize("outside", ["heading", "picture"])
+def test_a_picture_alone_in_a_pane_fills_it_whatever_is_outside(
+    frame: _Frame, outside: str
+) -> None:
+    above = _text("h") if outside == "heading" else frame.picture("o")
+    split = {
+        "kind": "group",
+        "id": "s",
+        "layout": "rows",
+        "split_ratio": 0.7,
+        "children": [frame.picture("p"), _text("side")],
+    }
+    frame.show(above, split, size=(900, 700))
+
+    inside = frame.boxes()[-1]
+    # The pane is the innermost child window holding the canvas.
+    pane = min(
+        (
+            w
+            for w in LiveContext().windows
+            if w.flags & imgui.WindowFlags_.child_window.value
+            and w.inner_rect.contains(ImVec2(inside.left, inside.top))
+        ),
+        key=lambda w: w.size.x * w.size.y,
+    )
+
+    assert inside.width > pane.inner_rect.get_width() - _SLACK
+    assert inside.bottom > pane.inner_rect.max.y - _SLACK
