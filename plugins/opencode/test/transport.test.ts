@@ -102,9 +102,14 @@ for (const [scenario, stateful, terminal, pane] of [
         (await hub.catalog()).tools.map((t) => t.name),
         ['first', 'second'],
       )
-      assert.deepEqual((await hub.call('ping', {}, AbortSignal.timeout(3000))).content, [
+      const caller = new AbortController()
+      assert.deepEqual((await hub.call('ping', {}, caller.signal)).content, [
         { type: 'text', text: 'pong' },
       ])
+      // Closing an owner must not send cancellations for already completed calls.
+      caller.abort()
+      await hub.catalog()
+      assert.equal(operations.includes('notifications/cancelled'), false)
       await assert.rejects(hub.call('ping', {}, AbortSignal.abort()), { name: 'AbortError' })
       if (scenario === 'Lux terminal') {
         await Promise.all([
