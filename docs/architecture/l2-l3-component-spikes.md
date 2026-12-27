@@ -4,8 +4,7 @@ These experiments ask whether individual technology pieces can do the jobs
 the Lux design needs: storing Hub history, delivering writes, signing and
 authorizing requests, finding the active Display, and restoring its layout.
 They are not an integrated Lux stack or architecture decisions. The linked
-evidence contains the observed timings, checks, and run limits. Run dates
-were not recorded in the supplied evidence.
+evidence contains the observed timings, checks, and run limits.
 
 ## 1. Durable Hub log — PL-2603
 
@@ -61,17 +60,18 @@ verification, not the shipped entry point or a live Buzz service.
 
 ## 5. Display Locator and Replica Publisher — PL-2607
 
-**Can two Hubs find the active Display, keep their frames distinct, and
-republish when the Display changes?** **Partial proof.** The loopback and
-non-loopback runs used real Lux mTLS and replica dispatch with a prototype
-locator. Both Hubs delivered interactive frames with the same local IDs and
-republished to a fresh headless Display. The non-loopback run crossed
-isolated Linux network namespaces on **one shared-kernel VM, not separate
-machines**. Production discovery, rendered UI, and layout recovery were not
-tested.
+**Can two Hubs follow the active Display to another machine without losing
+their scenes or misrouting clicks?** Yes, in the configured lab. The initial
+TASK-62 runs used loopback and isolated network namespaces on one
+shared-kernel VM. The follow-up used separate Cloud and okinos machines:
+both original Hubs republished to an empty Display on okinos after the Cloud
+Display was killed. Display B installed both scenes in **224.21 ms** after
+its listener started. The two D21 clicks each reached only the owning Hub.
+Production discovery, rendered UI, and layout recovery were not tested.
 
 [Linear issue](https://linear.app/punt-labs/issue/PL-2607) ·
-[Observed loopback and namespace runs](./spike-evidence/pl-2607-display-locator-replica.json)
+[TASK-62 loopback and namespace evidence](./spike-evidence/pl-2607-display-locator-replica.json) ·
+[Cloud–okinos handoff method and evidence](./spike-evidence/pl-2607-cross-machine-handoff.md)
 
 ## 6. Layout metadata and recovery — PL-2608
 
