@@ -8,6 +8,7 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.fonts import FontLoader
+from punt_lux.display.interface_face import InterfaceFace
 from tests.display_picker.menus import services
 from tests.display_picker.picker_display import PickerDisplay
 
@@ -53,7 +54,9 @@ def test_the_hint_shows_arrows_not_words(
     ]
 
 
-@pytest.mark.parametrize("face", [FontLoader.INTER, FontLoader.SYMBOLS])
+@pytest.mark.parametrize(
+    "face", [InterfaceFace.named("inter").files.regular.path, FontLoader.SYMBOLS]
+)
 def test_the_shipped_faces_have_the_arrows(
     display: PickerDisplay, face: object
 ) -> None:

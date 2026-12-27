@@ -9,7 +9,7 @@ from typing import ClassVar, Self, final
 
 from imgui_bundle import imgui
 
-from punt_lux.display.terminal.font_atlas import FontAtlas, FontRejectedError
+from punt_lux.display.font_atlas import FontAtlas, FontRejectedError
 
 __all__ = ["FallbackFace", "FallbackFonts"]
 

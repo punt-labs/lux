@@ -32,6 +32,7 @@ from tests.menu_doubles import (
     FakeImGui,
     FakeTheme,
     make_frame,
+    make_interface_font,
     make_menu_replica as _manager,
     wire_menu,
 )
@@ -199,33 +200,14 @@ class TestTheDisplaysOwnItems:
 
         assert chosen == ["light"]
 
-    def test_increasing_the_font_steps_up_and_stops_at_the_ceiling(self) -> None:
-        scales: list[float] = []
-        manager = _manager(
-            get_font_scale=lambda: 1.1, on_font_scale_changed=scales.append
-        )
-        manager.render_bar(FakeImGui(("Increase Font",)))
+    def test_a_font_size_step_from_the_bar_reaches_the_interface_font(self) -> None:
+        font = make_interface_font()
+        manager = _manager(get_interface_font=lambda: font)
+        before = font.points
 
-        at_ceiling = _manager(
-            get_font_scale=lambda: 3.0, on_font_scale_changed=scales.append
-        )
-        at_ceiling.render_bar(FakeImGui(("Increase Font",)))
+        manager.render_bar(FakeImGui(("Larger",)))
 
-        assert scales == [1.2, 3.0]
-
-    def test_decreasing_the_font_steps_down_and_stops_at_the_floor(self) -> None:
-        scales: list[float] = []
-        manager = _manager(
-            get_font_scale=lambda: 1.1, on_font_scale_changed=scales.append
-        )
-        manager.render_bar(FakeImGui(("Decrease Font",)))
-
-        at_floor = _manager(
-            get_font_scale=lambda: 0.5, on_font_scale_changed=scales.append
-        )
-        at_floor.render_bar(FakeImGui(("Decrease Font",)))
-
-        assert scales == [1.0, 0.5]
+        assert font.points == before + 1.0
 
     def test_choosing_an_opacity_applies_it(self) -> None:
         applied: list[float] = []

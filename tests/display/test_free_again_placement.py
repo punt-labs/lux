@@ -57,7 +57,24 @@ class _Imgui:
 
 
 class _NoFits:
-    """A ContentFits stand-in: following is not under test here."""
+    """A ContentFits stand-in, in whose font every size was taken or none was."""
+
+    def __init__(self, *, is_outdated: bool = False) -> None:
+        self.begun_again = 0
+        self._is_outdated = is_outdated
+
+    def is_outdated(self, frame: object) -> bool:
+        """Return what this was made with."""
+        return self._is_outdated
+
+    @property
+    def is_font_new(self) -> bool:
+        """Return that the font is the one of the last pass."""
+        return False
+
+    def begin_again(self, frame: object) -> None:
+        """Count the call."""
+        self.begun_again += 1
 
     def follow(self, frame: object, window: object, imgui: object) -> None:
         """Do nothing."""
@@ -76,12 +93,12 @@ def _content_fit_frame() -> Frame:
     return cast("Frame", stand_in)
 
 
-def _placement(mode: Mode) -> WindowPlacement:
+def _placement(mode: Mode, fits: _NoFits | None = None) -> WindowPlacement:
     return WindowPlacement.for_pass(
         SimpleNamespace(x=2000.0, y=1000.0),
         placements={_KEY: Placement(mode, Rect(0, 0, 0, 0))},
         frames=(),
-        fits=cast("ContentFits", _NoFits()),
+        fits=cast("ContentFits", fits or _NoFits()),
     )
 
 
@@ -93,14 +110,49 @@ def test_a_frame_freed_again_opens_small_so_it_fits_its_content_not_the_old_tile
     assert ("size", (1.0, 1.0), _ALWAYS) in imgui.calls
 
 
-def test_a_frame_freed_again_is_asked_to_fit_once_begun() -> None:
+def test_a_frame_freed_again_is_asked_to_fit_unseen_once_begun() -> None:
     imgui = _Imgui()
     _placement(Mode.FREE_AGAIN).keep_fitted(_content_fit_frame(), cast("Any", imgui))
     assert vars(imgui.window) == {
         "auto_fit_frames_x": 1,
         "auto_fit_frames_y": 1,
         "auto_fit_only_grows": False,
+        "hidden": True,
     }
+
+
+@pytest.mark.parametrize(
+    ("mode", "position_cond"),
+    [
+        (Mode.FREE, _FIRST_USE_EVER),
+        (Mode.FLOATING, _FIRST_USE_EVER),
+        (Mode.RETURNING, _ALWAYS),
+    ],
+)
+def test_a_frame_sized_in_another_font_opens_anew_where_it_is(
+    mode: Mode, position_cond: int
+) -> None:
+    imgui, fits = _Imgui(), _NoFits(is_outdated=True)
+    placement = _placement(mode, fits)
+    placement.place(_content_fit_frame(), cast("Any", imgui), "f1")
+    placement.keep_fitted(_content_fit_frame(), cast("Any", imgui))
+
+    sizes = [call for call in imgui.calls if call[0] == "size"]
+    assert sizes[-1] == ("size", (1.0, 1.0), _ALWAYS)
+    assert [cond for name, _, cond in imgui.calls if name == "pos"] == [position_cond]
+    assert imgui.window.hidden
+    assert fits.begun_again == 1
+
+
+def test_a_tile_sized_in_another_font_keeps_its_rect_and_waits() -> None:
+    imgui, fits = _Imgui(), _NoFits(is_outdated=True)
+    placement = _placement(Mode.TILED, fits)
+    placement.place(_content_fit_frame(), cast("Any", imgui), "f1")
+    placement.keep_fitted(_content_fit_frame(), cast("Any", imgui))
+
+    assert ("size", (1.0, 1.0), _ALWAYS) not in imgui.calls
+    assert vars(imgui.window) == {}
+    assert fits.begun_again == 0
 
 
 def test_a_frame_placed_free_for_the_first_time_is_left_to_imgui() -> None:

@@ -23,7 +23,8 @@ class ContentFit:
     _settling: int
     _is_user_sized: bool
     _has_room: bool
-    __slots__ = ("_has_room", "_is_user_sized", "_seen", "_settling")
+    _has_width: bool  # ImGui has given the window its first fitted width
+    __slots__ = ("_has_room", "_has_width", "_is_user_sized", "_seen", "_settling")
 
     def __new__(
         cls, *, is_user_sized: bool = False, is_returning: bool = False
@@ -32,6 +33,7 @@ class ContentFit:
         self._seen = 0.0
         self._is_user_sized = is_user_sized
         self._has_room = False
+        self._has_width = is_returning
         self._settling = cls._SETTLE_PASSES if is_returning else 0
         return self
 
@@ -74,11 +76,15 @@ class ContentFit:
         return bar if has_scrollbar else -bar
 
     @staticmethod
-    def _is_hand_resizing(window: Any, imgui: Any) -> bool:
+    def is_hand_resizing(window: Any, imgui: Any) -> bool:
         """Return whether the user holds a border or a corner grip of ``window``.
 
         ImGui reports a held border on the window, but a held corner grip only as
         the active item, under an id derived from the window's.
+
+        Args:
+            window: ImGui's current window (``imgui.internal`` has no stubs).
+            imgui: The ImGui module, or its scripted stand-in.
         """
         if window.resize_border_held >= 0:
             return True
@@ -99,8 +105,9 @@ class ContentFit:
             window: ImGui's current window (``imgui.internal`` has no stubs).
             imgui: The ImGui module, or its scripted stand-in.
         """
+        self._note_first_width(window)
         if self.must_refit(
-            window.content_size.y, user_resizing=self._is_hand_resizing(window, imgui)
+            window.content_size.y, user_resizing=self.is_hand_resizing(window, imgui)
         ):
             window.auto_fit_only_grows = False
             window.auto_fit_frames_y = 2
@@ -111,3 +118,14 @@ class ContentFit:
             )
             size = imgui.get_window_size()
             imgui.set_window_size((size.x + grow, size.y))
+
+    def _note_first_width(self, window: Any) -> None:
+        """Note whether ImGui's first fit left room for a scrollbar.
+
+        It does when the content is too tall at the time. Text is, while it still
+        wraps at the narrow width the window started from, so the scrollbar can
+        go once the text spreads out, and its room must go with it.
+        """
+        if not self._has_width and window.auto_fit_frames_x == 0:
+            self._has_width = True
+            self._has_room = window.scrollbar_y

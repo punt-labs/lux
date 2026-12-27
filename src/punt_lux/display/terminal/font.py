@@ -13,9 +13,9 @@ from typing import TYPE_CHECKING, ClassVar, Final, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.font_atlas import FontAtlas, FontRejectedError
 from punt_lux.display.point_size import PointSize
 from punt_lux.display.terminal.fallback_fonts import FallbackFonts
-from punt_lux.display.terminal.font_atlas import FontAtlas, FontRejectedError
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
@@ -112,12 +112,10 @@ class TerminalFont:
     def worn(cls) -> AbstractContextManager[None]:
         """Draw a ``with`` block in the regular face, unchanged when it is missing.
 
-        The interface zoom is divided out: ImGui multiplies every font by it, and
-        the terminal keeps its own size. The desktop's scale still applies.
+        The size is the terminal's own, whatever the interface's. The desktop's
+        scale still applies.
         """
-        if cls.font is None:
-            return _WornFace(None, 0.0)
-        return _WornFace(cls.font, cls.size / imgui.get_style().font_scale_main)
+        return _WornFace(cls.font, cls.size)
 
     @classmethod
     def styled(cls, *, bold: bool, italic: bool) -> AbstractContextManager[None]:

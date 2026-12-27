@@ -82,6 +82,10 @@ class _Imgui(FloatBorderCalls):
 
 
 class _NoFits:
+    def is_outdated(self, frame: object) -> bool:
+        """Say no font has changed."""
+        return False
+
     def follow(self, frame: object, window: object, imgui: object) -> None:
         """Do nothing."""
 

@@ -8,16 +8,19 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 
 from punt_lux.display.content_fits import ContentFits
+from punt_lux.display.replica import Frame
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.title_bar_floor import TitleBarFloor
 from punt_lux.display.window_placement import WindowPlacement
+from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.elements.markdown import MarkdownElement
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
-    from punt_lux.display.replica import Frame
+    from punt_lux.wire.model import Element
 
 _HUB = HubId.stub()
 
@@ -78,16 +81,18 @@ def _placement(
     )
 
 
-def _frame(*elements: object) -> Frame:
-    scene = SimpleNamespace(elements=list(elements))
-    stand_in = SimpleNamespace(
+def _frame(*elements: Element) -> Frame:
+    scene = SceneMessage(id="s", elements=list(elements), frame_id="f1")
+    return Frame(
         hub=_HUB,
         frame_id="f1",
-        cascade_index=0,
+        title="F",
+        owner_fds=set(),
         scenes={"s": scene},
+        scene_order=["s"],
         initial_size=(300, 200),
+        generation=FrameGeneration.never_shown(),
     )
-    return cast("Frame", stand_in)
 
 
 def _key() -> HubScopedKey:

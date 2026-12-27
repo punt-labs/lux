@@ -52,14 +52,12 @@ class MarkdownRenderer:
         if _rich_md is None:
             imgui.text_unformatted(elem.content)
             return
-        features = elem.features
-        MarkdownWidth(elem.content, has_contents=features.has_contents).reserve()
+        has_contents = elem.features.has_contents
+        MarkdownWidth(elem.content, has_contents=has_contents).reserve()
         gap = MarkdownGap()
         gap.above()
         imgui.push_text_wrap_pos(0.0)
-        _rich_md.push_selectable_text(features.selectable)
         try:
             self._host.paint(elem, scene)
         finally:
-            _rich_md.pop_selectable_text()
             imgui.pop_text_wrap_pos()

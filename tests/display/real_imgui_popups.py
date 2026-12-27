@@ -12,12 +12,13 @@ dialog's model. Delivery to the Hub is asserted in
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast, final
+from typing import TYPE_CHECKING, Literal, Self, cast, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.live_context import LiveContext
+from punt_lux.display.settings import INTERFACE_SIZE
 from punt_lux.wire.model import Element, SceneMessage, TextElement
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.container_interaction import ModalClosed
@@ -314,12 +315,23 @@ class RealImguiPopups:
         """Remove the scene ``add_scene`` pushed."""
         self._push_second(frame, name, [])
 
-    def _push_second(self, frame: str, name: str, elements: list[Element]) -> None:
+    def show_tab(self, frame: str, name: str, spec: Mapping[str, object]) -> None:
+        """Push a second scene into ``frame`` as a tab beside the first."""
+        element = agent_element_factory().element_from_dict(spec)
+        self._push_second(frame, name, [element], layout="tab")
+
+    def _push_second(
+        self,
+        frame: str,
+        name: str,
+        elements: list[Element],
+        layout: Literal["tab", "stack"] = "stack",
+    ) -> None:
         msg = SceneMessage(
             id=f"scene-{frame}-{name}",
             elements=elements,
             frame_id=frame,
-            frame_layout="stack",
+            frame_layout=layout,
             frame_owner_facts=(("Client", "lux"),),
         )
         self._server._wrap_abc_elements(msg)
@@ -340,8 +352,13 @@ class RealImguiPopups:
         self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=hub)
 
     def font_scale(self, scale: float) -> None:
-        """Set Lux's font size setting."""
-        self._server._settings.set_font_scale(scale)
+        """Choose an interface size ``scale`` times the default, and draw at it.
+
+        Text here is in ImGui's own 13 px face, so it is that size that grows.
+        """
+        font = self._server._settings.interface_font
+        font._size.choose(INTERFACE_SIZE.default * scale)
+        imgui.get_style().font_size_base = 13.0 * scale
 
     def wear(self, theme: str) -> None:
         """Take on ``theme`` as a choice from the Theme menu does."""

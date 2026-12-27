@@ -202,6 +202,7 @@ class TiledFrames:
         docked = [HubScopedKey(f.hub, f.frame_id) for f in self._scenes.docked_frames()]
         closed = self._scenes.take_closed()
         self._floats.fit(bounds)
+        self._fits.note_font(bounds.y)
         self._layout.sync(keys, bounds, docked, closed)
         for gone in closed:
             self._floats.forget(gone)
