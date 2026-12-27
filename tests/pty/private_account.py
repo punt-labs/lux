@@ -22,7 +22,9 @@ def private_account(home: Path) -> dict[str, str]:
     """Override the password database lookup as well as shell startup paths."""
     # On macOS an interactive bash can leave the master without EOF even
     # after its replacement closes every descriptor. Use the system zsh there.
-    shell = "/bin/zsh" if sys.platform == "darwin" else "/bin/sh"
+    # On Ubuntu /bin/sh is dash, which returns to its interactive prompt
+    # instead of exiting when the foreground command receives Ctrl-C.
+    shell = "/bin/zsh" if sys.platform == "darwin" else "/bin/bash"
     shim = Path(__file__).parent / "identity_shim"
     return {
         "HOME": str(home),
