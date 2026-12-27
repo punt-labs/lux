@@ -1,0 +1,131 @@
+mission_id: m-2026-12-27-042
+status: closed
+type: implement
+created_at: "2026-12-27T20:36:36Z"
+updated_at: "2026-12-27T21:37:41Z"
+closed_at: "2026-12-27T21:37:41Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-27T20:36:36Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-642
+write_set:
+    - src/punt_lux/display/renderers/imgui/scene_arrival.py
+    - src/punt_lux/display/renderers/imgui/log_room.py
+    - src/punt_lux/display/renderers/imgui/flow_room.py
+    - src/punt_lux/display/renderers/imgui/image.py
+    - src/punt_lux/display/images/
+    - tests/display/images/
+    - tests/display/test_scene_arrival.py
+    - tests/display/test_log_room.py
+    - tests/render/test_picture_room_real_imgui.py
+success_criteria:
+    - A test on real ImGui shows a picture in a tab filling the frame, and fails on the unfixed code
+    - The same holds in a columns group, in a tab inside a columns group, and after a resize
+    - A caption above or below the picture stays in view
+    - A picture alone in a scene, a captioned one and stacked ones look as before
+    - A log keeps the room it had
+    - Demo stack pictures of each case, fitted and zoomed, in Dark and Light
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 4d6c40fbba6f739cc031fffba4c90b56
+          round: 1
+          created_at: "2026-12-27T21:02:58Z"
+          author: claude
+          recommendation: continue
+context: |
+    A picture inside a tab, a column or a pane keeps a small box of its own size, so zooming only
+    crops inside that box and the rest of the frame stays empty. The operator met this in their own
+    Lux: a 1280 by 800 picture in a tab of a 1320 by 920 frame got a box about 400 px wide.
+
+    Cause: SceneArrival.room_for (src/punt_lux/display/renderers/imgui/scene_arrival.py) gives room
+    only to a picture placed directly in the scene and answers "own" for the rest. LogRoom beside it
+    already works out which element is last in its flow, through tabs, columns and stacks. Use one
+    rule for both instead of writing a second walk.
+
+    Wanted. A picture that is the only one in its flow, with nothing after it, takes all the room its
+    tab, column or pane has. Zoom, pan, 100% and Fit use all of it and follow a resize. A picture
+    with something below it in the same flow leaves that in view, as a captioned picture placed
+    directly in a scene does today. Several pictures stacked in one flow keep today's sizes. A frame
+    that is still sizing itself to its content must not collapse or grow without end. Nothing on the
+    paint path logs or walks the element tree each frame.
+
+    Worktree: .claude/worktrees/picture-in-tab.
+
+    SAFETY. The operator's real Lux runs on this machine with its Hub on port 8430. Never connect to
+    it. Use only your own demo stack, with --state .tmp/demo.json. Never print the environment. Do
+    not run uv lock or any model check. Another worker may add a few lines to log_room.py and
+    scene_arrival.py in another worktree; keep your edits there small.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
