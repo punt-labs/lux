@@ -19,8 +19,13 @@ gate.
 
 CI runs tiers 1, 2 and 3 as separate jobs in `.github/workflows/test.yml`. The
 `test` job runs the unit gate; the `integration` job runs `make test-integration`
-(`pytest -m integration`, including the tests/e2e/ business-event-loop harness)
-as a **blocking** check on the same `ubuntu-latest` runner. The `e2e-macos` job runs `make test-e2e` on a macOS runner, where the real
+as a **blocking** check on the same `ubuntu-latest` runner. The target runs
+`pytest -m integration` in two processes: `tests/pty` first, then everything
+else (`--ignore=tests/pty`), including the tests/e2e/ business-event-loop
+harness. Either failure fails the target. Keep PTY forks separate from the
+native threads started by Hub WebSocket tests.
+
+The `e2e-macos` job runs `make test-e2e` on a macOS runner, where the real
 launchd install path exists. The slow class runs
 in its own `slow` job (`make test-slow`) marked `continue-on-error: true`, so a
 timing hiccup on a loaded runner shows in the run but the job is
