@@ -28,7 +28,8 @@
   own scenes and subscriptions, and show connection and wake status in the
   footer. `/lux wake-on` lets fresh input start billed turns; wake is off by
   default. `/lux wake-off` stops future automatic turns. The screenshot tool
-  asks before capturing the shared Display and again before sending the image.
+  returns a PNG to the model without extra prompts. It currently captures the
+  entire visible Lux Display.
 - A terminal's name follows the program running in it. Run `top` and the frame
   reads `top`; quit and it reads `Terminal N` again. A title the program sets is
   used when there is one, and a second `vim` reads `vim (2)`. Terminals opened

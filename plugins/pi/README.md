@@ -68,14 +68,14 @@ conversation's inbox.
 
 ## Sharing a screenshot
 
-`lux_display_screenshot` asks before saving a local PNG of **the entire
-visible Lux Display**, including other sessions' frames. Open the indicated
-file to review it before accepting the second prompt to share it with the
-model. The image may be retained in conversation history.
-Use `lux_scene_inspect` instead when you need one scene's state, not pixels.
-A screenshot requires an interactive Pi session, an image-capable model and a
-private, locally accessible Lux PNG. Declining the first prompt prevents
-capture. Declining the second leaves the PNG local.
+`lux_display_screenshot` returns a PNG to the model without extra confirmation
+prompts. The capture currently includes **the entire visible Lux Display**,
+including other sessions' frames. The image may be retained in conversation
+history.
+
+The tool works in interactive and headless Pi sessions with an image-capable
+model and a private, locally accessible Lux PNG. Use `lux_scene_inspect`
+when you need one scene's state rather than pixels.
 
 ## Automatic wake is optional
 

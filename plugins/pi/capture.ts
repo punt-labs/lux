@@ -1,18 +1,14 @@
-import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { Type } from 'typebox'
 import { capture, existingCaptures, PreviewTooLarge } from '../opencode/src/preview.ts'
 import type { Owner } from './session.ts'
 
-type Consent = Pick<ExtensionContext, 'hasUI'> & {
-  ui: Pick<ExtensionContext['ui'], 'confirm'>
-  model?: { input: readonly string[] }
-}
+type CaptureContext = { model?: { input: readonly string[] } }
 type Image = {
   content: [{ type: 'image'; mimeType: 'image/png'; data: string }]
   details: Record<string, never>
 }
 
-/** Only an interactive, per-call decision may disclose the entire shared Display. */
+/** Return the whole Display as an image tool result, including in headless Pi. */
 export function screenshot(current: () => Owner | undefined): {
   name: string
   label: string
@@ -24,14 +20,14 @@ export function screenshot(current: () => Owner | undefined): {
     args: unknown,
     signal: AbortSignal | undefined,
     update: unknown,
-    ctx: Consent,
+    ctx: CaptureContext,
   ): Promise<Image>
 } {
   return {
     name: 'lux_display_screenshot',
     label: 'Lux Display screenshot',
     description:
-      'Ask the user to share the entire Lux Display with the current model. Prefer lux_scene_inspect for a single owned scene.',
+      'Capture the entire visible Lux Display, including other sessions’ frames, and return the PNG to the model. Prefer lux_scene_inspect for one scene.',
     executionMode: 'sequential' as const,
     parameters: Type.Object({}, { additionalProperties: false }),
     async execute(
@@ -39,22 +35,12 @@ export function screenshot(current: () => Owner | undefined): {
       _args: unknown,
       signal: AbortSignal | undefined,
       _update: unknown,
-      ctx: Consent,
+      ctx: CaptureContext,
     ): Promise<Image> {
       const owner = current()
       if (!owner) throw Error('Use /lux connect before capturing the Display.')
-      if (!ctx.hasUI || !ctx.model?.input.includes('image'))
-        throw Error('Lux capture needs an interactive session and an image-capable model.')
+      if (!ctx.model?.input.includes('image')) throw Error('Lux capture needs an image-capable model.')
       const cancel = signal ? AbortSignal.any([owner.lost, signal]) : owner.lost
-      cancel.throwIfAborted()
-      if (
-        !(await ctx.ui.confirm(
-          'Capture the entire Lux Display?',
-          'Save all visible frames, including other sessions, to a local PNG. You can review the file before sharing.',
-          { signal: cancel },
-        ))
-      )
-        throw Error('Lux capture declined.')
       cancel.throwIfAborted()
       await owner.authorize()
       cancel.throwIfAborted()
@@ -75,19 +61,11 @@ export function screenshot(current: () => Owner | undefined): {
       const bytes = await read()
       cancel.throwIfAborted()
       if (owner !== current()) throw Error('Lux session changed; screenshot discarded.')
-      if (
-        !(await ctx.ui.confirm(
-          'Send this PNG to the model?',
-          `Review ${block.text} before approving. All visible frames may be stored in conversation history.`,
-          { signal: cancel },
-        ))
-      )
-        throw Error('Lux sharing declined.')
-      cancel.throwIfAborted()
       await owner.authorize()
-      const reviewed = await read()
       cancel.throwIfAborted()
-      if (owner !== current() || !bytes.equals(reviewed)) throw Error('Capture changed. No image was shared.')
+      const verified = await read()
+      cancel.throwIfAborted()
+      if (owner !== current() || !bytes.equals(verified)) throw Error('Capture changed. No image was shared.')
       return {
         content: [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }],
         details: {},

@@ -95,7 +95,7 @@
       "features": [
         "cli-guidance",
         "native-status",
-        "confirmed-screenshot",
+        "display-screenshot",
         "native-ping",
         "owned-scenes",
         "topics",

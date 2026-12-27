@@ -220,7 +220,6 @@ await test(
     )
     await once(pi, 'spawn')
     children.push(pi)
-    const decisions: boolean[] = []
     const replies = new Set<string>()
     const notices: string[] = []
     let failure = ''
@@ -234,14 +233,8 @@ await test(
         if (msg.type === 'response' && msg.id && msg.success) replies.add(msg.id)
         if (msg.type === 'extension_ui_request' && msg.method === 'notify' && typeof msg.message === 'string')
           notices.push(msg.message)
-        if (msg.type === 'extension_ui_request' && msg.method === 'confirm') {
-          const confirmed = decisions.shift()
-          if (confirmed === undefined) failure = 'Unexpected confirmation request'
-          pi.stdin.write(
-            JSON.stringify({ type: 'extension_ui_response', id: msg.id, confirmed: confirmed === true }) +
-              '\n',
-          )
-        }
+        if (msg.type === 'extension_ui_request' && msg.method === 'confirm')
+          failure = 'Unexpected confirmation request'
         if (msg.type === 'agent_start') starts++
         if (msg.type === 'agent_end') ends++
       } catch {
@@ -349,25 +342,17 @@ await test(
     await quiet(3)
     await run('topic-recv', /after-marker/)
     assert.equal(calls.length, 9)
-    const attempt = async (answers: boolean[], files: number, shared: boolean): Promise<void> => {
+    for (const files of [1, 2, 3]) {
       const expected = ends + 1
-      decisions.push(...answers)
       pi.stdin.write(
         JSON.stringify({ type: 'prompt', id: String(++sequence), message: 'Test the synthetic capture.' }) +
           '\n',
       )
       await wait('capture turn', (): boolean => ends === expected)
-      assert.equal(decisions.length, 0, `Unanswered confirmations: ${prompt(calls.at(-1)).slice(-450)}`)
-      const captures = await readdir(join(home, 'screenshots')).catch((error: unknown): string[] => {
-        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []
-        throw error
-      })
+      const captures = await readdir(join(home, 'screenshots'))
       assert.equal(captures.length, files)
-      assert.equal(prompt(calls.at(-1)).includes('data:image/png;base64,'), shared)
+      assert.match(prompt(calls.at(-1)), /data:image\/png;base64,/)
     }
-    await attempt([false], 0, false)
-    await attempt([true, false], 1, false)
-    await attempt([true, true], 2, true)
     assert.equal(calls.length, 15)
     await run('wake-on', /wake on/)
     await publish('unread')

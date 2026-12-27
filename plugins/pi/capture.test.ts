@@ -6,7 +6,7 @@ import test, { type TestContext } from 'node:test'
 import { screenshot } from './capture.ts'
 import type { Owner } from './session.ts'
 
-await test('screenshot requires fresh consent and a verified local PNG for the same owner', async (t: TestContext): Promise<void> => {
+await test('screenshot returns a fresh verified PNG without prompting, including in headless Pi', async (t: TestContext): Promise<void> => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-pi-image-')))
   const original = process.env.LUX_SOCKET
   t.after(async (): Promise<void> => {
@@ -23,54 +23,48 @@ await test('screenshot requires fresh consent and a verified local PNG for the s
   await writeFile(path, Buffer.from(data, 'base64'), { mode: 0o600 })
   let current: Owner | undefined
   const tool = screenshot((): Owner | undefined => current)
-  let allowed = false
-  let confirmations = 0
+  let captured = false
   let captures = 0
   let replace = false
   let failed = false
   let fresh = false
   let size = 0
   let mode = 0o600
-  let transmit = true
   let redact = false
   let swap = false
   const ctx = {
-    hasUI: true,
+    hasUI: false,
     model: { input: ['image'] },
-    ui: {
-      confirm: async (title: string): Promise<boolean> => {
-        if (title === 'Send this PNG to the model?') {
-          if (redact) await rm(path)
-          if (swap)
-            await writeFile(
-              path,
-              Buffer.from(
-                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
-                'base64',
-              ),
-            )
-          return transmit
-        }
-        assert.match(title, /entire Lux Display/)
-        confirmations++
-        return allowed
-      },
-    },
+    ui: { confirm: async (): Promise<never> => assert.fail('unexpected screenshot prompt') },
   }
-  const run = (signal?: AbortSignal): ReturnType<typeof tool.execute> =>
-    tool.execute('test', {}, signal, undefined, ctx)
+  const run = (signal?: AbortSignal): ReturnType<typeof tool.execute> => {
+    captured = false
+    return tool.execute('test', {}, signal, undefined, ctx)
+  }
   await assert.rejects(run(), /connect/)
   const noop = async (): Promise<void> => undefined
   current = {
     lost: new AbortController().signal,
     close: noop,
-    authorize: noop,
+    authorize: async (): Promise<void> => {
+      if (!captured) return
+      if (redact) await rm(path)
+      if (swap)
+        await writeFile(
+          path,
+          Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
+            'base64',
+          ),
+        )
+    },
     topics: { change: noop, mayReceive: (): boolean => false },
     hub: {
       close: noop,
       call: async (name: string) => {
         assert.equal(name, 'display_screenshot')
         captures++
+        captured = true
         if (fresh) {
           path = join(folder, `lux-screenshot-${String(captures).padStart(8, '0')}.png`)
           await writeFile(path, Buffer.from(data, 'base64'), { mode })
@@ -81,15 +75,11 @@ await test('screenshot requires fresh consent and a verified local PNG for the s
       },
     },
   }
-  ctx.hasUI = false
-  await assert.rejects(run(), /interactive/)
-  ctx.hasUI = true
   ctx.model.input = ['text']
   await assert.rejects(run(), /image-capable/)
   ctx.model.input = ['image']
-  await assert.rejects(run(), /declined/)
+  await assert.rejects(run(AbortSignal.abort()), /abort/i)
   assert.equal(captures, 0)
-  allowed = true
   failed = true
   await assert.rejects(run(), /failed/)
   failed = false
@@ -100,9 +90,8 @@ await test('screenshot requires fresh consent and a verified local PNG for the s
   size = 64 * 1024 * 1024 + 1
   await assert.rejects(run(), /64 MiB/)
   size = 0
-  transmit = false
-  await assert.rejects(run(), /declined/)
-  transmit = true
+  assert.deepEqual((await run()).content, [{ type: 'image', mimeType: 'image/png', data }])
+  ctx.hasUI = true
   const result = await run(new AbortController().signal)
   assert.deepEqual(result.content, [{ type: 'image', mimeType: 'image/png', data }])
   redact = true
@@ -116,6 +105,5 @@ await test('screenshot requires fresh consent and a verified local PNG for the s
   mode = 0o600
   replace = true
   await assert.rejects(run(), /discarded/)
-  assert.equal(confirmations, 11)
   assert.equal(captures, 10)
 })
