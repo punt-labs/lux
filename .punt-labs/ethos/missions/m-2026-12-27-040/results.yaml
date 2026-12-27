@@ -1,0 +1,100 @@
+results:
+    - mission: m-2026-12-27-040
+      round: 1
+      created_at: "2026-12-27T20:20:58Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/tree.py
+          added: 35
+          removed: 2
+        - path: src/punt_lux/display/renderers/imgui/tree_filter.py
+          added: 124
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/tree_follow.py
+          added: 102
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/tree_rows.py
+          added: 69
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/tree.py
+          added: 10
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/tree_codec.py
+          added: 3
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/tree_model.py
+          added: 9
+          removed: 2
+        - path: tests/render/test_imgui_tree_clipping_real.py
+          added: 54
+          removed: 0
+        - path: tests/render/test_imgui_tree_filter_real.py
+          added: 169
+          removed: 0
+        - path: tests/render/test_imgui_tree_follow_real.py
+          added: 98
+          removed: 0
+        - path: tests/render/test_imgui_tree_renderer.py
+          added: 9
+          removed: 4
+        - path: tests/test_tree_element.py
+          added: 17
+          removed: 0
+      evidence:
+        - name: full-row click failed before the fix (assert [] == ['a'], leaf and branch) and passed after
+          status: pass
+        - name: nine tree test files with -m '' pass
+          status: pass
+        - name: make lint type check-oo check-coupling check-suppressions
+          status: pass
+        - name: '5,000 files: worst keystroke 0.22 ms matching; one-time read of the tree 2.5 ms'
+          status: pass
+      open_questions:
+        - 'src/punt_lux/display/replica/widget_state.py (6 lines added) is outside the write set: two view-state slots, so they are not reported as wire values'
+        - The no-match text says 'file' though the tree is a general element; the design fixes the words
+      prose: |
+        Commits 7890727d (full-row click) and 6f1a50ef (filter and follow).
+        Follow and filter are new behaviour; their tests were not run against the old code.
+    - mission: m-2026-12-27-040
+      round: 2
+      created_at: "2026-12-27T20:43:37Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/tree.py
+          added: 17
+          removed: 7
+        - path: src/punt_lux/display/renderers/imgui/tree_filter.py
+          added: 86
+          removed: 10
+        - path: src/punt_lux/display/renderers/imgui/tree_follow.py
+          added: 16
+          removed: 14
+        - path: src/punt_lux/display/renderers/imgui/tree_rows.py
+          added: 72
+          removed: 4
+        - path: tests/render/test_imgui_tree_filter_real.py
+          added: 96
+          removed: 2
+        - path: tests/render/test_imgui_tree_renderer.py
+          added: 4
+          removed: 2
+      evidence:
+        - name: 'before: 6 tests failed (fitting height 109 px for 12 rows; 23 px overflow with a button below; Escape after Enter left the text; ''No file matches.''; two selection colour tests)'
+          status: pass
+        - name: 'before: fitting frame 100 px wide for 217 px names; frame shrank 258 to 100 px while filtering; unfiltered long folder in a columns group crashed (ImGui assert in ListClipper.step)'
+          status: pass
+        - name: 'after: twelve tree-related test files with -m '''' pass (.tmp/r2-tests.txt)'
+          status: pass
+        - name: make lint type check-oo check-coupling check-suppressions (.tmp/r2-gates.txt)
+          status: pass
+      open_questions:
+        - 'Tiled frame: a tree with content below takes 20 rows and leaves the rest of the frame empty, which is the log''s rule'
+        - 'Tiled frame scrolled to a row: the frame title is drawn over the scrolled content (seen in s14; frame painting, not tree)'
+      prose: |
+        Also changed, refused by the write set: log_room.py (+10/-8, allowed by the round 2 message) and tests/render/test_imgui_tree_room_real.py (+189).
+        Commit 34f19474. Also fixed: the columns-group crash (the clipper code is on main too).
+        Pattern for follow patience raised from 3 to 6 frames, and follow waits while a frame sizes itself.

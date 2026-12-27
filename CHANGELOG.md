@@ -49,8 +49,9 @@
   shape. Turn the wheel to zoom at the pointer, drag to move the picture, or use
   the four buttons: zoom out, zoom in, 100% and Fit. It fits the frame as you
   resize it, until you zoom, and it keeps your zoom when the same picture is sent
-  again. A picture with a caption takes the room the text leaves. In a page that
-  scrolls, the wheel scrolls the page.
+  again. A picture in a tab, a column or a pane fills it, and one with a caption
+  takes the room the text leaves. In a page that scrolls, the wheel scrolls the
+  page.
 
 ### Changed
 
@@ -94,6 +95,12 @@
 
 ### Fixed
 
+- OpenCode stops sending cancellation notices for finished Lux operations
+  when the conversation closes. Interrupting a pending receive still cancels it.
+- A tree beside other content no longer closes the Lux window when a folder with
+  64 or more files is open in it.
+- Text you scroll in a tiled frame no longer draws over the frame's name.
+- A log in a short tile fits it: one scrollbar, and the last line is whole.
 - Typing in OpenCode inside a Lux terminal no longer enters every character
   twice. It happened in programs that use the kitty keyboard protocol, when the
   desktop's input method delivers a character shortly after its key.
