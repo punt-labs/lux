@@ -1,0 +1,231 @@
+"""A picture inside a tab, a column or a pane takes the room it has, on real ImGui.
+
+The box measured is the invisible button the viewer lays over its picture: it
+is what the wheel and the drag act on, and what a zoomed picture is cropped to.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Self
+
+import pytest
+from imgui_bundle import ImVec2, imgui
+
+from tests.display.images.painted_picture import FakeTextures, picture_file
+from tests.display.real_imgui_popups import RealImguiPopups
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping
+    from pathlib import Path
+
+type _Spec = dict[str, object]
+
+# Padding, a scrollbar's width and whole-pixel rounding.
+_SLACK = 30.0
+
+
+@dataclass(frozen=True, slots=True)
+class _Box:
+    """Where one viewer's canvas was painted."""
+
+    left: float
+    top: float
+    width: float
+    height: float
+
+    @property
+    def bottom(self) -> float:
+        return self.top + self.height
+
+
+class _Frame:
+    """One floating frame on a real Display, and the canvases painted in it."""
+
+    _display: RealImguiPopups
+    _folder: Path
+    _boxes: dict[str, _Box]
+
+    def __new__(cls, monkeypatch: pytest.MonkeyPatch, folder: Path) -> Self:
+        self = super().__new__(cls)
+        FakeTextures(monkeypatch)
+        self._display = RealImguiPopups(monkeypatch)
+        self._display.untile()
+        self._folder = folder
+        self._boxes = {}
+        self._watch_canvases(monkeypatch)
+        return self
+
+    def _watch_canvases(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        button = imgui.invisible_button
+
+        def record(label: str, size: ImVec2) -> bool:
+            pressed = button(label, size)
+            if label == "##canvas":
+                low = imgui.get_item_rect_min()
+                key = imgui.internal.get_current_window().name
+                box = _Box(low.x, low.y, size.x, size.y)
+                self._boxes[f"{key}@{low.x:.0f},{low.y:.0f}"] = box
+            return pressed
+
+        monkeypatch.setattr(imgui, "invisible_button", record)
+
+    def picture(self, ident: str) -> _Spec:
+        path = picture_file(self._folder, 1280, 800)
+        return {"kind": "image", "id": ident, "path": path}
+
+    def show(
+        self,
+        *specs: Mapping[str, object],
+        size: tuple[int, int] | None = (900, 700),
+        flags: dict[str, bool] | None = None,
+    ) -> None:
+        self._display.show_wire("pic", *specs, size=size, flags=flags)
+        self._display.frames(10)
+
+    def resize(self, width: float, height: float) -> None:
+        imgui.internal.set_window_size(self.window, ImVec2(width, height))
+        self._display.frames(10)
+
+    def boxes(self) -> list[_Box]:
+        """Return the canvases of one more frame, in paint order."""
+        self._boxes.clear()
+        self._display.frames(1)
+        return list(self._boxes.values())
+
+    def box(self) -> _Box:
+        (only,) = self.boxes()
+        return only
+
+    @property
+    def window(self) -> imgui.internal.Window:
+        return self._display.frame_window("pic")
+
+    @property
+    def bottom(self) -> float:
+        """The lowest a canvas can reach without the frame scrolling."""
+        return self.window.inner_rect.max.y
+
+    def close(self) -> None:
+        self._display.destroy()
+
+
+@pytest.fixture
+def frame(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[_Frame]:
+    opened = _Frame(monkeypatch, tmp_path)
+    yield opened
+    opened.close()
+
+
+def _text(ident: str) -> _Spec:
+    return {"kind": "text", "id": ident, "content": "Board view after the merge."}
+
+
+def _tabs(*children: _Spec) -> _Spec:
+    tab = {"label": "Dark", "children": list(children)}
+    return {"kind": "tab_bar", "id": "tabs", "tabs": [tab]}
+
+
+def _group(ident: str, layout: str, *children: _Spec) -> _Spec:
+    return {"kind": "group", "id": ident, "layout": layout, "children": list(children)}
+
+
+def _assert_fills(frame: _Frame, box: _Box, *, share: float) -> None:
+    assert box.width > share * frame.window.size.x - _SLACK
+    assert frame.bottom - _SLACK < box.bottom <= frame.bottom
+    assert frame.window.scroll_max.y == 0
+
+
+def test_a_picture_in_a_tab_fills_the_frame(frame: _Frame) -> None:
+    frame.show(_tabs(frame.picture("p")))
+
+    _assert_fills(frame, frame.box(), share=1.0)
+
+
+def test_a_picture_in_a_column_fills_its_column(frame: _Frame) -> None:
+    frame.show(_group("g", "columns", _text("t"), frame.picture("p")))
+
+    _assert_fills(frame, frame.box(), share=0.5)
+
+
+def test_a_picture_in_a_tab_in_a_column_fills_its_column(frame: _Frame) -> None:
+    frame.show(_group("g", "columns", _text("t"), _tabs(frame.picture("p"))))
+
+    _assert_fills(frame, frame.box(), share=0.5)
+
+
+def test_a_picture_in_a_tab_follows_a_resize(frame: _Frame) -> None:
+    frame.show(_tabs(frame.picture("p")))
+
+    frame.resize(600, 500)
+
+    _assert_fills(frame, frame.box(), share=1.0)
+
+
+def test_a_caption_above_leaves_the_picture_the_rest(frame: _Frame) -> None:
+    frame.show(_tabs(_text("t"), frame.picture("p")))
+
+    _assert_fills(frame, frame.box(), share=1.0)
+
+
+def test_a_caption_below_stays_in_view(frame: _Frame) -> None:
+    frame.show(_tabs(frame.picture("p"), _text("t")))
+
+    box = frame.box()
+    assert box.width > frame.window.size.x - _SLACK
+    assert frame.bottom - 80 < box.bottom < frame.bottom - imgui.get_font_size()
+    assert frame.window.scroll_max.y == 0
+
+
+def test_a_caption_after_the_tab_bar_stays_in_view(frame: _Frame) -> None:
+    frame.show(_tabs(frame.picture("p")), _text("t"))
+
+    box = frame.box()
+    assert frame.bottom - 80 < box.bottom < frame.bottom - imgui.get_font_size()
+    assert frame.window.scroll_max.y == 0
+
+
+@pytest.mark.parametrize("layout", ["rows", "columns"])
+def test_pictures_stacked_in_one_flow_keep_their_own_size(
+    frame: _Frame, layout: str
+) -> None:
+    stack = (frame.picture("a"), frame.picture("b"))
+    frame.show(_tabs(*stack) if layout == "rows" else _group("g", layout, *stack))
+
+    boxes = frame.boxes()
+
+    tallest = 18 * imgui.get_font_size()
+    if layout == "rows":
+        assert [box.height <= tallest + 1 for box in boxes] == [True, True]
+    else:  # side by side, each has a column to itself
+        assert [box.bottom > frame.bottom - _SLACK for box in boxes] == [True, True]
+
+
+def test_two_split_panes_each_give_their_picture_the_width(frame: _Frame) -> None:
+    split = {
+        "kind": "group",
+        "id": "s",
+        "layout": "rows",
+        "split_ratio": 0.5,
+        "children": [frame.picture("a"), frame.picture("b")],
+    }
+    frame.show(split)
+
+    boxes = frame.boxes()
+
+    widest = frame.window.size.x - 2 * _SLACK
+    assert [box.width > widest for box in boxes] == [True, True]
+
+
+@pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
+def test_a_frame_sizing_itself_holds_its_size(
+    frame: _Frame, flags: dict[str, bool] | None
+) -> None:
+    frame.show(_tabs(frame.picture("p")), size=None, flags=flags)
+    settled = (frame.window.size.x, frame.window.size.y)
+
+    for _ in range(3):
+        frame.boxes()
+
+    assert (frame.window.size.x, frame.window.size.y) == settled
+    assert frame.box().height > 100

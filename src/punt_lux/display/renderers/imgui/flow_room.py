@@ -1,0 +1,91 @@
+"""Flow -- where each element of an arrived scene sits among its siblings."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal, Self
+
+from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.wire.model.elements.group import GroupElement
+from punt_lux.wire.model.elements.split_pane import SplitPaneElement
+from punt_lux.wire.model.elements.tab_bar import TabBarElement
+from punt_lux.wire.model.validation_walk import HasChildElements
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
+
+__all__ = ["Flow", "Placed"]
+
+# How a run of siblings lays out: one below the other, one beside the other, or
+# each in a window of its own as the two panes of a split are.
+type _Arrangement = Literal["stack", "columns", "panes"]
+
+# A run of stacked siblings, and which of them leads to the element.
+type _Run = tuple[Sequence[object], int]
+
+
+@dataclass(frozen=True, slots=True)
+class Placed:
+    """One element of a scene and what is stacked with it, at every level."""
+
+    element: object
+    is_last: bool  # nothing is painted after it
+    stacked: tuple[_Run, ...]
+
+    @property
+    def stands_alone(self) -> bool:
+        """Return whether nothing is stacked above or below it."""
+        return all(len(run) == 1 for run, _ in self.stacked)
+
+    def stacks_with(self, kind: type) -> bool:
+        """Return whether an element of ``kind`` is stacked above or below it."""
+        walk = SceneTreeWalk()
+        return any(
+            walk.contains([*run[:index], *run[index + 1 :]], kind)
+            for run, index in self.stacked
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Flow:
+    """A run of siblings: whether anything follows it, and how it lays out.
+
+    A tab bar paints one tab at a time, so each tab is a flow of its own.
+    """
+
+    is_last: bool
+    arrangement: _Arrangement
+    stacked: tuple[_Run, ...]
+
+    @classmethod
+    def of_scene(cls) -> Self:
+        """Return the flow of a scene's own elements."""
+        return cls(is_last=True, arrangement="stack", stacked=())
+
+    def walk(self, elements: Sequence[object]) -> Iterator[Placed]:
+        """Yield every element under ``elements``, placed, in paint order."""
+        for index, elem in enumerate(elements):
+            is_last = self.is_last and (
+                self.arrangement == "columns" or index == len(elements) - 1
+            )
+            stacked = self.stacked
+            if self.arrangement == "stack":
+                stacked = (*stacked, (elements, index))
+            yield Placed(elem, is_last, stacked)
+            yield from self._walk_below(elem, is_last=is_last, stacked=stacked)
+
+    def _walk_below(
+        self, elem: object, *, is_last: bool, stacked: tuple[_Run, ...]
+    ) -> Iterator[Placed]:
+        if isinstance(elem, TabBarElement):
+            for tab in elem.tabs:
+                yield from type(self)(is_last, "stack", stacked).walk(tab.children)
+        elif isinstance(elem, HasChildElements):
+            children = elem.child_elements()
+            arrangement: _Arrangement = "stack"
+            if isinstance(elem, GroupElement) and elem.layout == "columns":
+                arrangement = "columns"
+            # A split that lost a pane paints as plain rows.
+            elif isinstance(elem, SplitPaneElement) and len(children) == 2:
+                arrangement = "panes"
+            yield from type(self)(is_last, arrangement, stacked).walk(children)

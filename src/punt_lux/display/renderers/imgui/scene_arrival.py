@@ -5,14 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 from weakref import WeakSet
 
+from punt_lux.display.renderers.imgui.flow_room import Flow
 from punt_lux.display.renderers.imgui.log_room import LogRoom
 from punt_lux.display.renderers.imgui.plot_audit import PlotAudit
-from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.wire.model.elements.image import ImageElement
 
 if TYPE_CHECKING:
     from punt_lux.display.images.picture_viewer import PictureRoom
-    from punt_lux.wire.model import Element, SceneMessage
+    from punt_lux.wire.model import SceneMessage
 
 __all__ = ["SceneArrival"]
 
@@ -23,7 +23,7 @@ class SceneArrival:
 
     Plot defects are logged here, once per arrival, because nothing on the
     per-frame path may log. Each log's place in its flow is recorded here because
-    a renderer cannot see its siblings; so is the room a scene's one picture takes.
+    a renderer cannot see its siblings; so is the room each picture may take.
     """
 
     __slots__ = ("_filling", "_log_room", "_plots", "_sharing")
@@ -61,15 +61,11 @@ class SceneArrival:
         """Audit the plots in ``msg`` and record where logs and pictures sit."""
         self._plots.scene(msg)
         self._log_room.assign(msg.elements)
-        match msg.elements:
-            case [ImageElement() as picture]:
-                self._filling.add(picture)
-            case elements:
-                self._share(elements)
-
-    def _share(self, elements: list[Element]) -> None:
-        """Give the only picture of a scene what its neighbours leave."""
-        pictures = [e for e in elements if isinstance(e, ImageElement)]
-        others = [e for e in elements if not isinstance(e, ImageElement)]
-        if len(pictures) == 1 and not SceneTreeWalk().contains(others, ImageElement):
-            self._sharing.add(pictures[0])
+        for placed in Flow.of_scene().walk(msg.elements):
+            picture = placed.element
+            # Pictures stacked with one another each keep their own size.
+            if not isinstance(picture, ImageElement) or placed.stacks_with(
+                ImageElement
+            ):
+                continue
+            (self._filling if placed.stands_alone else self._sharing).add(picture)
