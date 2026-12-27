@@ -1,0 +1,40 @@
+mission_id: m-2026-12-27-107
+status: closed
+type: implement
+created_at: "2026-12-27T05:15:32Z"
+updated_at: "2026-12-27T06:46:23Z"
+closed_at: "2026-12-27T06:46:23Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T05:15:32Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-2559
+write_set:
+    - plugins/opencode/
+    - plugin/hooks/session-start.sh
+    - tests/service/test_session_start_commands.py
+    - tests/test_probcli_outcome.py
+    - tests/tools/test_demo_registry.py
+    - tests/wire/model/test_dial_room.py
+    - tests/pty/test_session_endings.py
+    - src/punt_lux/pty/
+    - tools/demo_stack/
+success_criteria:
+    - The nine tests that fail on macOS at cec85b27 pass, or are skipped only where the feature under test is Linux-only (the demo stack)
+    - The npm lookup accepts a standard Homebrew install and still rejects world-writable directories and directories writable by an ordinary shared group, with a test for each
+    - The session-start hook exits 0 under macOS bash 3.2 when legacy-commands.sh is broken or missing
+    - 'PL-2611 has a cause shown by an experiment: a Lux defect is fixed in Lux, a macOS kernel behaviour is stated in the test'
+    - No test is weakened, and no skip or suppression hides a product defect
+    - make check passes on this Mac, with the output saved
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'make check cannot pass on a Mac. On unmodified main (cec85b27) the plugin check stops with "Cannot find a trusted executable for npm" and nine unit tests fail, while Linux CI is green. The operator wants make check to give the same result on macOS and Linux. Issues: PL-2559 (npm lookup, mypy unreachable lines), PL-2201 (session-start hook), PL-2618 (/bin/true), PL-2619 (demo registry), PL-2620 (dial test), PL-2611 (terminal output after exit).'
