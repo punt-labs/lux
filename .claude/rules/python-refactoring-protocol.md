@@ -93,13 +93,13 @@ Each transformation is one atomic step. Apply one at a time.
 **Action**: Create a class. Move the shared parameter to `__new__`. Convert
 functions to methods. Update all call sites. Delete the old functions.
 **Completion test**: grep for the old function names — zero hits outside tests.
-**Metric improved**: method_ratio (% of functions that are methods)
+**Finding cleared**: `misplaced-function` in `oo-ratchet design list`
 
 ### Extract Method
 
 **Trigger**: Function > 30 lines with identifiable sub-responsibilities.
 **Action**: Extract a block into a new private method on the same class.
-**Metric improved**: avg_complexity (radon CC)
+**Metric improved**: complexity_excess
 
 ### Introduce Property
 
@@ -118,7 +118,7 @@ functions to methods. Update all call sites. Delete the old functions.
 **Trigger**: A `dict` or `TypedDict` is passed through 3+ functions and
 accessed by string keys.
 **Action**: Convert to a class with typed attributes and methods.
-**Metric improved**: method_ratio, encapsulation_ratio
+**Metric improved**: encapsulation_ratio
 
 ### Seal Leaf Class
 
@@ -136,7 +136,7 @@ accessed by string keys.
 
 **Trigger**: Module > 300 lines or > 3 classes.
 **Action**: Extract one class and its helpers into a new module. Update imports.
-**Metric improved**: module_size, classes_per_module
+**Metric improved**: module_size
 
 ### Internalize Attribute
 
@@ -173,8 +173,8 @@ After a refactoring session (multiple steps), summarize:
 
 ```text
 TOTAL STEPS: N
-SCORES BEFORE: { method_ratio: X, encapsulation: Y, complexity: Z, ... }
-SCORES AFTER:  { method_ratio: X, encapsulation: Y, complexity: Z, ... }
+SCORES BEFORE: { encapsulation: Y, complexity: Z, ... }
+SCORES AFTER:  { encapsulation: Y, complexity: Z, ... }
 REVERTED: M steps (list which and why)
 ```
 
