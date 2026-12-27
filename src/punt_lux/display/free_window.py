@@ -101,9 +101,7 @@ class FreeWindow:
 
         A picture frame takes the size it would open at; a frame that fits its
         content starts small, for ``keep`` to fit. ImGui would pull a small window
-        hung over an edge back into sight, so the frame's own place is set again. A
-        frame docked with another is left where it is: ImGui undocks a window that
-        is given a place.
+        hung over an edge back into sight, so the frame's own place is set again.
 
         Args:
             frame: The frame about to be painted.
@@ -118,8 +116,7 @@ class FreeWindow:
             size = self._slot(frame).size(*opening)
         imgui.set_next_window_size(size, imgui.Cond_.always.value)
         window = imgui.internal.find_window_by_name(title)
-        is_own = mode in (Mode.FREE, Mode.FLOATING)
-        if window is not None and window.dock_node is None and is_own:
+        if window is not None and mode in (Mode.FREE, Mode.FLOATING):
             place = (window.pos.x, window.pos.y)
             imgui.set_next_window_pos(place, imgui.Cond_.always.value)
 

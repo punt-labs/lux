@@ -112,6 +112,7 @@ class DisplaySetup:
         options.remember_theme = False
         options.remember_status_bar_settings = False
         params.fps_idling.fps_idle = 30.0
+        params.callbacks.setup_imgui_config = DisplaySetup.configure_imgui
         return params
 
     def addons(self) -> Any:
@@ -132,23 +133,30 @@ class DisplaySetup:
         return addons
 
     @staticmethod
-    def post_init() -> None:
+    def configure_imgui() -> None:
+        """Take Hello ImGui's own settings, without docking.
+
+        Dropping one frame on another then only moves it. Those settings turn
+        docking on, and they are applied after ``post_init``.
+        """
+        hello_imgui = import_module("imgui_bundle.hello_imgui")
         imgui = import_module("imgui_bundle.imgui")
 
-        imgui.get_io().config_flags |= imgui.ConfigFlags_.docking_enable.value
+        hello_imgui.imgui_default_settings.setup_default_imgui_config()
+        imgui.get_io().config_flags &= ~imgui.ConfigFlags_.docking_enable.value
+
+    @staticmethod
+    def post_init() -> None:
         set_regular_activation_policy()
 
     @staticmethod
     def background(imgui: Any) -> None:
-        """Paint the desktop, then the docking host and the ambient background."""
+        """Paint the desktop, then the ambient background."""
         viewport = imgui.get_main_viewport()
         desktop = imgui.get_style().color_(imgui.Col_.docking_empty_bg)
         imgui.get_window_draw_list().add_rect_filled(
             viewport.pos,
             (viewport.pos.x + viewport.size.x, viewport.pos.y + viewport.size.y),
             imgui.get_color_u32(desktop),
-        )
-        imgui.dock_space_over_viewport(
-            flags=imgui.DockNodeFlags_.passthru_central_node.value,
         )
         render_idle(imgui)

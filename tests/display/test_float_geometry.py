@@ -168,3 +168,14 @@ def test_the_window_being_painted_is_remembered_as_where_the_frame_floats() -> N
     geometry.remember_painted(_A, imgui, is_open=True)
 
     assert _tile_then_float(geometry, _FREE) == Placement(Mode.RETURNING, _RECT)
+
+
+def test_a_frame_opening_anew_keeps_its_saved_rect_until_it_floats() -> None:
+    geometry = FloatGeometry()
+    place = PlaceKey.of(_A)
+    geometry.restore({place: _RECT}, opening_anew={place})
+    assert geometry.rects == {place: _RECT}
+
+    assert geometry.decide(_A, _FREE).mode is Mode.FREE_AGAIN
+    assert geometry.rects == {}
+    assert geometry.decide(_A, _FREE) == _FREE

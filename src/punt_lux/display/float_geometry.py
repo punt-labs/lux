@@ -9,7 +9,7 @@ from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.wire.model.geometry import Rect
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -38,7 +38,8 @@ class FloatGeometry:
     _displaced: set[PlaceKey]
     _held: dict[PlaceKey, Rect]  # where a frame is shown while its own rect cannot fit
     _region: Rect  # where a returning frame must lie; empty until known
-    __slots__ = ("_displaced", "_held", "_rects", "_region")
+    _anew: set[PlaceKey]  # frames that open as new, their rects kept until then
+    __slots__ = ("_anew", "_displaced", "_held", "_rects", "_region")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -46,6 +47,7 @@ class FloatGeometry:
         self._displaced = set()
         self._held = {}
         self._region = Rect(0.0, 0.0, 0.0, 0.0)
+        self._anew = set()
         return self
 
     def fit(self, region: Rect) -> None:
@@ -57,9 +59,22 @@ class FloatGeometry:
         """Return each frame's last floating rect."""
         return dict(self._rects)
 
-    def restore(self, rects: Mapping[PlaceKey, Rect]) -> None:
-        """Take saved rects; each frame returns to its own when it floats."""
+    def restore(
+        self,
+        rects: Mapping[PlaceKey, Rect],
+        *,
+        opening_anew: Collection[PlaceKey] = (),
+    ) -> None:
+        """Take saved rects; each frame returns to its own when it floats.
+
+        Args:
+            rects: Where each frame last floated.
+            opening_anew: Frames that open as new instead, wherever ImGui had them.
+                Each keeps its rect until then, so a save before it is shown
+                again still tells which frames these are.
+        """
         self._rects = dict(rects)
+        self._anew = set(opening_anew)
         self._displaced = set(rects)
         self._held = {}
 
@@ -70,6 +85,7 @@ class FloatGeometry:
         """
         self._rects.pop(PlaceKey.of(frame), None)
         self._held.pop(PlaceKey.of(frame), None)
+        self._anew.discard(PlaceKey.of(frame))
         self._displaced.add(PlaceKey.of(frame))
 
     def remember(self, frame: HubScopedKey, painted: Rect, *, is_open: bool) -> None:
@@ -120,6 +136,9 @@ class FloatGeometry:
         return placement
 
     def _returning(self, place: PlaceKey, placement: Placement) -> Placement:
+        if place in self._anew:
+            self._anew.discard(place)
+            self._rects.pop(place, None)
         if (rect := self._rects.get(place)) is not None:
             return Placement(Mode.RETURNING, self._shown(place, rect))
         if placement.mode is Mode.FLOATING:

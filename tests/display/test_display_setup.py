@@ -34,7 +34,7 @@ def test_addons_include_plots_and_markdown() -> None:
     assert addons.with_markdown_options is not None or addons.with_markdown
 
 
-def test_background_fills_the_desktop_then_docks_then_draws_idle(
+def test_background_fills_the_desktop_then_draws_idle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     events: list[str] = []
@@ -48,7 +48,6 @@ def test_background_fills_the_desktop_then_docks_then_draws_idle(
         return (0.0, 0.0, 0.0, 1.0)
 
     class FakeImgui:
-        DockNodeFlags_ = SimpleNamespace(passthru_central_node=SimpleNamespace(value=7))
         Col_ = SimpleNamespace(docking_empty_bg=0)
 
         @staticmethod
@@ -70,14 +69,9 @@ def test_background_fills_the_desktop_then_docks_then_draws_idle(
         def get_window_draw_list() -> FakeDrawList:
             return FakeDrawList()
 
-        @staticmethod
-        def dock_space_over_viewport(*, flags: int) -> None:
-            assert flags == 7
-            events.append("dock")
-
     def render_idle(_imgui: object) -> None:
         events.append("idle")
 
     monkeypatch.setattr("punt_lux.display.setup.render_idle", render_idle)
     DisplaySetup.background(FakeImgui)
-    assert events == ["desktop", "dock", "idle"]
+    assert events == ["desktop", "idle"]

@@ -56,7 +56,6 @@ class _HeadlessDisplay:
         io = imgui.get_io()
         io.set_ini_filename(None)  # a saved layout would leak between runs
         io.display_size = imgui.ImVec2(*_DISPLAY)
-        io.config_flags |= imgui.ConfigFlags_.docking_enable.value
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
         self._server = RenderLoop("/tmp/test-lux-frame-info-real.sock")
         self._server._tiles.toggle_tiling()  # these frames float
