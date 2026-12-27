@@ -1,0 +1,140 @@
+mission_id: m-2026-12-27-024
+status: closed
+type: implement
+created_at: "2026-12-27T09:01:59Z"
+updated_at: "2026-12-27T10:02:01Z"
+closed_at: "2026-12-27T10:02:01Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-27T09:01:59Z"
+    hash: a2e034c4e74041274b9bb797df5f5ab92c12c900b8018b2c6b1d65076f8719b8
+inputs:
+    ticket: PL-2580
+write_set:
+    - src/punt_lux/pty/
+    - src/punt_lux/service/
+    - src/punt_lux/cli/terminal.py
+    - tests/pty/
+    - tests/service/
+    - tests/cli/
+success_criteria:
+    - Exit 0 closes a launcher frame before and after 5 seconds; a non-zero exit keeps it; the other endings are unchanged; each has a test
+    - lux terminal status says how many terminals the service holds and how many are shown in Lux, and says plainly when it cannot know
+    - A hand-over from the installed build's record still works, with a test
+    - Both proven through the real commands on a private daemon
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: f3d2a0206e7a321129ff88ae08e2bde6
+          round: 1
+          created_at: "2026-12-27T09:14:41Z"
+          author: claude
+          recommendation: continue
+        - id: 1ca2a6eeaed264c92ac36672a46945ea
+          round: 2
+          created_at: "2026-12-27T09:39:34Z"
+          author: claude
+          recommendation: continue
+context: |
+    Two small operator requests for terminals, one branch.
+
+    Worktree: .claude/worktrees/terminal-exit, branch feat/terminal-exit-and-status.
+
+    1. PL-2580, in the operator's words: "for named program launches, if they exit 0, I
+    think the frame should close on exit, if they exit != 0 then I think we should preserve
+    what happens now." Today HoldRule.holds (src/punt_lux/pty/hold_rule.py) also keeps the
+    frame when a program ends within 5 seconds with exit 0. Wanted: exit 0 closes the frame
+    whatever the running time. Unchanged: any other status keeps the frame; Ctrl-C closes
+    it; a program that never started keeps it; a plain shell closes; a program that outlived
+    its terminal behaves as now. Remove what the change leaves unused (the time alive, if
+    nothing else needs it), including in the hand-over record, but a daemon taking over from
+    the installed build must still read that build's record, and the reverse must fail
+    cleanly if it cannot work.
+
+    2. PL-2441. `lux terminal status` prints only "luxd-pty running". It should also say how
+    many terminals the service holds and how many of those are shown in Lux, in plain
+    words, for example: "luxd-pty running: 6 terminals, 5 shown in Lux". Held sessions
+    (failed programs whose frame stays) are terminals. It starts nothing and changes
+    nothing. When the service runs but does not answer, or is an older build that cannot
+    say, it says so plainly instead of guessing or hanging. No confirmation prompts anywhere
+    (operator ruling). `lux terminal restart` stays as it is. Look at how the daemon already
+    lists sessions and viewers before adding anything to its protocol; prefer no wire change
+    and tell the leader before raising WIRE_VERSION, because that ends running terminals.
+    service/ may import only kernel, wire and trust.
+
+    Prove both by running them: a private daemon, a launcher whose command exits 0 at once,
+    one that exits 1, and the real status command with two terminals open.
+
+    READ FIRST: DESIGN.md DES-139 and DES-151, docs/adr/0011*, and
+    docs/architecture/terminal-lifecycle.md. Cite what you build on or amend.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
