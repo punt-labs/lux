@@ -56,7 +56,7 @@ export async function existingCaptures(): Promise<ReadonlySet<string>> {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return new Set()
     }
-    throw Error('Cannot check the Lux capture directory.')
+    throw Error('Cannot check the Lux capture directory.', { cause: error })
   }
 }
 

@@ -92,9 +92,14 @@ await test('Pi and Devin package the same skill and only their own host metadata
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
     if (host === 'pi') {
-      /** @type {{ harnesses: { pi: { inputs: string[] } } }} */
+      /** @type {unknown} */
       const catalog = JSON.parse(readFileSync('plugins/catalog.json', 'utf8'))
-      const inputs = new Set(catalog.harnesses.pi.inputs)
+      assert.ok(catalog && typeof catalog === 'object' && 'harnesses' in catalog)
+      const { harnesses } = catalog
+      assert.ok(harnesses && typeof harnesses === 'object' && 'pi' in harnesses)
+      const { pi } = harnesses
+      assert.ok(pi && typeof pi === 'object' && 'inputs' in pi && Array.isArray(pi.inputs))
+      const inputs = new Set(/** @type {unknown[]} */ (pi.inputs))
       for (const file of files.filter((name) => /^(pi|opencode)\//.test(name))) {
         assert.ok(inputs.has(`plugins/${file}`), `Missing Pi input: ${file}`)
       }
