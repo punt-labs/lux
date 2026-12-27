@@ -64,6 +64,7 @@ def _run_make_restart(
         "from pathlib import Path\n"
         "from punt_lux.kernel.home_paths import LuxHome\n"
         "from punt_lux.kernel.socket_owner import SocketOwner\n"
+        "from punt_lux.service.daemon_replacement import DaemonReplacement\n"
         "script = sys.argv[1]\n"
         "sys.argv = [script]\n"
         "root = Path(os.environ['HOME']) / 'alternate-lux-root'\n"
@@ -73,8 +74,15 @@ def _run_make_restart(
         "expected.touch()\n"
         "def pid(self):\n"
         "    assert self._path == expected, self._path\n"
-        "    return int(os.environ['PTY_PID']) or None\n"
+        "    old = int(os.environ['PTY_PID'])\n"
+        "    calls = Path(os.environ['LUX_CALLS'])\n"
+        "    said = calls.read_text() if calls.exists() else ''\n"
+        "    if ('restart luxd-pty' in said or 'kickstart' in said) and "
+        "os.environ['PTY_COMES_BACK'] == 'yes':\n"
+        "        return old - 1\n"
+        "    return old or None\n"
         "SocketOwner.pid = pid\n"
+        "DaemonReplacement.WAIT_S = 0.5\n"
         "runpy.run_path(script, run_name='__main__')\n"
     )
     if platform.system() == "Darwin":
@@ -107,6 +115,7 @@ def _run_make_restart(
     monkeypatch.setenv("PTY_TEST_ENTRY", str(entry))
     monkeypatch.setenv("PYTEST_PYTHON", sys.executable)
     monkeypatch.setenv("LUX_FAIL", fail)
+    monkeypatch.setenv("PTY_COMES_BACK", "yes")
     # A developer's own Lux terminal exports this; the recipe refuses to run there.
     monkeypatch.delenv("LUX_PTY_SOCKET", raising=False)
     monkeypatch.delenv("LUX_IN_TERMINAL", raising=False)
@@ -166,7 +175,8 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
     )
     # luxd-pty restarts first so no Display ever talks to an older daemon; a
     # failed pty step stops the recipe before the Hub and Display restart.
-    expected = [run.probe]
+    # A running service is asked about twice: by the recipe, then by the restart.
+    expected = [run.probe, run.probe] if running else [run.probe]
     if running and installed:
         expected.append(run.restart)
     if not error:
@@ -203,10 +213,25 @@ def test_a_failed_later_step_says_what_state_is_left(
     recovery: str,
 ) -> None:
     run = _run_make_restart(tmp_path, monkeypatch, pid=_NO_SUCH_PID, fail=fail)
-    assert run.called == [run.probe, run.restart, *left_running]
+    assert run.called == [run.probe, run.probe, run.restart, *left_running]
     assert run.result.returncode != 0
     assert "already restarted" in run.result.stderr
     assert recovery in run.result.stderr
+
+
+def test_no_new_terminal_service_stops_the_recipe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run_make_restart(
+        tmp_path,
+        monkeypatch,
+        pid=_NO_SUCH_PID,
+        extra_env={"PTY_COMES_BACK": "no"},
+    )
+    assert run.called == [run.probe, run.probe, run.restart]
+    assert run.result.returncode != 0
+    assert "The Hub and Display were not restarted." in run.result.stderr
+    assert "Ended 0 terminals. The new terminal service did not" in run.result.stderr
 
 
 _REFUSAL = "This would end the terminal you are typing in."
@@ -231,7 +256,7 @@ def test_a_restart_that_ends_programs_is_refused_inside_its_terminal(
         pid=_NO_SUCH_PID,
         extra_env={variable: value.format(home=tmp_path)},
     )
-    assert run.called == [run.probe]
+    assert run.called == [run.probe, run.probe]
     assert run.result.returncode != 0
     assert _REFUSAL in run.result.stderr
 

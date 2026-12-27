@@ -8,7 +8,8 @@
   restart` moves running programs, their screens, names and history to the newly
   installed code and prints which terminals it kept. If the new build cannot take
   over, nothing changes and the command says why. `lux terminal restart
-  --end-programs` ends every terminal and starts afresh. The first upgrade to this
+  --end-programs` ends every terminal, says which, and fails if the new service
+  does not start. `lux terminal uninstall` says which terminals it ended. The first upgrade to this
   version still ends open terminals once, because the older service cannot hand
   them over. Running `install.sh` again keeps terminals open in the same way.
 - What an agent shows opens in the agent's own Room. When an agent or a `lux`

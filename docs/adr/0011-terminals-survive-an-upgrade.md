@@ -166,10 +166,14 @@ Hub identity carries no pid. So places keyed by frame still apply (DES-145).
 |---|---|---|
 | `make restart` | Ends every terminal. Refuses to run inside a Lux terminal. | Terminals keep their programs, frames and Rooms. Each pauses briefly. May run inside a Lux terminal. A refused hand-over stops it before the Hub and Display restart. |
 | `lux terminal restart` | Ends every terminal. | Hands over. Prints how many terminals were kept. |
-| `lux terminal restart --end-programs` | Does not exist. | Ends every terminal at once and prints how many and which. No prompt: the option is the user's explicit choice. Refused inside a Lux terminal, as is any restart that ends programs, including the first upgrade: it would kill its own shell halfway. |
-| `lux terminal uninstall` | Ends every terminal silently; stays off. | Same, and says how many it ends. There is no `lux terminal stop` command. |
+| `lux terminal restart --end-programs` | Does not exist. | Ends every terminal at once and prints how many and which. No prompt: the option is the user's explicit choice. Refused inside a Lux terminal, as is any restart that ends programs, including the first upgrade: it would kill its own shell halfway. Succeeds only once a new daemon serves the socket; if none does within 30 s it fails, says what ended, and names the log. |
+| `lux terminal uninstall` | Ends every terminal silently; stays off. | Same, and says how many it ended and which. There is no `lux terminal stop` command. |
 | `install.sh` upgrade | Leaves the daemon old and warns. | Hands over. |
 | `lux terminal install` while running | Leaves the daemon alone. | Unchanged. |
+
+A daemon the supervisor did not start is never reported as ended. A restart that
+needs the supervisor is refused and names the process; `uninstall` removes the
+registration and says that process is still running.
 
 The hello refusal text and `install.sh` stop saying that a restart ends
 programs, except where it still does.

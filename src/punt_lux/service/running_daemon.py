@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import ClassVar, Self, final
 
 from punt_lux.kernel.socket_owner import SocketOwner
+from punt_lux.service.ended_programs import EndedPrograms
 from punt_lux.service.handover_files import HandoverOutcome, OwnerNote
 
 
@@ -20,6 +21,7 @@ class RunningDaemon:
 
     # The rehearsal's own limit and a margin for the capture and adoption.
     WAIT_S: ClassVar[float] = 45.0
+    STOP_S: ClassVar[float] = 10.0
 
     _socket: Path
     _pid: int  # 0 when nothing serves the socket
@@ -56,6 +58,15 @@ class RunningDaemon:
             if line.split(None, 1)[0] == str(self._pid)
             and not any(helper in line for helper in helpers)
         )
+
+    def has_stopped(self) -> bool:
+        """Wait a short while for it to stop serving the socket."""
+        deadline = time.monotonic() + self.STOP_S
+        while SocketOwner(self._socket).pid() == self._pid:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.05)
+        return True
 
     def hand_over(self) -> HandoverOutcome:
         """Ask it to take its new build and return what became of that.
@@ -102,9 +113,8 @@ class RunningDaemon:
 
     @staticmethod
     def _stopped(count: int, names: tuple[str, ...] = ()) -> RuntimeError:
-        noun = "terminal" if count == 1 else "terminals"
-        which = f": {', '.join(names)}" if names else ""
         return RuntimeError(
             "The terminal daemon stopped during the hand-over, so its programs "
-            f"ended ({count} {noun}{which}). See ~/.punt-labs/lux/logs/lux.log."
+            f"ended ({EndedPrograms(count, names)}). "
+            "See ~/.punt-labs/lux/logs/lux.log."
         )

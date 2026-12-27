@@ -123,7 +123,7 @@ class SessionScreen:
     def resize(self, cols: int, rows: int) -> None:
         self._term.resize(cols, rows)
 
-    def capture(self, name: str, encoding: SnapshotEncoding) -> SessionSnapshot:
+    def snapshot(self, name: str, encoding: SnapshotEncoding) -> SessionSnapshot:
         """Return the bytes and the cut of session ``name`` as one snapshot."""
         data = encoding.serialize(self._term.native)
         cols, rows = self._term.size

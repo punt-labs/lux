@@ -9,6 +9,7 @@ import signal
 import time
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.handover_record import HandoverRecord
 from punt_lux.pty.rehearsal import Rehearsal
 from punt_lux.pty.screen_uncapturable import ScreenUncapturableError
@@ -32,7 +33,7 @@ class Handover:
     _menu: MenuProcess | None  # None: a daemon without a menu helper
     _build: InstalledBuild
     _rehearsal: Rehearsal | None  # None unless a candidate is being tried
-    _late: list[Rehearsal]  # told to die, not yet reaped
+    _unreaped: list[Rehearsal]  # told to die, not yet reaped
     _is_asked: bool
     _is_stopped: bool  # a stop wins over any hand-over
     _retry_at: float
@@ -47,7 +48,7 @@ class Handover:
     ) -> Self:
         self = super().__new__(cls)
         self._server, self._menu, self._build = server, menu, build
-        self._rehearsal, self._late, self._is_asked = None, [], False
+        self._rehearsal, self._unreaped, self._is_asked = None, [], False
         self._is_stopped = False
         self._retry_at, self._give_up_at = 0.0, math.inf
         return self
@@ -62,7 +63,7 @@ class Handover:
 
     @property
     def has_late_candidates(self) -> bool:
-        return bool(self._late)
+        return bool(self._unreaped)
 
     def close(self) -> None:
         """Give up a hand-over still being rehearsed; the daemon is stopping."""
@@ -72,11 +73,13 @@ class Handover:
 
     def advance(self) -> None:
         """Take the next step; whatever fails is a refusal, never an exit."""
-        self._late = [late for late in self._late if not late.collect()]
+        self._unreaped = [late for late in self._unreaped if not late.collect()]
         try:
             self._step()
         except ScreenUncapturableError as error:
             self._try_later(error)
+        except ProgrammerError:
+            raise
         except Exception:  # the daemon's loop: an escape would end every program
             logger.exception("Terminal hand-over failed")
             self._refuse("the hand-over failed; see ~/.punt-labs/lux/logs/lux.log")
@@ -90,7 +93,7 @@ class Handover:
             rehearsal, self._rehearsal = self._rehearsal, None
             refusal = rehearsal.refusal()
             if not rehearsal.collect():
-                self._late.append(rehearsal)
+                self._unreaped.append(rehearsal)
             if refusal:
                 self._refuse(refusal)
             else:

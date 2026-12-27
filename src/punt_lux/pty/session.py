@@ -161,7 +161,7 @@ class TerminalSession:
             SnapshotError: The cut cannot be made in this encoding.
         """
         self._check_usable()
-        return self._screen.capture(self.name, encoding)
+        return self._screen.snapshot(self.name, encoding)
 
     def write(self, data: bytes) -> None:
         self._check_usable()

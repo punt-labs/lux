@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
+import sys
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -187,3 +190,19 @@ def test_a_screen_lost_at_adoption_keeps_its_program(rig: HandoverRig) -> None:
     assert "other-words" in rig.screen(kept)
     rig.type(lost, "echo still-$MARK\n")
     rig.wait_screen(lost, "still-same")
+
+
+def test_a_stop_during_a_rehearsal_is_prompt_and_ends_the_candidate() -> None:
+    with handover_rig() as rig:
+        rig.build.write_text(f"#!{sys.executable}\nimport time; time.sleep(60)\n")
+        rig.hand_over_signal()
+        _wait(lambda: rig.candidates() != [])
+        (candidate,) = rig.candidates()
+        started = time.monotonic()
+
+        os.kill(rig.pid, signal.SIGTERM)
+
+        assert rig.exit_status() == 0
+        assert time.monotonic() - started < 5  # the rehearsal itself has 20 s
+        with pytest.raises(ProcessLookupError):
+            os.kill(candidate, 0)

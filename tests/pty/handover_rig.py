@@ -49,10 +49,13 @@ if "is-active" in sys.argv:
     stat = Path(f"/proc/{{last}}/stat")
     running = stat.exists() and stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
     print("active" if running else "inactive")
-if "restart" in sys.argv:
+if "restart" in sys.argv or "disable" in sys.argv:
     owned = Path({pids!r})
     old = json.loads(owned.read_text())[-1]
-    os.kill(old, signal.SIGTERM)
+    try:
+        os.kill(old, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
     for _ in range(500):
         try:
             state = Path(f"/proc/{{old}}/stat").read_text().rsplit(")", 1)[1].split()[0]
@@ -61,6 +64,7 @@ if "restart" in sys.argv:
         if state == "Z":
             break
         time.sleep(0.02)
+if "restart" in sys.argv:
     with open({log!r}, "ab") as log:
         new = subprocess.Popen(
             {command!r}, start_new_session=True, stderr=log, stdout=log
@@ -141,6 +145,21 @@ class HandoverRig:
     @property
     def running(self) -> bool:
         return self._process.poll() is None
+
+    @property
+    def unit(self) -> Path:
+        """The supervisor registration ``uninstall`` removes."""
+        home = Path(self._environment["HOME"])
+        return home / ".config" / "systemd" / "user" / "luxd-pty.service"
+
+    def disown(self) -> None:
+        """Make the daemon one the supervisor did not start and calls inactive."""
+        self._supervised.write_text(json.dumps([999_999_999]))
+
+    def candidates(self) -> list[int]:
+        """The daemon's child processes: with no menu or shell, a rehearsal."""
+        tasks = Path(f"/proc/{self.pid}/task/{self.pid}/children")
+        return [int(pid) for pid in tasks.read_text().split()]
 
     def replace_build(self, prelude: str) -> None:
         """Install a build that runs ``prelude`` before the daemon's entry point."""
@@ -247,9 +266,9 @@ class HandoverRig:
     def _install_supervisor(self) -> None:
         """Register the daemon with a ``systemctl`` of the rig's own."""
         home = Path(self._environment["HOME"])
-        unit = home / ".config" / "systemd" / "user" / "luxd-pty.service"
-        unit.parent.mkdir(parents=True)
-        unit.write_text("")
+        assert self.unit.is_relative_to(home)
+        self.unit.parent.mkdir(parents=True)
+        self.unit.write_text("")
         self._supervised.write_text(json.dumps([self.pid]))
         tools = self._root / "bin"
         tools.mkdir()
