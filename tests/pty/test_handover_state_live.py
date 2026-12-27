@@ -169,6 +169,12 @@ def test_exit_status_is_kept_before_during_and_after(rig: HandoverRig) -> None:
     rig.wait_screen(after, "got now")
 
 
+def _assert_flood(rows: list[str], count: int) -> None:
+    # The system login shell can print a greeting before the producer starts.
+    numbered = [row for row in rows if row.startswith("n0")]
+    assert numbered == [f"n{i:04d} {0:060d}" for i in range(1, count + 1)]
+
+
 def test_no_output_is_lost_or_repeated(rig: HandoverRig) -> None:
     # Start 10 rows during rehearsal, then 5 more after exec before adoption.
     # All 15 must fit in the PTY even if the old reader stops immediately.
@@ -190,16 +196,15 @@ if '--adopt' in sys.argv:
 """)
     session = rig.new(launcher="flood", rows=500)
     before = rig.wait_screen(session, f"n0100 {0:060d}", rows=500)
-    assert len(before) == 100
+    _assert_flood(before, 100)
 
     _restart(rig)
 
     adopted = rig.wait_screen(session, f"n0115 {0:060d}", rows=500)
-    assert len(adopted) == 115
+    _assert_flood(adopted, 115)
     (rig.state / "resumed").touch()
     rows = rig.wait_screen(session, "flood-done", rows=500)
-    numbered = [row.split()[0] for row in rows if row.startswith("n0")]
-    assert numbered == [f"n{i:04d}" for i in range(1, 401)]
+    _assert_flood(rows, 400)
 
 
 def test_a_process_still_being_ended_is_collected(rig: HandoverRig) -> None:
