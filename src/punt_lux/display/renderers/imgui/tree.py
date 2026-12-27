@@ -18,7 +18,8 @@ a branch with no rows under it; opened, it shows a dim "loading" hint until the
 agent's answer replaces it with a loaded folder. The Display never reads a file.
 
 A long run of siblings is clipped: only the rows in view are submitted
-(``ListClipper``), so a 5,000-entry folder costs the visible rows a frame. A
+(``ListClipper``, or ``CellRows`` inside a table cell such as a column), so a
+5,000-entry folder costs the visible rows a frame. A
 open folder is taller than its siblings, so it ends a run and is painted whole;
 a closed or unloaded folder is one row and stays inside the run.
 """
@@ -31,6 +32,7 @@ from typing import TYPE_CHECKING, ClassVar, final
 from imgui_bundle import ImVec4, imgui
 
 from punt_lux.display.renderers._color import parse_hex_color
+from punt_lux.display.renderers.imgui.cell_rows import CellRows
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.renderers.imgui.node_open_arbiter import NodeOpenArbiter
 from punt_lux.wire.model.elements.tree import TreeElement
@@ -117,9 +119,13 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         parent: str,
         arbiter: NodeOpenArbiter,
     ) -> None:
-        """Paint ``nodes[start:stop]``, all one row tall, through the list clipper."""
+        """Paint only the rows of ``nodes[start:stop]`` in view, each one row tall."""
         start, stop = span
         if start >= stop:
+            return
+        if imgui.table_get_column_count() > 0:
+            for first, last in CellRows.spans(stop - start):
+                self._paint_range(nodes, (start + first, start + last), parent, arbiter)
             return
         clipper = imgui.ListClipper()
         clipper.begin(stop - start)
