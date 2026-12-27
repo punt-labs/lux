@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
@@ -9,6 +10,8 @@ from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.tile_name import TileName
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from punt_lux.display.theme.lux_theme import LuxTheme
 
 __all__ = ["TileBorder"]
@@ -31,6 +34,7 @@ class TileBorder:
     _UNDER_NAME: ClassVar[float] = 2.0
     # Clip the mark to the whole window, not to the window's inner clip.
     _KEEP_ONLY_THIS_CLIP: ClassVar[bool] = False
+    _INTERSECT_WINDOW_CLIP: ClassVar[bool] = True
 
     _imgui: Any  # imgui_bundle ships no type stubs
     _theme: LuxTheme
@@ -75,6 +79,28 @@ class TileBorder:
         imgui.push_style_var(imgui.StyleVar_.item_spacing.value, (0.0, 0.0))
         imgui.dummy(imgui.ImVec2(0.0, Scale.px(self._UNDER_NAME)))
         imgui.pop_style_var()
+
+    @contextmanager
+    def content_below_name(self) -> Iterator[None]:
+        """Clip what is painted inside to under the name. Call inside the tile.
+
+        The name hangs below the border, past where ImGui clips scrolled
+        content. A clip, unlike paint laid over it, also bounds the child
+        windows the content opens, and unscrolled content starts at its edge.
+        """
+        imgui = self._imgui
+        origin = imgui.get_window_pos()
+        top = Scale.px(self._CONTENT_PAD[1]) + Scale.px(self._UNDER_NAME)
+        width, height = imgui.get_window_width(), imgui.get_window_height()
+        imgui.push_clip_rect(
+            imgui.ImVec2(origin.x, origin.y + top),
+            imgui.ImVec2(origin.x + width, origin.y + height),
+            self._INTERSECT_WINDOW_CLIP,
+        )
+        try:
+            yield
+        finally:
+            imgui.pop_clip_rect()
 
     def paint_name(self, title: str) -> None:
         """Set ``title`` into the top border line. Call inside the tile's window."""

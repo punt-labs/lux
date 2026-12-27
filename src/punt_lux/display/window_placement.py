@@ -308,6 +308,15 @@ class WindowPlacement:
         ):
             tile.paint_name(title)
 
+    def content_clip(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
+        """Keep a tile's scrolled content out from under its name.
+
+        A float's title bar already clips its content. Call inside the window.
+        """
+        if not self._is_tile(frame):
+            return nullcontext()
+        return self._tile_border(frame, imgui).content_below_name()
+
     def item_width(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
         """Fix the width of inputs and combos in a content-fit frame.
 
