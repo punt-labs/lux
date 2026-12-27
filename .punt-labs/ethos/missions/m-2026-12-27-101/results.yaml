@@ -74,8 +74,8 @@ results:
         Changed outside the write set: tests/display/test_fonts.py (removed the test
         that pinned the old 15.4 px size), tests/pty/test_terminal_presenter.py (its
         patches follow TerminalFont.worn) and the four ratchet files.
-        The commits carry a Mission trailer of m-2026-12-27-103, set by the hook; the
-        work is m-2026-12-27-101.
+        The commits carry a Mission trailer of m-2026-12-27-003, set by the hook; the
+        work was m-2026-12-27-001, published as m-2026-12-27-101.
         Font scaling was run on macOS with hello_imgui's factor forced to 2, not on a
         Linux screen.
         The four JetBrainsMono .ttf files are also added; --verify cannot count binary
