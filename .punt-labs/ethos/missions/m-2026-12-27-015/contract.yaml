@@ -1,0 +1,83 @@
+mission_id: m-2026-12-27-015
+status: escalated
+type: implement
+created_at: "2026-12-27T06:37:08Z"
+updated_at: "2026-12-27T07:02:08Z"
+closed_at: "2026-12-27T07:02:08Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T06:37:08Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2551
+    references:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/layout_driver.py
+    - src/punt_lux/display/tiled_frames.py
+    - src/punt_lux/display/keyboard_acceptance.py
+    - src/punt_lux/display/typing_route.py
+    - src/punt_lux/display/live_context.py
+    - src/punt_lux/display/window_placement.py
+    - src/punt_lux/display/keys/
+    - src/punt_lux/display/theme/
+    - src/punt_lux/display/terminal/
+    - tests/display/keys/
+    - tests/display/terminal/
+    - tests/display/theme/
+    - tests/display/test_layout_driver.py
+    - tests/display/test_tiled_frames.py
+    - tests/display/test_keyboard_acceptance.py
+    - tests/display/test_typing_route.py
+    - tests/display/test_typing_after_a_click.py
+    - tests/test_window_placement.py
+success_criteria:
+    - The tile that receives typing carries the mark of DES-129 section 4 when it is not the selected tile, and no mark when it is; shown by a test that failed first
+    - Its terminal's cursor is filled while typing would reach it, after a hover and after a click elsewhere, and hollow when it would not, for example while a text field or dialog has the keys or Lux is not the active window
+    - After a click on a document, table, picture or button with nothing selected to copy, Ctrl+C reaches the terminal at once; with text selected it copies and the terminal gets nothing
+    - The conditions on when typing may move sit with the class that owns that question, and LayoutDriver's complexity is no worse than on main
+    - Every behaviour of m-2026-12-27-013 still holds, its tests unchanged unless one asserted the old Ctrl+C rule
+    - Both themes look right with one, two and four tiles; screenshots read by the worker
+    - make lint, make type, make check-layers and the tests under the write set pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/typing-after-click
+    (branch fix/typing-after-click). This follows m-2026-12-27-013, whose work is
+    there, uncommitted. The same rules bind: commands, screenshots, standing
+    contract and forbidden list are those of m-2026-12-27-013.
+
+    The leader ran the reproduction against that work: typing arrives after a
+    hover and a click on a document and on a table.
+
+    The mark: DES-129 section 4 and its theme table (`input_owner_mark`, a 1 px
+    inner line in the first colour of the active border) and the filled cursor
+    "only while it is the input owner" are settled but were never built. Build
+    them as written. If the mark looks wrong on screen, for instance beside the
+    frame's name, show the leader the screenshot rather than redesigning it.
+
+    Ctrl+C: today it always stays with the clicked frame, so a user who clicks a
+    document and then presses Ctrl+C cannot interrupt the terminal. Find out from
+    the installed library which clicked things can hold a selection (the code
+    block in a document can). Send Ctrl+C to the terminal when the focused thing
+    holds none. If a selection cannot be read, treat focus inside a code block as
+    one, and say so. Ctrl+A follows the same rule.
+
+    Complexity: oo-ratchet's complexity_excess for layout_driver.py is 9 on main
+    and 12 now, above the cap, so it cannot be blessed. TypingRoute already
+    answers "is this key typing"; whether typing may move at all is the same
+    question. Move that there if it reads well; do not split a class to move a
+    number.
+
+    Another worker is changing display/images/, renderers/, replica/, the texture
+    files, free_window.py, frame_presentation.py and replica_frame_port.py. Do
+    not edit those. Read DES-065, DES-088 and DES-131 in full this time.

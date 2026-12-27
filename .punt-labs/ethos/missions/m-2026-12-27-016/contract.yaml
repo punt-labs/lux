@@ -1,0 +1,73 @@
+mission_id: m-2026-12-27-016
+status: closed
+type: implement
+created_at: "2026-12-27T07:02:09Z"
+updated_at: "2026-12-27T07:57:26Z"
+closed_at: "2026-12-27T07:57:26Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T07:02:09Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2551
+    references:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/glfw_loader.py
+    - src/punt_lux/display/glfw_window.py
+    - src/punt_lux/display/layout_driver.py
+    - src/punt_lux/display/tiled_frames.py
+    - src/punt_lux/display/keyboard_acceptance.py
+    - src/punt_lux/display/typing_route.py
+    - src/punt_lux/display/live_context.py
+    - src/punt_lux/display/window_placement.py
+    - src/punt_lux/display/keys/
+    - src/punt_lux/display/theme/
+    - src/punt_lux/display/terminal/
+    - tests/display/keys/
+    - tests/display/terminal/
+    - tests/display/theme/
+    - tests/display/test_glfw_loader.py
+    - tests/display/test_glfw_window.py
+    - tests/display/test_layout_driver.py
+    - tests/display/test_tiled_frames.py
+    - tests/display/test_keyboard_acceptance.py
+    - tests/display/test_typing_route.py
+    - tests/display/test_typing_after_a_click.py
+    - tests/test_window_placement.py
+success_criteria:
+    - A terminal's cursor is hollow while Lux is not the active window and filled again as soon as it is, whether the terminal has the focus or a click left that elsewhere; shown by a test that failed first
+    - The read is one call per painted frame at most, makes no log line, and a Display with no window (headless tests) counts as active
+    - Every behaviour of m-2026-12-27-013 and -015 still holds, their tests unchanged
+    - Top-level repo rule tests (tests/test_*.py) pass, as do make lint, make type, make check-layers, make check-coupling and the tests under the write set
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 45
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 01543c2a37b7c8e48d947bfcd5a4b259
+          round: 1
+          created_at: "2026-12-27T07:19:33Z"
+          author: claude
+          recommendation: continue
+context: |
+    Worktree: <repo>/.claude/worktrees/typing-after-click
+    (branch fix/typing-after-click). This follows m-2026-12-27-015, whose work is
+    there, uncommitted. The same rules bind: commands, screenshots, standing
+    contract and forbidden list are those of m-2026-12-27-013.
+
+    Approved as the worker proposed: read GLFW's focus attribute for the main
+    window, through GlfwLibrary and GlfwWindow, which already own such calls. Say
+    in the result why ImGui's own signal is not enough.
+
+    The leader measured quick Ctrl+C presses on the demo stack against the work of
+    m-2026-12-27-015: 160 of 160 arrived, held 0, 12, 50 and 100 ms, with the
+    terminal focused and after a click on a document. Nothing to do there.
+
+    The mark stays as built. Do not commit.

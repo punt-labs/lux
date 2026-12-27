@@ -27,12 +27,13 @@ class KeyboardAcceptance:
     never once per painted frame.
     """
 
-    # A kind that reads typed text, or whose widget does (a table's filter box).
+    # A kind that reads typed text. A table does not: a search box over one is an
+    # ``input_text`` of its own.
     BY_KIND: ClassVar[dict[str, bool]] = {
         "terminal": True,
         "input_text": True,
         "input_number": True,
-        "table": True,
+        "table": False,
         "text": False,
         "button": False,
         "checkbox": False,

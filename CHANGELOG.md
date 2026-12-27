@@ -59,6 +59,13 @@
 
 ### Fixed
 
+- Typing keeps going to your terminal after you click a document, table, picture
+  or button. Before, the click swallowed it until you clicked the terminal again.
+  Ctrl+C reaches the terminal too, unless the frame you clicked shows selected
+  text; then it copies.
+- You can see where typing goes. When the selected frame takes no typing, the
+  terminal that does has a thin line inside its border and a filled cursor. The
+  cursor is hollow while Lux is not the active window.
 - On macOS, session start no longer fails when the plugin's list of old command
   copies is missing or broken. It says so and carries on.
 - `make check` runs on a Mac. The OpenCode plugin's build finds npm in a Homebrew

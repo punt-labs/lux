@@ -28,12 +28,14 @@ def test_the_table_decides_every_migrated_kind() -> None:
     assert set(KeyboardAcceptance.BY_KIND) == AbcKindNames.MIGRATED_ABC_KINDS
 
 
-@pytest.mark.parametrize("kind", ["terminal", "input_text", "input_number", "table"])
+@pytest.mark.parametrize("kind", ["terminal", "input_text", "input_number"])
 def test_text_taking_kinds_accept(kind: str) -> None:
     assert KeyboardAcceptance.accepts_kind(kind)
 
 
-@pytest.mark.parametrize("kind", ["button", "markdown", "plot", "text", "combo"])
+@pytest.mark.parametrize(
+    "kind", ["button", "markdown", "plot", "table", "text", "combo"]
+)
 def test_other_kinds_decline(kind: str) -> None:
     assert not KeyboardAcceptance.accepts_kind(kind)
 

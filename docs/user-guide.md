@@ -149,6 +149,13 @@ its frame ends in "…". A floating frame keeps its title bar and has no border
 name. Float / Tile Frame (Ctrl+Shift+T, Cmd+T on macOS) lifts the selected
 frame out of the tiling and puts it back.
 
+**Typing goes to the frame that takes it.** Click a document, table, picture or
+button and keep typing: the keys reach the terminal you last used. That terminal
+has a thin line inside its border and a filled cursor. The arrow, paging and
+function keys act on the frame you clicked, so you can scroll it. Ctrl+C (Cmd+C on
+macOS) copies while that frame shows selected text, and goes to the terminal
+otherwise.
+
 **Rename a terminal** where its name is: press Ctrl+Shift+, (Cmd+, on macOS)
 for the selected frame, tiled or floating, or double-click the name on a tiled
 frame's top border. Only the last part of the name turns into a field; the

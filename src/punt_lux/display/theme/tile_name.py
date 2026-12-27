@@ -39,13 +39,22 @@ class TileName:
     _face: Callable[[], AbstractContextManager[object]]  # of the last part
     _split: Callable[[ElidedName], tuple[str, str]]  # into dim and inked
     _ink: tuple[float, float, float, float]  # of the last part
-    __slots__ = ("_face", "_imgui", "_ink", "_split", "_theme")
+    _is_marked: bool  # a mark runs inside the border, to be broken too
+    __slots__ = ("_face", "_imgui", "_ink", "_is_marked", "_split", "_theme")
 
-    def __new__(cls, imgui: Any, theme: LuxTheme, *, is_selected: bool) -> Self:
+    def __new__(
+        cls,
+        imgui: Any,
+        theme: LuxTheme,
+        *,
+        is_selected: bool,
+        is_marked: bool = False,
+    ) -> Self:
         """Build the name of a tile, selected or not."""
         self = super().__new__(cls)
         self._imgui = imgui
         self._theme = theme
+        self._is_marked = is_marked
         self._ink = theme.name_for(is_selected=is_selected).as_tuple()
         if is_selected:
             self._face, self._split = FontLoader.header_face, self._parted
@@ -75,7 +84,7 @@ class TileName:
         )
         draw.add_rect_filled(
             imgui.ImVec2(left, origin.y),
-            imgui.ImVec2(right, origin.y + line),
+            imgui.ImVec2(right, origin.y + line + self._mark_width()),
             imgui.get_color_u32(self._theme.palette.frame.as_tuple()),
         )
         if head:
@@ -88,6 +97,9 @@ class TileName:
                 tail,
             )
         draw.pop_clip_rect()
+
+    def _mark_width(self) -> float:
+        return Scale.px(self._theme.INPUT_OWNER_MARK) if self._is_marked else 0.0
 
     @classmethod
     def inset(cls) -> float:

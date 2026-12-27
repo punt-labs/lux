@@ -1,0 +1,39 @@
+results:
+    - mission: m-2026-12-27-013
+      round: 1
+      created_at: "2026-12-27T06:35:34Z"
+      author: dna
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/typing_route.py
+          added: 93
+          removed: 0
+        - path: src/punt_lux/display/layout_driver.py
+          added: 16
+          removed: 36
+        - path: src/punt_lux/display/keyboard_acceptance.py
+          added: 3
+          removed: 2
+        - path: tests/display/test_typing_after_a_click.py
+          added: 223
+          removed: 0
+        - path: tests/display/test_typing_route.py
+          added: 119
+          removed: 0
+        - path: tests/display/test_keyboard_acceptance.py
+          added: 4
+          removed: 2
+      evidence:
+        - name: 'failing before the fix: .tmp/typing_failing.txt'
+          status: pass
+        - name: 'pytest tests/display: .tmp/display_suite.txt'
+          status: pass
+        - name: make lint, make type, check-layers, check-coupling, check-suppressions
+          status: pass
+        - name: 'make check-oo: layout_driver.py complexity_excess 9 to 12: .tmp/oo.txt'
+          status: fail
+        - name: 'demo stack typing after click, dark and light: .tmp/demo.txt, .tmp/demo_light.txt'
+          status: pass
+      open_questions:
+        - The DES-129 section 4 input-owner mark was never built. It needs display/theme/tile_border.py and display/window_placement.py, outside the write set.

@@ -10695,9 +10695,9 @@ Responsibilities, stated by question:
   terminal view does not know the map; `KeyMap.resolve(chord)` returns a
   `TileAction`, a `MenuFire(item)` or nothing.
 - *Who decides whether a frame accepts keyboard input?* `KeyboardAcceptance`
-  alone, from a table keyed by element kind (`terminal`, `input_text`,
-  `input_number` and `table` (its filter box) are yes; `button`, `markdown`,
-  `plot` and the other kinds are no). A test asserts the table covers every
+  alone, from a table keyed by element kind (`terminal`, `input_text` and
+  `input_number` are yes; `button`, `markdown`, `plot`, `table` (DES-156) and the
+  other kinds are no). A test asserts the table covers every
   name in `AbcKindNames.MIGRATED_ABC_KINDS`, so a new element kind cannot ship
   without a decision. Walks use the existing `replica/element_walk.py`.
 - *Who owns the theme values?* `LuxTheme`, a frozen dataclass. Nothing else
@@ -12270,3 +12270,51 @@ outer terminal's clipboard (OSC 52) was ignored.
   a copy inside the skipped output is lost.
 - `ScreenText` owns what a person does with text already on screen: scroll, select,
   copy and return to live output. `Input` owns what goes to the program.
+
+## DES-156: Typing goes to the frame that takes it, after a click too
+
+**Status.** Accepted (PL-2551). Amends DES-129: section 2, where a `table` took
+keys, and section 4, which described the input owner's mark and filled cursor.
+
+**Builds on:** DES-129 (selected frame and input owner), DES-131 (shortcuts),
+DES-153 (copying in a terminal).
+
+**Context.** A click gives ImGui's window focus to the frame clicked. The layout
+gave it back to the input owner, the frame that takes typing, only when the
+selected frame or the owner changed. A click on a frame already selected changes
+neither, so typing after a click on a document reached nothing. A table was said to
+take keys for its search box, so pointing at one was enough to lose them.
+
+**Decision.**
+
+1. *A click leaves the focus where it fell; the first key that types moves it.* The
+   clicked frame can still scroll and copy. The key that moves the focus reaches
+   the input owner. `TypingRoute` holds the one table of which keys type: arrows,
+   Home, End, paging, Insert and function keys do not.
+2. *Ctrl+C (Cmd+C on macOS) stays with the clicked frame only when it would copy
+   something.* Otherwise it reaches the terminal, so it interrupts a program. Ctrl+A
+   also stays while the focus is in a code block, which it selects.
+3. *Nothing moves* while a mouse button is held, a popup or dialog is open, a text
+   field is being edited, or a panel of the Display's own has the focus.
+4. *A `table` takes no keys.* A search box over one is an `input_text` of its own.
+5. *What shows where typing goes follows one answer*, `TypingReach`, worked out once
+   a pass. A tiled input owner that is not the selected frame has the 1 px inner
+   line, and its terminal a filled cursor. Both go while something in point 3 has
+   the keys, or while Lux is not the active window.
+
+**Alternatives.**
+
+- *Give the focus back at the click:* rejected; a document could then not be
+  scrolled by key, and Ctrl+C on its selected text interrupted the terminal.
+- *Ask ImGui whether Lux is the active window:* it reports the loss for one frame
+  and drops the return, so `AppFocus` reads GLFW's own state.
+
+**Consequences.**
+
+- ImGui and the markdown library keep a selection to themselves. `HeldSelection`
+  looks for the highlight in what the focused window last painted, and knows a code
+  block by the name of its copy button's window. A test fails if a new version of
+  the library changes either.
+- A second copy of GLFW answers "not focused" without an error. `AppFocus` trusts a
+  copy only if it owns the Lux window; otherwise Lux counts as active, with one
+  warning in the log.
