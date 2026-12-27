@@ -461,7 +461,10 @@ The menu follows the file while Lux runs. When a program fails, or its
 directory cannot be entered, its frame stays with the output and
 `[process exited: status N]` until you close it. When a program succeeds its
 frame closes at once, so a command that prints and ends, such as `df -h`,
-needs a pager to stay readable: `df -h | less`.
+needs a pager to stay readable: `df -h | less -+F`. The `-+F` matters if
+your `LESS` setting contains `F`, which makes `less` quit when the text fits
+one screen. A pipeline counts as its last command: `make test | tee log`
+succeeds, and closes, even when the tests fail.
 
 Shells keep running when the window restarts or closes, and when Lux is
 upgraded. `lux terminal restart` moves them to the newly installed version and

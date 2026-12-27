@@ -48,7 +48,7 @@
 
 - A program started from a launcher closes its frame when it succeeds, however
   quickly it ends. A program that fails keeps its frame and output, as before.
-  End a command that only prints with a pager, such as `df -h | less`.
+  End a command that only prints with a pager, such as `df -h | less -+F`.
 - `lux terminal status` says how many terminals the service holds and how many
   have a frame in Lux.
 - Terminals draw in JetBrains Mono, which now comes with Lux, with real bold and
