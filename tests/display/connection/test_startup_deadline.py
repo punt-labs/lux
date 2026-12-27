@@ -28,6 +28,7 @@ sock, pid, seconds = Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3])
 pid.write_text(str(os.getpid()))
 files = OwnedFiles(socket_path=sock, pid_path=pid)
 deadline = StartupDeadline(seconds=seconds, files=files)
+print(time.monotonic(), flush=True)
 deadline.arm()
 time.sleep(30)  # the main thread is stuck where the window should open
 """
@@ -207,10 +208,7 @@ class TestDisarm:
 class TestRealExit:
     """The timer calls ``os._exit`` itself, so it is proven in a child process."""
 
-    def _run(
-        self, files: _Files, script: str, seconds: float
-    ) -> tuple[int, str, float]:
-        started = time.monotonic()
+    def _run(self, files: _Files, script: str, seconds: float) -> tuple[int, str]:
         done = subprocess.run(
             [
                 sys.executable,
@@ -226,21 +224,25 @@ class TestRealExit:
             check=False,
             env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
         )
-        return done.returncode, done.stdout, time.monotonic() - started
+        return done.returncode, done.stdout
 
     def test_a_blocked_main_thread_is_exited_with_status_one(
         self, files: _Files
     ) -> None:
-        code, _, elapsed = self._run(files, _CHILD_EXPIRES, 0.5)
+        seconds = 0.5
+        code, armed = self._run(files, _CHILD_EXPIRES, seconds)
+        exited = time.monotonic()
         assert (code, files.pid_path.exists(), files.socket_path.exists()) == (
             1,
             False,
             False,
         )
-        assert elapsed < 10.0
+        # Count only time since arming, not interpreter startup or imports.
+        # The outer subprocess timeout still bounds the whole operation.
+        assert seconds <= exited - float(armed) < 10.0
 
     def test_a_deadline_met_in_time_does_not_exit_the_process(
         self, files: _Files
     ) -> None:
-        code, out, _ = self._run(files, _CHILD_DISARMED, 1.0)
+        code, out = self._run(files, _CHILD_DISARMED, 1.0)
         assert (code, out.strip()) == (0, "alive")

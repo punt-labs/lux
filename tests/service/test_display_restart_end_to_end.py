@@ -29,7 +29,9 @@ path = sys.argv[1]
 setproctitle.setproctitle(sys.argv[2])
 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
     server.bind(path)
-    server.listen(16)
+    # The fake clock can issue all three ownership probes per poll before
+    # this child runs accept again. Queue the full stability window's burst.
+    server.listen(64)
     print('ready', flush=True)
     held = []
     while True:

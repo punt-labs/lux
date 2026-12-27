@@ -22,14 +22,33 @@ def test_point_inside_the_area_is_contained() -> None:
     assert not area.contains(1920, 1080)
 
 
-def test_every_monitor_measures_without_raising() -> None:
-    assert all(m.width >= 0 for m in MonitorWorkArea.all_monitors())
+def _measure(probe: str) -> str:
+    # Starting GLFW leaves native macOS threads running. Keep them out of
+    # the pytest process that later forks real terminal children.
+    result = subprocess.run(
+        [sys.executable, "-c", probe],
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    return result.stdout.strip()
 
 
-def test_primary_monitor_measures_without_raising() -> None:
-    area = MonitorWorkArea.primary()
-    assert area.width >= 0
-    assert area.height >= 0
+def test_real_monitors_measure_without_raising() -> None:
+    probe = """
+from imgui_bundle import hello_imgui
+from punt_lux.display.monitor_work_area import MonitorWorkArea
+
+for area in (*MonitorWorkArea.all_monitors(), MonitorWorkArea.primary()):
+    print(area.width, area.height)
+"""
+    measurements = _measure(probe).splitlines()
+    assert measurements  # At least the primary, even when its area is unknown.
+    for measurement in measurements:
+        width, height = map(int, measurement.split())
+        assert width >= 0
+        assert height >= 0
 
 
 @pytest.mark.skipif(
@@ -45,7 +64,4 @@ def test_measuring_maps_no_second_copy_of_libglfw() -> None:
         "mapped = {l.split()[-1] for l in open('/proc/self/maps') if 'libglfw' in l}\n"
         "print(len(mapped))\n"
     )
-    result = subprocess.run(
-        [sys.executable, "-c", probe], capture_output=True, text=True, check=True
-    )
-    assert result.stdout.strip() == "1"
+    assert _measure(probe) == "1"

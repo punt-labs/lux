@@ -18,7 +18,10 @@ test: ## Run tests — tier 1 unit only (excludes slow, integration, e2e)
 	uv run --extra display pytest
 
 test-integration: ## Run integration tests (tier 2, requires no display)
-	uv run --extra display pytest -m integration
+	# Run real PTY forks in a fresh process: the Hub and WebSocket tests
+	# start native threads that can outlive their Python worker threads.
+	uv run --extra display pytest -m integration tests/pty
+	uv run --extra display pytest -m integration --ignore=tests/pty
 
 test-e2e: ## Run end-to-end tests that need no GUI window (tier 3, CI-safe)
 	uv run --extra display pytest -m 'e2e and not gui'

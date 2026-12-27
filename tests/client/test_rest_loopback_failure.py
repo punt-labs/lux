@@ -236,21 +236,25 @@ def test_a_probe_reply_that_dribbles_past_the_bound_is_cut_off_as_a_whole() -> N
     class _Dribble(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             body = _CONNECTED.model_dump_json().encode()
-            self.send_response(200)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.flush()
-            time.sleep(0.35)  # each wait is short...
-            self.wfile.write(body[:5])
-            self.wfile.flush()
-            time.sleep(0.35)  # ...but the whole reply takes 0.7 s
-            self.wfile.write(body[5:])
+            try:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.flush()
+                time.sleep(0.35)  # each wait is short...
+                self.wfile.write(body[:5])
+                self.wfile.flush()
+                time.sleep(0.35)  # ...but the whole reply takes 0.7 s
+                self.wfile.write(body[5:])
+            except (BrokenPipeError, ConnectionResetError):
+                # The bounded probe can close while the server is asleep.
+                return
 
         def log_message(self, format: str, *args: object) -> None:
             """Silence the default stderr access log."""
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Dribble)
-    server.daemon_threads = True
+    server.daemon_threads = False  # Join the last write after measuring the probe.
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         port = int(server.server_address[1])
