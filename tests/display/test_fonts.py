@@ -10,7 +10,7 @@ import pytest
 from punt_lux.display.fonts import FontLoader
 
 if TYPE_CHECKING:
-    from imgui_bundle.hello_imgui import FontLoadingParams
+    import imgui_bundle
 
 # ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter, not the font's.
 FORCE_AUTO_HINT = 1 << 2
@@ -54,7 +54,9 @@ def test_ui_fallbacks_load_before_the_independent_terminal_font() -> None:
 def test_every_ui_font_is_loaded_with_forced_auto_hinting() -> None:
     flags: list[int] = []
 
-    def record_flags(_path: str, _size: float, params: FontLoadingParams) -> None:
+    def record_flags(
+        _path: str, _size: float, params: imgui_bundle.hello_imgui.FontLoadingParams
+    ) -> None:
         flags.append(params.font_config.font_loader_flags)
 
     with (

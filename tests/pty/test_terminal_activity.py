@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import imgui_bundle
 import pytest
 
 from punt_lux.display.handoff import Handoff
@@ -38,9 +39,8 @@ def _idling_after_pump(
             "punt_lux.display.terminal.remote_pool.time.monotonic",
             return_value=now,
         ),
-        patch(
-            "punt_lux.display.terminal.activity.hello_imgui.get_runner_params",
-            return_value=params,
+        patch.object(
+            imgui_bundle.hello_imgui, "get_runner_params", return_value=params
         ),
     ):
         TerminalActivity.pump()

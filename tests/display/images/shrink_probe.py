@@ -11,7 +11,8 @@ import json
 import sys
 from typing import ClassVar, Self
 
-from imgui_bundle import ImVec2, hello_imgui, imgui, immapp
+import imgui_bundle
+from imgui_bundle import ImVec2, imgui, immapp
 from PIL import Image, ImageDraw
 
 from punt_lux.display.gl_texture import GLTexture, Texture
@@ -37,6 +38,7 @@ class ShrinkProbe:
 
     def run(self) -> list[int]:
         """Return each grid line's brightest screen value along the middle row."""
+        hello_imgui = imgui_bundle.hello_imgui
         params = hello_imgui.RunnerParams()
         params.app_window_params.window_geometry.size = (400, 400)
         params.callbacks.show_gui = self._on_frame
@@ -63,7 +65,7 @@ class ShrinkProbe:
             )
         self._frames += 1
         if self._frames == self._FRAMES:
-            hello_imgui.get_runner_params().app_shall_exit = True
+            imgui_bundle.hello_imgui.get_runner_params().app_shall_exit = True
 
     def _picture(self) -> Image.Image:
         picture = Image.new("RGBA", (self._SIDE, self._SIDE), (0, 0, 0, 255))

@@ -6,8 +6,9 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import imgui_bundle
 import pytest
-from imgui_bundle import imgui, rich_md
+from imgui_bundle import imgui
 
 from punt_lux.display.fenced_rows import FencedRows
 from punt_lux.display.fenced_tables import FencedTable
@@ -278,10 +279,10 @@ class _Support:
     def guarding(self) -> AbstractContextManager[None]:
         return nullcontext()
 
-    def bold_face(self) -> rich_md.SizedFont:
+    def bold_face(self) -> imgui_bundle.rich_md.SizedFont:
         # rich_md's faces exist only once its renderer is initialised; the
         # frame's own face stands in for the bold one.
-        face = rich_md.SizedFont()
+        face = imgui_bundle.rich_md.SizedFont()
         face.font = imgui.get_font()
         face.size = imgui.get_font_size()
         return face

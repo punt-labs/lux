@@ -12,7 +12,7 @@ from punt_lux.display.packaged_fonts import PackagedFonts
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
 
@@ -39,7 +39,7 @@ class MarkdownFont:
 
     def apply_to(
         self,
-        options: rich_md.MarkdownOptions,
+        options: imgui_bundle.rich_md.MarkdownOptions,
         register: Callable[[str], None],
         sizes: MarkdownSizes,
     ) -> None:

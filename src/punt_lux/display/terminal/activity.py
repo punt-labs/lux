@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from imgui_bundle import hello_imgui
+import imgui_bundle
 
 from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
@@ -25,7 +25,7 @@ class TerminalActivity:
 
     @staticmethod
     def pump() -> None:
-        hello_imgui.get_runner_params().fps_idling.enable_idling = (
+        imgui_bundle.hello_imgui.get_runner_params().fps_idling.enable_idling = (
             RemoteSessions.pump_frame().should_idle
         )
 

@@ -113,11 +113,11 @@ def test_the_fallback_covers_every_symbol_the_demos_use() -> None:
 
 
 def test_apply_to_merges_the_fallback_and_points_rich_md_at_inter() -> None:
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     registered: list[str] = []
     font = MarkdownFont()
-    options = rich_md.MarkdownOptions()
+    options = imgui_bundle.rich_md.MarkdownOptions()
     font.apply_to(options, registered.append, MarkdownSizes())
     assert list(options.font_options.merge_fonts) == [PackagedFonts.FALLBACK]
     assert options.font_options.font_base_path == "inter/Inter"
@@ -144,9 +144,9 @@ def test_inter_covers_the_text_the_interface_draws() -> None:
 
 
 def test_body_text_follows_the_interface_size_unless_the_element_sets_one() -> None:
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
-    options = rich_md.MarkdownOptions()
+    options = imgui_bundle.rich_md.MarkdownOptions()
     MarkdownFont().apply_to(options, lambda _dir: None, MarkdownSizes())
     assert options.font_options.regular_size == FontLoader.BODY_SIZE
     MarkdownFont().apply_to(
@@ -160,11 +160,11 @@ def test_apply_to_leaves_options_alone_when_the_file_is_missing(
 ) -> None:
     # A broken install must not point rich_md at an absent file: the load fails
     # deep in the immapp runner and kills the display.
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     font = MarkdownFont()
     font._dir = tmp_path
-    options = rich_md.MarkdownOptions()
+    options = imgui_bundle.rich_md.MarkdownOptions()
     registered: list[str] = []
 
     with caplog.at_level(logging.WARNING):

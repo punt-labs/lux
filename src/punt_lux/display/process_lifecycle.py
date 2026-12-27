@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Self, final
 
-from imgui_bundle import hello_imgui
+import imgui_bundle
 
 from punt_lux.display.glfw_loader import GlfwLibrary
 
@@ -61,7 +61,7 @@ class ProcessLifecycle:
     def connections_failed(self, error: Exception) -> None:
         """End the Display: one that cannot serve its clients must be restarted."""
         logger.error("the connection thread failed (%r); ending the Display", error)
-        hello_imgui.get_runner_params().app_shall_exit = True
+        imgui_bundle.hello_imgui.get_runner_params().app_shall_exit = True
 
     def window_closing(self) -> None:
         """Stop waking the window, stop the connection thread, remove our files."""

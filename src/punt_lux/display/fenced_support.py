@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     from punt_lux.wire.model.elements.markdown_features import FencedKind
 
@@ -25,6 +25,6 @@ class TableSupport(Protocol):
         """Return a guard that keeps a fault in drawing out of rich_md."""
         ...
 
-    def bold_face(self) -> rich_md.SizedFont:
+    def bold_face(self) -> imgui_bundle.rich_md.SizedFont:
         """Return the face rich_md draws bold text in."""
         ...

@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+import imgui_bundle
 import pytest
-from imgui_bundle import hello_imgui
 
 from punt_lux.display.monitor_work_area import MonitorWorkArea
 from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 LAPTOP = (MonitorWorkArea(2560, 1400),)
 
 
-def _geometry(keeper: WindowGeometryKeeper) -> hello_imgui.WindowGeometry:
-    params = hello_imgui.RunnerParams()
+def _geometry(keeper: WindowGeometryKeeper) -> imgui_bundle.hello_imgui.WindowGeometry:
+    params = imgui_bundle.hello_imgui.RunnerParams()
     keeper.configure(params)
     return params.app_window_params.window_geometry
 
@@ -47,7 +47,7 @@ def _show_window_at(
         "punt_lux.display.window_geometry_keeper.GlfwWindow", _LiveWindow
     )
     monkeypatch.setattr(
-        hello_imgui, "get_glfw_window_address", lambda: 1, raising=False
+        imgui_bundle.hello_imgui, "get_glfw_window_address", lambda: 1, raising=False
     )
 
 
@@ -73,7 +73,10 @@ def test_a_saved_size_and_position_win_over_the_default(
         (900, 700),
         (100, 60),
     )
-    assert geometry.position_mode == hello_imgui.WindowPositionMode.from_coords
+    assert (
+        geometry.position_mode
+        == imgui_bundle.hello_imgui.WindowPositionMode.from_coords
+    )
 
 
 def test_a_saved_position_off_every_monitor_keeps_the_size_and_centres(
@@ -82,7 +85,10 @@ def test_a_saved_position_off_every_monitor_keeps_the_size_and_centres(
     _save(tmp_path / "window.json", 5000, 4000, 900, 700)
     geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", LAPTOP))
     assert tuple(geometry.size) == (900, 700)
-    assert geometry.position_mode == hello_imgui.WindowPositionMode.monitor_center
+    assert (
+        geometry.position_mode
+        == imgui_bundle.hello_imgui.WindowPositionMode.monitor_center
+    )
 
 
 @pytest.mark.parametrize("content", ["not json", '{"x": 1}', '{"x": "a"}'])
@@ -91,7 +97,10 @@ def test_an_unreadable_save_falls_back_to_the_default(
 ) -> None:
     (tmp_path / "window.json").write_text(content)
     geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", LAPTOP))
-    assert geometry.position_mode == hello_imgui.WindowPositionMode.monitor_center
+    assert (
+        geometry.position_mode
+        == imgui_bundle.hello_imgui.WindowPositionMode.monitor_center
+    )
 
 
 def test_a_saved_size_too_small_to_use_is_ignored(tmp_path: Path) -> None:
@@ -230,7 +239,7 @@ def test_an_unreadable_window_stops_tracking_with_one_warning(
         "punt_lux.display.window_geometry_keeper.GlfwWindow", _BrokenWindow
     )
     monkeypatch.setattr(
-        hello_imgui, "get_glfw_window_address", lambda: 1, raising=False
+        imgui_bundle.hello_imgui, "get_glfw_window_address", lambda: 1, raising=False
     )
     keeper = WindowGeometryKeeper(tmp_path / "window.json", LAPTOP)
     with caplog.at_level("WARNING"):
