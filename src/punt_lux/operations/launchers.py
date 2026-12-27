@@ -93,8 +93,9 @@ class LauncherOperations:
         elif "does not serve the operation" in reason:
             reason = (
                 "the terminal daemon is older than this Lux; run "
-                f"`lux terminal restart`{host.there}. "
-                "This ends the programs in its open terminals"
+                f"`lux terminal restart`{host.there}. Open terminals keep "
+                "their programs, unless that daemon is too old to hand them "
+                "over, which ends them"
             )
         elif reason.startswith("no added launcher is called"):
             reason += f"; see `{host.list_command}`"

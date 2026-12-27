@@ -206,8 +206,8 @@ install: build ## Build and install locally (with display extras)
 install-opencode: install ## Install the local wheels and refresh only OpenCode's stable Lux registration
 	"$$(uv tool dir --bin)/lux" install --plugins opencode --non-interactive
 
-restart: install ## Install + restart a running luxd-pty first, then the Hub and Display (ends terminal sessions)
-	@uv run --locked --extra display python scripts/restart_terminal.py || { echo "error: luxd-pty restart step (scripts/restart_terminal.py) failed — see output above" >&2; exit 1; }
+restart: install ## Install + restart a running luxd-pty first, then the Hub and Display (terminals keep their programs)
+	@uv run --locked --extra display python scripts/restart_terminal.py
 	@lux hub restart || { echo "error: 'lux hub restart' failed — see output above. luxd-pty was already restarted, so run 'lux hub restart && lux display restart'" >&2; exit 1; }
 	@lux display restart || { echo "error: 'lux display restart' failed — see output above. luxd-pty and the Hub were already restarted, so run 'lux display restart'" >&2; exit 1; }
 

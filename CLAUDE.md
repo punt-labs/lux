@@ -489,10 +489,10 @@ Three lux-specific operational facts the loops rely on:
   display. Workers and the leader use it while coding and at the demo.
 - **The leader updates the operator's installed Lux from `main` after a
   merge** — `make restart` (rebuilds, installs, and restarts the Hub,
-  Display, and terminal daemon, ending its terminal sessions) when the
-  terminal wire or snapshot version changed; otherwise `make reload && lux
-  display restart`, which keeps terminal sessions open. Neither is ever how a
-  branch is tested.
+  Display, and terminal daemon) when the terminal wire or snapshot version
+  changed; otherwise `make reload && lux display restart`. Both keep terminal
+  sessions open, except that `make restart` ends them when the running daemon
+  is too old to hand over (ADR-0011). Neither is ever how a branch is tested.
 - **Docs-only changes have no entry point to run**; markdownlint plus a
   read-through is their verification at the demo gate. Markdown under
   `plugin/` is behavior, not docs, and is demoed (`demo_exempt` in

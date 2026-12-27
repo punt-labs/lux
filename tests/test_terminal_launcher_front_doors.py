@@ -209,9 +209,11 @@ def test_an_older_helper_is_told_apart_from_a_refusal(
     )
     advice = "the terminal daemon is older than this Lux; run `lux terminal restart`"
 
-    assert cli("ls", *named) == (
-        f"error: {said.format(advice)}. This ends the programs in its open terminals"
+    kept = (
+        "Open terminals keep their programs, unless that daemon is too old to "
+        "hand them over, which ends them"
     )
+    assert cli("ls", *named) == f"error: {said.format(advice)}. {kept}"
 
 
 @pytest.mark.parametrize(
