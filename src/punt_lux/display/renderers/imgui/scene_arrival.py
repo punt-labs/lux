@@ -62,7 +62,7 @@ class SceneArrival:
 
     def trailing(self, picture: ImageElement) -> TrailingRoom:
         """Return what a picture filling its column must leave below it."""
-        return self._trailing.get(picture, TrailingRoom(()))
+        return self._trailing.get(picture, TrailingRoom((), 0))
 
     def scene(self, msg: SceneMessage) -> None:
         """Audit the plots in ``msg`` and record where logs and pictures sit."""
@@ -79,6 +79,8 @@ class SceneArrival:
             # picture fills and leaves room only for what is stacked after it.
             if placed.stands_alone or placed.is_in_columns:
                 self._filling.add(picture)
-                self._trailing[picture] = TrailingRoom(placed.ids_after())
+                self._trailing[picture] = TrailingRoom(
+                    placed.ids_after(), placed.unnamed_rules_after()
+                )
             else:
                 self._sharing.add(picture)

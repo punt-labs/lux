@@ -365,3 +365,25 @@ def test_a_lone_picture_keeps_its_opening_size_on_a_short_display(
     wide = 28 * imgui.get_font_size()
 
     assert frame.painted() == pytest.approx((wide, wide / 1.6), abs=1)
+
+
+_SHUT = {
+    "kind": "collapsing_header",
+    "id": "more",
+    "label": "More",
+    "open": False,
+    "children": [],
+}
+
+
+@pytest.mark.parametrize(
+    "after",
+    [[_SHUT], [{"kind": "separator"}], [_text("t"), {"kind": "separator"}]],
+    ids=["shut-header", "separator", "separator-last"],
+)
+def test_nothing_under_a_filling_picture_is_pushed_out_of_view(
+    frame: _Frame, after: list[_Spec]
+) -> None:
+    frame.show(_column(frame.picture("p"), *after))
+
+    assert frame.window.scroll_max.y == 0

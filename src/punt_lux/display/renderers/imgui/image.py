@@ -49,7 +49,8 @@ class ImGuiImageRenderer(LeafRenderer[ImageElement]):
             below = trailing.height(
                 self._factory.geometry.recorder.snapshot(),
                 self._factory.popups.scene.local,
-                imgui.get_style().item_spacing.y,
+                spacing=imgui.get_style().item_spacing.y,
+                rule=imgui.get_style().separator_size,
             )
         imgui.push_id(self._elem.id)
         PictureViewer(view).paint(

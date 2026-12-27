@@ -9,6 +9,7 @@ from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.modal import ModalElement
+from punt_lux.wire.model.elements.separator import SeparatorElement
 from punt_lux.wire.model.elements.split_pane import SplitPaneElement
 from punt_lux.wire.model.elements.tab_bar import TabBarElement
 from punt_lux.wire.model.elements.window import WindowElement
@@ -44,6 +45,24 @@ class Placed:
         walk = SceneTreeWalk()
         levels = (walk.ids_of(run[index + 1 :]) for run, index in self.stacked)
         return tuple(ids for ids in levels if ids)
+
+    def unnamed_rules_after(self) -> int:
+        """Count the separators after it that no painted rect spans.
+
+        A separator without an id records no geometry, so one at either end of
+        what follows lies outside the rects of its neighbours.
+        """
+        total = 0
+        for run, index in self.stacked:
+            named = [
+                not (isinstance(elem, SeparatorElement) and not elem.id)
+                for elem in run[index + 1 :]
+            ]
+            if True in named:
+                total += named.index(True) + named[::-1].index(True)
+            else:
+                total += len(named)
+        return total
 
     @property
     def stands_alone(self) -> bool:

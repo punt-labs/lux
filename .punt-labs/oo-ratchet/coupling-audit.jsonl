@@ -2375,3 +2375,5 @@
 {"ts":"2026-12-27T22:05:27Z","commit":"279eba1e","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-27T22:09:25Z","commit":"d398812f","source":null,"files_scored":1536,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-27T22:09:26Z","commit":"d398812f","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-27T22:17:16Z","commit":"102f061c","source":null,"files_scored":1536,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/renderers/imgui/flow_room.py":{"efferent_coupling":[8.0,9.0]}}}
+{"ts":"2026-12-27T22:17:17Z","commit":"102f061c","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
