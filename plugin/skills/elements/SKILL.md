@@ -46,6 +46,11 @@ cannot be shown. URLs are not accepted; send a local `path` or base64 `data`. Th
 pictures of one scene may be 5 MB together; save a larger one smaller first, or the
 user sees only its `alt`. After redrawing a file, show the scene again.
 
+For a standard button, set `width`, `height` or both to integers from 1 to
+16384 in logical pixels. Omit an axis to fit the label; patch it to `null`
+to restore that behavior. Do not size `small` or `arrow` buttons. For a
+picture with several clickable areas use a canvas instead of padded labels.
+
 ### Interactive elements
 
 These change state in the displayed scene.
@@ -213,6 +218,31 @@ Markdown:     {"kind": "markdown", "id": "md1", "content": "# Title\n**bold**"}
 ```text
 Draw:         {"kind": "draw", "id": "d1", "commands": [...]}
 ```
+
+To make a drawing interactive, subscribe to the topic before showing it.
+Use the same conversation for both operations. Give each selectable area a
+unique `id` and a rectangle in canvas-local logical pixels. For example:
+
+```json
+{
+  "kind": "draw", "id": "board", "width": 100, "height": 100,
+  "commands": [
+    {"cmd": "circle", "center": [50, 50], "radius": 30, "color": "#548CCC"}
+  ],
+  "regions": [{"id": "round1:center", "min": [0, 0], "max": [100, 100]}],
+  "handlers": [{"event": "click", "factory": "noop", "wrap": [
+    {"decorator": "publish", "topics": ["board.pick"]}
+  ]}]
+}
+```
+
+A click anywhere in the square publishes `value` equal to `round1:center`.
+Check the scene, element and current round before acting. Omit occupied or
+inactive regions; use `regions: []` to remove all targets. Rectangles may
+touch but not overlap and must fit entirely inside the canvas. Use at most
+256. Use matching Hub and Display versions (protocol 0.13 or later).
+Older Displays cannot install the new handler bucket. The Hub validates the
+current showing and region map before sending `value_changed` to the handler.
 
 ### Layout containers
 

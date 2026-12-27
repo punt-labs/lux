@@ -115,22 +115,23 @@ class HubInteractionDispatch:
         from punt_lux.wire.model.ids import ClientId
         from punt_lux.wire.model.interaction_errors import InteractionError
 
-        resolved = ElementInvocationResolver(hub_display).resolve(msg)
-        if resolved is None:
-            return
-        raw_owner = str(resolved.owner) if resolved.owner is not None else _UNOWNED
-        owner_id = ClientId(raw_owner)
-        try:
-            event = resolved.element.build_remote_event(
-                event_kind=msg.event_kind,
-                scene_id=resolved.scene_id,
-                owner_id=owner_id,
-                value=msg.value,
-            )
-        except InteractionError as exc:
-            HubInteractionDispatch._refuse(msg, resolved.scene_id, exc)
-            return
-        with hub_display.write_lock():  # handler writes walk the index show mutates
+        # A concurrent show or patch must not retire a validated target before fire.
+        with hub_display.write_lock():
+            resolved = ElementInvocationResolver(hub_display).resolve(msg)
+            if resolved is None:
+                return
+            raw_owner = str(resolved.owner) if resolved.owner is not None else _UNOWNED
+            owner_id = ClientId(raw_owner)
+            try:
+                event = resolved.element.build_remote_event(
+                    event_kind=msg.event_kind,
+                    scene_id=resolved.scene_id,
+                    owner_id=owner_id,
+                    value=msg.value,
+                )
+            except InteractionError as exc:
+                HubInteractionDispatch._refuse(msg, resolved.scene_id, exc)
+                return
             resolved.fire(event, hub_display.write_seam.transaction())
         # A handler may have mutated the scene; the replicator (the sole display
         # writer) resends it. mark_dirty is queue-only, so a click never blocks.

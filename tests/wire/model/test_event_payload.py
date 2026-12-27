@@ -18,6 +18,8 @@ from punt_lux.wire.model.container_interaction import (
     TabChanged,
 )
 from punt_lux.wire.model.dialog_interaction import DialogClosed
+from punt_lux.wire.model.elements.draw import DrawElement
+from punt_lux.wire.model.elements.draw_selection import DrawSelection
 from punt_lux.wire.model.event_kinds import EventKind
 from punt_lux.wire.model.event_payload import EventPayload
 from punt_lux.wire.model.heading_interaction import HeadingClicked
@@ -34,8 +36,8 @@ _SCENE = SceneId("scene-1")
 _ELEMENT = ElementId("elem-1")
 _OWNER = ClientId("client-1")
 
-# Every event a remote dispatch can produce, beside the payload it publishes.
-# A seventh EventKind with no entry fails test_every_event_kind_is_covered.
+# Every application event beside the payload it publishes. A canvas uses a
+# distinct dispatch tag before the Hub translates it to a value change below.
 _EVENTS_AND_PAYLOADS: list[tuple[WireEvent, dict[str, object]]] = [
     (
         ButtonClicked(scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER),
@@ -194,8 +196,33 @@ def test_the_payload_names_the_event_and_where_it_happened(
 
 
 def test_every_event_kind_is_covered() -> None:
-    published = {payload["kind"] for _, payload in _EVENTS_AND_PAYLOADS}
-    assert published == set(EventKind.__value__.__args__)
+    direct = {payload["kind"] for _, payload in _EVENTS_AND_PAYLOADS}
+    (canvas,) = DrawSelection.specs()
+    assert canvas.event_kind == "region_selected"
+    assert canvas.event_kind not in direct
+    assert direct | {canvas.event_kind} == set(EventKind.__value__.__args__)
+
+
+def test_canvas_dispatch_publishes_just_the_validated_region_name() -> None:
+    canvas = DrawElement.from_dict(
+        {
+            "id": str(_ELEMENT),
+            "regions": [{"id": "turn:5", "min": [0, 0], "max": [40, 40]}],
+        }
+    )
+    canvas.stamp_show(17)
+    event = canvas.build_remote_event(
+        event_kind="region_selected",
+        scene_id=_SCENE,
+        owner_id=_OWNER,
+        value=canvas.selection_value("turn:5"),
+    )
+    assert event.to_payload() == {
+        "kind": "value_changed",
+        "scene_id": "scene-1",
+        "element_id": "elem-1",
+        "value": "turn:5",
+    }
 
 
 def test_a_row_selection_payload_is_json_ready() -> None:

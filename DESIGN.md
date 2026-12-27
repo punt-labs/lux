@@ -12479,3 +12479,40 @@ log says when the lookup and the declared name differ.
 The Display keys a Hub's frames by the name it declared, so a second name would
 be a second Hub. *Only move the lookup before the connection.* The restart still
 waited for it.
+
+## DES-155: Size a button or select a region on a canvas
+
+**Status:** IMPLEMENTED ON BRANCH
+
+**Date:** 2026-12-27
+
+**Context.** A label is not a layout tool. Padding a button with spaces or
+newlines makes both its size and its alignment depend on the font. A diagram
+can already draw precisely, but drawing a shape did not make it selectable.
+
+**Decision.**
+
+1. A standard button may specify either or both extents in logical pixels.
+   An omitted extent fits the label; a patch can restore that behavior with
+   `null`. Small and arrow buttons retain their native sizing.
+2. A canvas keeps drawing commands separate from optional named rectangular
+   regions. One region can cover several strokes. Adjacent regions may share
+   an edge, never an area. The upper bound of 256 limits both the widget count
+   and the cost of checking every pair for overlap.
+3. The Display uses native invisible buttons, not a global pointer listener.
+   The Hub resolves, validates and fires under the same store write lock.
+   It accepts a selection only for the installed generation and current region
+   map revision. Replacing the regions retires all queued clicks, even when a
+   name is reused. The application gets the region name, not coordinates or
+   a Hub generation. Include an application revision in the name if an event may
+   sit in an inbox after the board changes.
+
+**Alternatives.** A board widget would couple Lux to one game. Inferring hit
+areas from strokes would make thin lines hard to pick and holes in rings dead
+space. Named regions let the author choose the entire usable area instead.
+
+**Consequences.** Existing scenes need no new fields. Hub and Display protocol
+0.13 carries `region_selected`, not a generic text change. A replacement text
+input must never receive a queued selection. The shared event log omits the
+value. The application handler still receives `value_changed`. Version 0.12
+cannot install the new handler bucket, so the handshake refuses mixed peers.

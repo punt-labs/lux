@@ -15,6 +15,7 @@ from typing import Any, Self, final
 
 from imgui_bundle import ImVec2, ImVec4, imgui
 
+from punt_lux.display.renderers.draw_targets import DrawTargets
 from punt_lux.wire.model.elements.draw import DrawElement
 from punt_lux.wire.model.elements.draw_command_kind import DrawCommand
 from punt_lux.wire.model.elements.draw_commands_curve import BezierCubic
@@ -43,20 +44,17 @@ class DrawElementRenderer:
 
         draw_list.push_clip_rect(canvas_min, canvas_max, True)  # noqa: FBT003
 
-        if elem.bg_color is not None:
-            draw_list.add_rect_filled(
-                canvas_min, canvas_max, self._to_imgui_color(elem.bg_color)
-            )
-
-        ox, oy = canvas_pos.x, canvas_pos.y
-        # Wire decoding ran in DrawCommandDecoder; the renderer cannot
-        # receive a malformed command. A prior try/except that swallowed
-        # KeyError/IndexError/TypeError/ValueError masked the silent-default
-        # bug the typed decoder now prevents at the wire boundary.
-        for cmd in elem.commands:
-            self._dispatch_draw_cmd(draw_list, cmd, ox, oy)
-
-        draw_list.pop_clip_rect()
+        try:
+            if elem.bg_color is not None:
+                draw_list.add_rect_filled(
+                    canvas_min, canvas_max, self._to_imgui_color(elem.bg_color)
+                )
+            for cmd in elem.commands:
+                self._dispatch_draw_cmd(draw_list, cmd, canvas_pos.x, canvas_pos.y)
+        finally:
+            draw_list.pop_clip_rect()
+        if elem.regions:
+            DrawTargets.paint(elem, canvas_pos)
         imgui.dummy(ImVec2(elem.width, elem.height))
 
     def _dispatch_draw_cmd(
@@ -167,38 +165,25 @@ class DrawElementRenderer:
         color: str | list[int] | tuple[int, ...] | Any,
     ) -> tuple[int, int, int, int]:
         """Parse a color value to (r, g, b, a) ints 0-255."""
-        if isinstance(color, (list, tuple)):
-            try:
-                if len(color) >= 4:
-                    return (
-                        int(color[0]),
-                        int(color[1]),
-                        int(color[2]),
-                        int(color[3]),
-                    )
-                if len(color) == 3:
-                    return (int(color[0]), int(color[1]), int(color[2]), 255)
-            except (TypeError, ValueError):
-                pass
-            logger.warning("Invalid RGBA color %r; using fallback white", color)
-            return (255, 255, 255, 255)
-        if not isinstance(color, str):
-            logger.warning("Invalid color type %r; using fallback white", type(color))
-            return (255, 255, 255, 255)
-        h = color.lstrip("#")
         try:
-            if len(h) == 6:
-                return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
-            if len(h) == 8:
-                return (
-                    int(h[0:2], 16),
-                    int(h[2:4], 16),
-                    int(h[4:6], 16),
-                    int(h[6:8], 16),
-                )
-        except ValueError:
-            logger.warning("Invalid hex color %r; using fallback white", color)
-        return (255, 255, 255, 255)
+            channels = DrawElementRenderer._channels(color)
+            if len(channels) == 3:
+                channels += b"\xff"
+            red, green, blue, alpha = channels
+        except (TypeError, ValueError, OverflowError):
+            logger.warning("Invalid color %r; using fallback white", color)
+            return (255, 255, 255, 255)
+        return red, green, blue, alpha
+
+    @staticmethod
+    def _channels(color: object) -> bytes:
+        """Decode RGB or RGBA and enforce the byte range for every channel."""
+        if isinstance(color, str):
+            return bytes.fromhex(color.removeprefix("#"))
+        if isinstance(color, (list, tuple)):
+            return bytes(int(channel) for channel in color[:4])
+        message = "expected a hex string or RGB channels"
+        raise TypeError(message)
 
     @staticmethod
     def _to_imgui_color(color: str | list[int] | tuple[int, ...] | Any) -> int:

@@ -17,6 +17,11 @@ sync-workspace-version: ## Synchronize member versions and exact pins after the 
 test: ## Run tests — tier 1 unit only (excludes slow, integration, e2e)
 	uv run --extra display pytest
 
+.PHONY: check-board
+check-board: ## Test the native and Textual examples without adding a runtime dependency
+	uv run --locked --extra display --with textual==8.2.8 python -m pytest examples/three-in-a-row
+	uv run --locked --extra display --with textual==8.2.8 python -m mypy --strict examples/three-in-a-row
+
 test-integration: ## Run integration tests (tier 2, requires no display)
 	uv run --extra display pytest -m integration
 
@@ -78,7 +83,7 @@ check-plugins: ## Verify the native package, scripts, types, lint, formatting an
 format-plugins: ## Apply the pinned formatter to hand-written TypeScript and JavaScript
 	npm --prefix plugins/opencode run format
 
-check: check-oo check-coupling check-suppressions check-layers lint type check-plugins test ## Run all quality gates; model checks run separately (make check-models)
+check: check-oo check-coupling check-suppressions check-layers lint type check-plugins check-board test ## Run all quality gates; model checks run separately (make check-models)
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants

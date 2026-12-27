@@ -4,6 +4,10 @@
 
 ### Added
 
+- Standard buttons can have a fixed width, height or both. Drawings can
+  publish the name of a clicked region, so a diagram or game board can be
+  interactive without a separate row of buttons. Update the Hub and Display
+  together for protocol 0.13. The terminal protocol has not changed.
 - Terminals stay open when the terminal service is restarted. `lux terminal
   restart` moves running programs, their screens, names and history to the newly
   installed code and prints which terminals it kept. If the new build cannot take

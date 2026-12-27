@@ -63,4 +63,11 @@ class ButtonRenderer:
             return imgui.arrow_button(f"##{eid}", direction)
         if elem.small:
             return imgui.small_button(f"{label}##{eid}")
-        return imgui.button(f"{label}##{eid}")
+        return self._standard(elem)
+
+    @staticmethod
+    def _standard(elem: ButtonElement) -> bool:
+        label = f"{elem.label}##{elem.id}"
+        if elem.width is None and elem.height is None:
+            return imgui.button(label)
+        return imgui.button(label, imgui.ImVec2(elem.width or 0, elem.height or 0))

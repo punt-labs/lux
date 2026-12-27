@@ -52,6 +52,8 @@ class ButtonElement(Element):
 
     _id: str
     _label: str
+    # An omitted axis fits the label, independently of the other axis.
+    _size: tuple[int | None, int | None]
     _action: str | None
     _disabled: bool
     _small: bool
@@ -76,10 +78,16 @@ class ButtonElement(Element):
         arrow: str | None = None,
         tooltip: str | None = None,
         publish: ButtonPublish | None = None,
+        width: int | None = None,
+        height: int | None = None,
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
         self._label = label
+        self._size = (
+            PatchField("width").as_optional_extent(width),
+            PatchField("height").as_optional_extent(height),
+        )
         self._action = action
         self._disabled = disabled
         self._small = small
@@ -136,20 +144,31 @@ class ButtonElement(Element):
         """Return the publish-on-click declaration, or None if none was declared."""
         return self._publish
 
-    def validate(self) -> tuple[ValidationError, ...]:
-        """Reject a malformed publish declaration; an absent one is valid.
+    @property
+    def width(self) -> int | None:
+        """Return the width in logical pixels, or None to fit the label."""
+        return self._size[0]
 
-        The one component-appropriate check a button owns: a declared publish
-        must name a non-empty topic. The tree walk collects this alongside every
-        other element's errors, so a bad ``publish`` returns the tree to the agent
-        rather than installing a button that would publish to an empty topic.
-        """
-        if self._publish is None:
-            return ()
-        message = self._publish.topic_error()
-        if message is None:
-            return ()
-        return (ValidationError(self._id, self._kind, message),)
+    @property
+    def height(self) -> int | None:
+        """Return the height in logical pixels, or None to fit the label."""
+        return self._size[1]
+
+    def validate(self) -> tuple[ValidationError, ...]:
+        """Reject incompatible variants and malformed publishing declarations."""
+        errors: list[ValidationError] = []
+        if (self._small or self._arrow) and any(self._size):
+            message = "fixed dimensions require a standard button"
+            errors.append(ValidationError(self._id, self._kind, message))
+        if self._publish is not None and (issue := self._publish.topic_error()):
+            errors.append(ValidationError(self._id, self._kind, issue))
+        return tuple(errors)
+
+    def _set_width(self, value: object) -> None:
+        self._size = (PatchField("width").as_optional_extent(value), self.height)
+
+    def _set_height(self, value: object) -> None:
+        self._size = (self.width, PatchField("height").as_optional_extent(value))
 
     # -- minimal setters for the scene patch path --------------------------
 
@@ -218,6 +237,8 @@ class ButtonElement(Element):
         """Return the full resolved state, including defaulted fields."""
         return {
             "label": self._label,
+            "width": self.width,
+            "height": self.height,
             "action": self._action,
             "disabled": self._disabled,
             "small": self._small,

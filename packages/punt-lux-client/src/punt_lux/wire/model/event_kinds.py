@@ -16,6 +16,7 @@ __all__ = ["EventKind"]
 type EventKind = Literal[
     "button_clicked",
     "value_changed",
+    "region_selected",
     "tab_changed",
     "header_toggled",
     "modal_closed",
