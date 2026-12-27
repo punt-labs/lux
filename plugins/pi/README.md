@@ -10,6 +10,12 @@ does not provide `/lux`. From a checkout of that release, install with
 `sh install.sh --plugins pi`, then restart Pi. Development and acceptance
 tests use Pi 1.12.0. Installation does not enable an individual checkout.
 
+Run `lux doctor --host pi` to check that Pi lists the managed package and its
+files match the release. This read-only check does not load the extension or
+start a turn. A development extension loaded separately is not a managed
+installation. If the report says **skills-only**, upgrade Lux to a build with
+the native extension before running `lux install --plugins pi`.
+
 ## Connect
 
 1. Run `/lux status` in Pi. Check that Lux is enabled for the current checkout.
