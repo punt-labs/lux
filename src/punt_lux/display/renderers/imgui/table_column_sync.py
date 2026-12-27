@@ -78,11 +78,24 @@ class TableColumnSync:
         or column labels that differ from the last declared ones arm a reset that
         ImGui applies at the start of its next frame.
         """
+        self._ask_no_room_for_scrollbar()
         if is_new_table:
             self._table.forget()
         if self._table.note_declared(widths, columns):
             imgui.internal.get_current_table().is_reset_all_request = True
             self._table.arm_reset()
+
+    @staticmethod
+    def _ask_no_room_for_scrollbar() -> None:
+        """Let a window being fitted across count this table's columns alone.
+
+        ImGui gives such a window room for a scrollbar when its content is too
+        tall. A table that already has one would ask for that room a second time.
+        """
+        table = imgui.internal.get_current_table()
+        if table.outer_window.root_window.auto_fit_frames_x > 0:
+            inner = table.inner_window
+            inner.scrollbar_sizes = imgui.ImVec2(0.0, inner.scrollbar_sizes.y)
 
     @property
     def fit_width(self) -> float:

@@ -10,6 +10,8 @@ from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
 
 type Gesture = Literal["none", "info", "minimized", "ended"]
+# What a frame's size answers to; "neither" is a declared size or a terminal.
+type SizedBy = Literal["content", "picture", "neither"]
 
 
 class FramePresentation:
@@ -74,22 +76,48 @@ class FramePresentation:
         return 0.0, 0.0
 
     @staticmethod
-    def is_content_fit(frame: Frame) -> bool:
-        """Report whether ``frame`` opens at its content size and the user may resize.
+    def is_auto_resize(frame: Frame) -> bool:
+        """Report whether ImGui fits ``frame`` to its content on every frame."""
+        return bool(frame.hints.flags.get("auto_resize"))
 
-        A declared size is used as given, and ``auto_resize`` fits the content on
-        every frame with no user resize, so neither is bounded by the cap. A
+    @classmethod
+    def is_sized_by_content(cls, frame: Frame) -> bool:
+        """Report whether the content of ``frame`` gives it its size.
+
+        A declared size is used as given unless ``auto_resize`` overrules it. A
         terminal sizes its grid to the frame, so its content cannot size the frame,
         and nor can a viewer that fills it.
         """
-        flags = frame.hints.flags
+        if not cls.is_auto_resize(frame) and frame.hints.initial_size is not None:
+            return False
         contents = FrameContents.of(frame)
-        return (
-            frame.hints.initial_size is None
-            and not flags.get("auto_resize")
-            and not contents.holds_terminal
-            and not contents.viewed_picture
-        )
+        return not (contents.holds_terminal or contents.viewed_picture)
+
+    @staticmethod
+    def opens_at_picture(frame: Frame) -> bool:
+        """Report whether ``frame`` opens at its lone picture's shape.
+
+        The room for the title, the buttons and a small picture is in text lines,
+        so this size depends on the font too.
+        """
+        contents = FrameContents.of(frame)
+        return frame.hints.initial_size is None and bool(contents.viewed_picture)
+
+    @classmethod
+    def is_content_fit(cls, frame: Frame) -> bool:
+        """Report whether ``frame`` opens at its content size and the user may resize.
+
+        The user cannot resize an ``auto_resize`` frame, and the cap does not
+        bound it.
+        """
+        return not cls.is_auto_resize(frame) and cls.is_sized_by_content(frame)
+
+    @classmethod
+    def sized_by(cls, frame: Frame) -> SizedBy:
+        """Return what gives ``frame`` the size it opens at."""
+        if cls.opens_at_picture(frame):
+            return "picture"
+        return "content" if cls.is_sized_by_content(frame) else "neither"
 
     @staticmethod
     def gesture(*, open_: bool | None) -> Gesture:

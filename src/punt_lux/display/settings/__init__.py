@@ -7,8 +7,9 @@ from .remembered_chrome import RememberedChrome
 from .setting import (
     ALWAYS_ON_TOP,
     BORDERLESS,
-    FONT_SCALE,
     FRAME_NAMES,
+    INTERFACE_FACE,
+    INTERFACE_SIZE,
     OPACITY,
     THEME,
     TILE_FRAMES,
@@ -20,8 +21,9 @@ from .store import SettingsStore
 __all__ = [
     "ALWAYS_ON_TOP",
     "BORDERLESS",
-    "FONT_SCALE",
     "FRAME_NAMES",
+    "INTERFACE_FACE",
+    "INTERFACE_SIZE",
     "OPACITY",
     "THEME",
     "TILE_FRAMES",

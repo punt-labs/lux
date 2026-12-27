@@ -5,7 +5,7 @@ Real ImGui frames, so the rect read back is the one ImGui settled on.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from imgui_bundle import imgui
@@ -147,12 +147,17 @@ def test_a_place_the_user_dragged_to_is_left_alone(
     display: tuple[float, float],
 ) -> None:
     frame = _frame(0)
+    opened = _opened(frame, display, (300.0, 100.0))
+    io, low = imgui.get_io(), display[1] - 40.0
+    io.add_mouse_pos_event(opened.x + 60.0, opened.y + 8.0)
     _opened(frame, display, (300.0, 100.0))
-    window = imgui.internal.find_window_by_name("f0")
-    assert window is not None
-    imgui.internal.set_window_pos(window, imgui.ImVec2(100.0, display[1] - 40.0))
+    io.add_mouse_button_event(0, True)
+    _opened(frame, display, (300.0, 100.0))
+    io.add_mouse_pos_event(160.0, low + 8.0)
+    _opened(frame, display, (300.0, 100.0))
+    io.add_mouse_button_event(0, False)
 
-    assert _opened(frame, display, (300.0, 100.0)).y == display[1] - 40.0
+    assert _opened(frame, display, (300.0, 100.0)).y == low
 
 
 def _passes(
@@ -162,6 +167,7 @@ def _passes(
     count: int = 8,
     mode: Mode = Mode.FREE,
     rect: Rect = _NOWHERE,
+    before_content: Callable[[], None] = lambda: None,
 ) -> Rect:
     """Run ``count`` passes over ``frame`` at the display's size now."""
     placements = {HubScopedKey(frame.hub, frame.frame_id): Placement(mode, rect)}
@@ -179,6 +185,7 @@ def _passes(
         placement.place(frame, imgui, frame.frame_id)
         imgui.begin(frame.frame_id)
         placement.keep_fitted(frame, imgui)
+        before_content()
         imgui.dummy(imgui.ImVec2(*content))
         pos, size = imgui.get_window_pos(), imgui.get_window_size()
         seen = Rect(pos.x, pos.y, size.x, size.y)
@@ -223,6 +230,25 @@ def test_a_frame_that_grows_after_opening_stays_inside(
     grown = _passes(frame, (300.0, 3000.0), fits)
 
     assert _is_inside(grown, _area(display))
+
+
+def test_a_frame_moved_back_inside_gives_its_content_no_extra_room(
+    display: tuple[float, float],
+) -> None:
+    frame, fits = _frame(18), ContentFits()
+    opened = _passes(frame, (300.0, 20.0), fits)
+    margins: set[float] = set()
+
+    def note_margin() -> None:
+        bottom = imgui.get_window_pos().y + imgui.get_window_size().y
+        start, room = imgui.get_cursor_screen_pos(), imgui.get_content_region_avail()
+        margins.add(bottom - start.y - room.y)
+
+    grown = _passes(frame, (300.0, 900.0), fits, before_content=note_margin)
+
+    assert grown.y < opened.y  # it was moved up
+    assert _is_inside(grown, _area(display))
+    assert margins == {imgui.get_style().window_padding.y}
 
 
 @pytest.mark.parametrize("initial_size", [None, (500, 600)], ids=["panel", "sized"])

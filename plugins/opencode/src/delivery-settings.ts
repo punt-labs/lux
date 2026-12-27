@@ -18,9 +18,53 @@ export class DeliverySettings {
   #timer?: ReturnType<typeof setTimeout>
   #tail = Promise.resolve()
   #closed = false
+  readonly #denied = new Set<string>()
+  #consent: symbol | undefined = Symbol()
+
+  /** Only a confirmed user choice can satisfy an ask. An unsaved off wins immediately. */
+  get wakeConsent() {
+    return !this.#closed && !this.#pending && this.#choice?.wake ? this.#consent : undefined
+  }
+
+  /** Stop answering permission requests before any asynchronous off work. */
+  revoke() {
+    this.#consent = undefined
+    this.#denied.clear()
+  }
+
+  /** A new explicit on supersedes even a revoke that never reached storage. */
+  requestWake() {
+    this.#consent ??= Symbol()
+  }
+
+  /** Whether an explicit rule blocked a delivery operation for this owner. */
+  get blocked() {
+    return this.#denied.size > 0
+  }
+
+  /** Keep policy refusals separate from stored intent and transient transport errors. */
+  decision(operation: string, denied: boolean) {
+    const before = this.blocked
+    if (denied) {
+      this.#denied.add(operation)
+    } else {
+      this.#denied.delete(operation)
+    }
+    if (before !== this.blocked) {
+      this.#changed()
+    }
+  }
+  readonly #changed: () => void
 
   /** Resolve storage using the verified worktree, not the project shared by linked worktrees. */
-  constructor(storage: Plugin.Context['storage'], root: string, id: string, saved: () => void) {
+  constructor(
+    storage: Plugin.Context['storage'],
+    root: string,
+    id: string,
+    saved: () => void,
+    changed: () => void = () => undefined,
+  ) {
+    this.#changed = changed
     this.#storage = storage
     this.#key =
       createHash('sha256')
@@ -50,7 +94,13 @@ export class DeliverySettings {
       return this.#choice
     }
     if (!this.#choice || latest?.key !== this.#revision) {
-      this.#choice = latest ? delivery.parse(latest.value) : { wake: false, topics: [] }
+      const choice = latest ? delivery.parse(latest.value) : { wake: false, topics: [] }
+      // Reading an older on must never undo an off that is still being saved.
+      if (this.#consent && choice.wake !== this.#choice?.wake) {
+        this.#consent = Symbol()
+        this.#denied.clear()
+      }
+      this.#choice = choice
       this.#revision = latest?.key
       this.#pending = false
       clearTimeout(this.#timer)
@@ -67,6 +117,10 @@ export class DeliverySettings {
   edit(change: (current: Readonly<Choice>) => Choice) {
     const result = this.#tail.then(async () => {
       const next = change(await this.refresh())
+      if (next.wake !== this.#choice?.wake) {
+        this.#consent = Symbol()
+        this.#denied.clear()
+      }
       clearTimeout(this.#timer)
       this.#choice = next
       // Assign order before starting I/O. Concurrent plugin runs must never

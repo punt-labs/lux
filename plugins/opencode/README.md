@@ -83,7 +83,7 @@ Use `/lux/connect` once per checkout and terminal profile. Lux remembers the
 choice even when the Hub is down. Opening another conversation connects it
 under its own identity. Reloading OpenCode or restarting the server restores
 the connection. Automatic connections use `ping` without an interactive prompt.
-Allow `ping` in the OpenCode policy for conversations that should reconnect.
+With wake off, unattended reconnect requires an `allow` rule for `ping`.
 
 While the Hub is unavailable, **Reconnecting…** means Lux is still trying.
 Retries start at half a second and double up to 30 seconds, then continue
@@ -109,7 +109,7 @@ title is unavailable. Click the wake row to change
 delivery. The collapsed summary shows the scene count or **idle**, plus
 **wake** when enabled. Rendering the sidebar never requests Hub permissions.
 
-**Refresh status** (`/lux/refresh`) asks permission for `ping` and `session_ls`.
+**Refresh status** (`/lux/refresh`) checks permission for `ping` and `session_ls`.
 It briefly shows the Display response and queued event count. A refresh
 never reads an event body or starts a model turn. Use
 `/lux/topic-recv` to take one event. Check its topic against the current
@@ -130,8 +130,11 @@ cancels pending delivery immediately. A turn already submitted may still run.
 Lux saves wake and topic subscriptions for this conversation in its checkout.
 Other conversations, forks and linked worktrees have separate choices. On
 reconnect, Lux restores subscriptions, rechecks permissions and obtains a
-fresh Hub checkpoint. No stored input is replayed. Allow `ping`, `wake`,
-`topic_recv`, `topic_subscribe` and `session_ls` for unattended delivery.
+fresh Hub checkpoint. No stored input is replayed. Turning wake on answers
+`ask` for `ping`, `wake`, `topic_recv`, `topic_subscribe` and `session_ls`
+in that conversation. These operations include reading the shared Hub roster.
+Explicit `deny` rules still apply. **Delivery denied** means a permission
+rule blocked delivery. Turning wake off restores the normal permission rules.
 Use `/lux/topic-unsubscribe` to stop following a topic.
 
 **Wake on · paused** means the choice is saved but there is no active grant.
@@ -263,7 +266,7 @@ model provider and real OpenCode, Hub and Display processes.
 | HOST-7 | Shared operations | Commands and tools call the Hub | Native test edited one shared scene and recorded one result without a turn | Skills use a model |
 | HOST-8 | Current sidebar | Hub notices and refresh | Display close cleared the sidebar without a turn; terminal resized and collapsed | No inbox contents shown |
 | HOST-9 | Private input | Manual receive or idle wake | Submit, tree, document and menu notified only the owner in manual mode | No next-prompt mode |
-| HOST-10 | Bounded automatic turns | Explicit consent and fresh checkpoint | Submit, document and menu each resumed once. Unit tests covered busy, revoked and uncertain submissions | Requires unattended permissions; model charges possible |
+| HOST-10 | Bounded automatic turns | Explicit consent and fresh checkpoint | Submit, document and menu each resumed once. Unit tests covered busy, revoked and uncertain submissions | Explicit denies apply; model charges possible |
 | HOST-11 | Comparable evidence | Installed CLI and terminal | Four skills painted scenes; all twelve loaded in main and linked worktrees | No signed-in provider claim |
 | HOST-12 | Coexistence | Scoped scene and menu teardown | Direct and Code Mode runs preserved a Claude Code 2.1.358 peer; offline recovery restored subscriptions and respected off | No account pairing, remote users or applet service registration |
 | HOST-13 | Quality | Locked dependencies and `make check` | 169 plugin tests, 98.10% lines; 17 CI checks passed on [delivery](https://github.com/punt-labs/lux/pull/776) | Forced disconnects logged transport cleanup errors |

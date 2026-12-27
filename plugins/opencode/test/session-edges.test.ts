@@ -437,7 +437,7 @@ test('listener loss during checkpoint blocks consent until an explicit reconnect
   }
   await assert.rejects(sessions.wake(id, true, signal), /session changed/)
   await assert.rejects(sessions.wake(id, true, signal), /disconnected/)
-  assert.deepEqual(permissions, ['wake', 'ping'])
+  assert.deepEqual(permissions, ['wake', 'topic_recv', 'session_ls', 'ping'])
   assert.equal(sessions.grant(id), undefined)
   const next = new AbortController()
   hub.lost = next.signal

@@ -58,6 +58,11 @@ class SettingsStore:
         for key in self._choices:
             self._restore(key)
 
+    def report_unknown(self) -> None:
+        """Warn of each key in the file that is no setting, so has no effect."""
+        for key in self._saved.held().keys() - self._choices.keys():
+            self._saved.report(f"{key} is not a setting of this Display; ignoring it")
+
     def retry_if_due(self) -> None:
         """Try a save that failed again, once its wait is over."""
         self._saved.retry_if_due()

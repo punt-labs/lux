@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -214,3 +215,19 @@ def test_changes_that_keep_coming_are_written_once_they_stop(
 
     settle(saved, clock, content(current=2))
     assert len(writes) == 1
+
+
+def test_outdated_sizes_are_read_back_and_an_older_file_has_none(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "rooms.json"
+    held = replace(content(), outdated=frozenset({PLACE}))
+    kept(path, Errors(), held)
+    assert SavedRooms().open(RoomsFile(path), Errors()) == held
+
+    raw = json.loads(path.read_text())
+    del raw["outdated"]
+    path.write_text(json.dumps(raw))
+    errors = Errors()
+    assert SavedRooms().open(RoomsFile(path), errors) == content()
+    assert errors == []

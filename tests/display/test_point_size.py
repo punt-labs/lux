@@ -24,6 +24,15 @@ def test_a_size_in_points_becomes_the_platforms_pixels(
     assert size.on(system) == pixels
 
 
+@pytest.mark.parametrize(("system", "pixels"), [("Darwin", 10.5), ("Linux", 14.0)])
+def test_any_points_become_the_platforms_pixels(
+    system: str, pixels: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(platform, "system", lambda: system)
+
+    assert PointSize.to_pixels(10.5) == pixels
+
+
 def test_an_unknown_platform_is_sized_as_linux() -> None:
     assert PointSize.TERMINAL.on("FreeBSD") == PointSize.TERMINAL.on("Linux")
 

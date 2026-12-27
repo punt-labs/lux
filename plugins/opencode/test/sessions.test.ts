@@ -296,8 +296,9 @@ test('legacy Hub reports missing wake support without asking for permissions', a
   }
 })
 
-test('toggling an established owner never requests a session listing', async () => {
+test('wake checks delivery permissions without reading the roster or consuming input', async () => {
   const requests: string[] = []
+  const operations: string[] = []
   const { sessions, invoke, cancel } = fixture({
     authorize: async (_, name) => {
       requests.push(name)
@@ -306,7 +307,8 @@ test('toggling an established owner never requests a session listing', async () 
       notices: new Notices(),
       checkpoint: async () => 0,
       async close() {},
-      async call() {
+      async call(name) {
+        operations.push(name)
         return { content: [] }
       },
     }),
@@ -315,7 +317,8 @@ test('toggling an established owner never requests a session listing', async () 
     await invoke()
     assert.equal(await sessions.wake('ses_A', 'toggle', cancel.signal), true)
     assert.equal(await sessions.wake('ses_A', 'toggle', cancel.signal), false)
-    assert.deepEqual(requests, ['ping', 'wake'])
+    assert.deepEqual(requests, ['ping', 'wake', 'topic_recv', 'session_ls'])
+    assert.deepEqual(operations, ['session_identify', 'ping'])
   } finally {
     await sessions.close()
   }
