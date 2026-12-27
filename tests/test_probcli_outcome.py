@@ -10,6 +10,9 @@ import pytest
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "probcli_outcome.sh"
 _BASH = shutil.which("bash") or "/bin/bash"
+# macOS keeps both only under /usr/bin, so neither path can be written down.
+_TRUE = shutil.which("true") or "/usr/bin/true"
+_FALSE = shutil.which("false") or "/usr/bin/false"
 
 _GOAL_FOUND = """\
 % Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
@@ -99,7 +102,7 @@ def _run_verifier(fuzz: str, scratch: Path) -> subprocess.CompletedProcess[str]:
         check=False,
         env={
             "PATH": "/usr/bin:/bin",
-            "PROBCLI": "/bin/true",
+            "PROBCLI": _TRUE,
             "FUZZ": fuzz,
             "MODEL_LOG_ROOT": str(scratch),
         },
@@ -116,14 +119,14 @@ def test_the_verifier_says_so_when_fuzz_is_missing(tmp_path: Path) -> None:
 def test_the_verifier_prints_the_fuzz_log_when_a_model_does_not_type_check(
     tmp_path: Path,
 ) -> None:
-    result = _run_verifier("/bin/false", tmp_path)
+    result = _run_verifier(_FALSE, tmp_path)
 
     assert result.returncode == 1
     assert "FAIL: fuzz rejected docs/specs/topic_recv_wait.tex" in result.stderr
 
 
 def test_the_verifier_keeps_its_logs_under_the_scratch_root(tmp_path: Path) -> None:
-    _run_verifier("/bin/false", tmp_path)
+    _run_verifier(_FALSE, tmp_path)
 
     assert list(tmp_path.glob("topic-recv-wait-model.*/fuzz-*.log"))
 
