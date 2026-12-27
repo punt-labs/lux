@@ -334,6 +334,7 @@ class LuxHubClient:
         """Route one server frame to its handler; a stray ready frame is ignored."""
         frame = ServerFrames.validate_json(raw)
         if isinstance(frame, CallbackFrame):
+            self._ends.clicked(frame.callback_id)
             await self._await_maybe(self._on_callback(frame.callback_id))
         elif isinstance(frame, EventFrame):
             await self._await_maybe(self._on_event(frame.topic, frame.payload))

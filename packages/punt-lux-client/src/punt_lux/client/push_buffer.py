@@ -59,10 +59,31 @@ class PushBuffer:
         self.answered(request, result)
         return result
 
+    def absorb(self, other: PushBuffer) -> None:
+        """Take over the pushes ``other`` holds for frames this buffer has none for."""
+        with other._lock:
+            held = dict(other._latest)
+        with self._lock:
+            self._latest = held | self._latest
+
     def forget(self, frame_id: str) -> None:
         """Drop the push held for ``frame_id``: the user ended the frame."""
         with self._lock:
             self._latest.pop(frame_id, None)
+
+    def forget_scene(self, scene_id: str) -> None:
+        """Drop each held push of ``scene_id``, whatever frame it is held under."""
+        with self._lock:
+            self._latest = {
+                frame: push
+                for frame, push in self._latest.items()
+                if push.scene_id != scene_id
+            }
+
+    def forget_all(self) -> None:
+        """Drop every held push: the owner removed all its scenes."""
+        with self._lock:
+            self._latest.clear()
 
     def answered(self, push: RenderRequest, result: SceneShown | OpError) -> None:
         """Clear ``push`` once the Hub gave a final answer to it.
@@ -88,6 +109,10 @@ class PushBuffer:
         with self._lock:
             pending = tuple(self._latest.values())
         for push in pending:
+            with self._lock:
+                # Removed or replaced since the replay began: it is not sent.
+                if self._latest.get(push.frame_key()) is not push:
+                    continue
             try:
                 result = send(push)
             except HubUnavailableError:

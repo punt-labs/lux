@@ -38,6 +38,7 @@ from punt_lux.wire.operations import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.client.push_replay import PushReplay
     from punt_lux.client.rest_transport import HttpTransport
     from punt_lux.wire.operations import InspectScope, Scope
 
@@ -86,9 +87,26 @@ class _SceneRestOps:
 
         self._pushes.replay(send)
 
+    def share(self, pushes: PushBuffer) -> None:
+        """Keep unapplied pushes in ``pushes``, which outlives this client."""
+        pushes.absorb(self._pushes)
+        self._pushes = pushes
+
+    def bequeath(self, heir: PushReplay) -> None:
+        """Give ``heir`` this client's buffer, which both then share."""
+        heir.share(self._pushes)
+
     def forget(self, frame_id: str) -> None:
-        """Drop the push held for ``frame_id``: the user ended the frame."""
+        """Drop the push held for ``frame_id``: its content was ended or removed."""
         self._pushes.forget(frame_id)
+
+    def forget_scene(self, scene_id: str) -> None:
+        """Drop the push held for ``scene_id``: the owner cleared that scene."""
+        self._pushes.forget_scene(scene_id)
+
+    def forget_all(self) -> None:
+        """Drop every held push."""
+        self._pushes.forget_all()
 
     def _write(self, request: RenderRequest) -> SceneShown | OpError:
         """Send ``request`` through ``PUT /scenes/{scene_id}``."""

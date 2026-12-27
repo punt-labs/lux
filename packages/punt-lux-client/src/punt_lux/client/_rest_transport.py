@@ -173,12 +173,14 @@ class _RestTransport:
         deriving a ``cli`` identity from its working directory. One built here
         also seeds :meth:`listener`, so both legs share one identity.
         """
-        port = HubPaths().read_port()
+        paths = HubPaths()
+        port = paths.read_port()
         if port is None:
             raise HubUnavailableError(
                 "luxd is not running. Run 'lux hub install' to register the service."
             )
-        return cls(LoopbackTransport(port, timeout), identity, ends)
+        transport = LoopbackTransport(port, timeout, paths.read_port)
+        return cls(transport, identity, ends)
 
     def listener(
         self,
@@ -256,6 +258,9 @@ class _RestTransport:
         )
         if isinstance(request, OpError):
             return request
+        # Noted before the call: a registration that fails late may still land.
+        if self._ends is not None:
+            self._ends.note_entry(callback_id, frame_id)
         call = HttpCall.post("/menus/callbacks", request, self._headers)
         return RestReply(self._transport.request(call)).read(Ok)
 
@@ -265,7 +270,10 @@ class _RestTransport:
         if isinstance(request, OpError):
             return request
         call = HttpCall.post("/menus/callbacks/unregister", request, self._headers)
-        return RestReply(self._transport.request(call)).read(Ok)
+        withdrawn = RestReply(self._transport.request(call)).read(Ok)
+        if self._ends is not None and not isinstance(withdrawn, OpError):
+            self._ends.note_entry(callback_id, None)
+        return withdrawn
 
     def ping(self, wait: float | None = None) -> Pong | OpError:
         """Round-trip a display ping through ``GET /display/ping``.
@@ -284,11 +292,17 @@ class _RestTransport:
 
     def clear(self, *, scope: Scope) -> Cleared | OpError:
         """Clear every scene this identity owns through ``DELETE /scenes``."""
-        return self._scenes.clear(scope=scope)
+        cleared = self._scenes.clear(scope=scope)
+        if self._ends is not None:
+            self._ends.note_cleared_all(cleared)
+        return cleared
 
     def clear_scene(self, scene_id: str, *, scope: Scope) -> Cleared | OpError:
         """Clear one scene through ``DELETE /scenes/{scene_id}``."""
-        return self._scenes.clear_scene(scope=scope, scene_id=scene_id)
+        cleared = self._scenes.clear_scene(scope=scope, scene_id=scene_id)
+        if self._ends is not None:
+            self._ends.note_scene_cleared(scene_id, cleared)
+        return cleared
 
     def list_scenes(self) -> SceneList | OpError:
         """List every live scene and frame through ``GET /scenes``."""
@@ -314,7 +328,10 @@ class _RestTransport:
         del scope  # REST composes scope from headers, same as identify()
         segment = quote(frame_id, safe="")
         call = HttpCall.command(f"/display/frames/{segment}/remove", self._headers)
-        return RestReply(self._transport.request(call)).read(Ok)
+        removed = RestReply(self._transport.request(call)).read(Ok)
+        if self._ends is not None:
+            self._ends.note_removed(frame_id, removed)
+        return removed
 
     def end_frame(self, frame_id: str, *, scope: Scope) -> FrameEndResult | OpError:
         """End the frame via ``POST /display/frames/{id}/end``."""

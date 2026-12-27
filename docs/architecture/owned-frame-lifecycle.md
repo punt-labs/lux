@@ -291,7 +291,9 @@ alone (invariant 3, with the variant `update_undocks_buggy`).
 A Hub restart brings back no owned frame by itself. The Hub starts empty with
 a new boot id. A frame exists again only through a show the owner sends after
 its next handshake (invariant 25). An owner that held a frame learns on its
-next update that the scene is gone (`not_found`).
+next update that the scene is gone (`not_found`), and that update opens
+nothing. The user's first click on a menu entry that names the frame makes
+the scene it asks for a show, which opens the window (DES-158).
 
 ## Wire and API
 
@@ -305,7 +307,7 @@ frames. None is on the Display wire.
 | `show_outcome(request_id)` returns applied (with generation), dropped, or unknown with the kept-frame list; drops a request still waiting; the Hub keeps unread outcomes under the retention rule above. The client library (`ShowInquiry.resolve`) returns applied as a shown scene and both dropped and unknown as a retryable `timeout`, without reading the kept-frame list | an operation in `operations/` and the four doors | rule 3 |
 | Update refusal: `not_found` when the scene is absent, `rejected` otherwise | `operations/scenes.py` | rule 4 |
 | Every push carries a number from a counter per owner process, which the library assigns, and the owner process's nonce; the Hub applies a push if its nonce differs from the held one or its number is newer, and resets the held number when the frame is shown again | `FrameSpec` path, `operations/scenes.py` | rule 5, newer push wins, restart |
-| The library stamps each scene it sends for an owned frame: a show (an id the owner can ask `show_outcome` about, which the library does itself when a show gets no reply) for a frame the owner does not hold, a numbered push for one it holds; both share one process nonce. A numbered push into a frame that holds no content is refused `not_found` and opens nothing, so a replay or a late push never reopens a frame the user ended or one a restart lost; the library then stops holding the frame, and drops the buffered push when it runs the frame's end | `client/`, `hub/` | rules 3, 5, 7 |
+| The library stamps each scene it sends for an owned frame: a show (an id the owner can ask `show_outcome` about, which the library does itself when a show gets no reply) for a frame the owner does not hold, a numbered push for one it holds; both share one process nonce. A numbered push into a frame that holds no content is refused `not_found` and opens nothing, so a replay or a late push never reopens a frame the user ended or one a restart lost. The library keeps holding a frame that a menu entry names, until the user clicks the entry, the frame's end runs, or the application removes it; it stops holding any other frame once the owed ends have run (DES-158). It drops the buffered push when it runs the frame's end | `client/`, `hub/` | rules 3, 5, 7 |
 | The library's buffer of the latest attempted scene per frame, replayed after adoption; a replay refused as `rejected` is cleared from the buffer, or, when the refusal is retryable, stays buffered for the next reconnect | `client/` | rule 5 |
 | Hub drops owed ends for a frame id when it shows it again | `hub/owner_ends.py` | rule 1 |
 

@@ -13,6 +13,8 @@ from punt_lux.client.rest_loopback_failure import LoopbackFailure
 from punt_lux.client.rest_transport import HttpResponse
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.client.rest_http_call import HttpCall
 
 __all__ = ["LoopbackTransport"]
@@ -30,19 +32,30 @@ class LoopbackTransport:
     """
 
     _port: int
+    _published: Callable[[], int | None]  # None: the Hub has published no port
     _timeout: float
-    __slots__ = ("_port", "_timeout")
+    __slots__ = ("_port", "_published", "_timeout")
 
-    def __new__(cls, port: int, timeout: float) -> Self:
-        """Bind the loopback connection to a port and timeout."""
+    def __new__(
+        cls,
+        port: int,
+        timeout: float,
+        published: Callable[[], int | None] = lambda: None,
+    ) -> Self:
+        """Bind to ``port``, or to the one ``published`` reports before each request.
+
+        A restarted Hub may listen elsewhere, and a client can outlive it.
+        """
         self = super().__new__(cls)
         self._port = port
+        self._published = published
         self._timeout = timeout
         return self
 
     def request(self, call: HttpCall) -> HttpResponse:
         """Send a request to the loopback Hub and read the response."""
         timeout = max(self._timeout, call.patience)
+        self._port = self._published() or self._port
         conn = http.client.HTTPConnection("127.0.0.1", self._port, timeout=timeout)
         try:
             headers = call.wire_headers()

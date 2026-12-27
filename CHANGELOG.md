@@ -73,6 +73,13 @@
 
 - The last line of a finished terminal, such as `[process exited: status 1]`, no
   longer loses its closing bracket when the terminal is exactly as wide as it.
+- The first click on a program's menu entry works after Lux restarts. Before,
+  it did nothing and the second click opened the window. A window you closed
+  still stays closed until you ask for it. Programs that ship their own copy
+  of the Lux client, such as Vox, get this when they update it.
+- A program that builds a new Lux client for each update no longer loses the
+  update it made while Lux was restarting, and a client that stays open
+  follows Lux to a new port.
 - Typing keeps going to your terminal after you click a document, table, picture
   or button. Before, the click swallowed it until you clicked the terminal again.
   Ctrl+C reaches the terminal too, unless the frame you clicked shows selected
