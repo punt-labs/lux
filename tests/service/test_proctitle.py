@@ -6,18 +6,40 @@ import subprocess
 import sys
 
 import pytest
-from setproctitle import getproctitle, setproctitle
 
+
+def test_importing_daemon_modules_does_not_start_native_title_services() -> None:
+    code = """
+import sys
+import punt_lux.hub.luxd
+import punt_lux.display.luxd_display
+print('loaded' if 'setproctitle' in sys.modules else 'deferred')
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    assert result.stdout.strip() == "deferred"
+
+
+def test_set_process_title_changes_the_process_title() -> None:
+    code = """
 from punt_lux.service.proctitle import set_process_title
-
-
-def test_set_process_title_changes_the_process_title():
-    original = getproctitle()
-    try:
-        set_process_title("lux-proctitle-test")
-        assert getproctitle() == "lux-proctitle-test"
-    finally:
-        setproctitle(original)
+set_process_title('lux-proctitle-test')
+from setproctitle import getproctitle
+print(getproctitle())
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    assert result.stdout.strip() == "lux-proctitle-test"
 
 
 @pytest.mark.parametrize(

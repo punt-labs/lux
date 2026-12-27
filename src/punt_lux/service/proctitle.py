@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-# Only the daemons import this. On macOS, importing setproctitle checks the process
-# into LaunchServices and each rename is broadcast to every AppKit app, so a client
-# library that imported it would make every dependent tool's test workers rename
-# themselves at the Display.
-from setproctitle import setproctitle
+from importlib import import_module
+from importlib.util import find_spec
+
+# Fail at import on a broken install, but do not start macOS LaunchServices
+# threads just because a caller imported a daemon's application factory.
+if find_spec("setproctitle") is None:
+    import_module("setproctitle")  # raise the original import error
 
 
 def set_process_title(name: str) -> None:
     """Set this process's title."""
-    setproctitle(name)
+    import_module("setproctitle").setproctitle(name)
