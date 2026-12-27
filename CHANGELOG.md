@@ -90,6 +90,8 @@
 
 ### Fixed
 
+- OpenCode stops sending cancellation notices for finished Lux operations
+  when the conversation closes. Interrupting a pending receive still cancels it.
 - Typing in OpenCode inside a Lux terminal no longer enters every character
   twice. It happened in programs that use the kitty keyboard protocol, when the
   desktop's input method delivers a character shortly after its key.
