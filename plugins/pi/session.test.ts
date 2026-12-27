@@ -30,6 +30,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
   const identities: Record<string, unknown>[] = []
   const inbox = new Notices()
   const scenes = new SceneIndex()
+  let runtime: ReturnType<typeof session> | undefined
   const footer: (string | undefined)[] = []
   const sent = Promise.withResolvers<void>()
   let turns = 0
@@ -93,8 +94,10 @@ await test('Pi commands reconnect only the consenting session and retire its own
         command = value
       },
     },
-    (...args: Parameters<typeof session>): ReturnType<typeof session> =>
-      session(args[0], args[1], args[2], dial, join(cwd, 'prefs'), args[5], args[6]),
+    (...args: Parameters<typeof session>): ReturnType<typeof session> => {
+      runtime = session(args[0], args[1], args[2], dial, join(cwd, 'prefs'), args[5], args[6])
+      return runtime
+    },
   )
   const start = handlers.get('session_start')
   const stop = handlers.get('session_shutdown')
@@ -106,7 +109,12 @@ await test('Pi commands reconnect only the consenting session and retire its own
   await handlers.get('session_info_changed')?.({ name }, ctx)
   await command.handler('connect', ctx)
   assert.equal(closed, 0)
+  assert.match(notices.at(-1) ?? '', /disabled.*connect/)
   await writeFile(join(markers, 'enabled'), '')
+  const noGrant = session(cwd, 'one', (): void => undefined, dial, join(cwd, 'prefs'))
+  await noGrant.restore()
+  await noGrant.stop()
+  assert.equal(closed, 0, 'a refused connect must not leave a saved grant')
   await command.handler('connect', ctx)
   assert.equal(closed, 1)
   ready = true
@@ -143,6 +151,9 @@ await test('Pi commands reconnect only the consenting session and retire its own
   await handlers.get('ui_prompt_end')?.({}, ctx)
   await sent.promise
   assert.equal(turns, 1)
+  await handlers.get('ui_prompt_start')?.({}, ctx)
+  await handlers.get('ui_prompt_end')?.({}, ctx)
+  assert.equal(runtime?.wake?.status, 'on', 'closing a prompt inside a wake turn must not rearm unread input')
   await command.handler('scene-ls', ctx)
   assert.match(notices.at(-1) ?? '', /Unexpected Lux response/)
   await stop({}, ctx)

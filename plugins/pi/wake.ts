@@ -28,6 +28,7 @@ export class Wake {
   #closed = false
   #grant = new AbortController()
   #interrupted = 0
+  #submitted = false
 
   constructor(host: WakeHost) {
     this.#host = host
@@ -56,17 +57,23 @@ export class Wake {
     return this.#start(on)
   }
 
-  #start(choice?: boolean): Promise<void> {
+  #start(choice?: boolean, delivered?: number): Promise<void> {
+    this.#submitted = false
     this.#grant.abort()
     this.#grant = new AbortController()
     this.#floor = Infinity
     clearTimeout(this.#retry)
     const generation = ++this.#generation
-    this.#tail = this.#tail.then((): Promise<void> => this.#configure(generation, choice, 500))
+    this.#tail = this.#tail.then((): Promise<void> => this.#configure(generation, choice, 500, delivered))
     return this.#tail
   }
 
-  async #configure(generation: number, choice: boolean | undefined, delay: number): Promise<void> {
+  async #configure(
+    generation: number,
+    choice: boolean | undefined,
+    delay: number,
+    delivered?: number,
+  ): Promise<void> {
     // An accepted preference write survives shutdown. A delivery grant never does.
     const grant = this.#grant.signal
     try {
@@ -93,9 +100,12 @@ export class Wake {
       await owner.authorize()
       const boundary = await checkpoint(AbortSignal.any([owner.lost, grant]))
       if (this.#generation !== generation || owner.lost.aborted) return
-      this.#floor = Math.max(boundary, this.#interrupted)
+      // A failed pre-delivery checkpoint retains the old floor. No turn was
+      // submitted, so recovery must still deliver the outstanding hint.
+      this.#floor = Math.max(delivered ?? boundary, this.#interrupted)
       notices.arm((): void => this.#consider(generation))
-      this.#host.report('Lux wake on. New input can start billed model turns.')
+      if (delivered === undefined || delay > 500)
+        this.#host.report('Lux wake on. New input can start billed model turns.')
     } catch (error) {
       if (this.#closed && choice !== undefined && this.#pending === choice) {
         this.#host.report('Lux wake setting was not saved. A restart may restore the earlier choice.')
@@ -115,14 +125,20 @@ export class Wake {
         )
       this.#retry = setTimeout((): void => {
         this.#tail = this.#tail.then((): Promise<void> =>
-          this.#configure(generation, choice, Math.min(30000, delay * 2)),
+          this.#configure(generation, choice, Math.min(30000, delay * 2), delivered),
         )
       }, delay)
       this.#retry.unref()
     }
   }
 
+  /** A UI prompt can close in the middle of a still-running agent turn. */
+  promptClosed(): void {
+    this.#consider(this.#generation)
+  }
+
   settled(aborted: boolean): void {
+    this.#submitted = false
     if (aborted) {
       this.#interrupted = this.#owner?.hub.notices?.revision ?? 0
       const rearm = this.status === 'on' && this.#owner?.hub.notices?.pending
@@ -137,8 +153,11 @@ export class Wake {
   #consider(generation: number): void {
     const owner = this.#owner
     const inbox = owner?.hub.notices
+    const checkpoint = owner?.hub.checkpoint
     if (
       !owner ||
+      !checkpoint ||
+      this.#submitted ||
       !inbox ||
       this.#checking ||
       !this.#enabled ||
@@ -151,9 +170,14 @@ export class Wake {
     )
       return
     this.#checking = true
+    const signal = AbortSignal.any([owner.lost, this.#grant.signal])
     void owner
       .authorize()
-      .then((): void => {
+      .then(async (): Promise<void> => {
+        if (signal.aborted) return
+        // Arm the next edge before Pi can start (and finish) the turn.
+        // A publication after this boundary belongs to the next burst.
+        const boundary = await checkpoint(signal)
         if (
           generation !== this.#generation ||
           owner.lost.aborted ||
@@ -163,14 +187,17 @@ export class Wake {
         )
           return
         // Consume only the hint, never the event. A thrown submission may already have started a turn.
-        this.#floor = inbox.revision
-        this.#host.send(notice)
-      })
-      .catch((): void => {
-        if (generation === this.#generation) {
-          this.#floor = inbox.revision
+        this.#floor = boundary
+        this.#submitted = true
+        try {
+          this.#host.send(notice)
+        } catch {
+          this.#submitted = false
           this.#host.report('Lux wake delivery uncertain. Check /lux topic-recv manually.')
         }
+      })
+      .catch((): void => {
+        if (!signal.aborted) void this.#start(undefined, this.#floor)
       })
       .finally((): void => {
         this.#checking = false

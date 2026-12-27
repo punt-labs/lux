@@ -10,7 +10,7 @@ function fixture(call: Hub['call']): Owner {
   return {
     lost,
     close,
-    topics: { change: close },
+    topics: { change: close, mayReceive: (topic: string): boolean => topic === 'board' },
     authorize: close,
     hub: { connectionID: 'me', call, close },
   }
@@ -19,6 +19,7 @@ function fixture(call: Hub['call']): Owner {
 await test('registered tools and commands use the same validated owner', async (): Promise<void> => {
   const tools = new Map<string, SceneTool>()
   const owner = fixture(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'topic_publish') return { content: [{ type: 'text', text: 'delivered:1' }] }
     assert.equal(name, 'scene_show')
     assert.deepEqual(args, { scene_id: 'board', elements: [{ kind: 'text', id: 'turn' }] })
     return { content: [{ type: 'text', text: 'shown:board' }] }
@@ -30,6 +31,10 @@ await test('registered tools and commands use the same validated owner', async (
     },
   })
   assert.equal(tools.size, 9)
+  const publish = tools.get('lux_topic_publish')
+  assert.ok(publish)
+  const sent = await publish.execute('manual', { topic: 'board' }, undefined)
+  assert.equal(sent.content[0].text, 'delivered:1')
   for (const item of tools.values()) assert.equal(item.executionMode, 'sequential')
   const tool = tools.get('lux_scene_show')
   assert.ok(tool)
@@ -40,6 +45,27 @@ await test('registered tools and commands use the same validated owner', async (
   await assert.rejects(scenes.command('scene-clear {"scene_id":"peer\\u001fboard"}'), /Invalid arguments/)
   await assert.rejects(scenes.command('scene-show {'), /JSON/)
   await assert.rejects(scenes.command('scene-clear-all'), /Use/)
+})
+
+await test('only direct user publications may feed an active wake subscription', async (): Promise<void> => {
+  const owner = fixture(async () => ({ content: [{ type: 'text', text: 'sent' }] }))
+  let enabled = true
+  const scenes = new Scenes(
+    (): Owner => owner,
+    (): boolean => enabled,
+  )
+  let publish: SceneTool | undefined
+  scenes.register({
+    registerTool(tool: SceneTool): void {
+      if (tool.name === 'lux_topic_publish') publish = tool
+    },
+  })
+  assert.ok(publish)
+  await assert.rejects(publish.execute('1', { topic: 'board' }, undefined), /self-publication/)
+  assert.equal(await scenes.command('topic-publish {"topic":"board"}'), 'sent')
+  assert.equal((await publish.execute('2', { topic: 'other' }, undefined)).content[0].text, 'sent')
+  enabled = false
+  assert.equal((await publish.execute('3', { topic: 'board' }, undefined)).content[0].text, 'sent')
 })
 
 await test('a board can request floating on first show without forcing the layout later', async (): Promise<void> => {

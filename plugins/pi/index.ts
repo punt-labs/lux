@@ -84,7 +84,10 @@ function footer(ctx: Runtime, connection: Session): void {
 /** Register the native tools once; all state belongs to the active Pi session. */
 export default function lux(pi: Host, create: typeof session = session): void {
   let current: ReturnType<typeof session> | undefined
-  const scenes = new Scenes((): ReturnType<typeof session>['current'] => current?.current)
+  const scenes = new Scenes(
+    (): ReturnType<typeof session>['current'] => current?.current,
+    (): boolean => current?.wake?.status !== 'off',
+  )
   scenes.register(pi)
   pi.registerTool(screenshot((): Session['current'] => current?.current))
   let prompting = false
@@ -94,7 +97,7 @@ export default function lux(pi: Host, create: typeof session = session): void {
   })
   pi.on('ui_prompt_end', async (): Promise<void> => {
     prompting = false
-    current?.wake?.settled(false)
+    current?.wake?.promptClosed()
   })
   pi.on('agent_settled', async (event: unknown): Promise<void> => {
     current?.wake?.settled(

@@ -114,8 +114,11 @@ export interface SceneTool {
 export class Scenes {
   readonly #current: () => Owner | undefined
 
-  constructor(current: () => Owner | undefined) {
+  readonly #wakeEnabled: () => boolean
+
+  constructor(current: () => Owner | undefined, wakeEnabled: () => boolean = (): boolean => false) {
     this.#current = current
+    this.#wakeEnabled = wakeEnabled
   }
 
   get commands(): string[] {
@@ -130,7 +133,7 @@ export class Scenes {
         executionMode: 'sequential',
         label: `Lux ${scene.name.replace('_', ' ')}`,
         execute: async (_call: string, args: unknown, signal: AbortSignal | undefined): Promise<Result> => {
-          const text = await this.#invoke(scene, args, signal)
+          const text = await this.#invoke(scene, args, true, signal)
           return { content: [{ type: 'text', text }], details: {} }
         },
       })
@@ -148,10 +151,10 @@ export class Scenes {
     } catch {
       throw Error('Expected one JSON object after the Lux command.')
     }
-    return this.#invoke(scene, args)
+    return this.#invoke(scene, args, false)
   }
 
-  async #invoke(scene: Scene, args: unknown, signal?: AbortSignal): Promise<string> {
+  async #invoke(scene: Scene, args: unknown, model: boolean, signal?: AbortSignal): Promise<string> {
     if (!Value.Check(scene.parameters, args)) throw Error(`Invalid arguments for Lux ${scene.name}.`)
     const owner = this.#current()
     if (!owner) throw Error('No active Lux connection. Use /lux connect.')
@@ -165,6 +168,17 @@ export class Scenes {
       await owner.topics.change(owner, args.topic, on, cancel)
       cancel.throwIfAborted()
       return `${on ? 'subscribed' : 'unsubscribed'}:${args.topic}`
+    }
+    if (
+      model &&
+      scene.name === 'topic_publish' &&
+      this.#wakeEnabled() &&
+      Value.Check(Type.Object({ topic: topicName }), args) &&
+      owner.topics.mayReceive(args.topic)
+    ) {
+      throw Error(
+        'Lux blocked self-publication to a wake subscription. Only a user can send this with /lux topic-publish.',
+      )
     }
     const reply = await owner.hub.call(scene.name, { ...args }, cancel).catch((): never => {
       throw Error('Lux delivery uncertain. Check the current state before retrying.')

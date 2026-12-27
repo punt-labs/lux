@@ -48,7 +48,9 @@ await test('subscription change is durable, scoped and idempotent', async (): Pr
   const api = new Scenes((): Owner => a)
   await f.topics.restore(a)
   const args = ' {"topic":"game.turn"}'
+  assert.equal(f.topics.mayReceive('game.turn'), false)
   assert.equal(await api.command('topic-subscribe' + args), 'subscribed:game.turn')
+  assert.equal(f.topics.mayReceive('game.turn'), true)
   await api.command('topic-subscribe' + args)
   await assert.rejects(api.command('topic-subscribe {"topic":"lux.menu"}'), /Invalid/)
   await f.topics.restore(b)
@@ -115,6 +117,21 @@ await test('cancellation during save or authorization undoes the new subscriptio
     assert.equal(f.saved, '[]')
     await f.topics.stop()
   }
+})
+
+await test('lost transport reports retained subscription intent and restores it on reconnect', async (): Promise<void> => {
+  const f = new Fixture()
+  const lost = new AbortController()
+  const owner = { ...f.owner(), lost: lost.signal }
+  await f.topics.restore(owner)
+  f.save = async (value: string): Promise<void> => {
+    f.saved = value
+    lost.abort()
+  }
+  await assert.rejects(f.topics.change(owner, 'board', true), /saved.*reconnect/)
+  await f.topics.restore(f.owner())
+  assert.deepEqual(f.calls, ['topic_subscribe'])
+  await f.topics.stop()
 })
 
 await test('a refused restore leaves an owner available for unsubscribe', async (): Promise<void> => {

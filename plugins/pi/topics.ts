@@ -54,6 +54,9 @@ export class Topics {
         await this.#sync(500, signal, topic)
         signal.throwIfAborted()
       } catch (error) {
+        if (owner.lost.aborted && !this.#dirty) {
+          throw Error('Lux subscription choice saved. It will be applied on reconnect.')
+        }
         if (signal.aborted && !owner.lost.aborted) {
           // The atomic save may already have landed. Restore the previous choice
           // before letting a later command run; reconcile any uncertain reply.
@@ -64,6 +67,11 @@ export class Topics {
         throw error
       }
     })
+  }
+
+  /** An unconfirmed unsubscribe may still be receiving events. */
+  mayReceive(topic: string): boolean {
+    return this.#desired.has(topic) || this.#live.has(topic) || this.#uncertain.has(topic)
   }
 
   #set(topic: string, on: boolean): void {

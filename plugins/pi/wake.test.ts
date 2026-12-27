@@ -59,26 +59,74 @@ await test('off by default, fresh checkpoint, one fixed notice per burst', async
   await w.stop()
 })
 
-await test('interruption checkpoints an unread burst so the next publication can wake', async (): Promise<void> => {
+for (const aborted of [true, false])
+  await test(`settlement (aborted=${aborted}) checkpoints an unread burst so the next publication can wake`, async (): Promise<void> => {
+    const f = new Fixture()
+    f.consent = true
+    const wake = new Wake(f)
+    let armed = false
+    f.owner.hub.checkpoint = async (): Promise<number> => {
+      armed = f.notices.pending
+      return f.notices.revision
+    }
+    await wake.attach(f.owner)
+    f.event()
+    await setImmediate()
+    wake.settled(aborted)
+    await setImmediate()
+    assert.equal(f.messages.length, 1)
+    assert.ok(armed)
+    f.event()
+    await setImmediate()
+    assert.equal(f.messages.length, 2)
+    await wake.stop()
+  })
+
+await test('the next publication edge is armed before submitting a turn, not after settlement', async (): Promise<void> => {
   const f = new Fixture()
   f.consent = true
-  const wake = new Wake(f)
-  let armed = false
-  f.owner.hub.checkpoint = async (): Promise<number> => {
-    armed = f.notices.pending
-    return f.notices.revision
-  }
-  await wake.attach(f.owner)
+  const w = new Wake(f)
+  await w.attach(f.owner)
+  const gate = Promise.withResolvers<number>()
+  f.owner.hub.checkpoint = (): Promise<number> => gate.promise
   f.event()
   await setImmediate()
-  wake.settled(true)
+  assert.equal(f.messages.length, 0, 'wait for the Hub to rearm the nonempty inbox')
+  gate.resolve(1)
   await setImmediate()
   assert.equal(f.messages.length, 1)
-  assert.ok(armed)
+  f.owner.hub.checkpoint = async (): Promise<number> => f.notices.revision
   f.event()
   await setImmediate()
+  assert.equal(f.messages.length, 1, 'defer the new edge while the turn is outstanding')
+  w.settled(false)
+  await setImmediate()
   assert.equal(f.messages.length, 2)
-  await wake.stop()
+  await w.stop()
+})
+
+await test('retry a lost rearm response without swallowing pending input', async (t: TestContext): Promise<void> => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = new Fixture()
+  f.consent = true
+  const w = new Wake(f)
+  await w.attach(f.owner)
+  const checkpoint = f.owner.hub.checkpoint
+  f.owner.hub.checkpoint = async (): Promise<never> => {
+    throw Error('lost response')
+  }
+  f.event()
+  await setImmediate()
+  assert.equal(f.messages.length, 0)
+  f.event()
+  f.owner.hub.checkpoint = checkpoint
+  t.mock.timers.tick(500)
+  await setImmediate()
+  assert.equal(f.messages.length, 1)
+  w.settled(false)
+  await setImmediate()
+  assert.equal(f.messages.length, 1)
+  await w.stop()
 })
 
 await test('idle delivery honors interrupt, drained input and lost ownership', async (): Promise<void> => {

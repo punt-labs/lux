@@ -11,12 +11,20 @@ import { Wake, type WakeHost } from './wake.ts'
 
 export interface Owner extends Lease {
   readonly hub: Hub
-  readonly topics: Pick<Topics, 'change'>
+  readonly topics: Pick<Topics, 'change' | 'mayReceive'>
   authorize(): Promise<void>
 }
 
 /** A fresh listener key owns both the inbox and the MCP conversation. Never adopt an old key. */
 type Dial = (url: URL, identity: Parameters<typeof connect>[1]) => Promise<Hub>
+
+async function requireActivation(root: string): Promise<void> {
+  if (!(await active(root).catch((): boolean => false))) {
+    throw new CheckoutRefusal(
+      'Lux is disabled or activation is unreadable. Check /lux status before /lux connect.',
+    )
+  }
+}
 
 async function open(
   cwd: string,
@@ -31,7 +39,7 @@ async function open(
   const cancel = AbortSignal.any([signal, revoked.signal])
   let hub: Hub | undefined
   try {
-    if (!(await active(root))) throw Error('Lux is disabled')
+    await requireActivation(root)
     cancel.throwIfAborted()
     const identity = {
       kind: 'mcp-session',
@@ -136,7 +144,9 @@ export function session(
       return enabled
     },
     async save(on: boolean): Promise<void> {
-      await new Preference(directory, await bound(on), id).save(on)
+      const root = await bound(on)
+      if (on) await requireActivation(root)
+      await new Preference(directory, root, id).save(on)
     },
     async open(signal: AbortSignal): Promise<Owner> {
       const root = await bound(true)

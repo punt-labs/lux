@@ -65,7 +65,7 @@ await test('screenshot requires fresh consent and a verified local PNG for the s
     lost: new AbortController().signal,
     close: noop,
     authorize: noop,
-    topics: { change: noop },
+    topics: { change: noop, mayReceive: (): boolean => false },
     hub: {
       close: noop,
       call: async (name: string) => {

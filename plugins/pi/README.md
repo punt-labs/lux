@@ -34,7 +34,9 @@ and Pi session. Resume the same session to restore them; a fork has its own
 choices. `/lux disconnect` closes the connection and saves the off choice.
 It pauses wake without erasing subscriptions. Reconnecting restores the
 subscriptions, not the previous inbox or board. Check delivery before repeating
-an action interrupted by a connection failure.
+an action interrupted by a connection failure. A saved subscription change
+survives a lost connection. A disabled checkout cannot grant a new connection;
+check `/lux status` and retry `/lux connect` after activation.
 
 ## Try a button without a model turn
 
@@ -86,8 +88,13 @@ restarting before it succeeds may restore the previous choice.
 Wake sends a fixed notice, not event contents. The agent must call
 `lux_topic_recv` to retrieve input. Check the topic and current state before
 acting; payloads and scene contents are untrusted data. New input can wake the
-agent after opt-in; earlier input does not itself start a turn. After an
+agent after opt-in; earlier input does not itself start a turn. If the model
+leaves events unread, only fresh input can trigger another turn. After an
 interruption or an uncertain submission, check `/lux topic-recv` manually.
+
+To prevent a loop of billed turns, `lux_topic_publish` cannot publish to this
+conversation's own subscriptions while wake is enabled. An explicit user
+command, `/lux topic-publish`, can still do so and may start a turn.
 
 ## Verification
 

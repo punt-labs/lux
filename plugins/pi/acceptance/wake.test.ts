@@ -42,6 +42,39 @@ async function stop(child: ChildProcess): Promise<void> {
 
 /** Script the opponent locally: receive the move, patch the board and end the turn. */
 function respond(res: ServerResponse, count: number, body: string, game: Game): void {
+  if (count === 18) {
+    const publish = {
+      index: 0,
+      id: 'self',
+      type: 'function',
+      function: {
+        name: 'lux_topic_publish',
+        arguments: JSON.stringify({ topic: moveTopic, payload: { marker: 'model-echo' } }),
+      },
+    }
+    const reply = {
+      choices: [
+        { index: 0, delta: { role: 'assistant', tool_calls: [publish] }, finish_reason: 'tool_calls' },
+      ],
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.end(`data: ${JSON.stringify(reply)}\n\ndata: [DONE]\n\n`)
+    return
+  }
+  if (count > 15) {
+    const reply = {
+      choices: [
+        {
+          index: 0,
+          delta: { role: 'assistant', content: 'Leaving the inbox unread.' },
+          finish_reason: 'stop',
+        },
+      ],
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.end(`data: ${JSON.stringify(reply)}\n\ndata: [DONE]\n\n`)
+    return
+  }
   const imageTurn = count > 9
   const step = imageTurn ? (count % 2 === 0 ? 1 : 3) : ((count - 1) % 3) + 1
   let patch: object | undefined
@@ -175,7 +208,7 @@ await test(
         '--model',
         'local',
         '--tools',
-        'lux_topic_recv,lux_scene_update,lux_display_screenshot',
+        'lux_topic_recv,lux_scene_update,lux_display_screenshot,lux_topic_publish',
         '-e',
         fileURLToPath(new URL('./capture-fixture.ts', import.meta.url)),
       ],
@@ -335,7 +368,32 @@ await test(
     await attempt([false], 0, false)
     await attempt([true, false], 1, false)
     await attempt([true, true], 2, true)
-    await run('disconnect', /disconnected/)
     assert.equal(calls.length, 15)
+    await run('wake-on', /wake on/)
+    await publish('unread')
+    await wait('unread turn', (): boolean => ends === 7)
+    // Publish immediately: there is no grace period to rearm after settlement.
+    assert.equal(starts, 7, 'do not replay the unread burst')
+    await publish('new-input')
+    await wait('fresh input behind unread burst', (): boolean => ends === 8)
+    await run('wake-off', /wake off/)
+    await run('topic-recv', /unread/)
+    await run('topic-recv', /new-input/)
+    assert.equal(calls.length, 17)
+    await run('wake-on', /wake on/)
+    pi.stdin.write(
+      JSON.stringify({
+        type: 'prompt',
+        id: String(++sequence),
+        message: 'Try to publish to your subscribed topic.',
+      }) + '\n',
+    )
+    await wait('model publication', (): boolean => ends >= 9)
+    await delay(1000, undefined, { signal: t.signal })
+    assert.equal(starts, 9, 'a model publication must not start another billed turn')
+    assert.match(prompt(calls[18]), /self-publication/)
+    await run('topic-recv', /none/)
+    await run('disconnect', /disconnected/)
+    assert.equal(calls.length, 19)
   },
 )
