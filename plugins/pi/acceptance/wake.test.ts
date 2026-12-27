@@ -261,10 +261,10 @@ await test(
       assert.match(result, expected)
       last = result
     }
-    const quiet = async (turns: number): Promise<void> => {
+    const quiet = async (turns: number, requests: number = turns * 3): Promise<void> => {
       await delay(1000, undefined, { signal: t.signal })
       assert.equal(starts, turns)
-      assert.equal(calls.length, turns * 3)
+      assert.equal(calls.length, requests)
     }
     const publish = (marker: string, cell: number = 1, revision: number = 0): Promise<void> =>
       run(
@@ -374,9 +374,11 @@ await test(
       }) + '\n',
     )
     await wait('model publication', (): boolean => ends >= 9)
-    await delay(1000, undefined, { signal: t.signal })
-    assert.equal(starts, 9, 'a model publication must not start another billed turn')
-    assert.match(prompt(calls[18]), /self-publication/)
+    await wait('wake from model publication', (): boolean => ends === 10)
+    await run('topic-recv', /model-echo/)
+    // Nine game requests, six capture requests, two unread, two publish and one wake.
+    await quiet(10, 20)
+    await run('wake', /wake off/)
     await run('topic-recv', /none/)
     // A checkout can be disabled externally while Pi is idle. Creating its
     // local settings tree and the marker in one burst must still retire Pi.
@@ -390,7 +392,7 @@ await test(
     assert.match(notices.shift() ?? '', /disabled/)
     await run('scene-ls', /No active Lux connection/)
     await run('disconnect', /disconnected/)
-    assert.equal(calls.length, 19)
+    assert.equal(calls.length, 20)
     // An unsupported tool schema rejects even turns that never call that tool.
     const request: unknown = JSON.parse(calls[0] ?? '')
     assert.ok(Value.Check(Type.Object({ tools: Type.Array(Type.Unknown()) }), request))

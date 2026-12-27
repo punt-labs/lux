@@ -35,9 +35,13 @@ export class Wake {
     this.#host = host
   }
 
-  get status(): 'on' | 'off' | 'paused' {
-    if (!this.#enabled) return 'off'
-    return this.#saved && Number.isFinite(this.#floor) && !this.#owner?.lost.aborted ? 'on' : 'paused'
+  /** Report the choice independently of transport and checkpoint availability. */
+  get status(): 'on' | 'off' {
+    return this.#enabled ? 'on' : 'off'
+  }
+
+  get unsaved(): boolean {
+    return this.#pending !== undefined
   }
 
   /** Opening a disconnected session restores the choice, never a live grant. */
@@ -90,12 +94,12 @@ export class Wake {
       }
       const owner = this.#owner
       if (!owner || owner.lost.aborted) {
-        this.#host.report('Lux wake on, paused until connected.')
+        this.#host.report('Lux wake on. Lux is disconnected.')
         return
       }
       const { notices, checkpoint } = owner.hub
       if (!notices || !checkpoint) {
-        this.#host.report('Lux wake paused: Hub lacks notifications. Use /lux topic-recv.')
+        this.#host.report('Lux wake on. Hub lacks notifications. Use /lux topic-recv.')
         return
       }
       await owner.authorize()
@@ -125,7 +129,7 @@ export class Wake {
       if (delay === 500)
         this.#host.report(
           this.#saved
-            ? 'Lux wake paused; retrying the checkpoint.'
+            ? 'Lux wake on; retrying the checkpoint.'
             : 'Retrying Lux wake settings; restart may restore the earlier choice.',
         )
       this.#retry = setTimeout((): void => {
@@ -146,7 +150,12 @@ export class Wake {
     this.#submitted = false
     if (aborted) {
       this.#interrupted = this.#owner?.hub.notices?.revision ?? 0
-      const rearm = this.status === 'on' && this.#owner?.hub.notices?.pending
+      const rearm =
+        this.#enabled &&
+        this.#saved &&
+        Number.isFinite(this.#floor) &&
+        !this.#owner?.lost.aborted &&
+        this.#owner?.hub.notices?.pending
       this.#floor = Math.max(this.#floor, this.#interrupted)
       // The Hub coalesces a nonempty inbox until a checkpoint requests a new edge.
       if (rearm) void this.#start()

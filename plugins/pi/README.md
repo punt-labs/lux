@@ -79,8 +79,8 @@ when you need one scene's state rather than pixels.
 
 ## Automatic wake is optional
 
-**Wake starts off.** `/lux wake-on` allows new input to start billed model
-turns. It is not needed for the manual example. Only enable it when you want
+**Wake starts off.** `/lux wake` toggles it. `/lux wake-on` allows new input
+to start billed model turns. It is not needed for the manual example. Only enable it when you want
 the agent to handle incoming events. Use `/lux wake-off` to revoke permission.
 An already submitted turn may still run. If a save fails, the setting is retried;
 restarting before it succeeds may restore the previous choice.
@@ -92,9 +92,9 @@ agent after opt-in; earlier input does not itself start a turn. If the model
 leaves events unread, only fresh input can trigger another turn. After an
 interruption or an uncertain submission, check `/lux topic-recv` manually.
 
-To prevent a loop of billed turns, `lux_topic_publish` cannot publish to this
-conversation's own subscriptions while wake is enabled. An explicit user
-command, `/lux topic-publish`, can still do so and may start a turn.
+Any new message on a subscribed topic can wake the agent, including one it
+publishes itself. Repeatedly replying to the same topic can start a loop of
+billed turns. Use separate topics for requests and replies or turn wake off.
 
 ## Verification
 

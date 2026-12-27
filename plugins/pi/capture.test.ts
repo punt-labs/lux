@@ -58,7 +58,7 @@ await test('screenshot returns a fresh verified PNG without prompting, including
           ),
         )
     },
-    topics: { change: noop, mayReceive: (): boolean => false },
+    topics: { change: noop },
     hub: {
       close: noop,
       call: async (name: string) => {

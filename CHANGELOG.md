@@ -26,8 +26,9 @@
   for Room placement. Conversations on a shared server keep separate hints.
 - Pi conversations can now connect to Lux with `/lux connect`, manage their
   own scenes and subscriptions, and show connection and wake status in the
-  footer. `/lux wake-on` lets fresh input start billed turns; wake is off by
-  default. `/lux wake-off` stops future automatic turns. The screenshot tool
+  footer. Wake starts off. `/lux wake` toggles it, `/lux wake-on` lets new
+  input (including the agent's own messages) start billed turns, and
+  `/lux wake-off` stops future automatic turns. The screenshot tool
   returns a PNG to the model without extra prompts. It currently captures the
   entire visible Lux Display.
 - A terminal's name follows the program running in it. Run `top` and the frame

@@ -48,9 +48,9 @@ await test('subscription change is durable, scoped and idempotent', async (): Pr
   const api = new Scenes((): Owner => a)
   await f.topics.restore(a)
   const args = ' {"topic":"game.turn"}'
-  assert.equal(f.topics.mayReceive('game.turn'), false)
+  assert.deepEqual(f.calls, [])
   assert.equal(await api.command('topic-subscribe' + args), 'subscribed:game.turn')
-  assert.equal(f.topics.mayReceive('game.turn'), true)
+  assert.equal(f.saved, '["game.turn"]')
   await api.command('topic-subscribe' + args)
   await assert.rejects(api.command('topic-subscribe {"topic":"lux.menu"}'), /Invalid/)
   await f.topics.restore(b)

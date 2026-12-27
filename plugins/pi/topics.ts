@@ -78,11 +78,6 @@ export class Topics {
     })
   }
 
-  /** An unconfirmed unsubscribe may still be receiving events. */
-  mayReceive(topic: string): boolean {
-    return this.#desired.has(topic) || this.#live.has(topic) || this.#uncertain.has(topic)
-  }
-
   #set(topic: string, on: boolean): void {
     if (on) this.#desired.add(topic)
     else this.#desired.delete(topic)

@@ -10,7 +10,7 @@ function fixture(call: Hub['call']): Owner {
   return {
     lost,
     close,
-    topics: { change: close, mayReceive: (topic: string): boolean => topic === 'board' },
+    topics: { change: close },
     authorize: close,
     hub: { connectionID: 'me', call, close },
   }
@@ -63,13 +63,9 @@ await test('registered tools and commands use the same validated owner', async (
   await assert.rejects(scenes.command('scene-clear-all'), /Use/)
 })
 
-await test('only direct user publications may feed an active wake subscription', async (): Promise<void> => {
+await test('model and user publications use the same delivery path', async (): Promise<void> => {
   const owner = fixture(async () => ({ content: [{ type: 'text', text: 'sent' }] }))
-  let enabled = true
-  const scenes = new Scenes(
-    (): Owner => owner,
-    (): boolean => enabled,
-  )
+  const scenes = new Scenes((): Owner => owner)
   let publish: SceneTool | undefined
   scenes.register({
     registerTool(tool: SceneTool): void {
@@ -77,11 +73,9 @@ await test('only direct user publications may feed an active wake subscription',
     },
   })
   assert.ok(publish)
-  await assert.rejects(publish.execute('1', { topic: 'board' }, undefined), /self-publication/)
+  assert.equal((await publish.execute('1', { topic: 'board' }, undefined)).content[0].text, 'sent')
   assert.equal(await scenes.command('topic-publish {"topic":"board"}'), 'sent')
   assert.equal((await publish.execute('2', { topic: 'other' }, undefined)).content[0].text, 'sent')
-  enabled = false
-  assert.equal((await publish.execute('3', { topic: 'board' }, undefined)).content[0].text, 'sent')
 })
 
 await test('a board can request floating on first show without forcing the layout later', async (): Promise<void> => {

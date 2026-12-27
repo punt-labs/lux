@@ -171,13 +171,19 @@ await test('Pi commands reconnect only the consenting session and retire its own
   assert.equal(closed, 4)
   assert.equal(footer.at(-1), undefined)
   assert.deepEqual(
-    command.getArgumentCompletions('wake-')?.map((entry: { value: string }): string => entry.value),
-    ['wake-on', 'wake-off'],
+    command.getArgumentCompletions('wake')?.map((entry: { value: string }): string => entry.value),
+    ['wake', 'wake-on', 'wake-off'],
   )
   assert.equal(command.getArgumentCompletions('scene-show {'), null)
+  await command.handler('wake', ctx)
+  assert.equal(footer.at(-1), 'Lux · disconnected · wake on')
+  await command.handler('wake', ctx)
+  assert.equal(footer.at(-1), undefined)
   await command.handler('wake-on', ctx)
-  assert.equal(footer.at(-1), 'Lux · wake paused')
+  assert.equal(footer.at(-1), 'Lux · disconnected · wake on')
   await chmod(join(cwd, 'prefs'), 0o755)
+  await command.handler('wake-off', ctx)
+  assert.equal(footer.at(-1), 'Lux · disconnected · wake off · not saved')
   const revoking = command.handler('wake-off', ctx)
   const disconnecting = command.handler('disconnect', ctx)
   await Promise.all([revoking, disconnecting, stop({}, ctx)])
@@ -203,8 +209,8 @@ await test('Pi commands reconnect only the consenting session and retire its own
   )
   await resumedOff.restore()
   assert.equal(resumedOff.current, undefined)
-  assert.equal(resumedOff.wake?.status, 'paused')
-  assert.match(paused.join(' '), /paused/)
+  assert.equal(resumedOff.wake?.status, 'on')
+  assert.match(paused.join(' '), /disconnected/)
   await resumedOff.stop()
   const nested = join(cwd, 'nested')
   await mkdir(nested)

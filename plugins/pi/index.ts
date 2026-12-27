@@ -9,7 +9,7 @@ type Context = Pick<ExtensionCommandContext, 'cwd'> & {
 }
 
 type Completion = { value: string; label: string }
-const controls = ['status', 'ping', 'connect', 'disconnect', 'wake-on', 'wake-off', 'help']
+const controls = ['status', 'ping', 'connect', 'disconnect', 'wake', 'wake-on', 'wake-off', 'help']
 
 type Runtime = Context & { ui: Pick<ExtensionCommandContext['ui'], 'setStatus'> } & Pick<
     ExtensionCommandContext,
@@ -72,22 +72,20 @@ type Session = ReturnType<typeof session>
 function footer(ctx: Runtime, connection: Session): void {
   const owner = connection.current
   const wake = connection.wake?.status ?? 'off'
+  const save = connection.wake?.unsaved ? ' · not saved' : ''
   if (!owner) {
-    ctx.ui.setStatus('lux', wake === 'paused' ? 'Lux · wake paused' : undefined)
+    ctx.ui.setStatus('lux', wake === 'on' || save ? `Lux · disconnected · wake ${wake}${save}` : undefined)
     return
   }
   const count = owner.hub.scenes?.titles.length
   const inventory = count === undefined ? '' : ` · ${count} ${count === 1 ? 'scene' : 'scenes'}`
-  ctx.ui.setStatus('lux', `Lux · connected${inventory} · wake ${wake}`)
+  ctx.ui.setStatus('lux', `Lux · connected${inventory} · wake ${wake}${save}`)
 }
 
 /** Register the native tools once; all state belongs to the active Pi session. */
 export default function lux(pi: Host, create: typeof session = session): void {
   let current: ReturnType<typeof session> | undefined
-  const scenes = new Scenes(
-    (): ReturnType<typeof session>['current'] => current?.current,
-    (): boolean => current?.wake?.status !== 'off',
-  )
+  const scenes = new Scenes((): Session['current'] => current?.current)
   scenes.register(pi)
   pi.registerTool(screenshot((): Session['current'] => current?.current))
   let prompting = false
@@ -156,7 +154,8 @@ export default function lux(pi: Host, create: typeof session = session): void {
     }
   })
   pi.registerCommand('lux', {
-    description: 'Lux connection, scenes, topics and wake-on / wake-off (automatic turns may be billed)',
+    description:
+      'Lux connection, scenes, topics and wake / wake-on / wake-off (automatic turns may be billed)',
     getArgumentCompletions(prefix: string): Completion[] | null {
       const matches = [...controls, ...scenes.commands].filter((name: string): boolean =>
         name.startsWith(prefix),
@@ -173,9 +172,9 @@ export default function lux(pi: Host, create: typeof session = session): void {
         }
         return
       }
-      if (command === 'wake-on' || command === 'wake-off') {
+      if (command === 'wake' || command === 'wake-on' || command === 'wake-off') {
         if (!current?.wake) return ctx.ui.notify('Lux session unavailable. Reload Pi.', 'error')
-        await current.wake.choose(command === 'wake-on')
+        await current.wake.choose(command === 'wake' ? current.wake.status === 'off' : command === 'wake-on')
         return
       }
       if (command === 'connect' || command === 'disconnect') {
@@ -185,7 +184,7 @@ export default function lux(pi: Host, create: typeof session = session): void {
       }
       if (command !== 'status' && command !== 'ping') {
         ctx.ui.notify(
-          'Usage: /lux status | ping | connect | disconnect | wake-on | wake-off (automatic turns may be billed)\nScenes: scene-show, scene-ls, scene-inspect, scene-update, scene-clear\nTopics: topic-subscribe, topic-unsubscribe, topic-publish, topic-recv. Supply arguments as a JSON object.',
+          'Usage: /lux status | ping | connect | disconnect | wake (toggle) | wake-on | wake-off (automatic turns may be billed)\nScenes: scene-show, scene-ls, scene-inspect, scene-update, scene-clear\nTopics: topic-subscribe, topic-unsubscribe, topic-publish, topic-recv. Supply arguments as a JSON object.',
           command === 'help' ? 'info' : 'warning',
         )
         return

@@ -11,7 +11,7 @@ import { Wake, type WakeHost } from './wake.ts'
 
 export interface Owner extends Lease {
   readonly hub: Hub
-  readonly topics: Pick<Topics, 'change' | 'mayReceive'>
+  readonly topics: Pick<Topics, 'change'>
   authorize(): Promise<void>
 }
 

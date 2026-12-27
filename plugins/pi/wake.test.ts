@@ -246,19 +246,24 @@ await test('a stale authorization cannot submit a turn after off, even if saving
   await setImmediate()
   assert.equal(f.messages.length, 0)
   assert.match(f.warnings.join(' '), /restart/)
+  assert.equal(w.status, 'off')
+  assert.equal(w.unsaved, true)
   f.save = save
   t.mock.timers.tick(500)
   await setImmediate()
   assert.equal(f.consent, false)
+  assert.equal(w.unsaved, false)
   await w.stop()
 })
 
-await test('wake pauses while disconnected or on a Hub without checkpoints', async (): Promise<void> => {
+await test('wake stays on while disconnected or on a Hub without checkpoints', async (): Promise<void> => {
   const f = new Fixture()
   const w = new Wake(f)
   await w.choose(true)
-  assert.match(f.warnings.join(' '), /until connected/)
+  assert.equal(w.status, 'on')
+  assert.match(f.warnings.join(' '), /disconnected/)
   await w.attach({ ...f.owner, hub: {} })
+  assert.equal(w.status, 'on')
   assert.match(f.warnings.join(' '), /lacks notifications/)
   await w.stop()
 })
