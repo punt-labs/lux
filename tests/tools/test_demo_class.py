@@ -97,9 +97,13 @@ def test_plugin_markdown_is_not_exempt(demo: DemoClass) -> None:
         ".punt-labs/oo-ratchet/suppression-relax.json",
         ".layer-baseline.json",
         ".layer-audit.jsonl",
+        ".punt-labs/ethos/missions.jsonl",
+        ".punt-labs/ethos/missions/m-2026-01-01-001/contract.yaml",
+        ".punt-labs/ethos/provenance/record.yaml",
+        ".punt-labs/ethos/adrs/DES-001.yaml",
     ],
 )
-def test_docs_tests_and_ratchet_files_are_exempt(demo: DemoClass, path: str) -> None:
+def test_docs_tests_and_record_files_are_exempt(demo: DemoClass, path: str) -> None:
     assert demo.classify(path).kind == "exempt"
 
 
@@ -113,6 +117,9 @@ def test_docs_tests_and_ratchet_files_are_exempt(demo: DemoClass, path: str) -> 
         ".punt-labs/oo-ratchet/nested/oo-baseline.json",
         ".oo-baseline.json",
         "sub/.layer-baseline.json",
+        ".punt-labs/ethos/teams/lux.yaml",
+        ".punt-labs/ethos/missions.jsonl.bak",
+        "sub/.punt-labs/ethos/missions.jsonl",
     ],
 )
 def test_behavior_files_are_not_exempt(demo: DemoClass, path: str) -> None:
