@@ -266,12 +266,12 @@ class TestNameLookupAtStart:
 
 
 @pytest.mark.integration
-def test_hub_flushes_render_metrics_on_sigterm(tmp_path: Path) -> None:
-    state = tmp_path / ".punt-labs" / "lux"
+def test_hub_flushes_render_metrics_on_sigterm(per_test_tmpdir: Path) -> None:
+    state = per_test_tmpdir / ".punt-labs" / "lux"
     paths = HubPaths(state)
     env = {
         **os.environ,
-        "HOME": str(tmp_path),
+        "HOME": str(per_test_tmpdir),
         "PUNT_TELEMETRY": "on",
         "LUX_TELEMETRY": "on",
         "PUNT_TELEMETRY_EXPORTER": "sqlite",
@@ -283,7 +283,7 @@ def test_hub_flushes_render_metrics_on_sigterm(tmp_path: Path) -> None:
         "--port",
         "0",
     ]
-    with subprocess.Popen(command, cwd=tmp_path, env=env) as hub:
+    with subprocess.Popen(command, cwd=per_test_tmpdir, env=env) as hub:
         try:
             deadline = time.monotonic() + 20
             port = paths.read_port()
