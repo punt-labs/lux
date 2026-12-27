@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Literal
 from unittest.mock import MagicMock
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.monitor_work_area import MonitorWorkArea
 from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 from punt_lux.wire.model import (
     CallbackMenuMessage,
@@ -40,6 +41,8 @@ from tests.display.inline_connections import (
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     import pytest
 
 
@@ -356,7 +359,7 @@ class TestTheQueriesTheLoopRegisters:
 
 class TestTheRunnerCallbacksAreBound:
     def test_the_capture_hooks_are_the_turns_before_and_after_swap(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         # The frame-turn ordering test drives before_swap/after_swap by hand; this
         # proves the native runner is handed those exact bound methods, so the
@@ -370,6 +373,10 @@ class TestTheRunnerCallbacksAreBound:
         def fake_run(params: Any, _addons: Any) -> None:  # untyped third party
             captured.append(params)
 
+        # Building the runner parameters must not start GLFW in the test process.
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setattr(MonitorWorkArea, "all_monitors", classmethod(lambda _c: ()))
+        monkeypatch.setattr(MonitorWorkArea, "primary", MonitorWorkArea.unknown)
         monkeypatch.setattr(immapp, "run", fake_run)
         loop = RenderLoop("/tmp/test-lux-runner.sock")
 

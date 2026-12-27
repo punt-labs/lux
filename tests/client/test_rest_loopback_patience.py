@@ -20,15 +20,20 @@ if TYPE_CHECKING:
 class Slow(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         time.sleep(0.5)
-        self.send_response(200)
-        self.send_header("Content-Length", "2")
-        self.end_headers()
-        self.wfile.write(b"{}")
+        try:
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+        except (BrokenPipeError, ConnectionResetError):
+            # The short-timeout client closes before this delayed reply.
+            return
 
 
 @pytest.fixture
 def port() -> Iterator[int]:
     server = ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    server.daemon_threads = False  # server_close joins the delayed replies.
     serving = Thread(target=server.serve_forever)
     serving.start()
     try:
