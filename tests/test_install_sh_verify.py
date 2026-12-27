@@ -68,7 +68,7 @@ def test_failed_doctor_fails_the_install(tmp_path: Path) -> None:
 def _run_with_slow_host(
     tmp_path: Path, *, failures: int, line: str
 ) -> tuple[subprocess.CompletedProcess[str], int]:
-    """Verify against a doctor that prints *line* and fails its first *failures* runs."""
+    """Verify with a doctor that prints *line* and fails *failures* times first."""
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     runs = tmp_path / "runs"
     binary = tmp_path / "lux"
