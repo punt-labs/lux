@@ -120,3 +120,45 @@ jobs:
         run: make install
       - name: E2E tests (no ImGui window spawned; gui-marked tests excluded)
         run: make test-e2e
+
+  # The `test` job's suites on macOS, where Lux is mostly used: sockets, process
+  # ids, terminals and Homebrew paths differ from Linux, and a test that fails
+  # only there is invisible to the ubuntu-latest jobs. Separate jobs, not a matrix
+  # on `test` and `integration`: a matrix would rename those two required checks.
+  test-macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      # Full history with tags, for the same reason as the `test` job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --extra display
+      - name: Unit tests (excludes the characterization corpus)
+        run: uv run --extra display pytest --ignore=tests/characterization
+      - name: Snapshot parity (characterization corpus must replay byte-for-byte)
+        run: make snapshot-parity
+
+  integration-macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --extra display
+      # The terminal tests that drive tmux skip themselves when it is missing.
+      - name: Install tmux
+        run: brew install tmux
+      - name: Integration tests (pytest -m integration)
+        run: make test-integration

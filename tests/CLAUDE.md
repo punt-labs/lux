@@ -25,6 +25,10 @@ else (`--ignore=tests/pty`), including the tests/e2e/ business-event-loop
 harness. Either failure fails the target. Keep PTY forks separate from the
 native threads started by Hub WebSocket tests.
 
+The `test-macos` and `integration-macos` jobs run the same two suites on a macOS
+runner, so a failure that happens only on a Mac shows on the pull request.
+Tests that need Linux (the demo stack, `/proc`, systemd) skip there.
+
 The `e2e-macos` job runs `make test-e2e` on a macOS runner, where the real
 launchd install path exists. The slow class runs
 in its own `slow` job (`make test-slow`) marked `continue-on-error: true`, so a
