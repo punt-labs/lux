@@ -1,5 +1,11 @@
 [
   {
+    "file": "src/punt_lux/pty/handover.py",
+    "ceiling": 1,
+    "justify": "PL-2440: the hand-over replaces the daemon's own code with os.execv; the argv is our installed build, no shell",
+    "added_at": "2026-12-27T00:49:41.798674Z"
+  },
+  {
     "file": "src/punt_lux/service/display_foreground.py",
     "ceiling": 1,
     "justify": "User-approved step 9a: one S606 exception on os.execv(sys.executable, args). The interpreter is fixed, module punt_lux.display is literal, all user options are argv values, and no shell is used; exec preserves foreground PID, terminal and exit status.",

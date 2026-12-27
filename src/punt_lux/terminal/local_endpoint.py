@@ -43,6 +43,23 @@ class LocalEndpoint:
             raise
         return self
 
+    @classmethod
+    def inherited(cls, path: Path, fd: int, identity: tuple[int, int]) -> Self:
+        """Serve the listener ``exec`` left open; the socket never went away."""
+        self = super().__new__(cls)
+        self._path, self._identity, self._closed = path.absolute(), identity, False
+        self._listener = socket.socket(fileno=fd)
+        self._listener.set_inheritable(False)
+        self._listener.settimeout(0.0)
+        return self
+
+    @property
+    def identity(self) -> tuple[int, int]:
+        """The device and inode of the socket node this endpoint made."""
+        if self._identity is None:
+            raise RuntimeError("endpoint has no socket node")
+        return self._identity
+
     @property
     def listener(self) -> socket.socket:
         return self._listener

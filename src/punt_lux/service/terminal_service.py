@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import ClassVar, Self
 
 from punt_lux.service.terminal_enablement import TerminalEnablement
+from punt_lux.service.terminal_restart import TerminalRestart
 from punt_service import NoPidRecord, ServiceManager, ServiceSpec
 
 
@@ -30,6 +31,10 @@ class TerminalService(ServiceManager):
     def enable(self) -> str:
         """Install and start only on the machine whose operator enables it."""
         return TerminalEnablement(self, self._backend).enable()
+
+    def restart(self, *, end_programs: bool = False) -> str:
+        """Take the installed build, keeping the programs where the daemon can."""
+        return TerminalRestart(super().restart).run(end_programs=end_programs)
 
     def disable(self) -> str:
         """Explicit disable stops held programs and removes supervisor registration."""

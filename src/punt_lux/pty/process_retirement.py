@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from punt_lux.pty.process_port import ProcessPort
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 
 logger = logging.getLogger(__name__)
@@ -25,6 +28,38 @@ class ProcessRetirement:
         self._processes = {}
         self._errors = {}
         return self
+
+    @property
+    def inherited_descriptors(self) -> tuple[int, ...]:
+        """What a hand-over must leave open for the processes still being ended."""
+        return tuple(
+            fd
+            for process in self._processes.values()
+            for fd in process.inherited_descriptors
+        )
+
+    def record(self) -> list[dict[str, object]]:
+        """Return the processes still being ended, for a hand-over."""
+        return [
+            {
+                "name": name,
+                "process": process.record(),
+                "error": [str(self._errors[name])] if name in self._errors else [],
+            }
+            for name, process in self._processes.items()
+        ]
+
+    def resume(
+        self,
+        entries: tuple[RecordFields, ...],
+        adopt: Callable[[RecordFields], ProcessPort],
+    ) -> None:
+        """Carry on ending what was being ended before this code started."""
+        for item in entries:
+            name = item.text("name")
+            self._processes[name] = adopt(item.child("process"))
+            if item.plain().get("error"):
+                self._errors[name] = OSError("ending this process failed before")
 
     def __len__(self) -> int:
         return len(self._processes)

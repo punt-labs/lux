@@ -28,6 +28,10 @@ class SessionAppearance:
         self._is_installed = TerminalColours.named(theme).install(term)
         return self
 
+    def record(self) -> dict[str, object]:
+        """Return the theme and who asked for its colours, for a hand-over."""
+        return {"theme": self._scheme.theme, "askers": list(self._askers.asked)}
+
     def wear(self, theme: ThemeName) -> bytes:
         """Change to ``theme`` and return the bytes then owed to the program.
 

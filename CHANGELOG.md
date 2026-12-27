@@ -4,6 +4,13 @@
 
 ### Added
 
+- Terminals stay open when the terminal service is restarted. `lux terminal
+  restart` moves running programs, their screens, names and history to the newly
+  installed code and prints which terminals it kept. If the new build cannot take
+  over, nothing changes and the command says why. `lux terminal restart
+  --end-programs` ends every terminal and starts afresh. The first upgrade to this
+  version still ends open terminals once, because the older service cannot hand
+  them over.
 - What an agent shows opens in the agent's own Room. When an agent or a `lux`
   command runs in a Lux terminal, its new frames open in the Room that terminal
   is in. You stay where you are, and that Room's number gets a dot until you

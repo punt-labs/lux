@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import TYPE_CHECKING, Self
 
@@ -22,9 +23,13 @@ from punt_lux.pty.token_ledger import TokenLedger
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.pty.session import TerminalSession
     from punt_lux.terminal.output import OutputChunk
     from punt_lux.wire.stream.new_request import NewRequest
+
+
+logger = logging.getLogger(__name__)
 
 
 class SessionCore:
@@ -36,6 +41,7 @@ class SessionCore:
     _ledger: TokenLedger
     _limit: int
     _catalogue: LauncherCatalogue
+    _clock: Callable[[], float]
 
     def __new__(
         cls,
@@ -49,7 +55,7 @@ class SessionCore:
         if limit < 1:
             raise ValueError("session limit must be positive")
         self = super().__new__(cls)
-        self._live = LiveSessions(clock)
+        self._live, self._clock = LiveSessions(clock), clock
         self._pending = ProcessRetirement()
         self._birth = SessionBirth(factory, self._pending, clock)
         self._ledger = TokenLedger(token_cap)
@@ -61,6 +67,35 @@ class SessionCore:
     def launchers(self) -> LauncherCatalogue:
         """The list every ``new`` resolves its launcher name against."""
         return self._catalogue
+
+    @property
+    def inherited_descriptors(self) -> tuple[int, ...]:
+        """What a hand-over to new daemon code must leave open."""
+        sessions = tuple(
+            fd for session in self._live for fd in session.inherited_descriptors
+        )
+        return (*sessions, *self._pending.inherited_descriptors)
+
+    def record(self) -> dict[str, object]:
+        """Return the sessions, tokens and endings under way, for a hand-over."""
+        return {
+            "live": self._live.record(),
+            "ending": self._pending.record(),
+            "ledger": self._ledger.record(),
+            "launchers": self._catalogue.record(),
+        }
+
+    @property
+    def unrestored(self) -> tuple[str, ...]:
+        """Why each screen that would not restore did not."""
+        return tuple(s.unrestored for s in self._live if s.unrestored)
+
+    def restore(self, fields: RecordFields) -> None:
+        """Take over what a hand-over record carries."""
+        self._live = LiveSessions.from_record(fields.child("live"), self._clock)
+        self._pending.resume(fields.children("ending"), ProcessFactory.adopt)
+        self._ledger.resume(fields.child("ledger"))
+        self._catalogue.resume(fields.children("launchers"))
 
     def repeat(self, request: NewRequest) -> dict[str, object] | None:
         """Return the terminal ``request``'s token already started, if it did.
@@ -132,6 +167,14 @@ class SessionCore:
     def finished(self) -> tuple[TerminalSession, ...]:
         """Sessions that ended or failed and are not yet removed."""
         return self._live.finished()
+
+    def end_finished(self) -> None:
+        """Remove every ended session now; no viewer outlives a hand-over."""
+        for session in self._live.finished():
+            try:
+                self.kill(session.name)
+            except (OSError, RuntimeError):
+                logger.exception("terminal %s: still being removed", session.name)
 
     def holds(self, name: str) -> bool:
         """Whether ``name`` is a live session, as opposed to one in cleanup."""

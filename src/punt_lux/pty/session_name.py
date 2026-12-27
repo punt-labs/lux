@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.pty.name_text import NameText
 from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.wire.stream.menu_name import MenuName
+
+if TYPE_CHECKING:
+    from punt_lux.pty.record_fields import RecordFields
 
 
 @final
@@ -43,6 +46,25 @@ class SessionName:
         """Name a session with the label its creator asked for."""
         self = cls(label)
         self._typed = label
+        return self
+
+    def record(self) -> dict[str, object]:
+        """Return the names for a hand-over."""
+        return {
+            "born": self._born,
+            "typed": self._typed,
+            "base": self._base,
+            "number": self._number,
+            "launchers": self._is_launchers,
+        }
+
+    @classmethod
+    def from_record(cls, fields: RecordFields) -> Self:
+        """Take back the names a hand-over record holds."""
+        self = cls(fields.text("born"))
+        self._typed, self._base = fields.text("typed"), fields.text("base")
+        self._number = fields.integer("number")
+        self._is_launchers = fields.flag("launchers")
         return self
 
     @property

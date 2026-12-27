@@ -16,23 +16,24 @@ import struct
 import termios
 import time
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import ClassVar, Self
 
 from punt_lux.pty.environment import NO_EXTRA_ENVIRONMENT
 from punt_lux.pty.foreground_program import ForegroundProgram
 from punt_lux.pty.input_buffer import InputBuffer
 from punt_lux.pty.pty_spawn import PtySpawn
+from punt_lux.pty.record_fields import RecordFields
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 from punt_lux.pty.start_report import StartReport
-
-if TYPE_CHECKING:
-    from punt_lux.pty.terminal_child import TerminalChild
+from punt_lux.pty.terminal_child import TerminalChild
 
 
 class PtyHolder:
     """Owned PTY resource with bounded, single-threaded IO operations."""
 
     _COALESCE_S: ClassVar[float] = 0.0003
+    _BUDGET: ClassVar[int] = 4 * 1024 * 1024
+    _TIME_BUDGET_S: ClassVar[float] = 0.002
 
     _child: TerminalChild
     _start: StartReport
@@ -49,8 +50,8 @@ class PtyHolder:
         *,
         cols: int = 80,
         rows: int = 24,
-        budget: int = 4 * 1024 * 1024,
-        time_budget_s: float = 0.002,
+        budget: int = _BUDGET,
+        time_budget_s: float = _TIME_BUDGET_S,
         environment: Mapping[str, str] = NO_EXTRA_ENVIRONMENT,
         directory: str = "",
     ) -> Self:
@@ -82,6 +83,36 @@ class PtyHolder:
                     self._child.pid, str(cleanup), self
                 ) from error
             raise
+        return self
+
+    @property
+    def inherited_descriptors(self) -> tuple[int, ...]:
+        """What ``exec`` must leave open: the master and an unread start report."""
+        master = () if self._closed else (self._fd,)
+        return (*master, *self._start.inherited_descriptors)
+
+    def record(self) -> dict[str, object]:
+        """Return the holder for a hand-over."""
+        return {
+            "child": self._child.record(),
+            "start": self._start.record(),
+            "master": -1 if self._closed else self._fd,
+            "reading": self._reader_open,
+            "input": RecordFields.encoded(self._input.pending),
+        }
+
+    @classmethod
+    def from_record(cls, fields: RecordFields) -> Self:
+        """Take back a program and the master ``exec`` left open."""
+        self = super().__new__(cls)
+        self._child = TerminalChild.from_record(fields.child("child"))
+        self._start = StartReport.from_record(fields.child("start"))
+        self._fd = fields.integer("master")
+        self._closed = self._fd < 0
+        self._reader_open = fields.flag("reading")
+        self._budget, self._time_budget_s = cls._BUDGET, cls._TIME_BUDGET_S
+        self._input = InputBuffer()
+        self._input.append(fields.blob("input"))
         return self
 
     @property

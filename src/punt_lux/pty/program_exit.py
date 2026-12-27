@@ -11,6 +11,7 @@ from punt_lux.pty.session_state import SessionState
 if TYPE_CHECKING:
     from punt_lux.pty.hold_rule import HoldRule
     from punt_lux.pty.process_port import ProcessPort
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.pty.session_lifecycle import SessionLifecycle
 
 
@@ -50,6 +51,20 @@ class ProgramExit:
         self._started = time.monotonic()
         self._closed_at = self._status_at = math.inf
         return self
+
+    def record(self) -> dict[str, object]:
+        """Return the times a hand-over keeps; ``monotonic`` survives ``exec``."""
+        return {
+            "started": self._started,
+            "closed_at": self._closed_at,
+            "status_at": self._status_at,
+        }
+
+    def resume(self, fields: RecordFields) -> None:
+        """Take back the times of a session that began before this code did."""
+        self._started = fields.number("started")
+        self._closed_at = fields.number("closed_at")
+        self._status_at = fields.number("status_at")
 
     def notice(self) -> bytes:
         """Return the screen notice once the program's ending is known."""

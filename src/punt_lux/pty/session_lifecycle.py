@@ -24,12 +24,17 @@ class SessionLifecycle:
     _pending: ProcessRetirement
     _state: SessionState
 
-    def __new__(cls, name: str, process: ProcessPort) -> Self:
+    def __new__(
+        cls,
+        name: str,
+        process: ProcessPort,
+        state: SessionState = SessionState.RUNNING,
+    ) -> Self:
         self = super().__new__(cls)
         self._name = name
         self._process = process
         self._pending = ProcessRetirement()
-        self._state = SessionState.RUNNING
+        self._state = state
         return self
 
     @property

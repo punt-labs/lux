@@ -87,3 +87,4 @@
 {"ts":"2026-12-21T22:23:32Z","total":151,"by_category":{"noqa":20,"type_ignore":3,"pylint_disable":0,"pyright_ignore":4,"file_level":51,"per_file_ignores":73}}
 {"ts":"2026-12-21T22:40:50Z","total":151,"by_category":{"noqa":20,"type_ignore":3,"pylint_disable":0,"pyright_ignore":4,"file_level":51,"per_file_ignores":73}}
 {"ts":"2026-12-21T23:01:40Z","total":151,"by_category":{"noqa":20,"type_ignore":3,"pylint_disable":0,"pyright_ignore":4,"file_level":51,"per_file_ignores":73}}
+{"ts":"2026-12-27T00:49:41Z","verdict":"relaxed","file":"src/punt_lux/pty/handover.py","before":0,"after":1,"reason":"PL-2440: the hand-over replaces the daemon's own code with os.execv; the argv is our installed build, no shell","commit":"be4c56c5"}

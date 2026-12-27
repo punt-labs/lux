@@ -18,6 +18,7 @@ from punt_lux.terminal.ffi_snapshot import (
     active_screen_vt,
     encode_binary,
     restore_binary,
+    restore_tracked,
     screen_rows,
     tracked_terminal,
 )
@@ -28,6 +29,7 @@ __all__ = [
     "VtSnapshot",
     "encode_binary",
     "restore_binary",
+    "restore_tracked",
     "screen_rows",
     "snapshot_version",
     "tracked_terminal",

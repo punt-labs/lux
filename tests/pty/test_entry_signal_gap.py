@@ -26,8 +26,8 @@ from punt_lux.pty.__main__ import PtyEntryPoint
 bound = application.PtyApplication
 
 
-def bind_then_receive_sigterm(path, *, menu):
-    daemon = bound(path, menu=menu)
+def bind_then_receive_sigterm(path, *, menu, record):
+    daemon = bound(path, menu=menu, record=record)
     os.kill(os.getpid(), signal.SIGTERM)
     return daemon
 
@@ -52,7 +52,7 @@ from punt_lux.pty.__main__ import PtyEntryPoint
 stop = getattr(signal, sys.argv[2])
 
 
-def stopped_then_failed(path, *, menu):
+def stopped_then_failed(path, *, menu, record):
     os.kill(os.getpid(), stop)
     raise OSError("socket is taken")
 

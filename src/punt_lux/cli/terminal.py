@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Annotated
 
 import typer
 
@@ -38,9 +39,17 @@ class TerminalCommands:
 
     @staticmethod
     @terminal_app.command()
-    def restart() -> None:
-        """Explicitly restart the owner; this ends its held programs."""
-        TerminalCommands._action(TerminalService().restart)
+    def restart(
+        *,
+        end_programs: Annotated[
+            bool,
+            typer.Option("--end-programs", help="End every terminal and start afresh."),
+        ] = False,
+    ) -> None:
+        """Take the installed build; running programs stay where they are."""
+        TerminalCommands._action(
+            lambda: TerminalService().restart(end_programs=end_programs)
+        )
 
     @staticmethod
     @terminal_app.command()

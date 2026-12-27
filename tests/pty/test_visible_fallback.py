@@ -190,7 +190,7 @@ def test_viewer_repainted_mid_sequence_matches_the_daemon_after_the_sequence_end
         for _ in range(6):
             publisher.pump()
         expected = screen_rows(
-            core.get(str(core.describe()[0]["session"]))._term.native
+            core.get(str(core.describe()[0]["session"]))._screen.io.native
         )
         starts = [f for f in peer.frames if f.kind is FrameKind.SNAPSHOT_START]
         replica = _replicate(

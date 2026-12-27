@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Self
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.wire.stream.new_request import NewRequest
 
 from punt_lux.pty.request_shape import RequestShape
@@ -38,6 +39,29 @@ class LaunchRecord:
         self = super().__new__(cls)
         self._launches = {}
         return self
+
+    def record(self) -> list[dict[str, object]]:
+        """Return the record for a hand-over."""
+        return [
+            {
+                "token": token,
+                "session": launch.session,
+                "shape": launch.shape.record(),
+                "left_behind": launch.left_behind,
+            }
+            for token, launch in self._launches.items()
+        ]
+
+    def resume(self, launches: tuple[RecordFields, ...]) -> None:
+        """Take back the launches recorded before this code started."""
+        self._launches = {
+            item.text("token"): Launch(
+                item.text("session"),
+                RequestShape.from_record(item.child("shape")),
+                item.flag("left_behind"),
+            )
+            for item in launches
+        }
 
     def remember(
         self,

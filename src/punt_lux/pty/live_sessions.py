@@ -6,14 +6,18 @@ import time
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from punt_lux.pty.screen_uncapturable import ScreenUncapturableError
 from punt_lux.pty.session_ids import SessionIds
 from punt_lux.pty.session_labels import SessionLabels
 from punt_lux.pty.session_name import SessionName
 from punt_lux.pty.session_refusal import SessionNotFoundError
+from punt_lux.pty.session_revival import SessionRevival
 from punt_lux.pty.session_spec import SessionSpec
+from punt_lux.terminal.snapshot import ContinuationExhaustedError
 
 if TYPE_CHECKING:
     from punt_lux.pty.launcher import Launcher
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.pty.session import TerminalSession
     from punt_lux.wire.stream.new_request import NewRequest
 
@@ -37,6 +41,34 @@ class LiveSessions:
         self._sessions = {}
         self._ids = SessionIds.fresh()
         self._labels = SessionLabels()
+        return self
+
+    def record(self) -> dict[str, object]:
+        """Return the id sequence and every session still shown, for a hand-over.
+
+        Raises:
+            ScreenUncapturableError: A screen is mid-sequence beyond what is
+                tracked.
+        """
+        sessions = [self._record_of(s) for s in self._sessions.values() if s.live]
+        return {"ids": self._ids.record(), "sessions": sessions}
+
+    @staticmethod
+    def _record_of(session: TerminalSession) -> dict[str, object]:
+        try:
+            return session.record()
+        except ContinuationExhaustedError as error:
+            raise ScreenUncapturableError.of(session.label) from error
+
+    @classmethod
+    def from_record(
+        cls, fields: RecordFields, clock: Callable[[], float] = time.monotonic
+    ) -> Self:
+        """Hold the sessions a hand-over record carries, under their own ids."""
+        self = cls(clock)
+        self._ids = SessionIds.from_record(fields.child("ids"))
+        for item in fields.children("sessions"):
+            self.add(SessionRevival.revive(item))
         return self
 
     def __len__(self) -> int:

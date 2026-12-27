@@ -17,6 +17,7 @@ from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.pty.token_admission import Admission, NoAdmission
 
 if TYPE_CHECKING:
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.wire.stream.new_request import NewRequest
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,23 @@ class TokenEntry:
             )
         return dict(self._identity)
 
+    def record(self) -> dict[str, object]:
+        """Return the entry for a hand-over."""
+        return {
+            "shape": self._shape.record(),
+            "pid": [] if self._pid is None else [self._pid],
+            "identity": [] if self._identity is None else [self._identity],
+        }
+
+    @classmethod
+    def from_record(cls, fields: RecordFields) -> Self:
+        """Take back the entry a hand-over record holds."""
+        self = cls(RequestShape.from_record(fields.child("shape")))
+        self._pid = next(iter(fields.integers("pid")), None)
+        identity = fields.children("identity")
+        self._identity = identity[0].plain() if identity else None
+        return self
+
     def forked(self, pid: int) -> None:
         self._pid = pid
 
@@ -70,6 +88,16 @@ class NewTokens:
         self._cap = cap
         self._entries = {}
         return self
+
+    def record(self) -> list[dict[str, object]]:
+        """Return the memory for a hand-over, oldest first."""
+        return [
+            {"token": token, **entry.record()} for token, entry in self._entries.items()
+        ]
+
+    def resume(self, entries: tuple[RecordFields, ...]) -> None:
+        """Take back the launches remembered before this code started."""
+        self._entries = {e.text("token"): TokenEntry.from_record(e) for e in entries}
 
     def repeat(self, request: NewRequest) -> dict[str, object] | None:
         """Return the terminal ``token`` already started, or ``None`` if none did.

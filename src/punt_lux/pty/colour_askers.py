@@ -27,6 +27,15 @@ class ColourAskers:
         self._asked = deque(maxlen=64)
         return self
 
+    @property
+    def asked(self) -> tuple[int, ...]:
+        """The process ids that asked for the colours, oldest first."""
+        return tuple(self._asked)
+
+    def remember(self, pids: tuple[int, ...]) -> None:
+        """Take back the askers of a session that began before this code did."""
+        self._asked.extend(pids)
+
     def reply(self, data: bytes) -> None:
         """Write the parser's reply ``data`` to the program."""
         if data.startswith(self.COLOUR_REPLIES):

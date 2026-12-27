@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from typing import ClassVar, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.kernel.local_host import LocalHost
 from punt_lux.pty.launcher import Launcher, LauncherEntryError
@@ -13,6 +13,9 @@ from punt_lux.pty.launcher_file import FileReading, LauncherFile
 from punt_lux.pty.session_refusal import SessionNotFoundError, SessionRejectedError
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.launcher_requests import LauncherListing
+
+if TYPE_CHECKING:
+    from punt_lux.pty.record_fields import RecordFields
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +66,20 @@ class LauncherCatalogue:
     def problems(self) -> tuple[str, ...]:
         """What was wrong with the file at the last look."""
         return self._reading.problems
+
+    def record(self) -> list[dict[str, object]]:
+        """Return the added launchers for a hand-over; the file is read again."""
+        return [
+            {"name": e.name, "command": e.command, "cwd": e.cwd}
+            for e in self._runtime.values()
+        ]
+
+    def resume(self, added: tuple[RecordFields, ...]) -> None:
+        """List again what was added before this code started."""
+        for item in added:
+            name = item.text("name")
+            self._runtime[name] = Launcher(name, item.text("command"), item.text("cwd"))
+        self._keep_allowed()
 
     def refresh(self) -> None:
         """Look at the file if the last look is a second old."""
@@ -149,6 +166,16 @@ class LauncherCatalogue:
         if self._runtime.pop(name, None) is None:
             raise SessionNotFoundError(f"no added launcher is called {name!r}")
 
+    def _keep_allowed(self) -> None:
+        """Drop the added launchers the file as last read no longer allows."""
+        # A file that cannot be read says nothing about the switch.
+        if self._reading.is_usable:
+            self._runtime = {
+                name: launcher
+                for name, launcher in self._runtime.items()
+                if self._reading.allows_runtime and not self._in_file(name)
+            }
+
     def _in_file(self, name: str) -> bool:
         return any(entry.name == name for entry in self._reading.entries)
 
@@ -187,12 +214,6 @@ class LauncherCatalogue:
         if reading is self._reading:
             return
         self._reading = reading
-        # A file that cannot be read says nothing about the switch.
-        if reading.is_usable:
-            self._runtime = {
-                name: launcher
-                for name, launcher in self._runtime.items()
-                if reading.allows_runtime and not self._in_file(name)
-            }
+        self._keep_allowed()
         for problem in reading.problems:
             logger.warning("%s: %s", self._file.path, problem)

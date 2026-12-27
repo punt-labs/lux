@@ -37,12 +37,23 @@ class NativeSnapshotCodec:
         cannot encode a snapshot while their parser is inside an escape sequence.
         """
         term = Terminal(cols=cols, rows=rows, scrollback=10_000)
+        NativeSnapshotCodec._track(term)
+        return term
+
+    @staticmethod
+    def restore_tracked(data: bytes) -> Terminal:
+        """Restore a terminal that can be cut into a snapshot again."""
+        term = NativeSnapshotCodec.restore_binary(data)
+        NativeSnapshotCodec._track(term)
+        return term
+
+    @staticmethod
+    def _track(term: Terminal) -> None:
         limit = ffi.new("size_t*", CONTINUATION_LIMIT)
         result = lib.ghostty_terminal_set(
             handle(term), lib.GHOSTTY_TERMINAL_OPT_CONTINUATION_MAX_BYTES, limit
         )
         NativeSnapshotCodec._check(result, "enable continuation tracking")
-        return term
 
     @staticmethod
     def encode_binary(term: Terminal) -> bytes:
@@ -187,5 +198,6 @@ class NativeSnapshotCodec:
 tracked_terminal = NativeSnapshotCodec.tracked_terminal
 encode_binary = NativeSnapshotCodec.encode_binary
 restore_binary = NativeSnapshotCodec.restore_binary
+restore_tracked = NativeSnapshotCodec.restore_tracked
 active_screen_vt = NativeSnapshotCodec.active_screen_vt
 screen_rows = NativeSnapshotCodec.screen_rows

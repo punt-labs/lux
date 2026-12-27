@@ -8,12 +8,13 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.pty.local_host import LocalHost
 from punt_lux.pty.name_follower import NameFollower
 from punt_lux.pty.program_title import ProgramTitle
+from punt_lux.pty.session_name import SessionName
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.pty.process_port import ProcessPort
-    from punt_lux.pty.session_name import SessionName
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.terminal.ffi_terminal import TerminalIO
 
 
@@ -36,6 +37,17 @@ class ProgramWatch:
         self._process, self._naming = process, naming
         self._follower = NameFollower(clock, process.pid, LocalHost.here())
         self._is_titled = False
+        return self
+
+    def record(self) -> dict[str, object]:
+        """Return the names and the follower, for a hand-over."""
+        return {"names": self._naming.record(), "follower": self._follower.record()}
+
+    @classmethod
+    def from_record(cls, process: ProcessPort, fields: RecordFields) -> Self:
+        """Resume watching ``process`` under the names a hand-over record holds."""
+        self = cls(process, SessionName.from_record(fields.child("names")))
+        self._follower.resume(fields.child("follower"))
         return self
 
     @property

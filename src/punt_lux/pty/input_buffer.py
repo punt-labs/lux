@@ -24,6 +24,11 @@ class InputBuffer:
     def pending_bytes(self) -> int:
         return len(self._pending)
 
+    @property
+    def pending(self) -> bytes:
+        """The bytes accepted and not yet written."""
+        return bytes(self._pending)
+
     def append(self, data: bytes) -> None:
         """Reject overflow before changing the existing queue."""
         if len(self._pending) + len(data) > self._limit:

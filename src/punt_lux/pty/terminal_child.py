@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import math
 import signal
 import time
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.leader_status import LeaderStatus
 from punt_lux.pty.process_group import ProcessGroup
+
+if TYPE_CHECKING:
+    from punt_lux.pty.record_fields import RecordFields
 
 
 class TerminalChild:
@@ -24,6 +28,24 @@ class TerminalChild:
         self._deadline = None
         self._status = LeaderStatus(pid)
         self._group = ProcessGroup(pid, self._status)
+        return self
+
+    def record(self) -> dict[str, object]:
+        """Return the child for a hand-over."""
+        return {
+            "pid": self._pid,
+            "deadline": math.inf if self._deadline is None else self._deadline,
+            "status": self._status.record(),
+        }
+
+    @classmethod
+    def from_record(cls, fields: RecordFields) -> Self:
+        """Take back a child that ``exec`` left this process the parent of."""
+        self = cls(fields.integer("pid"))
+        deadline = fields.number("deadline")
+        self._deadline = None if math.isinf(deadline) else deadline
+        self._status = LeaderStatus.from_record(self._pid, fields.child("status"))
+        self._group = ProcessGroup(self._pid, self._status)
         return self
 
     @property
