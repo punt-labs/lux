@@ -1,0 +1,78 @@
+results:
+    - mission: m-2026-12-27-015
+      round: 1
+      created_at: "2026-12-27T06:58:52Z"
+      author: dna
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/keyboard_acceptance.py
+          added: 3
+          removed: 2
+        - path: src/punt_lux/display/layout_driver.py
+          added: 18
+          removed: 42
+        - path: src/punt_lux/display/live_context.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/display/terminal/view.py
+          added: 8
+          removed: 1
+        - path: src/punt_lux/display/theme/lux_theme.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/theme/tile_border.py
+          added: 47
+          removed: 4
+        - path: src/punt_lux/display/theme/tile_name.py
+          added: 16
+          removed: 4
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/display/window_placement.py
+          added: 31
+          removed: 6
+        - path: src/punt_lux/display/typing_route.py
+          added: 135
+          removed: 0
+        - path: src/punt_lux/display/keys/held_selection.py
+          added: 64
+          removed: 0
+        - path: src/punt_lux/display/keys/typing_target.py
+          added: 43
+          removed: 0
+        - path: tests/display/test_keyboard_acceptance.py
+          added: 4
+          removed: 2
+        - path: tests/display/theme/test_tile_border.py
+          added: 51
+          removed: 0
+        - path: tests/display/keys/test_held_selection.py
+          added: 38
+          removed: 0
+        - path: tests/display/keys/test_typing_target.py
+          added: 22
+          removed: 0
+        - path: tests/display/test_typing_after_a_click.py
+          added: 330
+          removed: 0
+        - path: tests/display/test_typing_route.py
+          added: 118
+          removed: 0
+      evidence:
+        - name: 19 new tests fail before the source change (.tmp/r2_failing.txt)
+          status: pass
+        - name: tests/display and tests/test_window_placement.py (.tmp/r2_suite.txt)
+          status: pass
+        - name: make lint, type, check-layers, check-coupling, check-suppressions
+          status: pass
+        - name: 'check-oo: no regression; fails only on baseline out of date (.tmp/r2_oo.txt)'
+          status: pass
+        - name: demo stack, dark and light, 1/2/4 tiles (.tmp/shots)
+          status: pass
+        - name: hollow cursor while Lux is not the active window
+          status: fail
+      open_questions:
+        - Hollow cursor when Lux is not the active window needs a GLFW_FOCUSED read in display/glfw_loader.py and glfw_window.py, both outside the write set.
+        - On the demo stack, xdotool's default 12 ms Ctrl+C was lost 3/6 from a document and 1/6 with the terminal focused; held 100 ms it arrived 12/12. Cause unknown; headless taps all arrive.

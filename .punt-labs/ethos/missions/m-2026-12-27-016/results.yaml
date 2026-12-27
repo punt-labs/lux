@@ -1,0 +1,110 @@
+results:
+    - mission: m-2026-12-27-016
+      round: 1
+      created_at: "2026-12-27T07:09:58Z"
+      author: dna
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/glfw_loader.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/glfw_window.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/keys/app_focus.py
+          added: 71
+          removed: 0
+        - path: src/punt_lux/display/typing_route.py
+          added: 138
+          removed: 0
+        - path: tests/display/test_glfw_window.py
+          added: 18
+          removed: 4
+        - path: tests/display/keys/test_app_focus.py
+          added: 63
+          removed: 0
+        - path: tests/display/test_typing_after_a_click.py
+          added: 361
+          removed: 0
+      evidence:
+        - name: 6 new tests fail against an always-active stub (.tmp/r3_failing.txt)
+          status: pass
+        - name: tests/display and top-level tests/test_*.py (.tmp/r3_suite.txt)
+          status: pass
+        - name: make lint, type, check-layers, check-coupling, check-suppressions
+          status: pass
+        - name: 'check-oo: no regression; fails only on baseline out of date (.tmp/r3_oo.txt)'
+          status: pass
+        - name: 'demo stack: cursor filled, hollow with X focus away, filled on return (.tmp/shots/focus-sheet.png)'
+          status: pass
+      open_questions:
+        - 'ImGui''s own signal is not enough: io.app_focus_lost is true for one frame only, and the later focus-gained event is dropped as a duplicate, so the return cannot be seen.'
+    - mission: m-2026-12-27-016
+      round: 2
+      created_at: "2026-12-27T07:42:29Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/glfw_loader.py
+          added: 13
+          removed: 0
+        - path: src/punt_lux/display/glfw_window.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/display/keys/app_focus.py
+          added: 77
+          removed: 0
+        - path: src/punt_lux/display/keys/held_selection.py
+          added: 73
+          removed: 0
+        - path: src/punt_lux/display/keys/typing_target.py
+          added: 58
+          removed: 0
+        - path: src/punt_lux/display/typing_route.py
+          added: 164
+          removed: 0
+        - path: src/punt_lux/display/layout_driver.py
+          added: 25
+          removed: 48
+        - path: src/punt_lux/display/window_placement.py
+          added: 30
+          removed: 6
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/terminal/view.py
+          added: 5
+          removed: 1
+        - path: tests/display/test_typing_after_a_click.py
+          added: 430
+          removed: 0
+        - path: tests/display/test_typing_route.py
+          added: 147
+          removed: 0
+        - path: tests/display/keys/test_app_focus.py
+          added: 85
+          removed: 0
+        - path: tests/display/keys/test_typing_target.py
+          added: 39
+          removed: 0
+        - path: tests/display/test_glfw_window.py
+          added: 33
+          removed: 4
+        - path: tests/display/test_glfw_loader.py
+          added: 41
+          removed: 0
+      evidence:
+        - name: 'failing first: pty segfault exit 139 (.tmp/r4_pty_failing.txt), r4_failing.txt, r4_failing2.txt, r4_failing3.txt'
+          status: pass
+        - name: suite parts 6143, 3613, 11649 passed (.tmp/r4_part1-3.txt); then display + pty capture + repo rules 9794 passed on final code (.tmp/r4_final.txt)
+          status: pass
+        - name: make lint, type, check-layers, check-coupling, check-suppressions
+          status: pass
+        - name: 'check-oo: no regression; fails only on baseline out of date (.tmp/r4_oo.txt)'
+          status: pass
+        - name: 'demo stack: cursor and line drop with X focus away, return after (.tmp/shots/focus-sheet.png)'
+          status: pass
+      open_questions:
+        - 'Ctrl+A knows a code block by rich_md''s child windows: a sideways-scrolling child with a sibling named copy_overlay. A library rename would break it; the test would catch that.'

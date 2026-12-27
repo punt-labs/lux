@@ -1,0 +1,107 @@
+mission_id: m-2026-12-27-013
+status: escalated
+type: implement
+created_at: "2026-12-27T06:16:36Z"
+updated_at: "2026-12-27T06:37:08Z"
+closed_at: "2026-12-27T06:37:08Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T06:16:36Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2551
+    references:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/layout_driver.py
+    - src/punt_lux/display/tiled_frames.py
+    - src/punt_lux/display/keyboard_acceptance.py
+    - src/punt_lux/display/typing_route.py
+    - src/punt_lux/display/keys/
+    - src/punt_lux/display/terminal/view.py
+    - tests/display/keys/
+    - tests/display/terminal/
+    - tests/display/test_layout_driver.py
+    - tests/display/test_keyboard_acceptance.py
+    - tests/display/test_typing_route.py
+    - tests/display/test_typing_after_a_click.py
+    - tests/test_layout_driver.py
+    - tests/test_keyboard_acceptance.py
+success_criteria:
+    - The fault is reproduced on the unchanged code with real ImGui events, and that test fails before the change
+    - After a click on a markdown document, a picture, a plot or a button, the next typed character and every one after it reach the terminal that had the keys, none lost
+    - After a hover over, or a click on, a table with no search box the same holds; a search box still takes typing once clicked
+    - Ctrl+C with text selected in a document copies it and sends the terminal nothing; so does Cmd+C on macOS
+    - The wheel, the arrow keys and Page Up and Down still act on the clicked frame as they do today
+    - Typing never goes to a terminal in another Room, a docked terminal, or one behind a dialog, menu, open popup or a text field being edited
+    - The frame that receives typing is marked as DES-129 section 4 says
+    - make lint, make type, make check-layers and the tests under the write set pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/typing-after-click
+    (branch fix/typing-after-click, from main). Work only there.
+
+    Reproduced by the leader on this commit, terminal tiled beside one frame:
+    a document: hover keeps typing in the terminal, a click stops it. A plain
+    table: a hover alone stops it, and so does a click. Typed text goes nowhere.
+    The script is
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/typing_lead.py
+    Run it from the worktree with .venv/bin/python, passing the root and DISPLAY
+    that `uv run --extra display python -m tools.demo_stack --state
+    .tmp/typing.json start` prints. Stop the stack with the same --state.
+
+    A click gives ImGui's window focus to a frame that takes no keys.
+    LayoutDriver._owner_claim claims focus only when the selected frame or the
+    input owner changes, and a click changes neither. DES-129 section 4 settles
+    the intent: the input owner is the most recently selected frame that accepts
+    keys. KeyboardAcceptance says every table accepts keys because of its search
+    box; a table without one should not.
+
+    Taking focus back right after the click was built and removed: Ctrl+C on text
+    selected in a document then interrupted the terminal. A direction to test, not
+    an order: leave focus where the click put it, and hand it to the input owner
+    when a key arrives that types (a character, Enter, Backspace, Tab, Escape, or
+    a control chord other than copy and select all), so that this same key reaches
+    the terminal. Say which keys go where in one table owned by one class, and
+    give the leader that table for DESIGN.md. Do not grow display/render_loop.py.
+
+    Another worker is changing display/tiling/, display/images/,
+    live_context.py and replica_frame_port.py. Do not edit those. If you need a
+    file outside the write set, stop and tell the leader its name.
+
+    Read first: DES-065, DES-088, DES-129, DES-131 and DES-153 (grep '^## DES-'
+    DESIGN.md). Name the ones you relied on. Look up ImGui behaviour in the
+    installed library or Context7, not from memory.
+
+    Look as you code: screenshots under .tmp/shots/, read each one, both themes.
+
+    Commands: one per call, short, `cd` as its own call, then
+    `TMPDIR=/tmp nice uv run --extra display pytest ...` or
+    `TMPDIR=/tmp nice make ...`. Never `env ...`, `make -C` or `bash -c`. Run
+    long ones in the background and split them. Stop everything you start. Call
+    biff `plan` once before your first edit.
+
+    Standing contract. Goal: good SOLID object-oriented design, stated as
+    responsibilities: which object owns what, who depends on what. Ratchet
+    numbers are signals, never targets. Classes own data and behaviour; no
+    module-level helpers beside a class; no `| None` without a stated reason;
+    `__new__`, not `__init__`; no public attributes. Forbidden: writing any
+    ratchet baseline or audit file; relax or rebaseline; restoring files from
+    git, rm, clean, stash or switching branches; committing, pushing or touching
+    a PR; Lux MCP tools; piping a gate through head, tail or grep; make restart,
+    make reload and lux commands against the operator's Lux; the model checker
+    (operator ruling); running OpenCode; installing anything. On a ratchet
+    regression in new behaviour report the numbers and keep working. Evidence,
+    not claims: failing tests first, each gate's output saved under .tmp/ and
+    cited. DESIGN.md, CHANGELOG and the docs are the leader's: report the
+    decision text you suggest.
