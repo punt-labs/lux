@@ -8,7 +8,7 @@ type Command = Parameters<Host['registerCommand']>[1]
 const online = 'Lux repo integration: enabled\nDisplay running (pid 42) at /tmp/display.sock'
 const ok = { stdout: `${online}\n`, stderr: '', code: 0, truncated: false, killed: false }
 
-async function invoke(input: string, result: Result | Error = ok): Promise<string[]> {
+async function invoke(input: string, result: Result | Error = ok, ping?: Result): Promise<string[]> {
   const notices: string[] = []
   const calls: string[][] = []
   let run: Command['handler'] | undefined
@@ -21,6 +21,7 @@ async function invoke(input: string, result: Result | Error = ok): Promise<strin
       calls.push([file, ...args])
       assert.equal(options?.cwd, '/example')
       assert.ok(options?.timeout && options.maxBuffer)
+      if (args[0] === 'ping' && ping) return ping
       if (result instanceof Error) throw result
       return result
     },
@@ -34,7 +35,9 @@ async function invoke(input: string, result: Result | Error = ok): Promise<strin
       },
     },
   })
-  assert.deepEqual(calls, input.trim() === 'other' ? [] : [['lux', 'status']])
+  const expected = ['', 'status', 'ping'].includes(input.trim()) ? [['lux', 'status']] : []
+  if (ping) expected.push(['lux', 'ping'])
+  assert.deepEqual(calls, expected)
   return notices
 }
 
@@ -55,7 +58,21 @@ await test('Pi returns a failed spawn as a result', async (): Promise<void> => {
 })
 
 await test('unknown commands never reach the CLI', async (): Promise<void> => {
-  assert.deepEqual(await invoke('other'), ['warning: Usage: /lux status'])
+  for (const input of ['other', 'ping --help', 'status; exit']) {
+    assert.deepEqual(await invoke(input), ['warning: Usage: /lux status | ping'])
+  }
+})
+
+await test('ping checks checkout activation first and reports latency', async (): Promise<void> => {
+  const pong = { ...ok, stdout: 'pong rtt=0.016s\n' }
+  assert.deepEqual(await invoke('ping', ok, pong), ['info: pong rtt=0.016s'])
+  const enabled = online.replace('enabled', 'enabled — /example/.punt-labs/local/lux/enabled')
+  assert.deepEqual(await invoke('ping', { ...ok, stdout: enabled }, pong), ['info: pong rtt=0.016s'])
+  const failed = await invoke('ping', ok, { ...pong, code: 1, stderr: 'Hub unreachable' })
+  assert.match(failed.join(''), /^error: Lux ping.*Hub/)
+  for (const stdout of ['Lux repo integration: off (no git checkout)', 'unexpected']) {
+    assert.match((await invoke('ping', { ...ok, stdout })).join(''), /^warning: Lux is not enabled/)
+  }
 })
 
 await test('failures never display partial status as healthy', async (): Promise<void> => {

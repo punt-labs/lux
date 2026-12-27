@@ -73,7 +73,7 @@
         "plugins/shared/skills/lux/SKILL.md",
         "tools/opencode_release.py"
       ],
-      "features": ["cli-guidance", "native-status"],
+      "features": ["cli-guidance", "native-status", "native-ping"],
       "checks": ["plugins/test/bundle.test.mjs", "plugins/test/install.test.mjs"]
     },
     "devin": {

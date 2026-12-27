@@ -3,6 +3,7 @@
   "type": "module",
   "pi": { "skills": ["./skills"], "extensions": ["./index.ts"] },
   "scripts": {
+    "format": "prettier --write index.ts test.ts",
     "check": "prettier --check index.ts test.ts && tsc && eslint index.ts test.ts && npm run coverage",
     "coverage": "c8 --all --include=index.ts --check-coverage --lines 100 --functions 100 --statements 100 --branches 96 node --experimental-strip-types --test test.ts"
   },

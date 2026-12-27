@@ -88,7 +88,11 @@ check-plugins: check-plugin-pi ## Verify the native package, scripts, types, lin
 	npm --prefix plugins/opencode run coverage
 	node --test plugins/test/probe.test.mjs
 
-format-plugins: ## Apply the pinned formatter to hand-written TypeScript and JavaScript
+.PHONY: format-plugin-pi
+format-plugin-pi:
+	npm --prefix plugins/pi run format
+
+format-plugins: format-plugin-pi ## Apply the pinned formatter to hand-written TypeScript and JavaScript
 	npm --prefix plugins/opencode run format
 
 check: check-oo check-coupling check-suppressions check-layers lint type check-plugins test ## Run all quality gates; model checks run separately (make check-models)
