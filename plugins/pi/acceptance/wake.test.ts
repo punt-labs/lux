@@ -393,6 +393,17 @@ await test(
     assert.equal(starts, 9, 'a model publication must not start another billed turn')
     assert.match(prompt(calls[18]), /self-publication/)
     await run('topic-recv', /none/)
+    // A checkout can be disabled externally while Pi is idle. Creating its
+    // local settings tree and the marker in one burst must still retire Pi.
+    const local = join(cwd, '.punt-labs/local/lux')
+    await mkdir(local, { recursive: true })
+    await writeFile(join(local, 'disabled'), '')
+    await wait('checkout disabled while idle', (): boolean =>
+      notices.some((message: string): boolean => message.includes('disabled')),
+    )
+    assert.match(notices.shift() ?? '', /connection lost/)
+    assert.match(notices.shift() ?? '', /disabled/)
+    await run('scene-ls', /No active Lux connection/)
     await run('disconnect', /disconnected/)
     assert.equal(calls.length, 19)
   },
