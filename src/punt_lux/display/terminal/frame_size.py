@@ -35,7 +35,7 @@ class TerminalFrameSize:
             imgui: The ImGui module, or its scripted stand-in.
             has_tabs: Whether the frame shows a tab bar above the terminal.
         """
-        cell = cls._cell(imgui)
+        cell = cls._cell()
         pad_x, _ = FloatBorder.content_pad()
         return (
             cls.COLS * cell.cell_w + 2.0 * pad_x,
@@ -43,16 +43,10 @@ class TerminalFrameSize:
         )
 
     @staticmethod
-    def _cell(imgui: Any) -> CellGrid:
+    def _cell() -> CellGrid:
         """Measure one cell of the terminal font."""
-        font = TerminalFont.font
-        if font is not None:
-            imgui.push_font(font, TerminalFont.size)
-        try:
+        with TerminalFont.worn():
             return CellGrid.for_current_font(ImVec2(0.0, 0.0))
-        finally:
-            if font is not None:
-                imgui.pop_font()
 
     @staticmethod
     def _chrome(imgui: Any, *, has_tabs: bool) -> float:

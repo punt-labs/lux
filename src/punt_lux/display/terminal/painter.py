@@ -41,12 +41,10 @@ class CellGrid:
     def for_current_font(cls, origin: ImVec2) -> CellGrid:
         """Measure the cell from the font ImGui is using right now.
 
-        Uses the glyph's real advance, not ``calc_text_size``: ImGui rounds
-        text sizes up to whole pixels, so a fractional Inconsolata cell (7.7 px
-        at the terminal's 15.4 px) measured as 8 px. Text was drawn at
-        7.7 px per column while the cursor and run starts used 8 px, a drift
-        of 0.5 px per column (cursor ~10 px off by column 20; ``ls -F``
-        columns ragged).
+        Uses the glyph's real advance, not ``calc_text_size``: ImGui rounds text
+        sizes up to whole pixels, while an advance is whole only in device
+        pixels. A cell of 9.5 px on a dense screen would measure as 10 px, and the
+        cursor and run starts would drift from the text by half a pixel a column.
         """
         size = imgui.get_font_size()
         glyph = imgui.get_font().get_font_baked(size).find_glyph(ord("M"))
