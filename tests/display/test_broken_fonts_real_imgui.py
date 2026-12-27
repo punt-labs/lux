@@ -11,11 +11,12 @@ from imgui_bundle import imgui, immapp
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.interface_face import FaceFiles, InterfaceFace
+from punt_lux.display.interface_face import InterfaceFace
 from punt_lux.display.interface_font import InterfaceFont
 from punt_lux.display.settings import SettingsStore
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.terminal.font import TerminalFont
+from punt_lux.display.typeface import FaceFiles
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -71,9 +72,7 @@ def font(
     io.display_size = imgui.ImVec2(800, 600)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     made = InterfaceFont.from_store(SettingsStore())
-    made.configure(
-        MagicMock(), lambda severity, text, _context: reports.append((severity, text))
-    )
+    made.report_to(lambda severity, text, _context: reports.append((severity, text)))
     yield made
     imgui.destroy_context(context)
 

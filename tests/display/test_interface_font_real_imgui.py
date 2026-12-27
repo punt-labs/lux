@@ -10,10 +10,12 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.interface_face import FaceFiles, FontFile, InterfaceFace
+from punt_lux.display.interface_face import InterfaceFace
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.point_size import PointSize
 from punt_lux.display.terminal.font import TerminalFont
+from punt_lux.display.terminal.terminal_face import TerminalFace
+from punt_lux.display.typeface import FaceFiles, FontFile
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
@@ -35,6 +37,7 @@ def font(monkeypatch: pytest.MonkeyPatch) -> Iterator[InterfaceFont]:
     for families in ("_SYSTEM_MACOS", "_SYSTEM_LINUX"):
         monkeypatch.setattr(InterfaceFace, families, (system,))
     monkeypatch.setattr(TerminalFont, "font", None)
+    monkeypatch.setattr(TerminalFont, "_styles", {})
     for held in ("face", "code", "size"):
         monkeypatch.setattr(FontLoader, held, getattr(FontLoader, held))
     context = imgui.create_context()
@@ -44,6 +47,9 @@ def font(monkeypatch: pytest.MonkeyPatch) -> Iterator[InterfaceFont]:
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     chosen = make_interface_font()
     chosen.load()
+    FontLoader.load_code()
+    TerminalFont.clear()
+    TerminalFont.wear(TerminalFace.named("jetbrains_mono"))
     yield chosen
     imgui.destroy_context(context)
 

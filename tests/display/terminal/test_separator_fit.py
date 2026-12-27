@@ -11,6 +11,7 @@ from imgui_bundle import imgui
 from numpy.typing import NDArray
 
 from punt_lux.display.terminal.font import TerminalFont
+from punt_lux.display.terminal.terminal_face import TerminalFace
 from punt_lux.display.theme.lux_theme import LuxTheme
 from tests.display.terminal.test_block_elements import Screen
 
@@ -46,11 +47,14 @@ def density(
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     io.fonts.add_font_default_bitmap()  # named, so the density cannot change it
     monkeypatch.setattr(TerminalFont, "font", None)
-    monkeypatch.setattr(TerminalFont, "_styled", {})
+    monkeypatch.setattr(TerminalFont, "_styles", {})
     monkeypatch.setattr(TerminalFont, "size", TerminalFont.size)
-    TerminalFont.load()
+    face = TerminalFace.named("jetbrains_mono")
+    TerminalFont.clear()
+    TerminalFont.wear(face)
     # worn at another size once loaded, so the icons grow with the text
-    TerminalFont.size = em * TerminalFont.LINE_HEIGHT
+    monkeypatch.setattr(TerminalFont, "_em", em)
+    TerminalFont.wear(face)
     yield scale
     imgui.destroy_context()
 

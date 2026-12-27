@@ -36,5 +36,20 @@ class CellText:
         if run.painted:
             return
         with TerminalFont.styled(bold=run.bold, italic=run.italic):
-            for first, piece, fit in self._pieces.of(run, cell_w):
-                fit.draw(dl, ImVec2(at.x + first * cell_w, at.y), ink, piece)
+            for along in TerminalFont.strikes(bold=run.bold, italic=run.italic):
+                start = len(dl.vtx_buffer) if along else 0
+                for first, piece, fit in self._pieces.of(run, cell_w):
+                    fit.draw(dl, ImVec2(at.x + first * cell_w, at.y), ink, piece)
+                if along:
+                    self._move(dl, start, along)
+
+    @staticmethod
+    def _move(dl: imgui.ImDrawList, start: int, along: float) -> None:
+        """Move what was drawn since vertex ``start`` to the right.
+
+        ImGui begins text on a whole screen unit, so less than one has to be
+        added to what it drew.
+        """
+        nowhere, there = ImVec2(0.0, 0.0), ImVec2(along, 0.0)
+        end = len(dl.vtx_buffer)
+        imgui.internal.shade_verts_transform_pos(dl, start, end, nowhere, 1, 0, there)

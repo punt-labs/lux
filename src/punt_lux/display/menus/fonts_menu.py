@@ -83,19 +83,28 @@ class FontChoice(Protocol):
 
 @final
 class FontsMenu:
-    """Build a face submenu and a size submenu for the interface's text."""
+    """Build a face and a size submenu for the interface's text and the terminal's."""
 
     _interface: FontChoice
-    __slots__ = ("_interface",)
+    _terminal: FontChoice
+    __slots__ = ("_interface", "_terminal")
 
-    def __new__(cls, interface: FontChoice) -> Self:
+    def __new__(cls, interface: FontChoice, terminal: FontChoice) -> Self:
         self = super().__new__(cls)
         self._interface = interface
+        self._terminal = terminal
         return self
 
     def section(self) -> Submenu:
         """Return the Fonts submenu, marking what is in force now."""
-        return Submenu("Fonts", self._entries("Interface", self._interface))
+        return Submenu(
+            "Fonts",
+            [
+                *self._entries("Interface", self._interface),
+                MenuSeparator(),
+                *self._entries("Terminal", self._terminal),
+            ],
+        )
 
     @classmethod
     def _entries(cls, title: str, font: FontChoice) -> list[Submenu]:

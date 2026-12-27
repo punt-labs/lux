@@ -38,10 +38,9 @@ class _Desk:
         self._settings.restyle()
         self.font = self._settings.interface_font
         self.lines = {}
+        fonts = FontsMenu(self.font, self._settings.terminal_font)
         self._surfaces = MenuSurfaces(
-            menu_model=lambda: MenuModel(
-                [Submenu("Lux", [FontsMenu(self.font).section()])]
-            )
+            menu_model=lambda: MenuModel([Submenu("Lux", [fonts.section()])])
         )
         begin_menu, menu_item = imgui.begin_menu, imgui.menu_item
 

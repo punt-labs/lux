@@ -205,7 +205,16 @@ typeface cannot be read, Lux keeps the one in use and `lux error ls` says why.
 each) and **Reset**, and stays open so you can click again. The menus take the new
 size when they close. Bars and spacing grow and shrink with the text. A floating
 frame sized to its content is fitted again; one you sized yourself keeps its size.
-Terminals keep their own typeface and size.
+
+**Terminal** and **Terminal size** do the same for terminals, on their own.
+Terminal chooses JetBrains Mono (the default), Inconsolata or the system
+monospace: Menlo on macOS, and on Linux the font that
+`fc-match monospace:scalable=true:variable=false` names. If fc-match is missing or
+fails, System monospace is dim until the window restarts; if it was your saved
+choice, `lux error ls` says what went wrong. Terminal size starts at 13 pt on macOS
+and 12 pt on Linux. The same size looks nearly the same in each typeface. A change
+shows at once in every open terminal. The frame keeps its size, so it holds more or
+fewer rows and columns; the program inside is told and keeps running.
 
 Every choice under Lux ▸ Settings and Lux ▸ Fonts is saved and is back when the
 window restarts. A window manager may ignore Always on Top, Borderless or
@@ -224,6 +233,8 @@ borderless = true
 opacity = 0.75        # 0.25 to 1.0
 interface_face = "system"   # or "inter"
 interface_size = 12.5        # points, 7 to 24
+terminal_face = "inconsolata"  # or "jetbrains_mono", "system"
+terminal_size = 14.0         # points, 6 to 36
 ```
 
 The window reads the file when it starts, so a value you edit by hand takes
