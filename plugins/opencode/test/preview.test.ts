@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { crc32, deflateSync } from 'node:zlib'
 import { formatResult } from '../src/results.ts'
-import { expectedDirectory, preview } from '../src/preview.ts'
+import { capture as readPng, existingCaptures, expectedDirectory, preview } from '../src/preview.ts'
 import { present } from '../src/presentation.ts'
 import type { Plugin } from '@opencode/plugin/tui'
 
@@ -26,6 +26,31 @@ function png(width = 2, height = 1) {
     chunk('IEND', Buffer.alloc(0)),
   ])
 }
+
+test('a capture must have a new name and pass the private PNG checks', async (t) => {
+  const root = await mkdtemp(join(process.cwd(), '.capture-'))
+  const original = process.env.LUX_SOCKET
+  process.env.LUX_SOCKET = join(root, 'display.sock')
+  t.after(async () => {
+    if (original === undefined) {
+      delete process.env.LUX_SOCKET
+    } else {
+      process.env.LUX_SOCKET = original
+    }
+    await rm(root, { recursive: true })
+  })
+  const dir = join(root, 'screenshots')
+  const before = await existingCaptures()
+  assert.equal(before.size, 0)
+  await writeFile(dir, 'not a directory')
+  await assert.rejects(existingCaptures(), /Cannot check/)
+  await rm(dir)
+  await mkdir(dir, { mode: 0o700 })
+  const path = join(dir, 'lux-screenshot-123abc_d.png')
+  await writeFile(path, png(), { mode: 0o600 })
+  assert.deepEqual(await readPng(path, before), png())
+  await assert.rejects(readPng(path, await existingCaptures()), /Invalid/)
+})
 
 test('a thin bright frame on the dark Lux canvas remains visible in a thumbnail', async (t) => {
   const root = await mkdtemp(join(process.cwd(), '.capture-'))

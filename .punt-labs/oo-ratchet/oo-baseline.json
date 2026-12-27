@@ -4914,7 +4914,7 @@
     "avg_params": 2.33,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 115.0,
+    "module_size": 119.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -12371,10 +12371,10 @@
   },
   "src/punt_lux/installation/bundle.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.64,
+    "avg_params": 0.69,
     "max_complexity": 9.0,
     "complexity_excess": 4.0,
-    "module_size": 98.0,
+    "module_size": 111.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -12391,10 +12391,10 @@
   },
   "src/punt_lux/installation/transaction.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.07,
+    "avg_params": 1.0,
     "max_complexity": 8.0,
-    "complexity_excess": 12.0,
-    "module_size": 145.0,
+    "complexity_excess": 10.0,
+    "module_size": 155.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -14555,6 +14555,16 @@
     "max_complexity": 4.0,
     "complexity_excess": 0.0,
     "module_size": 102.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/service/pi_doctor.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.67,
+    "max_complexity": 5.0,
+    "complexity_excess": 0.0,
+    "module_size": 61.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
