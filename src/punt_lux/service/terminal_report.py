@@ -31,7 +31,10 @@ class TerminalReport:
         try:
             return asyncio.run(self._read())
         except TimeoutError:
-            return self._unknown(f"no answer within {self.TIMEOUT_S:.0f} s")
+            return (
+                f"the terminal service did not answer within {self.TIMEOUT_S:.0f} "
+                "seconds, so how many terminals it holds is not known"
+            )
         except OSError as error:
             return self._unknown(str(error))
 
@@ -44,6 +47,7 @@ class TerminalReport:
         """
         census = await asyncio.create_subprocess_exec(
             sys.executable,
+            "-P",  # the user's directory must not shadow an installed module
             "-m",
             "punt_lux.pty.census_entry",
             str(self._socket),

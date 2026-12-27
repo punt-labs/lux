@@ -40,10 +40,10 @@ class TerminalCensus:
         try:
             reply = self._exchange.ask(ListRequest(2))
             held = SessionListing.from_result(reply.result).live
-        except OSError:
+        except OSError as error:
             return (
                 "its daemon does not answer, so how many terminals it holds "
-                "is not known"
+                f"is not known ({PeerText(str(error)).line(200)})"
             )
         except SessionRefusedError as error:
             return f"how many terminals it holds is not known ({error})"

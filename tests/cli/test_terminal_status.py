@@ -40,7 +40,7 @@ def test_status_of_a_daemon_that_does_not_answer_says_so() -> None:
         assert status.returncode == 0, status.stderr
         assert status.stdout == (
             "luxd-pty running: its daemon does not answer, so how many terminals "
-            "it holds is not known\n"
+            "it holds is not known (luxd-pty did not answer the hello)\n"
         )
 
 

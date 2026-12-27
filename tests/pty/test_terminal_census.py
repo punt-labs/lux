@@ -110,7 +110,8 @@ def test_it_says_when_the_daemon_does_not_answer(error: Exception) -> None:
     said = TerminalCensus(_Daemon({}, error), _unreachable_hub).sentence()
 
     assert said == (
-        "its daemon does not answer, so how many terminals it holds is not known"
+        "its daemon does not answer, so how many terminals it holds is not known "
+        f"({error})"
     )
 
 
