@@ -1,6 +1,6 @@
 /** Run HTTP discovery, MCP framing and socket teardown on loopback only. */
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
+import { getEventListeners, once } from 'node:events'
 import { createServer, request } from 'node:http'
 import { text } from 'node:stream/consumers'
 import test from 'node:test'
@@ -107,6 +107,7 @@ for (const [scenario, stateful, terminal, pane] of [
         { type: 'text', text: 'pong' },
       ])
       // Closing an owner must not send cancellations for already completed calls.
+      assert.deepEqual(getEventListeners(caller.signal, 'abort'), [])
       caller.abort()
       await hub.catalog()
       assert.equal(operations.includes('notifications/cancelled'), false)
