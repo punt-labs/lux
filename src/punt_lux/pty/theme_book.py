@@ -38,6 +38,15 @@ class ThemeBook:
         self._displays = {}
         return self
 
+    @property
+    def theme(self) -> ThemeName:
+        """The daemon's theme, which a new session wears."""
+        return self._theme
+
+    def resume(self, theme: ThemeName) -> None:
+        """Wear ``theme`` again; each Display declares its own when it returns."""
+        self._theme = theme
+
     def heard(self, peer: Peer, theme: ThemeName) -> None:
         """Record ``peer``'s theme and dress the sessions it reaches."""
         is_choice = peer in self._displays

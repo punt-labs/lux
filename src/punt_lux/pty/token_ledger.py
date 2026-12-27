@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
     from punt_lux.pty.live_sessions import LiveSessions
     from punt_lux.pty.process_retirement import ProcessRetirement
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.pty.token_admission import Admission
     from punt_lux.wire.stream.new_request import NewRequest
 
@@ -33,6 +34,15 @@ class TokenLedger:
         self._tokens = NewTokens(cap)
         self._record = LaunchRecord()
         return self
+
+    def record(self) -> dict[str, object]:
+        """Return the memory and the record for a hand-over."""
+        return {"tokens": self._tokens.record(), "launches": self._record.record()}
+
+    def resume(self, fields: RecordFields) -> None:
+        """Take back what was known of each token before this code started."""
+        self._tokens.resume(fields.children("tokens"))
+        self._record.resume(fields.children("launches"))
 
     def repeat(
         self, request: NewRequest, live: LiveSessions, pending: ProcessRetirement

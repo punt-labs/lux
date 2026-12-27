@@ -4,6 +4,15 @@
 
 ### Added
 
+- Terminals stay open when the terminal service is restarted. `lux terminal
+  restart` moves running programs, their screens, names and history to the newly
+  installed code and prints which terminals it kept. If the new build cannot take
+  over, nothing changes and the command says why. `lux terminal restart
+  --end-programs` ends every terminal, says which, and fails if the new service
+  does not start. `lux terminal uninstall` says which terminals it ended. The first
+  upgrade to this version still ends open terminals once, because the older service
+  cannot hand them over. Running `install.sh` again keeps terminals open in the
+  same way.
 - What an agent shows opens in the agent's own Room. When an agent or a `lux`
   command runs in a Lux terminal, its new frames open in the Room that terminal
   is in. You stay where you are, and that Room's number gets a dot until you
@@ -46,6 +55,12 @@
   waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34.
   `lux doctor` now waits up to a minute for each step, and `install.sh` checks
   again while OpenCode is still loading.
+- Closing a terminal now hangs it up even while newer terminals are open. Before,
+  each new terminal's program also held a handle on the older ones, so a program
+  that had left the closed terminal's process group could keep running.
+- A floating frame Lux places stays between the menu bar and the Room bar, also
+  when its content grows or the Lux window shrinks. Once you move or resize it,
+  Lux leaves it where you put it.
 - Braille characters, which programs such as `btop` use for graphs and
   spinners, draw in a Lux terminal on macOS instead of a missing-glyph mark.
 - So do `⎿`, `⏵` and `⏺`, which Claude Code uses, and `⧉`.
@@ -53,7 +68,6 @@
   rest of the line stays in its columns.
 - Greek and Cyrillic text in a Lux terminal on macOS is one cell a letter, at
   close to the height of the Latin text beside it.
-
 - The tails of letters such as g, p and y are no longer cut off in tile borders.
 - A shell opened in Lux no longer inherits `TMUX` variables from the terminal
   service, so tmux starts in it normally.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from argparse import SUPPRESS
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, NoReturn, Self, final
@@ -25,6 +26,8 @@ class DaemonOptions(NamedTuple):
 
     socket: Path
     menu: bool
+    rehearse: int = -1  # a record to read and leave; -1: none
+    adopt: int = -1  # a record to carry on from; -1: none
 
     @classmethod
     def parse(cls, parser: ArgumentParser) -> Self:
@@ -32,8 +35,12 @@ class DaemonOptions(NamedTuple):
         parser.add_argument("--socket", type=Path)
         no_menu = os.environ.get("LUX_PTY_NO_MENU") == "1"
         parser.add_argument("--no-menu", action="store_true", default=no_menu)
+        # Passed by a running daemon to its successor, never by a person.
+        parser.add_argument("--rehearse", type=int, default=-1, help=SUPPRESS)
+        parser.add_argument("--adopt", type=int, default=-1, help=SUPPRESS)
         args = parser.parse_args()
-        return cls(LuxHome.terminal_socket(args.socket), not args.no_menu)
+        socket = LuxHome.terminal_socket(args.socket)
+        return cls(socket, not args.no_menu, args.rehearse, args.adopt)
 
 
 @final

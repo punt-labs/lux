@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import os
-from typing import Self
+from typing import TYPE_CHECKING, Self
+
+if TYPE_CHECKING:
+    from punt_lux.pty.record_fields import RecordFields
 
 
 class StartReport:
@@ -24,6 +27,23 @@ class StartReport:
         self._read_fd, self._write_fd = os.pipe()
         os.set_blocking(self._read_fd, False)
         self._failed = False
+        return self
+
+    @property
+    def inherited_descriptors(self) -> tuple[int, ...]:
+        """The unread pipe, which new daemon code must inherit to read."""
+        return (self._read_fd,) if self._read_fd >= 0 else ()
+
+    def record(self) -> dict[str, object]:
+        """Return the report for a hand-over."""
+        return {"pipe": self._read_fd, "failed": self._failed}
+
+    @classmethod
+    def from_record(cls, fields: RecordFields) -> Self:
+        """Take back a report, and its pipe if it was still unread."""
+        self = super().__new__(cls)
+        self._read_fd, self._write_fd = fields.integer("pipe"), -1
+        self._failed = fields.flag("failed")
         return self
 
     def fail(self) -> None:

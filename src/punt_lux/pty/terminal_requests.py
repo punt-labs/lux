@@ -46,8 +46,9 @@ class TerminalRequests:
 
     SERVICE: ClassVar[str] = RelayedRequest.SERVICE
     _RESTART: ClassVar[str] = (
-        "luxd-pty did not answer in time; run `lux terminal restart`. "
-        "This ends the programs in its open terminals"
+        "luxd-pty did not answer in time; run `lux terminal restart`. If that "
+        "gets no answer either, `lux terminal restart --end-programs` ends the "
+        "programs in its open terminals"
     )
 
     _exchange: DaemonExchange

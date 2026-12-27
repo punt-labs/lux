@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Self
 
 from punt_lux.kernel.credentials import PeerCredentials
+from punt_lux.terminal.inheritance import Inheritance
 from punt_lux.terminal.runtime_directory import RuntimeDirectory
 
 
@@ -39,6 +40,19 @@ class DaemonClaim:
             self.close()
             raise
         return self
+
+    @classmethod
+    def inherited(cls, fd: int) -> Self:
+        """Hold the claim whose descriptor ``exec`` left open; it never lapsed."""
+        cls._check_file(fd)
+        Inheritance.withhold((fd,))
+        self = super().__new__(cls)
+        self._fd, self._closed = fd, False
+        return self
+
+    @property
+    def descriptor(self) -> int:
+        return self._fd
 
     def close(self) -> None:
         if not self._closed:

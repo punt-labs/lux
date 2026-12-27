@@ -93,6 +93,13 @@ A third daemon, \tool{luxd-pty}, runs terminal sessions for the
 service) and \path{packages/punt-lux-client/src/punt_lux/} (\texttt{kernel/},
 \texttt{wire/}, \texttt{client/}, \texttt{applets/}).
 
+\texttt{lux terminal restart} keeps the sessions (ADR-0011). It signals the
+daemon, which writes its state to a private, unlinked file and runs the
+installed \texttt{luxd-pty} on that file as a rehearsal. If the rehearsal
+passes, the daemon replaces its own code with \texttt{exec}, keeping its
+process id, PTY masters, listening socket and lock, and the new code restores
+the sessions. Any failure before the \texttt{exec} leaves the old code serving.
+
 \texttt{luxd-pty} holds the one list of launchers: the entries of
 \path{terminals.toml} offered on its host, and those added at runtime, which it
 accepts only while the file sets \texttt{allow\_runtime\_launchers}.

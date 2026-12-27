@@ -38,6 +38,13 @@ class FakeProcess:
     def wake_descriptors(self) -> tuple[int, ...]:
         return self.descriptors
 
+    @property
+    def inherited_descriptors(self) -> tuple[int, ...]:
+        return ()
+
+    def record(self) -> dict[str, object]:
+        return {}
+
     def pump(self) -> bytes:
         if self.refuse_pump:
             raise OSError("read failed")

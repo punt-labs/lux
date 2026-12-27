@@ -39,7 +39,7 @@ class MenuProcess:
                     self._child.exit_code, logging.ERROR
                 ),
                 "Terminal menu helper exited (status %s); retrying. "
-                "After upgrading, restart luxd-pty with make restart.",
+                "After upgrading, run `lux terminal restart`.",
                 self._child.exit_code,
             )
             self._child = None
@@ -48,6 +48,15 @@ class MenuProcess:
 
     def request_stop(self) -> None:
         self._stopping = True
+
+    def discard(self) -> None:
+        """Kill the helper without its clean-up, so its windows stay where they are.
+
+        ``poll`` starts another one.
+        """
+        if self._child is not None:
+            self._child.kill()
+            self._child, self._retry_at = None, 0
 
     def close(self) -> None:
         self.request_stop()

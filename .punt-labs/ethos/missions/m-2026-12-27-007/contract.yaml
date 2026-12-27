@@ -1,0 +1,88 @@
+mission_id: m-2026-12-27-007
+status: closed
+type: implement
+created_at: "2026-12-27T03:18:12Z"
+updated_at: "2026-12-27T03:49:52Z"
+closed_at: "2026-12-27T03:49:52Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T03:18:12Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2440
+    references:
+        - docs/adr/0011-terminals-survive-an-upgrade.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/service/
+    - src/punt_lux/pty/
+    - src/punt_lux/cli/terminal.py
+    - scripts/restart_terminal.py
+    - tests/service/
+    - tests/pty/
+    - tests/regression/test_make_restart.py
+    - tests/test_install_sh_verify.py
+success_criteria:
+    - A restart that ends programs fails, and says so, when no new daemon answers; shown by a test that failed first
+    - A daemon the supervisor does not own is never reported as ended; shown by a test that failed first
+    - lux terminal uninstall prints how many terminals it ended and which; shown by a test that failed first
+    - tests/test_broad_catches_reraise_programmer_error.py passes
+    - A test covers a stop that arrives during a rehearsal
+    - make lint, make type, make check-layers, tests/pty, tests/service and the two installer test files pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Pre-PR review of the terminal upgrade branch found three commands that can
+    tell the user something false or leave something out.
+
+    1. A restart that ends programs (the first upgrade, or --end-programs) says
+       "luxd-pty restarted." without checking that a new daemon came up. systemd
+       returns success once the process is spawned, so a build that crashes at
+       start leaves the user with no terminals and a success message, and make
+       restart goes on to restart the Hub and Display. Before this branch
+       scripts/restart_terminal.py waited up to 30 s for a new daemon to answer
+       on the socket; `git show origin/main:scripts/restart_terminal.py` has
+       that logic. Wanted: the terminal restart itself makes that check, so the
+       CLI, make restart and install.sh all get it. When none answers in time
+       the command fails and says both facts: which programs ended, and that
+       the new daemon did not come up, with the log path. It must hold when the
+       old daemon never answered, so no old pid was known.
+    2. `lux terminal restart --end-programs`, or a plain restart of an older
+       daemon, can say "Ended N terminals" while the daemon was started by hand,
+       the service is not active, and nothing ended. Wanted: refuse, name the
+       pid, change nothing. make restart already refuses this case.
+    3. `lux terminal uninstall` ends every terminal and does not say so.
+       ADR-0011 says it "says how many it ends". Wanted: the same count and
+       names a restart prints. No prompt and no second run (operator ruling).
+
+    4. No test covers a stop that arrives while a candidate build is still being
+       rehearsed (Handover.close, Rehearsal.abandon). Add one with a real child:
+       the daemon stops promptly and the candidate is gone. If it passes at
+       once, say so; no code change is needed then.
+
+    5. tests/test_broad_catches_reraise_programmer_error.py fails on
+       src/punt_lux/pty/handover.py: Handover.advance must let a ProgrammerError
+       through before its broad catch. Follow pty/terminal_keeper.py.
+
+    One class should own "how many programs ended and which", used by restart
+    and uninstall alike.
+
+    Failing tests first, for each. Prove 1 with a real daemon on a private home
+    whose replacement exits at once, if the existing live test rig allows it.
+
+    Standing contract. Goal: good SOLID object-oriented design, stated as
+    responsibilities. Ratchet numbers are signals, never targets. Forbidden:
+    writing any ratchet baseline or audit file; relax or rebaseline; restoring
+    files from git, rm, clean, stash or switching branches; committing, pushing
+    or touching a PR; Lux MCP tools; piping a gate through head, tail or grep;
+    make restart, make reload and lux commands against the user's Lux or its
+    terminal daemon; the model checker (operator ruling). On a ratchet
+    regression in new behaviour report the numbers and keep working. Evidence,
+    not claims: save every gate's output under .tmp/ and cite it.

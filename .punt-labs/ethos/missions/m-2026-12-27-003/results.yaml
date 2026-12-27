@@ -1,0 +1,27 @@
+results:
+    - mission: m-2026-12-27-003
+      round: 2
+      created_at: "2026-12-27T02:49:30Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: src/punt_lux/display/window_placement.py
+          added: 48
+          removed: 17
+        - path: src/punt_lux/display/cascade_slot.py
+          added: 188
+          removed: 0
+        - path: tests/render/test_float_fits_work_area.py
+          added: 341
+          removed: 0
+      evidence:
+        - name: 'Leader re-run of the display, render, terminal and placement tests: 4977 passed'
+          status: pass
+        - name: 'Worker: click and press cases failed before the fix, then make lint, make type and make check-layers passed'
+          status: pass
+        - name: 'Evaluator edt: ACCEPT after driving click, drag and hand-resize on the demo stack'
+          status: pass
+      prose: |
+        A frame Lux placed stays inside the work area until the user moves or
+        resizes it. A plain click no longer counts as either.

@@ -51,6 +51,14 @@ class ChildLifetime:
             self._reaped = True
         return self._reaped
 
+    def kill(self) -> None:
+        """End the child at once, so it runs no clean-up, and collect it."""
+        if self.poll():
+            return
+        os.kill(self._pid, signal.SIGKILL)
+        if not self._wait_until(time.monotonic() + 1.0):
+            raise TimeoutError(f"child {self._pid} did not exit after SIGKILL")
+
     def stop(self, grace_s: float = 0.3) -> None:
         """Hang up, then kill if needed; no blocking waitpid or PID reuse."""
         if self.poll():

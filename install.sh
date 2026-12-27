@@ -152,6 +152,8 @@ uv tool install --force $PYTHON_FLAG "${PACKAGE}[${EXTRAS}]==${VERSION}" || fail
 ok "$PACKAGE installed"
 
 bin_dir=$(uv tool dir --bin) || fail 'Cannot locate uv tool executables'
+tool_dir=$(uv tool dir) || fail 'Cannot locate uv tool environments'
+TOOL_PYTHON=$tool_dir/$PACKAGE/bin/python
 case "$bin_dir" in /*) ;; *) fail 'Expected an absolute uv tool directory' ;; esac
 BINARY=$bin_dir/lux
 [ -x "$BINARY" ] || fail "Missing $BINARY"
@@ -206,6 +208,29 @@ if [ "$selection" != none ] && [ "$local_display" = 1 ]; then
   if [ "$display_was_running" = "1" ]; then
     "$BINARY" display restart || fail "Failed to restart the display -- the running window still holds the previous bytecode"
     display_restarted=1
+  fi
+fi
+
+# --- Step 5c: Update a running terminal daemon ---
+# It takes the new code in place and its programs keep running. It is restarted
+# only when the installed package says it can do that: an older daemon, or an
+# older package, would end the programs.
+
+terminal_handed=0
+terminal_refusal=''
+if pgrep -x luxd-pty >/dev/null 2>&1 && "$TOOL_PYTHON" -I -c '
+from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.service.running_daemon import RunningDaemon
+raise SystemExit(not RunningDaemon(LuxHome.resolve().pty_socket).takes_signal)
+' </dev/null >/dev/null 2>&1; then
+  terminal_handed=1
+  info "Updating the terminal daemon..."
+  # Without the override, the command acts on the daemon asked about above.
+  if said=$(unset LUX_PTY_SOCKET; "$BINARY" terminal restart </dev/null 2>&1); then
+    ok "$said"
+  else
+    terminal_refusal=$said
+    warn "$said"
   fi
 fi
 
@@ -283,8 +308,10 @@ if [ "${display_was_running:-0}" = 1 ] && [ "${display_restarted:-0}" = 0 ]; the
   # shellcheck disable=SC2016
   warn 'The Display was not restarted. Run `lux display restart` to update it.'
 fi
-# Never restarted here: a restart ends the programs in the user's terminals.
-if pgrep -x luxd-pty >/dev/null 2>&1; then
+# A daemon that cannot hand over is left alone: its restart ends programs.
+if [ -n "${terminal_refusal:-}" ]; then
+  warn "$terminal_refusal"
+elif [ "${terminal_handed:-0}" = 0 ] && pgrep -x luxd-pty >/dev/null 2>&1; then
   # shellcheck disable=SC2016
   warn 'The terminal daemon was not restarted. Run `lux terminal restart` to update it. This ends the programs in your open terminals.'
 fi

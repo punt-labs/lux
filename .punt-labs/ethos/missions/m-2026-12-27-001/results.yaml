@@ -1,0 +1,35 @@
+results:
+    - mission: m-2026-12-27-001
+      round: 1
+      created_at: "2026-12-27T03:18:11Z"
+      author: adb
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: Makefile
+          added: 2
+          removed: 2
+        - path: install.sh
+          added: 29
+          removed: 2
+        - path: scripts/restart_terminal.py
+          added: 20
+          removed: 87
+        - path: src/punt_lux/operations/launchers.py
+          added: 3
+          removed: 2
+        - path: tests/regression/test_make_restart.py
+          added: 148
+          removed: 133
+        - path: tests/test_install_sh_verify.py
+          added: 106
+          removed: 7
+        - path: tests/test_terminal_launcher_front_doors.py
+          added: 4
+          removed: 2
+      evidence:
+        - name: 'Leader re-run on the combined branch: the installer and make restart tests passed among 7912 tests; the one failure was in pty/handover.py, outside this mission'
+          status: pass
+        - name: 'Evaluator mdm: only objection was two error texts, both corrected in the terminal service code'
+          status: pass
+      prose: make restart and install.sh hand terminals over and never fail an install because a hand-over was refused.

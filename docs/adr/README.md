@@ -29,6 +29,7 @@ use the terminal is in [the user guide](../user-guide.md#terminals).
 | [0008](0008-machine-enabled-terminal-menu-launcher.md) | Machine-installed owner registers the New terminal launcher, like voxd | SHIPPED |
 | [0009](0009-terminal-theme.md) | Programs in a terminal are told which theme it wears | SHIPPED |
 | [0010](0010-rooms-and-terminal-names.md) | Frames live in numbered Rooms; terminal names come from the program unless you set one | ACCEPTED |
+| [0011](0011-terminals-survive-an-upgrade.md) | Terminals stay open when Lux is upgraded: the owner replaces its own code in place | ACCEPTED |
 
 Statuses use the same set as `DESIGN.md`: ACCEPTED, SHIPPED, PROPOSED,
 SUPERSEDED, PARTLY SUPERSEDED and OBSOLETE. The

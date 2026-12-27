@@ -1,0 +1,74 @@
+mission_id: m-2026-12-27-003
+status: closed
+type: implement
+created_at: "2026-12-27T02:05:06Z"
+updated_at: "2026-12-27T02:49:31Z"
+closed_at: "2026-12-27T02:49:31Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-27T02:05:06Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2440
+    references:
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/display/window_placement.py
+    - src/punt_lux/display/cascade_slot.py
+    - tests/test_window_placement.py
+    - tests/test_window_chrome.py
+    - tests/test_frame_geometry_timing.py
+    - tests/render/test_float_fits_work_area.py
+success_criteria:
+    - A frame Lux places itself opens entirely between the menu bar and the Room bar at every cascade slot, shown by a test that failed first
+    - A place or size the user chose or a restart restored is unchanged, shown by a test
+    - Screenshots of the reported case, a content-fit panel and a markdown page show every edge
+    - make lint, make type, make check-layers and tests/display pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: d148adc62f21d4ffc19ff987c5e1d590
+          round: 1
+          created_at: "2026-12-27T02:31:33Z"
+          author: claude
+          recommendation: continue
+context: |
+    A frame that sizes to its content can open partly behind the Room bar at the
+    bottom of the Lux window. Seen on the demo stack: a terminal toggled from a
+    tile to a floating frame in a 1200 by 800 window with four frames open; its
+    bottom edge is hidden until a Hub restart. Pictures: before-room2.png and
+    after-hub-room2.png in
+    <repo>/.claude/worktrees/terminals-survive-upgrade/.tmp/shots/
+
+    Likely cause, to be confirmed: WindowPlacement._place_free puts a frame at
+    its cascade slot, while max_height caps a frame without markdown at
+    max_size[1] whatever that slot's height is, so slot plus cap can pass the
+    bottom of the work area. A markdown frame's cap already allows for the slot,
+    but its floor of max_size[1] can defeat that too.
+
+    Wanted: any frame Lux places itself opens entirely inside the work area,
+    between the menu bar and the Room bar, at every cascade slot. Where the slot
+    is too low for a useful height, move the frame up rather than squash it.
+    A size or place the user chose, or one restored after a restart, is left
+    alone. Do not add a special case for terminals.
+
+    Tests lead: a failing test over all cascade slots and a small and a large
+    window, then the fix. Then look: demo stack from your own worktree, the case
+    above plus a content-fit panel and a markdown page, in Dark; read each
+    screenshot as a user would.
+
+    Standing contract. Goal: good SOLID object-oriented design, stated as
+    responsibilities. Ratchet numbers are signals, never targets. Forbidden:
+    writing any ratchet baseline or audit file; relax or rebaseline; restoring
+    files from git, rm, clean, stash or switching branches; committing, pushing
+    or touching a PR; Lux MCP tools; piping a gate through head, tail or grep;
+    make restart, make reload and lux commands against the user's Lux; the model
+    checker (operator ruling). On a ratchet regression in new behaviour report
+    the numbers and keep working. Evidence, not claims: save every gate's output
+    under .tmp/ and cite it.

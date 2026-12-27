@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from punt_lux.pty.foreground_program import ForegroundProgram
     from punt_lux.pty.local_host import LocalHost
     from punt_lux.pty.program_title import ProgramTitle
+    from punt_lux.pty.record_fields import RecordFields
 
 _SHELL = 0  # no program leads
 
@@ -46,6 +47,26 @@ class NameFollower:
         self._command = self._title = self._name = ""
         self._named_by, self._named_at = _SHELL, 0.0
         return self
+
+    def record(self) -> dict[str, object]:
+        """Return who leads and what it is called, for a hand-over."""
+        return {
+            "leader": self._leader,
+            "since": self._since,
+            "command": self._command,
+            "title": self._title,
+            "name": self._name,
+            "named_by": self._named_by,
+            "named_at": self._named_at,
+        }
+
+    def resume(self, fields: RecordFields) -> None:
+        """Take back what was followed before this code started."""
+        self._leader, self._since = fields.integer("leader"), fields.number("since")
+        self._command, self._title = fields.text("command"), fields.text("title")
+        self._name = fields.text("name")
+        self._named_by = fields.integer("named_by")
+        self._named_at = fields.number("named_at")
 
     def observe(self, leader: ForegroundProgram) -> None:
         """Note who leads now; a leader that could not be read is ignored."""

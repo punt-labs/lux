@@ -499,7 +499,7 @@ leader runs it end to end.
 After a merge, the leader updates the operator's display from `main` so the
 operator sees every merged fix: `make restart` when the terminal wire version
 or the snapshot version changed; otherwise `make reload && lux display
-restart`, which keeps terminal sessions open.
+restart`. Both keep terminal sessions open (ADR-0011).
 
 ## Level 3 — The mission loop (design, code, test)
 

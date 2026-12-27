@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import os
 import pty
 import signal
@@ -27,6 +28,9 @@ class PtySpawn:
         pid, fd = pty.fork()
         if pid == 0:
             PtySpawn._exec(command, env, directory, failed)
+        # A master arrives inheritable: a later program would hold it, read this
+        # terminal's output and keep it from hanging up when the daemon lets go.
+        fcntl.fcntl(fd, fcntl.F_SETFD, fcntl.FD_CLOEXEC)
         return TerminalChild(pid), fd
 
     @staticmethod

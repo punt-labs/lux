@@ -13,6 +13,10 @@ from types import ModuleType
 
 import pytest
 
+pytest.importorskip("pyghostty")
+
+from tests.pty.handover_rig import HandoverRig, handover_rig
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -36,9 +40,7 @@ def _run_make_restart(
     installed: bool = True,
     running: bool = True,
     pty_exit_code: int = 0,
-    before: int | None = 101,
-    after: int | None = 102,
-    node_change: str = "none",
+    pid: int | None = None,  # Nothing serves the socket.
     fail: str = "",  # a lux command line that exits 1
     extra_env: dict[str, str] | None = None,
 ) -> _Run:
@@ -59,54 +61,29 @@ def _run_make_restart(
     entry = tmp_path / "entry.py"
     entry.write_text(
         "import os, runpy, sys\n"
-        "from argparse import ArgumentParser\n"
-        "from itertools import count\n"
         "from pathlib import Path\n"
-        "from types import SimpleNamespace\n"
-        "from unittest.mock import Mock\n"
         "from punt_lux.kernel.home_paths import LuxHome\n"
-        "from punt_lux.pty.entry_runtime import DaemonOptions\n"
+        "from punt_lux.kernel.socket_owner import SocketOwner\n"
+        "from punt_lux.service.daemon_replacement import DaemonReplacement\n"
         "script = sys.argv[1]\n"
         "sys.argv = [script]\n"
-        "main = runpy.run_path(script)['main']\n"
-        "owner = Mock()\n"
-        "before = int(os.environ['PTY_BEFORE_PID']) or None\n"
-        "after = int(os.environ['PTY_AFTER_PID']) or None\n"
-        "node_change = os.environ['PTY_NODE_CHANGE']\n"
         "root = Path(os.environ['HOME']) / 'alternate-lux-root'\n"
         "LuxHome.resolve = classmethod(lambda cls: cls(root))\n"
-        "expected = DaemonOptions.parse(ArgumentParser()).socket\n"
+        "expected = root / 'pty' / 'luxd-pty.sock'\n"
         "expected.parent.mkdir(parents=True)\n"
-        "if node_change != 'appear':\n"
-        "    expected.touch()\n"
-        "replacement = expected.with_suffix('.new')\n"
-        "replacement.touch()\n"
-        "def sleep(_):\n"
-        "    if node_change == 'metadata':\n"
-        "        expected.chmod(0o600)\n"
-        "    can_replace = node_change in {'replace', 'appear', 'rebind'}\n"
-        "    if can_replace and replacement.exists():\n"
-        "        replacement.replace(expected)\n"
-        "def pid():\n"
-        "    reads = owner.return_value.pid.call_count\n"
-        "    if reads == 1:\n"
-        "        return before\n"
-        "    if reads == 2 and node_change == 'race':\n"
-        "        replacement.replace(expected)\n"
-        "        return 101  # The peer was read just before the old node went away.\n"
-        "    if node_change == 'rebind' and not replacement.exists():\n"
-        "        expected.unlink(missing_ok=True)\n"
-        "        return 102  # The candidate vanished after the peer read.\n"
-        "    if replacement.exists() and node_change in {'replace', 'appear'}:\n"
-        "        return before\n"
-        "    return after\n"
-        "owner.return_value.pid.side_effect = pid\n"
-        "clock = SimpleNamespace(monotonic=count().__next__, sleep=sleep)\n"
-        "main.__globals__.update(SocketOwner=owner, time=clock, _WAIT_SECONDS=3)\n"
-        "result = main()\n"
-        "if owner.called:\n"
-        "    owner.assert_called_once_with(expected)\n"
-        "raise SystemExit(result)\n"
+        "expected.touch()\n"
+        "def pid(self):\n"
+        "    assert self._path == expected, self._path\n"
+        "    old = int(os.environ['PTY_PID'])\n"
+        "    calls = Path(os.environ['LUX_CALLS'])\n"
+        "    said = calls.read_text() if calls.exists() else ''\n"
+        "    if ('restart luxd-pty' in said or 'kickstart' in said) and "
+        "os.environ['PTY_COMES_BACK'] == 'yes':\n"
+        "        return old - 1\n"
+        "    return old or None\n"
+        "SocketOwner.pid = pid\n"
+        "DaemonReplacement.WAIT_S = 0.5\n"
+        "runpy.run_path(script, run_name='__main__')\n"
     )
     if platform.system() == "Darwin":
         supervisor = tmp_path / "launchctl"
@@ -134,12 +111,11 @@ def _run_make_restart(
     monkeypatch.setenv("LUX_CALLS", str(calls))
     monkeypatch.setenv("PTY_RUNNING", "yes" if running else "no")
     monkeypatch.setenv("PTY_EXIT_CODE", str(pty_exit_code))
-    monkeypatch.setenv("PTY_BEFORE_PID", str(before or 0))
-    monkeypatch.setenv("PTY_AFTER_PID", str(after or 0))
-    monkeypatch.setenv("PTY_NODE_CHANGE", node_change)
+    monkeypatch.setenv("PTY_PID", str(pid or 0))
     monkeypatch.setenv("PTY_TEST_ENTRY", str(entry))
     monkeypatch.setenv("PYTEST_PYTHON", sys.executable)
     monkeypatch.setenv("LUX_FAIL", fail)
+    monkeypatch.setenv("PTY_COMES_BACK", "yes")
     # A developer's own Lux terminal exports this; the recipe refuses to run there.
     monkeypatch.delenv("LUX_PTY_SOCKET", raising=False)
     monkeypatch.delenv("LUX_IN_TERMINAL", raising=False)
@@ -157,24 +133,19 @@ def _run_make_restart(
     return _Run(result, calls, probe, restart, registration)
 
 
+# No process has this pid, so no real program is ever counted as the daemon's.
+_NO_SUCH_PID = 999_999_999
+
+
 @pytest.mark.parametrize(
-    "installed,running,pty_exit_code,before,after,node_change,error",
+    "installed,running,pty_exit_code,pid,error",
     [
-        (False, False, 0, None, None, "none", ""),
-        (True, False, 0, None, None, "none", ""),
-        (True, False, 0, 101, None, "none", "answers on its socket (pid 101)"),
-        (True, True, 0, 101, 102, "replace", ""),
-        (True, True, 1, 101, None, "none", "luxd-pty restart failed"),
-        (False, True, 0, 101, None, "none", "luxd-pty is not installed"),
-        (True, True, 0, 101, None, "replace", "luxd-pty did not come back"),
-        (True, True, 0, 101, 101, "none", "luxd-pty did not come back"),
-        (True, True, 0, None, 101, "none", "luxd-pty did not come back"),
-        (True, True, 0, None, 101, "metadata", "luxd-pty did not come back"),
-        (True, True, 0, None, 102, "replace", ""),
-        (True, True, 0, None, 102, "appear", ""),
-        (True, True, 0, None, None, "replace", "luxd-pty did not come back"),
-        (True, True, 0, None, None, "race", "luxd-pty did not come back"),
-        (True, True, 0, None, None, "rebind", "luxd-pty did not come back"),
+        (False, False, 0, None, ""),
+        (True, False, 0, None, ""),
+        (True, False, 0, 101, "answers on its socket (pid 101)"),
+        (True, True, 0, _NO_SUCH_PID, ""),
+        (True, True, 1, _NO_SUCH_PID, "luxd-pty restart failed"),
+        (False, True, 0, _NO_SUCH_PID, "luxd-pty is not installed"),
     ],
     ids=[
         "absent",
@@ -183,15 +154,6 @@ def _run_make_restart(
         "ready",
         "restart-failed",
         "missing-config",
-        "not-ready",
-        "same-pid",
-        "same-socket-with-unknown-owner",
-        "same-socket-with-changed-permissions",
-        "new-socket-with-unknown-owner",
-        "missing-previous-socket",
-        "changed-socket-without-listener",
-        "old-peer-read-before-unready-rebind",
-        "candidate-disappears-during-probe",
     ],
 )
 def test_make_restart_restarts_pty_and_surfaces_failure(
@@ -200,9 +162,7 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
     installed: bool,
     running: bool,
     pty_exit_code: int,
-    before: int | None,  # Simulates a missing prior peer credential.
-    after: int | None,  # Simulates no readable replacement peer.
-    node_change: str,
+    pid: int | None,  # Nothing serves the socket.
     error: str,
 ) -> None:
     run = _run_make_restart(
@@ -211,34 +171,26 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
         installed=installed,
         running=running,
         pty_exit_code=pty_exit_code,
-        before=before,
-        after=after,
-        node_change=node_change,
-    )
-    result, probe, restart, registration = (
-        run.result,
-        run.probe,
-        run.restart,
-        run.registration,
+        pid=pid,
     )
     # luxd-pty restarts first so no Display ever talks to an older daemon; a
     # failed pty step stops the recipe before the Hub and Display restart.
-    expected = [probe]
+    # A running service is asked about twice: by the recipe, then by the restart.
+    expected = [run.probe, run.probe] if running else [run.probe]
     if running and installed:
-        expected.append(restart)
+        expected.append(run.restart)
     if not error:
         expected += ["hub restart", "display restart"]
     assert run.called == expected
     if error:
-        assert result.returncode != 0
-        assert error in result.stderr
+        assert run.result.returncode != 0
+        assert "The Hub and Display were not restarted." in run.result.stderr
+        assert error in run.result.stderr
     else:
-        assert result.returncode == 0, result.stderr
-        if not running:
-            assert "skipping restart" in result.stdout
-        else:
-            assert "luxd-pty restarted." in result.stdout
-    assert registration.exists() == installed
+        assert run.result.returncode == 0, run.result.stderr
+        said = "luxd-pty restarted." if running else "skipping restart"
+        assert said in run.result.stdout
+    assert run.registration.exists() == installed
 
 
 @pytest.mark.parametrize(
@@ -260,54 +212,66 @@ def test_a_failed_later_step_says_what_state_is_left(
     left_running: list[str],
     recovery: str,
 ) -> None:
-    run = _run_make_restart(tmp_path, monkeypatch, fail=fail)
-    assert run.called == [run.probe, run.restart, *left_running]
+    run = _run_make_restart(tmp_path, monkeypatch, pid=_NO_SUCH_PID, fail=fail)
+    assert run.called == [run.probe, run.probe, run.restart, *left_running]
     assert run.result.returncode != 0
     assert "already restarted" in run.result.stderr
     assert recovery in run.result.stderr
 
 
-def test_make_restart_does_not_refuse_for_the_displays_socket_override(
+def test_no_new_terminal_service_stops_the_recipe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run = _run_make_restart(
-        tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": "/tmp/lux-pty.sock"}
+        tmp_path,
+        monkeypatch,
+        pid=_NO_SUCH_PID,
+        extra_env={"PTY_COMES_BACK": "no"},
     )
-    assert "from outside a Lux terminal" not in run.result.stderr
-
-
-def test_make_restart_names_the_marker_it_refuses_on(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    run = _run_make_restart(tmp_path, monkeypatch, extra_env={"LUX_IN_TERMINAL": "1"})
-    assert run.called == []
+    assert run.called == [run.probe, run.probe, run.restart]
     assert run.result.returncode != 0
-    assert "from outside a Lux terminal" in run.result.stderr
-    assert "LUX_IN_TERMINAL" in run.result.stderr
+    assert "The Hub and Display were not restarted." in run.result.stderr
+    assert "Ended 0 terminals. The new terminal service did not" in run.result.stderr
 
 
-def test_make_restart_refuses_in_a_shell_that_holds_the_supervised_socket(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+_REFUSAL = "This would end the terminal you are typing in."
+
+
+@pytest.mark.parametrize(
+    "variable,value",
+    [
+        ("LUX_IN_TERMINAL", "1"),
+        # A shell from a daemon older than the marker holds only its socket.
+        ("LUX_PTY_SOCKET", "{home}/alternate-lux-root/pty/luxd-pty.sock"),
+        ("LUX_PTY_SOCKET", "{home}/alternate-lux-root//pty/../pty/luxd-pty.sock"),
+    ],
+    ids=["marker", "socket", "socket-spelled-otherwise"],
+)
+def test_a_restart_that_ends_programs_is_refused_inside_its_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str, value: str
 ) -> None:
-    """A shell from a daemon started before the marker existed has no marker."""
-    # The harness entry point roots the supervised daemon under the home directory.
-    own_socket = tmp_path / "alternate-lux-root" / "pty" / "luxd-pty.sock"
     run = _run_make_restart(
-        tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": str(own_socket)}
+        tmp_path,
+        monkeypatch,
+        pid=_NO_SUCH_PID,
+        extra_env={variable: value.format(home=tmp_path)},
     )
-    assert run.called == []
+    assert run.called == [run.probe, run.probe]
     assert run.result.returncode != 0
-    assert "from outside a Lux terminal" in run.result.stderr
+    assert _REFUSAL in run.result.stderr
 
 
 def test_make_restart_keeps_working_with_an_override_elsewhere(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The restart acts on the supervised daemon, not the Display's override."""
     run = _run_make_restart(
-        tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": str(tmp_path / "x.sock")}
+        tmp_path,
+        monkeypatch,
+        pid=_NO_SUCH_PID,
+        extra_env={"LUX_PTY_SOCKET": str(tmp_path / "x.sock")},
     )
-    assert "from outside a Lux terminal" not in run.result.stderr
-    assert run.result.returncode == 0
+    assert run.result.returncode == 0, run.result.stderr
     assert run.restart in run.called
 
 
@@ -320,16 +284,6 @@ def _restart_terminal_module() -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def test_socket_identity_changes_when_the_node_is_touched(tmp_path: Path) -> None:
-    identity = _restart_terminal_module()._socket_identity
-    node = tmp_path / "pty.sock"
-    node.touch()
-    before = identity(node)
-    os.utime(node, ns=(1, 1))
-    assert identity(node) != before
-    assert identity(tmp_path / "absent.sock") is None
 
 
 def test_the_guard_matches_a_symlinked_spelling(tmp_path: Path) -> None:
@@ -367,3 +321,89 @@ def test_the_guard_does_not_match_another_node_and_resolves_missing_ones(
     assert not module._same_node(one, two)
     (tmp_path / "gone").symlink_to(tmp_path / "missing")
     assert module._same_node(tmp_path / "gone", tmp_path / "missing")
+
+
+def _make_restart_beside(
+    rig: HandoverRig, tmp_path: Path, **shell: str
+) -> subprocess.CompletedProcess[str]:
+    """Run the recipe as the owner of the rig's private daemon would."""
+    root = rig.state.parents[2]
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    scripts = {
+        "uv": f'#!/bin/sh\nexec "{sys.executable}" "$6"\n',
+        "lux": f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{tmp_path / "calls"}"\n',
+        # The rig's systemctl only restarts; the recipe also asks if it is active.
+        "systemctl": "#!/bin/sh\n"
+        '[ "$2" = is-active ] && { echo active; exit 0; }\n'
+        f'exec "{root / "bin" / "systemctl"}" "$@"\n',
+    }
+    for name, body in scripts.items():
+        (tools / name).write_text(body)
+        (tools / name).chmod(0o700)
+    environment = {
+        "HOME": str(root / "home"),
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "XDG_RUNTIME_DIR": str(root),
+        "PYTHONPATH": str(_REPO_ROOT),
+        **shell,
+    }
+    return subprocess.run(
+        ["/usr/bin/make", "-o", "install", "restart"],
+        cwd=_REPO_ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def _hub_and_display(tmp_path: Path) -> list[str]:
+    calls = tmp_path / "calls"
+    return calls.read_text().splitlines() if calls.exists() else []
+
+
+_live = pytest.mark.skipif(
+    sys.platform != "linux", reason="the rig stands in for systemd"
+)
+
+
+@pytest.mark.integration
+@_live
+def test_make_restart_keeps_a_running_terminal_from_inside_it(tmp_path: Path) -> None:
+    with handover_rig() as rig:
+        rig.new("Build")
+        pids = [item["pid"] for item in rig.listed()]
+
+        said = _make_restart_beside(rig, tmp_path, LUX_IN_TERMINAL="1")
+
+        assert said.returncode == 0, said.stdout + said.stderr
+        assert said.stdout == "Kept 1 terminal: Build.\n"
+        assert [item["pid"] for item in rig.listed()] == pids
+        assert _hub_and_display(tmp_path) == ["hub restart", "display restart"]
+
+
+@pytest.mark.integration
+@_live
+def test_a_refused_hand_over_stops_make_restart_and_says_why_last(
+    tmp_path: Path,
+) -> None:
+    with handover_rig() as rig:
+        rig.new("Build")
+        pids = [item["pid"] for item in rig.listed()]
+        rig.build.write_text(f"#!{sys.executable}\nraise SystemExit(3)\n")
+
+        said = _make_restart_beside(rig, tmp_path)
+
+        assert said.returncode != 0
+        printed = [line for line in said.stderr.splitlines() if "make:" not in line]
+        assert printed == [
+            "The Hub and Display were not restarted.",
+            (
+                "The terminal daemon kept its old code: the new build does not "
+                "start. Your programs are still running."
+            ),
+        ]
+        assert [item["pid"] for item in rig.listed()] == pids
+        assert _hub_and_display(tmp_path) == []

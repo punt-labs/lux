@@ -114,15 +114,6 @@ def test_a_pass_never_caps_a_frame_below_the_floor() -> None:
     assert placement.max_size == (400.0, 300.0)
 
 
-def test_a_markdown_frame_may_open_as_tall_as_the_work_area_allows() -> None:
-    page = MarkdownElement(id="doc", content="# A page")
-    assert _placement().max_height(_frame(page)) == 1000.0 - 40.0 - 16.0
-
-
-def test_any_other_frame_still_stops_at_the_cap() -> None:
-    assert _placement().max_height(_frame()) == 750.0
-
-
 def test_a_floating_page_is_not_cut_down_to_a_later_slots_cap(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

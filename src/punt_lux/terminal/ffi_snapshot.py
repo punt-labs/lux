@@ -9,7 +9,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from punt_lux.terminal.ffi import Terminal, ffi, handle, init_sized, lib
+from punt_lux.terminal.ffi import (
+    Terminal,
+    ffi,
+    handle,
+    init_sized,
+    lib,
+    retain_continuation,
+)
 
 if TYPE_CHECKING:
     from pyghostty._ffi import GhosttySelectionPointer, Pointer
@@ -37,12 +44,24 @@ class NativeSnapshotCodec:
         cannot encode a snapshot while their parser is inside an escape sequence.
         """
         term = Terminal(cols=cols, rows=rows, scrollback=10_000)
+        NativeSnapshotCodec._track(term)
+        return term
+
+    @staticmethod
+    def restore_tracked(data: bytes) -> Terminal:
+        """Restore a terminal that can be cut into a snapshot again."""
+        # The decoder must keep a sequence cut in half, or no later cut exists.
+        term = NativeSnapshotCodec._decode(data, keeps_continuation=True)
+        NativeSnapshotCodec._track(term)
+        return term
+
+    @staticmethod
+    def _track(term: Terminal) -> None:
         limit = ffi.new("size_t*", CONTINUATION_LIMIT)
         result = lib.ghostty_terminal_set(
             handle(term), lib.GHOSTTY_TERMINAL_OPT_CONTINUATION_MAX_BYTES, limit
         )
         NativeSnapshotCodec._check(result, "enable continuation tracking")
-        return term
 
     @staticmethod
     def encode_binary(term: Terminal) -> bytes:
@@ -59,6 +78,10 @@ class NativeSnapshotCodec:
     @staticmethod
     def restore_binary(data: bytes) -> Terminal:
         """Restore a terminal and transfer ownership out of the decoder."""
+        return NativeSnapshotCodec._decode(data, keeps_continuation=False)
+
+    @staticmethod
+    def _decode(data: bytes, *, keeps_continuation: bool) -> Terminal:
         if not data or len(data) > MAX_SNAPSHOT_BYTES:
             raise SnapshotError("snapshot size is outside the supported bounds")
         decoder = ffi.new("GhosttySnapshotDecoder*")
@@ -70,6 +93,10 @@ class NativeSnapshotCodec:
         )
         raw = ffi.new("GhosttyTerminal*")
         try:
+            NativeSnapshotCodec._check(
+                retain_continuation(decoder[0], is_kept=keeps_continuation),
+                "snapshot decoder continuation option",
+            )
             NativeSnapshotCodec._check(
                 lib.ghostty_snapshot_decoder_decode(decoder[0], raw), "snapshot decode"
             )
@@ -187,5 +214,6 @@ class NativeSnapshotCodec:
 tracked_terminal = NativeSnapshotCodec.tracked_terminal
 encode_binary = NativeSnapshotCodec.encode_binary
 restore_binary = NativeSnapshotCodec.restore_binary
+restore_tracked = NativeSnapshotCodec.restore_tracked
 active_screen_vt = NativeSnapshotCodec.active_screen_vt
 screen_rows = NativeSnapshotCodec.screen_rows

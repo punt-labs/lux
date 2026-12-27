@@ -4,22 +4,21 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self
 
-from punt_lux.pty.colour_askers import ColourAskers
 from punt_lux.pty.hold_rule import HoldRule
 from punt_lux.pty.program_exit import ProgramExit
-from punt_lux.pty.session_appearance import SessionAppearance
 from punt_lux.pty.session_lifecycle import SessionLifecycle
+from punt_lux.pty.session_screen import SessionScreen
 from punt_lux.pty.session_state import SessionState
-from punt_lux.terminal.ffi_terminal import TerminalIO
-from punt_lux.terminal.output import OutputChunk, SessionSnapshot
-from punt_lux.terminal.snapshot import snapshot_version, tracked_terminal
+from punt_lux.terminal.output import OutputChunk
 from punt_lux.terminal.snapshot_encoding import SnapshotEncoding
 
 if TYPE_CHECKING:
     from punt_lux.pty.process_port import ProcessPort
     from punt_lux.pty.program_watch import ProgramWatch
+    from punt_lux.pty.record_fields import RecordFields
     from punt_lux.pty.session_name import SessionName
     from punt_lux.pty.session_spec import SessionSpec
+    from punt_lux.terminal.output import SessionSnapshot
     from punt_lux.wire.model.messages.menu import ThemeName
 
 
@@ -28,9 +27,7 @@ class TerminalSession:
 
     _spec: SessionSpec
     _process: ProcessPort
-    _term: TerminalIO
-    _appearance: SessionAppearance
-    _position: int
+    _screen: SessionScreen
     _lifecycle: SessionLifecycle
     _exit: ProgramExit
     _watch: ProgramWatch
@@ -40,22 +37,48 @@ class TerminalSession:
         spec: SessionSpec,
         process: ProcessPort,
         watch: ProgramWatch,
+        screen: SessionScreen | None = None,  # None: nothing printed yet
     ) -> Self:
         self = super().__new__(cls)
         self._spec = spec
         self._process = process
-        self._term = TerminalIO(tracked_terminal(spec.cols, spec.rows))
-        # Only the authority answers program queries, never Display replicas.
-        askers = ColourAskers(process)
-        self._term.on_reply(askers.reply)
-        self._appearance = SessionAppearance(self._term.native, "dark", askers)
-        self._position = 0
+        self._screen = screen or SessionScreen.blank(process, spec.cols, spec.rows)
         self._lifecycle = SessionLifecycle(spec.name, process)
         rule = HoldRule(spec.launcher.command)
         self._exit = ProgramExit(process, self._lifecycle, rule)
         self._watch = watch
-        self._term.on_title(watch.note_title)
+        self._screen.on_title(watch.note_title)
         return self
+
+    @property
+    def inherited_descriptors(self) -> tuple[int, ...]:
+        """What a hand-over to new daemon code must leave open."""
+        return self._process.inherited_descriptors
+
+    def record(self) -> dict[str, object]:
+        """Return everything new daemon code needs to hold this session.
+
+        Raises:
+            SnapshotError: The screen cannot be cut mid-sequence.
+        """
+        return {
+            "spec": self._spec.record(),
+            "process": self._process.record(),
+            "watch": self._watch.record(),
+            "screen": self._screen.record(),
+            "state": self._lifecycle.state.value,
+            "exit": self._exit.record(),
+        }
+
+    def resume(self, fields: RecordFields) -> None:
+        """Take back how far a session had got before this code started."""
+        self._lifecycle.state = SessionState(fields.text("state"))
+        self._exit.resume(fields.child("exit"))
+
+    @property
+    def unrestored(self) -> str:
+        """Why the screen handed over would not restore; empty when it did."""
+        return self._screen.unrestored
 
     @property
     def name(self) -> str:
@@ -76,7 +99,7 @@ class TerminalSession:
 
     @property
     def position(self) -> int:
-        return self._position
+        return self._screen.position
 
     @property
     def ended(self) -> bool:
@@ -102,7 +125,7 @@ class TerminalSession:
 
     def pump(self) -> OutputChunk:
         """Keep parsing while no viewer is attached; output remains sequenced."""
-        start = self._position
+        start = self._screen.position
         self._lifecycle.pump()
         if self._lifecycle.state in (SessionState.CLOSED, SessionState.FAILED):
             return OutputChunk(self.name, start, b"")
@@ -110,16 +133,15 @@ class TerminalSession:
         with self._lifecycle:
             data = self._process.pump() + self._exit.notice()
             if data:
-                self._term.feed(data)
-                self._watch.fed(self._term)
-                self._position += len(data)
+                self._screen.feed(data)
+                self._watch.fed(self._screen.io)
         return OutputChunk(self.name, start, data)
 
     def wear(self, theme: ThemeName) -> None:
         """Wear ``theme``, telling a running program that asked to be told."""
         if not self.live:
             return
-        owed = self._appearance.wear(theme)
+        owed = self._screen.wear(theme)
         if owed and self.running:
             with self._lifecycle:
                 self._process.write(owed)
@@ -139,11 +161,7 @@ class TerminalSession:
             SnapshotError: The cut cannot be made in this encoding.
         """
         self._check_usable()
-        data = encoding.serialize(self._term.native)
-        cols, rows = self._term.size
-        return SessionSnapshot(
-            self.name, self._position, cols, rows, snapshot_version(), data, encoding
-        )
+        return self._screen.snapshot(self.name, encoding)
 
     def write(self, data: bytes) -> None:
         self._check_usable()
@@ -153,11 +171,11 @@ class TerminalSession:
     def resize(self, cols: int, rows: int) -> bool:
         """Resize to ``cols`` x ``rows``; return whether the size changed."""
         self._check_usable()
-        if self._term.size == (cols, rows):
+        if self._screen.size == (cols, rows):
             return False
         with self._lifecycle:
             self._process.resize(cols, rows)
-            self._term.resize(cols, rows)
+            self._screen.resize(cols, rows)
         return True
 
     @property
@@ -173,7 +191,7 @@ class TerminalSession:
         return {
             **self.identity(),
             "pid": self._process.pid,
-            "position": self._position,
+            "position": self._screen.position,
             "ended": self.ended,
             "state": self._lifecycle.state.value,
             "exit_code": self._process.exit_code,
@@ -185,7 +203,7 @@ class TerminalSession:
         ``until`` is a ``time.monotonic`` deadline the process signals keep.
         """
         self._process.close(until=until)
-        self._term.close()
+        self._screen.close()
         self._lifecycle.state = SessionState.CLOSED
         return self._process
 

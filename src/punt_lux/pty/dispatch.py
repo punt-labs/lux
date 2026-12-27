@@ -26,11 +26,12 @@ class SessionDispatch:
     _stream: StreamDispatch
     _publisher: StreamPublisher
     _roster: SessionRoster
+    _themes: ThemeBook
 
     def __new__(cls, core: SessionCore) -> Self:
         self = super().__new__(cls)
         bindings = ViewerBindings()
-        themes = ThemeBook(core, bindings)
+        themes = self._themes = ThemeBook(core, bindings)
         self._roster = SessionRoster(core, bindings, themes)
         self._control = ControlInput(
             ControlDispatch(self._roster, SessionAttach(core, bindings), themes)
@@ -38,6 +39,10 @@ class SessionDispatch:
         self._publisher = StreamPublisher(core, bindings)
         self._stream = StreamDispatch(core, bindings, self._publisher, themes)
         return self
+
+    @property
+    def themes(self) -> ThemeBook:
+        return self._themes
 
     def receive(self, peer: Peer, frame: Frame) -> None:
         if frame.channel == 0:

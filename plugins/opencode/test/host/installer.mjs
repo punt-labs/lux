@@ -62,6 +62,7 @@ export async function installProduct(wheels, home, endpoint, socket) {
     'uv',
     `case "$*" in
     'tool dir --bin') echo "$FIXTURE_BIN" ;;
+    'tool dir') echo "$UV_TOOL_DIR" ;;
     'tool install '*) exec "$UV" "$@" ;;
     *) exit 2 ;;
   esac`,

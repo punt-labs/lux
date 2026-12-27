@@ -33,7 +33,7 @@ def test_an_older_daemons_refusal_leads_with_the_restart_command() -> None:
     session.fail(_refused(_OLD_DAEMON))
     assert len(_OLD_DAEMON) <= STATUS_LIMIT
     assert session.status.startswith("failed: Run `lux terminal restart` on ")
-    assert "ends the programs in its open terminals" in session.status
+    assert "keep running" in session.status
     assert "server speaks wire 6" in _refused(_OLD_DAEMON)
 
 

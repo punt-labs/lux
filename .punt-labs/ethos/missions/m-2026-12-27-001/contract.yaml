@@ -1,0 +1,78 @@
+mission_id: m-2026-12-27-001
+status: closed
+type: implement
+created_at: "2026-12-27T01:28:13Z"
+updated_at: "2026-12-27T03:18:12Z"
+closed_at: "2026-12-27T03:18:12Z"
+leader: claude
+worker: adb
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-27T01:28:13Z"
+    hash: 62d7f7bf222fa5a677102c719879617d6c43309f4b453ca5a6c28959673ec3b2
+inputs:
+    ticket: PL-2440
+    references:
+        - docs/adr/0011-terminals-survive-an-upgrade.md
+write_set:
+    - Makefile
+    - install.sh
+    - scripts/restart_terminal.py
+    - src/punt_lux/operations/launchers.py
+    - tests/regression/test_make_restart.py
+    - tests/test_install_sh_verify.py
+    - tests/test_terminal_launcher_front_doors.py
+success_criteria:
+    - make restart hands over, runs inside a Lux terminal, and stops before the Hub and Display when refused, each shown by a test
+    - install.sh hands over when the running daemon can, and leaves an older daemon and its programs alone with a warning
+    - No command prompts or needs a second run
+    - make lint, make type, make check-layers, shellcheck on install.sh and the named tests pass
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    `lux terminal restart` now hands a running terminal daemon's programs to the
+    newly installed code (ADR-0011, already built on this branch; read
+    service/terminal_restart.py, service/running_daemon.py and
+    service/handover_files.py). Make the two upgrade paths use it.
+
+    1. make restart. Terminals keep their programs. It may run inside a Lux
+       terminal. A refused hand-over stops it before the Hub and Display restart,
+       and the reason is the last thing printed. scripts/restart_terminal.py
+       waits for the daemon's pid to change, which a hand-over never does, and
+       repeats what TerminalRestart now owns. Delete the script if
+       `lux terminal restart` can take its place; what must survive is: skipped
+       when the daemon is not running, refused when a daemon answers the socket
+       without being supervised, and refused inside a Lux terminal only when the
+       restart would end programs (the first upgrade, from a daemon that cannot
+       hand over).
+    2. install.sh. An upgrade hands over instead of warning, using the newly
+       installed lux, and prints that command's own words. A refusal does not
+       fail the install: it warns, says why and that the programs are still
+       running. From a daemon that cannot hand over, it does NOT restart it: it
+       keeps today's warning, because that restart ends programs and the person
+       running an installer has not asked for that. Keep working when terminals
+       are not enabled, and when stdin is not a terminal.
+    3. Texts that still say a restart ends programs: Makefile help and error
+       lines, operations/launchers.py. Say it only where it is still true.
+
+    No prompt, no second run and no confirmation anywhere (operator ruling).
+
+    Tests lead; each fails first, with the output saved under .tmp/. Tests use a
+    private HOME and socket and must never reach the user's own Lux, its
+    supervisor or its installed tools. Shell is allowed for install.sh and the
+    Makefile only; everything else is Python.
+
+    Standing contract. Goal: good SOLID object-oriented design, stated as
+    responsibilities. Ratchet numbers are signals, never targets. Forbidden:
+    writing any ratchet baseline or audit file; relax or rebaseline; restoring
+    files from git, rm, clean, stash or switching branches; committing, pushing
+    or touching a PR; Lux MCP tools; piping a gate through head, tail or grep;
+    running make restart, make reload, make install, install.sh or lux against
+    the user's own home; the model checker (operator ruling). On a ratchet
+    regression in new behaviour report the numbers and keep working. Evidence,
+    not claims: save every gate's output under .tmp/ and cite it.

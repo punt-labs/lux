@@ -132,6 +132,17 @@ def test_a_hub_restart_keeps_places() -> None:
     assert {k.local: v for k, v in layout.rects.items()} == rects
 
 
+def test_a_hub_restart_returns_a_frame_to_its_own_room() -> None:
+    layout = layout_of(A, B)
+    layout.apply(MoveToRoom(2))  # B, the selected one; Room 1 stays on screen
+    layout.sync([], REGION)
+
+    again = [key(n, RESTARTED_HUB) for n in "ab"]
+    layout.sync(again, REGION)
+
+    assert [layout.rooms.holding(frame).number for frame in again] == [1, 2]
+
+
 def test_a_restored_frame_takes_no_selection_from_the_saved_one() -> None:
     layout = layout_of(A, B)
     layout.select(A)

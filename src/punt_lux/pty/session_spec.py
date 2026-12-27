@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self, cast
 
 from punt_lux.pty.launcher import Launcher
+from punt_lux.wire.stream.new_request import NewRequest
 
 if TYPE_CHECKING:
-    from punt_lux.wire.stream.new_request import NewRequest
+    from punt_lux.pty.record_fields import RecordFields
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +29,29 @@ class SessionSpec:
     def __post_init__(self) -> None:
         if self.request.launcher != self.launcher.name:
             raise ValueError(f"request names launcher {self.request.launcher!r}")
+
+    def record(self) -> dict[str, object]:
+        """Return the spec for a hand-over, with the launcher resolved at birth."""
+        return {
+            "name": self.name,
+            "request": self.request.to_dict(),
+            "command": self.launcher.command,
+            "cwd": self.launcher.cwd,
+            "hosts": list(self.launcher.hosts),
+        }
+
+    @classmethod
+    def from_record(cls, fields: RecordFields) -> Self:
+        """Take back the spec a hand-over record holds."""
+        request = NewRequest.from_dict(fields.child("request").plain())
+        hosts = fields.plain().get("hosts")
+        launcher = Launcher(
+            request.launcher,
+            fields.text("command"),
+            fields.text("cwd"),
+            tuple(map(str, cast("list[object]", hosts))),
+        )
+        return cls(fields.text("name"), request, launcher)
 
     @property
     def cols(self) -> int:

@@ -326,7 +326,8 @@ def test_a_retryable_refusal_reaches_the_hub_as_a_retryable_frame() -> None:
 
 RESTART = (
     "luxd-pty did not answer in time; run `lux terminal restart`. "
-    "This ends the programs in its open terminals"
+    "If that gets no answer either, `lux terminal restart --end-programs` ends "
+    "the programs in its open terminals"
 )
 
 

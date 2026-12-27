@@ -146,4 +146,5 @@ def test_local_cli_uses_terminal_manager_only(
         fake.install.assert_not_called()
         fake.start.assert_not_called()
     else:
-        getattr(fake, verb).assert_called_once_with()
+        options = {"end_programs": False} if verb == "restart" else {}
+        getattr(fake, verb).assert_called_once_with(**options)

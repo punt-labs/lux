@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Self
+from typing import TYPE_CHECKING, Self
+
+if TYPE_CHECKING:
+    from punt_lux.pty.record_fields import RecordFields
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +24,19 @@ class LeaderStatus:
         self._pid = pid
         self._exit_code = None
         self._reaped = False
+        return self
+
+    def record(self) -> dict[str, object]:
+        """Return what is known of the leader, for a hand-over."""
+        known = [] if self._exit_code is None else [self._exit_code]
+        return {"exit": known, "reaped": self._reaped}
+
+    @classmethod
+    def from_record(cls, pid: int, fields: RecordFields) -> Self:
+        """Take back the status of ``pid``, still this process's child."""
+        self = cls(pid)
+        self._exit_code = next(iter(fields.integers("exit")), None)
+        self._reaped = fields.flag("reaped")
         return self
 
     @property
