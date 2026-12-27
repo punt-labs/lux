@@ -57,8 +57,13 @@ class CellGrid:
 
     def cell_at(self, x: float, y: float, cols: int, rows: int) -> tuple[int, int]:
         """Find the grid cell beneath the point, clamped to the grid."""
-        col = int((x - self.origin.x) // self.cell_w)
-        row = int((y - self.origin.y) // self.cell_h)
+        col = floor((x - self.origin.x) / self.cell_w)
+        row = floor((y - self.origin.y) / self.cell_h)
+        # The painted edge may have snapped to either side of the nominal
+        # edge. Resolve against the same two corners used by rects().
+        low, high = self.on_pixel(col, row), self.on_pixel(col + 1, row + 1)
+        col += int(x >= high.x) - int(x < low.x)
+        row += int(y >= high.y) - int(y < low.y)
         return min(cols - 1, max(0, col)), min(rows - 1, max(0, row))
 
     def top_left(self, col: float, row: float) -> ImVec2:

@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self
 
-from imgui_bundle import ImVec2, imgui
+from imgui_bundle import imgui
 
 from punt_lux.display.terminal.input_events import (
     KeyboardEvents,
@@ -26,6 +26,8 @@ from punt_lux.terminal.ffi import Terminal, ffi, lib
 if TYPE_CHECKING:
     from pyghostty._ffi import Pointer
 
+    from punt_lux.display.terminal.painter import CellGrid
+
 __all__ = ["Input", "MouseFrame"]
 
 
@@ -35,27 +37,47 @@ class MouseFrame:
 
     x: float
     y: float
-    cell_w: float
-    cell_h: float
+    grid: CellGrid
     cols: int
     rows: int
     hovered: bool = True
 
+    def program_position(self, *, pixels: bool) -> tuple[int, int]:
+        """Map the painted grid to the virtual pixels reported to the program."""
+        width, height = Terminal.CELL_PIXELS
+        x, y = self.grid.origin.x + self.x, self.grid.origin.y + self.y
+        col, row = self.grid.cell_at(x, y, self.cols, self.rows)
+        if not pixels:
+            return col * width, row * height
+        # Ghostty adds one for cell reports but emits SGR pixels as-is.
+        low = self.grid.on_pixel(col, row)
+        high = self.grid.on_pixel(col + 1, row + 1)
+        return (
+            col * width + self._pixel(x, low.x, high.x, width),
+            row * height + self._pixel(y, low.y, high.y, height),
+        )
+
+    @staticmethod
+    def _pixel(value: float, start: float, end: float, extent: int) -> int:
+        index = int((value - start) * extent / (end - start))
+        return min(extent, max(1, index + 1))
+
     @classmethod
     def at_pointer(
         cls,
-        origin: ImVec2,
-        cell: tuple[float, float],
+        grid: CellGrid,
         size: tuple[int, int],
     ) -> Self:
         mouse = imgui.get_mouse_pos()
         cols, rows = size
-        cell_w, cell_h = cell
+        # An out-of-bounds drag ends at the last painted device pixel, not
+        # one logical unit before the nominal (unsnapped) grid boundary.
+        edge = grid.on_pixel(cols, rows)
+        pixel = 1 / grid.pixel_scale
         return cls(
-            min(max(0, mouse.x - origin.x), cols * cell_w - 1),
-            min(max(0, mouse.y - origin.y), rows * cell_h - 1),
-            cell_w,
-            cell_h,
+            max(0, min(mouse.x, edge.x - pixel) - grid.origin.x),
+            max(0, min(mouse.y, edge.y - pixel) - grid.origin.y),
+            grid,
             cols,
             rows,
             imgui.is_window_hovered(),
