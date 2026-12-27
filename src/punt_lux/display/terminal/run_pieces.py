@@ -18,6 +18,7 @@ from punt_lux.display.terminal.glyph_fit import GlyphFit, GlyphFits
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from punt_lux.display.terminal.glyph_fit import CellFit
     from punt_lux.display.terminal.model import Run
 
 __all__ = ["RunPieces"]
@@ -36,7 +37,7 @@ class RunPieces:
         self._fits = GlyphFits()
         return self
 
-    def of(self, run: Run, cell_w: float) -> Iterator[tuple[int, str, GlyphFit]]:
+    def of(self, run: Run, cell_w: float) -> Iterator[tuple[int, str, CellFit]]:
         """Return each piece of ``run``: first cell, text and how to draw it.
 
         ASCII is the monospace face's own, so it is never measured; a wide glyph
@@ -53,7 +54,7 @@ class RunPieces:
 
     def _stretches(
         self, text: str, cell_w: float
-    ) -> Iterator[tuple[int, str, GlyphFit]]:
+    ) -> Iterator[tuple[int, str, CellFit]]:
         """Split ``text``, a glyph per cell, around the glyphs that draw apart."""
         size, start = imgui.get_font_size(), 0
         for index, glyph in enumerate(text):

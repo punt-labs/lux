@@ -4,6 +4,10 @@
 
 ### Added
 
+- Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
+  file lists such as `eza --icons` use. The icons come with Lux, so no font needs
+  installing. Pomicons and Weather Icons are left out: they draw as boxes, or on
+  macOS a few of them as unrelated symbols from a system font.
 - Terminals stay open when the terminal service is restarted. `lux terminal
   restart` moves running programs, their screens, names and history to the newly
   installed code and prints which terminals it kept. If the new build cannot take

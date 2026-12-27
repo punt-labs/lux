@@ -6,13 +6,16 @@ shrunk onto the baseline of the text beside it.
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from math import floor
 from typing import Self
 
 from imgui_bundle import ImVec2, imgui
 
-__all__ = ["GlyphFit", "GlyphFits"]
+from punt_lux.display.terminal.icon_fit import IconFit, SeparatorFit
+
+__all__ = ["CellFit", "GlyphFit", "GlyphFits"]
 
 _SLACK = 0.01  # px; float error in a glyph that fits exactly
 
@@ -64,10 +67,13 @@ class GlyphFit:
         dl.add_text(font, size * self.scale, corner, ink, text)
 
 
+type CellFit = GlyphFit | SeparatorFit | IconFit
+
+
 class GlyphFits:
     """Measure each glyph once per face, size, cell width and pixel density."""
 
-    _fits: dict[tuple[str, int, float, float, float], GlyphFit]
+    _fits: dict[tuple[str, int, float, float, float], CellFit]
     __slots__ = ("_fits",)
 
     def __new__(cls) -> Self:
@@ -75,10 +81,22 @@ class GlyphFits:
         self._fits = {}
         return self
 
-    def of(self, glyph: str, size: float, cell_w: float) -> GlyphFit:
+    def of(self, glyph: str, size: float, cell_w: float) -> CellFit:
+        """Return how ``glyph`` sits in a cell of the current font."""
         # advances are rounded to device pixels, so a new density is a new fit
         density = imgui.get_io().display_framebuffer_scale.x
         key = (glyph, imgui.get_font().font_id, size, cell_w, density)
         if (fit := self._fits.get(key)) is None:
-            fit = self._fits[key] = GlyphFit.measure(glyph, size, cell_w)
+            fit = self._fits[key] = self._measure(glyph, size, cell_w)
         return fit
+
+    @staticmethod
+    def _measure(glyph: str, size: float, cell_w: float) -> CellFit:
+        # "Co" is private use; one no face has draws as a box, like any other
+        if unicodedata.category(glyph) != "Co" or not imgui.get_font().is_glyph_in_font(
+            ord(glyph)
+        ):
+            return GlyphFit.measure(glyph, size, cell_w)
+        if ord(glyph) in SeparatorFit.GLYPHS:
+            return SeparatorFit(cell_w)
+        return IconFit.measure(glyph, size, cell_w)
