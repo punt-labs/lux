@@ -11616,7 +11616,8 @@ terminal, so White is White gave a white desktop with black terminals.
 
 ## DES-139: Terminal Launchers: the Daemon Owns One List, Runs Each Through the User's Shell and Holds a Failed Frame
 
-**Status:** ACCEPTED (PL-1253). Fixes the mechanism of DES-103 decision 9.
+**Status:** ACCEPTED (PL-1253). Decision 3 is amended by DES-157: exit 0 always
+closes the frame. Fixes the mechanism of DES-103 decision 9.
 Builds on DES-087, DES-090, DES-106, DES-107, DES-109, DES-117, DES-122,
 DES-133, DES-136 and ADR-0007 and ADR-0008. Amends DES-106 and DES-103
 decision 9. Design:
@@ -12363,3 +12364,35 @@ not be enlarged, and one larger than the graphics card's limit closed the Displa
 
 - Mipmaps take a third more texture memory per picture.
 - Replacing the picture in an open frame keeps the frame's size.
+
+## DES-157: A launcher's frame closes when its program succeeds
+
+**Status:** ACCEPTED (operator, 2026-12-26; PL-2580). Amends DES-139 decision 3.
+Builds on DES-103 and ADR-0011.
+
+**Problem.** A launcher's frame also stayed when its program succeeded within 5
+seconds, so opening Top and quitting at once left a finished frame to close by
+hand.
+
+**Decision.**
+
+1. A launcher's session is held when its program exits non-zero. Exit 0 closes
+   the frame, however briefly the program ran. DES-139's other endings stand:
+   Ctrl-C closes, a program that never started is held, one that outlives its
+   terminal is held, and a shell is never held once it started.
+2. The daemon no longer records when a program started, so its hand-over record
+   has no start time. A newer daemon ignores one in an older record. An older
+   build refuses the newer record, so the newer daemon keeps running its
+   programs and says so.
+3. `lux terminal status` says how many terminals the daemon holds and how many
+   have a frame in Lux. The daemon answers the first and the Hub the second. The
+   command names what it cannot learn, and starts nothing.
+
+**Cost.** A launcher for a command that prints and ends flashes and closes. A
+pager keeps its output on screen, as `less -+F` where `LESS` contains `F`. A
+pipeline has its last command's status, so `make test | tee log` closes even
+when the tests fail.
+
+**Alternatives rejected.** *Keep the 5 seconds and hold only when there was
+output.* Top draws a screen too. *A setting for each launcher.* A pager already
+does it.

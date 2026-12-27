@@ -20,11 +20,13 @@ from tests.pty.fake_process import FakeProcess
 NOTICE = "[process exited: status 1]"
 
 
-def _screen_after(leftover: bytes) -> Terminal:
+def _screen_after(leftover: bytes, cols: int = 80) -> Terminal:
     """Return the screen of a launcher that printed, left ``leftover`` and failed."""
     process = FakeProcess(output=[b"building\r\n" + leftover])
     spec = SessionSpec(
-        "t0.1", NewRequest(1, "", launcher="Build"), Launcher("Build", "make")
+        "t0.1",
+        NewRequest(1, "", launcher="Build", cols=cols),
+        Launcher("Build", "make"),
     )
     session = TerminalSession(
         spec, process, ProgramWatch(process, SessionName("Build"))
@@ -90,6 +92,14 @@ def test_the_exit_line_leaves_no_half_row_behind_it() -> None:
         NOTICE,
         "row 4: a full-screen drawing line",
     ]
+
+
+@pytest.mark.parametrize("cols", range(20, 41))
+def test_the_exit_line_is_whole_at_any_width(cols: int) -> None:
+    # A narrow terminal wraps the line, so it is read across its rows.
+    shown = "".join(_screen_after(b"", cols).text().split())
+
+    assert "".join(NOTICE.split()) in shown
 
 
 def test_a_held_screen_shows_no_cursor() -> None:

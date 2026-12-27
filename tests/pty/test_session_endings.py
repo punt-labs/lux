@@ -59,6 +59,15 @@ def test_a_failed_program_that_left_a_job_is_held_with_its_status() -> None:
     assert screen.index("failed") < screen.index("[process exited: status 3]")
 
 
+@pytest.mark.parametrize(
+    ("script", "state"),
+    [("echo done", "exited"), ("echo broke; exit 1", "held")],
+    ids=["exit-0", "exit-1"],
+)
+def test_a_launched_program_that_ends_at_once(script: str, state: str) -> None:
+    assert _run(["/bin/sh", "-c", script], script)[0] == state
+
+
 def test_a_shell_that_left_a_job_exits() -> None:
     state, _ = _run(["/bin/bash", "-c", LEAVE_A_JOB + "exit 0"], "")
 

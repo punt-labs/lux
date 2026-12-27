@@ -11,26 +11,61 @@ pytest.importorskip("pyghostty")
 
 from punt_lux.pty.hold_rule import HoldRule
 from punt_lux.pty.program_exit import ProgramExit
+from punt_lux.pty.record_fields import RecordFields
 from punt_lux.pty.session_lifecycle import SessionLifecycle
 from punt_lux.pty.session_state import SessionState
 from tests.pty.fake_process import FakeProcess
 
 
 @pytest.mark.parametrize(
-    ("command", "status", "alive_s", "held"),
+    ("command", "status", "held"),
     [
-        ("htop", 1, 60.0, True),
-        ("htop", -signal.SIGKILL, 60.0, True),
-        ("htop", 0, 4.9, True),
-        ("htop", 0, 5.0, False),
-        ("htop", -signal.SIGINT, 1.0, False),
-        ("htop", 130, 1.0, False),
-        ("", 127, 1.0, False),
+        ("htop", 1, True),
+        ("htop", -signal.SIGKILL, True),
+        ("htop", 0, False),
+        ("htop", -signal.SIGINT, False),
+        ("htop", 130, False),
+        ("", 127, False),
     ],
-    ids=["failed", "killed", "quick", "clean", "ctrl-c", "pipeline", "shell"],
+    ids=["failed", "killed", "clean", "ctrl-c", "pipeline", "shell"],
 )
-def test_the_rule(command: str, status: int, alive_s: float, held: bool) -> None:
-    assert HoldRule(command).holds(status, alive_s) is held
+def test_the_rule(command: str, status: int, held: bool) -> None:
+    assert HoldRule(command).holds(status) is held
+
+
+def test_a_program_that_never_started_is_held_whatever_its_status() -> None:
+    assert HoldRule("").holds(0, never_started=True)
+
+
+@pytest.mark.parametrize("ran_s", [0.0, 60.0], ids=["at-once", "after-a-minute"])
+@pytest.mark.parametrize(
+    ("status", "state"),
+    [(0, SessionState.EXITED), (1, SessionState.HELD)],
+    ids=["succeeded", "failed"],
+)
+def test_a_launched_program_is_kept_only_when_it_fails(
+    ran_s: float, status: int, state: SessionState
+) -> None:
+    clock = "punt_lux.pty.program_exit.time.monotonic"
+    process = FakeProcess()
+    with patch(clock, return_value=100.0):
+        program, lifecycle = _exit_of(process)
+    process.exit(status)
+
+    with patch(clock, return_value=100.0 + ran_s):
+        program.notice()
+
+    assert lifecycle.state is state
+
+
+def test_times_an_older_daemon_handed_over_are_taken_back() -> None:
+    # An older daemon also records when the program started; it is ignored.
+    program, _lifecycle = _exit_of(FakeProcess())
+    times = {"started": 12.0, "closed_at": 34.0, "status_at": 56.0}
+
+    program.resume(RecordFields(times))
+
+    assert program.record() == {"closed_at": 34.0, "status_at": 56.0}
 
 
 def _exit_of(process: FakeProcess) -> tuple[ProgramExit, SessionLifecycle]:

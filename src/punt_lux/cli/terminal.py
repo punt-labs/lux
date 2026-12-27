@@ -8,6 +8,8 @@ from typing import Annotated
 import typer
 
 from punt_lux.cli.terminal_launcher import launcher_app
+from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.service.terminal_report import TerminalReport
 from punt_lux.service.terminal_service import TerminalService
 
 terminal_app = typer.Typer(help="Manage the Lux terminal daemon and its launchers.")
@@ -54,5 +56,12 @@ class TerminalCommands:
     @staticmethod
     @terminal_app.command()
     def status() -> None:
-        """Read this machine's supervisor state without starting anything."""
-        typer.echo(f"luxd-pty {'' if TerminalService().is_active else 'not '}running")
+        """Say whether the daemon runs and how many terminals it holds.
+
+        Also says how many have a frame in Lux. Starts nothing and changes nothing.
+        """
+        if not TerminalService().is_active:
+            typer.echo("luxd-pty not running")
+            return
+        report = TerminalReport(LuxHome.resolve().pty_socket)
+        typer.echo(f"luxd-pty running: {report.sentence()}")

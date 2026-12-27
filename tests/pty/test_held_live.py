@@ -180,6 +180,20 @@ def test_a_missing_directory_is_held_and_says_so(
         viewer.close()
 
 
+@pytest.mark.parametrize(
+    ("status", "state"), [(0, "gone"), (1, "held")], ids=["exit-0", "exit-1"]
+)
+def test_a_launcher_that_ends_at_once_keeps_its_frame_only_when_it_fails(
+    daemon: Path, configure: Callable[..., None], status: int, state: str
+) -> None:
+    configure(f"exit {status}")
+    session = Viewer.launch(daemon)
+
+    _wait(lambda: _state(daemon, session) not in ("running", "exited"))
+
+    assert _state(daemon, session) == state
+
+
 def test_ctrl_c_on_tail_within_five_seconds_closes_the_frame(
     daemon: Path, configure: Callable[..., None], tmp_path: Path
 ) -> None:

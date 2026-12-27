@@ -62,14 +62,13 @@ Fidelity goals, each of which must be reachable:
 
 | Session | Ending | Held |
 |---|---|---|
-| launcher | non-zero status, early or late | yes |
-| launcher | status 0 within 5 s | yes |
-| launcher | status 0 after 5 s | no |
-| launcher | SIGINT, or status 130, within 5 s | no |
+| launcher | non-zero status | yes |
+| launcher | status 0, however soon | no |
+| launcher | SIGINT, or status 130 | no |
 | launcher | alive 1 s after closing its terminal | yes |
 | shell, including a launcher entry with an empty command | any of the above | no |
 
-Also: exactly 5 s; PTY closes before the status is known; status known before
+Also: PTY closes before the status is known; status known before
 the PTY closes; no signal is sent to the group before the status is read.
 
 ### Between the PTY closing and the status

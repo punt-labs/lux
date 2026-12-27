@@ -53,7 +53,7 @@ anything still refers to it.
 \begin{zed}
   DSTATE ::= running | awaiting | held | exited \\
   KIND ::= shellKind | launcherKind \\
-  STATUS ::= stFailed | stQuick | stClean | stInterrupt | stHungUp \\
+  STATUS ::= stFailed | stClean | stInterrupt | stHungUp \\
   RPHASE ::= ready | gone \\
   SYNC ::= synced | unsynced | listing \\
   WATCH ::= wnone | wpending | wacked
@@ -214,18 +214,18 @@ signalled and nobody is told. The daemon still lists and attaches the session.
   used' = used \\
   n? \in \dom daemon \\
   dstate~n? = awaiting \\
-  n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \} \implies
+  n? \in launched \land st? \in \{ stFailed , stHungUp \} \implies
     outcome' = outcome \oplus \{ n? \mapsto st? \} \\
-  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+  \lnot (n? \in launched \land st? \in \{ stFailed , stHungUp \})
     \implies outcome' = outcome \\
-  n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \} \implies
+  n? \in launched \land st? \in \{ stFailed , stHungUp \} \implies
     dstate' = dstate \oplus \{ n? \mapsto held \} \land endedEv' = endedEv \\
-  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+  \lnot (n? \in launched \land st? \in \{ stFailed , stHungUp \})
     \implies dstate' = dstate \oplus \{ n? \mapsto exited \} \\
-  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+  \lnot (n? \in launched \land st? \in \{ stFailed , stHungUp \})
     \land watch = wacked \implies
     endedEv' = endedEv \cup \{ (n? , daemon~n?) \} \\
-  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+  \lnot (n? \in launched \land st? \in \{ stFailed , stHungUp \})
     \land watch \neq wacked \implies endedEv' = endedEv \\
   daemon' = daemon \\
   scene' = scene \\
@@ -243,9 +243,8 @@ signalled and nobody is told. The daemon still lists and attaches the session.
 
 The child is reaped, or was hung up because it outlived its terminal by one
 second (\texttt{stHungUp}). \texttt{stFailed} is a non-zero status,
-\texttt{stQuick} status zero within five seconds of the start,
-\texttt{stClean} status zero later, and \texttt{stInterrupt} SIGINT or status
-130. A launcher is held on the first two and on a hang-up. A shell never is.
+\texttt{stClean} status zero, and \texttt{stInterrupt} SIGINT or status
+130. A launcher is held on a failure and on a hang-up. A shell never is.
 
 \begin{schema}{SweepClose}
   \Delta Sys \\

@@ -53,17 +53,17 @@ The daemon expands `~` in `cwd`. A missing directory is printed in the
 terminal and the command does not run, with status 127. A program started in
 the wrong directory can act on the wrong files.
 
-## When the program is missing or exits at once
+## When the program fails
 
-A launcher's session is **held** when its program exits with a non-zero status,
-or within 5 seconds of starting. A held session keeps its frame and screen,
-ends with `[process exited: status 127]`, and goes when the user closes the
-frame (×, DES-109). Any other exit closes the frame, as `exit` does today.
+A launcher's session is **held** when its program exits with a non-zero status
+(DES-157). A held session keeps its frame and screen, ends with
+`[process exited: status 127]`, and goes when the user closes the frame (×,
+DES-109). Any other exit closes the frame, however briefly the program ran.
 
 Two cases are never held, unless the session's program never started:
 
 - A session with an empty command. It is a shell, whatever its name.
-- A program ended by Ctrl-C, even within 5 seconds. The daemon reads the
+- A program ended by Ctrl-C. The daemon reads the
   shell's status: killed by SIGINT (`tail -f`, which bash runs in its own
   place) or status 130 (a pipeline). A list such as `tail -f x; true` returns
   1 in bash after Ctrl-C, so it is held.
@@ -74,9 +74,8 @@ frame is the only place that says why. The child tells the daemon so itself,
 because a shell that did start can also end with status 127.
 
 A program can end while a child it started still holds the terminal. One
-second after its status is known, the session ends by the same rule. The time
-alive is measured to when the status was first seen. Output from that second
-is shown; later output of a background job is lost. A job the program left in
+second after its status is known, the session ends by the same rule. Output
+from that second is shown; later output of a background job is lost. A job the program left in
 its own process group is ended: the group gets SIGHUP as soon as the program
 exits, and SIGKILL 0.3 seconds later. A job in a group of its own, as an
 interactive shell gives each job, survives.
@@ -226,14 +225,14 @@ both raise the terminal wire version. Paths: `pty/` is `src/punt_lux/pty/`;
 
 | Slice | Write set | Starts from this failing test |
 |---|---|---|
-| 1. A program in the file appears and starts; early or failed exit is held | new `pty/launcher.py`, `launcher_file.py`, `launcher_catalogue.py`, `launcher_menu.py` (replaces `menu_projection.py`); `pty/` `session_spec`, `core`, `live_sessions`, `session_labels`, `session_state`, `session_lifecycle`, `session_watchers`, `process_factory`, `holder`, `pty_spawn`, `program_exit`, `session`, `session_roster`, `control_dispatch`, `server`, `session_watch`, `terminal_keeper`, `menu_listener`, `sync_plan`, `listed_session`, `session_listing`; `stream/control.py`, `session_events.py` (the `launchers` event fails `SessionEvent.from_dict`), new `launcher_requests.py`; for `leading`: `model/session_callback.py`, `menu_action.py`, `ops/callbacks.py`, `callback_fields.py`, `client/callback.py`, `_callback_ops.py`, `rest/menus.py`, `hub/member_entries.py`, `item_labels.py`; `docs/specs/terminal_lifecycle.tex`; `docs/architecture/terminal-lifecycle.md`, `system.tex` | A private daemon with one `[[launcher]]` added after start: `new` naming it runs the program. Today it is `not_found`. |
+| 1. A program in the file appears and starts; a failed exit is held | new `pty/launcher.py`, `launcher_file.py`, `launcher_catalogue.py`, `launcher_menu.py` (replaces `menu_projection.py`); `pty/` `session_spec`, `core`, `live_sessions`, `session_labels`, `session_state`, `session_lifecycle`, `session_watchers`, `process_factory`, `holder`, `pty_spawn`, `program_exit`, `session`, `session_roster`, `control_dispatch`, `server`, `session_watch`, `terminal_keeper`, `menu_listener`, `sync_plan`, `listed_session`, `session_listing`; `stream/control.py`, `session_events.py` (the `launchers` event fails `SessionEvent.from_dict`), new `launcher_requests.py`; for `leading`: `model/session_callback.py`, `menu_action.py`, `ops/callbacks.py`, `callback_fields.py`, `client/callback.py`, `_callback_ops.py`, `rest/menus.py`, `hub/member_entries.py`, `item_labels.py`; `docs/specs/terminal_lifecycle.tex`; `docs/architecture/terminal-lifecycle.md`, `system.tex` | A private daemon with one `[[launcher]]` added after start: `new` naming it runs the program. Today it is `not_found`. |
 | 2. Removed entries leave the menu; problems and refused clicks are shown | `commands/callback_unregister.py` and its four doors; `hub/client_lifecycle.py`, `presence_writes.py`, `listener_slot.py`; `pty/launcher_menu.py`, `terminal_scenes.py` | An entry deleted from the file is gone from `menu_ls`. |
 | 4. The element's `command` field is deleted | `model/elements/terminal.py`, `terminal_placement.py`; `stream/attach.py`, `control.py`; `display/terminal/`; `PROTOCOL_VERSION`; plugin skills | A scene that sends `command` is refused. |
 | 3. `launcher add`, `ls`, `remove`, and `hosts` | new `commands/terminal_launcher_*.py`, `ops/launcher_requests.py`; `cli/terminal.py`, `tools/`, `rest/`, `client/`; `pty/launcher.py`, `launcher_catalogue.py`, `relayed_request.py`, `terminal_requests.py`, `control_dispatch.py`; `stream/launcher_requests.py`, `control.py` | `add` with the gate off is `rejected` at the daemon socket. |
 
 Slice 1 also tests: each row of the broken-file table, the change throttle with a
 fake clock, a program on PATH only through a startup file, Ctrl-C on `tail -f`
-within 5 seconds closing the frame, a shell that is never held, and a held
+closing the frame, a shell that is never held, and a held
 session that resizes. Until slice 3, an entry with `hosts` is skipped as an
 unknown key.
 

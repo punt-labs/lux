@@ -1,0 +1,134 @@
+results:
+    - mission: m-2026-12-27-024
+      round: 1
+      created_at: "2026-12-27T09:14:15Z"
+      author: mdm
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/pty/hold_rule.py
+          added: 5
+          removed: 7
+        - path: src/punt_lux/pty/program_exit.py
+          added: 2
+          removed: 10
+        - path: tests/pty/test_held_live.py
+          added: 14
+          removed: 0
+        - path: tests/pty/test_hold_rule.py
+          added: 46
+          removed: 11
+        - path: tests/pty/test_session_endings.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/cli/terminal.py
+          added: 24
+          removed: 2
+        - path: src/punt_lux/pty/terminal_census.py
+          added: 79
+          removed: 0
+        - path: tests/pty/test_terminal_census.py
+          added: 124
+          removed: 0
+        - path: tests/cli/test_terminal_status.py
+          added: 43
+          removed: 0
+      evidence:
+        - name: 'exit rule tests failed first: exit 0 at once was HELD'
+          status: pass
+        - name: 'status tests failed first: output was only ''luxd-pty running'''
+          status: pass
+        - name: touched tests pass (.tmp/tests.txt); lint, type, check-coupling pass (.tmp/gate.txt)
+          status: pass
+        - name: real hand-over installed build to this one keeps 2 terminals; reverse refused, programs kept
+          status: pass
+        - name: 'private daemon on demo-stack Hub: exit 0 closed, exit 1 held, status printed counts'
+          status: pass
+        - name: 'check-oo: every delta PASS but baseline stale, so the commit hook refuses; nothing committed'
+          status: fail
+      open_questions:
+        - Leader must run make update-oo and make the two commits; the run rules reserve .punt-labs/oo-ratchet/ for the leader
+        - '''shown in Lux'' means the Hub holds a live window; a stopped Display still counts'
+    - mission: m-2026-12-27-024
+      round: 2
+      created_at: "2026-12-27T09:23:24Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: src/punt_lux/cli/terminal.py
+          added: 11
+          removed: 2
+        - path: src/punt_lux/pty/census_entry.py
+          added: 31
+          removed: 0
+        - path: src/punt_lux/pty/hold_rule.py
+          added: 5
+          removed: 7
+        - path: src/punt_lux/pty/program_exit.py
+          added: 2
+          removed: 10
+        - path: src/punt_lux/pty/terminal_census.py
+          added: 79
+          removed: 0
+        - path: src/punt_lux/service/terminal_report.py
+          added: 70
+          removed: 0
+        - path: tests/cli/test_terminal_status.py
+          added: 60
+          removed: 0
+        - path: tests/pty/test_held_live.py
+          added: 14
+          removed: 0
+        - path: tests/pty/test_hold_rule.py
+          added: 46
+          removed: 11
+        - path: tests/pty/test_session_endings.py
+          added: 9
+          removed: 0
+        - path: tests/pty/test_terminal_census.py
+          added: 124
+          removed: 0
+        - path: tests/service/test_terminal_report.py
+          added: 50
+          removed: 0
+      evidence:
+        - name: commits 52a98601 and 70718b07
+          status: pass
+        - name: wording and missing-engine tests failed first (.tmp/red2.txt), pass now (.tmp/tests.txt)
+          status: pass
+        - name: lint, type, check-layers pass (.tmp/gate.txt); oo, coupling, suppressions, layers pass (.tmp/ratchets.txt)
+          status: pass
+        - name: 'real status command on demo-stack Hub: 2 of 2, 3 of 3, frozen daemon said plainly'
+          status: pass
+    - mission: m-2026-12-27-024
+      round: 3
+      created_at: "2026-12-27T09:43:56Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: src/punt_lux/pty/terminal_census.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/service/terminal_report.py
+          added: 5
+          removed: 1
+        - path: tests/cli/test_terminal_status.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_terminal_census.py
+          added: 2
+          removed: 1
+        - path: tests/service/test_terminal_report.py
+          added: 32
+          removed: 2
+      evidence:
+        - name: commit ad42cb6d
+          status: pass
+        - name: six new or changed assertions failed first (.tmp/red3.txt), including the cwd shadow running
+          status: pass
+        - name: 17 tests of the touched files pass, integration included (.tmp/tests.txt)
+          status: pass
+        - name: lint, type, check-layers, suppressions pass (.tmp/gate.txt); update-oo and update-coupling accepted
+          status: pass

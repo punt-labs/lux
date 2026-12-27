@@ -134,7 +134,7 @@ restarts after a crash.
 | `lux terminal uninstall` | Stops the service, ending its shells, and removes it. |
 | `lux terminal restart` | Moves the service to the installed version, keeping its shells. Says which it kept, or why it could not. |
 | `lux terminal restart --end-programs` | Restarts the service and ends its shells. |
-| `lux terminal status` | Shows the service state without starting anything. |
+| `lux terminal status` | Says whether the service runs, how many terminals it holds and how many have a frame in Lux. Starts nothing. |
 
 </details>
 

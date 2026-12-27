@@ -39,7 +39,6 @@ class ProgramExit:
     _process: ProcessPort
     _lifecycle: SessionLifecycle
     _rule: HoldRule
-    _started: float
     _closed_at: float  # infinite while the program's terminal is open
     _status_at: float  # infinite until the program's status is known
 
@@ -48,21 +47,15 @@ class ProgramExit:
     ) -> Self:
         self = super().__new__(cls)
         self._process, self._lifecycle, self._rule = process, lifecycle, rule
-        self._started = time.monotonic()
         self._closed_at = self._status_at = math.inf
         return self
 
     def record(self) -> dict[str, object]:
         """Return the times a hand-over keeps; ``monotonic`` survives ``exec``."""
-        return {
-            "started": self._started,
-            "closed_at": self._closed_at,
-            "status_at": self._status_at,
-        }
+        return {"closed_at": self._closed_at, "status_at": self._status_at}
 
     def resume(self, fields: RecordFields) -> None:
         """Take back the times of a session that began before this code did."""
-        self._started = fields.number("started")
         self._closed_at = fields.number("closed_at")
         self._status_at = fields.number("status_at")
 
@@ -76,9 +69,8 @@ class ProgramExit:
         self._process.close()  # retain the screen, not an exhausted master FD
         if status is None:  # it outlived its terminal and is hung up
             return self._end("", held=self._rule.holds_hung_up())
-        alive_s = self._status_at - self._started
         never = self._process.never_started
-        held = self._rule.holds(status, alive_s, never_started=never)
+        held = self._rule.holds(status, never_started=never)
         # A death by signal reads as shells report it.
         shown = status if status >= 0 else 128 - status
         return self._end(f": status {shown}" if held else "", held=held)
@@ -95,8 +87,9 @@ class ProgramExit:
 
     def _end(self, detail: str, *, held: bool) -> bytes:
         self._lifecycle.state = SessionState.HELD if held else SessionState.EXITED
-        # Erase what the program had on the rest of the line's row.
-        line = f"\r\n\x1b[?2026l\x1b[2m[process exited{detail}]\x1b[0m\x1b[K"
+        # Erase the program's row first: after text that fills the row the cursor
+        # stays on its last cell, so erasing then would take that character.
+        line = f"\r\n\x1b[?2026l\x1b[K\x1b[2m[process exited{detail}]\x1b[0m"
         if held:  # it takes no input, so it shows no cursor
             line += "\x1b[?25l"
         return self.PLAIN + line.encode()

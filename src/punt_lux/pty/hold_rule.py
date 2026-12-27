@@ -9,25 +9,23 @@ from typing import ClassVar
 
 @dataclass(frozen=True, slots=True)
 class HoldRule:
-    """Decide from the command, the status and the time alive.
+    """Decide from the command and the status.
 
     A program that never started, for a directory that could not be entered or
     a shell that could not be run, is always held, since nothing ran.
     Otherwise a shell (an empty command) is never held, nor is a program ended
     by Ctrl-C: killed by SIGINT, or status 130 from the shell that ran a
-    pipeline.
+    pipeline. Any other program is held when it fails; success closes its frame,
+    however briefly it ran.
     """
 
     command: str
 
-    QUICK_S: ClassVar[float] = 5.0
     INTERRUPTED: ClassVar[frozenset[int]] = frozenset(
         {-signal.SIGINT, 128 + signal.SIGINT}
     )
 
-    def holds(
-        self, status: int, alive_s: float, *, never_started: bool = False
-    ) -> bool:
+    def holds(self, status: int, *, never_started: bool = False) -> bool:
         """Say whether a program that ended with ``status`` is held.
 
         ``status`` is negative for a death by signal.
@@ -36,7 +34,7 @@ class HoldRule:
             return True
         if not self.command or status in self.INTERRUPTED:
             return False
-        return status != 0 or alive_s < self.QUICK_S
+        return status != 0
 
     def holds_hung_up(self) -> bool:
         """Say whether a program that outlived its terminal is held."""
