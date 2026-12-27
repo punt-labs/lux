@@ -118,12 +118,7 @@ class FontsMenu:
 
     @staticmethod
     def _size_entries(font: FontChoice) -> list[MenuEntry]:
-        """Return the size in force, then the steps from it.
-
-        Each step moves the lines under a still pointer. The size above Larger is
-        inert, and a rule holds Reset off Smaller, so a run of clicks that drifts
-        off its line does not undo itself.
-        """
+        """Return the size in force, then the steps from it."""
         return [
             MenuItem.caption(f"{font.points:g} pt"),
             RepeatItem(MenuItem("Larger", font.grow, enabled=font.can_grow)),

@@ -182,6 +182,7 @@ class PopupFlags:
     """ImGui's ``PopupFlags_`` enum, narrowed to the any-popup question."""
 
     any_popup_id = Flag(128)
+    any_popup = Flag(384)
 
 
 @final
@@ -235,6 +236,11 @@ class FakeStyle:
     def item_spacing(self) -> Vec2:
         """Return the gap ImGui leaves between items on a line."""
         return Vec2(8.0, 4.0)
+
+    @property
+    def font_size_base(self) -> float:
+        """Return the size text is drawn at before the desktop's scale."""
+        return 12.0
 
     @property
     def frame_padding(self) -> Vec2:
@@ -716,6 +722,12 @@ class FakeImGui:
         value = len(label) * 7919 + sum(map(ord, label))
         self._ids[value] = label
         return value
+
+    def push_font(self, _font: object, _size: float) -> None:
+        """Accept a font push."""
+
+    def pop_font(self) -> None:
+        """Accept a font pop."""
 
     def get_font_size(self) -> float:
         """Return the font size: the side of ImGui's close button."""

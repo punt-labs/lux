@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Protocol, Self, final
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, ClassVar, Protocol, Self, final
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 __all__ = ["Scale", "ScaledStyle"]
 
@@ -38,6 +42,22 @@ class Scale:
         ``text`` is the interface's text size as a multiple of its default size.
         """
         cls._factor = style.font_scale_dpi * text
+
+    @classmethod
+    def factor(cls) -> float:
+        """Return the factor in force."""
+        return cls._factor
+
+    @classmethod
+    @contextmanager
+    def at(cls, factor: float) -> Generator[None]:
+        """Turn sizes at ``factor`` for a ``with`` block."""
+        worn = cls._factor
+        cls._factor = factor
+        try:
+            yield
+        finally:
+            cls._factor = worn
 
     @classmethod
     def px(cls, size: float) -> float:

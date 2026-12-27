@@ -26,7 +26,7 @@ _FORCE_AUTO_HINT = 1 << 2
 
 
 class _BoldFace:
-    """Draw a ``with`` block in the bold of the face in force, if one is loaded."""
+    """Draw a ``with`` block in the bold of the face in force, at the size in force."""
 
     __slots__ = ("_is_pushed",)
 
@@ -41,7 +41,7 @@ class _BoldFace:
         from imgui_bundle import imgui
 
         if FontLoader.face is not None:
-            imgui.push_font(FontLoader.face.bold, FontLoader.size)
+            imgui.push_font(FontLoader.face.bold, 0.0)  # keeps the size
             self._is_pushed = True
 
     def __exit__(

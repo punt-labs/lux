@@ -12242,9 +12242,10 @@ terminals too.
    so the terminal's face and size are a second `FontChoice` in the same menu. It
    is part of the one menu model, so the World menu has it too.
 2. *A step leaves the menu open.* Choosing a size means trying several.
-   `RepeatItem` is a menu line whose click does not close the menu. Because the
-   lines move as the text grows, the inert size line is above Larger and a rule
-   separates Reset from Smaller.
+   `RepeatItem` is a menu line whose click does not close the menu. `SteadyText`
+   draws the menu bar and the World panel at the size they had when a menu
+   opened, until it closes, so the line stays under the pointer that clicks it.
+   Everything else on the screen takes the new size at once.
 3. *Points, saved as such.* `interface_face` (`"inter"` or `"system"`) and
    `interface_size` (7 to 24 points, steps of 1) are settings in `display.toml`.
    The default is 13 on macOS and 10.5 on Linux, which is what DES-127 drew: at 72

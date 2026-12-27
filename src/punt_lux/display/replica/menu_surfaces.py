@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.menus import GuardedMenu, MenuBar, WorldPanel
+from punt_lux.display.menus.steady_text import SteadyText
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -26,23 +27,27 @@ class MenuSurfaces:
 
     _bar: GuardedMenu
     _panel: WorldPanel
+    _text: SteadyText
     _world: GuardedMenu
-    __slots__ = ("_bar", "_panel", "_world")
+    __slots__ = ("_bar", "_panel", "_text", "_world")
 
     def __new__(cls, *, menu_model: Callable[[], MenuModel]) -> Self:
         self = super().__new__(cls)
         self._bar = GuardedMenu(MenuBar(), menu_model)
         self._panel = WorldPanel()
+        self._text = SteadyText()
         self._world = GuardedMenu(self._panel, menu_model)
         return self
 
     def render_bar(self, imgui: Any) -> None:
         """Render the menu model as the application menu bar."""
-        self._bar.draw(imgui)
+        with self._text.holding(imgui):
+            self._bar.draw(imgui)
 
     def render_world_panel(self, imgui: Any) -> None:
         """Render the menu model in the World panel, while open."""
-        self._world.draw(imgui)
+        with self._text.holding(imgui):
+            self._world.draw(imgui)
 
     def check_world_menu_background_click(self, imgui: Any) -> None:
         """Toggle the World panel on a background left click."""
