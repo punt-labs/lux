@@ -6475,11 +6475,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/terminal/buffer.py": {
-    "efferent_coupling": 7.0,
+    "efferent_coupling": 9.0,
     "public_names": 5.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.533,
-    "avg_lcom": 0.533
+    "max_lcom": 0.444,
+    "avg_lcom": 0.444
   },
   "src/punt_lux/display/terminal/cancelled_attaches.py": {
     "efferent_coupling": 2.0,
@@ -6520,8 +6520,8 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.0,
-    "avg_lcom": 0.0
+    "max_lcom": 0.5,
+    "avg_lcom": 0.5
   },
   "src/punt_lux/display/terminal/cursor.py": {
     "efferent_coupling": 2.0,
@@ -6698,6 +6698,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/display/terminal/screen_text.py": {
+    "efferent_coupling": 4.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.167,
+    "avg_lcom": 0.167
+  },
   "src/punt_lux/display/terminal/selection.py": {
     "efferent_coupling": 1.0,
     "public_names": 1.0,
@@ -6723,8 +6730,15 @@
     "efferent_coupling": 8.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.446,
-    "avg_lcom": 0.446
+    "max_lcom": 0.48,
+    "avg_lcom": 0.48
+  },
+  "src/punt_lux/display/terminal/viewport.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/display/terminal_name_box.py": {
     "efferent_coupling": 8.0,
@@ -10233,6 +10247,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/terminal/ffi_clipboard.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/terminal/ffi_snapshot.py": {
     "efferent_coupling": 1.0,
     "public_names": 11.0,
@@ -10241,7 +10262,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/terminal/ffi_terminal.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,

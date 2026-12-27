@@ -21,12 +21,14 @@ class Selection:
     """Drag, word and line selection for one terminal."""
 
     _term: Terminal
-    _anchor: Cell | None
+    _anchor: Cell | None  # None outside a drag
+    _has_left: bool  # whether this drag has been outside its first cell
 
     def __new__(cls, term: Terminal) -> Self:
         self = super().__new__(cls)
         self._term = term
         self._anchor = None  # screen coordinates: survive scrolling
+        self._has_left = False
         return self
 
     @property
@@ -36,20 +38,29 @@ class Selection:
     def start_drag(self, at_screen: Cell) -> None:
         """Begin a drag at a screen cell; clears any existing selection."""
         self._anchor = at_screen
+        self._has_left = False
         self.clear()
 
     def extend_drag(self, to_screen: Cell) -> None:
-        if self._anchor is not None and to_screen != self._anchor:
+        if self._anchor is None:
+            return
+        self._has_left = self._has_left or to_screen != self._anchor
+        if self._has_left:  # back at the start, the selection is that one cell
             self._set(self._anchor, to_screen, "screen")
 
-    def end_drag(self) -> None:
+    def end_drag(self) -> bool:
+        """End any drag; true if it selected something."""
+        has_selected = self._anchor is not None and self._has_left
         self._anchor = None
+        return has_selected
 
-    def select_word(self, at_viewport: Cell) -> None:
-        self._select_unit("Word", at_viewport)
+    def select_word(self, at_viewport: Cell) -> bool:
+        """Select the word there; false if there is none."""
+        return self._select_unit("Word", at_viewport)
 
-    def select_line(self, at_viewport: Cell) -> None:
-        self._select_unit("Line", at_viewport)
+    def select_line(self, at_viewport: Cell) -> bool:
+        """Select the line there; false if there is none."""
+        return self._select_unit("Line", at_viewport)
 
     def clear(self) -> None:
         lib.ghostty_terminal_set(
@@ -74,7 +85,7 @@ class Selection:
             handle(self._term), lib.GHOSTTY_TERMINAL_OPT_SELECTION, sel
         )
 
-    def _select_unit(self, kind: Literal["Word", "Line"], at: Cell) -> None:
+    def _select_unit(self, kind: Literal["Word", "Line"], at: Cell) -> bool:
         sel = init_sized("GhosttySelection")
         ref = self._term.ref(*at, "viewport")[0]
         if kind == "Word":
@@ -89,3 +100,4 @@ class Selection:
             lib.ghostty_terminal_set(
                 handle(self._term), lib.GHOSTTY_TERMINAL_OPT_SELECTION, sel
             )
+        return bool(result == 0)

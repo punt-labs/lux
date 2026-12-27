@@ -26,21 +26,14 @@ from punt_lux.display.terminal.buffer import (
     Input,
     MouseFrame,
     RenderState,
-    Selection,
+    ScreenText,
     TerminalBuffer,
 )
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.sizing import ViewSizing
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.terminal.colours import TerminalColours
-from punt_lux.terminal.ffi import (
-    Terminal,
-    ffi,
-    handle,
-    lib,
-    scroll_viewport,
-    string_value,
-)
+from punt_lux.terminal.ffi import Terminal, lib, string_value
 
 __all__ = ["TerminalView"]
 
@@ -167,7 +160,7 @@ class TerminalView:
         if focused and (hovered or not imgui.is_mouse_clicked(imgui.MouseButton_.left)):
             self._handle_keys()
         captured = self._buffer.input.mouse_captured
-        if any((hovered, self._buffer.selection.dragging, captured)):
+        if any((hovered, self._buffer.screen.dragging, captured)):
             self._handle_mouse(grid, hovered=hovered)
         self._buffer.state.update()
         self._painter.paint(self._buffer.state, grid, focused=focused)
@@ -190,29 +183,16 @@ class TerminalView:
 
     # -- keyboard ------------------------------------------------------------
     def _handle_keys(self) -> None:
-        """Chords the Display claimed stay with it; clipboard and scrollback next."""
+        """Chords the Display claimed stay with it; then ours, then the program's."""
         if KeyClaims.shared().any_claimed:
             return
-        if self._clipboard_shortcut():
-            return
-        io = imgui.get_io()
-        if io.key_shift and imgui.is_key_pressed(imgui.Key.page_up):
-            self._scroll_by(-self._sizing.actual[1] // 2)
-            return
-        if io.key_shift and imgui.is_key_pressed(imgui.Key.page_down):
-            self._scroll_by(self._sizing.actual[1] // 2)
+        if self._buffer.screen.take_chord(self.rows):
             return
         if self._buffer.input.poll_keyboard():
-            self._buffer.selection.clear()
-            if not self._buffer.term.get("viewport_active", "bool"):
-                scroll_viewport(self._buffer.term, lib.GHOSTTY_SCROLL_VIEWPORT_BOTTOM)
-
-    def _clipboard_shortcut(self) -> bool:
-        return self._buffer.clipboard()
+            self._buffer.screen.typed()
 
     # -- mouse ---------------------------------------------------------------
     def _handle_mouse(self, grid: CellGrid, *, hovered: bool) -> None:
-        mouse = imgui.get_mouse_pos()
         if self._buffer.input.program_wants_mouse(hovered=hovered):
             self._buffer.input.poll_mouse(
                 MouseFrame.at_pointer(
@@ -224,59 +204,18 @@ class TerminalView:
             return
         if hovered and (wheel := imgui.get_io().mouse_wheel):
             self._wheel(wheel)
-        self._select_with_mouse(grid, mouse, hovered=hovered)
+        cols, rows = self.size
+        self._buffer.screen.follow_mouse(grid, (cols, rows), hovered=hovered)
 
     def _wheel(self, wheel: float) -> None:
         """Scroll back, or send arrows to an alternate-screen program (xterm 1007)."""
-        if self._on_alternate_screen() and self._buffer.term.mode(1007):
+        screen = self._buffer.screen
+        if screen.on_alternate_screen and self._buffer.term.mode(1007):
             key = lib.GHOSTTY_KEY_ARROW_UP if wheel > 0 else lib.GHOSTTY_KEY_ARROW_DOWN
             for _ in range(WHEEL_SCROLL_LINES):
                 self._buffer.input.key(key, 0, None, lib.GHOSTTY_KEY_ACTION_PRESS)
         else:
-            self._scroll_by(-WHEEL_SCROLL_LINES if wheel > 0 else WHEEL_SCROLL_LINES)
-
-    def _select_with_mouse(
-        self, grid: CellGrid, mouse: ImVec2, *, hovered: bool
-    ) -> None:
-        left = imgui.MouseButton_.left
-        col, row = grid.cell_at(
-            mouse.x, mouse.y, self._sizing.actual[0], self._sizing.actual[1]
-        )
-        if hovered and imgui.is_mouse_clicked(left):
-            clicks = imgui.get_mouse_clicked_count(left)
-            if clicks >= 3:
-                self._buffer.selection.select_line((col, row))
-            elif clicks == 2:
-                self._buffer.selection.select_word((col, row))
-            else:
-                self._buffer.selection.start_drag((col, row + self._viewport_top()))
-        elif self._buffer.selection.dragging and imgui.is_mouse_down(left):
-            if mouse.y < grid.origin.y:  # dragging past an edge scrolls
-                self._scroll_by(-1)
-            elif mouse.y > grid.origin.y + self._sizing.actual[1] * grid.cell_h:
-                self._scroll_by(1)
-            self._buffer.selection.extend_drag((col, row + self._viewport_top()))
-        if imgui.is_mouse_released(left):
-            self._buffer.selection.end_drag()
-
-    # -- viewport ------------------------------------------------------------
-    def _scroll_by(self, rows: int) -> None:
-        scroll_viewport(self._buffer.term, lib.GHOSTTY_SCROLL_VIEWPORT_DELTA, rows)
-
-    def _viewport_top(self) -> int:
-        """Rows of scrollback above the viewport (viewport row + this = screen row)."""
-        bar = ffi.new("GhosttyTerminalScrollbar*")
-        lib.ghostty_terminal_get(
-            handle(self._buffer.term), lib.GHOSTTY_TERMINAL_DATA_SCROLLBAR, bar
-        )
-        return int(bar.offset)
-
-    def _on_alternate_screen(self) -> bool:
-        screen = ffi.new("int*")
-        lib.ghostty_terminal_get(
-            handle(self._buffer.term), lib.GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, screen
-        )
-        return bool(screen[0] == lib.GHOSTTY_TERMINAL_SCREEN_ALTERNATE)
+            screen.scroll_by(-WHEEL_SCROLL_LINES if wheel > 0 else WHEEL_SCROLL_LINES)
 
     @property
     def term(self) -> Terminal:
@@ -291,8 +230,8 @@ class TerminalView:
         return self._buffer.input
 
     @property
-    def selection(self) -> Selection:
-        return self._buffer.selection
+    def screen(self) -> ScreenText:
+        return self._buffer.screen
 
     @property
     def on_input(self) -> Callable[[bytes], None]:
