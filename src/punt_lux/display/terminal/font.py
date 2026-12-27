@@ -15,6 +15,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.point_size import PointSize
 from punt_lux.display.terminal.fallback_fonts import FallbackFonts
+from punt_lux.display.terminal.font_atlas import FontAtlas, FontRejectedError
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
@@ -33,11 +34,16 @@ class _WornFace:
     Entered for every run of text, where a generator would cost far more.
     """
 
+    # None when the face did not load; the block then keeps the current font.
     _face: imgui.ImFont | None
     _size: float  # 0.0 keeps the size in use
     __slots__ = ("_face", "_size")
 
-    def __new__(cls, face: imgui.ImFont | None, size: float) -> Self:
+    def __new__(
+        cls,
+        face: imgui.ImFont | None,  # PY-TS-14 OK: None when it did not load
+        size: float,
+    ) -> Self:
         self = super().__new__(cls)
         self._face = face
         self._size = size
@@ -69,7 +75,8 @@ class TerminalFont:
         (True, True): _FACES / "JetBrainsMono-BoldItalic.ttf",
     }
     LINE_HEIGHT: ClassVar[float] = 1.32  # ascent plus descent of the faces, in ems
-    font: ClassVar[imgui.ImFont | None] = None  # the regular face
+    # The regular face. None when it did not load; text then keeps the UI font.
+    font: ClassVar[imgui.ImFont | None] = None
     _styled: ClassVar[dict[tuple[bool, bool], imgui.ImFont]] = {}
     # ImGui sizes a face by its line height, and points name its em.
     size: ClassVar[float] = PointSize.TERMINAL.pixels * LINE_HEIGHT
@@ -77,22 +84,26 @@ class TerminalFont:
     @classmethod
     def load(cls) -> None:
         """Add the faces to ImGui's atlas. Call from the font-loading callback."""
+        cls.font, cls._styled = None, {}
+        atlas = FontAtlas(imgui.get_io().fonts)
+        fallbacks = FallbackFonts(atlas, PointSize.TERMINAL.pixels)
         regular, *styled = cls.FILES.items()
-        if not regular[1].exists():
-            logger.warning("no terminal font at %s; using the UI font", regular[1])
+        try:
+            cls.font = cls._add(atlas, regular[1], fallbacks, bold=False)
+        except FontRejectedError as error:
+            logger.warning("terminal text uses the UI font: %s", error)
             return
-        fallbacks = FallbackFonts(imgui.get_io().fonts, PointSize.TERMINAL.pixels)
-        cls.font = cls._add(regular[1], fallbacks, bold=False)
-        cls._styled = {}
         for (bold, italic), path in styled:
-            if path.exists():
-                cls._styled[bold, italic] = cls._add(path, fallbacks, bold=bold)
-            else:
-                logger.warning("no terminal font at %s; using the regular face", path)
+            try:
+                cls._styled[bold, italic] = cls._add(atlas, path, fallbacks, bold=bold)
+            except FontRejectedError as error:
+                logger.warning("terminal text uses the regular face: %s", error)
 
     @classmethod
-    def _add(cls, path: Path, fallbacks: FallbackFonts, *, bold: bool) -> imgui.ImFont:
-        face = imgui.get_io().fonts.add_font_from_file_ttf(str(path), cls.size)
+    def _add(
+        cls, atlas: FontAtlas, path: Path, fallbacks: FallbackFonts, *, bold: bool
+    ) -> imgui.ImFont:
+        face = atlas.add_file(str(path), cls.size, imgui.ImFontConfig())
         merged = fallbacks.merge(bold=bold)
         logger.info("terminal font: %s + %d fallbacks", path.name, merged)
         return face

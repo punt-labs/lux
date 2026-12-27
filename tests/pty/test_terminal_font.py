@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import os
 import struct
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
@@ -11,9 +13,10 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.point_size import PointSize
 from punt_lux.display.terminal import font
-from punt_lux.display.terminal.fallback_fonts import FallbackFonts
+from punt_lux.display.terminal.fallback_fonts import FallbackFace, FallbackFonts
 from punt_lux.display.terminal.painter import CellGrid
 
 _MENLO = "/System/Library/Fonts/Menlo.ttc"
@@ -74,15 +77,6 @@ def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> 
         assert config.merge_mode
         if "Emoji" in call.args[0]:
             assert config.font_loader_flags == 1 << 8  # FreeType's LoadColor
-
-
-def test_missing_primary_font_leaves_ui_font_in_place() -> None:
-    with (
-        patch("punt_lux.display.terminal.font.Path.exists", return_value=False),
-        patch("punt_lux.display.terminal.font.imgui.get_io") as get_io,
-    ):
-        font.TerminalFont.load()
-    get_io.assert_not_called()
 
 
 # Claude Code's tree corner and mode arrows, and a joined-squares mark.
@@ -251,12 +245,125 @@ def test_every_face_falls_back_for_what_it_lacks(
         assert imgui.get_font().is_glyph_in_font(codepoint)
 
 
-def test_a_missing_bold_face_leaves_bold_text_in_the_regular_one(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, request: pytest.FixtureRequest
-) -> None:
-    files = {**font.TerminalFont.FILES, (True, False): tmp_path / "absent.ttf"}
-    monkeypatch.setattr(font.TerminalFont, "FILES", files)
-    request.getfixturevalue("loaded")
+_REGULAR = font.TerminalFont.FILES[False, False]
+_BROKEN = ("corrupt", "truncated", "empty", "unreadable", "directory", "absent")
+_ONLY_DEJAVU = 0x21BA  # JetBrains Mono lacks it
 
+
+@pytest.fixture(params=_BROKEN)
+def broken(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
+    """Return the path of a font file that cannot be loaded."""
+    path = tmp_path / f"{request.param}.ttf"
+    match request.param:
+        case "corrupt":
+            path.write_bytes(b"not a font" * 500)
+        case "truncated":
+            path.write_bytes(_REGULAR.read_bytes()[:4000])
+        case "empty":
+            path.touch()
+        case "unreadable":
+            path.write_bytes(_REGULAR.read_bytes())
+            path.chmod(0)
+            if os.access(path, os.R_OK):
+                pytest.skip("this user can read every file")
+        case "directory":
+            path.mkdir()
+        case _:
+            assert request.param == "absent"
+    return path
+
+
+@pytest.fixture
+def atlas(monkeypatch: pytest.MonkeyPatch) -> Iterator[imgui.ImFontAtlas]:
+    """Return a real atlas holding only the font of the interface."""
+    imgui.create_context()
+    io = imgui.get_io()
+    io.set_ini_filename(None)
+    io.display_size = imgui.ImVec2(800.0, 600.0)
+    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    io.fonts.add_font_default()
+    dejavu = FallbackFace(str(FontLoader.SYMBOLS))
+    monkeypatch.setattr(FallbackFonts, "FACES", (dejavu,))
+    monkeypatch.setattr(font.TerminalFont, "font", None)
+    monkeypatch.setattr(font.TerminalFont, "_styled", {})
+    yield io.fonts
+    imgui.destroy_context()
+
+
+def _warnings(caplog: pytest.LogCaptureFixture, path: Path) -> list[str]:
+    """Return the warnings that name ``path``."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno == logging.WARNING and str(path) in record.getMessage()
+    ]
+
+
+def test_a_broken_fallback_is_skipped_and_the_others_still_load(
+    broken: Path,
+    atlas: imgui.ImFontAtlas,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    faces = (FallbackFace(str(broken)), *FallbackFonts.FACES)
+    monkeypatch.setattr(FallbackFonts, "FACES", faces)
+
+    font.TerminalFont.load()
+
+    terminal = list(atlas.fonts)[1:]
+    assert [len(face.sources) for face in terminal] == [2] * 4
+    assert all(face.is_glyph_in_font(_ONLY_DEJAVU) for face in terminal)
+    # one that is not installed is expected, so it is passed over in silence
+    assert len(_warnings(caplog, broken)) == int(broken.exists())
+
+
+def test_fallbacks_that_are_all_broken_are_each_named_once(
+    broken: Path,
+    atlas: imgui.ImFontAtlas,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(FallbackFonts, "FACES", (FallbackFace(str(broken)),))
+
+    font.TerminalFont.load()
+
+    assert [len(face.sources) for face in atlas.fonts] == [1] * 5
+    assert len(_warnings(caplog, broken)) == int(broken.exists())
+
+
+def test_a_broken_regular_face_leaves_the_interface_font_in_place(
+    broken: Path,
+    atlas: imgui.ImFontAtlas,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    files = {**font.TerminalFont.FILES, (False, False): broken}
+    monkeypatch.setattr(font.TerminalFont, "FILES", files)
+
+    font.TerminalFont.load()
+
+    assert font.TerminalFont.font is None
+    # and nothing was merged into it
+    assert [len(face.sources) for face in atlas.fonts] == [1]
+    assert len(_warnings(caplog, broken)) == 1
+
+
+def test_a_broken_bold_face_leaves_bold_text_in_the_regular_one(
+    broken: Path,
+    atlas: imgui.ImFontAtlas,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    files = {**font.TerminalFont.FILES, (True, False): broken}
+    monkeypatch.setattr(font.TerminalFont, "FILES", files)
+
+    font.TerminalFont.load()
+
+    imgui.new_frame()
     with _styled(bold=True):
-        assert imgui.get_font().get_debug_name() == "JetBrainsMono-Regular.ttf"
+        name = imgui.get_font().get_debug_name()
+    imgui.end_frame()
+    assert name == _REGULAR.name
+    # the fallback is merged once into each face that loaded
+    assert [len(face.sources) for face in atlas.fonts] == [1, 2, 2, 2]
+    assert len(_warnings(caplog, broken)) == 1

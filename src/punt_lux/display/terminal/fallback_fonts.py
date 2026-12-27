@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.terminal.font_atlas import FontAtlas, FontRejectedError
+
 __all__ = ["FallbackFace", "FallbackFonts"]
+
+logger = logging.getLogger(__name__)
 
 # imgui_freetype.h. Bitmap also sizes a face by its em instead of its line
 # height, so every face is drawn at the size of the text beside it.
@@ -70,49 +75,53 @@ class FallbackFonts:
         ),
     )
 
-    _atlas: imgui.ImFontAtlas
+    _atlas: FontAtlas
     _em: float
+    _unread: tuple[FallbackFace, ...]
     _read: list[imgui.ImFontConfig]
-    __slots__ = ("_atlas", "_em", "_read")
+    __slots__ = ("_atlas", "_em", "_read", "_unread")
 
-    def __new__(cls, atlas: imgui.ImFontAtlas, em: float) -> Self:
+    def __new__(cls, atlas: FontAtlas, em: float) -> Self:
         """Merge into the faces of ``atlas``, drawn at ``em`` pixels to the em."""
         self = super().__new__(cls)
         self._atlas = atlas
         self._em = em
+        self._unread = tuple(face for face in cls.FACES if Path(face.path).exists())
         self._read = []
         return self
 
     def merge(self, *, bold: bool) -> int:
         """Merge every installed face into the last one added; return how many.
 
-        The faces have no bold of their own here, so ``bold`` thickens them.
+        The faces have no bold of their own here, so ``bold`` thickens them. The
+        first face added is the regular one, and it reads the files.
         """
-        if self._read:
-            self._merge_again(bold=bold)
-        else:
-            self._read = self._merge_files()
+        self._merge_read(bold=bold)
+        self._merge_files()
         return len(self._read)
 
-    def _merge_files(self) -> list[imgui.ImFontConfig]:
-        """Merge the installed faces from their files; return what was read."""
-        return [
-            self._from_file(face) for face in self.FACES if Path(face.path).exists()
-        ]
-
-    def _merge_again(self, *, bold: bool) -> None:
+    def _merge_read(self, *, bold: bool) -> None:
         """Merge the bytes already read into the last face added."""
         for config in self._read:
             flags = config.font_loader_flags
             config.font_loader_flags = flags | _FREETYPE_BOLD if bold else flags
-            self._atlas.add_font(config)
+            self._atlas.add_read(config)
             config.font_loader_flags = flags
+
+    def _merge_files(self) -> None:
+        """Merge the files not read yet, leaving out those that cannot be loaded."""
+        unread, self._unread = self._unread, ()
+        for face in unread:
+            try:
+                self._read.append(self._from_file(face))
+            except FontRejectedError as error:
+                logger.warning("terminal fallback font skipped: %s", error)
 
     def _from_file(self, face: FallbackFace) -> imgui.ImFontConfig:
         """Merge ``face`` from its file; return how to merge the same bytes again."""
         config = face.config()
         size = self._em * face.scale
-        font = self._atlas.add_font_from_file_ttf(face.path, size, config)
+        font = self._atlas.add_file(face.path, size, config)
         source = font.sources[len(font.sources) - 1]
         config.size_pixels = size
         config.font_data = source.font_data
