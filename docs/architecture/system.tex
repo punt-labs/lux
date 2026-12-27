@@ -1155,6 +1155,9 @@ identity is a path of three \emph{rungs}:
 
 A Hub's identity is a \texttt{HubId} (\modpath{wire/model/hub\_id.py}): the
 machine's fully qualified host name plus the process id.
+The Hub looks that name up once, in the background, when it starts. It keeps the
+answer in \texttt{machine-name} in its state directory, and the next Hub declares
+that one at once (\modpath{wire/model/machine\_name.py}, DES-159).
 \texttt{HandshakeConnector} (\modpath{hub/handshake\_connector.py}) sends
 \texttt{HubId.current()} for a Hub connection and \texttt{HubId.stub()} for a
 test connection, in the required \field{hub\_id} field of

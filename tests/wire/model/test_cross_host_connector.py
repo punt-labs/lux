@@ -14,6 +14,7 @@ from __future__ import annotations
 import socket
 import ssl
 import struct
+import tempfile
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -22,6 +23,7 @@ import pytest
 
 from punt_lux.hub.cross_host_connector import CrossHostConnector
 from punt_lux.hub.cross_host_link import CrossHostEndpoint
+from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.handshake_outcome import DisplayNotConnectedError
 from punt_lux.trust import CertificateAuthority
 from punt_lux.wire.model import ConnectMessage, ReadyMessage, recv_message, send_message
@@ -30,6 +32,8 @@ from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 from tests.link_access import generation_of
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.wire.model import Message
 
 
@@ -61,7 +65,13 @@ def _hub_context(ca: CertificateAuthority, tmp_path: Path) -> ssl.SSLContext:
 class _DisplayServer:
     """A stand-in remote Display: one TLS accept, ReadyMessage, capture Connect."""
 
-    def __init__(self, ctx: ssl.SSLContext, bind_host: str = "127.0.0.1") -> None:
+    def __init__(
+        self,
+        ctx: ssl.SSLContext,
+        bind_host: str = "127.0.0.1",
+        before_ready: Callable[[], None] = lambda: None,
+    ) -> None:
+        self._before_ready = before_ready
         family = socket.AF_INET6 if ":" in bind_host else socket.AF_INET
         self._ctx = ctx
         self._lsock = socket.socket(family, socket.SOCK_STREAM)
@@ -82,6 +92,7 @@ class _DisplayServer:
         except (OSError, ssl.SSLError):
             return
         self._conns.append(tls)
+        self._before_ready()
         send_message(tls, ReadyMessage())
         msg = recv_message(tls, CLIENT_VOCABULARY, timeout=5.0)
         if msg is not None:
@@ -256,6 +267,67 @@ class TestCrossHostConnect:
             result.sock.close()
         finally:
             server.close()
+
+
+class TestNameLookupOrder:
+    """The Display waits for Connect from the moment it sends Ready, and a name
+    lookup can take seconds, so it has to be over before the Hub dials."""
+
+    @pytest.fixture
+    def events(self, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+        """Record name lookups; the stand-in Display records its Ready."""
+        seen: list[str] = []
+
+        def lookup() -> str:
+            seen.append("lookup")
+            return "hub1.example.com"
+
+        monkeypatch.setattr(socket, "getfqdn", lookup)
+        return seen
+
+    def test_the_cross_host_leg_looks_up_before_ready(
+        self, tmp_path: Path, events: list[str]
+    ) -> None:
+        ca = CertificateAuthority.create()
+        server = _DisplayServer(
+            _display_context(ca, tmp_path),
+            before_ready=lambda: events.append("ready"),
+        )
+        server.start()
+        connector = CrossHostConnector(
+            host="localhost",
+            port=server.port,
+            ssl_context=_hub_context(ca, tmp_path),
+            name="lux-mcp",
+        )
+        try:
+            connector.dial(connect_timeout=5.0).sock.close()
+        finally:
+            server.close()
+        assert events == ["lookup", "ready"]
+
+    def test_the_local_leg_looks_up_before_ready(self, events: list[str]) -> None:
+        path = Path(tempfile.mkdtemp(prefix="lux-")) / "d.sock"
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+            listener.bind(str(path))
+            listener.listen(1)
+            listener.settimeout(5.0)
+
+            def serve() -> None:
+                peer, _ = listener.accept()
+                with peer:
+                    events.append("ready")
+                    send_message(peer, ReadyMessage())
+                    recv_message(peer, CLIENT_VOCABULARY, timeout=5.0)
+
+            display = threading.Thread(target=serve, daemon=True)
+            display.start()
+            connector = HandshakeConnector(
+                name="lux-mcp", kind="hub", socket_path=path, auto_spawn=False
+            )
+            connector.dial(5.0).sock.close()
+            display.join(timeout=5.0)
+        assert events == ["lookup", "ready"]
 
 
 class TestCrossHostFailure:

@@ -119,6 +119,8 @@
 - A shell opened in Lux no longer inherits `TMUX` variables from the terminal
   service, so tmux starts in it normally.
 - A Lux shortcut held down no longer types into the terminal it moves to.
+- Lux connects to its window at once after a restart, also when the network is
+  slow. Before, one lost DNS reply left the window empty for about 5 seconds.
 
 ## [0.41.0] - 2026-12-26
 

@@ -69,7 +69,7 @@ class HubId:
     @classmethod
     def current(cls) -> Self:
         """Return this process's Hub identity for display declarations."""
-        return cls(MachineName.resolve(), os.getpid())
+        return cls(MachineName.held(), os.getpid())
 
     @classmethod
     def stub(cls) -> Self:
