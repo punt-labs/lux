@@ -32,9 +32,11 @@ current modes.
   kitty keyboard protocol reads a lone key and the text as two characters. So
   the key waits, and later keys wait behind it. A dead key never gets a
   character, so the wait ends after half a second in which no character came.
-  Ctrl and Cmd chords, and Alt
-  with no character in the same frame, go at once. ImGui's own repeat of a key
-  that typed is ignored: the system repeats the character (`typed_keys.py`).
+  Ctrl and Cmd chords, and Alt with no character in the same frame, go at once.
+  When the terminal stops reading keys, everything that awaits no character is
+  sent in that frame: an Enter kept for later would run a command unasked.
+  ImGui's own repeat of a key that typed is ignored: the system repeats the
+  character (`typed_keys.py`).
 - **macOS:** ImGui swaps Cmd and Ctrl. `terminal_mods()` swaps them back, so
   physical Ctrl is CTRL (Ctrl-C interrupts) and Cmd stays free for copy/paste.
 - **Mouse** goes through `ghostty_mouse_encoder_*`, only when the program has
