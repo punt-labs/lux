@@ -5,9 +5,9 @@ replayed their distinct scenes, and handled only their own clicks. This was
 one live run on separate machines, using Lux checkout `f48b5145` on both
 hosts. See the [recorded events](./pl-2607-cross-machine-handoff.jsonl).
 
-## Prior one-VM spike (TASK-62)
+## Earlier one-VM Display handoff spike
 
-The [TASK-62 run](https://app.devin.ai/sessions/362093f24d5b45cf8fac1f72f541e8af)
+The [earlier spike](https://app.devin.ai/sessions/362093f24d5b45cf8fac1f72f541e8af)
 used real Lux mTLS, framing, acknowledgments, replica intake, and
 headless D21 dispatch with a prototype registration-based locator. In
 [the recorded evidence](./pl-2607-display-locator-replica.json), all six

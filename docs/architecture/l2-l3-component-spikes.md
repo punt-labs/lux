@@ -61,16 +61,16 @@ verification, not the shipped entry point or a live Buzz service.
 ## 5. Display Locator and Replica Publisher — PL-2607
 
 **Can two Hubs follow the active Display to another machine without losing
-their scenes or misrouting clicks?** Yes, in the configured lab. The initial
-TASK-62 runs used loopback and isolated network namespaces on one
-shared-kernel VM. The follow-up used separate Cloud and okinos machines:
+their scenes or misrouting clicks?** Yes, in the configured lab. The
+earlier one-VM Display handoff spike used loopback and isolated network
+namespaces. The follow-up used separate Cloud and okinos machines:
 both original Hubs republished to an empty Display on okinos after the Cloud
 Display was killed. Display B installed both scenes in **224.21 ms** after
 its listener started. The two D21 clicks each reached only the owning Hub.
 Production discovery, rendered UI, and layout recovery were not tested.
 
 [Linear issue](https://linear.app/punt-labs/issue/PL-2607) ·
-[TASK-62 loopback and namespace evidence](./spike-evidence/pl-2607-display-locator-replica.json) ·
+[One-VM loopback and namespace evidence](./spike-evidence/pl-2607-display-locator-replica.json) ·
 [Cloud–okinos handoff method and evidence](./spike-evidence/pl-2607-cross-machine-handoff.md)
 
 ## 6. Layout metadata and recovery — PL-2608
