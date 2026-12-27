@@ -17,6 +17,12 @@ if TYPE_CHECKING:
 LAPTOP = (MonitorWorkArea(2560, 1400),)
 
 
+@pytest.fixture(autouse=True)
+def _primary_monitor(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Keep placement tests independent of the host screen and GLFW startup.
+    monkeypatch.setattr(MonitorWorkArea, "primary", classmethod(lambda _c: LAPTOP[0]))
+
+
 def _geometry(keeper: WindowGeometryKeeper) -> imgui_bundle.hello_imgui.WindowGeometry:
     params = imgui_bundle.hello_imgui.RunnerParams()
     keeper.configure(params)
@@ -51,22 +57,12 @@ def _show_window_at(
     )
 
 
-def test_first_run_uses_the_screen_based_default(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(2560, 1400))
-    )
+def test_first_run_uses_the_screen_based_default(tmp_path: Path) -> None:
     geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", LAPTOP))
     assert tuple(geometry.size) == (1792, 1120)
 
 
-def test_a_saved_size_and_position_win_over_the_default(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(2560, 1400))
-    )
+def test_a_saved_size_and_position_win_over_the_default(tmp_path: Path) -> None:
     _save(tmp_path / "window.json", 100, 60, 900, 700)
     geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", LAPTOP))
     assert (tuple(geometry.size), tuple(geometry.position)) == (
@@ -187,12 +183,7 @@ def test_the_cap_uses_the_monitor_holding_the_saved_position(
     assert tuple(geometry.size) == (2560, 1400)
 
 
-def test_a_saved_size_that_fits_is_not_changed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(2560, 1400))
-    )
+def test_a_saved_size_that_fits_is_not_changed(tmp_path: Path) -> None:
     _save(tmp_path / "window.json", 100, 60, 900, 700)
     geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", LAPTOP))
     assert tuple(geometry.size) == (900, 700)
@@ -285,12 +276,7 @@ def test_the_position_is_pulled_back_inside_a_monitor_that_is_not_at_the_origin(
     assert tuple(geometry.position) == (1930, 20)
 
 
-def test_a_window_already_inside_its_monitor_keeps_its_position(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(2560, 1400))
-    )
+def test_a_window_already_inside_its_monitor_keeps_its_position(tmp_path: Path) -> None:
     _save(tmp_path / "window.json", 100, 60, 900, 700)
     geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", LAPTOP))
     assert tuple(geometry.position) == (100, 60)
