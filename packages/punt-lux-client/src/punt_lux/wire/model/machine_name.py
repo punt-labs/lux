@@ -100,7 +100,10 @@ class MachineName:
         """
         name = memory.read(socket.gethostname())
         if name and not cls._declarable(name):
-            logger.warning("machine name: ignoring stored %r: not declarable", name)
+            logger.warning(
+                "machine name: ignoring %s: the stored name cannot be declared",
+                memory.path,
+            )
             return ""
         if name:
             with cls._lock:

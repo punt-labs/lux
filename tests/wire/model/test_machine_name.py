@@ -283,7 +283,11 @@ class TestRememberedName:
         path.write_bytes(content)
 
         assert MachineName.recall(RememberedName(path)) == ""
-        assert len(caplog.records) == 1
+        (record,) = caplog.records
+        line = record.getMessage()
+        # The file's path is named; its content never reaches the log.
+        assert str(path) in line
+        assert "bad" not in line.replace(str(path), "")
 
     def test_no_file_is_nothing_remembered_and_not_worth_a_line(
         self, path: Path, caplog: pytest.LogCaptureFixture
