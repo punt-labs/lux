@@ -96,17 +96,20 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
         """Return the view's size: its natural rows, or all the room if it is last.
 
         The height is the room left only when nothing is painted below the log.
+        In a tile it is exactly that room, so the log alone scrolls, unless the
+        room is too little to read.
         The width is the room a table cell gives. Outside a table nothing gives a
         width to a window that fits its content, so the view asks for 80 columns
         and a wider window gives it more.
         """
         style = imgui.get_style()
-        rows = min(max(len(elem.lines), 4), _NATURAL_ROWS)
-        height = rows * imgui.get_text_line_height_with_spacing()
-        height += 2.0 * style.window_padding.y
+        line = imgui.get_text_line_height_with_spacing()
+        pad = 2.0 * style.window_padding.y
+        height = min(max(len(elem.lines), 4), _NATURAL_ROWS) * line + pad
         room = imgui.get_content_region_avail()
         if room_below:
-            height = max(height, room.y)
+            is_bound = LiveContext().is_in_tile and room.y >= 4 * line + pad
+            height = room.y if is_bound else max(height, room.y)
         width = room.x
         if ImGuiLogRenderer._asks_for_width():
             width = max(width, ImGuiLogRenderer._natural_width())

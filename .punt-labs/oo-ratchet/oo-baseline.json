@@ -6874,7 +6874,7 @@
     "avg_params": 0.0,
     "max_complexity": 2.0,
     "complexity_excess": 0.0,
-    "module_size": 57.0,
+    "module_size": 62.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8102,9 +8102,9 @@
   "src/punt_lux/display/renderers/imgui/log.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.5,
-    "max_complexity": 3.0,
+    "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 111.0,
+    "module_size": 112.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
