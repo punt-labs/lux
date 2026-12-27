@@ -65,6 +65,11 @@
   sized to their content or their picture are fitted again. It replaces Increase
   Font and Decrease Font. Your choices are kept across restarts. A `font_scale`
   saved by an earlier version is ignored, with a warning in `lux error ls`.
+- Choose the terminal's font and size under Lux ▸ Fonts too: JetBrains Mono,
+  Inconsolata or the system monospace (Menlo on macOS), in steps of one point and
+  apart from the interface's size. A change shows at once in every open terminal.
+  Programs are told their new rows and columns and keep running. Your choices are
+  kept across restarts.
 - Terminals draw in JetBrains Mono, which now comes with Lux, with real bold and
   italic letters. The text is 13 pt on macOS and 12 pt on Linux, so a terminal of
   the same size in columns and rows is a little larger on screen. Terminal text
@@ -381,6 +386,7 @@
   back to the top left. A renamed tab stays selected and a renamed stacked section
   stays folded.
 
+- Double box lines in a terminal join cleanly too, in every font.
 - Solid box lines, blocks and shades in a terminal join cleanly at every font size and
   desktop scale. Borders, side bars and logos no longer show gaps, notches or
   clipped edges.

@@ -19,6 +19,8 @@ __all__ = [
     "INTERFACE_FACE",
     "INTERFACE_SIZE",
     "OPACITY",
+    "TERMINAL_FACE",
+    "TERMINAL_SIZE",
     "THEME",
     "TILE_FRAMES",
     "NameSetting",
@@ -117,4 +119,10 @@ OPACITY = NumberSetting("opacity", 1.0, 0.25, 1.0)
 INTERFACE_FACE = NameSetting("interface_face", "inter", ("inter", "system"))
 INTERFACE_SIZE = NumberSetting(  # in points
     "interface_size", PointSize.INTERFACE.points, 7.0, 24.0
+)
+TERMINAL_FACE = NameSetting(
+    "terminal_face", "jetbrains_mono", ("jetbrains_mono", "inconsolata", "system")
+)
+TERMINAL_SIZE = NumberSetting(  # in points
+    "terminal_size", PointSize.TERMINAL.points, 6.0, 36.0
 )

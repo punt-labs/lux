@@ -127,13 +127,13 @@ def test_an_old_or_bad_font_value_gives_the_default_and_one_warning(
     assert [e["severity"] for e in errors["errors"]] == ["warning"]
 
 
-def test_the_window_loads_the_chosen_face_and_follows_later_choices() -> None:
-    font = _started_display()._settings.interface_font
+def test_the_window_loads_the_chosen_faces_and_follows_later_choices() -> None:
+    fonts = _started_display()._settings.fonts
 
     callbacks = _params().callbacks
 
-    assert callbacks.load_additional_fonts == font.load
-    assert callbacks.pre_new_frame == font.follow
+    assert callbacks.load_additional_fonts == fonts.load
+    assert callbacks.pre_new_frame == fonts.follow
 
 
 def test_tile_frames_stays_off_and_back_on_stays_on() -> None:

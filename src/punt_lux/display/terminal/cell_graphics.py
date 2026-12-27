@@ -11,9 +11,11 @@ import itertools
 import re
 from functools import lru_cache
 from typing import TYPE_CHECKING, ClassVar
+from unicodedata import name
 
 from punt_lux.display.terminal.block_element import ELEMENTS as BLOCKS
 from punt_lux.display.terminal.braille_element import BRAILLE
+from punt_lux.display.terminal.double_line import DoubleLine
 from punt_lux.display.terminal.line_element import ARCS, LineElement
 
 if TYPE_CHECKING:
@@ -23,9 +25,10 @@ if TYPE_CHECKING:
 
 __all__ = ["CellGraphics"]
 
-# Light and heavy box lines, the rounded corners, the block elements, then braille.
+# Light, heavy and double box lines, the rounded corners, the block elements,
+# then braille.
 _PAINTED = re.compile(
-    "([\u2500-\u2503\u250c-\u254b\u256d-\u2570\u2574-\u259f\u2801-\u28ff]+)"
+    "([\u2500-\u2503\u250c-\u254b\u2550-\u2570\u2574-\u259f\u2801-\u28ff]+)"
 )
 
 
@@ -33,11 +36,11 @@ class CellGraphics:
     """Cut runs at the painted characters and give each stretch its rectangles."""
 
     PATTERN: ClassVar[re.Pattern[str]] = _PAINTED
-    _ELEMENTS: ClassVar[dict[str, BlockElement | LineElement]] = {
+    _ELEMENTS: ClassVar[dict[str, BlockElement | LineElement | DoubleLine]] = {
         **BLOCKS,
         **BRAILLE,
         **{
-            glyph: LineElement.named(glyph)
+            glyph: (DoubleLine if "DOUBLE" in name(glyph) else LineElement).named(glyph)
             for glyph in map(chr, range(0x2500, 0x2580))
             if _PAINTED.fullmatch(glyph) and glyph not in ARCS
         },

@@ -93,7 +93,7 @@ class OwnMenus:
     ) -> Self:
         self = super().__new__(cls)
         self._settings = settings
-        self._fonts = FontsMenu(settings.interface_font)
+        self._fonts = FontsMenu(settings.interface_font, settings.terminal_font)
         self._windows = WindowsMenu(
             get_all=get_all_frames,
             addressing=addressing,

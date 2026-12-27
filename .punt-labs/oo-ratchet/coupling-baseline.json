@@ -3821,6 +3821,13 @@
     "max_lcom": 0.006,
     "avg_lcom": 0.006
   },
+  "src/punt_lux/display/chosen_font.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.589,
+    "avg_lcom": 0.589
+  },
   "src/punt_lux/display/client_queries.py": {
     "efferent_coupling": 5.0,
     "public_names": 1.0,
@@ -4543,18 +4550,18 @@
     "avg_lcom": 0.267
   },
   "src/punt_lux/display/interface_face.py": {
-    "efferent_coupling": 0.0,
-    "public_names": 3.0,
-    "circular_imports": 0.0,
-    "max_lcom": 0.4,
-    "avg_lcom": 0.4
-  },
-  "src/punt_lux/display/interface_font.py": {
-    "efferent_coupling": 4.0,
+    "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.373,
-    "avg_lcom": 0.373
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/interface_font.py": {
+    "efferent_coupling": 5.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/display/item_width.py": {
     "efferent_coupling": 1.0,
@@ -5348,6 +5355,13 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/point_size.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/point_steps.py": {
     "efferent_coupling": 0.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
@@ -6490,7 +6504,7 @@
   },
   "src/punt_lux/display/settings/__init__.py": {
     "efferent_coupling": 5.0,
-    "public_names": 13.0,
+    "public_names": 15.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -6560,7 +6574,7 @@
   },
   "src/punt_lux/display/settings/setting.py": {
     "efferent_coupling": 2.0,
-    "public_names": 12.0,
+    "public_names": 14.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -6650,7 +6664,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/terminal/cell_graphics.py": {
-    "efferent_coupling": 3.0,
+    "efferent_coupling": 4.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -6693,6 +6707,20 @@
   },
   "src/punt_lux/display/terminal/daemon_terminal.py": {
     "efferent_coupling": 4.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/terminal/double_line.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/terminal/face_metrics.py": {
+    "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -6893,6 +6921,27 @@
     "circular_imports": 0.0,
     "max_lcom": 0.286,
     "avg_lcom": 0.286
+  },
+  "src/punt_lux/display/terminal/system_monospace.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/terminal/terminal_face.py": {
+    "efferent_coupling": 3.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/terminal/terminal_text.py": {
+    "efferent_coupling": 5.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/display/terminal/typed_keys.py": {
     "efferent_coupling": 3.0,
@@ -7251,6 +7300,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/display/typeface.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 3.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.4,
+    "avg_lcom": 0.4
+  },
   "src/punt_lux/display/typing_route.py": {
     "efferent_coupling": 5.0,
     "public_names": 1.0,
@@ -7271,6 +7327,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/window_fonts.py": {
+    "efferent_coupling": 3.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.067,
+    "avg_lcom": 0.067
   },
   "src/punt_lux/display/window_geometry_keeper.py": {
     "efferent_coupling": 4.0,
@@ -7297,8 +7360,8 @@
     "efferent_coupling": 7.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.31,
-    "avg_lcom": 0.31
+    "max_lcom": 0.395,
+    "avg_lcom": 0.395
   },
   "src/punt_lux/hub/__init__.py": {
     "efferent_coupling": 10.0,

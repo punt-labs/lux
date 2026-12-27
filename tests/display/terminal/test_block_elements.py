@@ -18,6 +18,7 @@ from punt_lux.display.terminal.glyph_fit import GlyphFit
 from punt_lux.display.terminal.model import Run
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.render_state import RenderState
+from punt_lux.display.terminal.terminal_face import TerminalFace
 from punt_lux.display.terminal.view import TerminalView
 from punt_lux.display.theme.lux_theme import LuxTheme
 
@@ -160,8 +161,9 @@ def font(
     imgui.get_style().font_scale_dpi = request.param
     io.fonts.add_font_default_bitmap()  # named, so the density cannot change it
     monkeypatch.setattr(TerminalFont, "font", None)
-    monkeypatch.setattr(TerminalFont, "_styled", {})
-    TerminalFont.load()
+    monkeypatch.setattr(TerminalFont, "_styles", {})
+    TerminalFont.clear()
+    TerminalFont.wear(TerminalFace.named("jetbrains_mono"))
     yield
     imgui.destroy_context()
 
@@ -538,9 +540,10 @@ def same_cell_at_both_densities(
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     io.fonts.add_font_default_bitmap()  # named, so the density cannot change it
     monkeypatch.setattr(TerminalFont, "font", None)
-    monkeypatch.setattr(TerminalFont, "_styled", {})
-    monkeypatch.setattr(TerminalFont, "size", 14.0 * TerminalFont.LINE_HEIGHT)
-    TerminalFont.load()
+    monkeypatch.setattr(TerminalFont, "_styles", {})
+    monkeypatch.setattr(TerminalFont, "_em", 14.0)
+    TerminalFont.clear()
+    TerminalFont.wear(TerminalFace.named("jetbrains_mono"))
     yield
     imgui.destroy_context()
 
@@ -617,7 +620,7 @@ def platform_size(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Draw the terminal at the pixels one platform gives its points."""
-    monkeypatch.setattr(TerminalFont, "size", request.param * TerminalFont.LINE_HEIGHT)
+    monkeypatch.setattr(TerminalFont, "_em", request.param)
 
 
 @pytest.mark.parametrize(

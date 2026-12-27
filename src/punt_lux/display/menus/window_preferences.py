@@ -58,6 +58,11 @@ class WindowPreferences(Protocol):
         ...
 
     @property
+    def terminal_font(self) -> FontChoice:
+        """The face and size of terminals, which the Fonts menu changes."""
+        ...
+
+    @property
     def tile_names_shown(self) -> bool:
         """Whether tiles show their names in their borders."""
         ...

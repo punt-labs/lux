@@ -2,8 +2,8 @@
 
 Light and heavy straight lines, with their corners, tees, crosses and half
 lines, are painted from the cell so that two that meet agree in position and
-width. The rounded corners are strokes on the same centre lines. Dashes, double
-lines and diagonals are left to the font.
+width. The rounded corners are strokes on the same centre lines. Dashes and
+diagonals are left to the font.
 """
 
 from __future__ import annotations
@@ -50,20 +50,25 @@ class LineElement:
 
     @classmethod
     def named(cls, glyph: str) -> Self:
-        """Read the arms from the character's Unicode name.
+        """Read the arms from the character's Unicode name."""
+        return cls(**cls.arms(glyph, cls._WEIGHTS))
 
-        A clause without a weight of its own takes the one before it, as in
-        ``HEAVY DOWN AND RIGHT``.
+    @classmethod
+    def arms(cls, glyph: str, weights: dict[str, int]) -> dict[str, int]:
+        """Return the weight of each arm in ``glyph``'s Unicode name.
+
+        ``weights`` gives the words that name a weight. A clause without a
+        weight of its own takes the one before it, as in ``HEAVY DOWN AND RIGHT``.
         """
         clauses = unicodedata.name(glyph).removeprefix("BOX DRAWINGS ").split(" AND ")
         arms: dict[str, int] = {}
         weight = 0
         for clause in clauses:
             words = clause.split()
-            weight = next((cls._WEIGHTS[w] for w in words if w in cls._WEIGHTS), weight)
+            weight = next((weights[w] for w in words if w in weights), weight)
             for word in words:
                 arms.update(dict.fromkeys(cls._ARMS.get(word, ()), weight))
-        return cls(**arms)
+        return arms
 
     def fills(self, col: int, count: int) -> list[Fill]:
         """Return the rectangles of ``count`` of this character from ``col``.

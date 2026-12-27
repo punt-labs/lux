@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, Self, cast, final
 from imgui_bundle import hello_imgui
 
 from punt_lux.display.glfw_window import GlfwWindow
-from punt_lux.display.interface_font import InterfaceFont
 from punt_lux.display.settings import (
     BORDERLESS,
     FRAME_NAMES,
@@ -32,12 +31,15 @@ from punt_lux.display.settings import (
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.style_writer import ImGuiStyleWriter
+from punt_lux.display.window_fonts import WindowFonts
 from punt_lux.wire.model.messages.menu import UnknownThemeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.display.interface_font import InterfaceFont
     from punt_lux.display.menus.window_preferences import NamedTheme
+    from punt_lux.display.terminal.terminal_text import TerminalText
     from punt_lux.display.theme.scale import ScaledStyle
 
 logger = logging.getLogger(__name__)
@@ -72,10 +74,10 @@ class WindowSettings:
     """The person's choices about the window, and how the window takes them."""
 
     _prefs: _Preferences
-    _font: InterfaceFont
+    _fonts: WindowFonts
     _on_theme: Callable[[LuxTheme], None]
     _is_styled: bool  # a theme has been written into ImGui's style
-    __slots__ = ("_font", "_is_styled", "_on_theme", "_prefs")
+    __slots__ = ("_fonts", "_is_styled", "_on_theme", "_prefs")
 
     def __new__(
         cls,
@@ -88,7 +90,7 @@ class WindowSettings:
         self._is_styled = False
         store = SettingsStore() if store is None else store
         self._prefs = _Preferences.from_store(store)
-        self._font = InterfaceFont.from_store(store)
+        self._fonts = WindowFonts(store)
         return self
 
     @property
@@ -109,7 +111,17 @@ class WindowSettings:
     @property
     def interface_font(self) -> InterfaceFont:
         """The face and size the interface is drawn in."""
-        return self._font
+        return self._fonts.interface
+
+    @property
+    def terminal_font(self) -> TerminalText:
+        """The face and size terminals are drawn in."""
+        return self._fonts.terminal
+
+    @property
+    def fonts(self) -> WindowFonts:
+        """Every font the person can choose, which the window loads."""
+        return self._fonts
 
     @property
     def current_theme(self) -> str:
@@ -138,7 +150,7 @@ class WindowSettings:
         """
         return {
             "opacity": self._prefs.opacity.value,
-            "font_scale": self._font.scale,
+            "font_scale": self._fonts.interface.scale,
             "decorated": not self._prefs.borderless.value,
             "fps_idle": hello_imgui.get_runner_params().fps_idling.fps_idle,
         }
@@ -180,7 +192,7 @@ class WindowSettings:
         HelloImGui scales the whole style once more after it reads the desktop's
         scale, which would leave every size scaled twice.
         """
-        Scale.follow(style, self._font.scale)
+        Scale.follow(style, self._fonts.interface.scale)
         if self._is_styled:
             ImGuiStyleWriter(import_module("imgui_bundle.imgui")).resize()
 

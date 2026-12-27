@@ -13,6 +13,7 @@ from imgui_bundle import imgui
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.terminal import font
 from punt_lux.display.terminal.fallback_fonts import FallbackFace, FallbackFonts
+from punt_lux.display.terminal.terminal_face import TerminalFace
 
 _ICONS = {
     "git branch": 0xF418,
@@ -43,8 +44,9 @@ def atlas() -> Iterator[imgui.ImFontAtlas]:
 def _load(monkeypatch: pytest.MonkeyPatch) -> imgui.ImFont:
     """Load the terminal font again and return its regular face."""
     monkeypatch.setattr(font.TerminalFont, "font", None)
-    monkeypatch.setattr(font.TerminalFont, "_styled", {})
-    font.TerminalFont.load()
+    monkeypatch.setattr(font.TerminalFont, "_styles", {})
+    font.TerminalFont.clear()
+    font.TerminalFont.wear(TerminalFace.named("jetbrains_mono"))
     assert font.TerminalFont.font is not None
     return font.TerminalFont.font
 
