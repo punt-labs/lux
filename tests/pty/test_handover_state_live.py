@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import shlex
+import sys
 import time
 from collections.abc import Callable, Iterator
 
@@ -10,6 +12,7 @@ import pytest
 
 pytest.importorskip("pyghostty")
 
+from punt_lux.pty.launcher import Launcher
 from punt_lux.wire.stream.launcher_changes import LauncherAddRequest
 from punt_lux.wire.stream.launcher_requests import LauncherListRequest
 from punt_lux.wire.stream.session_requests import KillRequest
@@ -34,11 +37,6 @@ name = "after"
 command = '''read line; echo "got $line"; exit 9'''
 
 [[launcher]]
-name = "flood"
-command = '''i=0; while [ $i -lt 400 ]; do i=$((i+1));
- printf 'n%04d %060d\n' $i 0; sleep 0.004; done; echo flood-done; sleep 60'''
-
-[[launcher]]
 name = "scheme"
 command = '''stty raw -echo; printf '\033[?996n';
  r=$(dd bs=1 count=9 2>/dev/null | tr -d '\033'); stty sane;
@@ -61,7 +59,35 @@ command = '''printf '\033]0;'; head -c 70000 /dev/zero | tr '\0' a; sleep 2;
 
 @pytest.fixture
 def rig() -> Iterator[HandoverRig]:
-    with handover_rig(_LAUNCHERS) as running:
+    # One producer: spawning a separate sleep process for each of 400 rows
+    # can consume the entire observation window on a busy machine.
+    producer = """
+import time
+from pathlib import Path
+state = Path.home() / '.punt-labs' / 'lux'
+def wait(name):
+    deadline = time.monotonic() + 45
+    while not (state / name).exists():
+        if time.monotonic() > deadline:
+            raise TimeoutError(name)
+        time.sleep(0.005)
+for i in range(1, 401):
+    if i == 101:
+        wait('rehearsing')
+    if i == 106:
+        (state / 'rehearsal-output').touch()
+    if i == 111:
+        wait('adopting')
+    if i == 116:
+        (state / 'queued').touch()
+        wait('resumed')
+    print(f'n{i:04d} {0:060d}')
+    time.sleep(0.004)
+print('flood-done')
+time.sleep(60)
+"""
+    flood = Launcher("flood", shlex.join([sys.executable, "-u", "-c", producer]))
+    with handover_rig(_LAUNCHERS + flood.to_toml()) as running:
         yield running
 
 
@@ -144,11 +170,33 @@ def test_exit_status_is_kept_before_during_and_after(rig: HandoverRig) -> None:
 
 
 def test_no_output_is_lost_or_repeated(rig: HandoverRig) -> None:
+    # Start 10 rows during rehearsal, then 5 more after exec before adoption.
+    # All 15 must fit in the PTY even if the old reader stops immediately.
+    rig.replace_build("""
+import sys, time
+from pathlib import Path
+state = Path.home() / '.punt-labs' / 'lux'
+def release(start, receipt):
+    (state / start).touch()
+    deadline = time.monotonic() + 5
+    while not (state / receipt).exists():
+        if time.monotonic() > deadline:
+            raise TimeoutError(receipt)
+        time.sleep(0.005)
+if '--rehearse' in sys.argv:
+    release('rehearsing', 'rehearsal-output')
+if '--adopt' in sys.argv:
+    release('adopting', 'queued')
+""")
     session = rig.new(launcher="flood", rows=500)
-    rig.wait_screen(session, f"n0050 {0:060d}", rows=500)
+    before = rig.wait_screen(session, f"n0100 {0:060d}", rows=500)
+    assert len(before) == 100
 
     _restart(rig)
 
+    adopted = rig.wait_screen(session, f"n0115 {0:060d}", rows=500)
+    assert len(adopted) == 115
+    (rig.state / "resumed").touch()
     rows = rig.wait_screen(session, "flood-done", rows=500)
     numbered = [row.split()[0] for row in rows if row.startswith("n0")]
     assert numbered == [f"n{i:04d}" for i in range(1, 401)]

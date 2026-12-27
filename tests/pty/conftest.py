@@ -16,6 +16,7 @@ import pytest
 
 from tests.pty.daemon_readiness import DaemonLogs
 from tests.pty.launchers import ENVIRONMENT_KEY, Launch, LauncherTable
+from tests.pty.private_account import private_account
 
 
 @pytest.fixture(autouse=True)
@@ -49,9 +50,9 @@ def running_daemon(root: Path) -> Generator[Path]:
     logs = DaemonLogs(root)
     environment = dict(os.environ)
     environment[ENVIRONMENT_KEY] = str(root / "launchers.json")
-    environment["PYTHONPATH"] = str(Path(__file__).parents[2])
-    # The daemon reads terminals.toml under HOME: never the developer's own.
-    environment["HOME"] = str(root / "home")
+    home = root / "home"
+    home.mkdir(mode=0o700, exist_ok=True)
+    environment.update(private_account(home))
     with logs.out_path.open("wb") as out, logs.err_path.open("wb") as err:
         process = subprocess.Popen(
             [sys.executable, "-m", "tests.pty.launcher_daemon", "--socket", str(path)],

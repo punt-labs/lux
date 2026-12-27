@@ -13,6 +13,7 @@ from unittest.mock import patch
 from punt_lux.pty.core import SessionCore
 from punt_lux.pty.server import PtyServer
 from tests.pty.launchers import TestLaunchers
+from tests.pty.private_account import require_private_account
 
 
 class LauncherDaemon:
@@ -20,6 +21,7 @@ class LauncherDaemon:
 
     @staticmethod
     def main() -> None:
+        require_private_account()
         parser = argparse.ArgumentParser()
         parser.add_argument("--socket", type=Path, required=True)
         # Process creation is the one boundary a test replaces: sessions start

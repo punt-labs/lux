@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -32,15 +33,6 @@ while select.select([0], [], [], 1.0)[0]:
 termios.tcsetattr(0, termios.TCSADRAIN, saved)
 with open(sys.argv[1], "wb") as out:
     out.write(got)
-"""
-
-# A program that bears tmux's name and is raw, but never asks for colours.
-IMPOSTOR = """
-import os, tty
-tty.setraw(0)
-os.write(1, b"IMPOSTOR READY")
-while os.read(0, 1) != b"q":
-    pass
 """
 
 
@@ -80,9 +72,6 @@ class TmuxRig:
             f'set -g default-command "/bin/sh"\n{config}\n'
         )
         (self._root / "asker.py").write_text(ASKER)
-        impostor = self._root / "tmux"
-        impostor.write_text(f"#!{sys.executable}\n{IMPOSTOR}")
-        impostor.chmod(0o700)
         self._core = SessionCore(self._start)
         self._session = self._core.create(NewRequest(1))
         return self
@@ -101,8 +90,39 @@ class TmuxRig:
         """Type a tmux command for the private server into the terminal."""
         self.command(f"tmux -L {self._socket} -f {self._root}/tmux.conf {arguments}")
 
+    def detached_session(self) -> None:
+        """Return only once the private server has made the session."""
+        executable = shutil.which("tmux")
+        assert executable is not None
+        subprocess.run(
+            [
+                executable,
+                "-L",
+                self._socket,
+                "-f",
+                str(self._root / "tmux.conf"),
+                "new-session",
+                "-d",
+                "-s",
+                "s",
+            ],
+            env={
+                "PATH": os.environ["PATH"],
+                "HOME": str(self._root),
+                "TMUX_TMPDIR": str(self._root),
+            },
+            check=True,
+            timeout=10,
+        )
+
     def impostor(self) -> None:
-        self.command(f"{self._root}/tmux")
+        # A shebang exposes the interpreter's name on macOS, and the OS
+        # may refuse proc_name for a copy of a protected system binary.
+        binary = self._root / "tmux"
+        shutil.copy(sys.executable, binary)
+        command = shlex.join([str(binary), "-S", "-c", "import time; time.sleep(30)"])
+        home = shlex.quote(sys.base_prefix)
+        self.command(f"stty raw -echo && PYTHONHOME={home} exec {command}")
 
     def wait(self, predicate: Callable[[], bool], what: str) -> None:
         deadline = time.monotonic() + 10
@@ -117,8 +137,18 @@ class TmuxRig:
             self._core.pump()
             time.sleep(0.01)
 
-    def leader(self) -> str:
-        return self._holder.foreground().name
+    def tmux_running(self, *, raw: bool = False) -> bool:
+        # Linux exposes the client title, macOS the executable name.
+        name = "tmux" if sys.platform == "darwin" else "tmux: client"
+        program = self._holder.foreground()
+        return program.name == name and program.is_raw == raw
+
+    def shell_running(self) -> bool:
+        return self._holder.foreground().is_shell
+
+    def impostor_running(self) -> bool:
+        program = self._holder.foreground()
+        return program.name == "tmux" and program.is_raw
 
     def wants_notices(self) -> bool:
         """Return whether the program asked to be told of theme changes."""

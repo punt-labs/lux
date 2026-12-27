@@ -19,7 +19,12 @@ pytestmark = pytest.mark.integration
 
 def test_menu_helper_exits_if_owner_dies_before_or_after_helper_start() -> None:
     with tempfile.TemporaryDirectory(prefix="lxparent-", dir="/tmp") as directory:
-        env = {**os.environ, "HOME": directory}
+        env = {
+            **os.environ,
+            "HOME": directory,
+            "LUX_LOG_LEVEL": "INFO",
+            "LUX_PTY_SOCKET": str(Path(directory) / "pty.sock"),
+        }
         ps = shutil.which("ps")
         assert ps is not None
         code = (
@@ -33,7 +38,6 @@ def test_menu_helper_exits_if_owner_dies_before_or_after_helper_start() -> None:
             [sys.executable, "-c", code],
             env=env,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
         )
         helper: int | None = None
         try:
@@ -42,10 +46,18 @@ def test_menu_helper_exits_if_owner_dies_before_or_after_helper_start() -> None:
             helper = int(owner.stdout.readline())
             owner.kill()
             owner.wait(timeout=3)
+            # The owner may die before Python has imported the helper. Prove
+            # it actually started, then time its response, not cold imports.
+            log = Path(directory) / ".punt-labs/lux/logs/lux.log"
+            started = f"terminal menu helper started (pid={helper},"
+            startup = time.monotonic() + 30
+            while not log.exists() or started not in log.read_text():
+                assert time.monotonic() < startup, "menu helper did not start"
+                time.sleep(0.05)
             deadline = time.monotonic() + 4
             while time.monotonic() < deadline:
                 result = subprocess.run(
-                    [ps, "-o", "command=", "-p", str(helper)],
+                    [ps, "-ww", "-o", "command=", "-p", str(helper)],
                     capture_output=True,
                     text=True,
                     timeout=2,
@@ -56,6 +68,9 @@ def test_menu_helper_exits_if_owner_dies_before_or_after_helper_start() -> None:
                 time.sleep(0.05)
             else:
                 pytest.fail("menu helper remained after its actual owner died")
+            diagnostics = log.read_text()
+            assert f"parent pid={owner.pid} is gone" in diagnostics, diagnostics
+            assert "terminal menu helper exiting: normal return" in diagnostics
             assert not (Path(directory) / ".punt-labs/lux/hub.port").exists()
         finally:
             if owner.poll() is None:
@@ -63,7 +78,7 @@ def test_menu_helper_exits_if_owner_dies_before_or_after_helper_start() -> None:
                 owner.wait(timeout=3)
             if helper is not None:
                 result = subprocess.run(
-                    [ps, "-o", "command=", "-p", str(helper)],
+                    [ps, "-ww", "-o", "command=", "-p", str(helper)],
                     capture_output=True,
                     text=True,
                     timeout=2,

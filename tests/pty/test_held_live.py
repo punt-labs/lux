@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import shlex
 import struct
+import sys
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -15,6 +17,7 @@ pytest.importorskip("pyghostty")
 
 from punt_lux.client.end_server import EndServer
 from punt_lux.pty.daemon_exchange import DaemonExchange
+from punt_lux.pty.launcher import Launcher
 from punt_lux.pty.menu_listener import TerminalMenu
 from punt_lux.pty.terminal_ends import TerminalEnds
 from punt_lux.pty.window_remover import WindowRemover
@@ -119,8 +122,7 @@ def configure(terminals_file: Path) -> Iterator[Callable[..., None]]:
     """List one launcher named ``Tool`` for the daemon."""
 
     def write(command: str, cwd: str = "") -> None:
-        entry = f'[[launcher]]\nname = "Tool"\ncommand = "{command}"\n'
-        terminals_file.write_text(entry + (f'cwd = "{cwd}"\n' if cwd else ""))
+        terminals_file.write_text(Launcher("Tool", command, cwd).to_toml())
 
     yield write
 
@@ -129,7 +131,17 @@ def configure(terminals_file: Path) -> Iterator[Callable[..., None]]:
     ("ending", "notice"),
     [
         ("exit 3", b"[process exited: status 3]"),
-        ("exec sleep 30 </dev/null >/dev/null 2>&1", b"[process exited]"),
+        (
+            "exec "
+            + shlex.join(
+                [
+                    sys.executable,
+                    "-c",
+                    "import os,time; os.closerange(0,256); time.sleep(30)",
+                ]
+            ),
+            b"[process exited]",
+        ),
     ],
     ids=["exited", "closed-its-terminal"],
 )
