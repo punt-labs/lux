@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -70,6 +70,47 @@ function bootstrap(t) {
   const invoke = (...args) => shell(args, { HOME: dir, PATH: dir })
   return { dir, stub, invoke }
 }
+
+await test('developer upgrades refresh a managed OpenCode registration without opting new users in', (t) => {
+  const { dir, stub } = bootstrap(t)
+  const receipt = join(dir, '.local/share/punt-labs/lux/registrations')
+  mkdirSync(receipt, { recursive: true })
+  stub('lux', 'echo "$@" >> "$HOME/calls"')
+  stub('opencode', 'exit 0')
+  stub('ls', 'echo fixture.whl')
+  const calls = join(dir, 'calls')
+  const make = (target = 'install', overrides = {}, failure = '') => {
+    writeFileSync(calls, '')
+    const result = spawnSync(
+      '/usr/bin/make',
+      ['-o', 'build', '-f', fileURLToPath(new URL('../../Makefile', import.meta.url)), target],
+      { cwd: dir, env: { HOME: dir, PATH: dir, ...overrides }, encoding: 'utf8', timeout: 10000 },
+    )
+    assert.ifError(result.error)
+    if (failure) {
+      assert.equal(result.status, 2)
+      assert.ok(result.stderr.includes(failure), result.stderr)
+    } else {
+      assert.equal(result.status, 0, result.stdout + result.stderr)
+      if (Object.keys(overrides).length) {
+        assert.match(result.stderr, /make install-opencode/)
+      }
+    }
+    return readFileSync(calls, 'utf8')
+  }
+  assert.equal(make(), '')
+  assert.equal(make('install-opencode'), 'install --plugins opencode --non-interactive\n')
+  writeFileSync(join(receipt, 'opencode'), 'previous')
+  assert.equal(make('install', { UV_TOOL_DIR: join(dir, 'sandbox') }), '')
+  assert.equal(make('install', { UV_TOOL_BIN_DIR: join(dir, 'sandbox-bin') }), '')
+  assert.equal(make(), 'install --plugins opencode --non-interactive\n')
+  assert.equal(make('install-opencode'), 'install --plugins opencode --non-interactive\n')
+  stub('lux', 'exit 1')
+  make('install', {}, 'wheel installed')
+  rmSync(join(dir, 'opencode'))
+  stub('uv', 'echo invoked >> "$HOME/calls"')
+  assert.equal(make('install', {}, 'OpenCode must be on PATH'), '')
+})
 
 await test('a forwarded Display permits a Hub upgrade without touching the Display service', (t) => {
   const { dir, stub, invoke } = bootstrap(t)

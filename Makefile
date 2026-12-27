@@ -196,7 +196,12 @@ build: ## Build wheel and sdist
 # left by an earlier install when the --with set or a pin changes. If a renamed
 # or dropped entry point lingers, run `uv tool uninstall punt-lux` once and then
 # `make install` to get a clean tool environment.
+# A private tool build must never replace the normal user's registration.
+REFRESH_OPENCODE = $(if $(or $(UV_TOOL_DIR),$(UV_TOOL_BIN_DIR)),,$(if $(wildcard $(HOME)/.local/share/punt-labs/lux/registrations/opencode),yes))
 install: build ## Build and install locally (with display extras)
+	@if [ "$(REFRESH_OPENCODE)" = yes ]; then \
+		command -v opencode >/dev/null || { echo 'OpenCode must be on PATH to refresh its plugin. No wheels installed.' >&2; exit 1; }; \
+	fi
 	uv tool install --compile-bytecode \
 		--reinstall-package punt-lux \
 		--reinstall-package punt-lux-client \
@@ -205,10 +210,16 @@ install: build ## Build and install locally (with display extras)
 		--with "$$(ls dist/punt_lux_client-*.whl)" \
 		--with "$$(ls dist/punt_service-*.whl)" \
 		"$$(ls dist/punt_lux-*.whl)[display]"
+	@if [ "$(REFRESH_OPENCODE)" = yes ]; then \
+		bin=$$(uv tool dir --bin) && "$$bin/lux" install --plugins opencode --non-interactive || \
+		{ echo 'Lux wheel installed, but OpenCode registration failed. Resolve the error and retry the target before restarting services.' >&2; exit 1; }; \
+	elif [ -f "$$HOME/.local/share/punt-labs/lux/registrations/opencode" ]; then \
+		echo 'Custom uv tool directory: kept the existing registration. Run make install-opencode to update it explicitly.' >&2; \
+	fi
 
 .PHONY: install-opencode
-install-opencode: install ## Install the local wheels and refresh only OpenCode's stable Lux registration
-	"$$(uv tool dir --bin)/lux" install --plugins opencode --non-interactive
+install-opencode: REFRESH_OPENCODE := yes
+install-opencode: install ## Install the local wheels and register Lux with OpenCode
 
 restart: install ## Install + restart a running luxd-pty first, then the Hub and Display (terminals keep their programs)
 	@uv run --locked --extra display python scripts/restart_terminal.py
