@@ -1,82 +1,103 @@
-"""UI discovery must not prevent the bundled terminal font from loading."""
+"""FontLoader -- what is put in the atlas, how, and what a machine may lack."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-from unittest.mock import patch
+from typing import TYPE_CHECKING, Self, final
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from punt_lux.display.fonts import FontLoader
+from punt_lux.display.interface_face import InterfaceFace
+from punt_lux.display.settings import INTERFACE_SIZE
 
 if TYPE_CHECKING:
-    from imgui_bundle.hello_imgui import FontLoadingParams
+    from imgui_bundle import imgui
 
 # ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter, not the font's.
 FORCE_AUTO_HINT = 1 << 2
 
 
-@pytest.mark.parametrize("primary", [None, "/fonts/ui.ttf"])
-def test_terminal_font_loads_with_or_without_a_system_ui_font(
-    primary: str | None,
+@final
+class _Atlas:
+    """Record each font added: its file name, its hinting and whether it merges."""
+
+    added: list[tuple[str, int, bool]]
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self.added = []
+        return self
+
+    def add_font_from_file_ttf(
+        self, path: str, _size: float, config: imgui.ImFontConfig
+    ) -> object:
+        name = path.rsplit("/", 1)[-1]
+        self.added.append((name, config.font_loader_flags, config.merge_mode))
+        return MagicMock(name=name)
+
+
+@pytest.fixture
+def atlas(monkeypatch: pytest.MonkeyPatch) -> _Atlas:
+    atlas = _Atlas()
+    io = MagicMock(fonts=atlas)
+    monkeypatch.setattr("imgui_bundle.imgui.get_io", lambda: io)
+    monkeypatch.setattr(FontLoader, "face", None)
+    monkeypatch.setattr(FontLoader, "code", None)
+    return atlas
+
+
+def test_the_terminal_font_loads_after_the_interface_and_code_fonts(
+    atlas: _Atlas,
 ) -> None:
-    with (
-        patch.object(FontLoader, "_find", return_value=(primary, [])),
-        patch("imgui_bundle.hello_imgui.load_font") as load_ui,
-        patch.object(FontLoader, "_load_terminal_font") as load_terminal,
+    seen: list[int] = []
+    with patch.object(
+        FontLoader, "_load_terminal_font", lambda: seen.append(len(atlas.added))
     ):
-        FontLoader().load()
+        FontLoader.load(InterfaceFace.nearest("inter"))
+
+    own = [name for name, _flags, merges in atlas.added if not merges]
+    assert own == [
+        "Inter-Regular.ttf",
+        "Inter-Bold.ttf",
+        "Inter-RegularItalic.ttf",
+        "Inter-BoldItalic.ttf",
+        "Inconsolata-Medium.ttf",
+    ]
+    assert seen == [len(atlas.added)]
+
+
+def test_the_terminal_font_loads_on_a_machine_with_no_interface_font(
+    atlas: _Atlas, caplog: pytest.LogCaptureFixture
+) -> None:
+    with patch.object(FontLoader, "_load_terminal_font") as load_terminal:
+        FontLoader.load(InterfaceFace("nowhere", "Nowhere", ()))
+
     load_terminal.assert_called_once_with()
-    # the primary face and Inter Bold for table headers
-    assert load_ui.call_count == (0 if primary is None else 2)
+    assert FontLoader.face is None
+    assert "Nowhere" in caplog.text
 
 
-def test_ui_fallbacks_load_before_the_independent_terminal_font() -> None:
-    events: list[str] = []
+def test_every_interface_font_is_hinted_and_has_the_symbols_behind_it(
+    atlas: _Atlas,
+) -> None:
+    FontLoader.wear(InterfaceFace.nearest("inter"))
 
-    def record_ui_font(path: str, *_args: object) -> None:
-        events.append(path)
-
-    with (
-        patch.object(FontLoader, "_find", return_value=("ui.ttf", ["symbols.ttf"])),
-        patch(
-            "imgui_bundle.hello_imgui.load_font",
-            side_effect=record_ui_font,
-        ),
-        patch.object(
-            FontLoader, "_load_terminal_font", side_effect=lambda: events.append("mono")
-        ),
-    ):
-        FontLoader().load()
-    assert events == ["ui.ttf", "symbols.ttf", str(FontLoader.BOLD), "mono"]
+    assert {flags for _name, flags, _merges in atlas.added} == {FORCE_AUTO_HINT}
+    symbols = [merges for name, _, merges in atlas.added if name.startswith("DejaVu")]
+    assert symbols == [True] * 4
 
 
-def test_every_ui_font_is_loaded_with_forced_auto_hinting() -> None:
-    flags: list[int] = []
-
-    def record_flags(_path: str, _size: float, params: FontLoadingParams) -> None:
-        flags.append(params.font_config.font_loader_flags)
-
-    with (
-        patch.object(FontLoader, "_find", return_value=("ui.ttf", ["symbols.ttf"])),
-        patch("imgui_bundle.hello_imgui.load_font", side_effect=record_flags),
-        patch.object(FontLoader, "_load_terminal_font"),
-    ):
-        FontLoader().load()
-    assert flags == [FORCE_AUTO_HINT] * 3
-
-
-def test_interface_and_markdown_body_are_10_5_points_in_pixels_per_platform() -> None:
-    # 10.5 pt at 96 per inch on Linux; macOS draws points as pixels.
-    assert FontLoader.BODY_SIZES == {"Darwin": 13.0, "Linux": 14.0}
-    assert FontLoader.BODY_SIZES["Linux"] == 10.5 * 96 / 72
-
-
-@pytest.mark.parametrize("system", ["Darwin", "Linux"])
-def test_the_interface_face_is_the_packaged_inter_with_dejavu_symbols_merged(
-    system: str,
+@pytest.mark.parametrize(("system", "size"), [("Darwin", 10.5), ("Linux", 14.0)])
+def test_a_point_is_a_pixel_on_macos_and_a_third_more_elsewhere(
+    system: str, size: float
 ) -> None:
     with patch("platform.system", return_value=system):
-        primary, merged = FontLoader()._find()
-    assert primary == str(FontLoader.INTER)
-    assert merged[0] == str(FontLoader.SYMBOLS)
+        assert FontLoader.pixels(10.5) == size
+
+
+def test_the_default_size_is_what_people_are_used_to_on_each_system() -> None:
+    assert (INTERFACE_SIZE.default, FontLoader.default_size) in {
+        (13.0, 13.0),  # macOS
+        (10.5, 14.0),  # Linux
+    }

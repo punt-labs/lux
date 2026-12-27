@@ -13,8 +13,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Self, final
+from typing import TYPE_CHECKING, Any, Self, cast, final
 
+from punt_lux.display.interface_font import InterfaceFont
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.key_layout import KeyLayout
 from punt_lux.display.menus.own_menus import OwnMenus
@@ -24,6 +25,7 @@ from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.menu_replica import MenuReplica
+from punt_lux.display.settings import SettingsStore
 from punt_lux.display.tiling.room import RoomEntry
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -48,6 +50,7 @@ __all__ = [
     "checked_menu",
     "ignore",
     "make_frame",
+    "make_interface_font",
     "make_menu_replica",
     "wire_menu",
 ]
@@ -333,6 +336,7 @@ class FakeImGui:
     Col_ = Col
     StyleVar_ = StyleVar
     PopupFlags_ = PopupFlags
+    ItemFlags_ = SimpleNamespace(auto_close_popups=SimpleNamespace(value=16))
     Key = Key
 
     _escape: bool
@@ -361,6 +365,7 @@ class FakeImGui:
     _ids: dict[int, str]
     _current_row: list[str]
     _in_table: bool
+    _item_flags: list[tuple[int, bool]]
     _focus_requests: int
     _window_places: list[tuple[Any, Any, int]]
     _column_widths: list[float]
@@ -382,6 +387,7 @@ class FakeImGui:
         "_focus_requests",
         "_ids",
         "_in_table",
+        "_item_flags",
         "_item_hovered",
         "_lines",
         "_max_x",
@@ -417,6 +423,7 @@ class FakeImGui:
         self = super().__new__(cls)
         self._clicks = frozenset(clicks)
         self._escape = False
+        self._item_flags = []
         self._window_focused = True
         self._display_front_lifts = 0
         self._menus_open = menus_open
@@ -572,6 +579,19 @@ class FakeImGui:
         )
         clicked = enabled and visible in self._clicks
         return clicked, checked != clicked
+
+    @property
+    def item_flags(self) -> list[tuple[int, bool]]:
+        """Return the item flags pushed and not yet popped."""
+        return self._item_flags
+
+    def push_item_flag(self, option: int, enabled: bool) -> None:
+        """Put an item flag in force."""
+        self._item_flags.append((option, enabled))
+
+    def pop_item_flag(self) -> None:
+        """Take the last item flag away."""
+        self._item_flags.pop()
 
     def separator(self) -> None:
         """Record a rule between groups."""
@@ -976,15 +996,19 @@ def ignore(*_args: object) -> None:
     """Accept whatever the display reports and do nothing with it."""
 
 
+def make_interface_font() -> InterfaceFont:
+    """Return the interface font at its defaults, kept in no file."""
+    return InterfaceFont.from_store(SettingsStore())
+
+
 _SETTING_KEYS = (
     "on_theme_selected",
     "on_decorated_toggled",
     "on_opacity_changed",
-    "on_font_scale_changed",
     "get_themes",
     "get_decorated",
     "get_opacity",
-    "get_font_scale",
+    "get_interface_font",
 )
 
 
@@ -996,12 +1020,11 @@ class FakeSettings:
             "on_theme_selected": ignore,
             "on_decorated_toggled": ignore,
             "on_opacity_changed": ignore,
-            "on_font_scale_changed": ignore,
             "on_names_toggled": ignore,
             "get_themes": list,
             "get_decorated": lambda: True,
             "get_opacity": lambda: 1.0,
-            "get_font_scale": lambda: 1.0,
+            "get_interface_font": make_interface_font,
             "get_names_shown": lambda: True,
         }
         self._hooks = defaults | hooks
@@ -1023,8 +1046,8 @@ class FakeSettings:
         return float(self._hooks["get_opacity"]())
 
     @property
-    def font_scale(self) -> float:
-        return float(self._hooks["get_font_scale"]())
+    def interface_font(self) -> InterfaceFont:
+        return cast("InterfaceFont", self._hooks["get_interface_font"]())
 
     @property
     def tile_names_shown(self) -> bool:
@@ -1038,9 +1061,6 @@ class FakeSettings:
 
     def set_opacity(self, opacity: float) -> None:
         self._hooks["on_opacity_changed"](opacity)
-
-    def set_font_scale(self, scale: float) -> None:
-        self._hooks["on_font_scale_changed"](scale)
 
     def apply_theme(self, theme_name: str) -> None:
         self._hooks["on_theme_selected"](theme_name)

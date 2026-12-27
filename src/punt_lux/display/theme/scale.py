@@ -8,16 +8,11 @@ __all__ = ["Scale", "ScaledStyle"]
 
 
 class ScaledStyle(Protocol):
-    """The two factors ImGui draws its text at."""
+    """The factor ImGui draws all its text at."""
 
     @property
     def font_scale_dpi(self) -> float:
         """The desktop's scale; 1.0 where the system scales the framebuffer."""
-        ...
-
-    @property
-    def font_scale_main(self) -> float:
-        """Lux's font size setting."""
         ...
 
 
@@ -25,8 +20,8 @@ class ScaledStyle(Protocol):
 class Scale:
     """Turn a size designed at scale 1 into the size to draw.
 
-    ImGui scales text by both factors itself, so only bars, borders and
-    spacing go through here.
+    Text has its own size and ImGui scales it by the desktop's factor, so only
+    bars, borders and spacing go through here.
     """
 
     _factor: ClassVar[float] = 1.0
@@ -37,9 +32,12 @@ class Scale:
         return super().__new__(cls)
 
     @classmethod
-    def follow(cls, style: ScaledStyle) -> None:
-        """Take the factors of ``style``."""
-        cls._factor = style.font_scale_dpi * style.font_scale_main
+    def follow(cls, style: ScaledStyle, text: float = 1.0) -> None:
+        """Take the desktop's factor from ``style``.
+
+        ``text`` is the interface's text size as a multiple of its default size.
+        """
+        cls._factor = style.font_scale_dpi * text
 
     @classmethod
     def px(cls, size: float) -> float:

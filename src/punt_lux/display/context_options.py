@@ -5,8 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from imgui_bundle import rich_md
 
     from punt_lux.display.markdown_font import MarkdownFont
@@ -43,7 +41,6 @@ class ContextOptions:
         options: rich_md.MarkdownOptions,
         dialect: MarkdownDialect,
         sizes: MarkdownSizes,
-        register: Callable[[str], None],
     ) -> None:
         """Fill ``options`` from ``dialect`` and ``sizes``; route its callbacks here."""
         options.with_latex = dialect.latex
@@ -54,9 +51,13 @@ class ContextOptions:
         options.highlight = dialect.highlight
         options.foldable_headings = dialect.is_foldable
         options.foldable_headings_min_level = dialect.foldable_min_level
-        self._font.apply_to(options, register, sizes)
+        self._font.apply_to(options.font_options, sizes)
         options.callbacks.on_open_link = self._links.open_link
         options.callbacks.on_heading = self._links.heading_painted
         if dialect.wikilinks:
             options.callbacks.on_wiki_link = self._links.open_wikilink
         options.callbacks.on_image = self._images.load
+
+    def resize(self, font: rich_md.MarkdownFontOptions, sizes: MarkdownSizes) -> None:
+        """Set the body size a context paints ``sizes`` at now."""
+        self._font.resize(font, sizes)

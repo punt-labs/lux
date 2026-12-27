@@ -15,8 +15,6 @@ from punt_lux.display.markdown_reports import MarkdownReports
 from punt_lux.display.markdown_texts import MarkdownTexts
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from imgui_bundle import rich_md
 
     from punt_lux.display.display_log import ErrorRecorder
@@ -78,13 +76,10 @@ class MarkdownHost:
         self._reports.forget(elem_ids)
 
     def options(
-        self,
-        dialect: MarkdownDialect,
-        sizes: MarkdownSizes,
-        register: Callable[[str], None],
+        self, dialect: MarkdownDialect, sizes: MarkdownSizes
     ) -> rich_md.MarkdownOptions:
         """Return the options rich_md's default context starts with."""
-        return self._contexts.options(dialect, sizes, register)
+        return self._contexts.options(dialect, sizes)
 
     def install_downloader(self) -> None:
         """Replace rich_md's own image downloader with the policed one."""

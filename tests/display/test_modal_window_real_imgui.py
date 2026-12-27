@@ -8,6 +8,8 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.fonts import FontLoader
+from punt_lux.display.interface_face import InterfaceFace
+from punt_lux.display.loaded_face import LoadedFace
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.worn_palette import WornPalette
 from tests.display.real_imgui_popups import RealImguiPopups
@@ -20,8 +22,6 @@ _TITLE = "Publish 0.39.0?"
 
 class _Dpi:
     """A style that reports one desktop scale and no font setting."""
-
-    font_scale_main = 1.0
 
     def __init__(self, dpi: float) -> None:
         self.font_scale_dpi = dpi
@@ -36,10 +36,11 @@ def dpi(request: pytest.FixtureRequest) -> float:
 def display(monkeypatch: pytest.MonkeyPatch, dpi: float) -> Iterator[RealImguiPopups]:
     popups = RealImguiPopups(monkeypatch)
     fonts = imgui.get_io().fonts
-    size = FontLoader.BODY_SIZE
-    fonts.add_font_from_file_ttf(str(FontLoader.INTER), size)
-    bold = fonts.add_font_from_file_ttf(str(FontLoader.BOLD), size)
-    monkeypatch.setattr(FontLoader, "bold", bold)
+    files, size = InterfaceFace.nearest("inter").files, FontLoader.default_size
+    regular = fonts.add_font_from_file_ttf(str(files.regular.path), size)
+    bold = fonts.add_font_from_file_ttf(str(files.bold.path), size)
+    face = LoadedFace(regular, bold, regular, bold)
+    monkeypatch.setattr(FontLoader, "face", face)
     style = imgui.get_style()
     style.font_scale_dpi = dpi
     # Glyphs alone are then textured, so a title's ink can be told from its ✕.

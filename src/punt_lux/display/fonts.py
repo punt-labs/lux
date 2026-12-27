@@ -1,17 +1,22 @@
-"""Discover Unicode fonts and load the Display's shared and terminal atlases."""
+"""The faces the Display draws text in: loading them, changing them, their size."""
 
 from __future__ import annotations
 
 import logging
 import platform
 from pathlib import Path
-from types import TracebackType
 from typing import TYPE_CHECKING, ClassVar, Self, final
+
+from punt_lux.display.loaded_face import LoadedFace
+from punt_lux.display.settings import INTERFACE_SIZE
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
+    from types import TracebackType
 
     from imgui_bundle import imgui
+
+    from punt_lux.display.interface_face import FontFile, InterfaceFace
 
 logger = logging.getLogger(__name__)
 __all__ = ["FontLoader"]
@@ -21,22 +26,23 @@ _FORCE_AUTO_HINT = 1 << 2
 
 
 class _BoldFace:
-    """Push a face for a ``with`` block when there is one; pop it on the way out."""
+    """Draw a ``with`` block in the bold of the face in force, if one is loaded."""
 
-    __slots__ = ("_face",)
+    __slots__ = ("_is_pushed",)
 
-    _face: imgui.ImFont | None
+    _is_pushed: bool
 
-    def __new__(cls, face: imgui.ImFont | None) -> Self:
+    def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._face = face
+        self._is_pushed = False
         return self
 
     def __enter__(self) -> None:
         from imgui_bundle import imgui
 
-        if self._face is not None:
-            imgui.push_font(self._face, FontLoader.BODY_SIZE)
+        if FontLoader.face is not None:
+            imgui.push_font(FontLoader.face.bold, FontLoader.size)
+            self._is_pushed = True
 
     def __exit__(
         self,
@@ -46,33 +52,26 @@ class _BoldFace:
     ) -> None:
         from imgui_bundle import imgui
 
-        if self._face is not None:
+        if self._is_pushed:
             imgui.pop_font()
+            self._is_pushed = False
 
 
 @final
 class FontLoader:
-    """Atlas loading backed by platform-specific candidate groups."""
+    """The one owner of the interface's fonts in ImGui's atlas.
+
+    The atlas belongs to the process, so what is loaded is held on the class,
+    where drawing code reads it.
+    """
 
     __slots__ = ()
-    # Interface text and markdown body: 10.5 pt, which is 14 px at Linux's 96 per
-    # inch; macOS draws points as pixels, so it takes 13.
-    BODY_SIZES: ClassVar[dict[str, float]] = {"Darwin": 13.0, "Linux": 14.0}
-    BODY_SIZE: ClassVar[float] = BODY_SIZES.get(platform.system(), BODY_SIZES["Linux"])
     _FONTS: ClassVar[Path] = Path(__file__).parent / "fonts"
-    # Inter, the interface and markdown face, and the DejaVu glyphs it lacks.
-    INTER: ClassVar[Path] = _FONTS / "inter" / "Inter-Regular.ttf"
+    # The arrows, check marks and mathematics Inter lacks.
     SYMBOLS: ClassVar[Path] = _FONTS / "dejavu" / "DejaVu-Regular.ttf"
-    BOLD: ClassVar[Path] = _FONTS / "inter" / "Inter-Bold.ttf"
-    # The bold face of the interface, for table headers; None until loaded.
-    bold: ClassVar[imgui.ImFont | None] = None
-    # Primary, symbols, mathematical alphanumerics: first available in each.
-    _CANDIDATES: ClassVar[dict[str, tuple[tuple[str, ...], ...]]] = {
+    # Symbols, then mathematical alphanumerics: the first installed of each.
+    _FALLBACKS: ClassVar[dict[str, tuple[tuple[str, ...], ...]]] = {
         "Darwin": (
-            (
-                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-                "/System/Library/Fonts/Helvetica.ttc",
-            ),
             ("/System/Library/Fonts/Apple Symbols.ttf",),
             (
                 "/System/Library/Fonts/Supplemental/STIXTwoMath.otf",
@@ -80,13 +79,6 @@ class FontLoader:
             ),
         ),
         "Linux": (
-            (
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                "/usr/share/fonts/TTF/DejaVuSans.ttf",
-                "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
-                "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-                "/usr/share/fonts/noto/NotoSans-Regular.ttf",
-            ),
             (
                 "/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf",
                 "/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf",
@@ -98,49 +90,107 @@ class FontLoader:
         ),
     }
 
+    # PY-TS-14 OK: None until a window has an atlas to load into.
+    face: ClassVar[LoadedFace | None] = None
+    code: ClassVar[imgui.ImFont | None] = None  # markdown's code; same None
+    size: ClassVar[float]  # pixels, before the desktop's scale
+    default_size: ClassVar[float]  # what ``size`` is when nobody has chosen
+
     def __new__(cls) -> Self:
         return super().__new__(cls)
 
-    def load(self) -> None:
-        """Load primary text, symbol fallbacks, then the terminal font."""
-        primary, merge_fonts = self._find()
-        if primary is None:
-            logger.error("No Unicode font found -- using ImGui default (Latin-only)")
-        else:
-            self._load_font(primary, is_merge=False)
-            for path in merge_fonts:
-                self._load_font(path, is_merge=True)
-            FontLoader.bold = self._load_bold()
-        self._load_terminal_font()
-
     @staticmethod
-    def _load_font(path: str, *, is_merge: bool) -> None:
-        """Load ``path`` into the atlas, merged into the previous font when asked."""
-        from imgui_bundle import hello_imgui
+    def pixels(points: float) -> float:
+        """Return ``points`` in pixels: 72 to the inch on macOS, 96 elsewhere."""
+        return points if platform.system() == "Darwin" else points * 96.0 / 72.0
 
-        params = hello_imgui.FontLoadingParams()
-        params.inside_assets = False
-        params.merge_to_last_font = is_merge
-        params.font_config.font_loader_flags = _FORCE_AUTO_HINT
-        hello_imgui.load_font(path, FontLoader.BODY_SIZE, params)
-        logger.info("Loaded %s font: %s", "symbol" if is_merge else "primary", path)
+    @classmethod
+    def load(cls, face: InterfaceFace) -> None:
+        """Fill an empty atlas: ``face``, markdown's code face, the terminal's."""
+        cls.face = None  # whatever an earlier window loaded went with its atlas
+        cls.wear(face)
+        cls.code = cls._load_code()
+        cls._load_terminal_font()
+
+    @classmethod
+    def wear(cls, face: InterfaceFace) -> None:
+        """Draw the interface in ``face`` from here on, and release the old face.
+
+        Call it between frames: ImGui holds the current font while one is painted.
+        """
+        from imgui_bundle import imgui
+
+        try:
+            files = face.files
+        except FileNotFoundError as exc:
+            logger.error("%s -- keeping the font in use", exc)
+            return
+        worn = cls.face
+        # Only running text needs the large symbol fonts the system has.
+        cls.face = LoadedFace(
+            regular=cls._add(files.regular, (cls.SYMBOLS, *cls._system_symbols())),
+            bold=cls._add(files.bold, (cls.SYMBOLS,)),
+            italic=cls._add(files.italic, (cls.SYMBOLS,)),
+            bold_italic=cls._add(files.bold_italic, (cls.SYMBOLS,)),
+        )
+        imgui.get_io().font_default = cls.face.regular
+        if worn is not None:
+            worn.release()
+        logger.info("interface font: %s", files.regular.path)
+
+    @classmethod
+    def resize(cls, points: float) -> None:
+        """Draw the interface at ``points``; call it between frames.
+
+        ImGui takes the size as the height of a line, so letters are smaller than
+        the same number of points in print.
+        """
+        from imgui_bundle import imgui
+
+        cls.size = cls.pixels(points)
+        imgui.get_style().font_size_base = cls.size
 
     @staticmethod
     def header_face() -> AbstractContextManager[None]:
-        """Draw what follows in Inter Bold, or unchanged when it is not loaded."""
-        return _BoldFace(FontLoader.bold)
+        """Draw what follows in the interface's bold, or unchanged without one."""
+        return _BoldFace()
 
     @staticmethod
-    def _load_bold() -> imgui.ImFont | None:
-        """Load Inter Bold as its own face; ``None`` when it is not packaged."""
-        from imgui_bundle import hello_imgui
+    def _add(
+        file: FontFile, merged: tuple[Path, ...], hinting: int = _FORCE_AUTO_HINT
+    ) -> imgui.ImFont:
+        """Add ``file`` to the atlas with the glyphs of ``merged`` behind its own."""
+        from imgui_bundle import imgui
 
-        if not FontLoader.BOLD.is_file():
+        atlas = imgui.get_io().fonts
+        config = imgui.ImFontConfig()
+        config.font_no = file.index
+        config.extra_size_scale = file.enlarge
+        config.font_loader_flags = hinting
+        font = atlas.add_font_from_file_ttf(str(file.path), FontLoader.size, config)
+        for path in merged:
+            if not path.is_file():
+                logger.warning("symbol font %s is missing", path)
+                continue
+            extra = imgui.ImFontConfig()
+            extra.merge_mode = True
+            extra.font_loader_flags = hinting
+            atlas.add_font_from_file_ttf(str(path), FontLoader.size, extra)
+        return font
+
+    @classmethod
+    def _load_code(cls) -> imgui.ImFont | None:
+        """Add the monospace face of markdown code; ``None`` leaves rich_md its own."""
+        import imgui_bundle
+
+        from punt_lux.display.interface_face import FontFile
+
+        assets = Path(imgui_bundle.__path__[0]) / "assets" / "fonts"
+        file = FontFile(assets / "Inconsolata-Medium.ttf")
+        if not file.is_installed:
             return None
-        params = hello_imgui.FontLoadingParams()
-        params.inside_assets = False
-        params.font_config.font_loader_flags = _FORCE_AUTO_HINT
-        return hello_imgui.load_font(str(FontLoader.BOLD), FontLoader.BODY_SIZE, params)
+        # The auto-hinter would narrow this face's columns.
+        return cls._add(file, (cls.SYMBOLS,), hinting=0)
 
     @staticmethod
     def _load_terminal_font() -> None:
@@ -148,17 +198,16 @@ class FontLoader:
 
         TerminalFont.load()
 
-    def _find(self) -> tuple[str | None, list[str]]:
-        """Choose the first existing font from each platform candidate group."""
-        candidates = self._CANDIDATES.get(platform.system(), self._CANDIDATES["Linux"])
-        primary = self._first_existing(str(self.INTER), *candidates[0])
-        extras = [self._first_existing(*group) for group in candidates[1:]]
-        symbols = self._first_existing(str(self.SYMBOLS))
-        return primary, [path for path in [symbols, *extras] if path is not None]
+    @classmethod
+    def _system_symbols(cls) -> tuple[Path, ...]:
+        """Return the first installed font of each fallback group."""
+        groups = cls._FALLBACKS.get(platform.system(), cls._FALLBACKS["Linux"])
+        found = (
+            next((path for path in map(Path, group) if path.is_file()), None)
+            for group in groups
+        )
+        return tuple(path for path in found if path is not None)
 
-    @staticmethod
-    def _first_existing(*candidates: str) -> str | None:
-        for path in candidates:
-            if Path(path).is_file():
-                return path
-        return None
+
+FontLoader.default_size = FontLoader.pixels(INTERFACE_SIZE.default)
+FontLoader.size = FontLoader.default_size

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
@@ -9,6 +10,8 @@ from unittest.mock import MagicMock
 import pytest
 from imgui_bundle import hello_imgui
 
+from punt_lux.display.settings import INTERFACE_SIZE
+from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 from punt_lux.display.window_settings import WindowSettings
 
@@ -16,6 +19,11 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from punt_lux.display.theme.lux_theme import LuxTheme
+
+
+@dataclass(frozen=True, slots=True)
+class _Style:
+    font_scale_dpi: float
 
 
 @pytest.fixture
@@ -32,7 +40,7 @@ class TestDefaults:
 
         assert settings.decorated is True
         assert settings.opacity == 1.0
-        assert settings.font_scale == 1.0
+        assert settings.interface_font.is_default_size
         assert settings.current_theme == "dark"
         assert settings.tile_names_shown is True
         assert [t.title for t in settings.themes] == [
@@ -58,15 +66,26 @@ class TestEachSettingReachesTheWindow:
         assert settings.opacity == 0.5
         window.set_opacity.assert_called_once_with(opacity=0.5)
 
-    def test_font_scale_is_held_without_touching_the_window(
+    def test_a_text_size_is_held_without_touching_the_window(
         self, window: MagicMock
     ) -> None:
         settings = WindowSettings()
 
-        settings.set_font_scale(1.5)
+        settings.interface_font.grow()
 
-        assert settings.font_scale == 1.5
+        assert settings.interface_font.points == INTERFACE_SIZE.default + 1.0
         window.assert_not_called()
+
+    def test_bars_and_borders_grow_with_the_text(self) -> None:
+        settings = WindowSettings()
+        while settings.interface_font.can_grow:
+            settings.interface_font.grow()
+
+        settings.hold_sizes(_Style(1.0))
+        grown = Scale.px(100.0)
+        Scale.follow(_Style(1.0))
+
+        assert grown == round(100.0 * settings.interface_font.scale)
 
 
 class TestTileNames:
@@ -86,7 +105,7 @@ class TestTileNames:
 
         assert settings.decorated is True
         assert settings.opacity == 1.0
-        assert settings.font_scale == 1.0
+        assert settings.interface_font.is_default_size
 
 
 @pytest.fixture
@@ -149,10 +168,11 @@ class TestReports:
         monkeypatch.setattr(hello_imgui, "get_runner_params", lambda: runner)
         settings = WindowSettings()
         settings.set_opacity(0.5)
+        settings.interface_font.grow()
 
         assert settings.window_report() == {
             "opacity": 0.5,
-            "font_scale": 1.0,
+            "font_scale": settings.interface_font.scale,
             "decorated": True,
             "fps_idle": 9.0,
         }

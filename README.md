@@ -89,6 +89,7 @@ lux ping
 - **A tidy desktop** --- each result opens in its own frame; frames can be tabbed, docked, and closed, and new ones never steal focus
 - **Display recovery** --- reopening the window restores scenes still held by the running Hub
 - **Themes** --- Dark (the default) and Light, chosen from the menu; the whole screen and open terminals follow
+- **Fonts** --- Lux > Fonts sets the interface's typeface (Inter or the system sans) and its size, at once and across restarts
 
 ## What It Looks Like
 
