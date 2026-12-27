@@ -3,7 +3,9 @@
 An input method hands a character over frames after its key, so a key that types
 cannot be sent when it goes down: the program would read it once as a key and
 again as text. Strokes leave in the order they happened, so a later stroke waits
-behind one whose character is still due.
+behind one whose character is still due. A busy input method hands them over one
+at a time, so a stroke is given up only after a silence, however long the whole
+queue takes.
 """
 
 from __future__ import annotations
@@ -22,7 +24,8 @@ from punt_lux.terminal.ffi import lib
 __all__ = ["TypedKeys"]
 
 # A dead key or a composing key never types a character of its own, and nothing
-# says so when it goes down. This bounds how long it holds later strokes back.
+# says so when it goes down. This is the silence after which it stops holding
+# later strokes back.
 _CHARACTER_DUE_S = 0.5
 _SPACE = KEYMAP[int(imgui.Key.space)]
 
@@ -46,7 +49,7 @@ class _Stroke:
     @property
     def is_typing(self) -> bool:
         """Return whether this stroke's key puts a character on the line."""
-        return self.key == _SPACE or bool(UnshiftedCodepoint.of(self.key, ""))
+        return TypedKeys.types(self.key)
 
     def is_key_of(self, char: str) -> bool:
         """Return whether ``char``, accents aside, is what this key is labelled."""
@@ -69,6 +72,11 @@ class TypedKeys:
         self._queue = []
         self._down = {}
         return self
+
+    @staticmethod
+    def types(key: int) -> bool:
+        """Return whether ``key`` puts a character on the line."""
+        return key == _SPACE or bool(UnshiftedCodepoint.of(key, ""))
 
     def forget_due(self) -> None:
         """Drop what is waiting: its characters can no longer be matched to it."""
@@ -99,17 +107,29 @@ class TypedKeys:
         """Queue a key coming up, behind its own press."""
         self._queue.append(_Stroke(key, mods, lib.GHOSTTY_KEY_ACTION_RELEASE))
 
-    def claim(self, char: str) -> bool:
+    def claim(self, char: str, now: float) -> bool:
         """Give ``char`` to the key waiting for it. False if no key is waiting.
 
         A key labelled with the character wins over an older one, which is then
         a dead key. A held key's character is its repeat, not a waiting key's.
+        Any character shows the input method is still at work, so every stroke
+        still due starts its wait again.
         """
+        self._wait_again(now)
         if (match := self._waiting_for(char)) is None:
             return False
         self._queue[match] = replace(self._queue[match], text=char, due_by=None)
         self._queue[:match] = [s for s in self._queue[:match] if s.due_by is None]
         return True
+
+    def _wait_again(self, now: float) -> None:
+        # Alt's wait is its own frame: a later character must not extend it.
+        self._queue = [
+            replace(s, due_by=now + _CHARACTER_DUE_S)
+            if s.is_due and not s.mods & ALT
+            else s
+            for s in self._queue
+        ]
 
     def _waiting_for(self, char: str) -> int | None:  # None: no key awaits it
         waiting = [i for i, stroke in enumerate(self._queue) if stroke.is_due]

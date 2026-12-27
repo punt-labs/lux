@@ -57,11 +57,16 @@ class KeyboardEvents:
             self._typed_keys.forget_due()
         self._frame = frame
         self._keys(mods, now)
-        self._characters(mods)
+        self._characters(mods, now)
         return self._typed_keys.send(now, emit)
 
     def _keys(self, mods: int, now: float) -> None:
-        for imgui_key, ghostty_key in KeyClaims.shared().unwithheld(KEYMAP):
+        # Keys that go down in one frame carry no order of their own. Those that
+        # type lead, so Enter cannot pass the letter struck with it.
+        for imgui_key, ghostty_key in sorted(
+            KeyClaims.shared().unwithheld(KEYMAP),
+            key=lambda entry: not TypedKeys.types(entry[1]),
+        ):
             key = imgui.Key(imgui_key)
             if imgui.is_key_pressed(key, repeat=True):
                 if imgui.is_key_pressed(key, repeat=False):
@@ -71,7 +76,7 @@ class KeyboardEvents:
             if imgui.is_key_released(key):
                 self._typed_keys.release(ghostty_key, mods)
 
-    def _characters(self, mods: int) -> None:
+    def _characters(self, mods: int, now: float) -> None:
         """Hand each character to its key, or queue it as typed on its own.
 
         With only withheld keys down, a character no key awaits is the system
@@ -85,7 +90,7 @@ class KeyboardEvents:
             if code < 0x20 or code == 0x7F:
                 continue
             char = chr(code)
-            if not self._typed_keys.claim(char) and is_typing:
+            if not self._typed_keys.claim(char, now) and is_typing:
                 self._typed_keys.type(char, mods)
 
 

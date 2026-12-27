@@ -9591,10 +9591,10 @@
   },
   "src/punt_lux/display/terminal/input_events.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.73,
+    "avg_params": 1.8,
     "max_complexity": 8.0,
     "complexity_excess": 8.0,
-    "module_size": 237.0,
+    "module_size": 240.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -9791,10 +9791,10 @@
   },
   "src/punt_lux/display/terminal/typed_keys.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.23,
+    "avg_params": 1.27,
     "max_complexity": 7.0,
     "complexity_excess": 3.0,
-    "module_size": 101.0,
+    "module_size": 112.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

@@ -247,3 +247,73 @@ def test_a_character_due_when_focus_left_is_not_waited_for(kitty: _Keyboard) -> 
     kitty.down(imgui.Key.enter)
     kitty.frame()
     assert kitty.sent == b"\r"
+
+
+@pytest.mark.parametrize("flags", [0, 5, 7])
+def test_a_slow_queue_of_characters_loses_no_order(flags: int) -> None:
+    keyboard = _Keyboard(flags)
+    text = "abcdefghijklmnopqrst"
+    keys = [getattr(imgui.Key, char) for char in text]
+    due = list(text)
+    for tick in range(4 * len(text)):
+        if tick < 2 * len(keys):
+            (keyboard.up if tick % 2 else keyboard.down)(keys[tick // 2])
+        elif tick == 2 * len(keys):
+            keyboard.down(imgui.Key.backspace)
+        elif tick == 2 * len(keys) + 1:
+            keyboard.up(imgui.Key.backspace)
+        elif tick == 2 * len(keys) + 2:
+            keyboard.down(imgui.Key.enter)
+        elif tick == 2 * len(keys) + 3:
+            keyboard.up(imgui.Key.enter)
+        if tick % 4 == 3:
+            keyboard.chars(due.pop(0))
+        keyboard.frame()
+    letters = "".join(f"{c}\x1b[{ord(c)};1:3u" for c in text) if flags == 7 else text
+    assert keyboard.sent == letters.encode() + b"\x7f\r"
+    keyboard.close()
+
+
+def test_a_dead_key_holds_enter_for_half_a_second_of_silence(
+    plain: _Keyboard,
+) -> None:
+    plain.down(imgui.Key.apostrophe)
+    plain.frame()
+    plain.down(imgui.Key.enter)
+    plain.frame()
+    plain.up(imgui.Key.enter)
+    plain.frame(20)
+    assert plain.sent == b""
+    plain.frame(15)
+    assert plain.sent == b"\r"
+
+
+@pytest.mark.parametrize(
+    "key,expected",
+    [
+        (imgui.Key.enter, b"a\r"),
+        (imgui.Key.backspace, b"a\x7f"),
+        (imgui.Key.tab, b"a\t"),
+        (imgui.Key.left_arrow, b"a\x1b[D"),
+    ],
+)
+def test_a_letter_leads_a_key_that_went_down_in_its_frame(
+    plain: _Keyboard, key: imgui.Key, expected: bytes
+) -> None:
+    plain.down(imgui.Key.a, key)
+    plain.frame()
+    plain.up(imgui.Key.a, key)
+    plain.frame(2)
+    plain.chars("a")
+    plain.frame()
+    assert plain.sent == expected
+
+
+def test_an_earlier_letter_released_as_enter_goes_down(kitty: _Keyboard) -> None:
+    kitty.down(imgui.Key.a)
+    kitty.chars("a")
+    kitty.frame()
+    kitty.up(imgui.Key.a)
+    kitty.down(imgui.Key.enter)
+    kitty.frame()
+    assert kitty.sent == b"a\x1b[97;1:3u\r"
