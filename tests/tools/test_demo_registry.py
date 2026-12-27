@@ -264,6 +264,7 @@ def test_stop_leaves_a_process_that_merely_mentions_the_root(
     assert not root.exists()
 
 
+@needs_proc
 def test_stop_removes_a_root_with_no_state_and_no_process(
     registry: StackRegistry, parent: Path
 ) -> None:
@@ -393,6 +394,7 @@ def test_start_forgets_a_record_whose_root_no_longer_exists(
         launcher.start()
 
 
+@needs_proc
 def test_start_still_refuses_a_record_whose_root_exists(
     parent: Path, tmp_path: Path
 ) -> None:

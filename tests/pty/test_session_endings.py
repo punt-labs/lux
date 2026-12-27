@@ -6,6 +6,7 @@ import contextlib
 import os
 import re
 import signal
+import sys
 import time
 
 import pytest
@@ -64,6 +65,11 @@ def test_a_shell_that_left_a_job_exits() -> None:
     assert state == "exited"
 
 
+@pytest.mark.skipif(
+    sys.platform == "darwin",
+    reason="macOS revokes the terminal when its session leader, the program, exits:"
+    " a later write gets EIO, so no late output exists for Lux to read",
+)
 def test_output_just_after_the_program_ends_is_shown_before_the_exit_line() -> None:
     script = "set -m; (sleep 0.3; echo late) & exit 3"
 

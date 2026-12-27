@@ -67,6 +67,10 @@ class TestAFullLedgerAndASilentPeer:
         generation = generation_of(link)
         for i in range(MAX_UNACCEPTED):
             generation.send(_scene(f"s{i}"))
+            # Read and never accept: unread frames would fill a small socket buffer
+            # (macOS) before the ledger, and end the dial for a different reason.
+            assert display.peer.read(1)
+        assert generation.unaccepted == MAX_UNACCEPTED
 
         with pytest.raises(UnresponsiveError):
             generation.send(_scene("over"))
