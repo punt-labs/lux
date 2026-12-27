@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.keyboard_acceptance import KeyboardAcceptance
 from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.display.tiling.frame_port import FramePort
@@ -57,9 +58,12 @@ class ReplicaFramePort(FramePort):
         return held is not None and held.end_button.offered
 
     def floats_by_default(self, frame: HubScopedKey) -> bool:
-        """Return whether the frame's flags carry ``floating``."""
+        """Return the frame's ``floating`` flag; unsent, a lone picture floats."""
         held = self._scenes.frame(frame.local, frame.hub)
-        return held is not None and held.hints.flags.get("floating", False)
+        if held is None:
+            return False
+        lone_picture = FrameContents(held.scenes.values()).holds_only_picture
+        return held.hints.flags.get("floating", lone_picture)
 
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         """Return the frames showing the terminal ``frame`` was sent from."""

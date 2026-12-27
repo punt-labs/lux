@@ -84,6 +84,13 @@ class FrameBook:
             return None
         return self._frames.get(HubScopedKey(key.hub, frame_id))
 
+    def is_stacked(self, key: HubScopedKey) -> bool:
+        """Return whether the scene shares a stack-layout frame with others."""
+        frame = self.frame_of_hub_scene(key)
+        if frame is None:
+            return False
+        return len(frame.scenes) > 1 and frame.hints.layout == "stack"
+
     def scene_to_frame_for_hub(self, hub: HubId) -> Iterator[tuple[str, str]]:
         return self._scene_index.for_hub(hub)
 

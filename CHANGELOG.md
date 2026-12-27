@@ -37,6 +37,13 @@
   service, which closes open terminals. If your keymap file already uses that key,
   Lux reports the clash and keeps it for renaming.
 
+- A picture viewer. A picture shown alone opens in a floating frame of its own
+  shape. Turn the wheel to zoom at the pointer, drag to move the picture, or use
+  the four buttons: zoom out, zoom in, 100% and Fit. It fits the frame as you
+  resize it, until you zoom, and it keeps your zoom when the same picture is sent
+  again. A picture with a caption takes the room the text leaves. In a page that
+  scrolls, the wheel scrolls the page.
+
 ### Changed
 
 - Terminals draw in JetBrains Mono, which now comes with Lux, with real bold and
@@ -66,6 +73,13 @@
 - You can see where typing goes. When the selected frame takes no typing, the
   terminal that does has a thin line inside its border and a filled cursor. The
   cursor is hollow while Lux is not the active window.
+- A very tall or wide picture no longer closes the Lux window. One larger than the
+  graphics card can hold is shrunk to fit.
+- A picture sent without a size keeps its shape. Before, it was squeezed into 200
+  by 150.
+- A phone photo stands upright.
+- A picture that cannot be shown says so, or shows its alt text, in a frame of that
+  text's size, and `lux error ls` names it. Shrunk pictures keep their thin lines.
 - On macOS, session start no longer fails when the plugin's list of old command
   copies is missing or broken. It says so and carries on.
 - `make check` runs on a Mac. The OpenCode plugin's build finds npm in a Homebrew

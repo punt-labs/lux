@@ -274,6 +274,26 @@ each tool brings its own.
 An agent can still add its own menus. Their items either raise one of the
 agent's frames or send the agent an event it reads on its next turn.
 
+## Looking at Pictures
+
+A picture an agent shows by itself opens in a floating frame of the picture's own
+shape. Four buttons sit above it:
+
+| To | Do this |
+|----|---------|
+| Zoom in or out | Turn the wheel over the picture, or press **+** or **−** |
+| Move around a zoomed picture | Drag it |
+| See it at its real size | Press **100%** |
+| See all of it again | Press **Fit** |
+
+A fitted picture follows the frame as you resize it. Once you zoom, your view
+stays put, even when the agent sends the same picture again. In a page long enough
+to scroll, the wheel scrolls the page and the buttons still zoom.
+
+If a picture cannot be shown, its frame holds the description the agent gave, or
+says that it could not be shown. The usual reasons are a damaged file and one
+over 5 MB.
+
 ## The Performance Panel
 
 **Help ▸ Performance** opens a small panel that shows how smoothly the Lux

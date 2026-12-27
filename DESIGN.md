@@ -10998,7 +10998,8 @@ frame in today's floating layout would have no way to be moved or closed.
 
 ## DES-130: A Frame May Declare Itself Floating by Default
 
-**Status.** Accepted by operator ruling of 2026-12-22 (PL-2405). Amends DES-129
+**Status.** Accepted by operator ruling of 2026-12-22 (PL-2405). Amended by
+DES-154: a picture shown alone floats without the flag. Amends DES-129
 section 1 ("nothing crosses the wire") and section 3 ("Floating").
 
 **Problem.** Since DES-129 every frame tiles, so a small control panel that is
@@ -12318,3 +12319,47 @@ take keys for its search box, so pointing at one was enough to lose them.
 - A second copy of GLFW answers "not focused" without an error. `AppFocus` trusts a
   copy only if it owns the Lux window; otherwise Lux counts as active, with one
   warning in the log.
+
+## DES-154: A picture opens in a viewer
+
+**Status.** Accepted (PL-642). Amends DES-130 section 1: a scene whose only element
+is an `image` floats by default.
+
+**Builds on:** DES-046 (view state stays in the Display), DES-071 (bounded texture
+cache), DES-111 (the Hub sends picture bytes, never a path), DES-129 and DES-130
+(tiled and floating frames), DES-132 (themes).
+
+**Context.** A picture without a declared size was squeezed into 200 by 150, could
+not be enlarged, and one larger than the graphics card's limit closed the Display.
+
+**Decision.**
+
+1. *An `image` with no declared size is a viewer:* the wheel zooms at the pointer, a
+   drag pans, and four buttons that are always visible zoom out, zoom in, show 100%
+   and fit. One with a declared size is painted at that size, without controls.
+2. *A picture shown alone floats* in a frame of its own shape. An explicit
+   `floating` flag wins, so the client sends only the flags its caller set.
+3. *A picture beside other elements takes the room they leave.* This holds for one
+   placed directly in the scene; inside a container it keeps its opening size.
+4. *The wheel scrolls* when a window around the picture can scroll. The buttons
+   still zoom.
+5. *Zoom and position stay in the Display* (DES-046) and survive a re-send of the
+   same picture.
+6. *Textures stay in `TextureCache`* (DES-071), with mipmaps so that thin lines
+   survive shrinking. A picture over the card's limit is shrunk to it. A photo's
+   orientation tag is applied before it is measured.
+7. *A picture that cannot be shown is replaced by its `alt` text*, and `error_ls`
+   says why.
+
+**Alternatives.**
+
+- *ImGui Bundle's ImmVision viewer:* rejected; it never frees a picture. Showing 300
+  pictures grew the process from 175 to 2,595 MiB.
+- *Two pictures that zoom together:* left out; the operator chose one plain picture.
+- *Pictures from a URL:* left out. The host that fetched it would reach any address
+  an agent names, which needs its own security review.
+
+**Consequences.**
+
+- Mipmaps take a third more texture memory per picture.
+- Replacing the picture in an open frame keeps the frame's size.

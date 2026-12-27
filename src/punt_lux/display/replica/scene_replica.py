@@ -291,7 +291,12 @@ class SceneReplica:
             return self._widget_state.in_hub(scene_id, hub_token)
         if hub is None:
             return self._widget_state.of_scene(scene_id)
-        return self._widget_state.get(HubScopedKey(hub, scene_id))
+        key = HubScopedKey(hub, scene_id)
+        state = self._widget_state.get(key)
+        if state is not None:
+            # A renderer cannot see its frame; a stacked one must not fill it.
+            state.set(f"frame{state.STACKED_SUFFIX}", self._book.is_stacked(key))
+        return state
 
     def all_widget_snapshots(self) -> dict[str, dict[str, WireScalar]]:
         """Return every tracked scene's curated widget-state snapshot, keyed by id."""

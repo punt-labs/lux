@@ -31,9 +31,20 @@ or `"grid"`.
 Text:         {"kind": "text", "id": "t1", "content": "Hello",
                "color": "#FF3333", "style": "heading"}
 Button:       {"kind": "button", "id": "b1", "label": "Click me"}
-Image:        {"kind": "image", "id": "i1", "path": "/path/to/img.png"}
+Image:        {"kind": "image", "id": "i1", "path": "/path/to/img.png",
+               "alt": "Sales by week"}
 Separator:    {"kind": "separator"}
 ```
+
+An image without `width` and `height` opens in a viewer: the user zooms with the
+wheel or the buttons, drags to pan, and can choose 100% or Fit. Leave the size out
+unless the picture must be small and fixed, such as an icon in a row. With only
+one of the two, the other follows the picture's shape. An image that is the only
+element of its scene floats in a frame of its own shape; set `"floating": false`
+in `frame_flags` to tile it. Always give `alt`: the user sees it if the picture
+cannot be shown. URLs are not accepted; send a local `path` or base64 `data`. The
+pictures of one scene may be 5 MB together; save a larger one smaller first, or the
+user sees only its `alt`. After redrawing a file, show the scene again.
 
 ### Interactive elements
 
@@ -273,7 +284,8 @@ All elements with an id support an optional `"tooltip"`, shown on hover.
   panel as a floating frame at its size, above the tiled frames, instead of a
   tiled frame. It is read once when the frame first appears; Ctrl+Shift+T
   (Cmd+T on macOS, Float / Tile Frame) still toggles it.
-  Leave it off for terminals and markdown, which stay tiled.
+  Leave it off for terminals and markdown, which stay tiled. A lone image floats
+  without it; `false` tiles one.
 - `frame_layout`: how multiple scenes share the frame. `"tab"` shows one at a
   time through a tab bar (default); `"stack"` stacks them with collapsing headers.
 - `frame_ttl_seconds`: a positive lifetime after which the Hub removes the frame
