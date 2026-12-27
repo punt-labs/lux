@@ -26,6 +26,8 @@ for (const [scenario, stateful, terminal, pane] of [
 ] as const) {
   test(`MCP handshake and origin: ${scenario}`, { timeout: 10000 }, async (t) => {
     const operations: string[] = []
+    const started = Promise.withResolvers<void>()
+    const cancelled = Promise.withResolvers<void>()
     let clientName: string | undefined
     const origins = new Set<unknown>()
     const senders = new Map<string, unknown>()
@@ -61,6 +63,13 @@ for (const [scenario, stateful, terminal, pane] of [
             senders.set(params.name, source)
           }
           operations.push(method)
+          if (method === 'notifications/cancelled') {
+            cancelled.resolve()
+          }
+          if (params?.name === 'topic_recv') {
+            started.resolve()
+            return
+          }
           if (id === undefined) {
             res.writeHead(202).end()
             return
@@ -129,10 +138,23 @@ for (const [scenario, stateful, terminal, pane] of [
         (await hub.catalog()).tools.map((t) => t.name),
         ['first', 'second'],
       )
-      assert.deepEqual((await hub.call('ping', {}, AbortSignal.timeout(3000))).content, [
+      const lifetime = new AbortController()
+      assert.deepEqual((await hub.call('ping', {}, lifetime.signal)).content, [
         { type: 'text', text: 'pong' },
       ])
+      lifetime.abort()
+      await hub.catalog()
+      assert.ok(!operations.includes('notifications/cancelled'), 'cancelled a completed call')
       await assert.rejects(hub.call('ping', {}, AbortSignal.abort()), { name: 'AbortError' })
+      if (scenario === 'Pi') {
+        const controller = new AbortController()
+        const waiting = hub.call('topic_recv', {}, controller.signal)
+        await started.promise
+        controller.abort()
+        await assert.rejects(waiting, /abort/i)
+        await cancelled.promise
+        assert.equal(operations.filter((op) => op === 'notifications/cancelled').length, 1)
+      }
       if (scenario === 'Lux terminal') {
         await Promise.all([
           hub.call('scene_show', {}, AbortSignal.timeout(3000), { terminal: 't-first', pane: '' }),
@@ -151,7 +173,7 @@ for (const [scenario, stateful, terminal, pane] of [
     }
     assert.equal(
       operations.filter((op) => op === 'tools/call').length,
-      scenario === 'Lux terminal' ? 3 : 1,
+      scenario === 'Lux terminal' ? 3 : scenario === 'Pi' ? 2 : 1,
     )
     assert.equal(operations.at(-1), 'delete')
     const expected = scenario === 'malformed' ? ['', ''] : [terminal, pane]

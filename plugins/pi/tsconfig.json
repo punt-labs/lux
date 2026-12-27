@@ -13,5 +13,5 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true
   },
-  "include": ["*.ts", "eslint.config.mjs"]
+  "include": ["*.ts", "acceptance/*.ts", "eslint.config.mjs"]
 }

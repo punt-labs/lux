@@ -3,8 +3,9 @@
   "type": "module",
   "pi": { "skills": ["./skills"], "extensions": ["./index.ts"] },
   "scripts": {
-    "format": "prettier --write '*.ts' eslint.config.mjs",
-    "check": "prettier --check '*.ts' eslint.config.mjs && tsc && eslint '*.ts' eslint.config.mjs && npm run coverage",
+    "format": "prettier --write '*.ts' 'acceptance/*.ts' eslint.config.mjs",
+    "check": "prettier --check '*.ts' 'acceptance/*.ts' eslint.config.mjs && tsc && eslint '*.ts' 'acceptance/*.ts' eslint.config.mjs && npm run coverage",
+    "test:installed": "node --experimental-strip-types --test acceptance/wake.test.ts",
     "coverage": "c8 --all --include='*.ts' --exclude='*test.ts' --check-coverage --lines 100 --functions 100 --statements 100 --branches 96 node --experimental-strip-types --test test.ts *.test.ts"
   },
   "dependencies": {

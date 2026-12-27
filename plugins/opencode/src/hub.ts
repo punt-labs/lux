@@ -137,13 +137,22 @@ export async function connect(
         signal = AbortSignal.any([signal, listener.lost])
       }
       signal.throwIfAborted()
-      return requests.run(source, () =>
-        client.request(
-          { method: 'tools/call', params: { name, arguments: args } },
-          CallToolResultSchema,
-          { signal, timeout: 70000 },
-        ),
-      )
+      // The SDK retains its abort listener after a response. Forward cancellation
+      // only while the request is outstanding, never during later session teardown.
+      const request = new AbortController()
+      const abort = () => request.abort(signal.reason)
+      signal.addEventListener('abort', abort, { once: true })
+      try {
+        return await requests.run(source, () =>
+          client.request(
+            { method: 'tools/call', params: { name, arguments: args } },
+            CallToolResultSchema,
+            { signal: request.signal, timeout: 70000 },
+          ),
+        )
+      } finally {
+        signal.removeEventListener('abort', abort)
+      }
     },
     close,
   }

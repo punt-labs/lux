@@ -72,8 +72,11 @@ design-shadow: ## Report advisory design changes; never part of check
 lock-plugin-pi:
 	npm --prefix plugins/pi install --package-lock-only --ignore-scripts --no-audit --no-fund
 
-check-plugin-pi: opencode-plugin-deps
+.PHONY: pi-plugin-deps
+pi-plugin-deps:
 	npm --prefix plugins/pi ci --ignore-scripts --no-audit --no-fund --prefer-offline
+
+check-plugin-pi: opencode-plugin-deps pi-plugin-deps
 	$(MAKE) verify-plugin-pi
 
 .PHONY: verify-plugin-pi
@@ -86,6 +89,14 @@ test-plugin-pi:
 .PHONY: test-pi-connection
 test-pi-connection:
 	node --experimental-strip-types --test plugins/pi/connection.test.ts
+
+.PHONY: test-plugin-transport
+test-plugin-transport:
+	node --experimental-strip-types --test plugins/opencode/test/transport.test.ts
+
+.PHONY: test-pi-installed
+test-pi-installed: test-plugin-bundles pi-plugin-deps ## Test a fresh Pi archive with a private Hub and model
+	npm --prefix plugins/pi run test:installed
 
 test-plugin-bundles:
 	uv run --locked node --test plugins/test/bundle.test.mjs
@@ -113,7 +124,7 @@ format-plugin-pi:
 format-plugins: format-plugin-pi ## Apply the pinned formatter to hand-written TypeScript and JavaScript
 	npm --prefix plugins/opencode run format
 
-check: check-oo check-coupling check-suppressions check-layers lint type check-plugins test ## Run all quality gates; model checks run separately (make check-models)
+check: check-oo check-coupling check-suppressions check-layers lint type check-plugins test-pi-installed test ## Run all quality gates; model checks run separately (make check-models)
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
