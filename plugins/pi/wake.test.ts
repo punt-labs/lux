@@ -125,6 +125,33 @@ await test('a checkpoint overtaking the drain notification cannot bill a stale t
   await w.stop()
 })
 
+await test('a drain and new input during reauthorization wake only for the remaining burst', async (): Promise<void> => {
+  const f = new Fixture()
+  f.consent = true
+  const w = new Wake(f)
+  await w.attach(f.owner)
+  const gate = Promise.withResolvers<void>()
+  let authorizations = 0
+  f.owner.authorize = async (): Promise<void> => {
+    if (++authorizations === 2) await gate.promise
+  }
+  f.event()
+  await setImmediate()
+  assert.equal(authorizations, 2)
+  f.event(false)
+  f.event()
+  gate.resolve()
+  await setImmediate()
+  assert.equal(f.messages.length, 1)
+  w.settled(false)
+  await setImmediate()
+  assert.equal(f.messages.length, 1, 'an unread event must not bill twice')
+  f.event()
+  await setImmediate()
+  assert.equal(f.messages.length, 2, 'the next publication is still armed')
+  await w.stop()
+})
+
 await test('recheck checkout authority after waiting for the Hub', async (): Promise<void> => {
   const f = new Fixture()
   f.consent = true

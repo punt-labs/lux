@@ -25,6 +25,7 @@ export class Wake {
   #tail = Promise.resolve()
   #retry?: ReturnType<typeof setTimeout>
   #checking = false
+  #drains = 0
   #closed = false
   #grant = new AbortController()
   #interrupted = 0
@@ -103,7 +104,11 @@ export class Wake {
       // A failed pre-delivery checkpoint retains the old floor. No turn was
       // submitted, so recovery must still deliver the outstanding hint.
       this.#floor = Math.max(delivered ?? boundary, this.#interrupted)
-      notices.arm((): void => this.#consider(generation))
+      notices.arm((): void => {
+        if (generation !== this.#generation) return
+        if (!notices.pending) this.#drains++
+        this.#consider(generation)
+      })
       if (delivered === undefined || delay > 500)
         this.#host.report('Lux wake on. New input can start billed model turns.')
     } catch (error) {
@@ -170,6 +175,7 @@ export class Wake {
     )
       return
     this.#checking = true
+    const drains = this.#drains
     const signal = AbortSignal.any([owner.lost, this.#grant.signal])
     void owner
       .authorize()
@@ -183,6 +189,7 @@ export class Wake {
         // before billing, and wait for any drain hint overtaken by the reply.
         await owner.authorize()
         if (
+          drains !== this.#drains ||
           inbox.revision < boundary ||
           generation !== this.#generation ||
           owner.lost.aborted ||
@@ -206,7 +213,9 @@ export class Wake {
       })
       .finally((): void => {
         this.#checking = false
-        if (this.#generation !== generation) this.#consider(this.#generation)
+        // A drain invalidates this burst even if a new one is already pending.
+        // Give that new burst its own checkpoint before submitting a turn.
+        if (this.#generation !== generation || drains !== this.#drains) this.#consider(this.#generation)
       })
   }
 
