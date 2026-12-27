@@ -6,6 +6,7 @@ import { connect, endpoint, type Hub } from '../opencode/src/hub.ts'
 import { CheckoutRefusal, Connection, type Lease } from './connection.ts'
 import { Preference, PrivateFile } from './preference.ts'
 import { Topics } from './topics.ts'
+import { Wake, type WakeHost } from './wake.ts'
 
 export interface Owner extends Lease {
   readonly hub: Hub
@@ -75,7 +76,8 @@ export function session(
   report: (message: string) => void,
   dial: Dial = connect,
   directory: string = join(homedir(), '.punt-labs', 'lux', 'pi'),
-): Connection<Owner> {
+  delivery?: Pick<WakeHost, 'idle' | 'send'>,
+): Connection<Owner> & { wake?: Wake } {
   const initial = checkout(cwd).catch((): undefined => undefined)
   const bound = async (check: boolean): Promise<string> => {
     const root = await initial
@@ -85,10 +87,19 @@ export function session(
     }
     return root
   }
+  const wake =
+    delivery &&
+    new Wake({
+      ...delivery,
+      report,
+      read: async (): Promise<boolean> => new Preference(directory, await bound(true), id, 'wake').read(),
+      save: async (on: boolean): Promise<void> =>
+        new Preference(directory, await bound(on), id, 'wake').save(on),
+    })
   let topics: Topics | undefined
-  return new Connection({
+  const connection = new Connection({
     async stop(): Promise<void> {
-      await topics?.stop()
+      await Promise.all([topics?.stop(), wake?.stop()])
     },
     async read(): Promise<boolean> {
       const root = await initial
@@ -100,8 +111,11 @@ export function session(
     async open(signal: AbortSignal): Promise<Owner> {
       const root = await bound(true)
       topics ??= new Topics(new PrivateFile(directory, root, id, 'topics'), report)
-      return open(cwd, root, signal, dial, topics)
+      const owner = await open(cwd, root, signal, dial, topics)
+      if (!owner.lost.aborted) await wake?.attach(owner)
+      return owner
     },
     report,
   })
+  return Object.assign(connection, { wake })
 }

@@ -13,11 +13,14 @@ async function invoke(input: string, result: Result | Error = ok, ping?: Result)
   const calls: string[][] = []
   let run: Command['handler'] | undefined
   lux({
+    sendMessage(): never {
+      throw Error('unexpected turn')
+    },
     registerTool(tool: Parameters<Host['registerTool']>[0]): void {
       assert.match(tool.name, /^lux_(scene|topic)_/)
     },
     on(name: string): void {
-      assert.match(name, /^session_(start|shutdown)$/)
+      assert.match(name, /^(session_(start|shutdown)|agent_settled|ui_prompt_(start|end))$/)
     },
     registerCommand(name: string, command: Command): void {
       assert.equal(name, 'lux')
@@ -65,7 +68,7 @@ await test('Pi returns a failed spawn as a result', async (): Promise<void> => {
 
 await test('unknown commands never reach the CLI', async (): Promise<void> => {
   for (const input of ['other', 'ping --help', 'status; exit']) {
-    assert.deepEqual(await invoke(input), ['warning: Usage: /lux status | ping | connect | disconnect'])
+    assert.match((await invoke(input)).join(' '), /Usage: .*wake-on.*wake-off.*billed/)
   }
 })
 

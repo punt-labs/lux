@@ -7,10 +7,15 @@ type Context = Pick<ExtensionCommandContext, 'cwd'> & {
   ui: Pick<ExtensionCommandContext['ui'], 'notify'>
 }
 
-type Host = Pick<ExtensionAPI, 'exec'> & {
+type Runtime = Context &
+  Pick<ExtensionCommandContext, 'isIdle' | 'hasPendingMessages'> & {
+    sessionManager: { getSessionId(): string }
+  }
+
+type Host = Pick<ExtensionAPI, 'exec' | 'sendMessage'> & {
   on(
-    name: 'session_start' | 'session_shutdown',
-    handler: (event: unknown, ctx: Context & { sessionManager: { getSessionId(): string } }) => Promise<void>,
+    name: 'session_start' | 'session_shutdown' | 'agent_settled' | 'ui_prompt_start' | 'ui_prompt_end',
+    handler: (event: unknown, ctx: Runtime) => Promise<void>,
   ): void
   registerTool(tool: SceneTool): void
   registerCommand(
@@ -50,23 +55,43 @@ export default function lux(pi: Host, create: typeof session = session): void {
   let current: ReturnType<typeof session> | undefined
   const scenes = new Scenes((): ReturnType<typeof session>['current'] => current?.current)
   scenes.register(pi)
-  pi.on(
-    'session_start',
-    async (_event: unknown, ctx: Context & { sessionManager: { getSessionId(): string } }): Promise<void> => {
-      current = create(ctx.cwd, ctx.sessionManager.getSessionId(), (message: string): void =>
-        ctx.ui.notify(message, 'info'),
-      )
-      // A slow Hub must not delay startup. Connection owns cancellation and recovery.
-      void current.restore()
-    },
-  )
+  let prompting = false
+  pi.on('ui_prompt_start', async (): Promise<void> => {
+    prompting = true
+  })
+  pi.on('ui_prompt_end', async (): Promise<void> => {
+    prompting = false
+    current?.wake?.settled(false)
+  })
+  pi.on('agent_settled', async (event: unknown): Promise<void> => {
+    current?.wake?.settled(
+      !!event && typeof event === 'object' && 'aborted' in event && event.aborted === true,
+    )
+  })
+  pi.on('session_start', async (_event: unknown, ctx: Runtime): Promise<void> => {
+    prompting = false
+    current = create(
+      ctx.cwd,
+      ctx.sessionManager.getSessionId(),
+      (message: string): void => ctx.ui.notify(message, 'info'),
+      undefined,
+      undefined,
+      {
+        idle: (): boolean => !prompting && ctx.isIdle() && !ctx.hasPendingMessages(),
+        send: (text: string): void =>
+          pi.sendMessage({ customType: 'lux-input', content: text, display: true }, { triggerTurn: true }),
+      },
+    )
+    // A slow Hub must not delay startup. Connection owns cancellation and recovery.
+    void current.restore()
+  })
   pi.on('session_shutdown', async (): Promise<void> => {
     const previous = current
     current = undefined
     await previous?.stop()
   })
   pi.registerCommand('lux', {
-    description: 'Check Lux status, ping the Display, connect or disconnect this conversation',
+    description: 'Lux connection, scenes, topics and wake-on / wake-off (automatic turns may be billed)',
     async handler(input: string, ctx: Context): Promise<void> {
       const command = input.trim() || 'status'
       if (command.startsWith('scene-') || command.startsWith('topic-')) {
@@ -77,13 +102,21 @@ export default function lux(pi: Host, create: typeof session = session): void {
         }
         return
       }
+      if (command === 'wake-on' || command === 'wake-off') {
+        if (!current?.wake) return ctx.ui.notify('Lux session unavailable. Reload Pi.', 'error')
+        await current.wake.choose(command === 'wake-on')
+        return
+      }
       if (command === 'connect' || command === 'disconnect') {
         if (!current) return ctx.ui.notify('Lux session unavailable. Reload Pi.', 'error')
         await current.choose(command === 'connect')
         return
       }
       if (command !== 'status' && command !== 'ping') {
-        ctx.ui.notify('Usage: /lux status | ping | connect | disconnect', 'warning')
+        ctx.ui.notify(
+          'Usage: /lux status | ping | connect | disconnect | wake-on | wake-off (automatic turns may be billed)\nScenes: scene-show, scene-ls, scene-inspect, scene-update, scene-clear\nTopics: topic-subscribe, topic-unsubscribe, topic-publish, topic-recv. Supply arguments as a JSON object.',
+          command === 'help' ? 'info' : 'warning',
+        )
         return
       }
       const status = await probe(pi, ctx, 'status')

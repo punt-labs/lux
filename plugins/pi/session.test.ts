@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
+import { Notices } from '../opencode/src/notices.ts'
 import type { Hub } from '../opencode/src/hub.ts'
 import lux from './index.ts'
 import { session } from './session.ts'
@@ -24,7 +25,12 @@ await test('Pi commands reconnect only the consenting session and retire its own
   let closed = 0
   let refused = true
   let ready = false
+  const inbox = new Notices()
+  const sent = Promise.withResolvers<void>()
+  let turns = 0
   const dial = async (): Promise<Hub> => ({
+    notices: inbox,
+    checkpoint: async (): Promise<number> => inbox.revision,
     connectionID: ready ? '0123456789abcdef' : undefined,
     lost: new AbortController().signal,
     async call(name: string, args: Record<string, unknown>): Promise<{ content: []; isError: boolean }> {
@@ -41,6 +47,8 @@ await test('Pi commands reconnect only the consenting session and retire its own
   let command: Command | undefined
   const ctx = {
     cwd,
+    isIdle: (): boolean => true,
+    hasPendingMessages: (): boolean => false,
     sessionManager: { getSessionId: (): string => 'one' },
     ui: {
       notify: (message: string): void => {
@@ -51,6 +59,15 @@ await test('Pi commands reconnect only the consenting session and retire its own
   }
   lux(
     {
+      sendMessage(
+        message: Parameters<Host['sendMessage']>[0],
+        options: Parameters<Host['sendMessage']>[1],
+      ): void {
+        assert.equal(options?.triggerTurn, true)
+        assert.equal(message.customType, 'lux-input')
+        turns++
+        sent.resolve()
+      },
       registerTool(tool: Parameters<Host['registerTool']>[0]): void {
         assert.match(tool.name, /^lux_(scene|topic)_/)
       },
@@ -64,8 +81,8 @@ await test('Pi commands reconnect only the consenting session and retire its own
         command = value
       },
     },
-    (root: string, id: string, report: (message: string) => void): ReturnType<typeof session> =>
-      session(root, id, report, dial, join(cwd, 'prefs')),
+    (...args: Parameters<typeof session>): ReturnType<typeof session> =>
+      session(args[0], args[1], args[2], dial, join(cwd, 'prefs'), args[5]),
   )
   const start = handlers.get('session_start')
   const stop = handlers.get('session_shutdown')
@@ -85,6 +102,15 @@ await test('Pi commands reconnect only the consenting session and retire its own
   refused = false
   await command.handler('connect', ctx)
   assert.equal(notices.at(-1), 'Lux connected.')
+  await command.handler('wake-on', ctx)
+  assert.match(notices.at(-1) ?? '', /wake on/)
+  await handlers.get('ui_prompt_start')?.({}, ctx)
+  inbox.accept({ kind: 'inbox', revision: 1, pending: true })
+  await handlers.get('agent_settled')?.({ aborted: false }, ctx)
+  assert.equal(turns, 0)
+  await handlers.get('ui_prompt_end')?.({}, ctx)
+  await sent.promise
+  assert.equal(turns, 1)
   await command.handler('scene-ls', ctx)
   assert.match(notices.at(-1) ?? '', /Unexpected Lux response/)
   await stop({}, ctx)
@@ -93,6 +119,9 @@ await test('Pi commands reconnect only the consenting session and retire its own
   await start({}, ctx)
   assert.equal(notices.filter((value: string): boolean => value === 'Lux connected.').length, 1)
   await resumed.promise
+  assert.equal(notices.filter((line: string): boolean => line.startsWith('Lux wake on.')).length, 2)
+  await command.handler('wake-off', ctx)
+  assert.match(notices.at(-1) ?? '', /wake off/)
   await command.handler('disconnect', ctx)
   assert.equal(notices.at(-1), 'Lux disconnected.')
   assert.equal(closed, 4)
