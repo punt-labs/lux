@@ -9,6 +9,7 @@ from collections.abc import Callable
 from punt_lux.client.end_server import EndServer
 from punt_lux.client.hub_client import ConnectHandler, LuxHubClient
 from punt_lux.client.push_buffer import PushBuffer
+from punt_lux.client.push_replay import PushReplay
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -120,6 +121,18 @@ class _Held:
 
     def forget(self, frame_id: str) -> None:
         self._buffer.forget(frame_id)
+
+    def forget_scene(self, scene_id: str) -> None:
+        self._buffer.forget_scene(scene_id)
+
+    def forget_all(self) -> None:
+        self._buffer.forget_all()
+
+    def share(self, pushes: PushBuffer) -> None:
+        self._buffer = pushes
+
+    def bequeath(self, heir: PushReplay) -> None:
+        heir.share(self._buffer)
 
     def replay(
         self, shown: Callable[[RenderRequest, SceneShown | OpError], None]

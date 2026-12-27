@@ -171,8 +171,8 @@
     "efferent_coupling": 6.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.121,
-    "avg_lcom": 0.121
+    "max_lcom": 0.333,
+    "avg_lcom": 0.333
   },
   "packages/punt-lux-client/src/punt_lux/client/_rest_services.py": {
     "efferent_coupling": 4.0,
@@ -185,8 +185,8 @@
     "efferent_coupling": 16.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.617,
-    "avg_lcom": 0.617
+    "max_lcom": 0.585,
+    "avg_lcom": 0.585
   },
   "packages/punt-lux-client/src/punt_lux/client/_sync_ops.py": {
     "efferent_coupling": 4.0,
@@ -227,8 +227,8 @@
     "efferent_coupling": 10.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.44,
-    "avg_lcom": 0.44
+    "max_lcom": 0.374,
+    "avg_lcom": 0.374
   },
   "packages/punt-lux-client/src/punt_lux/client/error.py": {
     "efferent_coupling": 0.0,
@@ -276,8 +276,8 @@
     "efferent_coupling": 0.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.0,
-    "avg_lcom": 0.0
+    "max_lcom": 0.127,
+    "avg_lcom": 0.127
   },
   "packages/punt-lux-client/src/punt_lux/client/owner_sequence.py": {
     "efferent_coupling": 1.0,

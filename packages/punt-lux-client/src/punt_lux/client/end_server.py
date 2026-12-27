@@ -111,20 +111,6 @@ def _frame_id_of(request: object) -> str | None:
     return request.scene_id if frame is None else frame.frame_id_for(request.scene_id)
 
 
-def _shown_generation(
-    request: object, result: object
-) -> tuple[str, FrameGeneration] | None:
-    """Return the frame id and generation a successful show reported, else None."""
-    frame_id = _frame_id_of(request)
-    if (
-        isinstance(result, SceneShown)
-        and result.frame_generation is not None
-        and frame_id is not None
-    ):
-        return frame_id, result.frame_generation
-    return None
-
-
 @runtime_checkable
 class _Showing(Protocol):
     """A show request: the scene it installs and the frame it names, if any."""
@@ -146,6 +132,7 @@ class EndServer:
 
     _connection: Sender | None
     _handler: EndHandler | None
+    _is_settled: bool  # the leg is up and every owed end has run
     _frames: OwnedFrames
     _leg: EndLeg
     _pushes: PushReplay
@@ -154,6 +141,7 @@ class EndServer:
         "_connection",
         "_frames",
         "_handler",
+        "_is_settled",
         "_leg",
         "_pushes",
         "_sequence",
@@ -163,6 +151,7 @@ class EndServer:
         self = super().__new__(cls)
         self._connection = None
         self._handler = handler
+        self._is_settled = False
         self._frames = OwnedFrames()
         self._leg = EndLeg(self.serve_request)
         self._pushes = NoPushes()
@@ -172,6 +161,7 @@ class EndServer:
     def bind(self, connection: Sender) -> None:
         """Acknowledge and answer on ``connection``; each session binds its own."""
         self._connection = connection
+        self._is_settled = False
         self._leg.bind(connection)
 
     def start(self, frame: RequestFrame) -> None:
@@ -180,6 +170,7 @@ class EndServer:
 
     def cancel_all(self) -> None:
         """Cancel the end requests still in flight when the session ends."""
+        self._is_settled = False
         self._leg.cancel_all()
 
     def retry_delay(self) -> float:
@@ -187,7 +178,12 @@ class EndServer:
         return self._leg.retry_delay()
 
     def replay_through(self, pushes: PushReplay) -> None:
-        """Send ``pushes``' unapplied scenes after each handshake's adoption."""
+        """Send ``pushes``' unapplied scenes after each handshake's adoption.
+
+        An owner may build a client per scene it shows, so ``pushes`` also takes
+        over the scenes an earlier client could not get applied.
+        """
+        self._pushes.bequeath(pushes)
         self._pushes = pushes
 
     async def settled(self, kept: Iterable[KeptFrame]) -> None:
@@ -200,6 +196,7 @@ class EndServer:
         """
         self._leg.settled()
         self._frames.adopt(kept)
+        self._is_settled = True
         await asyncio.to_thread(self._pushes.replay, self.note_shown)
 
     def note_generation(self, frame_id: str, generation: FrameGeneration) -> None:
@@ -234,16 +231,57 @@ class EndServer:
 
         A failed show returns no generation and records nothing, so a stale notice
         is skipped only for a frame the Hub actually replaced. An answer that the
-        frame holds no content makes the owner stop holding it: its next scene is a
-        new show.
+        frame holds no content makes the owner stop holding a frame no menu entry
+        names, but only once the handshake has run the owed ends. Before that the
+        Hub may owe an end for a window the person closed, and a show would open
+        it again.
         """
-        shown = _shown_generation(request, result)
-        if shown is not None:
-            self._frames.remember(*shown)
-        elif isinstance(result, OpError) and result.frame_gone():
-            frame_id = _frame_id_of(request)
-            if frame_id is not None:
-                self._frames.forget(frame_id)
+        frame_id = _frame_id_of(request)
+        if frame_id is None:
+            return
+        if isinstance(result, SceneShown) and result.frame_generation is not None:
+            self._frames.remember(frame_id, result.frame_generation)
+        elif self._is_settled and isinstance(result, OpError) and result.frame_gone():
+            self._frames.refused(frame_id)
+
+    def note_removed(self, frame_id: str, result: object) -> None:
+        """Let go of a frame the owner removed itself, or found already gone.
+
+        Removing is how an owner asks to open a frame again without a click. A
+        push still buffered for it is older than the removal, so it is dropped.
+        """
+        if not isinstance(result, OpError) or result.frame_gone():
+            self._frames.forget(frame_id)
+            self._pushes.forget(frame_id)
+
+    def note_scene_cleared(self, scene_id: str, result: object) -> None:
+        """Let go of what the owner cleared with one scene.
+
+        A scene with no frame of its own is its frame, so its id names that
+        frame. A buffered push is dropped only if it is of this scene.
+        """
+        if not isinstance(result, OpError) or result.frame_gone():
+            self._frames.forget(scene_id)
+            self._pushes.forget_scene(scene_id)
+
+    def note_cleared_all(self, result: object) -> None:
+        """Let go of every frame once the owner removed all its scenes."""
+        if not isinstance(result, OpError) or result.frame_gone():
+            self._frames.cleared_all()
+            self._pushes.forget_all()
+
+    def note_entry(self, callback_id: str, frame_id: str | None) -> None:
+        """Record the frame the owner's menu entry ``callback_id`` asks for."""
+        self._frames.bind_entry(callback_id, frame_id)
+
+    def clicked(self, callback_id: str) -> None:
+        """Make the next scene for a clicked entry's frame a show.
+
+        The person asked for the frame, so it opens even if the Hub lost it. A
+        push still buffered for it is older than that show and is dropped.
+        """
+        for frame_id in self._frames.click(callback_id):
+            self._pushes.forget(frame_id)
 
     async def serve_request(
         self, service: str, operation: str, payload: Mapping[str, object]

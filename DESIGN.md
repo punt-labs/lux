@@ -10287,7 +10287,8 @@ timeout for both `dropped` and `unknown`, and the application shows again), and
 old outcomes are evicted by the first show, refused show or `show_outcome`
 request under a new nonce, or when the reconnect grace of one of the identity's
 frames expires, not by a handshake (the handshake carries no nonce). Extends DES-109. Builds on
-DES-056, DES-065, DES-086, DES-088, DES-101, DES-114. Model:
+DES-056, DES-065, DES-086, DES-088, DES-101, DES-114. Amended by DES-158
+(what releases a frame). Model:
 `docs/specs/frame-visibility-lifecycle.tex`, section "What Lux Owns for an
 Owner-Ended Frame". Recorded here from the design draft in
 `docs/architecture/owned-frame-lifecycle.md`.
@@ -12396,3 +12397,49 @@ when the tests fail.
 **Alternatives rejected.** *Keep the 5 seconds and hold only when there was
 output.* Top draws a screen too. *A setting for each launcher.* A pager already
 does it.
+
+## DES-158: A Click on a Menu Entry Asks for Its Frame
+
+**Status:** ACCEPTED (PL-2621). Amends DES-124 decisions 1 and 6. Builds on
+DES-063, DES-101 and DES-109, and on the ruling that a window the person closed,
+or that went with a Lux restart, stays gone until the person asks for it
+(PL-2140).
+
+**Problem.** After a Hub restart the first click on an application's menu entry
+did nothing, and the second worked. The client library still held the frame, so
+it sent the clicked scene as a push. The Hub refuses a push into a frame with no
+content, because it cannot tell a click from an automatic update.
+
+**Decision.**
+
+1. A menu entry registered with a `frame_id` names that frame. A click on it
+   releases the frame before the application's handler runs, so the scene the
+   handler sends is a show and opens the window.
+2. A frame an entry names is released only by that click, by its end handler
+   running, or by the application removing it. A refused push or show never
+   releases it, so an automatic update never opens a window nobody asked for.
+3. `frame.remove`, `clear_scene` and `clear_all` release a frame on success, and
+   also when the Hub answers that it is gone. An application that must open its
+   frame without a click, because an agent asked for it, removes it first.
+   A click and a removal also drop a scene of that frame the Hub has not
+   applied yet, so the next handshake cannot replay it over a newer one.
+   Clearing one scene inside a named frame drops only that scene's unsent update
+   and does not release the frame.
+4. A frame no entry names, or whose entry was withdrawn, has no click to wait
+   for. A refusal that says it is
+   gone releases it, but only after the handshake has run the owed ends: until
+   then the Hub may owe an end for a window the person closed.
+5. An application may build a client for each scene. A new client takes over the
+   scenes an earlier one could not get applied, so DES-124 decision 6 holds for
+   both. A client that outlives a Hub restart follows the port the new Hub
+   published.
+
+**Alternatives rejected.** *Release every frame at a handshake that no longer
+lists it.* The next song change would open a window the person had not asked for.
+*Release a named frame when a push is refused.* The second automatic update
+would open it. *Let the Hub open a refused push.* The Hub cannot tell the two
+apart; only the owner sees the click.
+
+**Impacts.** No wire change and no version number moves. An application gets the
+fix with the new client library, without code of its own, when its menu entry
+is registered with a `frame_id`.

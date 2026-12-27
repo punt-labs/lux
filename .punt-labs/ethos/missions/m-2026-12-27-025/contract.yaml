@@ -1,0 +1,136 @@
+mission_id: m-2026-12-27-025
+status: closed
+type: implement
+created_at: "2026-12-27T09:02:10Z"
+updated_at: "2026-12-27T10:05:27Z"
+closed_at: "2026-12-27T10:05:27Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T09:02:10Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2621
+write_set:
+    - packages/punt-lux-client/src/punt_lux/client/
+    - tests/client/
+success_criteria:
+    - A test that fails on main shows a frame, reconnects to a restarted Hub that kept no frame, and proves the next clicked scene is accepted
+    - A not_found answer to an update makes the client forget the frame
+    - An automatic refresh after a Hub restart does not open a window, proven by a test
+    - A reconnect to the same Hub with the frame kept still sends pushes
+    - Proven with real processes on a private stack, not only with stubs
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: 26da595fe1cc84f83521e5dd30dc8fb8
+          round: 1
+          created_at: "2026-12-27T09:10:42Z"
+          author: claude
+          recommendation: continue
+        - id: 8dc3fad4096b58962a8e82a38a2a4ce0
+          round: 2
+          created_at: "2026-12-27T09:43:41Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2621. After Lux restarts, the first click on a program's menu entry (Vox, Music)
+    does nothing, and the second works. Seen four times in the operator's logs since
+    2026-12-22; twice the operator restarted Vox because of it.
+
+    Worktree: .claude/worktrees/first-click, branch fix/first-click-after-restart.
+
+    CAUSE, to confirm by a failing test. EndServer.stamped sends a scene as a numbered push
+    when OwnedFrames holds the frame and as a show otherwise. After a Hub restart the ready
+    frame's kept_frames no longer lists the frame, but OwnedFrames.adopt only adds. So the
+    click goes out as a push, and the Hub refuses it because the frame holds no content.
+    Second gap: a patch (update) refused with not_found does not make the client forget the
+    frame, though a refused render does.
+
+    THE TRAP. Forgetting a frame turns the owner's next scene into a show, and a show opens
+    a window. The operator's ruling (PL-2140, and the product tenets) is that a window that
+    is closed, or that went with a Lux restart, stays gone until the person asks for it. So
+    an owner's automatic refresh after a restart (a song change) must not reopen a window
+    nobody clicked for. Work out what the client can tell apart today, what Vox does with a
+    refusal (read ../../../../vox read-only; it relies on the refusal to mark its window
+    closed), and which design keeps both: first click opens, automatic refresh does not.
+    If the client library cannot tell a click from a refresh, stop and tell the leader the
+    options in a few lines before building.
+
+    Also settle: a show answered while the handshake runs must not be dropped by an older
+    kept_frames list; a reconnect to the same Hub with the frame kept still sends pushes;
+    buffered pushes (push_replay) for a frame that is gone; the terminal service
+    (punt_lux.pty) uses the same classes and must behave as before.
+
+    READ FIRST: DESIGN.md DES-109 and DES-124 in full, and grep the headings for later
+    amendments. Cite what you build on; say if a decision needs amending.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

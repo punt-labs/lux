@@ -136,7 +136,9 @@ def test_a_timed_out_show_the_hub_applied_reads_applied_with_its_generation() ->
 
 def test_a_scene_the_hub_says_has_no_frame_makes_the_next_one_a_show() -> None:
     transport = Scripted(_shown(), _gone(), _shown())
-    client, _ends, _ended = _owner(transport)
+    client, ends, _ended = _owner(transport)
+    # A refusal releases a frame only once a handshake has run the owed ends.
+    asyncio.run(ends.settled(()))
 
     client.render(_scene("first"))
     gone = client.render(_scene("push"))
