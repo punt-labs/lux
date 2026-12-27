@@ -1,0 +1,60 @@
+results:
+    - mission: m-2026-12-27-107
+      round: 1
+      created_at: "2026-12-27T06:44:31Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: plugin/hooks/session-start.sh
+          added: 7
+          removed: 1
+        - path: plugins/opencode/scripts/executable.ts
+          added: 22
+          removed: 10
+        - path: plugins/opencode/test/executable.test.ts
+          added: 33
+          removed: 1
+        - path: tests/pty/test_session_endings.py
+          added: 6
+          removed: 0
+        - path: tests/test_probcli_outcome.py
+          added: 6
+          removed: 3
+        - path: tests/tools/test_demo_registry.py
+          added: 2
+          removed: 0
+        - path: tests/wire/model/test_dial_room.py
+          added: 4
+          removed: 0
+      evidence:
+        - name: 'before at cec85b27: the nine tests fail (.tmp/before.txt)'
+          status: fail
+        - name: 'before: executable.test.ts cannot find npm (.tmp/before-npm.txt)'
+          status: fail
+        - name: 'after: probcli, demo registry, session-start (.tmp/after-234.txt), dial (.tmp/after-5.txt), session endings (.tmp/after-6.txt)'
+          status: pass
+        - name: 'experiment on macOS: session leader exits, late write gets EIO and master sees EOF at 0.01s; with the leader alive 1s the output arrives'
+          status: pass
+        - name: 'at bf9bab7c: full suite collects 20223 = 4775 + 7766 + 7682, identical file by file'
+          status: pass
+        - name: 'under load, tests/display + tests/render: 4773 passed, 1 failed (test_a_peer_that_never_reads_does_not_stall_another), exit 1 (.tmp/p1.txt)'
+          status: fail
+        - name: 'leader reran tests/display/connection/test_connection_thread.py alone: 32 of 32 passed'
+          status: pass
+        - name: 'tests/pty + service + tools + wire: 7738 passed, 28 skipped, exit 0 (.tmp/p2.txt)'
+          status: pass
+        - name: 'all other tests: 7681 passed, 1 skipped, exit 0 (.tmp/p3.txt)'
+          status: pass
+        - name: 'check-oo, check-coupling, check-suppressions, check-layers, lint, type, check-plugins: each exit 0 (.tmp/s-exits.txt)'
+          status: pass
+      open_questions:
+        - The npm lookup still trusts a group-writable path owned by the user with the user's own primary group, which on macOS is staff, shared by all local accounts. Should it?
+        - On macOS, output written by a background job after the terminal's program exits is lost. Keeping it needs a separate session leader, a terminal lifecycle change. Is that wanted?
+      prose: |
+        make check did not run as one command: its parts ran separately, as the leader directed.
+        Causes: npm lookup rejected Homebrew's admin-writable directories; bash 3.2 exits on a
+        failed source under set -e even inside if; /bin/true and /bin/false are absent on macOS;
+        two demo tests lacked the Linux marker; unread frames filled the macOS socket buffer before
+        the accept ledger; macOS revokes the terminal when its session leader exits.
+        The reported mypy unreachable errors did not reproduce: make type exits 0.
