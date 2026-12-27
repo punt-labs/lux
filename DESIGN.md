@@ -12227,7 +12227,8 @@ They are recorded as debt, not fixed here.
 
 **Builds on:** DES-059 (one menu, two projections), DES-131 and DES-135 (keys).
 **Changes:** DES-127 (the face and size are now the person's choice; the
-default in points on macOS), DES-141 (`font_scale` is replaced; an unknown key is
+default in points on macOS), ADR-0012 (with no zoom left, the terminal divides
+nothing out), DES-141 (`font_scale` is replaced; an unknown key is
 reported).
 
 **Context.** The interface had one face, and "Increase Font" and "Decrease Font"
@@ -12250,7 +12251,8 @@ terminals too.
 3. *Points, saved as such.* `interface_face` (`"inter"` or `"system"`) and
    `interface_size` (7 to 24 points, steps of 1) are settings in `display.toml`.
    The default is 13 on macOS and 10.5 on Linux, which is what DES-127 drew: at 72
-   and 96 points to the inch they are 13 and 14 pixels. DES-127 called both 10.5.
+   and 96 pixels to the inch they are 13 and 14 pixels. DES-127 called both 10.5.
+   `PointSize` turns points into pixels for the interface and terminals alike.
    ImGui's size is the height of a line, not the em that print points name:
    Inter's line is 1.21 em, so 13 draws an em of 10.7 pixels. The size is not
    multiplied up to match, because the look DES-127 chose is the one to keep.
@@ -12261,7 +12263,8 @@ terminals too.
 5. *The atlas changes between frames.* A click records the choice.
    `InterfaceFont.follow`, called before each new frame, loads the new face, makes
    it the default and removes the old one. `FontLoader` is the only owner of the
-   interface's fonts. Drawing code asks it for the bold face at the moment it
+   interface's fonts, and `FontAtlas` gives it and the terminal one error for a file
+   ImGui refuses. Drawing code asks it for the bold face at the moment it
    draws, so none holds a released font.
 6. *Markdown draws with the same fonts.* `rich_md` is lent the four interface fonts
    and one code font instead of loading files. It reads them once per context and

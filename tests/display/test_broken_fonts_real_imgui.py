@@ -104,8 +104,7 @@ def test_a_broken_file_leaves_the_face_in_use_and_is_reported_once(
 
     [(severity, text)] = reports
     assert (severity, FontLoader.face) == ("error", worn)
-    path = system / style
-    assert text == f"cannot read the font file {path}; using Inter"
+    assert text.endswith(f"{system / style}; using Inter")
     assert len(imgui.get_io().fonts.fonts) == fonts
 
 

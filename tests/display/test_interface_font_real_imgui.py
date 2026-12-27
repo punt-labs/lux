@@ -5,12 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import imgui_bundle
 import pytest
-from imgui_bundle import imgui, rich_md
+from imgui_bundle import imgui
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.interface_face import FaceFiles, FontFile, InterfaceFace
 from punt_lux.display.markdown_host import MarkdownHost
+from punt_lux.display.point_size import PointSize
 from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -114,7 +116,7 @@ def test_a_larger_size_shows_on_the_next_frame_and_not_in_the_terminal(
 
     text, header, terminal = _sizes(font)
 
-    wanted = round(FontLoader.pixels(font.points))
+    wanted = round(PointSize.to_pixels(font.points))
     assert (text, header) == (wanted, wanted)
     assert text > before[0]
     assert terminal == before[2]
@@ -169,9 +171,9 @@ def test_a_header_face_held_across_a_change_draws_in_the_new_bold(
 @pytest.fixture
 def host() -> Iterator[MarkdownHost]:
     """Markdown as the window starts it: one context, never painted in."""
-    rich_md.initialize_markdown(rich_md.MarkdownOptions())
+    imgui_bundle.rich_md.initialize_markdown(imgui_bundle.rich_md.MarkdownOptions())
     yield MarkdownHost.detached()
-    rich_md.de_initialize_markdown()
+    imgui_bundle.rich_md.de_initialize_markdown()
 
 
 def _markdown(host: MarkdownHost, elem_id: str = "notes") -> Callable[[], None]:

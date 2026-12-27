@@ -39,10 +39,16 @@
 
 ### Changed
 
+- Choose the interface's typeface and size under Lux ▸ Fonts, in the menu bar or
+  the World menu. The typeface is Inter or the system's own sans; the size goes in
+  steps of one point. The menu stays open while you try sizes, and floating frames
+  sized to their content are fitted again. It replaces Increase Font and Decrease
+  Font. Your choices are kept across restarts. A `font_scale` saved by an earlier
+  version is ignored, with a warning in `lux error ls`.
 - Terminals draw in JetBrains Mono, which now comes with Lux, with real bold and
   italic letters. The text is 13 pt on macOS and 12 pt on Linux, so a terminal of
   the same size in columns and rows is a little larger on screen. Terminal text
-  no longer changes size with Increase Font and Decrease Font.
+  no longer changes with the interface font size.
 - For contributors: the code-quality gates run `punt-oo-ratchet` 0.15.0, which
   scores `complexity_excess` instead of `avg_complexity`.
 - Moving a frame to a Room is now Alt+Shift+number on Linux and Windows. Some

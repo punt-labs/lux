@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from imgui_bundle import imgui
 
 if TYPE_CHECKING:
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
 __all__ = ["LoadedFace"]
 
@@ -22,7 +22,7 @@ class LoadedFace:
     italic: imgui.ImFont
     bold_italic: imgui.ImFont
 
-    def lend_to(self, font: rich_md.MarkdownFontOptions) -> None:
+    def lend_to(self, font: imgui_bundle.rich_md.MarkdownFontOptions) -> None:
         """Have markdown draw in these fonts; it must stop before :meth:`release`."""
         font.regular_font = self.regular
         font.bold_font = self.bold

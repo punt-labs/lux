@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     from punt_lux.display.markdown_font import MarkdownFont
     from punt_lux.display.markdown_images import MarkdownImages
@@ -38,7 +38,7 @@ class ContextOptions:
 
     def apply(
         self,
-        options: rich_md.MarkdownOptions,
+        options: imgui_bundle.rich_md.MarkdownOptions,
         dialect: MarkdownDialect,
         sizes: MarkdownSizes,
     ) -> None:
@@ -58,6 +58,8 @@ class ContextOptions:
             options.callbacks.on_wiki_link = self._links.open_wikilink
         options.callbacks.on_image = self._images.load
 
-    def resize(self, font: rich_md.MarkdownFontOptions, sizes: MarkdownSizes) -> None:
+    def resize(
+        self, font: imgui_bundle.rich_md.MarkdownFontOptions, sizes: MarkdownSizes
+    ) -> None:
         """Set the body size a context paints ``sizes`` at now."""
         self._font.resize(font, sizes)

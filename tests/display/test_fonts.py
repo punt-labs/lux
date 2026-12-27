@@ -96,14 +96,6 @@ def test_every_interface_font_is_hinted_and_has_the_symbols_behind_it(
     assert symbols == [True] * 4
 
 
-@pytest.mark.parametrize(("system", "size"), [("Darwin", 10.5), ("Linux", 14.0)])
-def test_a_point_is_a_pixel_on_macos_and_a_third_more_elsewhere(
-    system: str, size: float
-) -> None:
-    with patch("platform.system", return_value=system):
-        assert FontLoader.pixels(10.5) == size
-
-
 def test_the_default_size_is_what_people_are_used_to_on_each_system() -> None:
     assert (INTERFACE_SIZE.default, FontLoader.default_size) in {
         (13.0, 13.0),  # macOS

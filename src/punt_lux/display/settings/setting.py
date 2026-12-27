@@ -6,10 +6,10 @@ its owner the store's :class:`~punt_lux.display.settings.choice.Choice` for it.
 
 from __future__ import annotations
 
-import platform
 from dataclasses import dataclass
 from typing import Protocol, get_args
 
+from punt_lux.display.point_size import PointSize
 from punt_lux.wire.model.messages.menu import ThemeName
 
 __all__ = [
@@ -115,8 +115,6 @@ BORDERLESS = SwitchSetting("borderless", default=False)
 # Below a quarter the window could not be found again to raise it.
 OPACITY = NumberSetting("opacity", 1.0, 0.25, 1.0)
 INTERFACE_FACE = NameSetting("interface_face", "inter", ("inter", "system"))
-# Points. macOS counts 72 of them to an inch and Linux 96, so the text people are
-# used to there is 13 and 10.5.
-INTERFACE_SIZE = NumberSetting(
-    "interface_size", 13.0 if platform.system() == "Darwin" else 10.5, 7.0, 24.0
+INTERFACE_SIZE = NumberSetting(  # in points
+    "interface_size", PointSize.INTERFACE.points, 7.0, 24.0
 )

@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, ClassVar, Protocol, Self, final
 
-from punt_lux.display.fonts import FontFileError, FontLoader
+from punt_lux.display.font_atlas import FontRejectedError
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.interface_face import InterfaceFace
 from punt_lux.display.settings import INTERFACE_FACE, INTERFACE_SIZE
 
@@ -153,7 +154,7 @@ class InterfaceFont:
                 FontLoader.wear(face)
             except FileNotFoundError as exc:
                 refused.append(("warning", str(exc)))
-            except FontFileError as exc:
+            except FontRejectedError as exc:
                 refused.append(("error", str(exc)))
             else:
                 self._worn = face.title

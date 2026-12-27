@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import imgui_bundle
 import pytest
-from imgui_bundle import imgui, rich_md
+from imgui_bundle import imgui
 
 from punt_lux.display.interface_face import InterfaceFace
 from punt_lux.display.loaded_face import LoadedFace
@@ -28,7 +29,7 @@ def face() -> Iterator[LoadedFace]:
 
 
 def test_markdown_is_lent_each_style_as_itself(face: LoadedFace) -> None:
-    options = rich_md.MarkdownFontOptions()
+    options = imgui_bundle.rich_md.MarkdownFontOptions()
 
     face.lend_to(options)
 

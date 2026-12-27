@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.display.fonts import FontLoader
 
 if TYPE_CHECKING:
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
 
@@ -22,7 +22,9 @@ class MarkdownFont:
     def __new__(cls) -> Self:
         return super().__new__(cls)
 
-    def apply_to(self, font: rich_md.MarkdownFontOptions, sizes: MarkdownSizes) -> None:
+    def apply_to(
+        self, font: imgui_bundle.rich_md.MarkdownFontOptions, sizes: MarkdownSizes
+    ) -> None:
         """Set the fonts and sizes a new context is made with.
 
         Without a loaded face rich_md is left the one it ships.
@@ -36,7 +38,9 @@ class MarkdownFont:
         self.resize(font, sizes)
 
     @staticmethod
-    def resize(font: rich_md.MarkdownFontOptions, sizes: MarkdownSizes) -> None:
+    def resize(
+        font: imgui_bundle.rich_md.MarkdownFontOptions, sizes: MarkdownSizes
+    ) -> None:
         """Set the body size: the interface's, or the element's own.
 
         A size the element asks for is one at the default interface size, so it
