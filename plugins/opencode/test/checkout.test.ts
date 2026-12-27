@@ -11,7 +11,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 test('linked checkout does not inherit another worktree’s activation', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'lux-policy-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const main = join(root, 'main')
+  // active() requires a canonical checkout, including on macOS where /var is a symlink.
+  const main = join(await realpath(root), 'main')
   const linked = join(root, 'linked')
   const git = (...args: string[]) =>
     execFileSync(executable('git'), args, {

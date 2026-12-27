@@ -84,14 +84,14 @@ class Owner {
 }
 
 /** Keep conversation titles on one line. The Display escapes ImGui delimiters. */
-export function menuTitle(title: string): string {
+export function menuTitle(title: string, host: 'OpenCode' | 'Pi' = 'OpenCode'): string {
   const clean = title
     .toWellFormed()
     .replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
   if (!clean) {
-    return 'OpenCode'
+    return host
   }
   let short = ''
   let count = 0
@@ -99,11 +99,11 @@ export function menuTitle(title: string): string {
     clean,
   )) {
     if (++count > 48 || short.length + segment.length > 192) {
-      return `OpenCode · ${short}…`
+      return `${host} · ${short}…`
     }
     short += segment
   }
-  return `OpenCode · ${clean}`
+  return `${host} · ${clean}`
 }
 
 function identity(id: string, repo: string, owner: Owner): Identity {
