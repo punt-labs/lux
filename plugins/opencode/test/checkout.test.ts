@@ -136,41 +136,53 @@ test('after a missed parent change, a transient disable still revokes immediatel
   assert.equal(revoked, true)
 })
 
-test('a parent rename replaces a dead descendant watch even with the same inode', async (t) => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))
-  t.after(() => rm(root, { recursive: true, force: true }))
-  const parent = join(root, '.punt-labs')
-  const local = join(parent, 'local/lux')
-  const project = join(parent, 'lux')
-  await mkdir(project, { recursive: true })
-  await mkdir(local, { recursive: true })
-  await writeFile(join(project, 'enabled'), '')
-  const watcher = t.mock.method(fs, 'watch')
-  syncBuiltinESMExports()
-  t.after(() => {
-    watcher.mock.restore()
+for (const live of [false, true]) {
+  test(`a parent rename replaces a watch without dropping a queued disable (live=${live})`, async (t) => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))
+    t.after(() => rm(root, { recursive: true, force: true }))
+    const parent = join(root, '.punt-labs')
+    const local = join(parent, 'local/lux')
+    const project = join(parent, 'lux')
+    await mkdir(project, { recursive: true })
+    await mkdir(local, { recursive: true })
+    await writeFile(join(project, 'enabled'), '')
+    const watcher = t.mock.method(fs, 'watch')
     syncBuiltinESMExports()
+    t.after(() => {
+      watcher.mock.restore()
+      syncBuiltinESMExports()
+    })
+    let revoked = false
+    const close = monitor(root, (): void => {
+      revoked = true
+    })
+    t.after(close)
+    const latest = (path: string) =>
+      watcher.mock.calls.findLast((call) => call.arguments[0] === path)?.result
+    const old = latest(local)
+    const sibling = latest(project)
+    assert.ok(old && sibling)
+    // A dead inotify watch and a replacement with the same sampled metadata.
+    if (!live) {
+      old.close()
+    }
+    const original = t.mock.method(old, 'close')
+    latest(parent)?.emit('change', 'rename', 'local')
+    const fresh = latest(local)
+    assert.ok(fresh && fresh !== old)
+    assert.equal(latest(project), sibling)
+    assert.equal(revoked, false)
+    if (live) {
+      // Closing before the next native event discards the pending notification.
+      assert.equal(original.mock.callCount(), 0)
+      old.emit('change', 'rename', 'disabled')
+    } else {
+      fresh.emit('change', 'rename', 'disabled')
+    }
+    assert.equal(revoked, true)
+    assert.equal(original.mock.callCount(), 1)
   })
-  let revoked = false
-  const close = monitor(root, (): void => {
-    revoked = true
-  })
-  t.after(close)
-  const latest = (path: string) =>
-    watcher.mock.calls.findLast((call) => call.arguments[0] === path)?.result
-  const old = latest(local)
-  const sibling = latest(project)
-  assert.ok(old && sibling)
-  // A dead inotify watch and a replacement with the same sampled metadata.
-  old.close()
-  latest(parent)?.emit('change', 'rename', 'local')
-  const fresh = latest(local)
-  assert.ok(fresh && fresh !== old)
-  assert.equal(latest(project), sibling)
-  assert.equal(revoked, false)
-  fresh.emit('change', 'rename', 'disabled')
-  assert.equal(revoked, true)
-})
+}
 
 test('a delayed notification for the original enable marker is not a revocation', async (t) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))

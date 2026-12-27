@@ -68,6 +68,19 @@ function enableStamp(directory: string): string | undefined {
  */
 export function monitor(root: string, revoke: () => void): () => void {
   const watches = new Map<string, { watcher: FSWatcher; identity: string }>()
+  // Keep at most one previous stream per marker directory. Closing it in
+  // the parent rename callback can discard an already queued opt-out.
+  const draining = new Map<string, () => void>()
+  const handOver = (path: string, watcher: FSWatcher): void => {
+    draining.get(path)?.()
+    const finish = (): void => {
+      clearTimeout(expiry)
+      watcher.close()
+      draining.delete(path)
+    }
+    const expiry = setTimeout(finish, 400).unref()
+    draining.set(path, finish)
+  }
   let closed = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const clear = () => {
@@ -75,6 +88,9 @@ export function monitor(root: string, revoke: () => void): () => void {
       watcher.close()
     }
     watches.clear()
+    for (const finish of draining.values()) {
+      finish()
+    }
   }
   const close = () => {
     closed = true
@@ -118,7 +134,9 @@ export function monitor(root: string, revoke: () => void): () => void {
       try {
         const dir = lstatSync(path, { bigint: true, throwIfNoEntry: false })
         if (!dir) {
-          current?.watcher.close()
+          if (current) {
+            handOver(path, current.watcher)
+          }
           watches.delete(path)
           continue
         }
@@ -135,6 +153,9 @@ export function monitor(root: string, revoke: () => void): () => void {
         const initial = subdir.endsWith('/lux') ? enableStamp(path) : undefined
         const watcher = watch(path, { persistent: false }, (event, filename) => {
           if (closed || (filename && !markers.some((name) => name === filename))) {
+            return
+          }
+          if (watches.get(path)?.watcher !== watcher && !subdir.endsWith('/lux')) {
             return
           }
           try {
@@ -158,7 +179,9 @@ export function monitor(root: string, revoke: () => void): () => void {
         })
         watcher.once('error', retire)
         watches.set(path, { watcher, identity })
-        current?.watcher.close()
+        if (current) {
+          handOver(path, current.watcher)
+        }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
           continue
