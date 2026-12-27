@@ -307,7 +307,8 @@ shape. Four buttons sit above it:
 | See it at its real size | Press **100%** |
 | See all of it again | Press **Fit** |
 
-A picture in a tab or a column fills it, and a zoomed picture uses all of that room.
+A picture alone in a tab or a column fills it, and stays that size as you zoom. One
+with text or controls around it takes the room they leave.
 A fitted picture follows the frame as you resize it. Once you zoom, your view
 stays put, even when the agent sends the same picture again. In a page long enough
 to scroll, the wheel scrolls the page and the buttons still zoom.

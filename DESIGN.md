@@ -12454,9 +12454,11 @@ not be enlarged, and one larger than the graphics card's limit closed the Displa
 3. *A picture takes the room it has* (PL-2677). Alone in a scene, a tab, a column
    or a split pane, it fills it. With other elements stacked above or below, it
    takes the room they leave; what stands in another column does not count. In a
-   frame that is sizing itself it asks for a large box of its own shape. Pictures
-   stacked with one another keep their opening size. Logs and pictures find their
-   place through one walk, `Flow`.
+   column with something under it, its box ends where the fitted picture does, so
+   the text below stays with it. In a frame that is sizing itself, a picture alone
+   asks for a large box of its own shape, and one with other elements keeps its
+   opening size. Pictures stacked with one another keep their opening size. Logs
+   and pictures find their place through one walk, `Flow`.
 4. *The wheel scrolls* when a window around the picture can scroll. The buttons
    still zoom.
 5. *Zoom and position stay in the Display* (DES-046) and survive a re-send of the
