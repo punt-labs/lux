@@ -21,6 +21,7 @@ class LuxTheme:
     """
 
     TILE_BORDER: ClassVar[float] = 2.0
+    INPUT_OWNER_MARK: ClassVar[float] = 1.0
     FRAME_BORDER: ClassVar[float] = 1.0  # floating frames, chips and menus
     BAR_HEIGHT: ClassVar[float] = 30.0  # menu bar and dock bar
 
@@ -72,6 +73,11 @@ class LuxTheme:
     def border_for(self, *, is_selected: bool) -> Rgba:
         """Return the border colour of a selected or an unselected frame."""
         return self.palette.border_for(is_selected=is_selected)
+
+    @property
+    def input_owner_mark(self) -> Rgba:
+        """The colour of the input owner's mark: the active border's."""
+        return self.border_for(is_selected=True)
 
     def name_for(self, *, is_selected: bool) -> Rgba:
         """Return the colour of a tile's name: full text when selected, else dim."""

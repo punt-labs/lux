@@ -50,6 +50,11 @@ class LiveContext:
         return window
 
     @property
+    def focused_window(self) -> Window | None:
+        # absence is the contract: no window may have the focus.
+        return cast("Window | None", self._context.nav_window)
+
+    @property
     def focus_is_on_root_of_current(self) -> bool:
         """Whether keyboard focus sits on the root window of the one being built.
 
@@ -57,7 +62,7 @@ class LiveContext:
         a child that wants the keys then claims them for itself.
         """
         window = self.current_window
-        focused = cast("Window | None", self._context.nav_window)
+        focused = self.focused_window
         return focused is not None and focused == window.root_window
 
     @property

@@ -20,7 +20,8 @@ class TileBorder:
 
     Entering pushes the style entries, the tile's own background among them; leaving
     pops them. :meth:`paint_name` sets the tile's name into the top border line
-    (:class:`TileName`).
+    (:class:`TileName`), and :meth:`paint_mark` rules the line that tells the
+    input owner from the selected tile.
     """
 
     # From the window's edge to its content: 10 in from the border at the sides
@@ -28,18 +29,29 @@ class TileBorder:
     # under the name.
     _CONTENT_PAD: ClassVar[tuple[float, float]] = (12.0, 8.0)
     _UNDER_NAME: ClassVar[float] = 2.0
+    # Clip the mark to the whole window, not to the window's inner clip.
+    _KEEP_ONLY_THIS_CLIP: ClassVar[bool] = False
 
     _imgui: Any  # imgui_bundle ships no type stubs
     _theme: LuxTheme
     _is_selected: bool
-    __slots__ = ("_imgui", "_is_selected", "_theme")
+    _is_marked: bool
+    __slots__ = ("_imgui", "_is_marked", "_is_selected", "_theme")
 
-    def __new__(cls, imgui: Any, theme: LuxTheme, *, is_selected: bool) -> Self:
+    def __new__(
+        cls,
+        imgui: Any,
+        theme: LuxTheme,
+        *,
+        is_selected: bool,
+        is_input_owner: bool = False,
+    ) -> Self:
         """Build a border that paints ``theme`` through ``imgui``."""
         self = super().__new__(cls)
         self._imgui = imgui
         self._theme = theme
         self._is_selected = is_selected
+        self._is_marked = is_input_owner and not is_selected
         return self
 
     def __enter__(self) -> None:
@@ -66,7 +78,38 @@ class TileBorder:
 
     def paint_name(self, title: str) -> None:
         """Set ``title`` into the top border line. Call inside the tile's window."""
-        TileName(self._imgui, self._theme, is_selected=self._is_selected).paint(title)
+        TileName(
+            self._imgui,
+            self._theme,
+            is_selected=self._is_selected,
+            is_marked=self._is_marked,
+        ).paint(title)
+
+    def paint_mark(self) -> None:
+        """Rule the input owner's mark just inside its border.
+
+        A selected tile gets none: its bright border says both. Call inside the
+        tile's window.
+        """
+        if not self._is_marked:
+            return
+        imgui = self._imgui
+        origin = imgui.get_window_pos()
+        width, height = imgui.get_window_width(), imgui.get_window_height()
+        inset = Scale.px(self._theme.TILE_BORDER)
+        low = imgui.ImVec2(origin.x + inset, origin.y + inset)
+        high = imgui.ImVec2(origin.x + width - inset, origin.y + height - inset)
+        draw = imgui.get_window_draw_list()
+        # The window's own clip stops short of its border, where the mark goes.
+        corner = imgui.ImVec2(origin.x + width, origin.y + height)
+        draw.push_clip_rect(origin, corner, self._KEEP_ONLY_THIS_CLIP)
+        draw.add_rect(
+            low,
+            high,
+            imgui.get_color_u32(self._theme.input_owner_mark.as_tuple()),
+            thickness=Scale.px(self._theme.INPUT_OWNER_MARK),
+        )
+        draw.pop_clip_rect()
 
     def __exit__(
         self,

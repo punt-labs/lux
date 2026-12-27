@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from string import ascii_lowercase
 from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 from punt_lux.display.tiling.placement import Mode
+from punt_lux.display.typing_route import TypingRoute
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
+    from punt_lux.display.keys.typing_target import TypingReach
     from punt_lux.display.replica import Frame
     from punt_lux.display.tiling.tile_layout import TileLayout
 
@@ -22,6 +23,7 @@ class LayoutDriver:
     _CLAIM_PASSES: ClassVar[int] = 2
 
     _layout: TileLayout
+    _route: TypingRoute
     _claimed: tuple[HubScopedKey | None, HubScopedKey | None]  # (owner, selected)
     _claims_left: int
     _selected: HubScopedKey | None  # PY-TS-14 OK: no frames, no selection
@@ -32,6 +34,7 @@ class LayoutDriver:
         "_claims_left",
         "_is_reclaiming",
         "_layout",
+        "_route",
         "_selected",
         "_was_naming",
     )
@@ -40,6 +43,7 @@ class LayoutDriver:
         """Build a driver for ``layout``."""
         self = super().__new__(cls)
         self._layout = layout
+        self._route = TypingRoute()
         self._claimed = (None, None)
         self._claims_left = 0
         self._selected = None
@@ -61,9 +65,10 @@ class LayoutDriver:
         leaves, the next one takes focus, unless ``panel_held`` says a panel had it.
         After ``reclaim`` the frame that reads the keys takes it, or the selected
         frame when none does. Nothing is claimed while a name field is open, and
-        focus is reclaimed when a key closes it.
+        focus is reclaimed when a key closes it. A key that types takes the input
+        owner focus from whichever frame a click left it on, so the key reaches it.
         """
-        if self._note_naming(imgui) or self._popup_open(imgui):
+        if self._note_naming(imgui) or self._route.is_popup_open(imgui):
             return None
         requested = self._layout.take_focus_request()
         reclaiming, self._is_reclaiming = self._is_reclaiming, False
@@ -75,7 +80,7 @@ class LayoutDriver:
             return requested
         if reclaiming:
             return self._layout.input_owner or self._layout.selected
-        return self._owner_claim(imgui)
+        return self._owner_claim(imgui, panel_held=panel_held)
 
     def _note_naming(self, imgui: Any) -> bool:
         """Return whether a name field is open, reclaiming focus as it closes.
@@ -86,15 +91,19 @@ class LayoutDriver:
         if is_naming and not self._was_naming:
             self._is_reclaiming = False  # asked for before the field opened
         if self._was_naming and not is_naming:
-            clicked = imgui.is_mouse_down(0) or imgui.is_mouse_released(0)
+            clicked = self._route.is_left_busy(imgui)
             self._is_reclaiming = self._is_reclaiming or not clicked
         self._was_naming = is_naming
         return is_naming
 
     def note_typing(self, imgui: Any) -> None:
         """Tell a layout still awaiting a frame that the user has typed."""
-        if self._layout.is_awaiting and self._is_typing(imgui):
+        if self._layout.is_awaiting and self._route.is_key_used(imgui):
             self._layout.typed()
+
+    def typing_reach(self, imgui: Any, *, panel_held: bool) -> TypingReach:
+        """Return where typing would go this pass."""
+        return self._route.reach(imgui, self._layout.input_owner, panel_held=panel_held)
 
     def reclaim(self) -> None:
         """Ask for focus again: a click outside every frame has taken it."""
@@ -116,15 +125,18 @@ class LayoutDriver:
         self._claims_left = 0
 
     def _owner_claim(
-        self, imgui: Any
+        self, imgui: Any, *, panel_held: bool
     ) -> HubScopedKey | None:  # PY-TS-14 OK: absence is no focus to assert
-        """Claim focus for the input owner on the two passes after a change.
+        """Claim focus for the input owner: for a key that types, or after a change.
 
-        Nothing is claimed untiled, or when the selected frame reads keys itself.
-        The second pass lets a window ImGui focused on its own first appearance
-        hand focus back.
+        A key claims at once, tiled or not, unless a panel had focus. A change
+        claims on the two passes after it, and nothing untiled or when the selected
+        frame reads keys itself. The second pass lets a window ImGui focused on its
+        own first appearance hand focus back.
         """
         owner = self._layout.input_owner
+        if taker := self._route.taker(imgui, owner, panel_held=panel_held):
+            return taker
         if not self._layout.is_tiling or owner == self._layout.selected:
             self._settle_claim()
             return None
@@ -132,11 +144,7 @@ class LayoutDriver:
         if key != self._claimed:
             self._claimed = key
             self._claims_left = self._CLAIM_PASSES
-        if (
-            self._claims_left == 0
-            or imgui.is_mouse_down(0)
-            or imgui.is_mouse_released(0)
-        ):
+        if self._claims_left == 0 or self._route.is_left_busy(imgui):
             return None
         self._claims_left -= 1
         return owner
@@ -152,7 +160,7 @@ class LayoutDriver:
             key,
             moved=bool(delta.x or delta.y),
             button_held=imgui.is_mouse_down(0),
-            popup_open=self._popup_open(imgui),
+            popup_open=self._route.is_popup_open(imgui),
         )
 
     def _wants_window_focus(self, frame: HubScopedKey) -> bool:
@@ -165,34 +173,3 @@ class LayoutDriver:
         if self._layout.placement(frame).mode is not Mode.TILED:
             return True
         return frame == self._layout.input_owner
-
-    @staticmethod
-    def _is_typing(imgui: Any) -> bool:
-        """Return whether text, an editing key or a Ctrl letter arrived."""
-        io = imgui.get_io()
-        if len(io.input_queue_characters):
-            return True
-        key = imgui.Key
-        editing = (
-            key.enter,
-            key.keypad_enter,
-            key.tab,
-            key.backspace,
-            key.delete,
-            key.escape,
-            key.left_arrow,
-            key.right_arrow,
-            key.up_arrow,
-            key.down_arrow,
-            key.home,
-            key.end,
-            key.page_up,
-            key.page_down,
-        )
-        letters = ascii_lowercase if io.key_ctrl else ""
-        pressed = (*editing, *(getattr(key, letter) for letter in letters))
-        return any(imgui.is_key_pressed(k) for k in pressed)
-
-    @staticmethod
-    def _popup_open(imgui: Any) -> bool:
-        return bool(imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id.value))

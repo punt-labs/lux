@@ -38,6 +38,19 @@ class GlfwLibrary:
         """Wake the thread blocked in GLFW's event wait; safe from any thread."""
         self._lib.glfwPostEmptyEvent()
 
+    def window_attrib(self, address: int, attrib: int) -> int:
+        """Return integer window ``attrib`` of the window at ``address``."""
+        self._lib.glfwGetWindowAttrib.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        return int(self._lib.glfwGetWindowAttrib(ctypes.c_void_p(address), attrib))
+
+    def current_context(self) -> int:
+        """Return the window whose context this thread draws into, 0 for none.
+
+        Only the copy of GLFW that opened the window can name it.
+        """
+        self._lib.glfwGetCurrentContext.restype = ctypes.c_void_p
+        return self._lib.glfwGetCurrentContext() or 0
+
     def set_window_attrib(self, address: int, attrib: int, value: int) -> None:
         """Set integer window ``attrib`` to ``value`` on the window at ``address``."""
         self._lib.glfwSetWindowAttrib.argtypes = [

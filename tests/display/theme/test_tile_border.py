@@ -5,6 +5,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
+
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.tile_border import TileBorder
 
@@ -64,6 +66,48 @@ def test_other_tiles_get_the_dim_border() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("is_selected", "is_input_owner", "lines"),
+    [(False, True, 1), (True, True, 0), (False, False, 0), (True, False, 0)],
+)
+def test_input_owner_mark_only_when_it_differs_from_selected(
+    *, is_selected: bool, is_input_owner: bool, lines: int
+) -> None:
+    imgui = _NameImgui()
+
+    TileBorder(
+        cast("Any", imgui),
+        LuxTheme.dark(),
+        is_selected=is_selected,
+        is_input_owner=is_input_owner,
+    ).paint_mark()
+
+    assert len(imgui.draw.lines) == lines
+
+
+def test_the_mark_is_one_pixel_of_ink_just_inside_the_border() -> None:
+    imgui = _NameImgui()
+    theme = LuxTheme.dark()
+
+    TileBorder(
+        cast("Any", imgui), theme, is_selected=False, is_input_owner=True
+    ).paint_mark()
+
+    ink = imgui.get_color_u32(theme.palette.ink.as_tuple())
+    assert imgui.draw.lines == [((102.0, 52.0), (498.0, 348.0), ink, 1.0)]
+
+
+def test_the_name_breaks_the_mark_as_it_breaks_the_border() -> None:
+    imgui = _NameImgui()
+    border = TileBorder(
+        cast("Any", imgui), LuxTheme.dark(), is_selected=False, is_input_owner=True
+    )
+
+    border.paint_name("Build log")
+
+    assert imgui.draw.fills[0][1][1] == 50.0 + 2.0 + 1.0
+
+
 def test_every_push_is_popped() -> None:
     calls = _run(is_selected=True)
     assert calls[-2:] == [("pop_var", 2), ("pop_colour", 2)]
@@ -79,12 +123,16 @@ class _DrawList:
         self.clips: list[tuple[_Point, _Point]] = []
         self.fills: list[tuple[_Point, _Point, int]] = []
         self.texts: list[tuple[_Point, int, str]] = []
+        self.lines: list[tuple[_Point, _Point, int, float]] = []
 
     def push_clip_rect(self, low: Any, high: Any, _intersect: bool) -> None:
         self.clips.append(((low.x, low.y), (high.x, high.y)))
 
     def pop_clip_rect(self) -> None:
         return None
+
+    def add_rect(self, low: Any, high: Any, colour: int, *, thickness: float) -> None:
+        self.lines.append(((low.x, low.y), (high.x, high.y), colour, thickness))
 
     def add_rect_filled(self, low: Any, high: Any, colour: int) -> None:
         self.fills.append(((low.x, low.y), (high.x, high.y), colour))
@@ -120,6 +168,9 @@ class _NameImgui:
 
     def calc_text_size(self, text: str) -> Any:
         return SimpleNamespace(x=7.0 * len(text), y=14.0)
+
+    def get_window_height(self) -> float:
+        return 300.0
 
     def get_color_u32(self, colour: tuple[float, ...]) -> int:
         return hash(colour) & 0xFFFF

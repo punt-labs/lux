@@ -228,6 +228,7 @@ class TiledFrames:
             theme=theme,
             focus_target=self._driver.focus_for(imgui, panel_held=panel_held),
             selected=self._layout.selected,
+            typing=self._driver.typing_reach(imgui, panel_held=panel_held),
             revealed=quiet | self._layout.take_revealed(),
             work_area=bounds,
         )

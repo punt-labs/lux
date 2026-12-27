@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Self
 
 from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.item_width import ItemWidth
+from punt_lux.display.keys.typing_target import TypingReach, TypingTarget
 from punt_lux.display.theme.float_border import FloatBorder
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.tile_border import TileBorder
@@ -48,6 +49,7 @@ class WindowPlacement:
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.dark)
+    typing: TypingReach = dataclasses.field(default_factory=TypingReach)
     revealed: frozenset[HubScopedKey] = frozenset()
     # Between the menu bar and the Room bar; empty leaves frames unbounded.
     work_area: Rect = _NO_AREA
@@ -65,6 +67,7 @@ class WindowPlacement:
         renaming: HubScopedKey | None = None,  # PY-TS-14 OK: no field open
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
+        typing: TypingReach | None = None,  # PY-TS-14 OK: None reaches no frame
         theme: LuxTheme | None = None,  # PY-TS-14 OK: None is the default theme
         revealed: frozenset[HubScopedKey] = frozenset(),
         work_area: Rect = _NO_AREA,
@@ -83,6 +86,7 @@ class WindowPlacement:
             renaming=renaming,
             focus_target=focus_target,
             selected=selected,
+            typing=TypingReach() if typing is None else typing,
             theme=LuxTheme.dark() if theme is None else theme,
             revealed=revealed,
             work_area=work_area,
@@ -113,12 +117,15 @@ class WindowPlacement:
         flags |= self.window_flags(frame, imgui)
         flags |= self._reveal_flags(frame, imgui)
         if self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN):
-            return self._begin_marked(frame, imgui, (label, p_open, flags))
+            began = self._begin_marked(frame, imgui, (label, p_open, flags))
+            self._note_typing(frame)
+            return began
         with FloatBorder(
             imgui, self.theme.palette, is_selected=self._is_selected(frame)
         ):
             label = TitleBarFloor(imgui).fitted_label(frame, label)
             expanded, still_open = imgui.begin(label, p_open, flags)
+        self._note_typing(frame)
         return expanded, still_open
 
     def _reveal_flags(self, frame: Frame, imgui: Any) -> int:
@@ -134,6 +141,12 @@ class WindowPlacement:
     def _is_selected(self, frame: Frame) -> bool:
         return HubScopedKey(frame.hub, frame.frame_id) == self.selected
 
+    def _note_typing(self, frame: Frame) -> None:
+        """Tell the frame's widgets whether typing would reach it."""
+        TypingTarget.shared().begun(
+            self.typing, HubScopedKey(frame.hub, frame.frame_id)
+        )
+
     def _claim_focus(self, frame: Frame, imgui: Any) -> None:
         """Focus the next window when the layout claims focus for ``frame``."""
         if HubScopedKey(frame.hub, frame.frame_id) == self.focus_target:
@@ -143,12 +156,20 @@ class WindowPlacement:
         self, frame: Frame, imgui: Any, args: tuple[str, bool | None, int]
     ) -> tuple[bool, bool]:
         """Begin a tile's window under the border that marks selection."""
-        border = TileBorder(imgui, self.theme, is_selected=self._is_selected(frame))
+        border = self._tile_border(frame, imgui)
         with border:
             expanded, still_open = imgui.begin(*args)
         if expanded:
             border.leave_room_for_name()
         return expanded, still_open
+
+    def _tile_border(self, frame: Frame, imgui: Any) -> TileBorder:
+        return TileBorder(
+            imgui,
+            self.theme,
+            is_selected=self._is_selected(frame),
+            is_input_owner=HubScopedKey(frame.hub, frame.frame_id) == self.typing.owner,
+        )
 
     def place(self, frame: Frame, imgui: Any, title: str) -> None:
         """Set the next window's position and size for ``frame``.
@@ -267,22 +288,25 @@ class WindowPlacement:
         return self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN)
 
     def paint_name(self, frame: Frame, imgui: Any, title: str) -> None:
-        """Set a tile's name into its top border, or rule a float's title bar.
+        """Set a tile's name and mark into its border, or rule a float's title bar.
 
         Call inside the frame's window.
         """
-        is_selected = self._is_selected(frame)
         if not self._is_tile(frame):
+            is_selected = self._is_selected(frame)
             border = FloatBorder(imgui, self.theme.palette, is_selected=is_selected)
             flags = frame.hints.flags
             border.paint_edges(
                 has_title=not flags.get("no_title_bar", False),
                 casts_shadow=not flags.get("no_background", False),
             )
-        elif self.shows_names and HubScopedKey(frame.hub, frame.frame_id) != (
+            return
+        tile = self._tile_border(frame, imgui)
+        tile.paint_mark()  # first: the name breaks it, as it breaks the border
+        if self.shows_names and HubScopedKey(frame.hub, frame.frame_id) != (
             self.renaming
         ):
-            TileBorder(imgui, self.theme, is_selected=is_selected).paint_name(title)
+            tile.paint_name(title)
 
     def item_width(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
         """Fix the width of inputs and combos in a content-fit frame.

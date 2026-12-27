@@ -21,6 +21,7 @@ from typing import Self
 from imgui_bundle import ImVec2, imgui
 
 from punt_lux.display.keys.key_claims import KeyClaims
+from punt_lux.display.keys.typing_target import TypingTarget
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.terminal.buffer import (
     Input,
@@ -164,7 +165,10 @@ class TerminalView:
         if any((hovered, self._buffer.screen.dragging, captured)):
             self._handle_mouse(grid, hovered=hovered)
         self._buffer.state.update()
-        self._painter.paint(self._buffer.state, grid, focused=focused)
+        # The cursor is filled while typing would reach this terminal, whether
+        # it has the focus or a click left that on a frame that takes no keys.
+        reached = TypingTarget.shared().reaches(focused=focused)
+        self._painter.paint(self._buffer.state, grid, focused=reached)
         imgui.dummy(
             ImVec2(
                 self._sizing.actual[0] * grid.cell_w,
