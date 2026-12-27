@@ -42,19 +42,48 @@ await test('Pi and Devin package the same skill and only their own host metadata
     const path = host === 'pi' ? 'package.json' : '.devin-plugin/plugin.json'
     const meta =
       host === 'pi'
-        ? { name: '@punt-labs/lux-pi', pi: { skills: ['./skills'] } }
+        ? {
+            name: '@punt-labs/lux-pi',
+            type: 'module',
+            pi: { skills: ['./skills'], extensions: ['./pi/index.ts'] },
+          }
         : { name: 'lux', description: 'Lux visual tools for Devin' }
-    assert.deepEqual(
-      JSON.parse(
-        readFileSync(join('plugins', host, host === 'pi' ? 'package.json' : 'plugin.json'), 'utf8'),
-      ),
-      meta,
-    )
+    if (host === 'pi') {
+      for (const file of [
+        'index',
+        'capture',
+        'session',
+        'connection',
+        'preference',
+        'scenes',
+        'topics',
+        'wake',
+      ]) {
+        const entry = `pi/${file}.ts`
+        assert.deepEqual(readFileSync(join(dir, entry)), readFileSync(join('plugins', entry)))
+      }
+      assert.ok(readFileSync(join(dir, 'opencode/src/hub.ts')).length)
+      assert.ok(readFileSync(join(dir, 'node_modules/ws/package.json')).length)
+    } else {
+      assert.deepEqual(JSON.parse(readFileSync('plugins/devin/plugin.json', 'utf8')), meta)
+    }
     assert.deepEqual(JSON.parse(readFileSync(join(dir, path), 'utf8')), { ...meta, version })
     const skill = 'skills/lux/SKILL.md'
     assert.deepEqual(readFileSync(join(dir, skill)), readFileSync(join('plugins/shared', skill)))
     assert.deepEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'))
     const expected = [path, skill, 'LICENSE']
+    if (host === 'pi') {
+      expected.push(
+        'pi/index.ts',
+        'pi/capture.ts',
+        'pi/connection.ts',
+        'pi/session.ts',
+        'pi/preference.ts',
+        'pi/scenes.ts',
+        'pi/topics.ts',
+        'pi/wake.ts',
+      )
+    }
     if (host === 'devin') {
       expected.push('.mcp.json')
       assert.deepEqual(readFileSync(join(dir, '.mcp.json')), readFileSync('plugins/devin/mcp.json'))
@@ -62,7 +91,21 @@ await test('Pi and Devin package the same skill and only their own host metadata
     const files = readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
-    assert.deepEqual(files.sort(), expected.sort())
+    if (host === 'pi') {
+      /** @type {unknown} */
+      const catalog = JSON.parse(readFileSync('plugins/catalog.json', 'utf8'))
+      assert.ok(catalog && typeof catalog === 'object' && 'harnesses' in catalog)
+      const { harnesses } = catalog
+      assert.ok(harnesses && typeof harnesses === 'object' && 'pi' in harnesses)
+      const { pi } = harnesses
+      assert.ok(pi && typeof pi === 'object' && 'inputs' in pi && Array.isArray(pi.inputs))
+      const inputs = new Set(/** @type {unknown[]} */ (pi.inputs))
+      for (const file of files.filter((name) => /^(pi|opencode)\//.test(name))) {
+        assert.ok(inputs.has(`plugins/${file}`), `Missing Pi input: ${file}`)
+      }
+    }
+    const top = files.filter((file) => host !== 'pi' || !/^(node_modules|opencode)\//.test(file))
+    assert.deepEqual(top.sort(), expected.sort())
   }
 })
 
