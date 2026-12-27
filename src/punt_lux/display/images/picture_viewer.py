@@ -133,16 +133,20 @@ class PictureViewer:
         return Extent(max(width, bar.width), max(shown.height, 1.0))
 
     def _opening(self, picture: Extent, bar: Extent) -> Extent:
-        """Return the box to ask a window for: the picture's shape, on screen."""
+        """Return the box to ask a window for: large, and on screen if it can be."""
         screen = imgui.get_main_viewport().work_size
         pad = imgui.get_style().window_padding
         # What is already above the picture: title, tabs, a caption.
         above = imgui.get_cursor_screen_pos().y - imgui.get_window_pos().y
         limit = Extent(
             screen.x * self._OPENING_FILL - 2 * pad.x,
-            max(screen.y * self._OPENING_FILL - above - bar.height - pad.y, 1.0),
+            screen.y * self._OPENING_FILL - above - bar.height - pad.y,
         )
         shown = picture.scaled(picture.fit_scale(limit))
+        # Tall content above scrolls the window rather than shrink the picture.
+        least = self._scaled_into(picture, self._WIDE_EMS * imgui.get_font_size())
+        if least.width > shown.width:
+            shown = least
         return Extent(max(shown.width, bar.width), max(shown.height, 1.0))
 
     def _scaled_into(self, picture: Extent, wide: float) -> Extent:

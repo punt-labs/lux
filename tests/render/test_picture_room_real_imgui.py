@@ -289,3 +289,23 @@ def test_a_tab_picture_opens_large_in_a_frame_sizing_itself(
     assert box.width / box.height == pytest.approx(1.6, rel=0.1)
     assert frame.window.scroll_max.y == 0
     assert frame.box() == box
+
+
+@pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
+@pytest.mark.parametrize("is_tabbed", [False, True], ids=["bare", "tabbed"])
+def test_tall_content_above_never_shrinks_the_picture_below_its_own_size(
+    frame: _Frame, flags: dict[str, bool] | None, *, is_tabbed: bool
+) -> None:
+    content = [*(_text(f"t{n}") for n in range(20)), frame.picture("p")]
+    specs = [_tabs(*content)] if is_tabbed else content
+    frame.show(*specs, size=None, flags=flags)
+    wide = 28 * imgui.get_font_size()
+
+    painted = frame.painted()
+    width = frame.window.size.x
+
+    assert painted == pytest.approx((wide, wide / 1.6), abs=1)
+    assert width > wide
+    for _ in range(30):
+        assert frame.painted() == painted
+    assert frame.window.size.x == width
