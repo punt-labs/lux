@@ -26,6 +26,8 @@
 
 ### Changed
 
+- For contributors: the code-quality gates run `punt-oo-ratchet` 0.15.0, which
+  scores `complexity_excess` instead of `avg_complexity`.
 - Moving a frame to a Room is now Alt+Shift+number on Linux and Windows. Some
   Ubuntu desktops use Ctrl+Shift+Alt+number to open apps from the dock, so it
   never reached Lux. macOS keeps Cmd+Option+number.

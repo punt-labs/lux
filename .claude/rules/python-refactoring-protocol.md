@@ -99,7 +99,7 @@ functions to methods. Update all call sites. Delete the old functions.
 
 **Trigger**: Function > 30 lines with identifiable sub-responsibilities.
 **Action**: Extract a block into a new private method on the same class.
-**Metric improved**: avg_complexity (radon CC)
+**Metric improved**: complexity_excess
 
 ### Introduce Property
 

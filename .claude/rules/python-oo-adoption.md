@@ -44,7 +44,7 @@ every file better than you found it.
 **Statement**: Every Python project depends on the dev-only PyPI package
 [`punt-oo-ratchet`](https://pypi.org/project/punt-oo-ratchet/), the canonical
 implementation of the OO, coupling/cohesion, and suppression-count gates.
-Pin the reviewed release with `uv add --dev "punt-oo-ratchet==0.11.1"` and
+Pin the reviewed release with `uv add --dev "punt-oo-ratchet==0.15.0"` and
 commit `pyproject.toml` and `uv.lock`. Do not embed the implementation under
 `tools/`. Baseline and audit state files live under `.punt-labs/oo-ratchet/`.
 
@@ -56,7 +56,7 @@ commit `pyproject.toml` and `uv.lock`. Do not embed the implementation under
 | encapsulation_ratio | == 1.0 | Public attributes (missing _ prefix) |
 | avg_params | <= 4.0 | Parameter bloat (should be an object) |
 | max_complexity | <= 10 | God functions (worst single function) |
-| avg_complexity | <= 5.0 | Sustained complexity (many moderately-complex functions) |
+| complexity_excess | <= 5 | Sustained complexity (sum over functions of complexity above 5) |
 | module_size | <= 300 code lines | God modules (excludes docstrings, comments and blanks) |
 | classes_per_module | <= 3 | Unfocused modules (excludes exceptions, enums, dataclasses, Protocol and TypedDict) |
 | class_to_func_ratio | >= 0.5 | Procedural code disguised as a module |
