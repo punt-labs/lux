@@ -109,15 +109,25 @@ class Flow:
         self, run: Sequence[object], index: int
     ) -> tuple[Self, tuple[_Run, ...]]:
         """Return the flow run[index] belongs to and what it is stacked in."""
-        # A floating element takes no room where it is listed, and what it holds
-        # is a flow of its own.
-        if isinstance(run[index], _FLOATING):
+        # A floating element takes no room where it is listed, and a pane is a
+        # window of its own: what either holds is a flow of its own.
+        if isinstance(run[index], _FLOATING) or self.arrangement == "panes":
             return type(self)(self.is_last, "stack", (), is_in_columns=False), ()
         if self.arrangement != "stack":
             return self, self.stacked
         unfloated = [elem for elem in run if not isinstance(elem, _FLOATING)]
         floating = sum(isinstance(elem, _FLOATING) for elem in run[:index])
         return self, (*self.stacked, (unfloated, index - floating))
+
+    @staticmethod
+    def _arrangement_of(elem: HasChildElements) -> _Arrangement:
+        """Return how elem lays its children out."""
+        if isinstance(elem, GroupElement) and elem.layout == "columns":
+            return "columns"
+        # A split that lost a pane paints as plain rows.
+        if isinstance(elem, SplitPaneElement) and len(elem.child_elements()) == 2:
+            return "panes"
+        return "stack"
 
     def _walk_below(
         self, elem: object, *, is_last: bool, stacked: tuple[_Run, ...]
@@ -128,12 +138,7 @@ class Flow:
                 yield from flow.walk(tab.children)
         elif isinstance(elem, HasChildElements):
             children = elem.child_elements()
-            arrangement: _Arrangement = "stack"
-            if isinstance(elem, GroupElement) and elem.layout == "columns":
-                arrangement = "columns"
-            # A split that lost a pane paints as plain rows.
-            elif isinstance(elem, SplitPaneElement) and len(children) == 2:
-                arrangement = "panes"
+            arrangement = self._arrangement_of(elem)
             in_columns = self.is_in_columns or arrangement == "columns"
             flow = type(self)(is_last, arrangement, stacked, in_columns)
             yield from flow.walk(children)

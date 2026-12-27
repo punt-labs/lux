@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Self
 import pytest
 from imgui_bundle import ImVec2, imgui
 
+from punt_lux.display.live_context import LiveContext
 from tests.display.images.painted_picture import FakeTextures, picture_file
 from tests.display.real_imgui_popups import RealImguiPopups
 
@@ -387,3 +388,33 @@ def test_nothing_under_a_filling_picture_is_pushed_out_of_view(
     frame.show(_column(frame.picture("p"), *after))
 
     assert frame.window.scroll_max.y == 0
+
+
+@pytest.mark.parametrize("outside", ["heading", "picture"])
+def test_a_picture_alone_in_a_pane_fills_it_whatever_is_outside(
+    frame: _Frame, outside: str
+) -> None:
+    above = _text("h") if outside == "heading" else frame.picture("o")
+    split = {
+        "kind": "group",
+        "id": "s",
+        "layout": "rows",
+        "split_ratio": 0.7,
+        "children": [frame.picture("p"), _text("side")],
+    }
+    frame.show(above, split, size=(900, 700))
+
+    inside = frame.boxes()[-1]
+    # The pane is the innermost child window holding the canvas.
+    pane = min(
+        (
+            w
+            for w in LiveContext().windows
+            if w.flags & imgui.WindowFlags_.child_window.value
+            and w.inner_rect.contains(ImVec2(inside.left, inside.top))
+        ),
+        key=lambda w: w.size.x * w.size.y,
+    )
+
+    assert inside.width > pane.inner_rect.get_width() - _SLACK
+    assert inside.bottom > pane.inner_rect.max.y - _SLACK
