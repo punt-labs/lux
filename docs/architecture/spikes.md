@@ -1,0 +1,36 @@
+# Lux architecture spikes
+
+These are experiment results, not a description of a shipped stack. An
+experiment can pass without proving that an approach is ready to ship. For
+the governing design, see [Cross-host transport and trust](./target/crosshost.md).
+
+## What was done
+
+| Findings | Evidence | Decision |
+|----------|----------|----------|
+| [Terminal bytes through the Hub](./terminal-via-hub-spike.md) (PL-2443) | Done: measured direct and relayed terminal traffic, including a real Display, a Hub restart, and a two-host run. | Operator ruling recorded: terminal bytes go through the Hub. The network leg must authenticate its peer. |
+| [Network connectivity and mTLS enrollment](./network-connectivity-spikes.md) (PL-2558, PL-2011) | Done: five isolated prototypes compared recovery, persistence, and enrollment. | The comparison did not select a connectivity approach or CA provider. It does not change the existing mTLS decision (DES-090). |
+| [Trust, enrollment and authorization](./trust-enrollment-spikes.md) (PL-2598, PL-2601) | Done: five isolated models and four bounded follow-ups, including a two-network lab run. | No architecture ratified. The two-network run required separate initial approvals for the two devices. |
+
+## What remains unproven
+
+- A real Lux Process writing to a Hub and rendering on a Display on a
+  selected connectivity and CA stack. The hosted run combined networking,
+  certificates and Buzz in a lab, not those Lux components end to end.
+- Direct connectivity through real WAN NAT or carrier-grade NAT with real
+  Lux traffic. The two-network trust run observed a relay path, not a direct
+  one. WAN latency, packet loss and silent blackholes were not systematically
+  tested.
+- Sleep, wake, and Wi-Fi roaming across operating systems, including macOS
+  and Windows.
+- Durability over long outages and power loss; production CA key rotation
+  and recovery. The synthetic whole-CA replacement case is not a CA
+  key-rotation workflow.
+- Full-queue behavior, disk sync on power loss, and deduplication after a Hub
+  restart. The C4 design's “verified” labels for these are not lab results.
+- Active-connection revocation without an explicit checker: stock TLS did
+  not close open connections on expiry or revocation. The Smallstep lab
+  needed a deadline for expiry and a revocation checker for revoked peers.
+- Multi-tenant access controls, isolation against hostile peers, and scale.
+- Hub-to-Hub gossip or shared-log convergence. Replicating a test stream
+  between brokers did not test either.
