@@ -37,6 +37,13 @@ test('wake intent stays visible when the grant is paused and while the save retr
   assert.ok(text(rows(16, false, offline)).every((line) => widthOf(line) <= 16))
   assert.match(text(rows(16, false, offline)).join(' '), /Wake paused.*Saving/)
   assert.match(text(rows(50, true, paused))[0] ?? '', /wake paused/)
+  const denied = { ...paused, delivery: 'denied' as const }
+  assert.match(text(rows(32, false, denied)).join(' '), /Delivery denied/)
+  assert.match(text(rows(32, true, denied)).join(' '), /delivery denied/)
+  assert.doesNotMatch(
+    text(rows(32, true, { ...state, delivery: 'denied' })).join(' '),
+    /wake denied/,
+  )
 })
 
 test('empty, unavailable and narrow summaries preserve the right recovery action', () => {

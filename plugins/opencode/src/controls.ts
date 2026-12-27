@@ -60,11 +60,14 @@ export function rows(width: number, compact: boolean, state?: Sidebar, aside = t
   const count = state?.scenes.length ?? 0
   const label = count === 1 ? '1 scene' : `${count} scenes`
   const connected = status === 'connected'
-  const summary = connected
-    ? `${count ? label : 'idle'}${state?.wake ? ' · wake' : state?.wakeRequested ? ' · wake paused' : ''}`
-    : status === 'offline'
-      ? 'display offline'
-      : (status ?? '…')
+  const summary =
+    state?.delivery === 'denied'
+      ? 'delivery denied'
+      : connected
+        ? `${count ? label : 'idle'}${state?.wake ? ' · wake' : state?.wakeRequested ? ' · wake paused' : ''}`
+        : status === 'offline'
+          ? 'display offline'
+          : (status ?? '…')
   const title = `${aside ? (compact ? '▶ ' : '▼ ') : ''}Lux`
   const header: Row = {
     action: aside ? 'toggle' : 'controls',

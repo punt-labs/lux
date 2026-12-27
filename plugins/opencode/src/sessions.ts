@@ -154,6 +154,27 @@ export class Sessions {
     this.#delivery = get
   }
 
+  /** Resolve the saved choice for this verified owner, including during initial connection. */
+  wakeSettings(id: string) {
+    const owner = this.#owners.get(id)
+    if (
+      !owner?.repo ||
+      owner.stop.signal.aborted ||
+      owner.lost?.aborted ||
+      this.#changing.has(owner.repo)
+    ) {
+      return
+    }
+    return this.#delivery?.(id, owner.repo)
+  }
+
+  /** Notify the sidebar even when a permission change happened in a background turn. */
+  policyChanged(id: string, root: string) {
+    if (this.#owners.get(id)?.repo === root) {
+      this.#publish(id)
+    }
+  }
+
   /** Report a difference between the requested subscriptions and this live run. */
   restoring(id: string, topics: readonly string[]) {
     const owner = this.#owners.get(id)
@@ -232,7 +253,7 @@ export class Sessions {
       }
       signal.throwIfAborted()
       if (
-        desired.wake &&
+        settings.wakeConsent &&
         !owner.requesting &&
         !this.grant(id) &&
         desired === (await settings.read())
@@ -392,9 +413,8 @@ export class Sessions {
       }
       cancel.throwIfAborted()
       await this.#host.authorize(id, 'wake', cancel, true, automatic)
-      if (automatic) {
-        await this.#host.authorize(id, 'topic_recv', cancel, true, true)
-      }
+      await this.#host.authorize(id, 'topic_recv', cancel, true, true)
+      await this.#host.authorize(id, 'session_ls', cancel, true, true)
       cancel.throwIfAborted()
       if (!owner.established) {
         await this.call(id, 'ping', {}, cancel, true)

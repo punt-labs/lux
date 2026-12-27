@@ -7,7 +7,7 @@ import { connect, endpoint } from './hub.ts'
 import { registerManager } from './manager.ts'
 import { registerActivity } from './results.ts'
 import { registerSkills } from './skills.ts'
-import { authorize } from './permission.ts'
+import { authorize, WakePermissions } from './permission.ts'
 import { Refusal, Sessions } from './sessions.ts'
 
 /**
@@ -22,7 +22,8 @@ export default Plugin.define({
     const { directory, project, workspaceID } = ctx.location
     const url = endpoint()
     const stop = new AbortController()
-    const sessions = new Sessions({
+    const permissions = new WakePermissions()
+    const sessions: Sessions = new Sessions({
       active,
       monitor,
       connect: (identity, origin) => connect(url, identity, origin),
@@ -45,7 +46,10 @@ export default Plugin.define({
         return root
       },
       authorize: (id, operation, signal, manager, automatic) =>
-        authorize(ctx, id, operation, signal, manager, automatic),
+        authorize(ctx, id, operation, signal, manager, automatic, {
+          permissions,
+          settings: sessions.wakeSettings(id),
+        }),
     })
     const server = await serve(sessions, async () => {
       const hub = await connect(url)
@@ -61,6 +65,7 @@ export default Plugin.define({
     }
     try {
       await ctx.permission.hook('evaluate', (event) => {
+        permissions.evaluate(event)
         if (
           event.action === 'lux' &&
           event.metadata?.luxReconnect === true &&
