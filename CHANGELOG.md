@@ -24,6 +24,8 @@
   in the Room on screen. Agents already running pick this up when they restart.
 - OpenCode now sends the originating Lux terminal and tmux pane to the Hub
   for Room placement. Conversations on a shared server keep separate hints.
+- OpenCode takes a Lux screenshot without asking, even if your rule for it says
+  `ask`. A rule that denies `display_screenshot` still blocks it.
 - A terminal's name follows the program running in it. Run `top` and the frame
   reads `top`; quit and it reads `Terminal N` again. A title the program sets is
   used when there is one, and a second `vim` reads `vim (2)`. Terminals opened
