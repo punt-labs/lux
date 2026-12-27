@@ -229,3 +229,42 @@ def test_a_frame_sizing_itself_holds_its_size(
 
     assert (frame.window.size.x, frame.window.size.y) == settled
     assert frame.box().height > 100
+
+
+def _rows(ident: str, count: int) -> _Spec:
+    lines = [_text(f"{ident}-{n}") for n in range(count)]
+    return _group(ident, "rows", *lines)
+
+
+@pytest.mark.parametrize("is_below", [True, False], ids=["below", "above"])
+@pytest.mark.parametrize("rows", [3, 80], ids=["short", "tall"])
+def test_a_captioned_column_picture_ignores_the_other_column(
+    frame: _Frame, rows: int, *, is_below: bool
+) -> None:
+    stack = [frame.picture("p"), _text("cap")]
+    column = _group("c", "rows", *(stack if is_below else stack[::-1]))
+    frame.show(_group("g", "columns", _rows("list", rows), column))
+
+    box = frame.box()
+
+    if is_below:  # the box ends at the picture, so the caption follows it
+        assert box.height == pytest.approx(box.width / 1.6, abs=1)
+    else:
+        assert frame.bottom - imgui.get_frame_height() < box.bottom <= frame.bottom
+    assert (frame.window.scroll_max.y > 0) == (rows == 80)
+
+
+@pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
+@pytest.mark.parametrize("captioned", [False, True], ids=["bare", "captioned"])
+def test_a_tab_picture_opens_large_in_a_frame_sizing_itself(
+    frame: _Frame, flags: dict[str, bool] | None, *, captioned: bool
+) -> None:
+    content = [frame.picture("p"), *([_text("t")] if captioned else [])]
+    frame.show(_tabs(*content), size=None, flags=flags)
+
+    box = frame.box()
+
+    assert box.width > 550
+    assert box.width / box.height == pytest.approx(1.6, rel=0.1)
+    assert frame.window.scroll_max.y == 0
+    assert frame.box() == box

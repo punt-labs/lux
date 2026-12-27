@@ -6431,10 +6431,10 @@
   },
   "src/punt_lux/display/images/picture_viewer.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.56,
-    "max_complexity": 7.0,
-    "complexity_excess": 2.0,
-    "module_size": 115.0,
+    "avg_params": 2.0,
+    "max_complexity": 9.0,
+    "complexity_excess": 4.0,
+    "module_size": 147.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -6455,6 +6455,16 @@
     "max_complexity": 7.0,
     "complexity_excess": 2.0,
     "module_size": 28.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/images/trailing_room.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.5,
+    "max_complexity": 7.0,
+    "complexity_excess": 2.0,
+    "module_size": 23.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7911,10 +7921,10 @@
   },
   "src/punt_lux/display/renderers/imgui/flow_room.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.0,
-    "max_complexity": 8.0,
-    "complexity_excess": 3.0,
-    "module_size": 59.0,
+    "avg_params": 0.83,
+    "max_complexity": 9.0,
+    "complexity_excess": 4.0,
+    "module_size": 68.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7952,9 +7962,9 @@
   "src/punt_lux/display/renderers/imgui/image.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.0,
-    "max_complexity": 3.0,
+    "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 32.0,
+    "module_size": 41.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8181,10 +8191,10 @@
   },
   "src/punt_lux/display/renderers/imgui/scene_arrival.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.6,
-    "max_complexity": 5.0,
-    "complexity_excess": 0.0,
-    "module_size": 45.0,
+    "avg_params": 0.67,
+    "max_complexity": 6.0,
+    "complexity_excess": 1.0,
+    "module_size": 54.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

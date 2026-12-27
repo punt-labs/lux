@@ -31,6 +31,13 @@ class Placed:
     element: object
     is_last: bool  # nothing is painted after it
     stacked: tuple[_Run, ...]
+    is_in_columns: bool
+
+    def ids_after(self) -> tuple[frozenset[str], ...]:
+        """Return the ids stacked after it, one set for each level that has any."""
+        walk = SceneTreeWalk()
+        levels = (walk.ids_of(run[index + 1 :]) for run, index in self.stacked)
+        return tuple(ids for ids in levels if ids)
 
     @property
     def stands_alone(self) -> bool:
@@ -56,11 +63,12 @@ class Flow:
     is_last: bool
     arrangement: _Arrangement
     stacked: tuple[_Run, ...]
+    is_in_columns: bool
 
     @classmethod
     def of_scene(cls) -> Self:
         """Return the flow of a scene's own elements."""
-        return cls(is_last=True, arrangement="stack", stacked=())
+        return cls(is_last=True, arrangement="stack", stacked=(), is_in_columns=False)
 
     def walk(self, elements: Sequence[object]) -> Iterator[Placed]:
         """Yield every element under ``elements``, placed, in paint order."""
@@ -71,7 +79,7 @@ class Flow:
             stacked = self.stacked
             if self.arrangement == "stack":
                 stacked = (*stacked, (elements, index))
-            yield Placed(elem, is_last, stacked)
+            yield Placed(elem, is_last, stacked, self.is_in_columns)
             yield from self._walk_below(elem, is_last=is_last, stacked=stacked)
 
     def _walk_below(
@@ -79,7 +87,8 @@ class Flow:
     ) -> Iterator[Placed]:
         if isinstance(elem, TabBarElement):
             for tab in elem.tabs:
-                yield from type(self)(is_last, "stack", stacked).walk(tab.children)
+                flow = type(self)(is_last, "stack", stacked, self.is_in_columns)
+                yield from flow.walk(tab.children)
         elif isinstance(elem, HasChildElements):
             children = elem.child_elements()
             arrangement: _Arrangement = "stack"
@@ -88,4 +97,6 @@ class Flow:
             # A split that lost a pane paints as plain rows.
             elif isinstance(elem, SplitPaneElement) and len(children) == 2:
                 arrangement = "panes"
-            yield from type(self)(is_last, arrangement, stacked).walk(children)
+            in_columns = self.is_in_columns or arrangement == "columns"
+            flow = type(self)(is_last, arrangement, stacked, in_columns)
+            yield from flow.walk(children)

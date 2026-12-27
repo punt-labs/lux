@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
-from weakref import WeakSet
+from weakref import WeakKeyDictionary, WeakSet
 
+from punt_lux.display.images.trailing_room import TrailingRoom
 from punt_lux.display.renderers.imgui.flow_room import Flow
 from punt_lux.display.renderers.imgui.log_room import LogRoom
 from punt_lux.display.renderers.imgui.plot_audit import PlotAudit
@@ -26,12 +27,13 @@ class SceneArrival:
     a renderer cannot see its siblings; so is the room each picture may take.
     """
 
-    __slots__ = ("_filling", "_log_room", "_plots", "_sharing")
+    __slots__ = ("_filling", "_log_room", "_plots", "_sharing", "_trailing")
 
     _plots: PlotAudit
     _log_room: LogRoom
     _filling: WeakSet[ImageElement]
     _sharing: WeakSet[ImageElement]
+    _trailing: WeakKeyDictionary[ImageElement, TrailingRoom]
 
     def __new__(cls, plots: PlotAudit) -> Self:
         self = super().__new__(cls)
@@ -39,6 +41,7 @@ class SceneArrival:
         self._log_room = LogRoom()
         self._filling = WeakSet()
         self._sharing = WeakSet()
+        self._trailing = WeakKeyDictionary()
         return self
 
     @property
@@ -57,6 +60,10 @@ class SceneArrival:
             return "window"
         return "left" if picture in self._sharing else "own"
 
+    def trailing(self, picture: ImageElement) -> TrailingRoom:
+        """Return what a picture filling its column must leave below it."""
+        return self._trailing.get(picture, TrailingRoom(()))
+
     def scene(self, msg: SceneMessage) -> None:
         """Audit the plots in ``msg`` and record where logs and pictures sit."""
         self._plots.scene(msg)
@@ -68,4 +75,10 @@ class SceneArrival:
                 ImageElement
             ):
                 continue
-            (self._filling if placed.stands_alone else self._sharing).add(picture)
+            # A window's content height counts the tallest column, so in one the
+            # picture fills and leaves room only for what is stacked after it.
+            if placed.stands_alone or placed.is_in_columns:
+                self._filling.add(picture)
+                self._trailing[picture] = TrailingRoom(placed.ids_after())
+            else:
+                self._sharing.add(picture)
