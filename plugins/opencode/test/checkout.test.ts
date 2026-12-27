@@ -186,7 +186,43 @@ for (const live of [false, true]) {
   })
 }
 
-test('writes to a moved local directory do not revoke the project', async (t) => {
+for (const first of ['parent', 'child']) {
+  test(`a deleted policy directory cannot hide a queued opt-out (${first} first)`, async (t) => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))
+    t.after(() => rm(root, { recursive: true, force: true }))
+    const parent = join(root, '.punt-labs/local')
+    const local = join(parent, 'lux')
+    await mkdir(join(root, '.punt-labs/lux'), { recursive: true })
+    await mkdir(local, { recursive: true })
+    await writeFile(join(root, '.punt-labs/lux/enabled'), '')
+    const watcher = t.mock.method(fs, 'watch')
+    syncBuiltinESMExports()
+    t.after(() => {
+      watcher.mock.restore()
+      syncBuiltinESMExports()
+    })
+    let revocations = 0
+    const close = monitor(root, (): void => {
+      revocations++
+    })
+    t.after(close)
+    const parentWatch = watcher.mock.calls.find((call) => call.arguments[0] === parent)?.result
+    const childWatch = watcher.mock.calls.find((call) => call.arguments[0] === local)?.result
+    assert.ok(parentWatch && childWatch)
+    // Complete the change before dispatching either native event.
+    fs.writeFileSync(join(local, 'disabled'), '')
+    fs.rmSync(local, { recursive: true })
+    if (first === 'parent') {
+      parentWatch.emit('change', 'rename', 'lux')
+    } else {
+      childWatch.emit('change', 'rename', 'disabled')
+    }
+    assert.equal(revocations, 1)
+    assert.equal(await active(root), true)
+  })
+}
+
+test('replacing a policy directory retires the old lease, not its successor', async (t) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))
   t.after(() => rm(root, { recursive: true, force: true }))
   const parent = join(root, '.punt-labs')
@@ -213,10 +249,17 @@ test('writes to a moved local directory do not revoke the project', async (t) =>
   watcher.mock.calls
     .find((call) => call.arguments[0] === join(parent, 'local'))
     ?.result?.emit('change', 'rename', 'lux')
+  assert.equal(revoked, true, 'retire the old lease before the backup receives any write')
+  let replacementRevoked = false
+  t.after(
+    monitor(root, (): void => {
+      replacementRevoked = true
+    }),
+  )
   await writeFile(join(backup, 'disabled'), '')
   original.emit('change', 'rename', 'disabled')
   assert.equal(await active(root), true)
-  assert.equal(revoked, false)
+  assert.equal(replacementRevoked, false)
 })
 
 test('a delayed notification for the original enable marker is not a revocation', async (t) => {

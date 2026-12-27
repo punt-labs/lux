@@ -148,6 +148,12 @@ export function monitor(root: string, revoke: () => void): () => void {
       const current = watches.get(path)
       try {
         const identity = directoryIdentity(path)
+        // fs.watch cannot say whether a queued opt-out preceded a directory
+        // replacement. Retire the old lease at that boundary; a new owner
+        // checks the replacement and never listens to the detached directory.
+        if (current && current.identity !== identity && subdir.endsWith('/lux')) {
+          throw new Refusal('Lux activation directory was removed or replaced.')
+        }
         if (!identity) {
           current?.watcher.close()
           watches.delete(path)
@@ -168,7 +174,7 @@ export function monitor(root: string, revoke: () => void): () => void {
             return
           }
           try {
-            if (filename && subdir.endsWith('/lux') && directoryIdentity(path) === identity) {
+            if (filename && subdir.endsWith('/lux')) {
               if (filename !== 'enabled' || !initial || enableStamp(path) !== initial) {
                 return retire()
               }
