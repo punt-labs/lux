@@ -1,0 +1,24 @@
+results:
+    - mission: m-2026-12-27-004
+      round: 1
+      created_at: "2026-12-27T02:49:30Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 1
+          removed: 0
+        - path: tests/test_floats_open_inside.py
+          added: 94
+          removed: 0
+      evidence:
+        - name: 'Leader re-run of the display, render, terminal and placement tests: 4977 passed'
+          status: pass
+        - name: 'Leader read the demo stack pictures of a floated terminal before and after a Hub restart: whole and in the same place'
+          status: pass
+        - name: 'Evaluator edt: ACCEPT'
+          status: pass
+      prose: |
+        The tiling pass now gives window placement the area it lays tiles out in,
+        so the fix takes effect in the product.

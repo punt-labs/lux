@@ -1,0 +1,41 @@
+results:
+    - mission: m-2026-12-26-012
+      round: 1
+      created_at: "2026-12-26T23:52:03Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.93
+      files_changed:
+        - path: src/punt_lux/pty/pty_spawn.py
+          added: 4
+          removed: 0
+        - path: tests/pty/test_master_isolation_live.py
+          added: 126
+          removed: 0
+      evidence:
+        - name: 3 new tests fail on unfixed code, .tmp/leak-fail.log
+          status: pass
+        - name: 3 new tests pass after fix, .tmp/leak-pass.log
+          status: pass
+        - name: tests/pty default tier, 1130 passed, .tmp/pty-unit.log
+          status: pass
+        - name: tests/pty integration tier, 119 passed, .tmp/pty-integration.log
+          status: pass
+        - name: make lint, .tmp/leak-lint.log
+          status: pass
+        - name: make type, 0 errors, .tmp/leak-type.log
+          status: pass
+        - name: make check-coupling, no regressions, .tmp/leak-coupling.log
+          status: pass
+        - name: make check-oo fails only on stale baseline, .tmp/leak-oo.log
+          status: fail
+      open_questions:
+        - 'check-oo: pty_spawn.py module_size 68 to 70, leader to run make update-oo (baseline is outside the write set)'
+      prose: |
+        Cause: forkpty returns an inheritable master. Fix: PtySpawn.start sets
+        FD_CLOEXEC on it in the parent. The start-report pipe needs no change
+        (os.pipe is already close-on-exec). A later fork holds the masters only
+        until its exec. A future upgrade that hands masters across exec must clear
+        the flag explicitly. Not run on macOS. There the session leader's exit
+        revokes the terminal, so the hang-up test may not discriminate; the two
+        descriptor tests should.

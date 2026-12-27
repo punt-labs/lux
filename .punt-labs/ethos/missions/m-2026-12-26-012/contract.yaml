@@ -1,0 +1,59 @@
+mission_id: m-2026-12-26-012
+status: closed
+type: implement
+created_at: "2026-12-26T23:38:33Z"
+updated_at: "2026-12-26T23:52:24Z"
+closed_at: "2026-12-26T23:52:24Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T23:38:33Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2440
+    references:
+        - docs/adr/0011-terminals-survive-an-upgrade.md
+write_set:
+    - src/punt_lux/pty/pty_spawn.py
+    - src/punt_lux/pty/holder.py
+    - src/punt_lux/pty/start_report.py
+    - tests/pty/
+success_criteria:
+    - Both new tests fail on the unfixed code, with the output saved, and pass after the fix
+    - No program started by the daemon holds another terminal's master
+    - TMPDIR=/tmp nice uv run --extra display pytest tests/pty passes
+    - make lint and make type pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Bug fix, test first. A new Lux terminal's program inherits the pty masters of
+    the terminals opened before it, because os.forkpty leaves a master
+    inheritable. Reproduced with PtyHolder: the second program holds /dev/ptmx.
+    Closing the first terminal then does not hang up its programs while the
+    second lives, and one terminal's program can read another terminal's output.
+
+    Fix it at the one place a master is created (pty_spawn.py or holder.py) so no
+    later program, and no other subprocess the daemon starts, holds a master.
+    Mind the fork: the child gets a copy of every descriptor open at fork, and
+    close-on-exec takes effect at its exec. Check the start-report pipe too.
+
+    Tests lead: first a test that starts two terminals and shows the second
+    program holding the first one's master (fails today), and one showing that
+    closing the first terminal hangs up a program in it while the second lives.
+    Save the failing output to .tmp/leak-fail.log before writing the fix. The
+    tests must work on Linux and macOS, or skip with a reason where they cannot.
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities. Ratchet
+    numbers are signals, never targets. Forbidden: writing any ratchet baseline
+    or audit file except by make update-oo or make update-coupling; running
+    rebaseline; restoring files from git, rm, clean, stash or switching branches;
+    committing, pushing or touching a PR; calling Lux MCP tools; piping a gate
+    through head, tail or grep; make restart, make reload and any lux command;
+    the model checker. On a ratchet regression report the numbers and carry on.
+    Evidence, not claims: save outputs under .tmp/ and cite the files.

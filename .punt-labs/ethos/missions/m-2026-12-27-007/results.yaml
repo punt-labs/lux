@@ -1,0 +1,56 @@
+results:
+    - mission: m-2026-12-27-007
+      round: 1
+      created_at: "2026-12-27T03:43:19Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/pty/handover.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/pty/session.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/pty/session_screen.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/service/running_daemon.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/service/terminal_restart.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/service/terminal_service.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/service/daemon_replacement.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/service/ended_programs.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/service/terminal_removal.py
+          added: 0
+          removed: 0
+        - path: tests/pty/handover_rig.py
+          added: 0
+          removed: 0
+        - path: tests/pty/test_handover_rehearsal_live.py
+          added: 0
+          removed: 0
+        - path: tests/pty/test_terminal_ending_live.py
+          added: 0
+          removed: 0
+        - path: tests/regression/test_make_restart.py
+          added: 0
+          removed: 0
+      evidence:
+        - name: '.tmp/truthful-red-1.log: 7 new message tests fail before the fix'
+          status: pass
+        - name: '.tmp/truthful-unit.log: 3411 passed, 4 skipped'
+          status: pass
+        - name: '.tmp/truthful-live.log: 176 passed'
+          status: pass
+        - name: make lint, type, check-layers, check-coupling exit 0; check-oo baseline out of date only
+          status: pass

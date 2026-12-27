@@ -1,0 +1,112 @@
+mission_id: m-2026-12-26-011
+status: closed
+type: implement
+created_at: "2026-12-26T23:10:12Z"
+updated_at: "2026-12-26T23:38:32Z"
+closed_at: "2026-12-26T23:38:32Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T23:10:12Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2440
+    references:
+        - docs/adr/0007-independent-terminal-owner-and-replicas.md
+        - docs/adr/0008-machine-enabled-terminal-menu-launcher.md
+        - docs/adr/0010-rooms-and-terminal-names.md
+        - docs/architecture/terminal-lifecycle.md
+        - docs/architecture/target/target.md
+write_set:
+    - docs/adr/0011-terminals-survive-an-upgrade.md
+success_criteria:
+    - The ADR picks one mechanism, gives the reason in two paragraphs or fewer, and says why each other option lost
+    - Every question in the context has a direct answer, including the failed-new-build and version-mismatch cases with what the user sees
+    - The experiment was run and its command and output are recorded
+    - A before and after of what the user sees for make restart, lux terminal restart and the end-everything restart
+    - The work is split into units, each able to merge on its own, with the smallest user-visible change first
+    - Open decisions for the operator are listed with a recommendation each, and only ones no ruling or ADR settles
+    - npx --yes markdownlint-cli2 on the file reports 0 issues
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: d843f2f89363a1ce6a4338aa53079bc0
+          round: 1
+          created_at: "2026-12-26T23:16:10Z"
+          author: claude
+          recommendation: continue
+context: |
+    DESIGN mission. No production code.
+
+    Problem. Installing a new Lux restarts luxd-pty, the terminal daemon, and
+    that ends every program in every Lux terminal. Today it closed 13 terminals.
+    Only programs inside tmux survived. The user must be able to take a new build
+    and find each terminal in the same frame and the same Room, with the same
+    program still running and its screen content and scrollback intact, without
+    doing anything.
+
+    Decide between, at least:
+      A. the daemon re-executes itself in place (same pid, pty masters kept open
+         across exec, session state handed over in a private file or memfd);
+      B. the daemon hands its pty masters to a successor process over a Unix
+         socket (SCM_RIGHTS);
+      C. a small long-lived holder process owns the ptys and the daemon reconnects;
+      D. the supervisor's own descriptor store (systemd only).
+    The leader's starting preference is A, because the programs stay children of
+    the same pid, so exit statuses can still be collected and the supervisor sees
+    no restart. Reject it if evidence says so.
+
+    The design must answer:
+      - macOS (launchd) and Linux (systemd) alike; both are first class.
+      - What is handed over: session ids (t<boot>.<n> must not change, because
+        scene elements and Rooms are keyed by them), labels and user-typed names,
+        launcher records and hold state, grid size, theme, the Ghostty screen
+        with bounded history, unfinished input and output, the listening socket
+        and the lifetime lock, the token ledger.
+      - What happens when the Ghostty snapshot version, the stream WIRE_VERSION
+        or the hand-over format changes between builds. An older or newer build
+        must never end the programs because it cannot read a record; say what the
+        user sees instead.
+      - How the new build is found and how a failed start is survived: a broken
+        new build must not take the running programs with it.
+      - How output is held while no one reads the pty, and how a program exiting
+        during the hand-over is noticed.
+      - How the Display and the menu helper reconnect without losing frames.
+        Their restart, and the Hub's, are part of make restart. Today a restarted
+        daemon's old frames are removed as dead; that must not fire here.
+      - What make restart, lux terminal restart and lux terminal stop do, and the
+        deliberate restart that ends everything, which says how many running
+        terminals it will end (PL-2441).
+      - Whether a daemon crash is covered. It need not be; say so plainly.
+      - The one-time cost: the build installed today has no hand-over, so the
+        first upgrade to this one still ends the terminals.
+
+    Evidence required. A throwaway experiment under the scratch directory only
+    (never src/), run on Linux: hold a pty with a running program, replace the
+    daemon's code by the chosen mechanism, and show the program still running
+    under the same pid, output written during the gap delivered, and its exit
+    status collected afterwards. Record command and output in the ADR. State
+    what was not tried on macOS.
+
+    Binding rulings.
+      - The operator ruled out running the model checker for now. Do not run
+        probcli, make check-models or scripts/verify_terminal_model.sh. Describe
+        the states, transitions and invariants in the ADR and list the tests that
+        cover each instead.
+      - Recover automatically; explicit user choices stay in force until changed;
+        controls are symmetric; failures are visible and explained.
+      - No needless complexity. Prefer the smallest mechanism that meets the
+        behaviour. Lux must stay friendly to tmux and never require it.
+      - Everything on screen is a "frame"; a workspace is a "Room".
+      - Terminal bytes will later travel through the Hub (PL-1308). Do not design
+        that, and do not make it harder.
+      - Never touch the user's running Lux, and never restart any service.
+      - Do not run OpenCode.
+    Shell rules: one command per call, no pipes or chains, no "make -C", no "env".
+    Consult DESIGN.md by heading (grep '^## DES-') and cite every entry built on
+    or amended. Do not commit, push or open a PR.

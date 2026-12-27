@@ -1,0 +1,113 @@
+mission_id: m-2026-12-26-014
+status: closed
+type: implement
+created_at: "2026-12-26T23:52:27Z"
+updated_at: "2026-12-27T03:08:09Z"
+closed_at: "2026-12-27T03:08:09Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-26T23:52:27Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2440
+    references:
+        - docs/adr/0011-terminals-survive-an-upgrade.md
+        - docs/adr/0007-independent-terminal-owner-and-replicas.md
+        - docs/architecture/terminal-lifecycle.md
+write_set:
+    - src/punt_lux/pty/
+    - src/punt_lux/terminal/
+    - src/punt_lux/service/
+    - src/punt_lux/cli/terminal.py
+    - src/punt_lux/display/replica/
+    - src/punt_lux/display/terminal/
+    - tests/pty/
+    - tests/terminal/
+    - tests/service/
+    - tests/display/
+extract_into:
+    - src/punt_lux/pty/
+    - src/punt_lux/terminal/
+    - src/punt_lux/service/
+success_criteria:
+    - With a real daemon, a running shell keeps its pid, id, name, screen and scrollback across lux terminal restart, shown by a test and by before and after screenshots on the demo stack
+    - Every row of the ADR's invariants table has a test that drives the real daemon, or a stated reason it cannot
+    - A broken, too old, newer-format or other-Ghostty candidate leaves every program running and the command says why
+    - lux terminal restart and --end-programs print the count and names, and never prompt
+    - make lint, make type, make check-layers and the tests under tests/pty, tests/terminal, tests/service and tests/display pass
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: f969f6704566ef3ff44b43128a082e5e
+          round: 1
+          created_at: "2026-12-27T02:42:25Z"
+          author: claude
+          recommendation: continue
+context: |
+    Rules in scope for this work (.claude/rules/python-*.md):
+      PY-OO-5  classes own data and behaviour: to_dict/from_dict are methods.
+      PY-IC-1  composition over inheritance.
+      PY-CC-1  __new__ is the constructor.
+      Literal, not a str with a comment; few "| None"; families share a Protocol.
+      BEFORE  def session_to_dict(s: Session) -> dict: return {"id": s.id, ...}
+      AFTER   class SessionRecord: def to_dict(self) -> dict[str, object]: ...
+              @classmethod def from_dict(cls, d: Mapping[str, object]) -> Self: ...
+
+    Build the terminal daemon's hand-over as docs/adr/0011 describes it, inside
+    the daemon and behind `lux terminal restart`. The ADR is accepted by the
+    operator; follow it. If the code proves a part of it wrong, stop on that part
+    and report, do not redesign it alone.
+
+    In this mission:
+      - the record: one versioned, private, unlinked file holding every row of
+        the "What is handed over" table; each class that owns the state captures
+        and restores its own part
+      - pty-owner.json, SIGUSR2, the rehearsal, the capture, exec, adoption, the
+        outcome in pty-handover.json
+      - the quiet stop of the menu helper just before exec
+      - `lux terminal restart` hands over and prints how many terminals were kept
+        and which; `--end-programs` ends them all at once and prints how many and
+        which. No prompt and no second run anywhere (operator ruling).
+      - a restart that ends programs stays refused inside a Lux terminal
+      - a daemon without pty-owner.json is never signalled; it is restarted as
+        today and the command says how many terminals ended
+      - a frame whose scene vanishes in a Hub restart returns to its Room when
+        the helper shows it again: a test, and a fix only if it fails
+
+    Not in this mission: make restart and install.sh (next mission), the Ghostty
+    text carry-over, recovery after a failed adoption, any stream routing change.
+
+    Masters are now close-on-exec (pty_spawn.py, first commit on this branch), so
+    set
+    them inheritable explicitly before exec and back after adoption.
+
+    Tests lead. The real daemon process must be driven, not a stand-in: start it
+    on a private socket with programs running, hand over to the same build, and
+    assert the ADR's invariants table row by row. Broken candidates are real
+    files or environments, not mocks of the rehearsal.
+
+    Order and commits. Leave the tree in a working state at each step and tell
+    the leader when a step is ready; the leader commits. Step 1, the smallest
+    thing a user would notice: `lux terminal restart` keeps one running shell.
+    Step 2: every other row of the table. Step 3: refusals and messages.
+
+    Standing contract. Goal: good SOLID object-oriented design, stated as
+    responsibilities: which object owns what, who depends on what. Ratchet
+    numbers are signals of that design, never targets; a class that only moves a
+    number is rejected. Forbidden: writing any ratchet baseline or audit file
+    except by make update-oo or make update-coupling; running rebaseline;
+    restoring files from git, rm, clean, stash or switching branches; committing,
+    pushing or touching a PR; calling Lux MCP tools; piping a gate through head,
+    tail or grep; make restart, make reload and lux commands against the user's
+    Lux; the model checker (operator ruling). On a ratchet regression in new
+    behaviour report the file and numbers and keep working; the leader decides.
+    Evidence, not claims: save every gate's output under .tmp/ and cite the file
+    and its last line. Look as you code: use the demo stack from your own
+    worktree with a real terminal daemon, screenshot before and after a
+    hand-over, and read the picture as a user would.

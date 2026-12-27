@@ -1,0 +1,66 @@
+mission_id: m-2026-12-27-005
+status: closed
+type: implement
+created_at: "2026-12-27T03:07:36Z"
+updated_at: "2026-12-27T03:13:17Z"
+closed_at: "2026-12-27T03:13:17Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T03:07:36Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2440
+    references:
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/display/window_placement.py
+    - src/punt_lux/display/free_window.py
+    - src/punt_lux/display/cascade_slot.py
+    - tests/test_window_placement.py
+    - tests/test_free_window.py
+    - tests/test_window_chrome.py
+    - tests/test_frame_geometry_timing.py
+    - tests/render/test_float_fits_work_area.py
+success_criteria:
+    - WindowPlacement no longer sizes, bounds or holds a free frame; one new class does, owning the data it uses
+    - Every existing placement, chrome and render test passes with unchanged expectations
+    - make lint, make type, make check-layers and tests/display pass, and make check-coupling reports no regression
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    src/punt_lux/display/window_placement.py does two jobs. WindowPlacement
+    applies the layout's answer for every frame in a pass (tiles, borders,
+    focus, flags). It also decides where and how big Lux opens a frame the
+    layout leaves free, and keeps it there: cascade slot, seed size, size
+    bounds, content fit, height cap for a page, and WindowHold. The second job
+    grew when floating frames were made to stay above the Room bar, and the
+    module now imports 11 internal modules (limit 10).
+
+    Wanted: the second job in its own class in its own module, owning the data
+    it needs (max_size, work_area, fits), with behaviour on it rather than
+    reached into. WindowPlacement asks it and keeps the first job. Behaviour
+    does not change: no pixel, no size, no position. Delete the old code in the
+    same step; no forwarding methods left for old callers, and tests move with
+    the behaviour they test.
+
+    OO rules in scope: PY-IC-6 single responsibility, PY-OO-5 state plus
+    behaviour, PY-IC-1 composition. Before: WindowPlacement._tallest reads
+    self.max_size, self.work_area and a frame. After: the new class owns those
+    two and answers how tall this frame may open.
+
+    Standing contract. Goal: good SOLID object-oriented design, stated as
+    responsibilities. Ratchet numbers are signals, never targets. Forbidden:
+    writing any ratchet baseline or audit file; relax or rebaseline; restoring
+    files from git, rm, clean, stash or switching branches; committing, pushing
+    or touching a PR; Lux MCP tools; piping a gate through head, tail or grep;
+    make restart, make reload and lux commands against the user's Lux; the
+    model checker (operator ruling). On a ratchet regression in new behaviour
+    report the numbers and keep working. Evidence, not claims: save every
+    gate's output under .tmp/ and cite it.

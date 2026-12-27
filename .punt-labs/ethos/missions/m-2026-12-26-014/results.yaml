@@ -1,0 +1,253 @@
+results:
+    - mission: m-2026-12-26-014
+      round: 2
+      created_at: "2026-12-27T03:08:08Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: src/punt_lux/cli/terminal.py
+          added: 12
+          removed: 3
+        - path: src/punt_lux/pty/__main__.py
+          added: 31
+          removed: 3
+        - path: src/punt_lux/pty/application.py
+          added: 43
+          removed: 4
+        - path: src/punt_lux/pty/carried_state.py
+          added: 65
+          removed: 0
+        - path: src/punt_lux/pty/child.py
+          added: 8
+          removed: 0
+        - path: src/punt_lux/pty/colour_askers.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/pty/core.py
+          added: 44
+          removed: 1
+        - path: src/punt_lux/pty/dispatch.py
+          added: 6
+          removed: 1
+        - path: src/punt_lux/pty/entry_runtime.py
+          added: 8
+          removed: 1
+        - path: src/punt_lux/pty/handover.py
+          added: 164
+          removed: 0
+        - path: src/punt_lux/pty/handover_record.py
+          added: 64
+          removed: 0
+        - path: src/punt_lux/pty/held_socket.py
+          added: 61
+          removed: 0
+        - path: src/punt_lux/pty/holder.py
+          added: 37
+          removed: 6
+        - path: src/punt_lux/pty/input_buffer.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/pty/installed_build.py
+          added: 33
+          removed: 0
+        - path: src/punt_lux/pty/launch_record.py
+          added: 24
+          removed: 0
+        - path: src/punt_lux/pty/launcher_catalogue.py
+          added: 29
+          removed: 8
+        - path: src/punt_lux/pty/leader_status.py
+          added: 17
+          removed: 1
+        - path: src/punt_lux/pty/live_sessions.py
+          added: 32
+          removed: 0
+        - path: src/punt_lux/pty/menu_process.py
+          added: 10
+          removed: 1
+        - path: src/punt_lux/pty/name_follower.py
+          added: 21
+          removed: 0
+        - path: src/punt_lux/pty/new_tokens.py
+          added: 28
+          removed: 0
+        - path: src/punt_lux/pty/process_factory.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/pty/process_port.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/pty/process_retirement.py
+          added: 35
+          removed: 0
+        - path: src/punt_lux/pty/program_exit.py
+          added: 15
+          removed: 0
+        - path: src/punt_lux/pty/program_watch.py
+          added: 13
+          removed: 1
+        - path: src/punt_lux/pty/record_fields.py
+          added: 83
+          removed: 0
+        - path: src/punt_lux/pty/rehearsal.py
+          added: 94
+          removed: 0
+        - path: src/punt_lux/pty/request_shape.py
+          added: 20
+          removed: 0
+        - path: src/punt_lux/pty/screen_uncapturable.py
+          added: 19
+          removed: 0
+        - path: src/punt_lux/pty/server.py
+          added: 62
+          removed: 11
+        - path: src/punt_lux/pty/session.py
+          added: 48
+          removed: 30
+        - path: src/punt_lux/pty/session_appearance.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/pty/session_ids.py
+          added: 19
+          removed: 5
+        - path: src/punt_lux/pty/session_lifecycle.py
+          added: 7
+          removed: 2
+        - path: src/punt_lux/pty/session_name.py
+          added: 23
+          removed: 1
+        - path: src/punt_lux/pty/session_revival.py
+          added: 32
+          removed: 0
+        - path: src/punt_lux/pty/session_screen.py
+          added: 135
+          removed: 0
+        - path: src/punt_lux/pty/session_spec.py
+          added: 26
+          removed: 2
+        - path: src/punt_lux/pty/start_report.py
+          added: 21
+          removed: 1
+        - path: src/punt_lux/pty/stop_signals.py
+          added: 25
+          removed: 11
+        - path: src/punt_lux/pty/terminal_child.py
+          added: 23
+          removed: 1
+        - path: src/punt_lux/pty/terminal_requests.py
+          added: 3
+          removed: 2
+        - path: src/punt_lux/pty/theme_book.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/pty/token_ledger.py
+          added: 10
+          removed: 0
+        - path: src/punt_lux/service/handover_files.py
+          added: 176
+          removed: 0
+        - path: src/punt_lux/service/inside_terminal.py
+          added: 39
+          removed: 0
+        - path: src/punt_lux/service/running_daemon.py
+          added: 110
+          removed: 0
+        - path: src/punt_lux/service/terminal_restart.py
+          added: 82
+          removed: 0
+        - path: src/punt_lux/service/terminal_service.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/terminal/daemon_claim.py
+          added: 14
+          removed: 0
+        - path: src/punt_lux/terminal/ffi.py
+          added: 22
+          removed: 0
+        - path: src/punt_lux/terminal/ffi_snapshot.py
+          added: 30
+          removed: 2
+        - path: src/punt_lux/terminal/hello_versions.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/terminal/inheritance.py
+          added: 26
+          removed: 0
+        - path: src/punt_lux/terminal/local_endpoint.py
+          added: 17
+          removed: 0
+        - path: src/punt_lux/terminal/snapshot.py
+          added: 2
+          removed: 0
+        - path: tests/display/terminal/test_hello_refused_error.py
+          added: 1
+          removed: 1
+        - path: tests/display/tiling/test_saved_places.py
+          added: 11
+          removed: 0
+        - path: tests/pty/fake_process.py
+          added: 7
+          removed: 0
+        - path: tests/pty/handover_rig.py
+          added: 348
+          removed: 0
+        - path: tests/pty/test_entry_sessions.py
+          added: 3
+          removed: 1
+        - path: tests/pty/test_entry_signal_gap.py
+          added: 3
+          removed: 3
+        - path: tests/pty/test_handover_command_live.py
+          added: 317
+          removed: 0
+        - path: tests/pty/test_handover_failures.py
+          added: 121
+          removed: 0
+        - path: tests/pty/test_handover_invariants_live.py
+          added: 282
+          removed: 0
+        - path: tests/pty/test_handover_live.py
+          added: 89
+          removed: 0
+        - path: tests/pty/test_handover_rehearsal_live.py
+          added: 189
+          removed: 0
+        - path: tests/pty/test_handover_state_live.py
+          added: 205
+          removed: 0
+        - path: tests/pty/test_held_socket.py
+          added: 25
+          removed: 0
+        - path: tests/pty/test_menu_process.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_peer_admission.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_session_screen.py
+          added: 61
+          removed: 0
+        - path: tests/pty/test_terminal_requests.py
+          added: 2
+          removed: 1
+        - path: tests/pty/test_visible_fallback.py
+          added: 1
+          removed: 1
+        - path: tests/pty/tmux_rig.py
+          added: 1
+          removed: 1
+        - path: tests/service/test_inside_terminal.py
+          added: 44
+          removed: 0
+        - path: tests/service/test_terminal_enablement.py
+          added: 2
+          removed: 1
+      evidence:
+        - name: 'Leader re-run: 1804 terminal daemon and service tests passed'
+          status: pass
+        - name: 'Leader re-run: the leftover-windows live test passed five times in a row'
+          status: pass
+        - name: 'Evaluator gvr: ACCEPT after stop signals and three restores on private homes'
+          status: pass
+      prose: Programs, screens and names survive a restart of the terminal service. A stop during the switch wins. The macOS run is still to do before a release.
