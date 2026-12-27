@@ -1,0 +1,45 @@
+results:
+    - mission: m-2026-12-27-037
+      round: 1
+      created_at: "2026-12-27T18:03:13Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/terminal/input.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/terminal/input_events.py
+          added: 7
+          removed: 0
+        - path: src/punt_lux/display/terminal/keymap.py
+          added: 0
+          removed: 6
+        - path: src/punt_lux/display/terminal/typed_keys.py
+          added: 45
+          removed: 9
+        - path: src/punt_lux/display/terminal/view.py
+          added: 7
+          removed: 3
+        - path: tests/display/terminal/test_keys_left_unread.py
+          added: 130
+          removed: 0
+        - path: tests/pty/test_late_characters.py
+          added: 70
+          removed: 0
+      evidence:
+        - name: 'new tests on unfixed code: 11 failures seen (6 unread paths, 2 same-frame order, 2 stale held key, 1 very late repeat)'
+          status: pass
+        - name: typing and terminal test files pass after the fix
+          status: pass
+        - name: ruff, format, mypy, pyright, check-oo, check-coupling, check-suppressions pass
+          status: pass
+        - name: 'IBus demo, 3 runs: hello Lux, it''s 42! DEL CR'
+          status: pass
+        - name: 'gvr_fuzz gap>=0: 40/150 wrong after, 46/150 on previous HEAD; all other settings 0/150'
+          status: pass
+      open_questions:
+        - A letter whose character is still due when keys stop being read is dropped, Enter is sent, and the late character is typed after Enter once polled again.
+        - 'A terminal that stops being rendered at all (not collapsed: hidden by its host) still loses queued Enter; covering it needs presenter.py, outside the write set.'
+      prose: |
+        Commit 829cab71 on fix/double-typing. Not pushed.

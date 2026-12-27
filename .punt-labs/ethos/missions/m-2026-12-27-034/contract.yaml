@@ -1,0 +1,133 @@
+mission_id: m-2026-12-27-034
+status: closed
+type: implement
+created_at: "2026-12-27T17:32:10Z"
+updated_at: "2026-12-27T17:55:56Z"
+closed_at: "2026-12-27T17:55:56Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T17:32:10Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2661
+write_set:
+    - src/punt_lux/display/terminal/input_events.py
+    - src/punt_lux/display/terminal/input.py
+    - src/punt_lux/display/terminal/typed_keys.py
+    - tests/pty/test_keyboard_events.py
+    - tests/pty/test_late_characters.py
+success_criteria:
+    - A test that fails on main types one letter whose character comes 0, 1 and 3 frames late in keyboard modes 0, 1, 5 and 7, and the program receives it once
+    - Late characters of two quick keys, and a key released before its character, arrive once and in order
+    - A held key sends no lone repeat beside its repeated character
+    - Ctrl chords, Alt with a letter, Enter, Backspace, arrows, accented and input method text behave as before, each with a test
+    - Proven through real ImGui frames, not only patched functions
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 390fb595a39a1a6b65c71ef2fb73b4d9
+          round: 1
+          created_at: "2026-12-27T17:44:32Z"
+          author: claude
+          recommendation: continue
+context: |
+    Urgent operator bug: every character typed into OpenCode inside a Lux terminal
+    arrives twice. Delete works once.
+
+    Worktree: .claude/worktrees/double-typing, branch fix/double-typing.
+
+    CAUSE, reproduced by <repo>/.tmp/claude-1000/s/331950258990/scratchpad/double_probe.py (run it first). KeyboardEvents.poll in
+    src/punt_lux/display/terminal/input_events.py sends a pressed key at once. When its
+    character arrives frames later (an input method such as IBus does this), the character
+    goes out as a second key event. In plain mode the lone key encodes to nothing. With the
+    kitty keyboard protocol on, as OpenCode has it, the program gets ESC[97u and then "a".
+
+    CHECK ALSO, by test: ImGui times its own key repeats while characters repeat at the
+    system's rate, so a held key may send a lone repeat as well as the character.
+
+    WANTED. A key that types is sent once, with its character. Work out the rule yourself;
+    one candidate is that such a key waits for its character and is sent when it comes. No
+    fixed delay for characters that arrive with their key. Consider: the key released before
+    its character comes (press then release, in order, in modes that report releases); two
+    keys typed quickly with late characters, which must stay in order; Enter or Backspace
+    pressed while an earlier character is still due; a dead key or input method composition
+    that never yields that key's own character (nothing sent for the key, no stuck state);
+    Alt with a letter with and without a character, on Linux and macOS; Ctrl and Super
+    chords, which carry no character and must go at once; keys Lux itself claims
+    (KeyClaims); a terminal losing focus with a character still due.
+
+    READ FIRST: docs/adr/0004*, and grep DESIGN.md headings for keyboard and typing entries.
+    tests/pty/test_keyboard_events.py and tests/display/terminal/test_claimed_keys.py hold
+    today's behaviour. tests/display/ is in another mission's write set: put new tests in
+    tests/pty/, and tell the leader if a test under tests/display/ must change.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

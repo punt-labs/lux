@@ -1,0 +1,135 @@
+mission_id: m-2026-12-27-037
+status: closed
+type: implement
+created_at: "2026-12-27T17:56:11Z"
+updated_at: "2026-12-27T18:12:21Z"
+closed_at: "2026-12-27T18:12:21Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T17:56:11Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2661
+write_set:
+    - src/punt_lux/display/terminal/typed_keys.py
+    - src/punt_lux/display/terminal/input_events.py
+    - src/punt_lux/display/terminal/input.py
+    - src/punt_lux/display/terminal/view.py
+    - src/punt_lux/display/terminal/keymap.py
+    - tests/pty/test_late_characters.py
+    - tests/pty/test_keyboard_events.py
+    - tests/display/terminal/
+success_criteria:
+    - Enter and letters already typed reach the program in the first frame the terminal stops reading keys, on every path that skips polling, driven through a real TerminalView
+    - Two letters of one frame followed by Enter arrive in the order of their characters, each with its press and release
+    - A key released unseen no longer changes what is typed after it
+    - Every test of the first two rounds still passes
+    - Three runs with the real input method give the expected line
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2661, last round before merge. Worktree .claude/worktrees/double-typing, branch
+    fix/double-typing. Characters now arrive once, but reviews found keys the queue in
+    src/punt_lux/display/terminal/typed_keys.py loses or misplaces. Fix these, test first.
+
+    1. BLOCKING. Enter is lost when the terminal stops reading keys within half a second of it:
+       focus moves, a Lux chord is claimed, or take_chord takes the frame. forget_due clears
+       the whole queue, including Enter and letters whose character has come. Type n i h a o
+       space, which commits two Chinese characters, then Enter, then one frame not polled: the
+       program must get the text and Enter. Send what awaits nothing AT ONCE, in the first
+       frame the terminal does not read keys, and drop only strokes still due. Do not keep Enter
+       until the person comes back: it would run a command later, unasked. TerminalView in
+       view.py decides when keys are read, so it must tell the keyboard when they are not.
+       Cover every path in render and _handle_keys that skips polling.
+    2. Two letters that go down in one frame come out of the key map alphabetically. b then a,
+       then Enter, with late characters, gives "b" Enter "a", and in modes that report keys the
+       press and release of a are lost. claim drops every older stroke still due as a dead key;
+       among strokes of one frame the characters give the order, so the match should move ahead
+       of its frame mates. A dead key from an earlier frame is still dropped.
+    3. A key released while nothing was polled, or while the window had lost focus, stays in
+       _down. Later the same character counts as its repeat, so letters swap: with a Cyrillic
+       te held at the switch, typing te o te gives o te te; ( ? ) with ( held gives ? ( ).
+       Forget a held key once ImGui says it is up and its release is not still queued.
+       With characters up to 12 frames late, Cyrillic words with repeated letters also swap
+       through the same _down check; fix that too if one rule covers both, otherwise report it.
+    4. NO_TEXT_KEYS in keymap.py lost its only use. Delete it, its docstring and its export.
+
+    Probes from the reviews, to read and rerun:
+    ~/Coding/punt-labs/.tmp/claude-1000/s/029661342614/scratchpad/probe.py and
+    probe2.py, ~/Coding/punt-labs/.tmp/claude-1000/s/233482737965/scratchpad/gvr_fuzz.py
+    Finish with the real input method, three runs in a row, from the worktree:
+    TMPDIR=/tmp nice timeout 100 uv run --extra display python
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/ibus_demo.py after ibus
+    AltGr is a separate ticket. Keep the change small.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

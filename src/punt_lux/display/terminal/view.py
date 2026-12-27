@@ -142,6 +142,8 @@ class TerminalView:
         )
         if imgui.begin_child(str_id, size or ImVec2(0, 0), 0, flags):
             self.render()
+        else:
+            self._buffer.input.leave_keyboard()
         imgui.end_child()
 
     def render(self) -> None:
@@ -161,6 +163,8 @@ class TerminalView:
         self._buffer.screen.end_missed_drag()  # before any key or wheel can scroll
         if focused and (hovered or not imgui.is_mouse_clicked(imgui.MouseButton_.left)):
             self._handle_keys()
+        else:
+            self._buffer.input.leave_keyboard()
         captured = self._buffer.input.mouse_captured
         if any((hovered, self._buffer.screen.dragging, captured)):
             self._handle_mouse(grid, hovered=hovered)
@@ -189,9 +193,9 @@ class TerminalView:
     # -- keyboard ------------------------------------------------------------
     def _handle_keys(self) -> None:
         """Chords the Display claimed stay with it; then ours, then the program's."""
-        if KeyClaims.shared().any_claimed:
-            return
-        if self._buffer.screen.take_chord(self.rows):
+        claimed = KeyClaims.shared().any_claimed
+        if claimed or self._buffer.screen.take_chord(self.rows):
+            self._buffer.input.leave_keyboard()
             return
         if self._buffer.input.poll_keyboard():
             self._buffer.screen.typed()
