@@ -8,12 +8,13 @@ import { Preference } from './preference.ts'
 
 export interface Owner extends Lease {
   readonly hub: Hub
+  authorize(): Promise<void>
 }
 
 /** A fresh listener key owns both the inbox and the MCP conversation. Never adopt an old key. */
 type Dial = (url: URL, identity: Parameters<typeof connect>[1]) => Promise<Hub>
 
-async function open(root: string, signal: AbortSignal, dial: Dial): Promise<Owner> {
+async function open(cwd: string, root: string, signal: AbortSignal, dial: Dial): Promise<Owner> {
   const revoked = new AbortController()
   const unwatch = monitor(root, (): void => revoked.abort())
   const cancel = AbortSignal.any([signal, revoked.signal])
@@ -36,7 +37,13 @@ async function open(root: string, signal: AbortSignal, dial: Dial): Promise<Owne
     if (result.isError) throw Error('Lux refused session identity')
     return {
       hub: client,
-      lost: AbortSignal.any([client.lost, revoked.signal]),
+      lost: AbortSignal.any([client.lost, cancel]),
+      async authorize(): Promise<void> {
+        if ((await checkout(cwd)) !== root || !(await active(root))) {
+          revoked.abort()
+          throw Error('Lux checkout changed or disabled.')
+        }
+      },
       close(): Promise<void> {
         unwatch()
         return client.close()
@@ -75,7 +82,7 @@ export function session(
       await new Preference(directory, await bound(on), id).save(on)
     },
     async open(signal: AbortSignal): Promise<Owner> {
-      return open(await bound(true), signal, dial)
+      return open(cwd, await bound(true), signal, dial)
     },
     report,
   })

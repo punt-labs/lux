@@ -13,6 +13,9 @@ async function invoke(input: string, result: Result | Error = ok, ping?: Result)
   const calls: string[][] = []
   let run: Command['handler'] | undefined
   lux({
+    registerTool(tool: Parameters<Host['registerTool']>[0]): void {
+      assert.match(tool.name, /^lux_scene_/)
+    },
     on(name: string): void {
       assert.match(name, /^session_(start|shutdown)$/)
     },

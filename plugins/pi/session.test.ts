@@ -28,6 +28,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
     connectionID: ready ? '0123456789abcdef' : undefined,
     lost: new AbortController().signal,
     async call(name: string, args: Record<string, unknown>): Promise<{ content: []; isError: boolean }> {
+      if (name === 'scene_ls') return { content: [], isError: false }
       assert.equal(name, 'session_identify')
       assert.equal(args.agent, 'pi')
       return { content: [], isError: refused }
@@ -50,6 +51,9 @@ await test('Pi commands reconnect only the consenting session and retire its own
   }
   lux(
     {
+      registerTool(tool: Parameters<Host['registerTool']>[0]): void {
+        assert.match(tool.name, /^lux_scene_/)
+      },
       on(event: string, handler: EventHandler): void {
         handlers.set(event, handler)
       },
@@ -81,6 +85,8 @@ await test('Pi commands reconnect only the consenting session and retire its own
   refused = false
   await command.handler('connect', ctx)
   assert.equal(notices.at(-1), 'Lux connected.')
+  await command.handler('scene-ls', ctx)
+  assert.match(notices.at(-1) ?? '', /Unexpected Lux response/)
   await stop({}, ctx)
   assert.equal(closed, 3)
   restoring = true
@@ -90,6 +96,24 @@ await test('Pi commands reconnect only the consenting session and retire its own
   await command.handler('disconnect', ctx)
   assert.equal(notices.at(-1), 'Lux disconnected.')
   assert.equal(closed, 4)
+  const nested = join(cwd, 'nested')
+  await mkdir(nested)
+  const other = session(
+    nested,
+    'two',
+    (message: string): void => {
+      notices.push(message)
+    },
+    dial,
+    join(cwd, 'prefs'),
+  )
+  t.after((): Promise<void> => other.stop())
+  await other.choose(true)
+  const owner = other.current
+  assert.ok(owner)
+  execFileSync('git', ['init', '-q'], { cwd: nested })
+  await assert.rejects(owner.authorize(), /checkout changed/)
+  assert.equal(other.current, undefined)
 })
 
 await test('a nested checkout cannot inherit a parent connection', async (t: TestContext): Promise<void> => {
@@ -114,7 +138,7 @@ await test('a nested checkout cannot inherit a parent connection', async (t: Tes
     )
   const outside = create()
   await outside.restore()
-  assert.deepEqual(notices, [])
+  assert.equal(notices.length, 0)
   await outside.choose(true)
   await outside.stop()
   assert.match(notices.join(' '), /Git checkout/)

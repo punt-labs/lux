@@ -34,7 +34,7 @@ def _stage_pi(root: Path, folder: Path, native: Path, npm: str) -> None:
     )
     (folder / "package-lock.json").unlink()
     (folder / "pi").mkdir()
-    for name in ("index", "session", "preference", "connection"):
+    for name in ("index", "session", "preference", "connection", "scenes"):
         shutil.copy(source / f"{name}.ts", folder / "pi", follow_symlinks=False)
     shared = folder / "opencode/src"
     shared.mkdir(parents=True)

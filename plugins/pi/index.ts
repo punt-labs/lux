@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
 
+import { Scenes, type SceneTool } from './scenes.ts'
 import { session } from './session.ts'
 
 type Context = Pick<ExtensionCommandContext, 'cwd'> & {
@@ -11,6 +12,7 @@ type Host = Pick<ExtensionAPI, 'exec'> & {
     name: 'session_start' | 'session_shutdown',
     handler: (event: unknown, ctx: Context & { sessionManager: { getSessionId(): string } }) => Promise<void>,
   ): void
+  registerTool(tool: SceneTool): void
   registerCommand(
     name: string,
     command: { description: string; handler(input: string, ctx: Context): Promise<void> },
@@ -46,6 +48,8 @@ async function probe(pi: Host, ctx: Context, command: 'status' | 'ping'): Promis
 /** Register explicit diagnostics. Loading the extension never starts Lux. */
 export default function lux(pi: Host, create: typeof session = session): void {
   let current: ReturnType<typeof session> | undefined
+  const scenes = new Scenes((): ReturnType<typeof session>['current'] => current?.current)
+  scenes.register(pi)
   pi.on(
     'session_start',
     async (_event: unknown, ctx: Context & { sessionManager: { getSessionId(): string } }): Promise<void> => {
@@ -65,6 +69,14 @@ export default function lux(pi: Host, create: typeof session = session): void {
     description: 'Check Lux status, ping the Display, connect or disconnect this conversation',
     async handler(input: string, ctx: Context): Promise<void> {
       const command = input.trim() || 'status'
+      if (command.startsWith('scene-')) {
+        try {
+          ctx.ui.notify(await scenes.command(command), 'info')
+        } catch (error) {
+          ctx.ui.notify(String(error), 'error')
+        }
+        return
+      }
       if (command === 'connect' || command === 'disconnect') {
         if (!current) return ctx.ui.notify('Lux session unavailable. Reload Pi.', 'error')
         await current.choose(command === 'connect')
