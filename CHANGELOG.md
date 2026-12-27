@@ -4,11 +4,6 @@
 
 ### Added
 
-- Pi conversations can now connect to Lux with `/lux connect`, manage their
-  own scenes and subscriptions, and show connection and wake status in the
-  footer. `/lux wake-on` lets fresh input start billed turns; wake is off by
-  default. `/lux wake-off` stops future automatic turns. The screenshot tool
-  asks before capturing the shared Display and again before sending the image.
 - What an agent shows opens in the agent's own Room. When an agent or a `lux`
   command runs in a Lux terminal, its new frames open in the Room that terminal
   is in. You stay where you are, and that Room's number gets a dot until you
@@ -16,6 +11,11 @@
   in the Room on screen. Agents already running pick this up when they restart.
 - OpenCode now sends the originating Lux terminal and tmux pane to the Hub
   for Room placement. Conversations on a shared server keep separate hints.
+- Pi conversations can now connect to Lux with `/lux connect`, manage their
+  own scenes and subscriptions, and show connection and wake status in the
+  footer. `/lux wake-on` lets fresh input start billed turns; wake is off by
+  default. `/lux wake-off` stops future automatic turns. The screenshot tool
+  asks before capturing the shared Display and again before sending the image.
 - A terminal's name follows the program running in it. Run `top` and the frame
   reads `top`; quit and it reads `Terminal N` again. A title the program sets is
   used when there is one, and a second `vim` reads `vim (2)`. Terminals opened
