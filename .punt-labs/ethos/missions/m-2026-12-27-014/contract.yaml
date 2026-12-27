@@ -1,0 +1,83 @@
+mission_id: m-2026-12-27-014
+status: closed
+type: implement
+created_at: "2026-12-27T06:23:05Z"
+updated_at: "2026-12-27T07:09:38Z"
+closed_at: "2026-12-27T07:09:38Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T06:23:05Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-642
+    references:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/images/
+    - src/punt_lux/display/renderers/
+    - src/punt_lux/display/replica/
+    - src/punt_lux/display/texture_cache.py
+    - src/punt_lux/display/texture_lru.py
+    - src/punt_lux/display/gl_texture.py
+    - src/punt_lux/display/render_loop.py
+    - src/punt_lux/display/replica_frame_port.py
+    - src/punt_lux/display/free_window.py
+    - src/punt_lux/display/frame_presentation.py
+    - tests/display/images/
+    - tests/display/renderers/
+    - tests/display/replica/
+    - tests/display/test_image_viewer_real_imgui.py
+    - tests/test_image_renderer.py
+    - tests/test_texture_cache.py
+success_criteria:
+    - A 1200x20000 picture no longer ends the Display; it is shrunk to the largest texture the graphics card takes and shown at its true shape; shown by a test that failed first
+    - An upload the graphics card refuses for any reason shows the alt text, is logged once and not once per painted frame, and leaves no texture id behind
+    - In a stacked frame a picture leaves the scenes after it in view, and the frame's height settles; tests assert that both lie inside the window
+    - A picture whose header reads but whose pixels do not, cut short or over the pixel cap, opens a frame that fits its alt text; a long alt text wraps
+    - The wheel zooms a picture unless the window around it can scroll, and then it scrolls; a picture alone in its frame still zooms
+    - A picture that fails with no alt text says so in plain words, not "[(image)]"
+    - A failed picture reaches error_ls once, naming its element
+    - A 64x64 picture alone in its frame has room to zoom, so after two presses of + it is not cropped to a strip; the icon stays centred
+    - A lone picture sent with only no_collapse floats, asserted in the Display's own test
+    - make lint, make type, make check-layers and the tests under the write set pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: d782cdfee2565c473012b4b109a934ac
+          round: 1
+          created_at: "2026-12-27T07:06:00Z"
+          author: claude
+          recommendation: continue
+context: |
+    Worktree: <repo>/.claude/worktrees/image-viewer
+    (branch feat/image-viewer). This follows m-2026-12-27-010 and -011; their work
+    is there, uncommitted. The same rules bind: commands, screenshots, standing
+    contract and forbidden list are those of m-2026-12-27-010.
+
+    The leader reproduced these on the demo stack; pictures are in .tmp/shots/:
+    - lead-page: `demo_stack show page .tmp/page.json` ended the Display with
+      GLError, raised by GLTexture.upload at glTexImage2D, called from
+      TextureCache outside its try. One picture must never close the window.
+      Read the limit with GL_MAX_TEXTURE_SIZE; the size shown to the user (100%,
+      fit) must still be the picture's own.
+    - lead-stack.png: frame layout "stack", a picture then a table. "Filling" is
+      decided per scene, so the first picture takes all the height.
+    - lead-cut.png: a truncated PNG opens a nearly full-size, empty frame.
+      PictureHeader trusts the header; TextureCache then refuses the pixels.
+      PictureHeader and TextureCache should share one pixel cap.
+
+    Found by a reviewer, not reproduced: ImageRenderer falls back to "[(image)]"
+    because the Hub replaces the path with data; TextureCache is never given
+    record_error, which ScreenshotQueue and BrowserOpener are. render_loop.py is
+    in the write set only to pass that one argument: do not grow it otherwise.
+
+    Failing tests first, each output saved under .tmp/. Then show all three
+    scenes again on the demo stack and read the screenshots. Do not commit.
