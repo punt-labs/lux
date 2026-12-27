@@ -27,6 +27,13 @@ current modes.
 - **Keys** go through `ghostty_key_encoder_*`, mapped by physical key
   (`keymap.py`). When Shift produced the typed text, it is marked "consumed",
   so the encoder sends `A` rather than a CSI-u sequence.
+- **A key that types is sent with its character**, once. An input method (IBus)
+  can hand the character over frames after the key, and a program using the
+  kitty keyboard protocol reads a lone key and the text as two characters. So
+  the key waits, and later keys wait behind it. A dead key never gets a
+  character, so the wait ends after half a second. Ctrl and Cmd chords, and Alt
+  with no character in the same frame, go at once. ImGui's own repeat of a key
+  that typed is ignored: the system repeats the character (`typed_keys.py`).
 - **macOS:** ImGui swaps Cmd and Ctrl. `terminal_mods()` swaps them back, so
   physical Ctrl is CTRL (Ctrl-C interrupts) and Cmd stays free for copy/paste.
 - **Mouse** goes through `ghostty_mouse_encoder_*`, only when the program has
