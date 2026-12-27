@@ -1,0 +1,159 @@
+"""Hold each key stroke until the character it types is known.
+
+An input method hands a character over frames after its key, so a key that types
+cannot be sent when it goes down: the program would read it once as a key and
+again as text. Strokes leave in the order they happened, so a later stroke waits
+behind one whose character is still due.
+"""
+
+from __future__ import annotations
+
+import unicodedata
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from typing import Self, final
+
+from imgui_bundle import imgui
+
+from punt_lux.display.terminal.keymap import ALT, CTRL, KEYMAP, SHIFT, SUPER
+from punt_lux.display.terminal.unshifted_codepoint import UnshiftedCodepoint
+from punt_lux.terminal.ffi import lib
+
+__all__ = ["TypedKeys"]
+
+# A dead key or a composing key never types a character of its own, and nothing
+# says so when it goes down. This bounds how long it holds later strokes back.
+_CHARACTER_DUE_S = 0.5
+_SPACE = KEYMAP[int(imgui.Key.space)]
+
+
+@dataclass(frozen=True, slots=True)
+class _Stroke:
+    """One key event on its way to the program."""
+
+    key: int
+    mods: int
+    action: int
+    text: str = ""
+    # OK to be None: a stroke that awaits no character has no time limit.
+    due_by: float | None = None
+
+    @property
+    def is_due(self) -> bool:
+        """Return whether this stroke's character is still to come."""
+        return self.due_by is not None
+
+    @property
+    def is_typing(self) -> bool:
+        """Return whether this stroke's key puts a character on the line."""
+        return self.key == _SPACE or bool(UnshiftedCodepoint.of(self.key, ""))
+
+    def is_key_of(self, char: str) -> bool:
+        """Return whether ``char``, accents aside, is what this key is labelled."""
+        base = unicodedata.normalize("NFD", char)[0].lower()
+        if self.key == _SPACE:
+            return base == " "
+        return ord(base[0]) == UnshiftedCodepoint.of(self.key, "")
+
+
+@final
+class TypedKeys:
+    """One terminal's strokes not yet sent, and the keys the program holds down."""
+
+    _queue: list[_Stroke]
+    _down: dict[int, str]
+    __slots__ = ("_down", "_queue")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._queue = []
+        self._down = {}
+        return self
+
+    def forget_due(self) -> None:
+        """Drop what is waiting: its characters can no longer be matched to it."""
+        self._queue.clear()
+
+    def press(self, key: int, mods: int, now: float) -> None:
+        """Queue a key going down, to wait for its character if it types one."""
+        stroke = _Stroke(key, mods, lib.GHOSTTY_KEY_ACTION_PRESS)
+        if stroke.is_typing and not mods & (CTRL | SUPER):
+            # Alt may or may not compose a character, and one it composes comes
+            # with its key: it gets this frame's characters and no longer.
+            wait = 0.0 if mods & ALT else _CHARACTER_DUE_S
+            stroke = replace(stroke, due_by=now + wait)
+        self._queue.append(stroke)
+
+    def repeat(self, key: int, mods: int) -> None:
+        """Queue ImGui's repeat of a held key, unless characters repeat for it.
+
+        A key that typed repeats at the system's rate as more characters, so
+        ImGui's own repeat of it would be a second copy.
+        """
+        stroke = _Stroke(key, mods, lib.GHOSTTY_KEY_ACTION_REPEAT)
+        chord = mods & (CTRL | ALT | SUPER)
+        if not stroke.is_typing or (chord and self._down.get(key) == ""):
+            self._queue.append(stroke)
+
+    def release(self, key: int, mods: int) -> None:
+        """Queue a key coming up, behind its own press."""
+        self._queue.append(_Stroke(key, mods, lib.GHOSTTY_KEY_ACTION_RELEASE))
+
+    def claim(self, char: str) -> bool:
+        """Give ``char`` to the key waiting for it. False if no key is waiting.
+
+        A key labelled with the character wins over an older one, which is then
+        a dead key. A held key's character is its repeat, not a waiting key's.
+        """
+        if (match := self._waiting_for(char)) is None:
+            return False
+        self._queue[match] = replace(self._queue[match], text=char, due_by=None)
+        self._queue[:match] = [s for s in self._queue[:match] if s.due_by is None]
+        return True
+
+    def _waiting_for(self, char: str) -> int | None:  # None: no key awaits it
+        waiting = [i for i, stroke in enumerate(self._queue) if stroke.is_due]
+        labelled = next((i for i in waiting if self._queue[i].is_key_of(char)), None)
+        if labelled is not None or char in self._down.values():
+            return labelled
+        return next(iter(waiting), None)
+
+    def type(self, char: str, mods: int) -> None:
+        """Queue a character no key was waiting for: a held key's, or text."""
+        key = next(
+            (key for key, typed in self._down.items() if typed == char),
+            lib.GHOSTTY_KEY_UNIDENTIFIED,
+        )
+        if key == lib.GHOSTTY_KEY_UNIDENTIFIED:
+            action, mods = lib.GHOSTTY_KEY_ACTION_PRESS, mods & ~SHIFT
+        else:
+            action = lib.GHOSTTY_KEY_ACTION_REPEAT
+        self._queue.append(_Stroke(key, mods, action, char))
+
+    def send(
+        self, now: float, emit: Callable[[int, int, str | None, int], bool]
+    ) -> bool:
+        """Send strokes in order up to one still due. True if bytes were sent."""
+        sent = False
+        while self._queue:
+            stroke = self._queue[0]
+            if stroke.due_by is not None:
+                if now < stroke.due_by:
+                    break
+                if not stroke.mods & ALT:  # it typed nothing: nothing to send
+                    del self._queue[0]
+                    continue
+            del self._queue[0]
+            sent |= self._send_one(stroke, emit)
+        return sent
+
+    def _send_one(
+        self, stroke: _Stroke, emit: Callable[[int, int, str | None, int], bool]
+    ) -> bool:
+        if stroke.action == lib.GHOSTTY_KEY_ACTION_RELEASE:
+            # The program never saw this key go down, so it must not see it rise.
+            if self._down.pop(stroke.key, None) is None and stroke.is_typing:
+                return False
+        elif stroke.key != lib.GHOSTTY_KEY_UNIDENTIFIED:
+            self._down[stroke.key] = stroke.text
+        return emit(stroke.key, stroke.mods, stroke.text or None, stroke.action)

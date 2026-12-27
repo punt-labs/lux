@@ -9,13 +9,11 @@ from imgui_bundle import imgui
 
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.terminal.keymap import (
-    CTRL,
     KEYMAP,
-    NO_TEXT_KEYS,
     SHIFT,
-    SUPER,
     terminal_mods,
 )
+from punt_lux.display.terminal.typed_keys import TypedKeys
 from punt_lux.display.terminal.unshifted_codepoint import UnshiftedCodepoint
 from punt_lux.terminal.ffi import Terminal, ffi, handle, init_sized, lib as lib
 
@@ -32,6 +30,17 @@ _MOUSE_BUTTONS = (
 
 
 class KeyboardEvents:
+    """Read one terminal's ImGui keyboard frames into Ghostty key strokes."""
+
+    _typed_keys: TypedKeys
+    _frame: int
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._typed_keys = TypedKeys()
+        self._frame = 0
+        return self
+
     @staticmethod
     def modifiers() -> int:
         return terminal_mods()
@@ -40,60 +49,44 @@ class KeyboardEvents:
     def consumed(mods: int, text: str | None) -> int:
         return mods & SHIFT if text else 0
 
-    @staticmethod
-    def _characters() -> list[str]:
-        return [
-            chr(c)
-            for c in imgui.get_io().input_queue_characters
-            if c >= 0x20 and c != 0x7F
-        ]
+    def poll(self, emit: Callable[[int, int, str | None, int], bool]) -> bool:
+        """Send what this frame completed. True if bytes were sent."""
+        mods, now = terminal_mods(), imgui.get_time()
+        frame = imgui.get_frame_count()
+        if frame != self._frame + 1:  # unfocused or claimed in between
+            self._typed_keys.forget_due()
+        self._frame = frame
+        self._keys(mods, now)
+        self._characters(mods)
+        return self._typed_keys.send(now, emit)
 
-    @staticmethod
-    def _typed(chars: list[str]) -> list[str]:
-        """Return the characters no key took that are the user's typing.
-
-        With only withheld keys down they are the system repeating one. An input
-        method hands a typed character over frames after its key, so one whose
-        key is down is typing.
-        """
-        claims = KeyClaims.shared()
-        if not claims.is_withholding or any(
-            imgui.is_key_down(imgui.Key(key)) for key, _ in claims.unwithheld(KEYMAP)
-        ):
-            return chars
-        return []
-
-    @staticmethod
-    def poll(emit: Callable[[int, int, str | None, int], bool]) -> bool:
-        mods = terminal_mods()
-        chars = KeyboardEvents._characters()
-        sent = False
+    def _keys(self, mods: int, now: float) -> None:
         for imgui_key, ghostty_key in KeyClaims.shared().unwithheld(KEYMAP):
             key = imgui.Key(imgui_key)
             if imgui.is_key_pressed(key, repeat=True):
-                action = (
-                    lib.GHOSTTY_KEY_ACTION_PRESS
-                    if imgui.is_key_pressed(key, repeat=False)
-                    else lib.GHOSTTY_KEY_ACTION_REPEAT
-                )
-                text = None
-                if (
-                    imgui_key not in NO_TEXT_KEYS
-                    and chars
-                    and not mods & (CTRL | SUPER)
-                ):
-                    text = chars.pop(0)
-                sent |= emit(ghostty_key, mods, text, action)
+                if imgui.is_key_pressed(key, repeat=False):
+                    self._typed_keys.press(ghostty_key, mods, now)
+                else:
+                    self._typed_keys.repeat(ghostty_key, mods)
             if imgui.is_key_released(key):
-                sent |= emit(ghostty_key, mods, None, lib.GHOSTTY_KEY_ACTION_RELEASE)
-        for char in KeyboardEvents._typed(chars):
-            sent |= emit(
-                lib.GHOSTTY_KEY_UNIDENTIFIED,
-                mods & ~SHIFT,
-                char,
-                lib.GHOSTTY_KEY_ACTION_PRESS,
-            )
-        return sent
+                self._typed_keys.release(ghostty_key, mods)
+
+    def _characters(self, mods: int) -> None:
+        """Hand each character to its key, or queue it as typed on its own.
+
+        With only withheld keys down, a character no key awaits is the system
+        repeating a withheld one.
+        """
+        claims = KeyClaims.shared()
+        is_typing = not claims.is_withholding or any(
+            imgui.is_key_down(imgui.Key(key)) for key, _ in claims.unwithheld(KEYMAP)
+        )
+        for code in imgui.get_io().input_queue_characters:
+            if code < 0x20 or code == 0x7F:
+                continue
+            char = chr(code)
+            if not self._typed_keys.claim(char) and is_typing:
+                self._typed_keys.type(char, mods)
 
 
 class KeyEncoding:

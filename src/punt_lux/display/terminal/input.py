@@ -68,6 +68,7 @@ class Input:
     _term: Terminal
     _write: Callable[[bytes], None]
     _keys: KeyEncoding
+    _keyboard: KeyboardEvents
     _mouse: MouseEvents
     _out: Pointer[bytes]
     _out_len: Pointer[int]
@@ -77,6 +78,7 @@ class Input:
         self._term = term
         self._write = write
         self._keys = KeyEncoding()
+        self._keyboard = KeyboardEvents()
         self._mouse = MouseEvents()
         self._out = ffi.new("char[]", 256)
         self._out_len = ffi.new("size_t*")
@@ -93,7 +95,7 @@ class Input:
     # -- keyboard ----------------------------------------------------------
     def poll_keyboard(self) -> bool:
         """Send presses, repeats, releases and committed text from this frame."""
-        return KeyboardEvents.poll(self.key)
+        return self._keyboard.poll(self.key)
 
     def key(self, key: int, mods: int, text: str | None, action: int) -> bool:
         """Encode and send one key event. True if it produced bytes."""

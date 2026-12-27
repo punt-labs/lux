@@ -1,0 +1,249 @@
+"""A key that types reaches the program once, however late its character comes."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Self
+
+import pytest
+from imgui_bundle import imgui
+
+from punt_lux.display.terminal.input import Input
+from punt_lux.terminal.ffi import Terminal
+
+
+class _Keyboard:
+    """One terminal's keyboard polled over real ImGui frames."""
+
+    _term: Terminal
+    _input: Input
+    _sent: list[bytes]
+
+    def __new__(cls, flags: int = 0) -> Self:
+        self = super().__new__(cls)
+        io = imgui.get_io()
+        io.set_ini_filename(None)
+        io.display_size = imgui.ImVec2(800.0, 600.0)
+        io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+        io.config_input_trickle_event_queue = False
+        self._term = Terminal(20, 4)
+        if flags:
+            self._term.feed(f"\x1b[>{flags}u".encode())
+        self._sent = []
+        self._input = Input(self._term, self._sent.append)
+        self.frame()
+        return self
+
+    def close(self) -> None:
+        self._input.close()
+        self._term.close()
+
+    @property
+    def sent(self) -> bytes:
+        return b"".join(self._sent)
+
+    def down(self, *keys: imgui.Key) -> None:
+        for key in keys:
+            imgui.get_io().add_key_event(key, True)
+
+    def up(self, *keys: imgui.Key) -> None:
+        for key in keys:
+            imgui.get_io().add_key_event(key, False)
+
+    def chars(self, text: str) -> None:
+        for char in text:
+            imgui.get_io().add_input_character(ord(char))
+
+    def frame(self, count: int = 1, *, polled: bool = True) -> None:
+        for _ in range(count):
+            imgui.get_io().delta_time = 1 / 60
+            imgui.new_frame()
+            if polled:
+                self._input.poll_keyboard()
+            imgui.end_frame()
+
+
+@pytest.fixture(autouse=True)
+def context() -> Iterator[None]:
+    created = imgui.create_context()
+    yield
+    imgui.destroy_context(created)
+
+
+@pytest.fixture
+def plain() -> Iterator[_Keyboard]:
+    keyboard = _Keyboard()
+    yield keyboard
+    keyboard.close()
+
+
+@pytest.fixture
+def kitty() -> Iterator[_Keyboard]:
+    """Kitty protocol reporting releases, where a lone key shows as bytes."""
+    keyboard = _Keyboard(7)
+    yield keyboard
+    keyboard.close()
+
+
+@pytest.mark.parametrize("late", [0, 1, 3])
+@pytest.mark.parametrize(
+    "flags,expected",
+    [(0, b"a"), (1, b"a"), (5, b"a"), (7, b"a\x1b[97;1:3u")],
+)
+def test_a_letter_arrives_once(late: int, flags: int, expected: bytes) -> None:
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.a)
+    keyboard.frame(late)
+    keyboard.chars("a")
+    keyboard.frame()
+    keyboard.up(imgui.Key.a)
+    keyboard.frame(2)
+    assert keyboard.sent == expected
+    keyboard.close()
+
+
+def test_a_key_released_before_its_character_arrives(kitty: _Keyboard) -> None:
+    kitty.down(imgui.Key.a)
+    kitty.frame()
+    kitty.up(imgui.Key.a)
+    kitty.frame(2)
+    assert kitty.sent == b""
+    kitty.chars("a")
+    kitty.frame()
+    assert kitty.sent == b"a\x1b[97;1:3u"
+
+
+def test_two_quick_keys_with_late_characters_stay_in_order(kitty: _Keyboard) -> None:
+    kitty.down(imgui.Key.a)
+    kitty.frame()
+    kitty.down(imgui.Key.b)
+    kitty.frame()
+    kitty.up(imgui.Key.a, imgui.Key.b)
+    kitty.frame()
+    kitty.chars("a")
+    kitty.frame()
+    kitty.chars("b")
+    kitty.frame()
+    assert kitty.sent == b"ab\x1b[97;1:3u\x1b[98;1:3u"
+
+
+@pytest.mark.parametrize(
+    "key,expected",
+    [
+        (imgui.Key.enter, b"a\r"),
+        (imgui.Key.backspace, b"a\x7f"),
+        (imgui.Key.left_arrow, b"a\x1b[D"),
+    ],
+)
+def test_a_key_pressed_while_a_character_is_due_follows_it(
+    plain: _Keyboard, key: imgui.Key, expected: bytes
+) -> None:
+    plain.down(imgui.Key.a)
+    plain.frame()
+    plain.down(key)
+    plain.frame()
+    plain.chars("a")
+    plain.frame()
+    assert plain.sent == expected
+
+
+@pytest.mark.parametrize(
+    "key,expected",
+    [
+        (imgui.Key.enter, b"\r"),
+        (imgui.Key.backspace, b"\x7f"),
+        (imgui.Key.up_arrow, b"\x1b[A"),
+    ],
+)
+def test_a_key_that_types_nothing_goes_at_once(
+    plain: _Keyboard, key: imgui.Key, expected: bytes
+) -> None:
+    plain.down(key)
+    plain.frame()
+    assert plain.sent == expected
+
+
+def test_a_control_chord_goes_at_once(plain: _Keyboard) -> None:
+    plain.down(imgui.Key.mod_ctrl, imgui.Key.c)
+    plain.frame()
+    assert plain.sent == b"\x03"
+
+
+def test_alt_with_a_letter_and_no_character_goes_at_once(plain: _Keyboard) -> None:
+    plain.down(imgui.Key.mod_alt, imgui.Key.b)
+    plain.frame()
+    assert plain.sent == b"\x1bb"
+
+
+def test_alt_with_a_character_sends_it_once(kitty: _Keyboard) -> None:
+    kitty.down(imgui.Key.mod_alt, imgui.Key.a)
+    kitty.chars("å")
+    kitty.frame(3)
+    assert kitty.sent.count(b"\x1b[") == 1
+
+
+def test_a_held_key_sends_no_lone_repeat(kitty: _Keyboard) -> None:
+    kitty.down(imgui.Key.a)
+    kitty.chars("a")
+    kitty.frame(40)  # past ImGui's repeat delay, with no system repeat yet
+    assert kitty.sent == b"a"
+    kitty.chars("a")
+    kitty.frame(10)
+    assert b"97u" not in kitty.sent
+    assert kitty.sent.count(b"a") + kitty.sent.count(b"97;1:2") == 2
+
+
+@pytest.mark.parametrize(
+    "modifier,key,once",
+    [
+        (imgui.Key.mod_ctrl, imgui.Key.a, b"\x01"),
+        (imgui.Key.mod_alt, imgui.Key.b, b"\x1bb"),
+    ],
+)
+def test_a_held_chord_still_repeats(
+    plain: _Keyboard, modifier: imgui.Key, key: imgui.Key, once: bytes
+) -> None:
+    plain.down(modifier, key)
+    plain.frame(40)
+    assert plain.sent.startswith(once * 2)
+
+
+def test_a_dead_key_sends_nothing_of_its_own(kitty: _Keyboard) -> None:
+    kitty.down(imgui.Key.apostrophe)
+    kitty.frame()
+    kitty.up(imgui.Key.apostrophe)
+    kitty.down(imgui.Key.e)
+    kitty.frame()
+    kitty.chars("é")
+    kitty.frame()
+    kitty.up(imgui.Key.e)
+    kitty.frame()
+    # the release names the key too, as the alternate-keys flag asks
+    assert kitty.sent == "é\x1b[233::101;1:3u".encode()
+
+
+def test_a_key_that_never_types_does_not_hold_the_next_one(plain: _Keyboard) -> None:
+    plain.down(imgui.Key.apostrophe)
+    plain.frame()
+    plain.down(imgui.Key.enter)
+    plain.frame()
+    plain.up(imgui.Key.enter)
+    plain.frame(60)
+    assert plain.sent == b"\r"
+
+
+@pytest.mark.parametrize("text", ["é", "ß", "你好"])
+def test_text_with_no_key_of_its_own_arrives(kitty: _Keyboard, text: str) -> None:
+    kitty.chars(text)
+    kitty.frame(3)
+    assert kitty.sent == text.encode()
+
+
+def test_a_character_due_when_focus_left_is_not_waited_for(kitty: _Keyboard) -> None:
+    kitty.down(imgui.Key.a)
+    kitty.frame()
+    kitty.frame(3, polled=False)
+    kitty.up(imgui.Key.a)
+    kitty.down(imgui.Key.enter)
+    kitty.frame()
+    assert kitty.sent == b"\r"
