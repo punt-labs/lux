@@ -1,0 +1,31 @@
+results:
+    - mission: m-2026-12-27-031
+      round: 1
+      created_at: "2026-12-27T15:35:41Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: plugins/opencode/src/index.ts
+          added: 10
+          removed: 0
+        - path: plugins/opencode/test/server.test.ts
+          added: 29
+          removed: 2
+        - path: plugins/opencode/README.md
+          added: 6
+          removed: 4
+      evidence:
+        - name: 'Before the change (.tmp/red.txt): tests 7, pass 6, fail 1; lux display_screenshot ask: ''ask'' !== ''allow'''
+          status: pass
+        - name: 'TMPDIR=/tmp nice make check-plugins (.tmp/check.txt): exit 0; plugin tests 196 pass 0 fail; probe tests 9 pass 0 fail'
+          status: pass
+      open_questions:
+        - 'Not run against a live OpenCode: that the host honours effect=allow from the hook rests on the SDK type and the unit test.'
+        - An explicit user ask rule for display_screenshot is also answered allow; the hook sees only the effect, not which rule produced it.
+      prose: |
+        Commit 15a0c295ff44d905999b90d4e7a7e36cf4a0712e on fix/opencode-screenshot-no-prompt, not pushed.
+        Relies on PermissionEvaluation.resources (ReadonlyArray<string>) and the mutable
+        PermissionEvaluation.effect, declared in @opencode/plugin 2.6.4 dist/promise/permission.d.ts.
+        No DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/ or plugin/ text found that the change makes false.
+        CHANGELOG.md still needs an Unreleased entry from the leader.
