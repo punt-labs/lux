@@ -1,6 +1,9 @@
 # Network connectivity and mTLS enrollment: spike findings
 
-Status: five standalone experiments (PL-2558; enrollment context in PL-2011).
+Status: five standalone experiments
+([PL-2558](https://linear.app/punt-labs/issue/PL-2558); enrollment context in
+[PL-2011](https://linear.app/punt-labs/issue/PL-2011)). See the original
+[comparative report](https://linear.app/punt-labs/document/network-connectivity-and-mtls-enrollment-spikes-comparative-report-12795fb00866).
 The [spike index](./spikes.md) separates results from architecture decisions.
 
 ## The question
@@ -25,6 +28,8 @@ cross-lab performance comparisons.
 
 ## 1. Embedded tsnet and local Headscale
 
+Evidence: [run excerpt and observed timings](./spike-evidence/network-spikes-excerpts.md#embedded-tsnet-and-local-headscale).
+
 **Expected:** Three nodes exchange traffic, persist identity across a restart,
 recover after a 30 s cut, and reach both hubs from a second container without
 SSH. **Result:** 4/4 acceptance tests passed; five trials per timed disruption
@@ -46,6 +51,8 @@ The lab disabled log uploads with `envknob.SetNoLogsNoSupport`. The overlay
 did not provide durable message replay.
 
 ## 2. NATS leaf nodes and JetStream
+
+Evidence: [observed leaf and gateway trial rows](./spike-evidence/network-spikes-excerpts.md#nats-leaf-nodes-and-jetstream).
 
 **Expected:** Local and routed Core NATS traffic, persisted offline JetStream
 messages, and recovery after restarting a leaf. **Result:** 4/4 acceptance
@@ -76,6 +83,8 @@ Durable delivery required a separate local JetStream write and a remote source.
 
 ## 3. Direct mTLS over HTTP/2 and QUIC
 
+Evidence: [observed recovery timings and relay capture summary](./spike-evidence/network-spikes-excerpts.md#direct-mtls-over-http2-and-quic).
+
 **Expected:** Direct and relayed mTLS, recovery after address or link change,
 and restart recovery. **Result:** 4/4 acceptance tests passed with the lab
 adaptations, with five trials per watchdog timing and two per stock-transport
@@ -96,6 +105,8 @@ behind NAT. No discovery, automatic fallback, offline buffering or
 certificate lifecycle was tested.
 
 ## 4. Smallstep enrollment
+
+Evidence: [observed acceptance results and lifecycle timings](./spike-evidence/network-spikes-excerpts.md#smallstep-enrollment).
 
 **Expected:** Separate tool and dev CAs, remote enrollment, renewal and
 revocation, and standard PEM consumption. **Result:** 5/5 acceptance tests
@@ -119,6 +130,8 @@ The image was 194.4 MB; the `step-ca` and `step` binaries were 52.9 MB and
   boundary between mutually untrusted apps sharing an OS account.
 
 ## 5. Daemonless mTLS enrollment
+
+Evidence: [observed loopback timings](./spike-evidence/network-spikes-excerpts.md#daemonless-mtls-enrollment).
 
 **Expected:** Use the same PEM interface without a resident CA. **Result:**
 All acceptance checks passed in one loopback run. A foreground enrollment

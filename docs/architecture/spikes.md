@@ -8,9 +8,20 @@ the governing design, see [Cross-host transport and trust](./target/crosshost.md
 
 | Findings | Evidence | Decision |
 |----------|----------|----------|
-| [Terminal bytes through the Hub](./terminal-via-hub-spike.md) (PL-2443) | Done: measured direct and relayed terminal traffic, including a real Display, a Hub restart, and a two-host run. | Operator ruling recorded: terminal bytes go through the Hub. The network leg must authenticate its peer. |
-| [Network connectivity and mTLS enrollment](./network-connectivity-spikes.md) (PL-2558, PL-2011) | Done: five isolated prototypes compared recovery, persistence, and enrollment. | The comparison did not select a connectivity approach or CA provider. It does not change the existing mTLS decision (DES-090). |
-| [Trust, enrollment and authorization](./trust-enrollment-spikes.md) (PL-2598, PL-2601) | Done: five isolated models and four bounded follow-ups, including a two-network lab run. | No architecture ratified. The two-network run required separate initial approvals for the two devices. |
+| [Terminal bytes through the Hub](./terminal-via-hub-spike.md) | Done: measured direct and relayed terminal traffic, including a real Display, a Hub restart, and a two-host run. Report-only here; see [PL-2443](https://linear.app/punt-labs/issue/PL-2443). | Operator ruling recorded: terminal bytes go through the Hub. The network leg must authenticate its peer. |
+| [Network connectivity and mTLS enrollment](./network-connectivity-spikes.md) | Done: five isolated prototypes compared recovery, persistence, and enrollment. See the [observed rows](./spike-evidence/network-spikes-excerpts.md) and [PL-2558](https://linear.app/punt-labs/issue/PL-2558). | The comparison did not select a connectivity approach or CA provider. It does not change the existing mTLS decision (DES-090). |
+| [Trust, enrollment and authorization](./trust-enrollment-spikes.md) | Done: five isolated models and four bounded follow-ups. See the evidence index below. | No architecture ratified. The two-network run required separate initial approvals for the two devices. |
+
+Trust run data: [shared signer](./spike-evidence/shared-signer-results.json),
+[receiver](./spike-evidence/receiver-evidence.json),
+[introduction](./spike-evidence/introduction-evidence.json),
+[synthetic outage](./spike-evidence/synthetic-outage-results.json),
+[offline Buzz](./spike-evidence/offline-buzz-excerpts.md), and
+[Smallstep lifecycle](./spike-evidence/smallstep-lifecycle-results.jsonl).
+The isolated single-approval enrollment and hosted follow-ups without
+supplied run data are report-only; see
+[PL-2598](https://linear.app/punt-labs/issue/PL-2598) and
+[PL-2601](https://linear.app/punt-labs/issue/PL-2601).
 
 ## What remains unproven
 

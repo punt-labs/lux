@@ -1,0 +1,88 @@
+{
+  "provenance": {
+    "experiment": "Independent person introduction with Buzz NIP-OA",
+    "source": "Supplied introduction harness evidence JSON",
+    "run_date_utc": "2026-12-26"
+  },
+  "driver_outcome": "PASS",
+  "commands_exited_zero": 20,
+  "commands_total": 20,
+  "directory_or_relay_profile_lookups": 0,
+  "user_steps_per_side": [
+    2,
+    2
+  ],
+  "total_seconds": 1.255,
+  "cases": [
+    {
+      "case": "intended_event",
+      "expected_rejection": null,
+      "verify_seconds": 0.025821,
+      "verification_checks": {
+        "nip01_id": true,
+        "nip01_signature_over_claimed_id": true,
+        "nip01_valid": true,
+        "independent_owner_signature": true,
+        "independent_conditions": true,
+        "biff_owner_signature": true,
+        "biff_conditions": true,
+        "owner_matches_pin": true
+      }
+    },
+    {
+      "case": "unpinned_owner",
+      "expected_rejection": "owner not pinned",
+      "verify_seconds": 0.012121,
+      "verification_checks": {
+        "nip01_id": true,
+        "nip01_signature_over_claimed_id": true,
+        "nip01_valid": true,
+        "independent_owner_signature": true,
+        "independent_conditions": true,
+        "biff_owner_signature": true,
+        "biff_conditions": true,
+        "owner_matches_pin": false
+      }
+    },
+    {
+      "case": "wrong_kind",
+      "expected_rejection": "conditions",
+      "verify_seconds": 0.012938,
+      "verification_checks": {
+        "nip01_id": true,
+        "nip01_signature_over_claimed_id": true,
+        "nip01_valid": true,
+        "independent_owner_signature": true,
+        "independent_conditions": false,
+        "biff_owner_signature": true,
+        "biff_conditions": false,
+        "owner_matches_pin": true
+      }
+    },
+    {
+      "case": "modified_content",
+      "expected_rejection": "nip01",
+      "verify_seconds": 0.000084,
+      "verification_checks": {
+        "nip01_id": false,
+        "nip01_signature_over_claimed_id": true,
+        "nip01_valid": false
+      }
+    },
+    {
+      "case": "attestation_for_another_agent",
+      "expected_rejection": "owner signature",
+      "verify_seconds": 0.01231,
+      "verification_checks": {
+        "nip01_id": true,
+        "nip01_signature_over_claimed_id": true,
+        "nip01_valid": true,
+        "independent_owner_signature": false,
+        "independent_conditions": true,
+        "biff_owner_signature": false,
+        "biff_conditions": true,
+        "owner_matches_pin": true
+      }
+    }
+  ]
+}

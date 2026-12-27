@@ -1,8 +1,10 @@
 # Trust, enrollment and authorization: spike findings
 
-Status: five isolated experiments (PL-2598) and four bounded follow-ups
-(PL-2601). Smallstep and Buzz are candidates under evaluation, not ratified
-choices. See the [spike index](./spikes.md) for the decision boundary.
+Status: five isolated experiments
+([PL-2598](https://linear.app/punt-labs/issue/PL-2598)) and four bounded
+follow-ups ([PL-2601](https://linear.app/punt-labs/issue/PL-2601)). Smallstep
+and Buzz are candidates under evaluation, not ratified choices. See the
+[spike index](./spikes.md) for the decision boundary.
 
 ## The question
 
@@ -28,6 +30,8 @@ from lab-only policy, and the hosted two-network evidence from local runs.
 
 ### 1. Single approval with tsnet and Smallstep
 
+Evidence: report-only; see the original [PL-2598 experiment report](https://linear.app/punt-labs/issue/PL-2598).
+
 Real `tsnet`, local Headscale 0.28.0, and a local DERP relay were used. A
 single approval simulated at the CLI took 865 ms; the mesh was ready in
 9.49 s. The broker used WhoIs to scope enrollment to Display in 378 ms, and
@@ -40,6 +44,8 @@ This did not test a browser login, WAN, or renewal. The service certificate
 did not establish agent authorship.
 
 ### 2. Independent person introduction with Buzz NIP-OA
+
+Evidence: [observed verification checks](./spike-evidence/introduction-evidence.json).
 
 Real Buzz CLI/SDK and a Biff verifier exercised an introduction without a
 directory or relay-profile lookup. Each side took two scripted steps; the
@@ -54,6 +60,8 @@ permission.
 
 ### 3. Local signing for two agents on one OS account
 
+Evidence: [final-run result rows](./spike-evidence/shared-signer-results.json).
+
 Thirteen tests passed. Inherited channels and local tokens each handled
 4,000 concurrent Ed25519 signing requests, with no cross-attribution across
 8,000 requests. The final run's round-trip medians were 84 µs and 104 µs,
@@ -66,6 +74,8 @@ cache was in memory; starting a new verifier did not preserve it.
 
 ### 4. Receiver grant versus signed session authorization
 
+Evidence: [measured and simulated case outcomes](./spike-evidence/receiver-evidence.json).
+
 Four measured tests exercised Biff event and owner-attestation verification
 and delivery through local NATS/JetStream. Another 29 simulated tests
 passed: 16 valid combinations used the stricter of the receiver's grant
@@ -76,6 +86,10 @@ The receiver's policy was simulated. “Act” was a returned label; no Lux
 action ran.
 
 ### 5. Expiry and revocation while disconnected
+
+Evidence: [observed loopback harness rows](./spike-evidence/synthetic-outage-results.json).
+The separate synthetic request-policy check is report-only; see
+[PL-2598](https://linear.app/punt-labs/issue/PL-2598).
 
 The loopback Lux and NATS harnesses both exited zero. Six Lux and seven NATS
 sections were marked pass, including probes and evidence sections.
@@ -97,6 +111,8 @@ sections were marked pass, including probes and evidence sections.
 ## Four bounded follow-ups (PL-2601)
 
 ### 1. Browser approval and a real signed Buzz receiver decision
+
+Evidence: report-only for these runs; see the original [PL-2601 follow-up report](https://linear.app/punt-labs/issue/PL-2601).
 
 The hosted two-network lab run used Tailscale and required **one initial
 approval per device**, not one approval spanning both. It observed only a
@@ -123,6 +139,8 @@ was not a real Lux Process writing to a Hub and rendering on a Display.
 
 ### 2. Signing under separate OS identities
 
+Evidence: report-only; see the original [PL-2601 follow-up report](https://linear.app/punt-labs/issue/PL-2601).
+
 Two OS identities in a disposable Linux container used a separate signer
 account over a local socket without copying private keys. Buzz and Biff
 attributed 400/400 real events to the correct agent and owner across signer
@@ -133,6 +151,8 @@ and administrator. It did not establish hostile isolation, signer
 replacement, or key recovery.
 
 ### 3. Offline Process-side retention and action-time authority
+
+Evidence: [selected driver outcomes and timings](./spike-evidence/offline-buzz-excerpts.md).
 
 The real Buzz SDK checked authority against the event creation timestamp,
 not current permission at action time. Four requests survived a 2.355 s
@@ -148,6 +168,8 @@ evidence for a full queue, disk sync on power loss, or deduplication after a
 Hub restart. The C4 design's “verified” labels do not establish those results.
 
 ### 4. Smallstep renewal and explicit revocation during outages
+
+Evidence: [observed lifecycle records](./spike-evidence/smallstep-lifecycle-results.jsonl).
 
 One loopback run used `step-ca` 0.31.0 and Go mTLS with session tickets off.
 Renewal took about 21–23 ms per CLI invocation without restarting the

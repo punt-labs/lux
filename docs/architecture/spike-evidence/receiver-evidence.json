@@ -1,0 +1,62 @@
+{
+  "provenance": {
+    "experiment": "Receiver grant versus signed session authorization",
+    "source": "Supplied receiver test evidence JSON",
+    "run_date_utc": null,
+    "date_note": "Not recorded in supplied evidence"
+  },
+  "runner_exit_code": 0,
+  "scope": {
+    "measured": "Biff Nostr event and owner proof APIs; Biff Message delivery and fetch via NatsRelay and local JetStream.",
+    "simulated": "Lab-only receiver policy over local NATS; not implemented Lux/Biff enforcement. 'act' is only a returned label."
+  },
+  "results": {
+    "measured": {
+      "cases": {
+        "test_real_event_rejects_post_signing_payload_tamper": "passed",
+        "test_real_event_signature_and_owner_attestation": "passed",
+        "test_real_nats_relay_delivers_without_sender_grant_or_signed_floor": "passed",
+        "test_real_owner_attestation_expires_on_receivers_clock": "passed"
+      },
+      "failed": 0,
+      "passed": 4,
+      "skipped": 0
+    },
+    "simulated": {
+      "cases": {
+        "test_expired_event_drops_before_ladder": "passed",
+        "test_floor_changed_after_signing_drops": "passed",
+        "test_invalid_signature_drops_despite_maximum_grant_and_floor": "passed",
+        "test_missing_or_expired_attestation_falls_back_to_author[expired]": "passed",
+        "test_missing_or_expired_attestation_falls_back_to_author[missing]": "passed",
+        "test_missing_or_unusable_address_book_uses_relationship_default[invalid_book_signature]": "passed",
+        "test_missing_or_unusable_address_book_uses_relationship_default[malformed]": "passed",
+        "test_missing_or_unusable_address_book_uses_relationship_default[missing_book]": "passed",
+        "test_missing_or_unusable_address_book_uses_relationship_default[missing_entry]": "passed",
+        "test_receiver_grant_by_signed_floor[------------ignore]": "passed",
+        "test_receiver_grant_by_signed_floor[----r-------ignore]": "passed",
+        "test_receiver_grant_by_signed_floor[----rw------ignore]": "passed",
+        "test_receiver_grant_by_signed_floor[----rwx-----ignore]": "passed",
+        "test_receiver_grant_by_signed_floor[r-----------ignore]": "passed",
+        "test_receiver_grant_by_signed_floor[r---r---r---read]": "passed",
+        "test_receiver_grant_by_signed_floor[r---rw--r---read]": "passed",
+        "test_receiver_grant_by_signed_floor[r---rwx-r---read]": "passed",
+        "test_receiver_grant_by_signed_floor[rw----------ignore]": "passed",
+        "test_receiver_grant_by_signed_floor[rw--r---r---read]": "passed",
+        "test_receiver_grant_by_signed_floor[rw--rw--rw--reply]": "passed",
+        "test_receiver_grant_by_signed_floor[rw--rwx-rw--reply]": "passed",
+        "test_receiver_grant_by_signed_floor[rwx---------ignore]": "passed",
+        "test_receiver_grant_by_signed_floor[rwx-r---r---read]": "passed",
+        "test_receiver_grant_by_signed_floor[rwx-rw--rw--reply]": "passed",
+        "test_receiver_grant_by_signed_floor[rwx-rwx-rwx-act]": "passed",
+        "test_replayed_event_drops_before_ladder": "passed",
+        "test_revoked_agent_key_drops_even_with_valid_attestation": "passed",
+        "test_unsigned_or_stripped_ignores_despite_maximum_grant[stripped]": "passed",
+        "test_unsigned_or_stripped_ignores_despite_maximum_grant[unsigned]": "passed"
+      },
+      "failed": 0,
+      "passed": 29,
+      "skipped": 0
+    }
+  }
+}
