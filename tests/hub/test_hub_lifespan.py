@@ -265,13 +265,48 @@ class TestNameLookupAtStart:
         assert "machine name lookup failed" in caplog.text
 
 
+def test_competing_hub_does_not_remove_live_hub_metadata(
+    per_test_tmpdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("punt_lux.hub.hub_lifespan.peripherals", MagicMock())
+    monkeypatch.setattr(socket, "getfqdn", lambda: "okinos.example")
+    paths = HubPaths(per_test_tmpdir / "lux")
+    app = FastAPI()
+
+    async def run_competing_hub() -> None:
+        first = HubLifespan(paths)
+        async with first.run(app):
+            port = 8430
+            pid = first.record_listening(port)
+            assert paths.terminal_relay_socket.is_socket()
+
+            competitor = HubLifespan(HubPaths(paths.dir))
+            with pytest.raises(OSError, match="terminal relay is live"):
+                async with competitor.run(app):
+                    pytest.fail("competing Hub started")
+
+            assert paths.read_port() == port
+            assert paths.pid_file.recorded_pid() == pid
+            assert paths.is_running()
+            assert paths.terminal_relay_socket.is_socket()
+
+        assert not paths.port_path.exists()
+        assert not paths.pid_path.exists()
+        assert not paths.terminal_relay_socket.exists()
+        for thread in threading.enumerate():
+            if thread.name == "hub-machine-name":
+                await asyncio.to_thread(thread.join, 5.0)
+
+    asyncio.run(run_competing_hub())
+
+
 @pytest.mark.integration
-def test_hub_flushes_render_metrics_on_sigterm(tmp_path: Path) -> None:
-    state = tmp_path / ".punt-labs" / "lux"
+def test_hub_flushes_render_metrics_on_sigterm(per_test_tmpdir: Path) -> None:
+    state = per_test_tmpdir / ".punt-labs" / "lux"
     paths = HubPaths(state)
     env = {
         **os.environ,
-        "HOME": str(tmp_path),
+        "HOME": str(per_test_tmpdir),
         "PUNT_TELEMETRY": "on",
         "LUX_TELEMETRY": "on",
         "PUNT_TELEMETRY_EXPORTER": "sqlite",
@@ -283,7 +318,7 @@ def test_hub_flushes_render_metrics_on_sigterm(tmp_path: Path) -> None:
         "--port",
         "0",
     ]
-    with subprocess.Popen(command, cwd=tmp_path, env=env) as hub:
+    with subprocess.Popen(command, cwd=per_test_tmpdir, env=env) as hub:
         try:
             deadline = time.monotonic() + 20
             port = paths.read_port()

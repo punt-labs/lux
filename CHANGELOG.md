@@ -4,6 +4,8 @@
 
 ### Added
 
+- The Hub exposes a private Unix socket for relaying terminal traffic to the
+  separate terminal daemon without sharing the scene transport.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
   file lists such as `eza --icons` use. The icons come with Lux, so no font needs
   installing. Pomicons and Weather Icons are left out: they draw as boxes, or on

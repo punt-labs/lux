@@ -14,6 +14,7 @@ from punt_lux.hub.display_workers import display_workers
 from punt_lux.hub.expiry_sweep import ExpirySweep
 from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
 from punt_lux.hub.peripherals import peripherals
+from punt_lux.hub.terminal_relay import TerminalRelay
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.usage import capture_usage
 from punt_lux.wire.model.machine_name import MachineName, RememberedName
@@ -67,12 +68,16 @@ async def _periodic_sweep_running(
 class HubLifespan:
     """Own workers, telemetry and Hub runtime files."""
 
-    __slots__ = ("_paths",)
+    __slots__ = ("_paths", "_published_pid", "_published_port")
     _paths: HubPaths
+    _published_pid: int
+    _published_port: int
 
     def __new__(cls, paths: HubPaths) -> Self:
         self = super().__new__(cls)
         self._paths = paths
+        self._published_pid = 0
+        self._published_port = 0
         return self
 
     def record_listening(self, port: int) -> int:
@@ -80,9 +85,11 @@ class HubLifespan:
         self._paths.prepare()
         port_path = self._paths.port_path
         port_path.write_text(str(port))
+        self._published_port = port
         logger.info("Wrote port file: %s (port %d)", port_path, port)
         pid = os.getpid()
         self._paths.pid_path.write_text(str(pid))
+        self._published_pid = pid
         return pid
 
     @asynccontextmanager
@@ -103,14 +110,14 @@ class HubLifespan:
             # replicator stops; the lease reap has no dependency on it, so
             # the two nest in either order.
             async with (
+                TerminalRelay.for_hub(self._paths).running(),
                 _periodic_sweep_running(expiry, name="frame-expiry"),
                 _periodic_sweep_running(lease_reap, name="lease-reap"),
             ):
                 yield
         finally:
             peripherals.stop()
-            self._remove_port_file()
-            self._paths.pid_path.unlink(missing_ok=True)
+            self._remove_runtime_files()
 
     def _start_name_lookup(self) -> None:
         """Hold the stored name, then look the current one up without waiting."""
@@ -132,6 +139,17 @@ class HubLifespan:
             MachineName.learn(memory, recalled)
         except (OSError, ValueError):  # nothing new held; a later caller retries
             logger.exception("machine name lookup failed at Hub start")
+
+    def _remove_runtime_files(self) -> None:
+        if self._published_port and self._paths.read_port() == self._published_port:
+            self._remove_port_file()
+        if (
+            self._published_pid
+            and self._paths.pid_file.recorded_pid() == self._published_pid
+        ):
+            self._paths.pid_path.unlink(missing_ok=True)
+        self._published_port = 0
+        self._published_pid = 0
 
     def _remove_port_file(self) -> None:
         port_path = self._paths.port_path

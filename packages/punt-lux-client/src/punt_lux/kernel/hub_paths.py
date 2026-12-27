@@ -30,6 +30,7 @@ class HubPaths:
     """
 
     _dir: Path
+    __slots__ = ("_dir",)
 
     def __new__(cls, root: Path | None = None) -> Self:
         """Resolve metadata paths under the specified or default Hub root."""
@@ -52,6 +53,11 @@ class HubPaths:
         """Return the port file path for luxd."""
         return self._dir / _PORT_FILE
 
+    @property
+    def terminal_relay_socket(self) -> Path:
+        """Return the Hub's local terminal byte relay endpoint."""
+        return self._dir / "terminal-relay.sock"
+
     def prepare(self) -> None:
         """Secure the Hub state directory before publishing runtime files."""
         self._dir = LuxHome(self._dir).prepare_root()
@@ -61,7 +67,7 @@ class HubPaths:
         """Read the hub port from the port file, or None if not available."""
         try:
             with suppress(FileNotFoundError):
-                return int((self._dir / _PORT_FILE).read_text().strip())
+                return int(self.port_path.read_text().strip())
         except (ValueError, OSError):
             logger.warning("Could not read Hub port file")
         return None
