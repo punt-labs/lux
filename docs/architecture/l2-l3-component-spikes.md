@@ -40,6 +40,9 @@ the recipient correctly attributed all 47. The other three stopped at the
 local client before sending. Attribution depended on previously trusted
 owner identities, not the directory alone. The lab did not establish
 isolation of long-term agent keys from callers.
+A [follow-up run](./spike-evidence/pl-2605-signer-isolation.md) kept the key
+directory out of a containerized caller's filesystem; its limits are recorded
+there.
 
 [Linear issue](https://linear.app/punt-labs/issue/PL-2605) ·
 [Observed signer and attribution results](./spike-evidence/pl-2605-local-signer-key-directory.md)
