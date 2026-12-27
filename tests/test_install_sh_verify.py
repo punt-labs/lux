@@ -5,9 +5,14 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+
+pytest.importorskip("pyghostty")
+
+from tests.pty.handover_rig import HandoverRig, handover_rig
 
 ROOT = Path(__file__).resolve().parent.parent
 _VERIFY = "# --- Step 10: Verify ---"
@@ -20,7 +25,12 @@ _SETTINGS_END = 'MARKETPLACE_REPO="'
 
 
 def _run_install_tail(
-    tmp_path: Path, *, doctor_exit: int, running: str = "", options: str = ""
+    tmp_path: Path,
+    *,
+    doctor_exit: int,
+    running: str = "",
+    options: str = "",
+    daemon: HandoverRig | None = None,  # None: no real daemon to talk to.
 ) -> subprocess.CompletedProcess[str]:
     """Run the shipped shell options, helpers and verify-to-done steps.
 
@@ -28,6 +38,8 @@ def _run_install_tail(
     verify step to the end are the script's own text, run by ``sh`` as shipped.
     ``options`` sets ``selection`` and ``local_display`` as the script's argument
     parser does, and then the service steps run too, before the verify step.
+    ``daemon`` answers ``lux terminal`` and the installed interpreter's question
+    about it; without one the interpreter says nothing can hand over.
     """
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     for marker in (_SETTINGS_END, _SERVICES, _HEALTH, _VERIFY):
@@ -38,9 +50,24 @@ def _run_install_tail(
     if options:
         services = script.split(_SERVICES, 1)[1].split(_HEALTH, 1)[0]
         tail = f"{options}\n{services}\n{tail}"
+    environment = {**os.environ, "PATH": f"{tmp_path}:{os.environ.get('PATH', '')}"}
+    terminal = python = "exit 1"
+    if daemon is not None:
+        # The daemon's private home, and no way to the developer's supervisor.
+        root = daemon.state.parents[2]
+        environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        environment.pop("LUX_PTY_SOCKET", None)
+        environment.update(HOME=str(root / "home"), XDG_RUNTIME_DIR=str(root))
+        environment["PATH"] = f"{tmp_path}:{root / 'bin'}:/usr/bin:/bin"
+        terminal = f'exec "{sys.executable}" -m punt_lux.cli "$@"'
+        python = f'exec "{sys.executable}" "$@"'
+    interpreter = tmp_path / "tool-python"
+    interpreter.write_text(f"#!/bin/sh\n{python}\n", encoding="utf-8")
+    interpreter.chmod(0o755)
     binary = tmp_path / "lux"
     binary.write_text(
-        f'#!/bin/sh\necho "ran: $*"\n[ "$1" = doctor ] && exit {doctor_exit}\nexit 0\n',
+        f'#!/bin/sh\n[ "$1" = terminal ] && {{ {terminal}; }}\necho "ran: $*"\n'
+        f'[ "$1" = doctor ] && exit {doctor_exit}\nexit 0\n',
         encoding="utf-8",
     )
     binary.chmod(0o755)
@@ -48,13 +75,16 @@ def _run_install_tail(
     pgrep = tmp_path / "pgrep"
     pgrep.write_text(f'#!/bin/sh\n[ "$2" = "{running}" ]\n', encoding="utf-8")
     pgrep.chmod(0o755)
-    program = f'{preamble}\nPLUGIN_NAME="lux"\nBINARY="{binary}"\n{tail}'
+    names = f'PLUGIN_NAME="lux"\nBINARY="{binary}"\nTOOL_PYTHON="{interpreter}"'
+    program = f"{preamble}\n{names}\n{tail}"
     return subprocess.run(
         [shutil.which("sh") or "/bin/sh", "-c", program],
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "PATH": f"{tmp_path}:{os.environ.get('PATH', '')}"},
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        timeout=90,
     )
 
 
@@ -98,9 +128,78 @@ def test_no_terminal_daemon_means_no_terminal_warning(tmp_path: Path) -> None:
     assert "terminal" not in result.stdout
 
 
-def test_the_installer_never_restarts_the_terminal_daemon() -> None:
-    script = (ROOT / "install.sh").read_text(encoding="utf-8")
-    assert '"$BINARY" terminal' not in script
+_SERVICE_STEPS = "selection=none; local_display=1"
+_live = pytest.mark.skipif(
+    sys.platform != "linux", reason="the rig stands in for systemd"
+)
+
+
+def _upgrade(tmp_path: Path, rig: HandoverRig) -> subprocess.CompletedProcess[str]:
+    result = _run_install_tail(
+        tmp_path,
+        doctor_exit=0,
+        running="luxd-pty",
+        options=_SERVICE_STEPS,
+        daemon=rig,
+    )
+    print(result.stdout + result.stderr)  # the text a person reads
+    assert result.returncode == 0, result.stderr
+    assert "is ready!" in result.stdout
+    return result
+
+
+@pytest.mark.integration
+@_live
+def test_an_upgrade_hands_the_terminals_over(tmp_path: Path) -> None:
+    with handover_rig() as rig:
+        rig.new("Build")
+        pids = [item["pid"] for item in rig.listed()]
+
+        said = _upgrade(tmp_path, rig).stdout
+
+        assert "Kept 1 terminal: Build." in said
+        assert "was not restarted" not in said
+        assert [item["pid"] for item in rig.listed()] == pids
+        assert "SIGUSR2" not in said
+        assert rig.supervised_pids == [rig.pid]
+
+
+@pytest.mark.integration
+@_live
+def test_a_refused_hand_over_warns_and_the_install_finishes(tmp_path: Path) -> None:
+    with handover_rig() as rig:
+        rig.new("Build")
+        pids = [item["pid"] for item in rig.listed()]
+        rig.build.write_text(f"#!{sys.executable}\nraise SystemExit(3)\n")
+
+        said = _upgrade(tmp_path, rig).stdout
+
+        assert (
+            said.rstrip()
+            .splitlines()[-1]
+            .endswith(
+                "The terminal daemon kept its old code: the new build does not start. "
+                "Your programs are still running."
+            )
+        )
+        assert [item["pid"] for item in rig.listed()] == pids
+
+
+@pytest.mark.integration
+@_live
+def test_a_daemon_that_cannot_hand_over_is_left_alone(tmp_path: Path) -> None:
+    with handover_rig() as rig:
+        rig.new("Build")
+        pids = [item["pid"] for item in rig.listed()]
+        (rig.state / "pty-owner.json").unlink()  # as a daemon older than this
+
+        said = _upgrade(tmp_path, rig).stdout
+
+        last = said.rstrip().splitlines()[-1]
+        assert "was not restarted" in last
+        assert "This ends the programs in your open terminals." in last
+        assert [item["pid"] for item in rig.listed()] == pids
+        assert rig.supervised_pids == [rig.pid]
 
 
 @pytest.mark.parametrize(
