@@ -55,12 +55,23 @@ def test_a_drag_back_to_its_start_copies_only_that_cell(screen: Screen) -> None:
     assert screen.clipboard == ["b"]
 
 
-def test_the_copy_chord_still_copies(screen: Screen) -> None:
+@pytest.mark.parametrize(
+    ("mac", "held"),
+    [
+        (False, (imgui.Key.mod_ctrl, imgui.Key.mod_shift)),
+        (True, (imgui.Key.mod_super,)),
+    ],
+    ids=["ctrl-shift-c", "mac-cmd-c"],
+)
+def test_the_copy_chord_still_copies(
+    screen: Screen, *, mac: bool, held: tuple[imgui.Key, ...]
+) -> None:
+    io = imgui.get_io()
+    io.config_mac_osx_behaviors = mac
     screen.drag(0, 4)
     screen.clipboard.clear()
-    io = imgui.get_io()
-    io.add_key_event(imgui.Key.mod_ctrl, True)
-    io.add_key_event(imgui.Key.mod_shift, True)
+    for key in held:
+        io.add_key_event(key, True)
     screen.frame()
     io.add_key_event(imgui.Key.c, True)
     screen.frame(1)
