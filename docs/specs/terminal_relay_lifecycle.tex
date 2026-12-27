@@ -1,0 +1,113 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Hub Terminal Relay Lifecycle}
+\date{}
+\maketitle
+
+Each identity denotes one relay task and the resources it can own. Two
+identities let one connection fail or close while another remains open.
+\texttt{pending} denotes an accepted client before a successful authenticated
+dial. A dial failure includes rejection on either leg. EOF or an I/O error on
+either leg ends the exchange; both writers are closed and the task is
+discarded. These transitions abstract completed cleanup: the implementation
+cancels and joins the pumps, then closes the writers before removing the task.
+A bounded flush may end in transport abort. \texttt{Stop} closes admission,
+cancels and joins all tasks, and returns with no resources.
+
+\begin{zed}
+  [LINK] \\
+  LISTENER ::= stopped | listening \\
+  SWITCH ::= yes | no
+\end{zed}
+\begin{axdef}
+  CLOSEPEER : SWITCH
+\where
+  CLOSEPEER = yes
+\end{axdef}
+\begin{schema}{Relay}
+  listener : LISTENER \\
+  clients, upstream, tasks, pending : \power LINK
+\end{schema}
+\begin{schema}{Init}
+  Relay
+\where
+  listener = stopped \\
+  clients = \emptyset \land upstream = \emptyset \\
+  tasks = \emptyset \land pending = \emptyset
+\end{schema}
+\begin{schema}{Start}
+  \Delta Relay
+\where
+  listener = stopped \land listener' = listening \\
+  clients' = clients \land upstream' = upstream \\
+  tasks' = tasks \land pending' = pending
+\end{schema}
+\begin{schema}{Accept}
+  \Delta Relay \\
+  link? : LINK
+\where
+  listener = listening \land listener' = listener \\
+  link? \notin tasks \cup clients \cup upstream \\
+  tasks' = tasks \cup \{link?\} \\
+  clients' = clients \cup \{link?\} \\
+  pending' = pending \cup \{link?\} \\
+  upstream' = upstream
+\end{schema}
+\begin{schema}{Dial}
+  \Delta Relay \\
+  link? : LINK
+\where
+  link? \in pending \land listener' = listener \\
+  upstream' = upstream \cup \{link?\} \\
+  pending' = pending \setminus \{link?\} \\
+  clients' = clients \land tasks' = tasks
+\end{schema}
+\begin{schema}{DialFailed}
+  \Delta Relay \\
+  link? : LINK
+\where
+  link? \in pending \land listener' = listener \\
+  tasks' = tasks \setminus \{link?\} \\
+  clients' = clients \setminus \{link?\} \\
+  pending' = pending \setminus \{link?\} \\
+  upstream' = upstream
+\end{schema}
+\begin{schema}{ClientClosed}
+  \Delta Relay \\
+  link? : LINK
+\where
+  link? \in clients \land listener' = listener \\
+  clients' = clients \setminus \{link?\} \\
+  ((CLOSEPEER = yes \land upstream' = upstream \setminus \{link?\}) \lor
+  (CLOSEPEER = no \land upstream' = upstream)) \\
+  tasks' = tasks \setminus \{link?\} \\
+  pending' = pending \setminus \{link?\}
+\end{schema}
+\begin{schema}{UpstreamClosed}
+  \Delta Relay \\
+  link? : LINK
+\where
+  link? \in upstream \land listener' = listener \\
+  clients' = clients \setminus \{link?\} \\
+  upstream' = upstream \setminus \{link?\} \\
+  tasks' = tasks \setminus \{link?\} \\
+  pending' = pending
+\end{schema}
+\begin{schema}{Stop}
+  \Delta Relay
+\where
+  listener = listening \land listener' = stopped \\
+  clients' = \emptyset \land upstream' = \emptyset \\
+  tasks' = \emptyset \land pending' = \emptyset
+\end{schema}
+
+The verifier checks deadlock freedom and looks for leaked tasks, unpaired legs
+outside the dial phase, and resources surviving shutdown. It also witnesses
+two paired connections and checks that the mutant skipping the upstream close
+after client EOF leaves a daemon-facing descriptor without a task. The unit
+tests exercise bind, rejection, failed dial, transfer and each teardown route.
+The real daemon tests exercise terminal protocol traffic and repeated
+admission beyond the daemon's peer cap. Bytes and time are not modeled.
+\end{document}

@@ -4,6 +4,8 @@
 
 ### Added
 
+- The Hub exposes a private Unix socket for relaying terminal traffic to the
+  separate terminal daemon without sharing the scene transport.
 - Terminals stay open when the terminal service is restarted. `lux terminal
   restart` moves running programs, their screens, names and history to the newly
   installed code and prints which terminals it kept. If the new build cannot take

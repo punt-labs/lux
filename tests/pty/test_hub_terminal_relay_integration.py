@@ -1,0 +1,299 @@
+"""Run the Hub byte pipe against the real terminal daemon and REST surface."""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from collections import deque
+from contextlib import contextmanager
+from pathlib import Path
+from typing import TYPE_CHECKING, Self
+
+import httpx
+import pytest
+
+from punt_lux.kernel.hub_paths import HubPaths
+from punt_lux.terminal.connection import TerminalConnection
+from punt_lux.terminal.snapshot import snapshot_version
+from punt_lux.terminal.transfer import SnapshotTransfer
+from punt_lux.wire.stream.attach import AttachRequest
+from punt_lux.wire.stream.control import WIRE_VERSION, ControlCodec, ControlRequest
+from punt_lux.wire.stream.frames import Frame, FrameKind
+from punt_lux.wire.stream.hello import HelloRequest
+from punt_lux.wire.stream.new_request import NewRequest
+from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
+from punt_lux.wire.stream.session_requests import KillRequest
+from tests.live_luxd import until
+from tests.pty.conftest import running_daemon
+from tests.pty.launchers import LauncherTable
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+
+pytestmark = pytest.mark.integration
+
+
+@contextmanager
+def _hub(upstream: Path) -> Generator[tuple[HubPaths, subprocess.Popen[bytes]]]:
+    with tempfile.TemporaryDirectory(prefix="lux-hub-", dir="/tmp") as directory:
+        home = Path(directory)
+        paths = HubPaths(home / ".punt-labs" / "lux")
+        env = {**os.environ, "HOME": directory, "LUX_PTY_SOCKET": str(upstream)}
+        command = [
+            sys.executable,
+            "-c",
+            "from punt_lux.hub.luxd import main; main()",
+            "--port",
+            "0",
+        ]
+        with subprocess.Popen(command, env=env) as hub:
+            try:
+                until(lambda: paths.port_path.exists() or hub.poll() is not None)
+                assert hub.poll() is None
+                assert paths.terminal_relay_socket.is_socket()
+                yield paths, hub
+            finally:
+                if hub.poll() is None:
+                    hub.terminate()
+                    try:
+                        hub.wait(timeout=15)
+                    except subprocess.TimeoutExpired:
+                        hub.kill()
+                        hub.wait(timeout=5)
+                        raise
+            assert not paths.terminal_relay_socket.exists()
+
+
+class _Viewer:
+    _connection: TerminalConnection
+    _frames: deque[Frame]
+    _path: Path
+
+    def __new__(cls, path: Path) -> Self:
+        self = super().__new__(cls)
+        self._connection = TerminalConnection(path)
+        self._frames = deque()
+        self._path = path
+        return self
+
+    def close(self) -> None:
+        self._connection.close()
+
+    def hello(self) -> None:
+        self.request(HelloRequest(1, WIRE_VERSION, snapshot_version()))
+
+    def send(self, channel: int, kind: FrameKind, data: bytes) -> None:
+        self._connection.queue(Frame(channel, kind, data))
+
+    def request(self, request: ControlRequest) -> dict[str, object]:
+        self.send(0, FrameKind.DATA, ControlCodec.encode(request))
+        while True:
+            frame = self.receive()
+            if frame.channel == 0:
+                reply = ReplyCodec.decode(frame.payload)
+                assert isinstance(reply, SuccessReply), reply
+                assert reply.request_id == request.request_id
+                return dict(reply.result)
+
+    def receive(self) -> Frame:
+        deadline = time.monotonic() + 5
+        while not self._frames:
+            assert time.monotonic() < deadline, f"no terminal frame from {self._path}"
+            self._frames.extend(self._connection.pump())
+            if not self._frames:
+                time.sleep(0.001)
+        frame = self._frames.popleft()
+        self._credit(frame)
+        return frame
+
+    def flood_sample(self, channel: int) -> int:
+        frames = [*self._frames, *self._connection.pump()]
+        self._frames.clear()
+        for frame in frames:
+            self._credit(frame)
+        return sum(
+            len(frame.payload)
+            for frame in frames
+            if frame.channel == channel and frame.kind is FrameKind.DATA
+        )
+
+    def snapshot(self, session: str, metadata: dict[str, object]) -> str:
+        snapshot = SnapshotTransfer(session)
+        snapshot.begin(metadata)
+        while True:
+            frame = self.receive()
+            assert (frame.channel, frame.kind) == (snapshot.channel, FrameKind.SNAPSHOT)
+            if terminal := snapshot.feed(frame.payload):
+                return terminal.text()
+
+    def output(self, channel: int, through: bytes) -> bytes:
+        output = bytearray()
+        deadline = time.monotonic() + 5
+        while through not in output:
+            assert time.monotonic() < deadline, bytes(output)
+            frame = self.receive()
+            assert (frame.channel, frame.kind) == (channel, FrameKind.DATA)
+            output.extend(frame.payload)
+        return bytes(output)
+
+    def _credit(self, frame: Frame) -> None:
+        if frame.channel and frame.kind in (FrameKind.DATA, FrameKind.SNAPSHOT):
+            self.send(
+                frame.channel, FrameKind.CREDIT, struct.pack("<I", len(frame.payload))
+            )
+
+
+def _program(daemon: Path, code: str) -> str:
+    table = LauncherTable(daemon.parent.parent / "launchers.json")
+    return table.register(shlex.join([sys.executable, "-u", "-c", code]))
+
+
+def test_terminal_protocol_is_ordered_and_not_duplicated(daemon: Path) -> None:
+    label = _program(
+        daemon,
+        "import os, tty\n"
+        "tty.setraw(0)\n"
+        "print('READY', flush=True)\n"
+        "while byte := os.read(0, 1):\n"
+        "    print(byte.hex(), flush=True)\n",
+    )
+    with _hub(daemon) as (paths, _):
+        viewer = _Viewer(paths.terminal_relay_socket)
+        try:
+            viewer.hello()
+            session = str(viewer.request(NewRequest(2, label))["session"])
+            metadata = viewer.request(AttachRequest(3, session))
+            channel = metadata["channel"]
+            assert isinstance(channel, int)
+            if "READY" not in viewer.snapshot(session, metadata):
+                viewer.output(channel, b"READY\n")
+
+            viewer.send(channel, FrameKind.RESIZE, struct.pack("<HH", 100, 30))
+            start = viewer.receive()
+            assert (start.channel, start.kind) == (channel, FrameKind.SNAPSHOT_START)
+            resized = json.loads(start.payload)
+            assert (resized["cols"], resized["rows"]) == (100, 30)
+            assert "READY" in viewer.snapshot(session, resized)
+
+            for byte in b"abc":
+                viewer.send(channel, FrameKind.DATA, bytes([byte]))
+            # The raw PTY program, not Display key handling or canonical echo,
+            # emits exactly one hex line per received input byte.
+            assert viewer.output(channel, b"63\n") == b"61\n62\n63\n"
+            viewer.send(channel, FrameKind.DATA, b"d")
+            assert viewer.output(channel, b"64\n") == b"64\n"
+            viewer.request(KillRequest(4, session))
+        finally:
+            viewer.close()
+
+
+def _fd_count(pid: int) -> int:
+    return len(list(Path(f"/proc/{pid}/fd").iterdir()))
+
+
+def test_each_leg_closes_and_reclaims_resources() -> None:
+    with tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp") as directory:
+        root = Path(directory)
+        upstream = root / "private" / "pty.sock"
+        with _hub(upstream) as (paths, hub):
+            baseline = _fd_count(hub.pid) if sys.platform == "linux" else 0
+            viewers: list[_Viewer] = []
+            try:
+                with running_daemon(root) as daemon:
+                    assert daemon == upstream
+                    for _ in range(12):
+                        viewer = _Viewer(paths.terminal_relay_socket)
+                        try:
+                            viewer.hello()
+                        finally:
+                            viewer.close()
+                        if baseline:
+                            until(lambda: _fd_count(hub.pid) == baseline, timeout=5)
+                    # All eight slots must still admit viewers after the churn.
+                    for _ in range(8):
+                        viewer = _Viewer(paths.terminal_relay_socket)
+                        viewers.append(viewer)
+                        viewer.hello()
+                for viewer in viewers:
+                    with pytest.raises(EOFError):
+                        viewer.receive()
+            finally:
+                for viewer in viewers:
+                    viewer.close()
+            if baseline:
+                until(lambda: _fd_count(hub.pid) == baseline, timeout=5)
+
+
+def _scene_p95(
+    http: httpx.Client, path: Path, session: str, label: str
+) -> tuple[float, int]:
+    viewer = _Viewer(path)
+    try:
+        viewer.hello()
+        metadata = viewer.request(AttachRequest(2, session))
+        channel = metadata["channel"]
+        assert isinstance(channel, int)
+        viewer.snapshot(session, metadata)
+        deadline = time.monotonic() + 5
+        while viewer.flood_sample(channel) == 0:
+            assert time.monotonic() < deadline, "terminal flood did not reach viewer"
+        times = []
+        received = 0
+        for _ in range(80):
+            start = time.monotonic()
+            response = http.put(
+                f"/scenes/{label}", json={"scene_id": label, "elements": []}
+            )
+            times.append(time.monotonic() - start)
+            assert response.status_code == 200, response.text
+            received += viewer.flood_sample(channel)
+        return sorted(times)[75] * 1000, received
+    finally:
+        viewer.close()
+
+
+@pytest.mark.slow
+def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
+    daemon: Path, record_property: Callable[[str, object], None]
+) -> None:
+    label = _program(
+        daemon,
+        "import os\n"
+        "line = b'x' * 4095 + bytes([10])\n"
+        "while True:\n"
+        "    os.write(1, line)\n",
+    )
+    with _hub(daemon) as (paths, _):
+        relay = _Viewer(paths.terminal_relay_socket)
+        try:
+            relay.hello()
+            session = str(relay.request(NewRequest(2, label))["session"])
+            port = paths.read_port()
+            assert port is not None
+            with httpx.Client(
+                base_url=f"http://127.0.0.1:{port}",
+                headers={
+                    "X-Lux-Client-Kind": "cli",
+                    "X-Lux-Client-Name": "relay-probe",
+                },
+                trust_env=False,
+            ) as http:
+                direct, direct_bytes = _scene_p95(http, daemon, session, "direct")
+                relayed, relay_bytes = _scene_p95(
+                    http, paths.terminal_relay_socket, session, "relayed"
+                )
+            record_property("direct_p95_ms", round(direct, 2))
+            record_property("relay_p95_ms", round(relayed, 2))
+            record_property("direct_bytes", direct_bytes)
+            record_property("relay_bytes", relay_bytes)
+            assert min(direct_bytes, relay_bytes) >= 256 * 1024
+            assert relayed <= min(direct + 5, 50), (direct, relayed)
+            relay.request(KillRequest(3, session))
+        finally:
+            relay.close()

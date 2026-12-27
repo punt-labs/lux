@@ -90,6 +90,7 @@ check-models: ## Type-check and model-check readiness, display lifecycle, regist
 	PROBCLI="$(PROBCLI)" scripts/verify_peripheral_registry_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_frame_visibility_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_terminal_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_terminal_relay_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_client_calls_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_new_tokens_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_late_display_grace_model.sh
