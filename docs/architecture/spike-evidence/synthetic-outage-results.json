@@ -1,0 +1,97 @@
+{
+  "provenance": {
+    "experiment": "Synthetic outage: Lux mTLS and NATS JetStream",
+    "source": "Supplied loopback harness results JSON",
+    "run_date_utc": "2026-12-26"
+  },
+  "harness_exit": {
+    "lux": 0,
+    "nats": 0
+  },
+  "record_status": {
+    "lux": {
+      "baseline_mtls": "pass",
+      "A_connected_expiry": "pass",
+      "B_disconnected_expiry": "pass",
+      "C_crl_not_enforced_by_lux": "pass",
+      "D_whole_ca_rotation": "pass",
+      "lux_pending_calls": "pass"
+    },
+    "nats": {
+      "nats_native_crl_config_probe": "pass",
+      "nats_baseline": "pass",
+      "E_connected_delegation_expiry": "pass",
+      "F_disconnected_delegation_and_queue": "pass",
+      "G_fresh_delegation_recovery": "pass",
+      "H_disconnected_certificate_revocation": "pass",
+      "nats_evidence": "pass"
+    }
+  },
+  "observed": {
+    "lux_connected_expiry": {
+      "seconds_after_expiry": 0.25010085105895996,
+      "echo_before": true,
+      "echo_after": true
+    },
+    "lux_fresh_after_expiry": {
+      "handshake_rejected": true,
+      "seconds_after_expiry": 0.2512650489807129
+    },
+    "lux_revocation": {
+      "crl_check_flag_set": false,
+      "revoked_leaf_echo": true,
+      "openssl_control_exit": 2
+    },
+    "lux_ca_replacement": {
+      "old_trust_and_leaf_rejected": true,
+      "new_trust_old_leaf_rejected": true,
+      "replacement_leaf_echo": true
+    },
+    "lux_pending_calls": {
+      "pending_before": 3,
+      "resolved": 3,
+      "pending_after": 0,
+      "outcomes": [
+        "Lost()",
+        "Lost()",
+        "Lost()"
+      ]
+    },
+    "nats_native_crl_config_probe_exit": 1,
+    "nats_connected_delegation_expiry_seconds": 0.21580100059509277,
+    "nats_stale_reconnect": {
+      "rejected": true,
+      "queue_after_attempt": {
+        "stored": 4,
+        "pending": 3,
+        "ack_pending": 0,
+        "ack_floor_stream": 1
+      }
+    },
+    "nats_fresh_delegation": {
+      "acknowledged_count": 3,
+      "queue_after_drain": {
+        "stored": 4,
+        "pending": 0,
+        "ack_pending": 0,
+        "ack_floor_stream": 4
+      }
+    },
+    "nats_revoked_leaf": {
+      "rejection_mechanism": "Lab auth callout on verified leaf fingerprint",
+      "rejected": true,
+      "queue_after_rejection": {
+        "stored": 7,
+        "pending": 3,
+        "ack_pending": 0,
+        "ack_floor_stream": 4
+      },
+      "queue_after_recovery": {
+        "stored": 7,
+        "pending": 0,
+        "ack_pending": 0,
+        "ack_floor_stream": 7
+      }
+    }
+  }
+}

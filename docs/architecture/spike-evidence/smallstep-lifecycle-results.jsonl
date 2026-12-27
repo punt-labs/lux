@@ -1,0 +1,14 @@
+{"scenario":"setup","provenance":{"experiment":"Smallstep renewal and revocation during outages","source":"Supplied lifecycle harness JSONL","run_date_utc":"2026-12-26"},"crl_signature_verified":true}
+{"scenario":"A1","display_cli_ms":21.035183,"hub_cli_ms":22.504037,"listener_restarted":false,"new_connection_uses_both_renewed_certs":true,"open_connection_still_uses_original_certs":true}
+{"scenario":"A2","open_and_new_ping_pass_before_expiry":true,"renew_attempt_ms":37.46645}
+{"scenario":"A3","human_credential_steps":0,"outage_ms":593.759798,"ready_to_renewed_ms":217.149129,"remaining_ms_at_renewal":18546.633834,"retry_period_ms":250}
+{"scenario":"B2","expiry_to_open_close_ms":0.388143}
+{"scenario":"B1","expiry_to_fresh_rejection_probe_ms":45.215745,"open_ping_succeeded_ms_past_expiry":5000.412277}
+{"scenario":"D1","reenroll_to_ping_ms":251.624548,"renew_attempt_ms":20.694291,"renew_ca_http_status":401}
+{"scenario":"C1","baseline_open_and_new_ping_pass":true}
+{"scenario":"C2","ack_to_active_close_ms":246.491728,"ack_to_crl_ms":246.376326,"ack_to_fresh_rejection_probe_ms":271.883861,"poll_ms":250}
+{"scenario":"D2","reenroll_to_ping_ms":253.400016,"renew_attempt_ms":20.146787,"renew_ca_http_status":401}
+{"scenario":"C3-stale","fail_open_healthy_and_revoked_fresh_ping_pass":true,"fail_open_revoked_open_ping_pass":true,"remaining_revoked_ttl_ms_after_ack":12247.820061,"revoked_not_in_cache_but_published_before_outage":true,"stale_to_active_close_ms":20.768383}
+{"scenario":"C3-expiry","expiry_to_active_close_ms":0.368434,"healthy_new_ping_still_passes":true,"last_revoked_ping_ms_before_expiry":101.297566}
+{"scenario":"C3-return","human_credential_steps":0,"ready_to_healthy_ping_ms":57.566436,"revocation_persisted_across_ca_restart":true}
+{"scenario":"result","status":"PASS"}
