@@ -23,6 +23,7 @@ stages:
     inputs_from: reproduce
     write_set:
       - "{target}"
+      - "tests/"
     context: >-
       Implement {feature} in {target}. For each fault: write a failing test,
       change the code, restart the second Lux, take a screenshot, read the image,
@@ -40,8 +41,10 @@ stages:
     write_set:
       - ".tmp/visual/{feature}/inspection.md"
     context: >-
-      Start your own second Lux from this branch, take your own screenshot of the
-      probe and judge it as a user. Do not rely on the implementer's images.
+      Start your own second Lux from this branch with its own HOME, socket and
+      port under /tmp, take your own screenshot of the probe against that
+      instance and judge it as a user. Never restart, capture, click or type into
+      the operator's Lux. Do not rely on the implementer's images.
     success_criteria:
       - "a pass or fail verdict for every probed character, with your screenshot path"
       - "clipping, overlap and misalignment reported with file:line where known"
