@@ -178,7 +178,12 @@ export class Wake {
         // Arm the next edge before Pi can start (and finish) the turn.
         // A publication after this boundary belongs to the next burst.
         const boundary = await checkpoint(signal)
+        if (signal.aborted) return
+        // A nested checkout can appear during the network wait. Revalidate
+        // before billing, and wait for any drain hint overtaken by the reply.
+        await owner.authorize()
         if (
+          inbox.revision < boundary ||
           generation !== this.#generation ||
           owner.lost.aborted ||
           !inbox.pending ||

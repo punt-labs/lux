@@ -105,6 +105,46 @@ await test('the next publication edge is armed before submitting a turn, not aft
   await w.stop()
 })
 
+await test('a checkpoint overtaking the drain notification cannot bill a stale turn', async (): Promise<void> => {
+  const f = new Fixture()
+  f.consent = true
+  const w = new Wake(f)
+  await w.attach(f.owner)
+  const checkpoint = f.owner.hub.checkpoint
+  f.owner.hub.checkpoint = async (): Promise<number> => 2
+  f.event()
+  await setImmediate()
+  assert.equal(f.messages.length, 0)
+  f.event(false)
+  await setImmediate()
+  assert.equal(f.messages.length, 0)
+  f.owner.hub.checkpoint = checkpoint
+  f.event()
+  await setImmediate()
+  assert.equal(f.messages.length, 1)
+  await w.stop()
+})
+
+await test('recheck checkout authority after waiting for the Hub', async (): Promise<void> => {
+  const f = new Fixture()
+  f.consent = true
+  const w = new Wake(f)
+  await w.attach(f.owner)
+  const gate = Promise.withResolvers<number>()
+  f.owner.hub.checkpoint = (): Promise<number> => gate.promise
+  f.event()
+  await setImmediate()
+  f.owner.authorize = async (): Promise<never> => {
+    f.stop.abort()
+    throw Error('checkout changed')
+  }
+  gate.resolve(1)
+  await setImmediate()
+  assert.equal(f.messages.length, 0)
+  assert.equal(f.stop.signal.aborted, true)
+  await w.stop()
+})
+
 await test('retry a lost rearm response without swallowing pending input', async (t: TestContext): Promise<void> => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const f = new Fixture()
