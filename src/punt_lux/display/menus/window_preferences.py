@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from punt_lux.display.menus.fonts_menu import FontChoice
 
 __all__ = ["NamedTheme", "WindowPreferences"]
 
@@ -50,8 +53,13 @@ class WindowPreferences(Protocol):
         ...
 
     @property
-    def font_scale(self) -> float:
-        """The scale every font is drawn at."""
+    def interface_font(self) -> FontChoice:
+        """The face and size of the interface, which the Fonts menu changes."""
+        ...
+
+    @property
+    def terminal_font(self) -> FontChoice:
+        """The face and size of terminals, which the Fonts menu changes."""
         ...
 
     @property
@@ -67,9 +75,6 @@ class WindowPreferences(Protocol):
 
     def set_opacity(self, opacity: float) -> None:
         """Change the window's opacity."""
-
-    def set_font_scale(self, scale: float) -> None:
-        """Change the scale fonts are drawn at."""
 
     def apply_theme(self, theme_name: str) -> None:
         """Apply a theme by snake_case name."""

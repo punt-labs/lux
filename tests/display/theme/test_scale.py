@@ -20,14 +20,13 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True)
 class _Factors:
     font_scale_dpi: float
-    font_scale_main: float
 
 
 @pytest.fixture(autouse=True)
 def _unscaled() -> Iterator[None]:
-    Scale.follow(_Factors(1.0, 1.0))
+    Scale.follow(_Factors(1.0))
     yield
-    Scale.follow(_Factors(1.0, 1.0))
+    Scale.follow(_Factors(1.0))
 
 
 @pytest.fixture
@@ -59,7 +58,7 @@ def test_both_bars_and_the_border_follow_both_factors(
 
 
 def test_a_size_is_whole_pixels_and_zero_stays_zero() -> None:
-    Scale.follow(_Factors(1.25, 1.0))
+    Scale.follow(_Factors(1.25))
 
     assert (Scale.px(1.0), Scale.px(10.0), Scale.px(0.0)) == (1.0, 13.0, 0.0)
     assert Scale.pair(5.0, 2.0) == (6.0, 3.0)

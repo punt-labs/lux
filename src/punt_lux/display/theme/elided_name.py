@@ -51,6 +51,17 @@ class ElidedName:
             self._last = last
         return self
 
+    @classmethod
+    def whole_width(cls, imgui: Any, title: str) -> float:
+        """Return the room that shows all of ``title``, both parts in one face.
+
+        ImGui rounds each measured text up to a whole pixel, so the parts can be
+        wider than the title measured at once.
+        """
+        head, parted, last = title.rpartition(cls._PARTS)
+        lead = imgui.calc_text_size(head + parted).x
+        return float(lead + imgui.calc_text_size(last).x)
+
     @property
     def lead(self) -> str:
         """The host and owner as shown; empty once there is no room for them."""

@@ -47,13 +47,13 @@ terminal; P2 is polish.
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
 | 3.1 | Some programs keep the old theme | P2 | partial | A program is told of a change only if it set mode 2031, or is a local tmux (run directly, not through `ssh` or a script) that asked for the colours. Others see the new theme when they next ask. A shell opened in the second after the terminal daemon restarts starts Dark until Lux reconnects. A program that dies with mode 2031 set leaves it set, so the next change types a report into the shell. Only tmux 3.4 on Linux has been run. |
-| 3.2 | No font size control for the terminal | P1 | missing | The font is fixed at 13 pt on macOS and 12 pt on Linux, whatever Lux's font size. Needs zoom (Cmd +/-/0) and a setting. ImGui 1.92 loads glyphs on demand at any size, so this is cheap. |
-| 3.3 | Font choice is fixed (JetBrains Mono) | P2 | missing | Let users pick an installed monospace font. |
-| 3.4 | Bold and italic are partly faked for some scripts | P2 | partial | JetBrains Mono has real bold and italic faces. Characters from the system fallback fonts (Chinese, Japanese, Korean, some symbols) are thickened for bold and stay upright in italic. |
+| 3.2 | No keys for the terminal's font size | P2 | partial | Lux > Fonts > Terminal size changes it for every terminal. Cmd +, - and 0 do nothing, and one terminal cannot have a size of its own. |
+| 3.3 | Three terminal fonts to choose from | P3 | partial | JetBrains Mono, Inconsolata and the system monospace (Lux > Fonts > Terminal). Another installed font cannot be named. |
+| 3.4 | Bold and italic are partly faked | P2 | partial | JetBrains Mono and Menlo have real bold and italic faces. Inconsolata has neither here: bold is drawn twice and italic is slanted. Characters from the system fallback fonts (Chinese, Japanese, Korean, some symbols) are thickened for bold and stay upright in italic. |
 | 3.5 | Most colour emoji draw blank on macOS | P2 | missing | Apple Color Emoji glyphs bake with no visible pixels. Use an emoji font the loader can draw. |
 | 3.6 | Wide characters aren't centred in their two cells | P2 | partial | Chinese, Japanese and Korean characters fit their two cells but start at the left edge: on macOS 13 px of 16. Centre each one. |
 | 3.7 | Fallback fonts are a fixed list of paths | P1 | partial | macOS and common Linux paths (DejaVu, Liberation, Noto) are tried; a font installed elsewhere is not found. A fontconfig lookup would fix it. |
-| 3.8 | Double box lines come from the font | P2 | partial | Light and heavy lines, rounded corners, blocks and braille are painted from the cell. Double lines (U+2550 to U+256C) and diagonals are glyphs, so gaps can appear. |
+| 3.8 | Dashed and diagonal box lines come from the font | P2 | partial | Light, heavy and double lines, rounded corners, blocks and braille are painted from the cell. Dashes (U+2504 to U+250B, U+254C to U+254F) and diagonals (U+2571 to U+2573) are glyphs, so gaps can appear. |
 | 3.9 | Ligatures | P2 | missing | Not supported (single-glyph runs). |
 | 3.10 | Underline styles | P2 | partial | Only a straight underline; Ghostty reports curly, dotted, dashed and double, plus underline colour. |
 | 3.11 | Cursor blink and styles | P2 | partial | Block, bar, underline and hollow are drawn; blinking isn't. |
@@ -63,6 +63,8 @@ terminal; P2 is polish.
 | 3.15 | No padding or margin around the grid | P2 | missing | |
 | 3.16 | Bell | P2 | missing | No visual or sound bell. |
 | 3.17 | A slanted letter can lean past its cell | P2 | partial | By design: a letter that advances one cell keeps its size, so its ink may lean over the edge. A symbol is shrunk to its cell when it passes the edge by more than one device pixel. |
+| 3.18 | Pomicons and Weather Icons do not draw | P2 | missing | The bundled Nerd Fonts icons leave out these two sets (U+E000 to U+E00A and U+E300 to U+E3E3) because of their licence. They draw as boxes, except that on macOS a system face, STIX Two Math, draws unrelated symbols for 7 of the 11 Pomicons and 31 of the 228 Weather Icons. See ADR-0012. |
+| 3.19 | Icons drawn as a set differ in size | P2 | partial | Each icon is sized to its cell on its own. So the parts of the Nerd Fonts progress bar (U+EE00 to U+EE05) do not line up, and the frames of its spinner (U+EE06 to U+EE0B) and icons such as the volume levels (U+F026 to U+F028) change size from one to the next. |
 
 ## 4. Scrollback and selection
 

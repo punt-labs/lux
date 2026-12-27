@@ -49,6 +49,27 @@ text about a quarter smaller than the same 13 in Ghostty.
   pixel: an em dash is as wide as the cell, and its ink is measured in whole
   pixels.
 
+- **Bundle the icons of Nerd Fonts**, as a subset of Symbols Nerd Font Mono
+  3.5.1 made by `scripts/subset-nerd-symbols.sh`. It is the first fallback face,
+  because some system faces draw glyphs of their own at the same private-use
+  characters. It holds private-use characters only: ordinary symbols keep coming
+  from the faces that drew them.
+- **Leave out Pomicons and Weather Icons.** Their licence, the SIL Open Font
+  License, wants a modified font to stay under that licence, and Pomicons
+  reserves its name. The sets kept are under MIT, CC BY 4.0, Apache 2.0 or the
+  Unlicense. `NOTICE.txt` beside the font credits each one and ships in the
+  package. This is our reading of the licences, not legal advice.
+- **Place icons by the cell, not by the font.** An icon is drawn as large as fits
+  one cell, in the middle of it. A Powerline separator (U+E0B0 to U+E0D7) is
+  stretched to the cell's edges, so it joins the backgrounds beside it. Its
+  outermost texels are only part covered and are cut off, or the join would show
+  as a faint line. Most are rasterized at three times their size, so that the cut
+  leaves their shape alone. The slanted hairlines (U+E0B9, U+E0BB, U+E0BD and
+  U+E0BF) are rasterized at their own size. They are about one texel wide even at
+  three times, and shrinking by three reads only two texels in every three, so
+  they would draw as dots. The cut shifts them by less than a pixel. Thin chevrons
+  and arcs are wider, and come out more even from the larger size.
+
 A dense Linux screen needs nothing more. hello_imgui documents that it sets
 `style.font_scale_dpi` to the screen's pixels per inch over 96, and ImGui
 multiplies every font by it. Run with that factor forced to 2, the 8 by 17 cell
@@ -57,7 +78,12 @@ became 16 by 34. This has not been run on a Linux screen. On macOS the factor is
 
 ## Consequences
 
-- The four faces add 1.1 MB to the package before compression.
+- The four faces add 1.1 MB to the package before compression, and the icons
+  2.3 MB.
+- A prompt or file list that uses Nerd Fonts icons draws them without the user
+  installing a font. An icon from a set left out draws as a box, unless a system
+  face has a glyph of its own at that character. On macOS, STIX Two Math draws
+  unrelated symbols for 7 of the 11 Pomicons and 31 of the 228 Weather Icons.
 - A terminal looks the same whatever fonts a machine has, except for the
   characters JetBrains Mono lacks.
 - Chinese, Japanese and Korean characters fit their two cells.

@@ -1,57 +1,50 @@
-"""Faces for rich_md: the packaged Inter, with the packaged DejaVu merged under it."""
+"""The fonts and type sizes a rich_md context draws with."""
 
 from __future__ import annotations
 
-import logging
-from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.packaged_fonts import PackagedFonts
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     import imgui_bundle
 
     from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
 
 __all__ = ["MarkdownFont"]
 
-logger = logging.getLogger(__name__)
-
 
 class MarkdownFont:
-    """The fallback font's file and its rich_md wiring."""
+    """Lend rich_md the interface's fonts, so a frame mixing both shows one face."""
 
-    _dir: Path
-    __slots__ = ("_dir",)
+    __slots__ = ()
 
     def __new__(cls) -> Self:
-        self = super().__new__(cls)
-        self._dir = Path(__file__).parent / "fonts"
-        return self
-
-    @property
-    def search_dir(self) -> Path:
-        """The directory added to HelloImGui's asset search paths."""
-        return self._dir
+        return super().__new__(cls)
 
     def apply_to(
-        self,
-        options: imgui_bundle.rich_md.MarkdownOptions,
-        register: Callable[[str], None],
-        sizes: MarkdownSizes,
+        self, font: imgui_bundle.rich_md.MarkdownFontOptions, sizes: MarkdownSizes
     ) -> None:
-        """Set the type sizes and faces; register the font dir.
+        """Set the fonts and sizes a new context is made with.
 
-        ``register`` is HelloImGui's ``add_assets_search_path``, injected so this
-        module needs no imgui-bundle import. A missing file is left out (warned):
-        pointing rich_md at it would fail deep in the runner and kill the window.
+        Without a loaded face rich_md is left the one it ships.
         """
-        font = options.font_options
-        font.regular_size = sizes.body_px(FontLoader.BODY_SIZE)
+        if FontLoader.face is not None:
+            FontLoader.face.lend_to(font)
+            font.code_font = FontLoader.code
         font.header_size_factors[:] = sizes.header_size_factors
         font.code_size_factor = sizes.code_size_factor
         font.code_block_size_factor = sizes.code_block_size_factor
-        PackagedFonts(self._dir).wire(font, register)
+        self.resize(font, sizes)
+
+    @staticmethod
+    def resize(
+        font: imgui_bundle.rich_md.MarkdownFontOptions, sizes: MarkdownSizes
+    ) -> None:
+        """Set the body size: the interface's, or the element's own.
+
+        A size the element asks for is one at the default interface size, so it
+        grows with the interface as everything else does.
+        """
+        chosen = FontLoader.size / FontLoader.default_size
+        font.regular_size = sizes.body_px(FontLoader.default_size) * chosen

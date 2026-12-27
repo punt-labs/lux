@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import os
-import struct
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,11 +12,30 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.font_atlas import FontRejectedError
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.point_size import PointSize
 from punt_lux.display.terminal import font
 from punt_lux.display.terminal.fallback_fonts import FallbackFace, FallbackFonts
 from punt_lux.display.terminal.painter import CellGrid
+from punt_lux.display.terminal.terminal_face import TerminalFace
+from punt_lux.display.typeface import FaceFiles, FontFile
+
+_JETBRAINS = TerminalFace.named("jetbrains_mono").files
+_FILES = (
+    _JETBRAINS.regular,
+    _JETBRAINS.bold,
+    _JETBRAINS.italic,
+    _JETBRAINS.bold_italic,
+)
+_REGULAR = _JETBRAINS.regular.path
+
+
+def _load(files: FaceFiles = _JETBRAINS) -> None:
+    """Draw terminals in ``files``, over an atlas with no terminal font yet."""
+    font.TerminalFont.clear()
+    font.TerminalFont.wear(TerminalFace("probe", "Probe", (files,)))
+
 
 _MENLO = "/System/Library/Fonts/Menlo.ttc"
 _ARIAL = "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"
@@ -39,7 +57,7 @@ def test_menlo_precedes_the_cjk_face_for_cyrillic_and_greek() -> None:
 
 @pytest.mark.parametrize("fallbacks", [False, True])
 def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> None:
-    faces = [str(path) for path in font.TerminalFont.FILES.values()]
+    faces = [str(file.path) for file in _FILES]
     available = set(faces)
     linux = {face.path for face in FallbackFonts.FACES if face.path.startswith("/usr/")}
     assert linux
@@ -52,7 +70,7 @@ def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> 
 
     with (
         patch(
-            "punt_lux.display.terminal.font.Path.exists",
+            "punt_lux.display.terminal.fallback_fonts.Path.exists",
             exists,
         ),
         patch(
@@ -61,14 +79,16 @@ def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> 
         ),
         patch("imgui_bundle.imgui.ImFontConfig", side_effect=Mock),
         patch.object(font.TerminalFont, "font"),
-        patch.object(font.TerminalFont, "_styled", {}),
+        patch.object(font.TerminalFont, "_styles", {}),
     ):
-        font.TerminalFont.load()
+        _load()
     paths = [call.args[0] for call in atlas.add_font_from_file_ttf.call_args_list]
     assert [path for path in paths if path in faces] == faces
     # each fallback file is read once, and its bytes shared by the other faces
     others = [path for path in paths if path not in faces]
-    assert sorted(others) == sorted(linux if fallbacks else set())
+    # the bundled icons are always asked for, so that a missing file is reported
+    system = linux if fallbacks else set[str]()
+    assert sorted(others) == sorted({str(FallbackFonts.ICONS), *system})
     assert atlas.add_font.call_count == 3 * len(others)
     for call in atlas.add_font_from_file_ttf.call_args_list:
         if call.args[0] in faces:
@@ -109,36 +129,16 @@ def loaded(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     io.fonts.add_font_default()
     monkeypatch.setattr(font.TerminalFont, "font", None)
-    monkeypatch.setattr(font.TerminalFont, "_styled", {})
-    font.TerminalFont.load()
+    monkeypatch.setattr(font.TerminalFont, "_styles", {})
+    _load()
     imgui.new_frame()
     yield
     imgui.end_frame()
     imgui.destroy_context()
 
 
-def _line_height(path: Path) -> float:
-    """Return ascent plus descent of the font file at ``path``, per em."""
-    data = path.read_bytes()
-    count = struct.unpack(">H", data[4:6])[0]
-    records = [data[12 + 16 * i : 28 + 16 * i] for i in range(count)]
-    tables = {r[:4]: struct.unpack(">I", r[8:12])[0] for r in records}
-    head, hhea = tables[b"head"], tables[b"hhea"]
-    per_em = struct.unpack(">H", data[head + 18 : head + 20])[0]
-    ascent, descent = struct.unpack(">hh", data[hhea + 4 : hhea + 8])
-    return float((ascent - descent) / per_em)
-
-
-@pytest.mark.parametrize("path", font.TerminalFont.FILES.values(), ids=lambda p: p.stem)
-def test_each_packaged_face_has_the_line_height_its_size_is_worked_out_from(
-    path: Path,
-) -> None:
-    assert _line_height(path) == pytest.approx(font.TerminalFont.LINE_HEIGHT)
-
-
 def test_the_packaged_face_carries_its_licence() -> None:
-    regular = font.TerminalFont.FILES[False, False]
-    licence = (regular.parent / "OFL.txt").read_text(encoding="utf-8")
+    licence = (_REGULAR.parent / "OFL.txt").read_text(encoding="utf-8")
     assert "SIL OPEN FONT LICENSE Version 1.1" in licence
 
 
@@ -152,17 +152,17 @@ def test_a_cell_is_the_size_ghostty_draws_at_the_same_points() -> None:
     assert (cell.cell_w, cell.cell_h) == (round(0.6 * em), round(1.32 * em))
 
 
-@pytest.mark.parametrize("zoom", [0.5, 0.8, 1.5, 3.0])
+@pytest.mark.parametrize("size", [7.0, 32.0])
 @pytest.mark.usefixtures("loaded")
-def test_the_terminal_does_not_follow_the_interface_zoom(zoom: float) -> None:
+def test_the_terminal_does_not_follow_the_interface_size(size: float) -> None:
     with font.TerminalFont.worn():
         plain = imgui.get_font_size()
-    imgui.get_style().font_scale_main = zoom
+    imgui.get_style().font_size_base = size
 
     with font.TerminalFont.worn():
-        zoomed = imgui.get_font_size()
+        after = imgui.get_font_size()
 
-    assert zoomed == plain
+    assert after == plain
 
 
 @pytest.mark.parametrize("scale", [1.25, 2.0])
@@ -197,7 +197,8 @@ _STYLES = [(False, False), (True, False), (False, True), (True, True)]
 @contextmanager
 def _styled(*, bold: bool = False, italic: bool = False) -> Generator[None]:
     """Draw what follows as the terminal draws such text."""
-    with font.TerminalFont.worn(), font.TerminalFont.styled(bold=bold, italic=italic):
+    styled = font.TerminalFont.styled(bold=bold, italic=italic)
+    with font.TerminalFont.worn(), styled:
         yield
 
 
@@ -245,7 +246,6 @@ def test_every_face_falls_back_for_what_it_lacks(
         assert imgui.get_font().is_glyph_in_font(codepoint)
 
 
-_REGULAR = font.TerminalFont.FILES[False, False]
 _BROKEN = ("corrupt", "truncated", "empty", "unreadable", "directory", "absent")
 _ONLY_DEJAVU = 0x21BA  # JetBrains Mono lacks it
 
@@ -285,7 +285,7 @@ def atlas(monkeypatch: pytest.MonkeyPatch) -> Iterator[imgui.ImFontAtlas]:
     dejavu = FallbackFace(str(FontLoader.SYMBOLS))
     monkeypatch.setattr(FallbackFonts, "FACES", (dejavu,))
     monkeypatch.setattr(font.TerminalFont, "font", None)
-    monkeypatch.setattr(font.TerminalFont, "_styled", {})
+    monkeypatch.setattr(font.TerminalFont, "_styles", {})
     yield io.fonts
     imgui.destroy_context()
 
@@ -308,7 +308,7 @@ def test_a_broken_fallback_is_skipped_and_the_others_still_load(
     faces = (FallbackFace(str(broken)), *FallbackFonts.FACES)
     monkeypatch.setattr(FallbackFonts, "FACES", faces)
 
-    font.TerminalFont.load()
+    _load()
 
     terminal = list(atlas.fonts)[1:]
     assert [len(face.sources) for face in terminal] == [2] * 4
@@ -325,45 +325,23 @@ def test_fallbacks_that_are_all_broken_are_each_named_once(
 ) -> None:
     monkeypatch.setattr(FallbackFonts, "FACES", (FallbackFace(str(broken)),))
 
-    font.TerminalFont.load()
+    _load()
 
     assert [len(face.sources) for face in atlas.fonts] == [1] * 5
     assert len(_warnings(caplog, broken)) == int(broken.exists())
 
 
-def test_a_broken_regular_face_leaves_the_interface_font_in_place(
-    broken: Path,
-    atlas: imgui.ImFontAtlas,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+@pytest.mark.parametrize("style", range(4))
+def test_a_face_with_a_broken_file_is_refused_whole(
+    broken: Path, atlas: imgui.ImFontAtlas, style: int
 ) -> None:
-    files = {**font.TerminalFont.FILES, (False, False): broken}
-    monkeypatch.setattr(font.TerminalFont, "FILES", files)
+    if not broken.is_file():
+        pytest.skip("a style that is not installed is drawn in its nearest one")
+    files = list(_FILES)
+    files[style] = FontFile(broken)
 
-    font.TerminalFont.load()
+    with pytest.raises(FontRejectedError, match=broken.name):
+        _load(FaceFiles(*files))
 
     assert font.TerminalFont.font is None
-    # and nothing was merged into it
     assert [len(face.sources) for face in atlas.fonts] == [1]
-    assert len(_warnings(caplog, broken)) == 1
-
-
-def test_a_broken_bold_face_leaves_bold_text_in_the_regular_one(
-    broken: Path,
-    atlas: imgui.ImFontAtlas,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    files = {**font.TerminalFont.FILES, (True, False): broken}
-    monkeypatch.setattr(font.TerminalFont, "FILES", files)
-
-    font.TerminalFont.load()
-
-    imgui.new_frame()
-    with _styled(bold=True):
-        name = imgui.get_font().get_debug_name()
-    imgui.end_frame()
-    assert name == _REGULAR.name
-    # the fallback is merged once into each face that loaded
-    assert [len(face.sources) for face in atlas.fonts] == [1, 2, 2, 2]
-    assert len(_warnings(caplog, broken)) == 1

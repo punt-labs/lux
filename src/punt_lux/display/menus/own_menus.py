@@ -9,7 +9,8 @@ knows nothing about the Hub, and the manager knows nothing about opacity presets
 The Frames menu is :class:`~punt_lux.display.menus.windows_menu.WindowsMenu`'s,
 composed here alongside the other two. Where a frame sits has nothing to do
 with the theme it is painted in, so the two are not one object. The same goes
-for the Help menu, which is :class:`~punt_lux.display.menus.help_menu.HelpMenu`'s.
+for the Help menu, which is :class:`~punt_lux.display.menus.help_menu.HelpMenu`'s,
+and Lux > Fonts, :class:`~punt_lux.display.menus.fonts_menu.FontsMenu`'s.
 
 Every item reads live state at the moment the menu is composed, so a preset shows
 as in effect according to how the display is right now rather than how it was
@@ -24,10 +25,10 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.menus.entries import MenuItem, MenuSeparator
+from punt_lux.display.menus.fonts_menu import FontsMenu
 from punt_lux.display.menus.help_menu import HelpMenu
 from punt_lux.display.menus.model import Submenu
 from punt_lux.display.menus.windows_menu import WindowsMenu
-from punt_lux.display.settings import FONT_SCALE
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -44,7 +45,6 @@ if TYPE_CHECKING:
 
 __all__ = ["OwnMenus"]
 
-_FONT_STEP = 0.1
 _OPACITY_PRESETS = (25, 50, 75, 100)
 # An opacity preset reads as the current one when it is within half a step.
 _OPACITY_MATCH = 0.05
@@ -59,6 +59,7 @@ class OwnMenus:
     """
 
     _settings: WindowPreferences
+    _fonts: FontsMenu
     _windows: WindowsMenu
     _help: HelpMenu
     _chrome: WindowChromeCommands
@@ -66,6 +67,7 @@ class OwnMenus:
     _on_toggle_tiling: Callable[[], None]
     __slots__ = (
         "_chrome",
+        "_fonts",
         "_help",
         "_is_tiling",
         "_on_toggle_tiling",
@@ -91,6 +93,7 @@ class OwnMenus:
     ) -> Self:
         self = super().__new__(cls)
         self._settings = settings
+        self._fonts = FontsMenu(settings.interface_font, settings.terminal_font)
         self._windows = WindowsMenu(
             get_all=get_all_frames,
             addressing=addressing,
@@ -120,14 +123,12 @@ class OwnMenus:
         return [self._windows.section(), self._help.section()]
 
     def _lux_menu(self) -> Submenu:
-        """Build the Lux menu: settings, font size, quit."""
+        """Build the Lux menu: settings, fonts, quit."""
         return Submenu(
             "Lux",
             [
                 self._settings_menu(),
-                MenuSeparator(),
-                MenuItem("Increase Font", lambda: self._step_font(_FONT_STEP)),
-                MenuItem("Decrease Font", lambda: self._step_font(-_FONT_STEP)),
+                self._fonts.section(),
                 MenuSeparator(),
                 MenuItem(
                     "Quit",
@@ -193,11 +194,6 @@ class OwnMenus:
         return MenuItem.toggle(
             f"{percent}%", lambda: self._settings.set_opacity(value), checked=in_effect
         )
-
-    def _step_font(self, delta: float) -> None:
-        """Step the font scale by *delta*, held inside the setting's range."""
-        scale = round(self._settings.font_scale + delta, 1)
-        self._settings.set_font_scale(FONT_SCALE.nearest(scale))
 
     def _toggle_top_most(self) -> None:
         """Flip whether the window floats above other applications."""

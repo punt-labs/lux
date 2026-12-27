@@ -1,8 +1,7 @@
-"""The packaged fallback font ships, covers the arrows, and is merged into rich_md."""
+"""The packaged fallback font ships, covers the arrows, and body text takes the size."""
 
 from __future__ import annotations
 
-import logging
 import struct
 from pathlib import Path
 
@@ -10,8 +9,9 @@ import pytest
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.markdown_font import MarkdownFont
-from punt_lux.display.packaged_fonts import PackagedFonts
 from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
+
+_INTER = FontLoader.SYMBOLS.parents[1] / "inter"
 
 # The glyphs rich_md's own Roboto subset omits, which the packaged DejaVu must
 # carry — and which the dev-time subset (scripts/subset-markdown-fonts.sh) must keep.
@@ -80,17 +80,15 @@ def _format4(data: bytes, at: int) -> set[int]:
 
 
 def test_the_fallback_file_is_packaged() -> None:
-    font = MarkdownFont()
-    assert (font.search_dir / PackagedFonts.FALLBACK).is_file()
+    assert FontLoader.SYMBOLS.is_file()
 
 
 def test_the_license_ships_beside_the_fonts() -> None:
-    assert (MarkdownFont().search_dir / "dejavu" / "LICENSE").is_file()
+    assert FontLoader.SYMBOLS.with_name("LICENSE").is_file()
 
 
 def test_the_fallback_covers_the_required_glyphs() -> None:
-    font = MarkdownFont()
-    points = _cmap_codepoints(font.search_dir / PackagedFonts.FALLBACK)
+    points = _cmap_codepoints(FontLoader.SYMBOLS)
     missing = [f"U+{cp:04X}" for cp in _REQUIRED if cp not in points]
     assert not missing, f"fallback lacks {missing}"
 
@@ -105,72 +103,54 @@ _MATH_BLOCK = "".join(
 
 
 def test_the_fallback_covers_every_symbol_the_demos_use() -> None:
-    font = MarkdownFont()
-    points = _cmap_codepoints(font.search_dir / PackagedFonts.FALLBACK)
+    points = _cmap_codepoints(FontLoader.SYMBOLS)
     wanted = {ord(c) for c in _SYMBOL_LINE + _MATH_BLOCK if ord(c) > 0x7F}
     missing = [f"U+{cp:04X}" for cp in sorted(wanted - points)]
     assert not missing, f"fallback lacks {missing}"
 
 
-def test_apply_to_merges_the_fallback_and_points_rich_md_at_inter() -> None:
-    import imgui_bundle
-
-    registered: list[str] = []
-    font = MarkdownFont()
-    options = imgui_bundle.rich_md.MarkdownOptions()
-    font.apply_to(options, registered.append, MarkdownSizes())
-    assert list(options.font_options.merge_fonts) == [PackagedFonts.FALLBACK]
-    assert options.font_options.font_base_path == "inter/Inter"
-    assert registered == [str(font.search_dir)]
-
-
 @pytest.mark.parametrize("face", ["Regular", "Bold", "RegularItalic", "BoldItalic"])
 def test_the_four_inter_faces_rich_md_reads_are_packaged(face: str) -> None:
-    path = MarkdownFont().search_dir / "inter" / f"Inter-{face}.ttf"
+    path = _INTER / f"Inter-{face}.ttf"
     assert path.is_file()
 
 
 def test_the_packaged_inter_carries_its_licence() -> None:
-    licence = MarkdownFont().search_dir / "inter" / "LICENSE.txt"
+    licence = _INTER / "LICENSE.txt"
     assert "SIL OPEN FONT LICENSE Version 1.1" in licence.read_text(encoding="utf-8")
 
 
 def test_inter_covers_the_text_the_interface_draws() -> None:
-    points = _cmap_codepoints(MarkdownFont().search_dir / "inter" / "Inter-Regular.ttf")
+    points = _cmap_codepoints(_INTER / "Inter-Regular.ttf")
     # Latin with accents, Greek, Cyrillic, typographic quotes and dashes, euro.
     wanted = {0x4C, 0x75, 0x78, 0xC0, 0xE9, 0xD6, 0xF1, 0x3A9, 0x3BB, 0x416, 0x434}
     wanted |= {0x201C, 0x201D, 0x2013, 0x2014, 0x2026, 0x20AC, 0xD7}
     assert wanted - points == set()
 
 
-def test_body_text_follows_the_interface_size_unless_the_element_sets_one() -> None:
-    import imgui_bundle
-
-    options = imgui_bundle.rich_md.MarkdownOptions()
-    MarkdownFont().apply_to(options, lambda _dir: None, MarkdownSizes())
-    assert options.font_options.regular_size == FontLoader.BODY_SIZE
-    MarkdownFont().apply_to(
-        options, lambda _dir: None, MarkdownSizes(regular_size=20.0)
-    )
-    assert options.font_options.regular_size == 20.0
-
-
-def test_apply_to_leaves_options_alone_when_the_file_is_missing(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+def test_body_text_follows_the_interface_size_and_so_does_a_size_asked_for(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A broken install must not point rich_md at an absent file: the load fails
-    # deep in the immapp runner and kills the display.
     import imgui_bundle
 
-    font = MarkdownFont()
-    font._dir = tmp_path
-    options = imgui_bundle.rich_md.MarkdownOptions()
-    registered: list[str] = []
+    font = imgui_bundle.rich_md.MarkdownFontOptions()
+    monkeypatch.setattr(FontLoader, "size", FontLoader.default_size * 1.5)
 
-    with caplog.at_level(logging.WARNING):
-        font.apply_to(options, registered.append, MarkdownSizes())
+    MarkdownFont().apply_to(font, MarkdownSizes())
+    assert font.regular_size == pytest.approx(FontLoader.size)
+    MarkdownFont().apply_to(font, MarkdownSizes(regular_size=20.0))
+    assert font.regular_size == pytest.approx(30.0)
 
-    assert list(options.font_options.merge_fonts) == []
-    assert options.font_options.font_base_path == "fonts/Roboto/Roboto"
-    assert registered == []
-    assert any("missing" in record.getMessage() for record in caplog.records)
+
+def test_rich_md_keeps_its_own_face_when_none_is_loaded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import imgui_bundle
+
+    monkeypatch.setattr(FontLoader, "face", None)
+    font = imgui_bundle.rich_md.MarkdownFontOptions()
+
+    MarkdownFont().apply_to(font, MarkdownSizes())
+
+    assert font.regular_font is None
+    assert font.font_base_path == "fonts/Roboto/Roboto"

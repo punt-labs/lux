@@ -242,6 +242,7 @@ class RenderLoop:
         self._tiles.keep(record_error)
         runner_params = DisplaySetup.parameters()
         self._chrome.configure(runner_params)
+        self._settings.fonts.configure(runner_params, record_error)
         runner_params.callbacks.post_init = self._on_post_init
         runner_params.callbacks.setup_imgui_style = self._settings.restyle
         runner_params.callbacks.show_gui = functools.partial(
@@ -306,9 +307,7 @@ class RenderLoop:
     def _render_scene(self) -> None:
         from imgui_bundle import imgui
 
-        style = imgui.get_style()
-        style.font_scale_main = self._settings.font_scale
-        self._settings.hold_sizes(style)
+        self._settings.hold_sizes(imgui.get_style())
 
         self._menus.render_bar(imgui)
         DisplaySetup.background(imgui)

@@ -1,0 +1,91 @@
+Symbols Nerd Font Mono, as bundled with Lux
+===========================================
+
+SymbolsNerdFontMono-Regular.ttf is part of "Symbols Nerd Font Mono" 3.5.1 from
+Nerd Fonts (https://github.com/ryanoasis/nerd-fonts), Copyright (c) 2014 Ryan L
+McIntyre, under the MIT License in the file LICENSE.
+
+The icons come from the sets below. Nerd Fonts changed them: it scaled them,
+moved them and gave many of them other characters. Lux changed the font again: it
+keeps only the characters listed here and drops the hinting. Pomicons and Weather
+Icons are left out.
+
+Each set is listed with its characters, author, licence and home. Where the
+licence is MIT, its text is the one in LICENSE, under the copyright line given
+here.
+
+Powerline Symbols
+    U+E0A0-E0A2, U+E0B0-E0B3
+    Copyright (c) 2013 Kim Silkebækken and other contributors
+    MIT License
+    https://github.com/powerline/powerline
+
+Powerline Extra Symbols
+    U+E0A3, U+E0B4-E0C8, U+E0CA, U+E0CC-E0D7
+    Copyright (c) 2016 Ryan L McIntyre
+    MIT License
+    https://github.com/ryanoasis/powerline-extra-symbols
+
+Font Awesome Extension
+    U+E200-E2A9
+    Copyright (c) 2017 André Luiz Gava
+    MIT License
+    https://github.com/AndreLZGava/font-awesome-extension
+
+Seti-UI, with icons made for Nerd Fonts
+    U+E5FA-E6BB
+    Copyright (c) 2014 Jesse Weed (Seti-UI)
+    Copyright (c) 2014 Ryan L McIntyre (Nerd Fonts)
+    MIT License
+    https://github.com/jesseweed/seti-ui
+
+Devicons
+    U+E700-E958
+    Copyright (c) 2015 konpa
+    A few icons are from the older Devicons by vorillaz.
+    MIT License
+    https://github.com/devicons/devicon
+    https://github.com/vorillaz/devicons
+
+Codicons
+    U+EA60-EC84
+    Copyright (c) Microsoft Corporation
+    Creative Commons Attribution 4.0 International (CC BY 4.0)
+    https://creativecommons.org/licenses/by/4.0/
+    https://github.com/microsoft/vscode-codicons
+    Changed as described above.
+
+Font Awesome Free
+    U+ED00-F2FF, except U+EE00-EE0B
+    Copyright (c) 2022 Fonticons, Inc. (https://fontawesome.com)
+    Icons: Creative Commons Attribution 4.0 International (CC BY 4.0)
+    https://creativecommons.org/licenses/by/4.0/
+    https://github.com/FortAwesome/Font-Awesome
+    Changed as described above. The brand icons are trademarks of their owners,
+    who do not endorse Lux.
+
+Progress indicators from Hack
+    U+EE00-EE0B
+    Copyright (c) 2018 Source Foundry Authors
+    MIT License
+    https://github.com/source-foundry/Hack
+
+Font Logos
+    U+F300-F385
+    By Lukas W. and contributors
+    The Unlicense (public domain)
+    https://github.com/lukas-w/font-logos
+    The logos are trademarks of their owners, who do not endorse Lux.
+
+Octicons
+    U+F400-F533
+    Copyright (c) 2023 GitHub Inc.
+    MIT License
+    https://github.com/primer/octicons
+
+Material Design Icons
+    U+F0001-F1AF0
+    By Pictogrammers and contributors
+    Apache License 2.0, in the file Apache-2.0.txt
+    https://github.com/Templarian/MaterialDesign-Font
+    Changed as described above.

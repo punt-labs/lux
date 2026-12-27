@@ -9,14 +9,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol, get_args
 
+from punt_lux.display.point_size import PointSize
 from punt_lux.wire.model.messages.menu import ThemeName
 
 __all__ = [
     "ALWAYS_ON_TOP",
     "BORDERLESS",
-    "FONT_SCALE",
     "FRAME_NAMES",
+    "INTERFACE_FACE",
+    "INTERFACE_SIZE",
     "OPACITY",
+    "TERMINAL_FACE",
+    "TERMINAL_SIZE",
     "THEME",
     "TILE_FRAMES",
     "NameSetting",
@@ -112,4 +116,13 @@ ALWAYS_ON_TOP = SwitchSetting("always_on_top", default=False)
 BORDERLESS = SwitchSetting("borderless", default=False)
 # Below a quarter the window could not be found again to raise it.
 OPACITY = NumberSetting("opacity", 1.0, 0.25, 1.0)
-FONT_SCALE = NumberSetting("font_scale", 1.0, 0.5, 3.0)
+INTERFACE_FACE = NameSetting("interface_face", "inter", ("inter", "system"))
+INTERFACE_SIZE = NumberSetting(  # in points
+    "interface_size", PointSize.INTERFACE.points, 7.0, 24.0
+)
+TERMINAL_FACE = NameSetting(
+    "terminal_face", "jetbrains_mono", ("jetbrains_mono", "inconsolata", "system")
+)
+TERMINAL_SIZE = NumberSetting(  # in points
+    "terminal_size", PointSize.TERMINAL.points, 6.0, 36.0
+)

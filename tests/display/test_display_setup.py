@@ -10,15 +10,12 @@ if TYPE_CHECKING:
 
     import pytest
 
-from punt_lux.display.fonts import FontLoader
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.monitor_work_area import MonitorWorkArea
 from punt_lux.display.setup import DisplaySetup
 
 
-def test_runner_defaults_and_font_callback(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_runner_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(
         MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(1440, 840))
@@ -29,7 +26,6 @@ def test_runner_defaults_and_font_callback(
     assert not params.imgui_window_params.show_menu_bar  # the surfaces draw it
     assert not params.imgui_window_params.show_status_bar
     assert params.fps_idling.fps_idle == 30.0
-    assert isinstance(params.callbacks.load_additional_fonts.__self__, FontLoader)
 
 
 def test_addons_include_plots_and_markdown() -> None:

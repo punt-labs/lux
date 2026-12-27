@@ -4,6 +4,10 @@
 
 ### Added
 
+- Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
+  file lists such as `eza --icons` use. The icons come with Lux, so no font needs
+  installing. Pomicons and Weather Icons are left out: they draw as boxes, or on
+  macOS a few of them as unrelated symbols from a system font.
 - Terminals stay open when the terminal service is restarted. `lux terminal
   restart` moves running programs, their screens, names and history to the newly
   installed code and prints which terminals it kept. If the new build cannot take
@@ -54,10 +58,21 @@
   End a command that only prints with a pager, such as `df -h | less -+F`.
 - `lux terminal status` says how many terminals the service holds and how many
   have a frame in Lux.
+- Choose the interface's typeface and size under Lux ▸ Fonts, in the menu bar or
+  the World menu. The typeface is Inter or the system's own sans; the size goes in
+  steps of one point. The menu stays open while you try sizes, and floating frames
+  sized to their content or their picture are fitted again. It replaces Increase
+  Font and Decrease Font. Your choices are kept across restarts. A `font_scale`
+  saved by an earlier version is ignored, with a warning in `lux error ls`.
+- Choose the terminal's font and size under Lux ▸ Fonts too: JetBrains Mono,
+  Inconsolata or the system monospace (Menlo on macOS), in steps of one point and
+  apart from the interface's size. A change shows at once in every open terminal.
+  Programs are told their new rows and columns and keep running. Your choices are
+  kept across restarts.
 - Terminals draw in JetBrains Mono, which now comes with Lux, with real bold and
   italic letters. The text is 13 pt on macOS and 12 pt on Linux, so a terminal of
   the same size in columns and rows is a little larger on screen. Terminal text
-  no longer changes size with Increase Font and Decrease Font.
+  no longer changes with the interface font size.
 - For contributors: the code-quality gates run `punt-oo-ratchet` 0.15.0, which
   scores `complexity_excess` instead of `avg_complexity`.
 - Moving a frame to a Room is now Alt+Shift+number on Linux and Windows. Some
@@ -370,6 +385,7 @@
   back to the top left. A renamed tab stays selected and a renamed stacked section
   stays folded.
 
+- Double box lines in a terminal join cleanly too, in every font.
 - Solid box lines, blocks and shades in a terminal join cleanly at every font size and
   desktop scale. Borders, side bars and logos no longer show gaps, notches or
   clipped edges.

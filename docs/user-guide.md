@@ -197,11 +197,28 @@ Ctrl+Shift+N (Cmd+N) shows or hides the frame names.
 Top, Borderless and Opacity. Tile Frames turns tiling on or off. Frame Names
 shows or hides the names in the frame borders; both are on by default.
 
-Every choice under Lux ▸ Settings, and the font size from **Lux ▸ Increase
-Font** and **Decrease Font**, is saved and is back when the window restarts. A
-window manager may ignore Always on Top, Borderless or Opacity; your choice is
-saved all the same. The font size does not change the text in terminals. Where
-frames sit is saved separately; see
+**Lux ▸ Fonts** restyles the menus, tables, buttons and markdown. **Interface**
+chooses Inter (the default) or the system sans: San Francisco on macOS, DejaVu
+Sans or Noto Sans on Linux. A typeface this computer does not have is dim. If a
+typeface cannot be read, Lux keeps the one in use and `lux error ls` says why.
+**Interface size** shows the size and has **Larger**, **Smaller** (one point
+each) and **Reset**, and stays open so you can click again. The menus take the new
+size when they close. Bars and spacing grow and shrink with the text. A floating
+frame sized to its content is fitted again; one you sized yourself keeps its size.
+
+**Terminal** and **Terminal size** do the same for terminals, on their own.
+Terminal chooses JetBrains Mono (the default), Inconsolata or the system
+monospace: Menlo on macOS, and on Linux the font that
+`fc-match monospace:scalable=true:variable=false` names. If fc-match is missing or
+fails, System monospace is dim until the window restarts; if it was your saved
+choice, `lux error ls` says what went wrong. Terminal size starts at 13 pt on macOS
+and 12 pt on Linux. The same size looks nearly the same in each typeface. A change
+shows at once in every open terminal. The frame keeps its size, so it holds more or
+fewer rows and columns; the program inside is told and keeps running.
+
+Every choice under Lux ▸ Settings and Lux ▸ Fonts is saved and is back when the
+window restarts. A window manager may ignore Always on Top, Borderless or
+Opacity; your choice is saved all the same. Where frames sit is saved separately; see
 [After a Restart](#after-a-restart).
 
 The choices are kept in `~/.punt-labs/lux/display.toml`, which holds only what
@@ -214,7 +231,10 @@ frame_names = false
 always_on_top = true
 borderless = true
 opacity = 0.75        # 0.25 to 1.0
-font_scale = 1.2      # 0.5 to 3.0
+interface_face = "system"   # or "inter"
+interface_size = 12.5        # points, 7 to 24
+terminal_face = "inconsolata"  # or "jetbrains_mono", "system"
+terminal_size = 14.0         # points, 6 to 36
 ```
 
 The window reads the file when it starts, so a value you edit by hand takes
@@ -222,7 +242,8 @@ effect after `lux display restart`. Saving a choice rewrites the file: it is rea
 again first, so your edits are kept and only choices not yet saved are laid over
 them. Keys Lux does not know are kept, comments are not.
 
-`lux error ls` reports a value Lux cannot use (that setting takes its default)
+`lux error ls` reports a value Lux cannot use (that setting takes its default),
+a key that is not a setting (it has no effect),
 and a file it cannot read (every setting takes its default). A file that does not
 parse at the next save is renamed to `display.toml.unread` (then
 `display.toml.unread.1`, and so on) before a new one is written, and

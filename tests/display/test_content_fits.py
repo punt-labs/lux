@@ -3,13 +3,23 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 from punt_lux.display.content_fits import ContentFits
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.tiling.place_key import PlaceKey
+from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
+from tests.display.images.painted_picture import picture_file
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 def _frame(
@@ -47,6 +57,7 @@ def _window(height: float) -> SimpleNamespace:
         resize_border_held=-1,
         auto_fit_only_grows=True,
         scrollbar_y=False,
+        auto_fit_frames_x=0,
         auto_fit_frames_y=0,
     )
 
@@ -178,3 +189,107 @@ def test_keep_only_tells_two_hubs_frames_apart() -> None:
 
     # A dropped frame returns at its size; a kept one still follows its content.
     assert [_refit(fits, hub, 400.0) for hub in (_HERE, _THERE)] == [2, 0]
+
+
+def _draw_in(
+    size: float,
+    fits: ContentFits,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    top: float = 30.0,
+) -> None:
+    """Begin a pass whose text is ``size`` high, under a bar ``top`` high."""
+    monkeypatch.setattr(FontLoader, "size", size)
+    fits.note_font(top)
+
+
+def test_a_new_font_outdates_every_size_but_the_users_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fits = ContentFits()
+    _draw_in(13.0, fits, monkeypatch)
+    _refit(fits, _HERE, 120.0)
+    _refit(fits, _THERE, 120.0, held=2)
+    _draw_in(13.0, fits, monkeypatch)
+    assert fits.outdated == frozenset()
+
+    _draw_in(16.0, fits, monkeypatch)
+
+    assert fits.outdated == {PlaceKey.of(_HERE_KEY)}
+    assert fits.is_outdated(_frame(hub=_HERE))
+    assert not fits.is_outdated(_frame(hub=_THERE))
+    assert not fits.is_outdated(_frame(hub=_HERE, initial_size=(300, 200)))
+
+
+def test_a_frame_that_begins_again_is_followed_as_a_new_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fits = _restored()
+    _draw_in(13.0, fits, monkeypatch)
+    _draw_in(16.0, fits, monkeypatch)
+
+    fits.begin_again(_frame())
+
+    assert not fits.is_outdated(_frame())
+    assert _paint(fits, 900.0)[0][0] == 2
+
+
+def test_closing_a_frame_ends_its_being_outdated() -> None:
+    fits = ContentFits()
+    fits.restore(hand_sized=(), floated=(_PLACE,), outdated=(_PLACE,))
+
+    fits.forget(HubScopedKey(HubId.stub(), "f1"))
+
+    assert fits.outdated == frozenset()
+
+
+def test_the_first_font_seen_outdates_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fits = _restored()
+
+    _draw_in(13.0, fits, monkeypatch)
+
+    assert fits.outdated == frozenset()
+
+
+def test_a_bar_that_takes_the_new_font_late_outdates_the_sizes_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fits = _restored()
+    seen: list[bool] = []
+    for size, top in ((13, 30), (16, 30), (16, 30), (16, 37), (16, 37), (16, 50)):
+        _draw_in(size, fits, monkeypatch, top=top)
+        seen.append(fits.is_outdated(_frame()))
+        fits.begin_again(_frame())
+
+    assert seen == [False, True, False, True, False, False]
+
+
+def test_the_bar_first_appearing_outdates_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fits = _restored()
+
+    _draw_in(13.0, fits, monkeypatch, top=0.0)
+    _draw_in(13.0, fits, monkeypatch, top=30.0)
+
+    assert fits.outdated == frozenset()
+
+
+def test_a_held_border_makes_a_picture_frames_size_the_users(
+    tmp_path: Path,
+) -> None:
+    frame = _frame()
+    picture = {"kind": "image", "id": "p", "path": picture_file(tmp_path, 160, 120)}
+    element = agent_element_factory().element_from_dict(picture)
+    frame.scenes["s"] = SceneMessage(id="s", elements=[element], frame_id="f1")
+    fits = ContentFits()
+    window = _window(120.0)
+
+    fits.follow(frame, window, _idle_imgui())
+    assert (fits.hand_sized, window.auto_fit_frames_y) == (frozenset(), 0)
+    window.resize_border_held = 1
+    fits.follow(frame, window, _idle_imgui())
+
+    assert fits.hand_sized == {_PLACE}

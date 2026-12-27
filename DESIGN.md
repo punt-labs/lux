@@ -12220,6 +12220,116 @@ the new rules.
 tool now follows imports through `__init__.py`. Each still imports cleanly alone.
 They are recorded as debt, not fixed here.
 
+## DES-152: A Fonts menu chooses the interface's face and size
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-26
+
+**Tracker:** PL-2330
+
+**Builds on:** DES-059 (one menu, two projections), DES-131 and DES-135 (keys).
+**Changes:** DES-127 (the face and size are now the person's choice; the
+default in points on macOS), ADR-0012 (with no zoom left, the terminal divides
+nothing out), DES-141 (`font_scale` is replaced; an unknown key is
+reported).
+
+**Context.** The interface had one face, and "Increase Font" and "Decrease Font"
+set a zoom over every font. A zoom has no unit a person knows, and it resized
+terminals too.
+
+**Decision.**
+
+1. *The menu.* Lux > Fonts holds *Interface* (Inter, System sans; the one in force
+   is marked, one not installed is dim) and *Interface size* (the size in force,
+   Larger, Smaller, Reset). `FontsMenu` builds both submenus from a `FontChoice`,
+   so the terminal's face and size are a second `FontChoice` in the same menu. It
+   is part of the one menu model, so the World menu has it too.
+2. *A step leaves the menu open.* Choosing a size means trying several.
+   `RepeatItem` is a menu line whose click does not close the menu. `SteadyText`
+   draws the menu bar and the World panel with the text size, paddings and
+   spacings they had when a menu opened, until it closes, so the line stays under
+   the pointer that clicks it.
+   Everything else on the screen takes the new size at once.
+3. *Points, saved as such.* `interface_face` (`"inter"` or `"system"`) and
+   `interface_size` (7 to 24 points, steps of 1) are settings in `display.toml`.
+   The default is 13 on macOS and 10.5 on Linux, which is what DES-127 drew: at 72
+   and 96 pixels to the inch they are 13 and 14 pixels. DES-127 called both 10.5.
+   `PointSize` turns points into pixels for the interface and terminals alike.
+   ImGui's size is the height of a line, not the em that print points name:
+   Inter's line is 1.21 em, so 13 draws an em of 10.7 pixels. The size is not
+   multiplied up to match, because the look DES-127 chose is the one to keep.
+4. *The size is a font size, not a zoom.* It sets ImGui's base font size.
+   `font_scale_main` stays 1, so a terminal, which pushes a size of its own, does
+   not change. `Scale` grows bars, borders and spacing with the text, as before. A
+   markdown block that asks for its own `regular_size` grows in proportion.
+5. *The atlas changes between frames.* A click records the choice.
+   `InterfaceFont.follow`, called before each new frame, loads the new face, makes
+   it the default and removes the old one. `FontLoader` is the only owner of the
+   interface's fonts, and `FontAtlas` gives it and the terminal one error for a file
+   ImGui refuses. Drawing code asks it for the bold face at the moment it
+   draws, so none holds a released font.
+6. *Markdown draws with the same fonts.* `rich_md` is lent the four interface fonts
+   and one code font instead of loading files. It reads them once per context and
+   never releases fonts it loaded itself, so contexts are ended when the face
+   changes, and the context the application starts with paints nothing.
+7. *The system sans.* On macOS, San Francisco, whose bold is a named instance of a
+   variable font, else Helvetica Neue. On Linux, DejaVu Sans, else Noto Sans; a
+   family with all four styles is preferred. A missing style uses the nearest one
+   and is logged. Letters must look the same size in either
+   face. Capitals of San Francisco, Helvetica Neue and DejaVu Sans are within 4%
+   of Inter's at one setting and are left alone. Noto Sans has a taller line, so
+   its capitals are 13% lower; it is drawn 15% larger, which makes them equal.
+8. *A font that cannot be drawn changes nothing.* All four styles load, or none is
+   kept and the face in use stays. At start the next face on offer is used. Either
+   way `lux error ls` has one entry naming the file, or saying that the face is not
+   installed, and the choice stays saved. It is tried again when it is next chosen
+   or the Display starts, not on each frame. With no face at all the Display runs
+   in ImGui's own font and says to reinstall Lux.
+9. *After a font change a floating frame opens anew.* A frame that its content
+   sizes gets the first fit a new window gets, from the same start: one pass at a
+   tiny size, unseen, then the size its content asks for. It keeps its scroll
+   position, and its place too unless the new size would leave the work area. Then
+   it moves only as far as it must, and the place still counts as the person's. A
+   direction, across or down, in which the person hung it over an edge is left
+   alone, though a menu bar that grows covers no more of the frame than before. An
+   edge counts as the person's only while the frame has been over it without a break
+   since they put it there. Once the frame is wholly inside in that direction, for
+   any reason, the edge is forgotten. Only the person moving or sizing the frame, or
+   the layout giving it back, makes an edge theirs. A frame ImGui moves to keep it in
+   sight has not been moved by the person. So a frame that growing content or a
+   shrinking window pushed over an edge is brought back by the next refit. Growing
+   content alone moves no frame the person placed. A restart shows the whole frame,
+   so an edge it was hung over is forgotten. Fitting from the size it had does not work: wrapped text and stretched
+   tables fill that width and ask for it again. `ContentFits` says
+   which frames are outdated; a docked or tiled one, or one in another Room, opens
+   anew when it next floats, and `rooms.json` lists it so a restart does not lose
+   that. A frame with a declared size, or one the person sized, keeps its size.
+   A frame showing one picture takes the size it would open at in the new font,
+   since its buttons and least room are measured in text; the picture's zoom stays.
+   The menu bar keeps its height while its menu is open, and that height is part
+   of the room a frame may fill, so frames open anew again once the bar follows.
+10. *A key that is no setting gives one warning* in `lux error ls`, and is kept in
+   the file. That covers an old `font_scale`, which is not converted, and a
+   misspelled key.
+11. *No new keys.* Neither old command had a shortcut, so the Keys panel and
+   `keymap.toml` are unchanged.
+
+**Consequences.**
+
+- A zoom saved as `font_scale` is not carried over: the size starts at its
+  default.
+- Floating frames sized by their content are not painted for one frame of the
+  display when the font changes, and for one more when the menu bar follows it.
+- `lux display window` still reports `font_scale`: the interface size as a
+  multiple of its default.
+
+**Alternatives rejected.** *A separate `fonts.json`:* DES-141 has one file. *Keep
+the zoom and divide it out for terminals:* two sizes that must move together, which
+DES-127 rejected. *Load both faces at start:* it holds a face most people never
+use. *A list of every installed font:* most lack a bold or are unfit for an
+interface.
+
 ## DES-153: Selecting copies, and programs may write the clipboard but not read it
 
 **Status:** ACCEPTED
@@ -12368,7 +12478,10 @@ not be enlarged, and one larger than the graphics card's limit closed the Displa
 **Consequences.**
 
 - Mipmaps take a third more texture memory per picture.
-- Replacing the picture in an open frame keeps the frame's size.
+- Replacing the picture in an open frame with another keeps the frame's size. When
+  other content replaces it, or it replaces other content, the frame takes the size
+  a new frame with that content opens at, unless the person sized it by hand. It
+  keeps its place under DES-152 decision 9.
 
 ## DES-157: A launcher's frame closes when its program succeeds
 

@@ -8,6 +8,8 @@ import pytest
 from imgui_bundle import ImVec2, imgui
 
 from punt_lux.display.fonts import FontLoader
+from punt_lux.display.interface_face import InterfaceFace
+from punt_lux.display.loaded_face import LoadedFace
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.tile_name import TileName
@@ -73,13 +75,14 @@ def fonts(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     io.display_size = ImVec2(800, 600)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     faces = []
-    for path in (FontLoader.INTER, FontLoader.BOLD):
+    files = InterfaceFace.named("inter").files
+    for path in (files.regular.path, files.bold.path):
         config = imgui.ImFontConfig()
         config.font_loader_flags = 1 << 2  # the hinting FontLoader asks for
         faces.append(io.fonts.add_font_from_file_ttf(str(path), 14.0, config))
     io.font_default = faces[0]
-    monkeypatch.setattr(FontLoader, "BODY_SIZE", 14.0)
-    monkeypatch.setattr(FontLoader, "bold", faces[1])
+    monkeypatch.setattr(FontLoader, "size", 14.0)
+    monkeypatch.setattr(FontLoader, "face", LoadedFace(*faces, *faces))
     yield
     imgui.destroy_context(created)
 

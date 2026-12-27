@@ -6,7 +6,6 @@ import logging
 from importlib import import_module
 from typing import TYPE_CHECKING, Any, Self
 
-from punt_lux.display.fonts import FontLoader
 from punt_lux.display.idle_screen import render_idle
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.display_keys import DisplayKeys
@@ -82,8 +81,12 @@ class DisplaySetup:
 
     @staticmethod
     def keep_settings(store: SettingsStore, record_error: ErrorRecorder) -> None:
-        """Restore the user's settings file into ``store`` and save to it."""
+        """Restore the user's settings file into ``store`` and save to it.
+
+        Every choice must have been handed out: a key none of them has is reported.
+        """
         store.keep_in(SettingsFile.at_home(), record_error)
+        store.report_unknown()
 
     @staticmethod
     def chrome(live: WindowChromeCommands, store: SettingsStore) -> RememberedChrome:
@@ -108,12 +111,10 @@ class DisplaySetup:
         options.tweaked_theme.theme = hello_imgui.ImGuiTheme_.imgui_colors_dark
         options.remember_theme = False
         options.remember_status_bar_settings = False
-        params.callbacks.load_additional_fonts = FontLoader().load
         params.fps_idling.fps_idle = 30.0
         return params
 
     def addons(self) -> Any:
-        hello_imgui = import_module("imgui_bundle.hello_imgui")
         immapp = import_module("imgui_bundle.immapp")
 
         addons = immapp.AddOnsParams()
@@ -122,7 +123,7 @@ class DisplaySetup:
             import_module("imgui_bundle.rich_md")
 
             addons.with_markdown_options = self._host.options(
-                MarkdownDialect(), MarkdownSizes(), hello_imgui.add_assets_search_path
+                MarkdownDialect(), MarkdownSizes()
             )
             self._host.install_downloader()
         except ImportError:

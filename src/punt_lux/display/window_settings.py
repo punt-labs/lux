@@ -1,7 +1,7 @@
 # pyright: reportMissingModuleSource=false
 """WindowSettings -- the display's own window preferences, and how each is applied.
 
-Every switch under Lux > Settings and the font size belong to the person at the
+Every choice under Lux > Settings and Lux > Fonts belongs to the person at the
 display: a menu changes them, a Hub may ask for a theme, and a query reads them
 back. Each is a saved choice held here beside the call that makes it true on the
 live window, so the render loop neither stores them nor knows how a GLFW
@@ -21,7 +21,6 @@ from imgui_bundle import hello_imgui
 from punt_lux.display.glfw_window import GlfwWindow
 from punt_lux.display.settings import (
     BORDERLESS,
-    FONT_SCALE,
     FRAME_NAMES,
     OPACITY,
     THEME,
@@ -32,12 +31,15 @@ from punt_lux.display.settings import (
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.style_writer import ImGuiStyleWriter
+from punt_lux.display.window_fonts import WindowFonts
 from punt_lux.wire.model.messages.menu import UnknownThemeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.display.interface_font import InterfaceFont
     from punt_lux.display.menus.window_preferences import NamedTheme
+    from punt_lux.display.terminal.terminal_text import TerminalText
     from punt_lux.display.theme.scale import ScaledStyle
 
 logger = logging.getLogger(__name__)
@@ -51,7 +53,6 @@ class _Preferences:
 
     borderless: Choice[bool]
     opacity: Choice[float]
-    font_scale: Choice[float]
     theme: Choice[str]
     tile_frames: Choice[bool]
     frame_names: Choice[bool]
@@ -62,7 +63,6 @@ class _Preferences:
         return cls(
             borderless=store.choice(BORDERLESS),
             opacity=store.choice(OPACITY),
-            font_scale=store.choice(FONT_SCALE),
             theme=store.choice(THEME),
             tile_frames=store.choice(TILE_FRAMES),
             frame_names=store.choice(FRAME_NAMES),
@@ -74,9 +74,10 @@ class WindowSettings:
     """The person's choices about the window, and how the window takes them."""
 
     _prefs: _Preferences
+    _fonts: WindowFonts
     _on_theme: Callable[[LuxTheme], None]
     _is_styled: bool  # a theme has been written into ImGui's style
-    __slots__ = ("_is_styled", "_on_theme", "_prefs")
+    __slots__ = ("_fonts", "_is_styled", "_on_theme", "_prefs")
 
     def __new__(
         cls,
@@ -87,9 +88,9 @@ class WindowSettings:
         self = super().__new__(cls)
         self._on_theme = on_theme
         self._is_styled = False
-        self._prefs = _Preferences.from_store(
-            SettingsStore() if store is None else store
-        )
+        store = SettingsStore() if store is None else store
+        self._prefs = _Preferences.from_store(store)
+        self._fonts = WindowFonts(store)
         return self
 
     @property
@@ -108,9 +109,19 @@ class WindowSettings:
         return self._prefs.opacity.value
 
     @property
-    def font_scale(self) -> float:
-        """The scale every font is drawn at."""
-        return self._prefs.font_scale.value
+    def interface_font(self) -> InterfaceFont:
+        """The face and size the interface is drawn in."""
+        return self._fonts.interface
+
+    @property
+    def terminal_font(self) -> TerminalText:
+        """The face and size terminals are drawn in."""
+        return self._fonts.terminal
+
+    @property
+    def fonts(self) -> WindowFonts:
+        """Every font the person can choose, which the window loads."""
+        return self._fonts
 
     @property
     def current_theme(self) -> str:
@@ -133,10 +144,13 @@ class WindowSettings:
         return self._prefs.tile_frames
 
     def window_report(self, **_kwargs: object) -> dict[str, object]:
-        """Report opacity, the stored 0.5-3.0 font scale, decoration, and idle rate."""
+        """Report opacity, decoration, idle rate, and the size of interface text.
+
+        ``font_scale`` is that size as a multiple of the default size.
+        """
         return {
             "opacity": self._prefs.opacity.value,
-            "font_scale": self._prefs.font_scale.value,
+            "font_scale": self._fonts.interface.scale,
             "decorated": not self._prefs.borderless.value,
             "fps_idle": hello_imgui.get_runner_params().fps_idling.fps_idle,
         }
@@ -178,7 +192,7 @@ class WindowSettings:
         HelloImGui scales the whole style once more after it reads the desktop's
         scale, which would leave every size scaled twice.
         """
-        Scale.follow(style)
+        Scale.follow(style, self._fonts.interface.scale)
         if self._is_styled:
             ImGuiStyleWriter(import_module("imgui_bundle.imgui")).resize()
 
@@ -191,10 +205,6 @@ class WindowSettings:
         """Change the window's opacity."""
         self._prefs.opacity.choose(opacity)
         self._glfw_window().set_opacity(opacity=opacity)
-
-    def set_font_scale(self, scale: float) -> None:
-        """Change the scale fonts are drawn at, from the next frame."""
-        self._prefs.font_scale.choose(FONT_SCALE.nearest(scale))
 
     def toggle_tile_names(self) -> None:
         """Show the tiles' names if they are hidden, else hide them."""

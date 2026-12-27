@@ -10,9 +10,12 @@ from typing import TYPE_CHECKING
 import pytest
 
 from punt_lux.display.settings import (
-    FONT_SCALE,
     FRAME_NAMES,
+    INTERFACE_FACE,
+    INTERFACE_SIZE,
     OPACITY,
+    TERMINAL_FACE,
+    TERMINAL_SIZE,
     THEME,
     TILE_FRAMES,
     SettingsFile,
@@ -105,6 +108,34 @@ class TestWhatIsWritten:
         assert _on_disk(path) == {**before, "theme": "light"}
 
 
+class TestAKeyNoSettingHas:
+    def test_it_is_named_in_a_warning_and_changes_nothing(
+        self, path: Path, warnings: list[str]
+    ) -> None:
+        path.parent.mkdir()
+        path.write_text("font_scale = 1.5\ninterface_size = 15.5\n")
+        store = _opened(path, warnings)
+        size = store.choice(INTERFACE_SIZE)
+
+        store.report_unknown()
+
+        [warning] = warnings
+        assert "font_scale" in warning
+        assert size.value == 15.5
+
+    def test_a_file_of_known_settings_gives_no_warning(
+        self, path: Path, warnings: list[str]
+    ) -> None:
+        path.parent.mkdir()
+        path.write_text('theme = "light"\n')
+        store = _opened(path, warnings)
+        store.choice(THEME)
+
+        store.report_unknown()
+
+        assert warnings == []
+
+
 class TestABadFile:
     def test_a_corrupt_file_gives_defaults_and_one_warning(
         self, path: Path, warnings: list[str]
@@ -145,8 +176,15 @@ class TestABadFile:
             'tile_frames = "no"',
             "opacity = 0.0",
             "opacity = true",
-            "font_scale = 9.0",
-            "font_scale = nan",
+            "interface_size = 900",
+            "interface_size = nan",
+            'interface_size = "large"',
+            'interface_face = "comic"',
+            "terminal_size = 900",
+            "terminal_size = 0",
+            'terminal_size = "large"',
+            'terminal_face = "comic"',
+            "terminal_face = 3",
         ],
     )
     def test_one_bad_value_is_one_warning_and_the_rest_is_kept(
@@ -160,7 +198,11 @@ class TestABadFile:
             "theme": store.choice(THEME).value == "dark",
             "tile_frames": store.choice(TILE_FRAMES).value is True,
             "opacity": store.choice(OPACITY).value == 1.0,
-            "font_scale": store.choice(FONT_SCALE).value == 1.0,
+            "interface_size": store.choice(INTERFACE_SIZE).value
+            == INTERFACE_SIZE.default,
+            "interface_face": store.choice(INTERFACE_FACE).value == "inter",
+            "terminal_size": store.choice(TERMINAL_SIZE).value == TERMINAL_SIZE.default,
+            "terminal_face": store.choice(TERMINAL_FACE).value == "jetbrains_mono",
         }
         names = store.choice(FRAME_NAMES).value
 
@@ -268,18 +310,20 @@ class TestAHandEditWhileRunning:
         self, path: Path, warnings: list[str]
     ) -> None:
         store = _opened(path, warnings)
-        tiles, scale = store.choice(TILE_FRAMES), store.choice(FONT_SCALE)
+        tiles, size = store.choice(TILE_FRAMES), store.choice(INTERFACE_SIZE)
         store.choice(THEME).choose("light")
-        path.write_text('theme = "light"\nfont_scale = 1.5\n')
+        path.write_text('theme = "light"\ninterface_size = 15.5\n')
 
         tiles.choose(False)
 
         assert _on_disk(path) == {
             "theme": "light",
-            "font_scale": 1.5,
+            "interface_size": 15.5,
             "tile_frames": False,
         }
-        assert scale.value == 1.0  # a hand edit takes effect at the next start
+        assert (
+            size.value == INTERFACE_SIZE.default
+        )  # a hand edit takes effect at the next start
 
     def test_an_edit_wins_over_a_choice_already_saved(
         self, path: Path, warnings: list[str]
@@ -299,11 +343,11 @@ class TestAHandEditWhileRunning:
         path.parent.mkdir()
         path.write_text("theme = = light\n")
         store = _opened(path, warnings)
-        path.write_text("font_scale = 1.5\n")
+        path.write_text("interface_size = 15.5\n")
 
         store.choice(TILE_FRAMES).choose(False)
 
-        assert _on_disk(path) == {"font_scale": 1.5, "tile_frames": False}
+        assert _on_disk(path) == {"interface_size": 15.5, "tile_frames": False}
         assert [p.name for p in path.parent.iterdir()] == ["display.toml"]
 
     def test_a_file_gone_unreadable_is_a_failed_save(
@@ -313,7 +357,7 @@ class TestAHandEditWhileRunning:
         store = _opened(path, warnings, clock)
         theme = store.choice(THEME)
         path.parent.mkdir()
-        path.write_text("font_scale = 1.5\n")
+        path.write_text("interface_size = 15.5\n")
         path.chmod(0)
 
         theme.choose("light")
@@ -322,7 +366,7 @@ class TestAHandEditWhileRunning:
         path.chmod(0o600)
         clock.now += 1.0
         store.retry_if_due()
-        assert _on_disk(path) == {"font_scale": 1.5, "theme": "light"}
+        assert _on_disk(path) == {"interface_size": 15.5, "theme": "light"}
 
 
 class TestASecondBadFile:

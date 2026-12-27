@@ -1,31 +1,32 @@
-"""The terminal's monospace font: JetBrains Mono, bundled with Lux.
+"""The fixed-width fonts terminals are drawn in: loading, changing and wearing them.
 
 A terminal needs a strictly fixed-width face, and the interface's is
-proportional. Its four faces ship in the package, so a terminal looks the same
-on every machine. System faces are merged in for the characters it lacks.
+proportional. System faces are merged in for the characters a face lacks.
 """
 
 from __future__ import annotations
 
 import logging
-from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Final, Self, final
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.font_atlas import FontAtlas, FontRejectedError
 from punt_lux.display.point_size import PointSize
 from punt_lux.display.terminal.fallback_fonts import FallbackFonts
-from punt_lux.display.terminal.font_atlas import FontAtlas, FontRejectedError
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
     from types import TracebackType
 
+    from punt_lux.display.terminal.terminal_face import TerminalFace
+
 __all__ = ["TerminalFont"]
 
 logger = logging.getLogger(__name__)
 
-_FACES: Final = Path(__file__).parents[1] / "fonts/jetbrains_mono"
+type _Style = tuple[bool, bool]  # whether the text is bold, and italic
 
 
 class _WornFace:
@@ -63,63 +64,145 @@ class _WornFace:
             imgui.pop_font()
 
 
+@dataclass(frozen=True, slots=True)
+class _LoadedFace:
+    """A typeface in the atlas."""
+
+    regular: imgui.ImFont
+    styles: dict[_Style, _WornFace]
+    struck_twice: frozenset[_Style]  # styles drawn in their light one's font
+    line_height: float  # what ImGui is asked for, in ems of the size chosen
+
+    @classmethod
+    def add(
+        cls, face: TerminalFace, atlas: FontAtlas, em: float, fallbacks: FallbackFonts
+    ) -> Self:
+        """Add every style of ``face``, or none.
+
+        Raises:
+            FileNotFoundError: this machine does not have ``face``.
+            FontRejectedError: one of its files is not a font ImGui can read.
+        """
+        line_height = face.line_height()
+        fonts: dict[_Style, imgui.ImFont] = {}
+        styles = face.styles
+        twice = frozenset(key for key, style in styles.items() if style.is_struck_twice)
+        try:
+            for (bold, italic), style in styles.items():
+                if style.is_struck_twice:
+                    continue
+                path, size = str(style.file.path), em * line_height
+                fonts[bold, italic] = atlas.add_file(path, size, style.config(em))
+                fallbacks.merge(bold=bold)
+        except FontRejectedError:
+            # Last first: the first font owns the bytes the others share.
+            for font in reversed(fonts.values()):
+                imgui.get_io().fonts.remove_font(font)
+            raise
+        worn = {
+            (bold, italic): _WornFace(
+                fonts[bold and (bold, italic) not in twice, italic], 0.0
+            )
+            for bold, italic in styles
+        }
+        return cls(fonts[False, False], worn, twice, line_height)
+
+
 @final
 class TerminalFont:
-    """Loads the terminal's four faces into the atlas once, and wears them."""
+    """The one owner of the terminal's fonts in ImGui's atlas.
 
-    # Whether the text is bold, and italic.
-    FILES: ClassVar[dict[tuple[bool, bool], Path]] = {
-        (False, False): _FACES / "JetBrainsMono-Regular.ttf",
-        (True, False): _FACES / "JetBrainsMono-Bold.ttf",
-        (False, True): _FACES / "JetBrainsMono-Italic.ttf",
-        (True, True): _FACES / "JetBrainsMono-BoldItalic.ttf",
-    }
-    LINE_HEIGHT: ClassVar[float] = 1.32  # ascent plus descent of the faces, in ems
-    # The regular face. None when it did not load; text then keeps the UI font.
+    The atlas belongs to the process, so what is loaded is held on the class,
+    where drawing code reads it. A face stays loaded once it has been chosen: the
+    first one owns the bytes of the system faces that every face shares.
+    """
+
+    # The regular style. None when no face loaded; text then keeps the UI font.
     font: ClassVar[imgui.ImFont | None] = None
-    _styled: ClassVar[dict[tuple[bool, bool], imgui.ImFont]] = {}
-    # ImGui sizes a face by its line height, and points name its em.
-    size: ClassVar[float] = PointSize.TERMINAL.pixels * LINE_HEIGHT
+    size: ClassVar[float] = PointSize.TERMINAL.pixels  # what ImGui is asked for
+    _em: ClassVar[float] = PointSize.TERMINAL.pixels
+    _styles: ClassVar[dict[_Style, _WornFace]] = {}
+    _struck_twice: ClassVar[frozenset[_Style]] = frozenset()
+    _line_height: ClassVar[float] = 1.0  # of the face worn, in ems
+    _loaded: ClassVar[dict[str, _LoadedFace]] = {}
+    _fallbacks: ClassVar[FallbackFonts]  # set with the atlas, by ``clear``
+    _BARE: ClassVar[_WornFace] = _WornFace(None, 0.0)
+    _ONCE: ClassVar[tuple[float, ...]] = (0.0,)
+    _STRIKE_SHIFT: ClassVar[float] = 1 / 24  # ems, as FreeType thickens a glyph
 
     @classmethod
-    def load(cls) -> None:
-        """Add the faces to ImGui's atlas. Call from the font-loading callback."""
-        cls.font, cls._styled = None, {}
-        atlas = FontAtlas(imgui.get_io().fonts)
-        fallbacks = FallbackFonts(atlas, PointSize.TERMINAL.pixels)
-        regular, *styled = cls.FILES.items()
-        try:
-            cls.font = cls._add(atlas, regular[1], fallbacks, bold=False)
-        except FontRejectedError as error:
-            logger.warning("terminal text uses the UI font: %s", error)
-            return
-        for (bold, italic), path in styled:
-            try:
-                cls._styled[bold, italic] = cls._add(atlas, path, fallbacks, bold=bold)
-            except FontRejectedError as error:
-                logger.warning("terminal text uses the regular face: %s", error)
+    def clear(cls) -> None:
+        """Begin with the empty atlas of a new window; the old one took its fonts."""
+        cls.font, cls._styles, cls._loaded = None, {}, {}
+        cls._share_fallbacks()
 
     @classmethod
-    def _add(
-        cls, atlas: FontAtlas, path: Path, fallbacks: FallbackFonts, *, bold: bool
-    ) -> imgui.ImFont:
-        face = atlas.add_file(str(path), cls.size, imgui.ImFontConfig())
-        merged = fallbacks.merge(bold=bold)
-        logger.info("terminal font: %s + %d fallbacks", path.name, merged)
-        return face
+    def wear(cls, face: TerminalFace) -> None:
+        """Draw terminals in ``face`` from here on; call it between frames.
+
+        A face that cannot be loaded whole changes nothing.
+
+        Raises:
+            FileNotFoundError: this machine does not have ``face``.
+            FontRejectedError: one of its files is not a font ImGui can read.
+        """
+        if face.name not in cls._loaded:
+            cls._loaded[face.name] = cls._load(face)
+            logger.info("terminal font: %s", face.files.regular.path)
+        worn = cls._loaded[face.name]
+        cls.font, cls._styles = worn.regular, worn.styles
+        cls._struck_twice = worn.struck_twice
+        cls._line_height = worn.line_height
+        cls._measure()
+
+    @classmethod
+    def resize(cls, points: float) -> None:
+        """Draw terminals at ``points`` to the em; call it between frames."""
+        cls._em = PointSize.to_pixels(points)
+        cls._measure()
 
     @classmethod
     def worn(cls) -> AbstractContextManager[None]:
-        """Draw a ``with`` block in the regular face, unchanged when it is missing.
+        """Draw a ``with`` block in the regular style, unchanged when it is missing.
 
-        The interface zoom is divided out: ImGui multiplies every font by it, and
-        the terminal keeps its own size. The desktop's scale still applies.
+        The size is the terminal's own, whatever the interface's. The desktop's
+        scale still applies.
         """
-        if cls.font is None:
-            return _WornFace(None, 0.0)
-        return _WornFace(cls.font, cls.size / imgui.get_style().font_scale_main)
+        return _WornFace(cls.font, cls.size)
 
     @classmethod
     def styled(cls, *, bold: bool, italic: bool) -> AbstractContextManager[None]:
-        """Draw a ``with`` block in the face for such text, at the size worn."""
-        return _WornFace(cls._styled.get((bold, italic)), 0.0)
+        """Draw a ``with`` block in one style, at the size worn."""
+        return cls._styles.get((bold, italic), cls._BARE)
+
+    @classmethod
+    def strikes(cls, *, bold: bool, italic: bool) -> tuple[float, ...]:
+        """Return how far along to draw such text, once for each strike.
+
+        There are two when the face has no bold and Lux makes one. They are a
+        whole number of device pixels apart, so the second is as sharp.
+        """
+        if (bold, italic) not in cls._struck_twice:
+            return cls._ONCE
+        density = imgui.get_io().display_framebuffer_scale.x
+        return (0.0, max(1, round(cls._em * density * cls._STRIKE_SHIFT)) / density)
+
+    @classmethod
+    def _load(cls, face: TerminalFace) -> _LoadedFace:
+        atlas = FontAtlas(imgui.get_io().fonts)
+        em = PointSize.TERMINAL.pixels  # any would do: ImGui draws at every size
+        try:
+            return _LoadedFace.add(face, atlas, em, cls._fallbacks)
+        except FontRejectedError:
+            if not cls._loaded:  # the shared bytes went with the refused face
+                cls._share_fallbacks()
+            raise
+
+    @classmethod
+    def _share_fallbacks(cls) -> None:
+        atlas = FontAtlas(imgui.get_io().fonts)
+        cls._fallbacks = FallbackFonts(atlas, PointSize.TERMINAL.pixels)
+
+    @classmethod
+    def _measure(cls) -> None:
+        cls.size = cls._em * cls._line_height
