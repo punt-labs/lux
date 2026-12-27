@@ -13,6 +13,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, ClassVar
 
 from punt_lux.display.terminal.block_element import ELEMENTS as BLOCKS
+from punt_lux.display.terminal.braille_element import BRAILLE
 from punt_lux.display.terminal.line_element import ARCS, LineElement
 
 if TYPE_CHECKING:
@@ -22,8 +23,10 @@ if TYPE_CHECKING:
 
 __all__ = ["CellGraphics"]
 
-# Light and heavy box lines, the rounded corners, then the block elements.
-_PAINTED = re.compile("([\u2500-\u2503\u250c-\u254b\u256d-\u2570\u2574-\u259f]+)")
+# Light and heavy box lines, the rounded corners, the block elements, then braille.
+_PAINTED = re.compile(
+    "([\u2500-\u2503\u250c-\u254b\u256d-\u2570\u2574-\u259f\u2801-\u28ff]+)"
+)
 
 
 class CellGraphics:
@@ -32,6 +35,7 @@ class CellGraphics:
     PATTERN: ClassVar[re.Pattern[str]] = _PAINTED
     _ELEMENTS: ClassVar[dict[str, BlockElement | LineElement]] = {
         **BLOCKS,
+        **BRAILLE,
         **{
             glyph: LineElement.named(glyph)
             for glyph in map(chr, range(0x2500, 0x2580))
@@ -45,6 +49,7 @@ class CellGraphics:
 
         A wide glyph or a cluster is one glyph from the font and stays whole.
         """
+        run.text = run.text.replace("\u2800", " ")  # blank braille: no glyph
         if run.wide or len(run.text) != run.ncells or not cls.PATTERN.search(run.text):
             return [run]
         if cls.PATTERN.fullmatch(run.text):  # every cell of an image in blocks

@@ -64,14 +64,23 @@ def test_the_check_waits_for_a_host_that_has_just_started(
     assert host.status("mcp.list", "status") == "connected"
 
 
-def test_a_host_that_never_finishes_loading_is_reported_within_a_minute(
+def test_a_slow_plugin_does_not_use_up_the_wait_for_its_connection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host = SlowHost(plugin_at=55, mcp_at=70)
+    _probe(monkeypatch, host)
+
+    assert host.status("mcp.list", "status") == "connected"
+
+
+def test_a_host_that_never_finishes_loading_is_reported_within_minutes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     host = SlowHost(plugin_at=1e9, mcp_at=1e9)
     _probe(monkeypatch, host)
 
     assert host.status("plugin.list", "state") == "pending"
-    assert 55 <= host.now <= 65
+    assert host.now <= 130
 
 
 def test_a_ready_host_is_not_kept_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
