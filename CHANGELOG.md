@@ -66,6 +66,10 @@
 - You can see where typing goes. When the selected frame takes no typing, the
   terminal that does has a thin line inside its border and a filled cursor. The
   cursor is hollow while Lux is not the active window.
+- On macOS, session start no longer fails when the plugin's list of old command
+  copies is missing or broken. It says so and carries on.
+- `make check` runs on a Mac. The OpenCode plugin's build finds npm in a Homebrew
+  directory, and the unit tests no longer assume Linux.
 - `install.sh` no longer fails when OpenCode has only just started. The check
   waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34.
   `lux doctor` now waits up to a minute for each step, and `install.sh` checks

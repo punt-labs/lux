@@ -83,8 +83,14 @@ remove_legacy_commands() {
 if [[ "$DEV_MODE" == "false" ]]; then
   deploy_command "$PLUGIN_ROOT/commands/lux.md" ||
     echo "session-start: cannot install lux.md in ${COMMANDS_DIR}" >&2
+  # bash 3.2, the macOS system bash, ends a set -e script when source fails,
+  # even inside an if. Turn errexit off around the load and read its status.
+  set +e
   # shellcheck source=plugin/hooks/legacy-commands.sh
-  if source "$(dirname "$0")/legacy-commands.sh"; then
+  source "$(dirname "$0")/legacy-commands.sh"
+  list_status=$?
+  set -e
+  if [[ $list_status -eq 0 ]]; then
     # Called on the left of || so errexit stays off inside it: the function
     # reports each outcome itself, and nothing in it may end the session.
     remove_legacy_commands || true
