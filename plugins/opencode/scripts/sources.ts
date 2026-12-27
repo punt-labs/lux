@@ -11,6 +11,8 @@ export const sources = execFileSync(
   { cwd: root, encoding: 'utf8' },
 )
   .split('\0')
+  // Pi has its own SDK, tsconfig and lint project under make check-plugin-pi.
+  .filter((path) => !path.startsWith('plugins/pi/'))
   .filter((path) => /\.[cm]?[jt]sx?$/.test(path))
   .sort()
 

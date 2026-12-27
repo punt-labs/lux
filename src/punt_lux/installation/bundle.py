@@ -89,6 +89,23 @@ class Bundle:
             raise RuntimeError("Lux plugin release integrity check failed")
         return f"{release}-{digest}", data
 
+    def installed_directory(self, target: str) -> Path:
+        """Check a managed package without creating it or following redirects."""
+        path = Path(target)
+        if not self.owns(target) or self.store.is_symlink():
+            raise RuntimeError("Unsafe Lux package store")
+        if path.is_symlink() or not path.is_dir():
+            raise RuntimeError("Unsafe or absent package directory")
+        return path
+
+    def verify_installed(self, target: Path) -> None:
+        """Verify a registered package against the wheel without staging any files."""
+        name, data = self._verified_archive()
+        if self.store.is_symlink() or target != self.store / name:
+            raise RuntimeError("Lux package does not match this release")
+        with ZipFile(BytesIO(data)) as archive:
+            self._verify(archive, target)
+
     def stage_release(self) -> Path:
         """Check the release digest and every extracted file before activation."""
         name, data = self._verified_archive()

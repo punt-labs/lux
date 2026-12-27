@@ -70,7 +70,7 @@ class RootCommands:
     def doctor(
         socket: str | None = typer.Option(None, "--socket", "-s", help="Socket path"),
         *,
-        host: Literal["claude", "opencode", "both", "none"] = "claude",
+        host: Literal["claude", "opencode", "pi", "both", "none"] = "claude",
         # Accepted for surface parity; verbose/quiet not currently distinguished
         # in this command, and its output has no JSON payload yet.
         json_out: JsonFlag = False,
@@ -140,6 +140,11 @@ class RootCommands:
         from punt_lux.service.doctor_checks import EnvironmentChecks
         from punt_lux.service.opencode_doctor import OpenCodeDoctor
 
+        if host == "pi":
+            from punt_lux.service.pi_doctor import PiDoctor
+
+            PiDoctor(_check).report()
+            return
         if host in ("claude", "both"):
             EnvironmentChecks(_check, PLUGIN_ID).plugin()
         if host in ("opencode", "both"):
