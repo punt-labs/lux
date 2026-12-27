@@ -1,0 +1,71 @@
+results:
+    - mission: m-2026-12-27-103
+      round: 1
+      created_at: "2026-12-27T04:33:56Z"
+      author: dna
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: DESIGN.md
+          added: 74
+          removed: 0
+        - path: README.md
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/fonts.py
+          added: 126
+          removed: 77
+        - path: src/punt_lux/display/menus/fonts_menu.py
+          added: 133
+          removed: 0
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 8
+          removed: 12
+        - path: src/punt_lux/display/menus/repeat_item.py
+          added: 51
+          removed: 0
+        - path: src/punt_lux/display/menus/window_preferences.py
+          added: 6
+          removed: 6
+        - path: src/punt_lux/display/render_loop.py
+          added: 2
+          removed: 3
+        - path: src/punt_lux/display/settings/__init__.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/display/settings/setting.py
+          added: 9
+          removed: 2
+        - path: src/punt_lux/display/settings/store.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/window_settings.py
+          added: 16
+          removed: 18
+        - path: tests/display/menus/test_fonts_menu.py
+          added: 130
+          removed: 0
+        - path: tests/display/settings/test_store.py
+          added: 47
+          removed: 12
+        - path: tests/display/test_fonts.py
+          added: 76
+          removed: 55
+      evidence:
+        - name: make check-oo check-coupling check-suppressions check-layers (ratchet 0.15.0), no blessing
+          status: pass
+        - name: make lint; make type
+          status: pass
+        - name: 'pytest tests/display tests/display_dock tests/display_picker tests/render and markdown font tests: no failures, 1 skip (Linux only)'
+          status: pass
+        - name: menu driven on an isolated instance, screenshots read; default text, table, markdown and buttons pixel-identical to before.png
+          status: pass
+      open_questions:
+        - The full make check was not run, by instruction; Linux was not seen on screen.
+        - 34 of the 49 changed files, 4 of them ratchet files, are outside the write set; the source ones are listed in the report to the leader.
+      prose: |
+        Commit 07c4ddd5 on feat/fonts-menu. Design in DES-152.
+        The change also touches files outside the write set: setup.py, theme/scale.py,
+        heading_hit.py, the markdown font and context modules, docs/user-guide.md,
+        their tests and the ratchet files. New modules interface_face.py,
+        interface_font.py and loaded_face.py; packaged_fonts.py is removed.

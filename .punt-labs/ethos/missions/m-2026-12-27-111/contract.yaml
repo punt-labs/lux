@@ -1,0 +1,33 @@
+mission_id: m-2026-12-27-111
+status: closed
+type: report
+created_at: "2026-12-27T15:50:11Z"
+updated_at: "2026-12-27T21:31:12Z"
+closed_at: "2026-12-27T21:31:12Z"
+leader: claude
+worker: edt
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T15:50:11Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-2355
+write_set:
+    - .tmp/review-terminal-font-choice.md
+success_criteria:
+    - findings reported with severity and file:line references
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 150
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Review the terminal-font-choice implementation
+
+    Worktree .tmp/worktrees/terminal-font-choice, branch feat/terminal-font-choice, based on the Fonts menu branch. Adds the terminal's face and size to Lux > Fonts as a second FontChoice. Builds on DES-152, DES-141 and ADR-0012.
+pipeline: quick-2026-12-27-f6e20d
+depends_on:
+    - m-2026-12-27-110
