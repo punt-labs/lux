@@ -50,9 +50,9 @@ class GlyphFit:
 
 
 class GlyphFits:
-    """Measure each glyph once per font size and cell width."""
+    """Measure each glyph once per font size, cell width and pixel density."""
 
-    _fits: dict[tuple[str, float, float], GlyphFit]
+    _fits: dict[tuple[str, float, float, float], GlyphFit]
     __slots__ = ("_fits",)
 
     def __new__(cls) -> Self:
@@ -61,7 +61,8 @@ class GlyphFits:
         return self
 
     def of(self, glyph: str, size: float, cell_w: float) -> GlyphFit:
-        key = (glyph, size, cell_w)
+        # advances are rounded to device pixels, so a new density is a new fit
+        key = (glyph, size, cell_w, imgui.get_io().display_framebuffer_scale.x)
         if (fit := self._fits.get(key)) is None:
             fit = self._fits[key] = GlyphFit.measure(glyph, size, cell_w)
         return fit

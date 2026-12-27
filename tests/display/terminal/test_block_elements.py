@@ -485,3 +485,52 @@ def test_a_shrunk_letter_stands_on_the_baseline_of_its_neighbours(
     ink = screen.ink()
     plain, shrunk = (max(y for _, y in ink[i : i + 4]) for i in (0, 4))
     assert shrunk == pytest.approx(plain, abs=0.5)
+
+
+def _vertices(text: CellText, density: float) -> list[tuple[float, float]]:
+    """Return the vertices ``text`` makes for a wide-fallback line at ``density``."""
+    imgui.get_io().display_framebuffer_scale = imgui.ImVec2(density, density)
+    imgui.new_frame()
+    imgui.set_next_window_pos(imgui.ImVec2(0, 0))  # or the line is clipped away
+    imgui.set_next_window_size(imgui.ImVec2(800, 600))
+    imgui.begin("terminal")
+    imgui.push_font(TerminalFont.font, TerminalFont.size)
+    cell_w = CellGrid.for_current_font(imgui.ImVec2(0, 0)).cell_w
+    line = "\u0416" * 40 + "|"
+    dl = imgui.get_window_draw_list()
+    first = len(dl.vtx_buffer)
+    run = Run(0, line, len(line), _INK)
+    text.draw(dl, cell_w, imgui.ImVec2(16, 32), 0xFF0000FF, run)
+    buffer = dl.vtx_buffer
+    made = [(buffer[i].pos.x, buffer[i].pos.y) for i in range(first, len(buffer))]
+    imgui.pop_font()
+    imgui.end()
+    imgui.end_frame()
+    return made
+
+
+@pytest.fixture
+def zoomed_out(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Load the fonts at Lux's zoom 0.8, where 1x and 2x share a 6 px cell."""
+    imgui.create_context()
+    io = imgui.get_io()
+    io.set_ini_filename(None)
+    io.display_size = imgui.ImVec2(800.0, 600.0)
+    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    imgui.get_style().font_scale_main = 0.8
+    io.fonts.add_font_default_bitmap()  # named, so the zoom cannot change it
+    monkeypatch.setattr(TerminalFont, "font", None)
+    TerminalFont.load()
+    yield
+    imgui.destroy_context()
+
+
+@pytest.mark.usefixtures("zoomed_out")
+def test_a_glyph_is_measured_again_when_the_display_density_changes() -> None:
+    moved = CellText()
+    _vertices(moved, 1.0)
+
+    expected = _vertices(CellText(), 2.0)
+
+    assert len(expected) == 41 * 4  # every glyph was drawn
+    assert _vertices(moved, 2.0) == expected
