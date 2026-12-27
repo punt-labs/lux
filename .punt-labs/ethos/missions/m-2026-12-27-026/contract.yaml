@@ -1,0 +1,133 @@
+mission_id: m-2026-12-27-026
+status: escalated
+type: implement
+created_at: "2026-12-27T09:40:04Z"
+updated_at: "2026-12-27T09:50:05Z"
+closed_at: "2026-12-27T09:50:05Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T09:40:04Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2640
+write_set:
+    - src/punt_lux/hub/handshake_connector.py
+    - src/punt_lux/hub/cross_host_connector.py
+    - src/punt_lux/hub/cross_host_link.py
+    - src/punt_lux/hub/display_link.py
+    - src/punt_lux/hub/hub.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/machine_name.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/hub_id.py
+    - tests/wire/model/
+success_criteria:
+    - A test that fails on main proves no name lookup runs between Ready and Connect
+    - A Hub process looks its name up once, with a test
+    - The three cross-host tests pass while every lookup takes 5.2 seconds
+    - Test connections and imports still do no lookup
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2640. Connecting the Hub to the Display can pause for about 5 seconds.
+
+    Worktree: .claude/worktrees/slow-name-lookup, branch fix/slow-name-lookup.
+
+    CAUSE, measured. HandshakeConnector reads the Display's Ready message, and only then
+    works out the Hub's identity: _hub_token calls HubId.current(), which calls
+    MachineName.resolve() and socket.getfqdn(). That lookup normally takes 4 to 23 ms, but
+    5.1 to 5.4 s when a DNS packet is lost. The Display waits for the Hub's Connect message
+    all that time. Hub.hostname looks the same name up again, on first use.
+
+    WANTED. A slow lookup never happens between the Display's Ready message and the Hub's
+    Connect message, on either transport, and a Hub process looks the name up once. Decide
+    where the name is resolved and who holds it. Prefer that a slow lookup does not delay
+    the window appearing at all, if that is simple; if it is not, say what it would take.
+    The name a Hub declares must stay the same for the life of the process, the Hub and the
+    handshake must agree on it, and MachineName's rules for names that cannot be declared
+    stay as they are. Test connections (kind "test") must still do no lookup, and importing
+    the packages must do none (tests/hub/test_imports.py, tests/client/test_imports.py).
+
+    KNOWN FAILING PROOF. With socket.gethostbyaddr made to sleep 5.2 s, these fail every
+    time in tests/wire/model/test_cross_host_connector.py:
+    test_a_trusted_hub_completes_the_handshake,
+    test_dial_cross_host_builds_a_connectable_display_link,
+    test_an_ipv6_display_is_reachable. Write your own regression test for the ordering (no
+    real 5 s sleep in the suite). Those three must pass with the slow lookup too; the leader
+    will rerun them that way. Do not weaken them or stub the name to make them pass.
+
+    READ FIRST: DESIGN.md DES-089 and DES-090 (what HubId is), and grep the headings for
+    later amendments. Cite what you build on.
+
+    RATCHET. You may run make update-oo and make update-coupling before a commit; the
+    pre-commit hook needs them. A refused update is reported to the leader.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

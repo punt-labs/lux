@@ -1,0 +1,87 @@
+results:
+    - mission: m-2026-12-27-027
+      round: 1
+      created_at: "2026-12-27T10:05:41Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/hub_id.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/machine_name.py
+          added: 27
+          removed: 1
+        - path: src/punt_lux/hub/handshake_connector.py
+          added: 3
+          removed: 5
+        - path: src/punt_lux/hub/hub.py
+          added: 2
+          removed: 8
+        - path: src/punt_lux/hub/hub_lifespan.py
+          added: 14
+          removed: 0
+        - path: tests/conftest.py
+          added: 9
+          removed: 0
+        - path: tests/hub/test_hub_lifespan.py
+          added: 112
+          removed: 0
+        - path: tests/wire/model/test_hub_hostname.py
+          added: 11
+          removed: 2
+        - path: tests/wire/model/test_machine_name.py
+          added: 49
+          removed: 0
+      evidence:
+        - name: 7 new tests failed before the change and pass after
+          status: pass
+        - name: 'pytest tests/wire/model tests/hub tests/client/test_imports.py and 3 operations files: exit 0'
+          status: pass
+        - name: 'cross-host file with every lookup taking 5.2 s: 11 passed'
+          status: pass
+        - name: integration test_hub_lifespan (real Hub, SIGTERM) passed
+          status: pass
+        - name: 'make lint type check-oo check-coupling check-suppressions: pass'
+          status: pass
+        - name: 'demo stack: Hub started, connected, scene shown, stopped'
+          status: pass
+        - name: 'make check full gate: not run'
+          status: skip
+      open_questions:
+        - A failed lookup that raises is not held, so the next caller retries. A DNS failure that getfqdn absorbs returns the plain hostname, which is held for the life of the process
+    - mission: m-2026-12-27-027
+      round: 2
+      created_at: "2026-12-27T10:20:53Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/machine_name.py
+          added: 76
+          removed: 2
+        - path: src/punt_lux/hub/hub_lifespan.py
+          added: 21
+          removed: 9
+        - path: tests/hub/test_hub_lifespan.py
+          added: 37
+          removed: 0
+        - path: tests/wire/model/test_machine_name.py
+          added: 96
+          removed: 1
+      evidence:
+        - name: new tests failed before the change (RememberedName did not exist) and pass after
+          status: pass
+        - name: 'pytest tests/wire/model tests/hub client imports and broad-catch test: exit 0'
+          status: pass
+        - name: integration test_hub_lifespan passed
+          status: pass
+        - name: 'restart_gap.py, 5.2 s lookups: first start 5 s to connect, both restarts under 1 s, no pause added'
+          status: pass
+        - name: 'make lint type check-oo check-coupling check-suppressions: pass'
+          status: pass
+        - name: 'make check full gate: not run'
+          status: skip
+      open_questions:
+        - A first lookup that fails stores the plain name; the next start declares it and stores the full name for the one after
+        - A machine that really loses its domain but keeps its hostname keeps the old full name until the machine-name file is deleted
