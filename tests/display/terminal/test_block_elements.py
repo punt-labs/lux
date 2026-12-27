@@ -93,6 +93,11 @@ class Screen:
             for v, colour in zip(drawn, self.colours, strict=True)
             if colour == _INK
         ]
+        self.atlas_places = [
+            (v.uv.x, v.uv.y)
+            for v, colour in zip(drawn, self.colours, strict=True)
+            if colour == _INK
+        ]
         imgui.pop_font()
         imgui.end()
         imgui.end_frame()

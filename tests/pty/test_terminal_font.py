@@ -68,7 +68,9 @@ def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> 
     assert [path for path in paths if path in faces] == faces
     # each fallback file is read once, and its bytes shared by the other faces
     others = [path for path in paths if path not in faces]
-    assert sorted(others) == sorted(linux if fallbacks else set())
+    # the bundled icons are always asked for, so that a missing file is reported
+    system = linux if fallbacks else set[str]()
+    assert sorted(others) == sorted({str(FallbackFonts.ICONS), *system})
     assert atlas.add_font.call_count == 3 * len(others)
     for call in atlas.add_font_from_file_ttf.call_args_list:
         if call.args[0] in faces:
