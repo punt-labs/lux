@@ -17,7 +17,7 @@ that the next reader needs. Remove redundant prose and commented-out code.
 
 ## PY-DOC-2: Comments and docstrings never narrate the development process
 
-Do not cite issue trackers (IDs or links), PRs, review findings,
+Do not cite issue trackers (IDs or links), beads, PRs, review findings,
 development phases, or plans. Do not narrate edits or past implementations
 ("now uses X", "used to do X, now does Y"). Keep that history in commits, PRs,
 the issue tracker, or the changelog.
@@ -42,7 +42,10 @@ when they convey information the caller needs:
   it escapes, including errors propagated from callees. Omit an empty section.
 
 Every registered MCP tool needs a docstring, even if its implementation has a
-private name. Models can read these docstrings at runtime, so give them a
-fuller contract: when to use the tool, how to supply inputs, what the result
-means, and when to expect errors. Keep the contract accurate without
-duplicating type annotations or narrating edits.
+private name. The model reads it at runtime as the tool's description, and in
+lux sees it only up to its first section. So an MCP tool docstring is one
+paragraph of at most 500 characters, with no sections and no blank lines
+(DES-112). That paragraph says when to use the tool, what each input is, what
+the result means, and when errors come, without repeating type annotations or
+narrating edits. Reference material, such as field lists and examples, goes in
+a skill such as `lux:elements`.

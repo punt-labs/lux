@@ -14,6 +14,8 @@ touch disjoint data is doing multiple jobs and should be split.
 
 **Computation**: For each pair of instance methods (excluding static and
 class methods), check whether their `self._*` attribute sets intersect.
+A method also uses the fields of every method it calls through `self`, and
+public fields count as well as `_` ones.
 LCOM = (pairs with empty intersection) / (total pairs). Range 0.0
 (perfectly cohesive) to 1.0 (no methods share any data). Classes with
 0 or 1 instance methods have LCOM 0.0 (trivially cohesive).
@@ -25,7 +27,7 @@ LCOM = (pairs with empty intersection) / (total pairs). Range 0.0
 
 **Tooling**:
 
-- `tools/oo_coupling.py` — `max_lcom` and `avg_lcom` metrics
+- `oo-ratchet coupling` — `max_lcom` and `avg_lcom` metrics
 - LLM review: classes with LCOM > 0.5 are candidates for splitting even
   if they pass the threshold
 
@@ -50,7 +52,7 @@ class has multiple responsibilities and should be decomposed.
 **Tooling**:
 
 - LLM review: examine LCOM > 0.5 classes and identify disjoint clusters
-- Future: automated cluster detection in `oo_coupling.py`
+- Future: automated cluster detection in `oo-ratchet coupling`
 
 ## PL-CO-3: Module Cohesion
 
@@ -68,5 +70,5 @@ not a cohesive unit.
 
 **Tooling**:
 
-- `tools/oo_coupling.py` — `pkg_cohesion` metric at the package level
+- `oo-ratchet coupling` — `pkg_cohesion` metric at the package level
 - LLM review: modules with 3+ classes that don't reference each other
