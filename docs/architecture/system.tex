@@ -132,7 +132,7 @@ writes a report to a program that set mode 2031, and OSC 10 and 11 reports to
 a tmux client that leads the foreground group, has canonical input and echo
 off, and has asked for colours.
 
-A launcher's session whose program exits non-zero, or within five seconds, is
+A launcher's session whose program exits non-zero is
 \emph{held}: its frame and output stay, ending with the exit status, until the
 user closes the frame. A shell, and a program ended by Ctrl-C, are never held,
 unless the program never started (its directory or its shell was unusable),

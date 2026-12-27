@@ -457,9 +457,11 @@ as `.` means the directory you run the command from. With `--host`, give a
 full path or one starting with `~`. A relative `cwd` written in the file is
 taken from your home directory.
 
-The menu follows the file while Lux runs. When a program fails or exits
-within 5 seconds, or its directory cannot be entered, its frame stays with
-the output and `[process exited: status N]` until you close it.
+The menu follows the file while Lux runs. When a program fails, or its
+directory cannot be entered, its frame stays with the output and
+`[process exited: status N]` until you close it. When a program succeeds its
+frame closes at once, so a command that prints and ends, such as `df -h`,
+needs a pager to stay readable: `df -h | less`.
 
 Shells keep running when the window restarts or closes, and when Lux is
 upgraded. `lux terminal restart` moves them to the newly installed version and
@@ -471,8 +473,8 @@ the terminal service. A terminal service from Lux 0.41 or earlier cannot hand
 its shells over, so the first restart after upgrading from one ends them.
 
 Several frames can show the same shell, and the last one to type or resize it sets
-its size. `lux terminal status` shows the service state without starting
-anything.
+its size. `lux terminal status` says whether the service runs, how many
+terminals it holds and how many have a frame in Lux. It starts nothing.
 
 ## Changing the Keyboard Shortcuts
 

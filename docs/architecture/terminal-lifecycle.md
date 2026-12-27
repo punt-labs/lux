@@ -56,9 +56,8 @@ Session states in the daemon: `running`, then `held` or `exited`, then removed.
 (`failed` and `closed` are internal cleanup states.)
 
 A `held` session is one whose launcher's program failed. It keeps its frame and
-screen until the user closes it. It exits non-zero, or within 5 seconds of
-starting, or is hung up for outliving its terminal by 1 second, or when it
-never started (its directory cannot be entered, or its shell cannot be run).
+screen until the user closes it. It exits non-zero, or is
+hung up for outliving its terminal by 1 second, or never started (its directory cannot be entered, or its shell cannot be run).
 Apart from that last case, a shell (a
 session with no command) is never held, nor is a program ended by Ctrl-C.
 `held` sends no `CLOSE` and no `ended`, takes no input, still resizes, keeps its

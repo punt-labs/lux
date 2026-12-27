@@ -46,6 +46,11 @@
 
 ### Changed
 
+- A program started from a launcher closes its frame when it succeeds, however
+  quickly it ends. A program that fails keeps its frame and output, as before.
+  End a command that only prints with a pager, such as `df -h | less`.
+- `lux terminal status` says how many terminals the service holds and how many
+  have a frame in Lux.
 - Terminals draw in JetBrains Mono, which now comes with Lux, with real bold and
   italic letters. The text is 13 pt on macOS and 12 pt on Linux, so a terminal of
   the same size in columns and rows is a little larger on screen. Terminal text

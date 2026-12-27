@@ -52,7 +52,7 @@ anything still refers to it.
 \begin{zed}
   DSTATE ::= running | awaiting | held | exited \\
   KIND ::= shellKind | launcherKind \\
-  STATUS ::= stFailed | stQuick | stClean | stInterrupt | stHungUp \\
+  STATUS ::= stFailed | stClean | stInterrupt | stHungUp \\
   RPHASE ::= ready | gone \\
   SYNC ::= synced | unsynced | listing \\
   WATCH ::= wnone | wpending | wacked
@@ -65,10 +65,10 @@ session is not finished. It sends no \texttt{CLOSE} and no \texttt{ended}
 notice, the finish deadline never applies to it, it keeps its label and its
 slot, it takes no input but still resizes, and a restarted Display may attach
 to it (\texttt{docs/architecture/terminal-launchers.md}, DES-139). It is
-entered when the child's status is failing, or zero within 5 seconds of the
-start, or when the child is hung up for outliving its terminal by 1 second. A
+entered when the child's status is failing, or when the child is hung up for
+outliving its terminal by 1 second. A
 shell, and a program ended by Ctrl-C, are never held. A shell that never
-started is held, and this model does not cover that case. The two clocks are
+started is held, and this model does not cover that case. The clock is
 abstracted to the values of \texttt{STATUS}. Resize and input change no state
 of this model.
 \texttt{exited} is the daemon's draining state: the program has ended
@@ -230,18 +230,18 @@ signalled and nobody is told. The daemon still lists and attaches the session.
   used' = used \\
   n? \in \dom daemon \\
   dstate~n? = awaiting \\
-  n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \} \implies
+  n? \in launched \land st? \in \{ stFailed , stHungUp \} \implies
     outcome' = outcome \oplus \{ n? \mapsto st? \} \\
-  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+  \lnot (n? \in launched \land st? \in \{ stFailed , stHungUp \})
     \implies outcome' = outcome \\
-  n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \} \implies
+  n? \in launched \land st? \in \{ stFailed , stHungUp \} \implies
     dstate' = dstate \oplus \{ n? \mapsto held \} \land endedEv' = endedEv \\
-  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+  \lnot (n? \in launched \land st? \in \{ stFailed , stHungUp \})
     \implies dstate' = dstate \oplus \{ n? \mapsto exited \} \\
-  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+  \lnot (n? \in launched \land st? \in \{ stFailed , stHungUp \})
     \land watch = wacked \implies
     endedEv' = endedEv \cup \{ (n? , daemon~n?) \} \\
-  \lnot (n? \in launched \land st? \in \{ stFailed , stQuick , stHungUp \})
+  \lnot (n? \in launched \land st? \in \{ stFailed , stHungUp \})
     \land watch \neq wacked \implies endedEv' = endedEv \\
   daemon' = daemon \\
   scene' = scene \\
@@ -259,9 +259,8 @@ signalled and nobody is told. The daemon still lists and attaches the session.
 
 The child is reaped, or was hung up because it outlived its terminal by one
 second (\texttt{stHungUp}). \texttt{stFailed} is a non-zero status,
-\texttt{stQuick} status zero within five seconds of the start,
-\texttt{stClean} status zero later, and \texttt{stInterrupt} SIGINT or status
-130. A launcher is held on the first two and on a hang-up. A shell never is.
+\texttt{stClean} status zero, and \texttt{stInterrupt} SIGINT or status
+130. A launcher is held on a failure and on a hang-up. A shell never is.
 
 \begin{schema}{SweepClose}
   \Delta Sys \\
