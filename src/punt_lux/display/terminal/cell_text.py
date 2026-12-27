@@ -6,14 +6,13 @@ from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import ImVec2, imgui
 
+from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.terminal.run_pieces import RunPieces
 
 if TYPE_CHECKING:
     from punt_lux.display.terminal.model import Run
 
 __all__ = ["CellText"]
-
-_BOLD_OFFSET = 0.6  # px; double-strike until a bold face is loaded
 
 
 class CellText:
@@ -36,8 +35,6 @@ class CellText:
         """
         if run.painted:
             return
-        pieces = tuple(self._pieces.of(run, cell_w))
-        for strike in (0.0, _BOLD_OFFSET) if run.bold else (0.0,):
-            for first, piece, fit in pieces:
-                left = ImVec2(at.x + strike + first * cell_w, at.y)
-                fit.draw(dl, left, ink, piece)
+        with TerminalFont.styled(bold=run.bold, italic=run.italic):
+            for first, piece, fit in self._pieces.of(run, cell_w):
+                fit.draw(dl, ImVec2(at.x + first * cell_w, at.y), ink, piece)

@@ -155,6 +155,7 @@ def font(
     imgui.get_style().font_scale_dpi = request.param
     io.fonts.add_font_default()
     monkeypatch.setattr(TerminalFont, "font", None)
+    monkeypatch.setattr(TerminalFont, "_styled", {})
     TerminalFont.load()
     yield
     imgui.destroy_context()
@@ -435,13 +436,19 @@ def test_letters_stay_evenly_spaced_on_a_dense_display_beside_an_accent() -> Non
     assert [left for left, _ in accented[:15]] == [left for left, _ in plain[:15]]
 
 
-def _calls(text: str, *, cell: float | None = None) -> list[tuple[str, int]]:
+def _calls(
+    text: str,
+    *,
+    cell: float | None = None,
+    bold: bool = False,
+    italic: bool = False,
+) -> list[tuple[str, int]]:
     """Return each call made to draw ``text``, with the cell it starts in."""
     imgui.new_frame()
     imgui.push_font(TerminalFont.font, TerminalFont.size)
     cell_w = cell or CellGrid.for_current_font(imgui.ImVec2(0, 0)).cell_w
     canvas = Mock()
-    run = Run(0, text, len(text), _INK)
+    run = Run(0, text, len(text), _INK, bold, italic)
     CellText().draw(canvas, cell_w, imgui.ImVec2(0, 0), 0, run)
     imgui.pop_font()
     imgui.end_frame()
@@ -526,6 +533,7 @@ def same_cell_at_both_densities(
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     io.fonts.add_font_default_bitmap()  # named, so the density cannot change it
     monkeypatch.setattr(TerminalFont, "font", None)
+    monkeypatch.setattr(TerminalFont, "_styled", {})
     monkeypatch.setattr(TerminalFont, "size", 14.0 * TerminalFont.LINE_HEIGHT)
     TerminalFont.load()
     yield
@@ -541,3 +549,55 @@ def test_a_glyph_is_measured_again_when_the_display_density_changes() -> None:
 
     assert len(expected) == 41 * 4  # every glyph was drawn
     assert _vertices(moved, 2.0) == expected
+
+
+@pytest.mark.usefixtures("font")
+def test_bold_text_is_drawn_once() -> None:
+    plain = Screen("bold", LuxTheme.dark()).ink()
+
+    bold = Screen("\x1b[1mbold", LuxTheme.dark()).ink()
+
+    assert len(bold) == len(plain) == 4 * 4  # a quad a letter
+
+
+@pytest.mark.parametrize("sgr", ["1", "3", "1;3"])
+@pytest.mark.usefixtures("font")
+def test_styled_text_has_shapes_of_its_own_in_the_same_cells(sgr: str) -> None:
+    plain = Screen("Hamburg", LuxTheme.dark())
+
+    styled = Screen(f"\x1b[{sgr}mHamburg", LuxTheme.dark())
+
+    assert styled.ink() != plain.ink()
+    _assert_in_cells(styled, [(col, 1) for col in range(7)])
+
+
+@pytest.mark.parametrize("sgr", ["1", "3", "1;3"])
+@pytest.mark.usefixtures("wide_fallback", "font")
+def test_a_wide_symbol_in_styled_text_stays_in_its_cell(sgr: str) -> None:
+    plain_first = f"{_WIDE[0]}\x1b[{sgr}ma{_WIDE[0]}{_WIDE[0]}b"
+
+    screen = Screen(plain_first, LuxTheme.dark())
+
+    _assert_in_cells(screen, [(col, 1) for col in range(5)])
+
+
+@pytest.mark.parametrize("bold", [False, True], ids=["", "bold"])
+@pytest.mark.parametrize("italic", [False, True], ids=["", "italic"])
+@pytest.mark.usefixtures("font")
+def test_a_letter_that_leans_out_of_its_cell_keeps_its_size(
+    bold: bool, italic: bool
+) -> None:
+    drawn = _calls("a\u0416a", bold=bold, italic=italic)
+
+    assert [text for text, _ in drawn] == ["a\u0416a"]
+
+
+@pytest.mark.parametrize("bold", [False, True], ids=["", "bold"])
+@pytest.mark.parametrize("italic", [False, True], ids=["", "italic"])
+@pytest.mark.usefixtures("font")
+def test_a_symbol_that_leans_out_of_its_cell_is_drawn_apart_to_fit(
+    bold: bool, italic: bool
+) -> None:
+    drawn = _calls("a\u25b2a", bold=bold, italic=italic)
+
+    assert [text for text, _ in drawn] == ["a", "\u25b2", "a"]

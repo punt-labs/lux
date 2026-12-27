@@ -1,16 +1,15 @@
 """The terminal's monospace font: JetBrains Mono, bundled with Lux.
 
 A terminal needs a strictly fixed-width face, and the interface's is
-proportional. JetBrains Mono ships in the package, so a terminal looks the same
+proportional. Its four faces ship in the package, so a terminal looks the same
 on every machine. System faces are merged in for the characters it lacks.
 """
 
 from __future__ import annotations
 
 import logging
-from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Final
+from typing import TYPE_CHECKING, ClassVar, Final, Self, final
 
 from imgui_bundle import imgui
 
@@ -18,49 +17,98 @@ from punt_lux.display.point_size import PointSize
 from punt_lux.display.terminal.fallback_fonts import FallbackFonts
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from contextlib import AbstractContextManager
+    from types import TracebackType
 
 __all__ = ["TerminalFont"]
 
 logger = logging.getLogger(__name__)
 
-_MONO: Final = (
-    Path(__file__).parents[1] / "fonts/jetbrains_mono/JetBrainsMono-Regular.ttf"
-)
+_FACES: Final = Path(__file__).parents[1] / "fonts/jetbrains_mono"
 
 
+class _WornFace:
+    """Push a face for a ``with`` block when there is one; pop it on the way out.
+
+    Entered for every run of text, where a generator would cost far more.
+    """
+
+    _face: imgui.ImFont | None
+    _size: float  # 0.0 keeps the size in use
+    __slots__ = ("_face", "_size")
+
+    def __new__(cls, face: imgui.ImFont | None, size: float) -> Self:
+        self = super().__new__(cls)
+        self._face = face
+        self._size = size
+        return self
+
+    def __enter__(self) -> None:
+        if self._face is not None:
+            imgui.push_font(self._face, self._size)
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        if self._face is not None:
+            imgui.pop_font()
+
+
+@final
 class TerminalFont:
-    """Loads the terminal font into the atlas once, and wears it to draw text."""
+    """Loads the terminal's four faces into the atlas once, and wears them."""
 
-    LINE_HEIGHT: ClassVar[float] = 1.32  # ascent plus descent of the face, in ems
-    font: ClassVar[imgui.ImFont | None] = None
+    # Whether the text is bold, and italic.
+    FILES: ClassVar[dict[tuple[bool, bool], Path]] = {
+        (False, False): _FACES / "JetBrainsMono-Regular.ttf",
+        (True, False): _FACES / "JetBrainsMono-Bold.ttf",
+        (False, True): _FACES / "JetBrainsMono-Italic.ttf",
+        (True, True): _FACES / "JetBrainsMono-BoldItalic.ttf",
+    }
+    LINE_HEIGHT: ClassVar[float] = 1.32  # ascent plus descent of the faces, in ems
+    font: ClassVar[imgui.ImFont | None] = None  # the regular face
+    _styled: ClassVar[dict[tuple[bool, bool], imgui.ImFont]] = {}
     # ImGui sizes a face by its line height, and points name its em.
     size: ClassVar[float] = PointSize.TERMINAL.pixels * LINE_HEIGHT
 
     @classmethod
     def load(cls) -> None:
-        """Add the font to ImGui's atlas. Call from the font-loading callback."""
-        if not _MONO.exists():
-            logger.warning("terminal font not found at %s; using the UI font", _MONO)
+        """Add the faces to ImGui's atlas. Call from the font-loading callback."""
+        regular, *styled = cls.FILES.items()
+        if not regular[1].exists():
+            logger.warning("no terminal font at %s; using the UI font", regular[1])
             return
-        atlas = imgui.get_io().fonts
-        cls.font = atlas.add_font_from_file_ttf(str(_MONO), cls.size)
-        merged = FallbackFonts(atlas, PointSize.TERMINAL.pixels).merge()
-        logger.info("terminal font: %s + %d fallbacks", _MONO.name, merged)
+        fallbacks = FallbackFonts(imgui.get_io().fonts, PointSize.TERMINAL.pixels)
+        cls.font = cls._add(regular[1], fallbacks, bold=False)
+        cls._styled = {}
+        for (bold, italic), path in styled:
+            if path.exists():
+                cls._styled[bold, italic] = cls._add(path, fallbacks, bold=bold)
+            else:
+                logger.warning("no terminal font at %s; using the regular face", path)
 
     @classmethod
-    @contextmanager
-    def worn(cls) -> Generator[None]:
-        """Draw what follows in the terminal font, or unchanged when it is missing.
+    def _add(cls, path: Path, fallbacks: FallbackFonts, *, bold: bool) -> imgui.ImFont:
+        face = imgui.get_io().fonts.add_font_from_file_ttf(str(path), cls.size)
+        merged = fallbacks.merge(bold=bold)
+        logger.info("terminal font: %s + %d fallbacks", path.name, merged)
+        return face
+
+    @classmethod
+    def worn(cls) -> AbstractContextManager[None]:
+        """Draw a ``with`` block in the regular face, unchanged when it is missing.
 
         The interface zoom is divided out: ImGui multiplies every font by it, and
         the terminal keeps its own size. The desktop's scale still applies.
         """
         if cls.font is None:
-            yield
-            return
-        imgui.push_font(cls.font, cls.size / imgui.get_style().font_scale_main)
-        try:
-            yield
-        finally:
-            imgui.pop_font()
+            return _WornFace(None, 0.0)
+        return _WornFace(cls.font, cls.size / imgui.get_style().font_scale_main)
+
+    @classmethod
+    def styled(cls, *, bold: bool, italic: bool) -> AbstractContextManager[None]:
+        """Draw a ``with`` block in the face for such text, at the size worn."""
+        return _WornFace(cls._styled.get((bold, italic)), 0.0)

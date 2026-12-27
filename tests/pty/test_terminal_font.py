@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import struct
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 from imgui_bundle import imgui
@@ -35,12 +36,13 @@ def test_menlo_precedes_the_cjk_face_for_cyrillic_and_greek() -> None:
 
 @pytest.mark.parametrize("fallbacks", [False, True])
 def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> None:
-    available = {str(font._MONO)}
+    faces = [str(path) for path in font.TerminalFont.FILES.values()]
+    available = set(faces)
     linux = {face.path for face in FallbackFonts.FACES if face.path.startswith("/usr/")}
     assert linux
     if fallbacks:
         available.update(linux)
-    atlas = Mock()
+    atlas = MagicMock()
 
     def exists(path: Path) -> bool:
         return str(path) in available
@@ -56,12 +58,18 @@ def test_terminal_font_merges_only_existing_linux_fallbacks(fallbacks: bool) -> 
         ),
         patch("imgui_bundle.imgui.ImFontConfig", side_effect=Mock),
         patch.object(font.TerminalFont, "font"),
+        patch.object(font.TerminalFont, "_styled", {}),
     ):
         font.TerminalFont.load()
     paths = [call.args[0] for call in atlas.add_font_from_file_ttf.call_args_list]
-    assert paths[0] == str(font._MONO)
-    assert set(paths[1:]) == (linux if fallbacks else set())
-    for call in atlas.add_font_from_file_ttf.call_args_list[1:]:
+    assert [path for path in paths if path in faces] == faces
+    # each fallback file is read once, and its bytes shared by the other faces
+    others = [path for path in paths if path not in faces]
+    assert sorted(others) == sorted(linux if fallbacks else set())
+    assert atlas.add_font.call_count == 3 * len(others)
+    for call in atlas.add_font_from_file_ttf.call_args_list:
+        if call.args[0] in faces:
+            continue
         config = call.args[2]
         assert config.merge_mode
         if "Emoji" in call.args[0]:
@@ -107,6 +115,7 @@ def loaded(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     io.fonts.add_font_default()
     monkeypatch.setattr(font.TerminalFont, "font", None)
+    monkeypatch.setattr(font.TerminalFont, "_styled", {})
     font.TerminalFont.load()
     imgui.new_frame()
     yield
@@ -126,12 +135,16 @@ def _line_height(path: Path) -> float:
     return float((ascent - descent) / per_em)
 
 
-def test_the_packaged_face_has_the_line_height_its_size_is_worked_out_from() -> None:
-    assert _line_height(font._MONO) == pytest.approx(font.TerminalFont.LINE_HEIGHT)
+@pytest.mark.parametrize("path", font.TerminalFont.FILES.values(), ids=lambda p: p.stem)
+def test_each_packaged_face_has_the_line_height_its_size_is_worked_out_from(
+    path: Path,
+) -> None:
+    assert _line_height(path) == pytest.approx(font.TerminalFont.LINE_HEIGHT)
 
 
 def test_the_packaged_face_carries_its_licence() -> None:
-    licence = (font._MONO.parent / "OFL.txt").read_text(encoding="utf-8")
+    regular = font.TerminalFont.FILES[False, False]
+    licence = (regular.parent / "OFL.txt").read_text(encoding="utf-8")
     assert "SIL OPEN FONT LICENSE Version 1.1" in licence
 
 
@@ -182,3 +195,68 @@ def test_a_wide_character_fits_its_two_cells(glyph: str) -> None:
 
     assert face.x1 <= 2 * cell.cell_w
     assert face.x1 - face.x0 > cell.cell_w  # and is not a shrunken stand-in
+
+
+_STYLES = [(False, False), (True, False), (False, True), (True, True)]
+
+
+@contextmanager
+def _styled(*, bold: bool = False, italic: bool = False) -> Generator[None]:
+    """Draw what follows as the terminal draws such text."""
+    with font.TerminalFont.worn(), font.TerminalFont.styled(bold=bold, italic=italic):
+        yield
+
+
+@pytest.mark.usefixtures("loaded")
+def test_bold_and_italic_text_have_faces_of_their_own() -> None:
+    names = []
+    for bold, italic in _STYLES:
+        with _styled(bold=bold, italic=italic):
+            names.append(imgui.get_font().get_debug_name())
+
+    assert names == [
+        "JetBrainsMono-Regular.ttf",
+        "JetBrainsMono-Bold.ttf",
+        "JetBrainsMono-Italic.ttf",
+        "JetBrainsMono-BoldItalic.ttf",
+    ]
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.25, 1.5, 2.0])
+@pytest.mark.usefixtures("loaded")
+def test_every_face_has_the_same_cell(scale: float) -> None:
+    imgui.get_style().font_scale_dpi = scale
+    cells = set()
+    for bold, italic in _STYLES:
+        with _styled(bold=bold, italic=italic):
+            grid = CellGrid.for_current_font(imgui.ImVec2(0.0, 0.0))
+            cells.add((grid.cell_w, grid.cell_h))
+
+    assert len(cells) == 1
+
+
+@pytest.mark.skipif(
+    not all(path.is_file() for path in (Path(_HIRAGINO), *_SYSTEM_SYMBOLS)),
+    reason="macOS fonts are not installed",
+)
+@pytest.mark.parametrize(
+    "codepoint", [*_SYMBOLS, 0x6F22, 0xAE00, 0x3B1, 0x416], ids=hex
+)
+@pytest.mark.parametrize(("bold", "italic"), _STYLES[1:])
+@pytest.mark.usefixtures("loaded")
+def test_every_face_falls_back_for_what_it_lacks(
+    codepoint: int, bold: bool, italic: bool
+) -> None:
+    with _styled(bold=bold, italic=italic):
+        assert imgui.get_font().is_glyph_in_font(codepoint)
+
+
+def test_a_missing_bold_face_leaves_bold_text_in_the_regular_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    files = {**font.TerminalFont.FILES, (True, False): tmp_path / "absent.ttf"}
+    monkeypatch.setattr(font.TerminalFont, "FILES", files)
+    request.getfixturevalue("loaded")
+
+    with _styled(bold=True):
+        assert imgui.get_font().get_debug_name() == "JetBrainsMono-Regular.ttf"

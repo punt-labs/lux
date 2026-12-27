@@ -12,6 +12,7 @@ __all__ = ["FallbackFace", "FallbackFonts"]
 
 # imgui_freetype.h. Bitmap also sizes a face by its em instead of its line
 # height, so every face is drawn at the size of the text beside it.
+_FREETYPE_BOLD = 1 << 5  # thickens a glyph
 _FREETYPE_LOAD_COLOR = 1 << 8
 _FREETYPE_BITMAP = 1 << 9
 
@@ -37,7 +38,10 @@ class FallbackFace:
 
 @final
 class FallbackFonts:
-    """Merges the installed fallback faces into a terminal face.
+    """Merges the installed fallback faces into each terminal face.
+
+    The files are large, one of them 190 MB, so each is read once and its bytes
+    are shared by every face it is merged into.
 
     The paths cover macOS and Linux. ImGui draws a character from the first
     face that has it, so the order matters.
@@ -68,20 +72,50 @@ class FallbackFonts:
 
     _atlas: imgui.ImFontAtlas
     _em: float
-    __slots__ = ("_atlas", "_em")
+    _read: list[imgui.ImFontConfig]
+    __slots__ = ("_atlas", "_em", "_read")
 
     def __new__(cls, atlas: imgui.ImFontAtlas, em: float) -> Self:
         """Merge into the faces of ``atlas``, drawn at ``em`` pixels to the em."""
         self = super().__new__(cls)
         self._atlas = atlas
         self._em = em
+        self._read = []
         return self
 
-    def merge(self) -> int:
-        """Merge every installed face into the last one added; return how many."""
-        installed = [face for face in self.FACES if Path(face.path).exists()]
-        for face in installed:
-            self._atlas.add_font_from_file_ttf(
-                face.path, self._em * face.scale, face.config()
-            )
-        return len(installed)
+    def merge(self, *, bold: bool) -> int:
+        """Merge every installed face into the last one added; return how many.
+
+        The faces have no bold of their own here, so ``bold`` thickens them.
+        """
+        if self._read:
+            self._merge_again(bold=bold)
+        else:
+            self._read = self._merge_files()
+        return len(self._read)
+
+    def _merge_files(self) -> list[imgui.ImFontConfig]:
+        """Merge the installed faces from their files; return what was read."""
+        return [
+            self._from_file(face) for face in self.FACES if Path(face.path).exists()
+        ]
+
+    def _merge_again(self, *, bold: bool) -> None:
+        """Merge the bytes already read into the last face added."""
+        for config in self._read:
+            flags = config.font_loader_flags
+            config.font_loader_flags = flags | _FREETYPE_BOLD if bold else flags
+            self._atlas.add_font(config)
+            config.font_loader_flags = flags
+
+    def _from_file(self, face: FallbackFace) -> imgui.ImFontConfig:
+        """Merge ``face`` from its file; return how to merge the same bytes again."""
+        config = face.config()
+        size = self._em * face.scale
+        font = self._atlas.add_font_from_file_ttf(face.path, size, config)
+        source = font.sources[len(font.sources) - 1]
+        config.size_pixels = size
+        config.font_data = source.font_data
+        config.font_data_size = source.font_data_size
+        config.font_data_owned_by_atlas = False  # the first face frees them
+        return config
