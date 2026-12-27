@@ -31,7 +31,8 @@ current modes.
   can hand the character over frames after the key, and a program using the
   kitty keyboard protocol reads a lone key and the text as two characters. So
   the key waits, and later keys wait behind it. A dead key never gets a
-  character, so the wait ends after half a second. Ctrl and Cmd chords, and Alt
+  character, so the wait ends after half a second in which no character came.
+  Ctrl and Cmd chords, and Alt
   with no character in the same frame, go at once. ImGui's own repeat of a key
   that typed is ignored: the system repeats the character (`typed_keys.py`).
 - **macOS:** ImGui swaps Cmd and Ctrl. `terminal_mods()` swaps them back, so
