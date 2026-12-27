@@ -97,7 +97,9 @@ class ForegroundProgram:
 
     @staticmethod
     def _name_of(pid: int) -> str:
-        if sys.platform == "darwin":
+        # read as a str so mypy checks both branches on every host
+        running_on: str = sys.platform
+        if running_on == "darwin":
             buffer = ctypes.create_string_buffer(256)
             libproc = ctypes.CDLL("libproc.dylib", use_errno=True)
             if libproc.proc_name(pid, buffer, len(buffer)) <= 0:

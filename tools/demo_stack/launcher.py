@@ -92,8 +92,10 @@ class StackLauncher:
             StackError: not Linux, another start or stop is running, a stack is
                 already recorded, or a child failed to start.
         """
-        if sys.platform != "linux":
-            msg = f"the demo stack needs Linux (/proc and Xvfb); this is {sys.platform}"
+        # read as a str so mypy checks both branches on every host
+        running_on: str = sys.platform
+        if running_on != "linux":
+            msg = f"the demo stack needs Linux (/proc and Xvfb); this is {running_on}"
             raise StackError(msg)
         with StackLock(self._state_path):
             return self._start_locked()

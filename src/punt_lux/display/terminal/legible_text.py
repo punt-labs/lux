@@ -25,8 +25,10 @@ _WHITE: RGB = (255, 255, 255)
 class LegibleText:
     """A text colour and the background painted behind it."""
 
-    # Block elements and Powerline shapes: their colour is what they show.
-    GRAPHICS: ClassVar[re.Pattern[str]] = re.compile("([\u2580-\u259f\ue0b0-\ue0d7]+)")
+    # Block elements, braille and Powerline shapes: their colour is what they show.
+    GRAPHICS: ClassVar[re.Pattern[str]] = re.compile(
+        "([\u2580-\u259f\u2800-\u28ff\ue0b0-\ue0d7]+)"
+    )
 
     text: RGB
     background: RGB

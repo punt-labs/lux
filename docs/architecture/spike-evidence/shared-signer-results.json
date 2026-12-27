@@ -1,0 +1,53 @@
+{
+  "provenance": {
+    "experiment": "Local signer: two agents on one account",
+    "source": "Supplied final-run results JSON",
+    "run_date_utc": null,
+    "date_note": "Not recorded in supplied evidence"
+  },
+  "observed": {
+    "concurrent_channel": {
+      "cross_attributed": 0,
+      "verified": 4000
+    },
+    "concurrent_token": {
+      "cross_attributed": 0,
+      "verified": 4000
+    },
+    "in_process_sign": {
+      "max_us": 20178.4,
+      "n": 10000,
+      "p50_us": 32.9,
+      "p95_us": 89.3,
+      "p99_us": 510.9
+    },
+    "in_process_verify": {
+      "max_us": 20220.8,
+      "n": 10000,
+      "p50_us": 110.9,
+      "p95_us": 430.7,
+      "p99_us": 2698.2
+    },
+    "lab_start_stop_ms_median": 173,
+    "peer_reads_0600_file": {
+      "visible": true
+    },
+    "peer_reads_agent_environ": {
+      "visible": true
+    },
+    "sign_roundtrip_channel": {
+      "max_us": 18803.5,
+      "n": 10000,
+      "p50_us": 83.9,
+      "p95_us": 114.5,
+      "p99_us": 358.7
+    },
+    "sign_roundtrip_token": {
+      "max_us": 17103,
+      "n": 10000,
+      "p50_us": 104.4,
+      "p95_us": 132.3,
+      "p99_us": 412.1
+    }
+  }
+}

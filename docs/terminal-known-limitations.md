@@ -50,7 +50,7 @@ terminal; P2 is polish.
 | 3.2 | No font size control for the terminal | P1 | missing | The font is fixed at 14 px (times Lux's UI scale). Needs zoom (Cmd +/-/0) and a setting. ImGui 1.92 loads glyphs on demand at any size, so this is cheap. |
 | 3.3 | Font choice is fixed (Inconsolata) | P2 | missing | Let users pick an installed monospace font. |
 | 3.4 | Bold and italic are faked | P1 | partial | Bold is drawn twice, slightly offset; italic isn't drawn. Load the font's real bold, italic and bold-italic faces. |
-| 3.5 | Emoji draw in black and white | P2 | partial | `LoadColor` didn't take effect with Apple Color Emoji (it's a bitmap font). Try Noto Color Emoji (CBDT/COLR) or a newer FreeType setup. |
+| 3.5 | Most colour emoji draw blank on macOS | P2 | missing | Apple Color Emoji glyphs bake with no visible pixels. Use an emoji font the loader can draw. |
 | 3.6 | Wide characters aren't exactly two cells wide | P1 | partial | CJK is 2.14 cells, Hangul 1.57, emoji 1.79, so wide text can drift. Scale or centre each wide glyph into exactly 2 cells. |
 | 3.7 | Fallback fonts are a fixed list of paths | P1 | partial | macOS and common Linux paths (DejaVu, Liberation, Noto) are tried; a font installed elsewhere is not found. A fontconfig lookup would fix it. |
 | 3.8 | Box drawing and block characters come from the font | P2 | missing | Gaps can appear between lines. Polished terminals draw these themselves. |

@@ -12180,3 +12180,39 @@ for. Only the person using it knows that.
   ends its sessions. Later upgrades hand sessions over (ADR-0011).
 - Ctrl+Shift+, is taken by default. A keymap file that already gives that key to
   another action has that entry refused by name until `rename-terminal` is moved.
+
+## DES-151: More ratchet scores are judged only against their limit
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-26
+
+**Tracker:** PL-2504
+
+**Builds on:** DES-096 (bounded blesses), DES-110 (import counts may rise under
+the limit).
+
+**Context.** Lux moves from `punt-oo-ratchet` 0.11.1 to 0.15.0, which changes how
+several scores are compared. The recorded scores had to be written again under
+the new rules.
+
+**Decision.**
+
+1. *Lux takes the package's rules as they are.* `public_names`, `max_lcom` and
+   `avg_lcom` join `efferent_coupling` as ceilings: a rise that stays at or under
+   the limit needs no bless. In the OO gate, `avg_params`, `max_complexity`,
+   `complexity_excess` and `module_size` are ceilings too.
+2. *`complexity_excess` replaces `avg_complexity`.* It adds up the complexity each
+   function has above 5, with a limit of 5 for a file.
+3. *The baselines were reset once per package, with no source change.* The audit
+   logs keep their history and gain the reset lines.
+
+**Impacts on other ADRs.**
+
+- **DES-110** — AMENDED: public names and both cohesion scores no longer keep the
+  no-regression rule under their limits. Import circles still do.
+- **DES-096** — RELIED ON: over a limit, a rise fails and a bless refuses it.
+
+**Consequences.** Six files newly count as part of an import circle, because the
+tool now follows imports through `__init__.py`. Each still imports cleanly alone.
+They are recorded as debt, not fixed here.

@@ -1,0 +1,115 @@
+{
+  "provenance": {
+    "issue": "PL-2603",
+    "experiment": "Durable Hub log",
+    "sources": [
+      "durable-hub-log-results.json"
+    ],
+    "run_date_utc": null,
+    "date_note": "Run date not recorded in the supplied evidence."
+  },
+  "method": [
+    "Two standalone Hub subprocesses with separate SQLite WAL/FULL databases.",
+    "The runner withheld replication, then manually exchanged HTTP log snapshots.",
+    "SIGKILL followed acknowledged writes; the node restarted on the same local database."
+  ],
+  "limitations": [
+    "Single machine and loopback; no real network failure, automatic replication, or luxd-hub integration.",
+    "Process crash only; no interrupted transaction, OS crash, power loss, or disk failure was exercised.",
+    "Operation IDs were globally unique for distinct operations and retries reused immutable operations; conflicting IDs were not tested.",
+    "Order is deterministic after exchange, not consensus, real-time ordering, or stable ordering during a partition.",
+    "Small synthetic workload; elapsed times are observations, not performance benchmarks."
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0
+  },
+  "scenarios": [
+    {
+      "scenario": "partition_and_converge",
+      "passed": true,
+      "count": 40,
+      "duplicate_records": 0,
+      "inserted_per_hub": 20,
+      "per_hub_order_preserved": true,
+      "elapsed_ms": 39.808,
+      "partition_counts": [
+        20,
+        20
+      ]
+    },
+    {
+      "scenario": "duplicate_retries_and_resync",
+      "passed": true,
+      "count": 40,
+      "duplicate_records": 0,
+      "elapsed_ms": 23.532,
+      "client_retries_returned_duplicate": 20,
+      "resync_rounds": 2,
+      "inserted_per_hub_per_round": 0,
+      "ignored_per_hub_per_round": 40,
+      "history_unchanged": true
+    },
+    {
+      "scenario": "sigkill_crash_restart_and_retry",
+      "passed": true,
+      "count": 50,
+      "duplicate_records": 0,
+      "elapsed_ms": 109.717,
+      "client_retries_returned_duplicate": 5,
+      "killed_by_sigkill": true,
+      "pre_crash_acknowledged": 5,
+      "peer_writes_while_down": 5,
+      "lost_operations": 0,
+      "recovered_lamport_clock": 25
+    },
+    {
+      "scenario": "cross_hub_causal_chain",
+      "passed": true,
+      "count": 53,
+      "duplicate_records": 0,
+      "elapsed_ms": 19.325,
+      "causal_lamport_timestamps": [
+        26,
+        27,
+        28
+      ]
+    },
+    {
+      "scenario": "multi_cycle_partition_heal",
+      "passed": true,
+      "count": 83,
+      "duplicate_records": 0,
+      "elapsed_ms": 80.449,
+      "cycles": [
+        {
+          "count": 63,
+          "duplicate_records": 0,
+          "cycle": 1,
+          "elapsed_ms": 23.096,
+          "partition_count_per_hub": 58,
+          "client_retries_returned_duplicate": 10,
+          "passed": true
+        },
+        {
+          "count": 73,
+          "duplicate_records": 0,
+          "cycle": 2,
+          "elapsed_ms": 28.057,
+          "partition_count_per_hub": 68,
+          "client_retries_returned_duplicate": 10,
+          "passed": true
+        },
+        {
+          "count": 83,
+          "duplicate_records": 0,
+          "cycle": 3,
+          "elapsed_ms": 25.501,
+          "partition_count_per_hub": 78,
+          "client_retries_returned_duplicate": 10,
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

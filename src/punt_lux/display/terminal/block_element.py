@@ -12,7 +12,7 @@ from dataclasses import dataclass
 __all__ = ["ELEMENTS", "BlockElement", "Fill"]
 
 # (left, top, right, bottom) in eighths of a cell.
-type Eighths = tuple[int, int, int, int]
+type Eighths = tuple[float, float, float, float]
 # A rectangle to paint. Each edge is a place in the grid, in columns or as a
 # fraction of the row, plus a distance in line strokes; then its alpha. In order:
 # left, left strokes, top, top strokes, right, right strokes, bottom, bottom

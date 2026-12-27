@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import dataclasses
 from contextlib import nullcontext
-from typing import TYPE_CHECKING, Any, ClassVar, Self
+from typing import TYPE_CHECKING, Any, Self
 
-from punt_lux.display.frame_presentation import FramePresentation
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.item_width import ItemWidth
-from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.theme.float_border import FloatBorder
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.tile_border import TileBorder
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.title_bar_floor import TitleBarFloor
+from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
@@ -25,6 +25,8 @@ if TYPE_CHECKING:
 
 __all__ = ["WindowPlacement"]
 
+_NO_AREA = Rect(0.0, 0.0, 0.0, 0.0)
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class WindowPlacement:
@@ -32,10 +34,7 @@ class WindowPlacement:
 
     A tiled or full-screen frame is pinned to its rect every frame. A floating
     frame takes its seed rect on first use only, and any frame the layout leaves
-    free takes a cascade slot offset from the previous one on first use only, so
-    the user's own moves and resizes stick.
-    A frame that declares no size opens at its content's size, capped at
-    ``max_size`` (it scrolls past that).
+    free is a ``FreeWindow``'s to size, position and hold.
     """
 
     placements: Mapping[HubScopedKey, Placement]
@@ -50,20 +49,8 @@ class WindowPlacement:
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.dark)
     revealed: frozenset[HubScopedKey] = frozenset()
-
-    _FILL: ClassVar[float] = 0.75
-    _CASCADE_BASE: ClassVar[tuple[float, float]] = (30.0, 40.0)
-    _CASCADE_STEP: ClassVar[tuple[float, float]] = (30.0, 30.0)
-    # Room left under a page-tall frame, so its bottom edge stays on screen.
-    _PAGE_MARGIN: ClassVar[float] = 16.0
-    # Title bar plus a couple of content lines, in title-bar heights.
-    _MIN_BANDS: ClassVar[tuple[float, float]] = (8.0, 4.0)
-    # A maximum no frame reaches, where only the minimum is wanted.
-    _UNBOUNDED: ClassVar[float] = 1.0e9
-    # What a content-fit window freed again is given for its first pass: ImGui
-    # measures stretching widgets against the size the window has, so a window
-    # that kept a tile's width fits to that width again unless it starts small.
-    _SEED_SIZE: ClassVar[tuple[float, float]] = (1.0, 1.0)
+    # Between the menu bar and the Room bar; empty leaves frames unbounded.
+    work_area: Rect = _NO_AREA
 
     @classmethod
     def for_pass(
@@ -80,18 +67,15 @@ class WindowPlacement:
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
         theme: LuxTheme | None = None,  # PY-TS-14 OK: None is the default theme
         revealed: frozenset[HubScopedKey] = frozenset(),
+        work_area: Rect = _NO_AREA,
     ) -> Self:
         """Build the placement of one render pass over ``frames``.
 
-        A frame opens at most ``_FILL`` of the content ``region``, never below a
-        floor of 400 by 300.
+        A free frame opens no larger than ``FreeWindow.size_cap(region)``.
         """
         return cls(
             placements=placements,
-            max_size=(
-                max(400.0, region.x * cls._FILL),
-                max(300.0, region.y * cls._FILL),
-            ),
+            max_size=FreeWindow.size_cap(region),
             fits=fits,
             frames=frames,
             is_tiling=is_tiling,
@@ -101,6 +85,7 @@ class WindowPlacement:
             selected=selected,
             theme=LuxTheme.dark() if theme is None else theme,
             revealed=revealed,
+            work_area=work_area,
         )
 
     def of(self, frame: Frame) -> Placement:
@@ -175,7 +160,7 @@ class WindowPlacement:
         """
         placement = self.of(frame)
         if placement.mode in (Mode.FREE, Mode.FREE_AGAIN):
-            self._place_free(
+            self._free_window().place(
                 frame, imgui, title, is_again=placement.mode is Mode.FREE_AGAIN
             )
             return
@@ -316,94 +301,11 @@ class WindowPlacement:
     def keep_fitted(self, frame: Frame, imgui: Any) -> None:
         """Keep a content-fit frame sized to its content; call right after ``begin``.
 
-        A tile or full-screen frame takes the size its rect gives it. A frame freed
-        again that fits its content was seeded small by ``place``; it is given the
-        one fitting pass a window that opens for the first time gets.
+        A tile or full-screen frame takes the size its rect gives it.
         """
-        if self._is_refitting(frame, imgui):
-            window = imgui.internal.get_current_window()
-            window.auto_fit_frames_x = window.auto_fit_frames_y = 1
-            window.auto_fit_only_grows = False
-        if self.of(frame).mode in (
-            Mode.FREE,
-            Mode.FREE_AGAIN,
-            Mode.FLOATING,
-            Mode.RETURNING,
-        ):
-            self.fits.follow(frame, imgui.internal.get_current_window(), imgui)
+        mode = self.of(frame).mode
+        if mode not in (Mode.TILED, Mode.FULLSCREEN):
+            self._free_window().keep(frame, imgui, mode)
 
-    def _is_refitting(self, frame: Frame, imgui: Any) -> bool:
-        """Return whether ``frame`` is freed again and sized by its content."""
-        if self.of(frame).mode is not Mode.FREE_AGAIN:
-            return False
-        return FramePresentation.initial_size(frame, imgui) == (0.0, 0.0)
-
-    def _place_free(
-        self, frame: Frame, imgui: Any, title: str, *, is_again: bool
-    ) -> None:
-        """Place a free frame at its cascade slot and declared or content size.
-
-        A frame opening for the first time takes them on first use only; one freed
-        after being a tile takes them once, always, since ImGui kept the tile's rect.
-        """
-        cond = (imgui.Cond_.always if is_again else imgui.Cond_.first_use_ever).value
-        x = self._CASCADE_BASE[0] + frame.cascade_index * self._CASCADE_STEP[0]
-        y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
-        width, height = FramePresentation.initial_size(frame, imgui)
-        if self._is_refitting(frame, imgui):
-            width, height = self._SEED_SIZE
-        self._bound_fitted_size(frame, imgui, title)
-        imgui.set_next_window_pos((x, y), cond)
-        imgui.set_next_window_size((width, height), cond)
-
-    def _bound_fitted_size(self, frame: Frame, imgui: Any, title: str) -> None:
-        """Bound a frame that sizes to its content: its title below, ``max_size`` above.
-
-        The floor keeps the whole title clear of the title bar's buttons when the
-        content is tiny. A content-fit frame is also never narrower than a few
-        title bars; past the cap it scrolls, and a title wider than the cap is
-        cut short of the buttons. An ``auto_resize`` frame follows its content, so
-        it takes the title's floor alone, and none without a title bar.
-        """
-        is_fit = FramePresentation.is_content_fit(frame)
-        if not is_fit and not frame.hints.flags.get("auto_resize"):
-            return
-        max_width = self.max_size[0]
-        title_floor = TitleBarFloor(imgui).minimum_width(frame, title, max_width)
-        if not is_fit:
-            if title_floor:
-                imgui.set_next_window_size_constraints(
-                    (title_floor, 0.0), (self._UNBOUNDED, self._UNBOUNDED)
-                )
-            return
-        band = imgui.get_frame_height()
-        width = min(max(self._MIN_BANDS[0] * band, title_floor), max_width)
-        imgui.set_next_window_size_constraints(
-            (width, self._MIN_BANDS[1] * band),
-            (max_width, self._tallest(frame, imgui, title)),
-        )
-
-    def _tallest(self, frame: Frame, imgui: Any, title: str) -> float:
-        """Return the height cap, never less than an open window already has.
-
-        The cap bounds a fit to content. It comes from the frame cascade slot,
-        which a restart can change under a window returned at its saved size. A
-        frame freed from a tile still has the tile height, so it is capped.
-        """
-        cap = self.max_height(frame)
-        window = imgui.internal.find_window_by_name(title)
-        if window is None or self.of(frame).mode is Mode.FREE_AGAIN:
-            return cap
-        return max(cap, float(window.size_full.y))
-
-    def max_height(self, frame: Frame) -> float:
-        """Return the tallest a content-fit frame opens: a page reads top to bottom.
-
-        A frame holding markdown may use the whole work area below its cascade
-        slot; any other frame stops at ``max_size``.
-        """
-        if not FrameContents(frame.scenes.values()).holds_markdown:
-            return self.max_size[1]
-        slot_y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
-        work_height = self.max_size[1] / self._FILL
-        return max(self.max_size[1], work_height - slot_y - self._PAGE_MARGIN)
+    def _free_window(self) -> FreeWindow:
+        return FreeWindow(self.max_size, self.work_area, self.fits)

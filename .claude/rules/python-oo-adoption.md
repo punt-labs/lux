@@ -29,7 +29,8 @@ every file better than you found it.
 
 **Criterion**:
 
-- Pass: OO score does not regress on any touched file; at least one metric improves
+- Pass: OO score does not regress on any touched file; at least one metric improves,
+  unless every touched file already meets every target
 - Fail: OO score worsens on a touched file; or opportunity to improve was ignored
 
 **Tooling**:
@@ -44,7 +45,7 @@ every file better than you found it.
 **Statement**: Every Python project depends on the dev-only PyPI package
 [`punt-oo-ratchet`](https://pypi.org/project/punt-oo-ratchet/), the canonical
 implementation of the OO, coupling/cohesion, and suppression-count gates.
-Pin the reviewed release with `uv add --dev "punt-oo-ratchet==0.11.1"` and
+Pin the reviewed release with `uv add --dev "punt-oo-ratchet==0.15.0"` and
 commit `pyproject.toml` and `uv.lock`. Do not embed the implementation under
 `tools/`. Baseline and audit state files live under `.punt-labs/oo-ratchet/`.
 
@@ -52,17 +53,17 @@ commit `pyproject.toml` and `uv.lock`. Do not embed the implementation under
 
 | Metric | Target | What it catches |
 |--------|--------|----------------|
-| method_ratio | >= 0.80 | Procedural modules (functions not in classes) |
 | encapsulation_ratio | == 1.0 | Public attributes (missing _ prefix) |
 | avg_params | <= 4.0 | Parameter bloat (should be an object) |
 | max_complexity | <= 10 | God functions (worst single function) |
-| avg_complexity | <= 5.0 | Sustained complexity (many moderately-complex functions) |
-| module_size | <= 300 code lines | God modules (excludes docstrings, comments and blanks) |
-| classes_per_module | <= 3 | Unfocused modules (excludes exceptions, enums, dataclasses, Protocol and TypedDict) |
-| class_to_func_ratio | >= 0.5 | Procedural code disguised as a module |
+| complexity_excess | <= 5 | Sustained complexity (sum over functions of complexity above 5) |
+| module_size | <= 400 code lines | God modules (excludes docstrings, comments and blanks) |
 | init_violations | == 0 | **init** used instead of **new** |
 | public_attr_violations | == 0 | self.name without underscore |
 | future_annotations | == 1 | Missing from **future** import annotations |
+
+`avg_params`, `max_complexity`, `complexity_excess` and `module_size` are
+ceilings: a value at or under its target neither regresses nor improves.
 
 **Criterion**:
 
