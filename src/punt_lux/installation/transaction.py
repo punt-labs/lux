@@ -111,6 +111,19 @@ class Transaction:
             raise RuntimeError(f"Invalid {package.host} receipt")
         return old
 
+    def _require_safe_directory(self) -> None:
+        if self.directory.is_symlink():
+            raise RuntimeError("Unsafe Lux registration directory")
+
+    def verify_registration(self, host: Host) -> Path:
+        """Check a managed host receipt and its live inventory without writing."""
+        self._require_safe_directory()
+        package = Bundle(host.name)
+        target = self._previous(self.directory / host.name, package)
+        if not target or not host.inventory(target):
+            raise RuntimeError("Missing Lux registration")
+        return package.installed_directory(target)
+
     def _plan(self, host: Host) -> _Change:
         receipt = self.directory / host.name
         package = Bundle(host.name)
@@ -165,14 +178,15 @@ class Transaction:
         names = self._names()
         notice = "Dry run: " if dry_run else self._prepare(names)
         description = notice + "plugins: " + (",".join(names) or "none")
-        if dry_run or not names:
-            return description
-        if self.directory.is_symlink():
-            raise RuntimeError("Unsafe Lux registration directory")
+        if not dry_run and names:
+            self._apply(names)
+        return description
+
+    def _apply(self, names: list[str]) -> None:
+        self._require_safe_directory()
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self.directory.joinpath("lock").open("a") as lock, ExitStack() as undo:
             fcntl.flock(lock, fcntl.LOCK_EX)
             for change in self._changes(names):
                 change.apply(undo)
             undo.pop_all()
-        return description

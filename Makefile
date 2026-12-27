@@ -71,17 +71,63 @@ DESIGN_BASE ?= origin/main
 design-shadow: ## Report advisory design changes; never part of check
 	uv run --extra display oo-ratchet design diff $(LUX_SOURCES) --base-ref "$(DESIGN_BASE)"
 
-.PHONY: check-plugins format-plugins
-check-plugins: ## Verify the native package, scripts, types, lint, formatting and coverage
+.PHONY: check-plugins format-plugins check-plugin-pi lock-plugin-pi test-plugin-bundles test-plugin-pi
+lock-plugin-pi:
+	npm --prefix plugins/pi install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+.PHONY: pi-plugin-deps
+pi-plugin-deps:
+	npm --prefix plugins/pi ci --ignore-scripts --no-audit --no-fund --prefer-offline
+
+check-plugin-pi: opencode-plugin-deps pi-plugin-deps
+	$(MAKE) verify-plugin-pi
+
+.PHONY: verify-plugin-pi
+verify-plugin-pi:
+	npm --prefix plugins/pi run check
+
+test-plugin-pi:
+	npm --prefix plugins/pi run coverage
+
+.PHONY: test-pi-connection
+test-pi-connection:
+	node --experimental-strip-types --test plugins/pi/connection.test.ts
+
+.PHONY: test-plugin-transport
+test-plugin-transport:
+	node --experimental-strip-types --test plugins/opencode/test/transport.test.ts
+
+.PHONY: test-pi-installed
+test-pi-installed: test-plugin-bundles pi-plugin-deps ## Test a fresh Pi archive with a private Hub and model
+	npm --prefix plugins/pi run test:installed
+
+test-plugin-bundles:
+	uv run --locked node --test plugins/test/bundle.test.mjs
+
+.PHONY: check-plugin-opencode
+check-plugins: check-plugin-pi check-plugin-opencode ## Verify native packages, scripts, types, lint, formatting and coverage
+
+.PHONY: opencode-plugin-deps
+opencode-plugin-deps:
 	npm --prefix plugins/opencode ci --ignore-scripts --no-audit --no-fund --prefer-offline
+
+check-plugin-opencode: opencode-plugin-deps
+	$(MAKE) verify-plugin-opencode
+
+.PHONY: verify-plugin-opencode
+verify-plugin-opencode:
 	npm --prefix plugins/opencode run check
 	npm --prefix plugins/opencode run coverage
 	node --test plugins/test/probe.test.mjs
 
-format-plugins: ## Apply the pinned formatter to hand-written TypeScript and JavaScript
+.PHONY: format-plugin-pi
+format-plugin-pi:
+	npm --prefix plugins/pi run format
+
+format-plugins: format-plugin-pi ## Apply the pinned formatter to hand-written TypeScript and JavaScript
 	npm --prefix plugins/opencode run format
 
-check: check-oo check-coupling check-suppressions check-layers lint type check-plugins test ## Run all quality gates; model checks run separately (make check-models)
+check: check-oo check-coupling check-suppressions check-layers lint type check-plugins test-pi-installed test ## Run all quality gates; model checks run separately (make check-models)
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
