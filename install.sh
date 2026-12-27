@@ -283,9 +283,19 @@ esac
 info "Verifying installation..."
 printf '\n'
 "$BINARY" version || true
-if ! "$BINARY" doctor "$@"; then
-  fail "lux doctor reported a failed check above; fix it and run lux doctor again"
-fi
+# OpenCode loads its plugins after it starts, which can take over half a minute.
+checks=1
+while ! report=$("$BINARY" doctor "$@" 2>&1); do
+  case "$report" in *"✗ OpenCode"*) ;; *) checks=5 ;; esac
+  if [ "$checks" -ge 5 ]; then
+    printf '%s\n' "$report"
+    fail "lux doctor reported a failed check above; fix it and run lux doctor again"
+  fi
+  checks=$((checks + 1))
+  info "OpenCode is still loading Lux. Checking again..."
+  sleep 5
+done
+printf '%s\n' "$report"
 printf '\n'
 
 # --- Done ---

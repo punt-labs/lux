@@ -9,9 +9,10 @@
   installed code and prints which terminals it kept. If the new build cannot take
   over, nothing changes and the command says why. `lux terminal restart
   --end-programs` ends every terminal, says which, and fails if the new service
-  does not start. `lux terminal uninstall` says which terminals it ended. The first upgrade to this
-  version still ends open terminals once, because the older service cannot hand
-  them over. Running `install.sh` again keeps terminals open in the same way.
+  does not start. `lux terminal uninstall` says which terminals it ended. The first
+  upgrade to this version still ends open terminals once, because the older service
+  cannot hand them over. Running `install.sh` again keeps terminals open in the
+  same way.
 - What an agent shows opens in the agent's own Room. When an agent or a `lux`
   command runs in a Lux terminal, its new frames open in the Room that terminal
   is in. You stay where you are, and that Room's number gets a dot until you
@@ -50,6 +51,10 @@
 
 ### Fixed
 
+- `install.sh` no longer fails when OpenCode has only just started. The check
+  waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34.
+  `lux doctor` now waits up to a minute for each step, and `install.sh` checks
+  again while OpenCode is still loading.
 - Closing a terminal now hangs it up even while newer terminals are open. Before,
   each new terminal's program also held a handle on the older ones, so a program
   that had left the closed terminal's process group could keep running.

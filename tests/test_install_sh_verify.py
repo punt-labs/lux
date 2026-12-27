@@ -95,6 +95,62 @@ def test_failed_doctor_fails_the_install(tmp_path: Path) -> None:
     assert "is ready!" not in result.stdout
 
 
+def _run_with_slow_host(
+    tmp_path: Path, *, failures: int, line: str
+) -> tuple[subprocess.CompletedProcess[str], int]:
+    """Verify with a doctor that prints *line* and fails *failures* times first."""
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    runs = tmp_path / "runs"
+    binary = tmp_path / "lux"
+    binary.write_text(
+        f'#!/bin/sh\n[ "$1" = doctor ] || exit 0\necho run >> "{runs}"\n'
+        f'[ "$(wc -l < "{runs}")" -gt {failures} ] && exit 0\necho "{line}"\nexit 1\n',
+        encoding="utf-8",
+    )
+    pause = tmp_path / "sleep"
+    pause.write_text("#!/bin/sh\n", encoding="utf-8")
+    for tool in (binary, pause):
+        tool.chmod(0o755)
+    text = (
+        script.split(_SETTINGS_END, 1)[0]
+        + f'\nBINARY="{binary}"\nPLUGIN_NAME=lux\nset --\n'
+        + script.split(_VERIFY, 1)[1]
+    )
+    result = subprocess.run(
+        ["/bin/sh", "-c", text],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+    )
+    return result, len(runs.read_text(encoding="utf-8").splitlines())
+
+
+def test_the_install_waits_for_opencode_to_finish_loading(tmp_path: Path) -> None:
+    result, runs = _run_with_slow_host(
+        tmp_path, failures=2, line="✗ OpenCode registration: run install.sh"
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert runs == 3
+    assert "✗" not in result.stdout
+
+
+def test_an_opencode_that_never_loads_still_fails_the_install(tmp_path: Path) -> None:
+    result, runs = _run_with_slow_host(
+        tmp_path, failures=99, line="✗ OpenCode registration: run install.sh"
+    )
+    assert result.returncode != 0
+    assert runs == 5
+    assert result.stdout.count("✗ OpenCode registration") == 1
+
+
+def test_any_other_failed_check_is_not_retried(tmp_path: Path) -> None:
+    result, runs = _run_with_slow_host(tmp_path, failures=99, line="✗ Font: none")
+    assert result.returncode != 0
+    assert runs == 1
+    assert "✗ Font: none" in result.stdout
+
+
 def test_passing_doctor_lets_the_install_finish(tmp_path: Path) -> None:
     result = _run_install_tail(tmp_path, doctor_exit=0)
     assert result.returncode == 0
