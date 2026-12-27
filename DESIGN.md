@@ -12243,8 +12243,9 @@ terminals too.
    is part of the one menu model, so the World menu has it too.
 2. *A step leaves the menu open.* Choosing a size means trying several.
    `RepeatItem` is a menu line whose click does not close the menu. `SteadyText`
-   draws the menu bar and the World panel at the size they had when a menu
-   opened, until it closes, so the line stays under the pointer that clicks it.
+   draws the menu bar and the World panel with the text size, paddings and
+   spacings they had when a menu opened, until it closes, so the line stays under
+   the pointer that clicks it.
    Everything else on the screen takes the new size at once.
 3. *Points, saved as such.* `interface_face` (`"inter"` or `"system"`) and
    `interface_size` (7 to 24 points, steps of 1) are settings in `display.toml`.
@@ -12279,10 +12280,14 @@ terminals too.
    installed, and the choice stays saved. It is tried again when it is next chosen
    or the Display starts, not on each frame. With no face at all the Display runs
    in ImGui's own font and says to reinstall Lux.
-9. *A floating frame is sized again when the font changes.* Content of a new face
-   or size needs a new width, so a frame sized to its content is fitted once in
-   both directions, unless the person sized it. `FittedGroup` keeps a stretched
-   table from holding its frame at the old width.
+9. *After a font change a floating frame opens anew.* A frame that its content
+   sizes gets the first fit a new window gets, from the same start: one pass at a
+   tiny size, unseen, then the size its content asks for. It keeps its place and
+   its scroll position. Fitting from the size it had does not work: wrapped text
+   and stretched tables fill that width and ask for it again. `ContentFits` says
+   which frames are outdated; a docked or tiled one, or one in another Room, opens
+   anew when it next floats, and `rooms.json` lists it so a restart does not lose
+   that. A frame with a declared size, or one the person sized, keeps its size.
 10. *A key that is no setting gives one warning* in `lux error ls`, and is kept in
    the file. That covers an old `font_scale`, which is not converted, and a
    misspelled key.
@@ -12293,8 +12298,8 @@ terminals too.
 
 - A zoom saved as `font_scale` is not carried over: the size starts at its
   default.
-- A frame of columns that holds a table can stay wider than a fresh one after the
-  text shrinks.
+- Floating frames are not painted for one frame of the display when the font
+  changes.
 - `lux display window` still reports `font_scale`: the interface size as a
   multiple of its default.
 

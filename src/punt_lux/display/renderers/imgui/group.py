@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
-from punt_lux.display.fitted_group import FittedGroup
 from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
 from punt_lux.wire.model.renderer import Renderer
 
@@ -92,14 +91,12 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
     """One table row per ``GroupElement.COLUMN_LIMIT`` children, one column each."""
 
     _cursor: ColumnCursor
-    _group: FittedGroup
 
     def __new__(cls, elem: GroupElement, factory: ImGuiRendererFactory) -> Self:
         self = super().__new__(cls, elem, factory)
         renderers = [factory(child) for child in elem.children]
         plan = ColumnPlan.for_renderers(renderers, elem.COLUMN_LIMIT)
         self._cursor = ColumnCursor(plan, f"##columns_{elem.id}")
-        self._group = FittedGroup()
         return self
 
     def min_width_ems(self) -> float:
@@ -112,7 +109,7 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
         The group makes the hover tooltip cover every column. The children paint
         only while the table is open; an empty group opens no table.
         """
-        self._group.open()
+        imgui.begin_group()
         try:
             return self._cursor.open()
         except BaseException:
@@ -140,4 +137,4 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
         try:
             self._cursor.close()
         finally:
-            self._group.close()
+            imgui.end_group()

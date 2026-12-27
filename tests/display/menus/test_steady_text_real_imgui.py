@@ -12,7 +12,7 @@ from punt_lux.display.menus.fonts_menu import FontsMenu
 from punt_lux.display.menus.model import MenuModel, Submenu
 from punt_lux.display.replica.menu_surfaces import MenuSurfaces
 from punt_lux.display.theme.scale import Scale
-from tests.menu_doubles import make_interface_font
+from punt_lux.display.window_settings import WindowSettings
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -29,11 +29,14 @@ class _Desk:
 
     font: InterfaceFont
     lines: dict[str, _Rect]  # where each line was last drawn, by its label
+    _settings: WindowSettings
     _surfaces: MenuSurfaces
 
     def __new__(cls, monkeypatch: pytest.MonkeyPatch) -> Self:
         self = super().__new__(cls)
-        self.font = make_interface_font()
+        self._settings = WindowSettings()
+        self._settings.restyle()
+        self.font = self._settings.interface_font
         self.lines = {}
         self._surfaces = MenuSurfaces(
             menu_model=lambda: MenuModel(
@@ -73,7 +76,7 @@ class _Desk:
             self.font.follow()
             imgui.get_io().delta_time = 1 / 60
             imgui.new_frame()
-            Scale.follow(imgui.get_style(), self.font.scale)
+            self._settings.hold_sizes(imgui.get_style())
             self._surfaces.render_bar(imgui)
             self._surfaces.render_world_panel(imgui)
             imgui.render()
@@ -133,17 +136,35 @@ def test_every_click_of_a_still_pointer_counts_until_the_limit(
     desk.start_at(start)
     desk.open_sizes(where)
     desk.point_at(label)
-    place = desk.lines[label]
+    places = dict(desk.lines)
 
     trail = []
     for _ in range(18):  # past either limit from either start
         desk.click()
         trail.append(desk.font.points)
+        for line in ("Fonts", "Interface size", label):
+            assert desk.lines[line] == places[line]
 
     wanted = [start + step * n for n in range(1, 19)]
     allowed = [points for points in wanted if 7.0 <= points <= 24.0]
     assert trail == allowed + [allowed[-1]] * (len(trail) - len(allowed))
-    assert desk.lines[label] == place
+
+
+def test_what_is_drawn_after_an_open_menu_has_the_new_spacing(desk: _Desk) -> None:
+    desk.open_sizes("bar")
+    desk.point_at("Larger")
+    for _ in range(8):
+        desk.click()
+
+    imgui.get_io().delta_time = 1 / 60
+    imgui.new_frame()
+    desk._settings.hold_sizes(imgui.get_style())
+    wanted = imgui.get_style().item_spacing.x
+    desk._surfaces.render_bar(imgui)
+    after = imgui.get_style().item_spacing.x
+    imgui.render()
+
+    assert after == wanted == Scale.px(6.0) > 6.0
 
 
 def test_the_menus_take_the_new_size_once_they_close(desk: _Desk) -> None:

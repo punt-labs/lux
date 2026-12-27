@@ -14,36 +14,24 @@ class ContentFit:
     A frame with no declared size opens at its content's size. It keeps following
     the content as it grows or shrinks, until the user resizes the frame by hand;
     from then on the size is theirs. Display-local: never sent to the Hub.
-    A new typeface or text size changes how wide the same content is, so it sizes
-    the width too, once.
     """
 
     # The passes a window put back at a saved size takes to measure its content.
     _SETTLE_PASSES: ClassVar[int] = 5
-    # The passes content takes to be measured in a new font: a table reports the
-    # width its columns need one pass after they are drawn.
-    _RESTYLE_PASSES: ClassVar[int] = 3
 
     _seen: float
     _settling: int
     _is_user_sized: bool
     _has_room: bool
-    _font: object
-    __slots__ = ("_font", "_has_room", "_is_user_sized", "_seen", "_settling")
+    __slots__ = ("_has_room", "_is_user_sized", "_seen", "_settling")
 
     def __new__(
-        cls,
-        *,
-        is_user_sized: bool = False,
-        is_returning: bool = False,
-        font: object = None,
+        cls, *, is_user_sized: bool = False, is_returning: bool = False
     ) -> Self:
-        """Follow a frame that opens in ``font``, any value that tells two apart."""
         self = super().__new__(cls)
         self._seen = 0.0
         self._is_user_sized = is_user_sized
         self._has_room = False
-        self._font = font
         self._settling = cls._SETTLE_PASSES if is_returning else 0
         return self
 
@@ -67,11 +55,6 @@ class ContentFit:
             self._settling -= 1
             return False
         return changed and not self._is_user_sized
-
-    def must_restyle(self, font: object) -> bool:
-        """Return whether ``font`` is new here and the frame must be sized to it."""
-        is_new, self._font = font != self._font, font
-        return is_new and not self._is_user_sized
 
     def width_for_scrollbar(self, *, has_scrollbar: bool, bar: float) -> float:
         """Return the width to add (or, negative, give back) for the scrollbar.
@@ -105,26 +88,20 @@ class ContentFit:
             for corner in range(4)
         )
 
-    def follow(self, window: Any, imgui: Any, font: object = None) -> None:
+    def follow(self, window: Any, imgui: Any) -> None:
         """Size the window to its content again, and keep a scrollbar off the text.
 
         Call right after ``begin``. The height drives a refit; a widget that
         stretches to the width would shrink the frame on every refit and never
-        settle, so the width is left alone except for the scrollbar and a new font.
+        settle, so the width is left alone except for the scrollbar.
 
         Args:
             window: ImGui's current window (``imgui.internal`` has no stubs).
             imgui: The ImGui module, or its scripted stand-in.
-            font: What the interface is drawn in now.
         """
-        must_refit = self.must_refit(
+        if self.must_refit(
             window.content_size.y, user_resizing=self._is_hand_resizing(window, imgui)
-        )
-        if self.must_restyle(font):
-            window.auto_fit_only_grows = False
-            window.auto_fit_frames_x = window.auto_fit_frames_y = self._RESTYLE_PASSES
-            self._has_room = False  # ImGui fits the width without the scrollbar
-        elif must_refit:
+        ):
             window.auto_fit_only_grows = False
             window.auto_fit_frames_y = 2
         elif window.auto_fit_frames_y == 0 and window.scrollbar_y != self._has_room:

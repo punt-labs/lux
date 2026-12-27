@@ -67,19 +67,29 @@ class FramePresentation:
         return 0.0, 0.0
 
     @staticmethod
-    def is_content_fit(frame: Frame) -> bool:
-        """Report whether ``frame`` opens at its content size and the user may resize.
+    def is_auto_resize(frame: Frame) -> bool:
+        """Report whether ImGui fits ``frame`` to its content on every frame."""
+        return bool(frame.hints.flags.get("auto_resize"))
 
-        A declared size is used as given, and ``auto_resize`` fits the content on
-        every frame with no user resize, so neither is bounded by the cap. A
+    @classmethod
+    def is_sized_by_content(cls, frame: Frame) -> bool:
+        """Report whether the content of ``frame`` gives it its size.
+
+        A declared size is used as given unless ``auto_resize`` overrules it. A
         terminal sizes its grid to the frame, so its content cannot size the frame.
         """
-        flags = frame.hints.flags
-        return (
-            frame.hints.initial_size is None
-            and not flags.get("auto_resize")
-            and not FrameContents(frame.scenes.values()).holds_terminal
-        )
+        if not cls.is_auto_resize(frame) and frame.hints.initial_size is not None:
+            return False
+        return not FrameContents(frame.scenes.values()).holds_terminal
+
+    @classmethod
+    def is_content_fit(cls, frame: Frame) -> bool:
+        """Report whether ``frame`` opens at its content size and the user may resize.
+
+        The user cannot resize an ``auto_resize`` frame, and the cap does not
+        bound it.
+        """
+        return not cls.is_auto_resize(frame) and cls.is_sized_by_content(frame)
 
     @staticmethod
     def gesture(*, open_: bool | None) -> Gesture:

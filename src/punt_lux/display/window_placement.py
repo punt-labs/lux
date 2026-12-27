@@ -158,16 +158,19 @@ class WindowPlacement:
             imgui: The ImGui module, or its scripted stand-in.
             title: The window label ImGui will draw; text after ``##`` is hidden.
         """
-        placement = self.of(frame)
+        placement, window = self.of(frame), self._free_window()
         if placement.mode in (Mode.FREE, Mode.FREE_AGAIN):
-            self._free_window().place(
+            window.place(
                 frame, imgui, title, is_again=placement.mode is Mode.FREE_AGAIN
             )
-            return
-        cond = self._cond(placement.mode, imgui)
-        rect = placement.rect
-        imgui.set_next_window_pos((rect.x, rect.y), cond)
-        imgui.set_next_window_size((rect.width, rect.height), cond)
+        else:
+            cond, rect = self._cond(placement.mode, imgui), placement.rect
+            imgui.set_next_window_pos((rect.x, rect.y), cond)
+            imgui.set_next_window_size((rect.width, rect.height), cond)
+        if not self._is_tile(frame) and window.opens_anew(
+            frame, imgui, placement.mode
+        ):
+            window.seed(frame, imgui, title)
 
     @staticmethod
     def _cond(mode: Mode, imgui: Any) -> int:

@@ -1,4 +1,4 @@
-"""SteadyText -- the text size and scale menus keep while one of them is open."""
+"""SteadyText -- the text size and spacing menus keep while one of them is open."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.theme.scale import Scale
+from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -39,7 +40,21 @@ class SteadyText:
             self._scale = Scale.factor()
         imgui.push_font(None, self._size)
         try:
-            with Scale.at(self._scale):
+            with self._spacing(imgui):
                 yield
         finally:
             imgui.pop_font()
+
+    @contextmanager
+    def _spacing(self, imgui: Any) -> Generator[None]:
+        """Hold the style's paddings and spacings, which grow with the text."""
+        if self._scale == Scale.factor():
+            yield
+            return
+        style = ImGuiStyleWriter(imgui)
+        try:
+            with Scale.at(self._scale):
+                style.resize()
+                yield
+        finally:
+            style.resize()

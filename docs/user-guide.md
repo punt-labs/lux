@@ -196,7 +196,9 @@ Sans or Noto Sans on Linux. A typeface this computer does not have is dim. If a
 typeface cannot be read, Lux keeps the one in use and `lux error ls` says why.
 **Interface size** shows the size and has **Larger**, **Smaller** (one point
 each) and **Reset**, and stays open so you can click again. The menus take the new
-size when they close. Bars, spacing and frames sized to their content grow with the text. Terminals keep their own typeface and size.
+size when they close. Bars and spacing grow and shrink with the text. A floating
+frame sized to its content is fitted again; one you sized yourself keeps its size.
+Terminals keep their own typeface and size.
 
 Every choice under Lux ▸ Settings and Lux ▸ Fonts is saved and is back when the
 window restarts. A
