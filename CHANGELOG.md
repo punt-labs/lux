@@ -40,6 +40,14 @@
 
 ### Fixed
 
+- Braille characters, which programs such as `btop` use for graphs and
+  spinners, draw in a Lux terminal on macOS instead of a missing-glyph mark.
+- So do `⎿`, `⏵` and `⏺`, which Claude Code uses, and `⧉`.
+- A symbol such as `■`, `▲` or `▼` in a Lux terminal shrinks to its cell, so the
+  rest of the line stays in its columns.
+- Greek and Cyrillic text in a Lux terminal on macOS is one cell a letter, at
+  close to the height of the Latin text beside it.
+
 - The tails of letters such as g, p and y are no longer cut off in tile borders.
 - A shell opened in Lux no longer inherits `TMUX` variables from the terminal
   service, so tmux starts in it normally.

@@ -6,11 +6,13 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
+from imgui_bundle import imgui
 
 from punt_lux.display.terminal import font
 
 _MENLO = "/System/Library/Fonts/Menlo.ttc"  # mono cover for U+276F prompt ornament
 _ARIAL = "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"
+_HIRAGINO = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 
 
 def test_menlo_precedes_proportional_arial_for_mono_ornaments() -> None:
@@ -22,6 +24,12 @@ def test_menlo_precedes_proportional_arial_for_mono_ornaments() -> None:
     paths = [path for path, _color in font._FALLBACKS]
     assert _MENLO in paths, "Menlo fallback dropped; U+276F renders as tofu"
     assert paths.index(_MENLO) < paths.index(_ARIAL)
+
+
+def test_menlo_precedes_the_cjk_face_for_cyrillic_and_greek() -> None:
+    """Hiragino draws these a full em wide, which one cell shrinks to half size."""
+    paths = [path for path, _color in font._FALLBACKS]
+    assert paths.index(_MENLO) < paths.index(_HIRAGINO)
 
 
 @pytest.mark.parametrize("fallbacks", [False, True])
@@ -66,3 +74,33 @@ def test_missing_primary_font_leaves_ui_font_in_place() -> None:
     ):
         font.TerminalFont.load()
     get_io.assert_not_called()
+
+
+# Claude Code's tree corner and mode arrows, and a joined-squares mark.
+_SYMBOLS = (0x23BF, 0x23F5, 0x23FA, 0x29C9)
+_SYSTEM_SYMBOLS = (
+    Path("/System/Library/Fonts/Apple Symbols.ttf"),
+    Path("/System/Library/Fonts/Supplemental/STIXTwoMath.otf"),
+)
+
+
+@pytest.mark.skipif(
+    not all(path.is_file() for path in _SYSTEM_SYMBOLS),
+    reason="macOS symbol fonts are not installed",
+)
+@pytest.mark.parametrize("codepoint", _SYMBOLS, ids=hex)
+def test_the_terminal_font_has_a_glyph_for_each_symbol(
+    codepoint: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    imgui.create_context()
+    try:
+        io = imgui.get_io()
+        io.set_ini_filename(None)
+        io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+        monkeypatch.setattr(font.TerminalFont, "font", None)
+        font.TerminalFont.load()
+        loaded = font.TerminalFont.font
+        assert loaded is not None
+        assert loaded.is_glyph_in_font(codepoint)
+    finally:
+        imgui.destroy_context()

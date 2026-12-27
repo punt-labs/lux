@@ -24,7 +24,9 @@ class ProcessArguments:
     def of(cls, pid: int) -> tuple[str, ...]:
         """Return ``pid``'s arguments; none when they cannot be read."""
         try:
-            if sys.platform == "darwin":
+            # read as a str so mypy checks both branches on every host
+            running_on: str = sys.platform
+            if running_on == "darwin":
                 return cls.from_procargs2(cls._procargs2(pid))
             with Path(f"/proc/{pid}/cmdline").open("rb") as stream:
                 return cls.from_cmdline(stream.read(cls.MAX_BYTES))
