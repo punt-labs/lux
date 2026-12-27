@@ -43,8 +43,9 @@
   shape. Turn the wheel to zoom at the pointer, drag to move the picture, or use
   the four buttons: zoom out, zoom in, 100% and Fit. It fits the frame as you
   resize it, until you zoom, and it keeps your zoom when the same picture is sent
-  again. A picture with a caption takes the room the text leaves. In a page that
-  scrolls, the wheel scrolls the page.
+  again. A picture in a tab, a column or a pane fills it, and one with a caption
+  takes the room the text leaves. In a page that scrolls, the wheel scrolls the
+  page.
 
 ### Changed
 
