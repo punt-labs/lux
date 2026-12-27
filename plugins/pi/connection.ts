@@ -5,6 +5,7 @@ export interface Lease {
 }
 
 interface Host<T extends Lease> {
+  stop?(): Promise<void>
   read(): Promise<boolean>
   save(on: boolean): Promise<void>
   open(signal: AbortSignal): Promise<T>
@@ -46,9 +47,9 @@ export class Connection<T extends Lease> {
   }
 
   /** Invalidate pending work before releasing resources. Shutdown preserves the choice. */
-  stop(): Promise<void> {
+  async stop(): Promise<void> {
     this.#cancel()
-    return this.#writes
+    await Promise.all([this.#writes, this.#host.stop?.()])
   }
 
   #cancel(): void {

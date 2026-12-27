@@ -52,7 +52,7 @@ await test('Pi commands reconnect only the consenting session and retire its own
   lux(
     {
       registerTool(tool: Parameters<Host['registerTool']>[0]): void {
-        assert.match(tool.name, /^lux_scene_/)
+        assert.match(tool.name, /^lux_(scene|topic)_/)
       },
       on(event: string, handler: EventHandler): void {
         handlers.set(event, handler)

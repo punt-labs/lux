@@ -69,7 +69,7 @@ export default function lux(pi: Host, create: typeof session = session): void {
     description: 'Check Lux status, ping the Display, connect or disconnect this conversation',
     async handler(input: string, ctx: Context): Promise<void> {
       const command = input.trim() || 'status'
-      if (command.startsWith('scene-')) {
+      if (command.startsWith('scene-') || command.startsWith('topic-')) {
         try {
           ctx.ui.notify(await scenes.command(command), 'info')
         } catch (error) {

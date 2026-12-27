@@ -4,16 +4,16 @@ import { lstat, mkdir, open, realpath, rename, rm, writeFile } from 'node:fs/pro
 import { join } from 'node:path'
 
 /** One explicit choice per canonical checkout and Pi conversation, outside repository control. */
-export class Preference {
+export class PrivateFile {
   readonly #directory: string
   readonly #path: string
 
-  constructor(directory: string, checkout: string, session: string) {
+  constructor(directory: string, checkout: string, session: string, kind: 'connection' | 'topics' | 'wake') {
     const key = createHash('sha256')
       .update(JSON.stringify([checkout, session]))
       .digest('hex')
     this.#directory = directory
-    this.#path = join(directory, `${key}.connection`)
+    this.#path = join(directory, `${key}.${kind}`)
   }
 
   #private(stat: Stats): boolean {
@@ -27,7 +27,7 @@ export class Preference {
     }
   }
 
-  async read(): Promise<boolean> {
+  async read(): Promise<string | undefined> {
     let value: string
     try {
       await this.#verify()
@@ -40,22 +40,41 @@ export class Preference {
         await file.close()
       }
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
       throw error
     }
-    if (value !== 'on' && value !== 'off') throw Error('Invalid Lux connection preference')
-    return value === 'on'
+    return value
   }
 
-  async save(on: boolean): Promise<void> {
+  async save(value: string): Promise<void> {
     await mkdir(this.#directory, { recursive: true, mode: 0o700 })
     await this.#verify()
     const temp = `${this.#path}.${randomUUID()}`
     try {
-      await writeFile(temp, on ? 'on' : 'off', { mode: 0o600, flag: 'wx', flush: true })
+      await writeFile(temp, value, { mode: 0o600, flag: 'wx', flush: true })
       await rename(temp, this.#path)
     } finally {
       await rm(temp, { force: true })
     }
+  }
+}
+
+export class Preference {
+  readonly #file: PrivateFile
+  constructor(
+    directory: string,
+    checkout: string,
+    session: string,
+    kind: 'connection' | 'wake' = 'connection',
+  ) {
+    this.#file = new PrivateFile(directory, checkout, session, kind)
+  }
+  async read(): Promise<boolean> {
+    const value = (await this.#file.read()) ?? 'off'
+    if (value !== 'on' && value !== 'off') throw Error('Invalid Lux connection preference')
+    return value === 'on'
+  }
+  save(on: boolean): Promise<void> {
+    return this.#file.save(on ? 'on' : 'off')
   }
 }

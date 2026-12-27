@@ -49,7 +49,7 @@ await test('Pi and Devin package the same skill and only their own host metadata
           }
         : { name: 'lux', description: 'Lux visual tools for Devin' }
     if (host === 'pi') {
-      for (const file of ['index', 'session', 'connection', 'preference', 'scenes']) {
+      for (const file of ['index', 'session', 'connection', 'preference', 'scenes', 'topics']) {
         const entry = `pi/${file}.ts`
         assert.deepEqual(readFileSync(join(dir, entry)), readFileSync(join('plugins', entry)))
       }
@@ -64,7 +64,7 @@ await test('Pi and Devin package the same skill and only their own host metadata
     assert.deepEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'))
     const expected = [path, skill, 'LICENSE']
     if (host === 'pi') {
-      expected.push('pi/index.ts', 'pi/connection.ts', 'pi/session.ts', 'pi/preference.ts', 'pi/scenes.ts')
+      expected.push('pi/index.ts', 'pi/connection.ts', 'pi/session.ts', 'pi/preference.ts', 'pi/scenes.ts', 'pi/topics.ts')
     }
     if (host === 'devin') {
       expected.push('.mcp.json')

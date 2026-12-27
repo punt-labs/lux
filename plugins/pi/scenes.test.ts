@@ -7,7 +7,13 @@ import type { Owner } from './session.ts'
 function fixture(call: Hub['call']): Owner {
   const lost = new AbortController().signal
   const close = async (): Promise<void> => undefined
-  return { lost, close, authorize: close, hub: { connectionID: 'me', call, close } }
+  return {
+    lost,
+    close,
+    topics: { change: close },
+    authorize: close,
+    hub: { connectionID: 'me', call, close },
+  }
 }
 
 await test('registered tools and commands use the same validated owner', async (): Promise<void> => {
@@ -23,7 +29,7 @@ await test('registered tools and commands use the same validated owner', async (
       tools.set(tool.name, tool)
     },
   })
-  assert.equal(tools.size, 5)
+  assert.equal(tools.size, 9)
   for (const item of tools.values()) assert.equal(item.executionMode, 'sequential')
   const tool = tools.get('lux_scene_show')
   assert.ok(tool)
