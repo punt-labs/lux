@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import imgui_bundle
 import pytest
-from imgui_bundle import imgui, rich_md
+from imgui_bundle import imgui
 
 from punt_lux.display.theme.lux_theme import LuxTheme
 from tests.display.real_imgui_popups import RealImguiPopups
@@ -23,10 +24,10 @@ _FIRST, _SECOND = (theme.name for theme in LuxTheme.offered())
 @pytest.fixture
 def display(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealImguiPopups]:
     popups = RealImguiPopups(monkeypatch)
-    rich_md.initialize_markdown(rich_md.MarkdownOptions())
-    rich_md.get_font_loader_function()()
+    imgui_bundle.rich_md.initialize_markdown(imgui_bundle.rich_md.MarkdownOptions())
+    imgui_bundle.rich_md.get_font_loader_function()()
     yield popups
-    rich_md.de_initialize_markdown()
+    imgui_bundle.rich_md.de_initialize_markdown()
     popups.destroy()
 
 

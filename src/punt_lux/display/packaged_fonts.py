@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
 __all__ = ["PackagedFonts"]
 
@@ -42,7 +42,9 @@ class PackagedFonts:
         return self
 
     def wire(
-        self, font: rich_md.MarkdownFontOptions, register: Callable[[str], None]
+        self,
+        font: imgui_bundle.rich_md.MarkdownFontOptions,
+        register: Callable[[str], None],
     ) -> None:
         """Register the directory and point ``font`` at the faces that exist."""
         if self._packaged():

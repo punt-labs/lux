@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
-from imgui_bundle.imgui_color_text_edit import TextEditor
+import imgui_bundle
 
 from punt_lux.display.live_context import LiveContext
 
 if TYPE_CHECKING:
-    from imgui_bundle.imgui.internal import Window
+    from imgui_bundle import imgui
 
 __all__ = ["HeldSelection"]
 
@@ -61,13 +61,14 @@ class HeldSelection:
     def _inks(self) -> frozenset[int]:
         """Return the colours ImGui and the code editor highlight with."""
         document = self._imgui.get_color_u32(self._imgui.Col_.text_selected_bg.value)
+        editor = imgui_bundle.imgui_color_text_edit.TextEditor
         code = (
-            palette().get(TextEditor.Color.selection)
-            for palette in (TextEditor.get_dark_palette, TextEditor.get_light_palette)
+            palette().get(editor.Color.selection)
+            for palette in (editor.get_dark_palette, editor.get_light_palette)
         )
         return frozenset((document, *code))
 
     @staticmethod
-    def _paints(window: Window, inks: frozenset[int]) -> bool:
+    def _paints(window: imgui.internal.Window, inks: frozenset[int]) -> bool:
         vertices = window.draw_list.vtx_buffer
         return any(vertices[n].col in inks for n in range(vertices.size()))

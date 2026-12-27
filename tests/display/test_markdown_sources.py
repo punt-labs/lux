@@ -19,7 +19,7 @@ from punt_lux.display.pinned_fetch import PinnedFetch
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
 
 class _Recorded:
@@ -322,12 +322,14 @@ def test_a_slow_drip_body_ends_at_the_total_deadline(
     assert time.monotonic() - started < 3.0
 
 
-def _settled(downloads: ImageDownloads, url: str) -> rich_md.MarkdownDownloadResult:
-    from imgui_bundle import rich_md
+def _settled(
+    downloads: ImageDownloads, url: str
+) -> imgui_bundle.rich_md.MarkdownDownloadResult:
+    import imgui_bundle
 
     for _ in range(200):
         result = downloads.download(url)
-        if result.status != rich_md.MarkdownDownloadStatus.downloading:
+        if result.status != imgui_bundle.rich_md.MarkdownDownloadStatus.downloading:
             return result
         time.sleep(0.01)
     msg = "download did not settle"
@@ -337,7 +339,7 @@ def _settled(downloads: ImageDownloads, url: str) -> rich_md.MarkdownDownloadRes
 def test_a_failed_download_is_not_retried_until_the_backoff_passes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     calls: list[str] = []
 
@@ -349,7 +351,7 @@ def test_a_failed_download_is_not_retried_until_the_backoff_passes(
     monkeypatch.setattr(PinnedFetch, "get", failing)
     downloads = ImageDownloads()
     first = _settled(downloads, "http://a.example/x.png")
-    assert first.status == rich_md.MarkdownDownloadStatus.failed
+    assert first.status == imgui_bundle.rich_md.MarkdownDownloadStatus.failed
     assert first.error_message == "boom"
     downloads.download("http://a.example/x.png")
     assert len(calls) == 1
@@ -360,12 +362,12 @@ def test_a_failed_download_is_not_retried_until_the_backoff_passes(
 
 
 def test_a_delivered_image_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     monkeypatch.setattr(PinnedFetch, "get", _giving_bytes)
     downloads = ImageDownloads()
     result = _settled(downloads, "http://a.example/x.png")
-    assert result.status == rich_md.MarkdownDownloadStatus.ready
+    assert result.status == imgui_bundle.rich_md.MarkdownDownloadStatus.ready
     assert "http://a.example/x.png" not in downloads._fetches._table
 
 

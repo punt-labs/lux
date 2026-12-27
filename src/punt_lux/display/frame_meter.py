@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
-from imgui_bundle import hello_imgui
+import imgui_bundle
 
 from punt_lux.display.frame_window import FrameSummary, FrameWindow
 
@@ -93,10 +93,10 @@ class FrameMeter:
 
     @staticmethod
     def _live_idle_interval_ms() -> float:
-        return 1000.0 / hello_imgui.get_runner_params().fps_idling.fps_idle
+        return 1000.0 / imgui_bundle.hello_imgui.get_runner_params().fps_idling.fps_idle
 
     @staticmethod
     def _live_is_idling() -> bool:
         # The runner's own flag, not an inference from the interval: a slow active
         # frame and an idle-paced one can be the same length.
-        return hello_imgui.get_runner_params().fps_idling.is_idling
+        return imgui_bundle.hello_imgui.get_runner_params().fps_idling.is_idling

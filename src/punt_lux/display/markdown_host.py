@@ -17,7 +17,7 @@ from punt_lux.display.markdown_texts import MarkdownTexts
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from imgui_bundle import rich_md
+    import imgui_bundle
 
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model.elements.markdown import MarkdownElement
@@ -82,7 +82,7 @@ class MarkdownHost:
         dialect: MarkdownDialect,
         sizes: MarkdownSizes,
         register: Callable[[str], None],
-    ) -> rich_md.MarkdownOptions:
+    ) -> imgui_bundle.rich_md.MarkdownOptions:
         """Return the options rich_md's default context starts with."""
         return self._contexts.options(dialect, sizes, register)
 

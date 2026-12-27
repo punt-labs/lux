@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+import imgui_bundle
 import pytest
-from imgui_bundle import hello_imgui
 
 from punt_lux.display.theme.style_writer import ImGuiStyleWriter
 from punt_lux.display.window_settings import WindowSettings
@@ -146,7 +146,9 @@ class TestReports:
         self, window: MagicMock, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         runner = SimpleNamespace(fps_idling=SimpleNamespace(fps_idle=9.0))
-        monkeypatch.setattr(hello_imgui, "get_runner_params", lambda: runner)
+        monkeypatch.setattr(
+            imgui_bundle.hello_imgui, "get_runner_params", lambda: runner
+        )
         settings = WindowSettings()
         settings.set_opacity(0.5)
 

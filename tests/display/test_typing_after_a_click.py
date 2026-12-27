@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
+import imgui_bundle
 import pytest
-from imgui_bundle import hello_imgui, imgui, implot, rich_md
+from imgui_bundle import imgui, implot
 
 from punt_lux.display.keys import app_focus
 from punt_lux.display.keys.key_claims import KeyClaims
@@ -121,6 +122,7 @@ def desk(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Desk]:
     monkeypatch.setattr(Painter, "paint", Mock())
     display = RealImguiPopups(monkeypatch)
     implot.create_context()
+    rich_md = imgui_bundle.rich_md
     rich_md.initialize_markdown(rich_md.MarkdownOptions())
     rich_md.get_font_loader_function()()
     sent: list[Frame] = []
@@ -136,7 +138,7 @@ def desk(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Desk]:
     yield _Desk(display, sent)
     KeyClaims.shared().begin_frame()
     session.close()
-    rich_md.de_initialize_markdown()
+    imgui_bundle.rich_md.de_initialize_markdown()
     implot.destroy_context()
     display.destroy()
 
@@ -350,7 +352,7 @@ class _Window:
 def test_the_cursor_is_hollow_while_lux_is_not_the_active_window(
     desk: _Desk, monkeypatch: pytest.MonkeyPatch, where: str
 ) -> None:
-    monkeypatch.setattr(hello_imgui, "get_glfw_window_address", lambda: 1)
+    monkeypatch.setattr(imgui_bundle.hello_imgui, "get_glfw_window_address", lambda: 1)
     monkeypatch.setattr(app_focus, "GlfwWindow", _Window)
     monkeypatch.setattr(app_focus, "_SHARED", app_focus.AppFocus())
     desk.beside(_DOCUMENT)
@@ -391,7 +393,7 @@ def test_a_selection_left_in_a_code_block_does_not_hold_ctrl_c(desk: _Desk) -> N
 def test_no_mark_while_typing_would_not_reach_its_tile(
     desk: _Desk, monkeypatch: pytest.MonkeyPatch, why: str
 ) -> None:
-    monkeypatch.setattr(hello_imgui, "get_glfw_window_address", lambda: 1)
+    monkeypatch.setattr(imgui_bundle.hello_imgui, "get_glfw_window_address", lambda: 1)
     monkeypatch.setattr(app_focus, "GlfwWindow", _Window)
     monkeypatch.setattr(app_focus, "_SHARED", app_focus.AppFocus())
     marked: list[bool] = []

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import imgui_bundle
 import pytest
-from imgui_bundle import imgui, rich_md
-from imgui_bundle.imgui_color_text_edit import TextEditor
+from imgui_bundle import imgui
 
 from punt_lux.display.markdown_code_ink import CodeInk
 from punt_lux.display.terminal.legible_text import LegibleText
@@ -23,10 +23,10 @@ _RGB = 0x00FFFFFF
 @pytest.fixture
 def display(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealImguiPopups]:
     popups = RealImguiPopups(monkeypatch)
-    rich_md.initialize_markdown(rich_md.MarkdownOptions())
-    rich_md.get_font_loader_function()()
+    imgui_bundle.rich_md.initialize_markdown(imgui_bundle.rich_md.MarkdownOptions())
+    imgui_bundle.rich_md.get_font_loader_function()()
     yield popups
-    rich_md.de_initialize_markdown()
+    imgui_bundle.rich_md.de_initialize_markdown()
     popups.destroy()
 
 
@@ -144,21 +144,25 @@ _SYNTAX = (
 )
 
 
-def _library(theme: str) -> TextEditor.Palette:
+def _library(theme: str) -> imgui_bundle.imgui_color_text_edit.TextEditor.Palette:
     """Return the editor palette rich_md draws code with in ``theme``."""
     if theme == "dark":
-        return TextEditor.get_dark_palette()
-    return TextEditor.get_light_palette()
+        return imgui_bundle.imgui_color_text_edit.TextEditor.get_dark_palette()
+    return imgui_bundle.imgui_color_text_edit.TextEditor.get_light_palette()
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
 def test_every_syntax_colour_reads_on_the_code_colour(theme: str) -> None:
     palette = LuxTheme.named(theme).palette
-    inks = CodeInk(imgui, TextEditor).syntax_inks(palette)
+    inks = CodeInk(imgui, imgui_bundle.imgui_color_text_edit.TextEditor).syntax_inks(
+        palette
+    )
     faint: dict[str, float] = {}
 
     for name in _SYNTAX:
-        drawn = _library(theme).get(getattr(TextEditor.Color, name))
+        drawn = _library(theme).get(
+            getattr(imgui_bundle.imgui_color_text_edit.TextEditor.Color, name)
+        )
         red, green, blue, _ = inks[drawn].to_bytes(4, "little")
         contrast = LegibleText((red, green, blue), palette.code.bytes).contrast()
         if contrast < 4.5:
@@ -183,20 +187,26 @@ def test_light_numbers_and_comments_are_darkened(display: RealImguiPopups) -> No
     display.wear("light")
     display.show_wire("fa", {"kind": "markdown", "id": "md", "content": _SCRIPT})
     display.frames(4)
-    library = TextEditor.get_light_palette()
+    library = imgui_bundle.imgui_color_text_edit.TextEditor.get_light_palette()
     faint = {
-        library.get(TextEditor.Color.number) & _RGB,
-        library.get(TextEditor.Color.comment) & _RGB,
+        library.get(imgui_bundle.imgui_color_text_edit.TextEditor.Color.number) & _RGB,
+        library.get(imgui_bundle.imgui_color_text_edit.TextEditor.Color.comment) & _RGB,
     }
 
     assert _colours("fa#") & faint == set()
 
 
-def _washes(name_part: str, library: TextEditor.Palette) -> list[int]:
+def _washes(
+    name_part: str, library: imgui_bundle.imgui_color_text_edit.TextEditor.Palette
+) -> list[int]:
     """Return the current-line highlight colours still showing in the code block."""
     washes = {
-        library.get(TextEditor.Color.current_line_highlight),
-        library.get(TextEditor.Color.current_line_highlight_border),
+        library.get(
+            imgui_bundle.imgui_color_text_edit.TextEditor.Color.current_line_highlight
+        ),
+        library.get(
+            imgui_bundle.imgui_color_text_edit.TextEditor.Color.current_line_highlight_border
+        ),
     }
     context = imgui.get_current_context()
     assert context is not None

@@ -116,13 +116,13 @@ class FontLoader:
     @staticmethod
     def _load_font(path: str, *, is_merge: bool) -> None:
         """Load ``path`` into the atlas, merged into the previous font when asked."""
-        from imgui_bundle import hello_imgui
+        import imgui_bundle
 
-        params = hello_imgui.FontLoadingParams()
+        params = imgui_bundle.hello_imgui.FontLoadingParams()
         params.inside_assets = False
         params.merge_to_last_font = is_merge
         params.font_config.font_loader_flags = _FORCE_AUTO_HINT
-        hello_imgui.load_font(path, FontLoader.BODY_SIZE, params)
+        imgui_bundle.hello_imgui.load_font(path, FontLoader.BODY_SIZE, params)
         logger.info("Loaded %s font: %s", "symbol" if is_merge else "primary", path)
 
     @staticmethod
@@ -133,14 +133,16 @@ class FontLoader:
     @staticmethod
     def _load_bold() -> imgui.ImFont | None:
         """Load Inter Bold as its own face; ``None`` when it is not packaged."""
-        from imgui_bundle import hello_imgui
+        import imgui_bundle
 
         if not FontLoader.BOLD.is_file():
             return None
-        params = hello_imgui.FontLoadingParams()
+        params = imgui_bundle.hello_imgui.FontLoadingParams()
         params.inside_assets = False
         params.font_config.font_loader_flags = _FORCE_AUTO_HINT
-        return hello_imgui.load_font(str(FontLoader.BOLD), FontLoader.BODY_SIZE, params)
+        return imgui_bundle.hello_imgui.load_font(
+            str(FontLoader.BOLD), FontLoader.BODY_SIZE, params
+        )
 
     @staticmethod
     def _load_terminal_font() -> None:
