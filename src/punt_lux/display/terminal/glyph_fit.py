@@ -36,7 +36,7 @@ class GlyphFit:
 
     def draw(self, dl: imgui.ImDrawList, at: ImVec2, ink: int, text: str) -> None:
         """Draw ``text`` in the cell at ``at``, shrunk when this glyph is wider."""
-        if self.scale == 1.0:
+        if self.scale >= 1.0:
             dl.add_text(at, ink, text)
             return
         font, size = imgui.get_font(), imgui.get_font_size()
