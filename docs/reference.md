@@ -132,7 +132,8 @@ restarts after a crash.
 |---|---|
 | `lux terminal install` | Registers and starts the terminal service, which adds **New terminal** to the menu. |
 | `lux terminal uninstall` | Stops the service, ending its shells, and removes it. |
-| `lux terminal restart` | Restarts the service, ending its shells. |
+| `lux terminal restart` | Moves the service to the installed version, keeping its shells. Says which it kept, or why it could not. |
+| `lux terminal restart --end-programs` | Restarts the service and ends its shells. |
 | `lux terminal status` | Shows the service state without starting anything. |
 
 </details>
