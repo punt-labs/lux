@@ -110,6 +110,8 @@ Spike findings — experiments and their limits:
   — five standalone connectivity and mTLS enrollment experiments.
 - [architecture/trust-enrollment-spikes.md](./architecture/trust-enrollment-spikes.md)
   — trust, enrollment and authorization experiments and follow-up proof points.
+- [architecture/l2-l3-component-spikes.md](./architecture/l2-l3-component-spikes.md)
+  — component experiments for Hub history, delivery, trust, and Display recovery.
 
 ## Formal specifications
 

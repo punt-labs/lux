@@ -11,6 +11,7 @@ the governing design, see [Cross-host transport and trust](./target/crosshost.md
 | [Terminal bytes through the Hub](./terminal-via-hub-spike.md) | Done: measured direct and relayed terminal traffic, including a real Display, a Hub restart, and a two-host run. Report-only here; see [PL-2443](https://linear.app/punt-labs/issue/PL-2443). | Operator ruling recorded: terminal bytes go through the Hub. The network leg must authenticate its peer. |
 | [Network connectivity and mTLS enrollment](./network-connectivity-spikes.md) | Done: five isolated prototypes compared recovery, persistence, and enrollment. See the [observed rows](./spike-evidence/network-spikes-excerpts.md) and [PL-2558](https://linear.app/punt-labs/issue/PL-2558). | The comparison did not select a connectivity approach or CA provider. It does not change the existing mTLS decision (DES-090). |
 | [Trust, enrollment and authorization](./trust-enrollment-spikes.md) | Done: five isolated models and four bounded follow-ups. See the evidence index below. | No architecture ratified. The two-network run required separate initial approvals for the two devices. |
+| [L2/L3 components](./l2-l3-component-spikes.md) | Six experiments with evidence (PL-2603 through PL-2608). The Local Signer and Display Locator show partial proof. | Isolated component tests, not an integrated stack or architecture decision. |
 
 Trust run data: [shared signer](./spike-evidence/shared-signer-results.json),
 [receiver](./spike-evidence/receiver-evidence.json),
@@ -37,11 +38,14 @@ supplied run data are report-only; see
 - Durability over long outages and power loss; production CA key rotation
   and recovery. The synthetic whole-CA replacement case is not a CA
   key-rotation workflow.
-- Full-queue behavior, disk sync on power loss, and deduplication after a Hub
-  restart. The C4 design's “verified” labels for these are not lab results.
+- Full-queue behavior, disk sync on power loss, and deduplication after
+  restarting the production Lux Hub. The standalone durable-log prototype
+  recognized retries after a process kill; the C4 design's “verified” labels
+  are not lab results for the production path.
 - Active-connection revocation without an explicit checker: stock TLS did
   not close open connections on expiry or revocation. The Smallstep lab
   needed a deadline for expiry and a revocation checker for revoked peers.
 - Multi-tenant access controls, isolation against hostile peers, and scale.
-- Hub-to-Hub gossip or shared-log convergence. Replicating a test stream
-  between brokers did not test either.
+- Automatic Hub-to-Hub gossip or shared-log convergence in Lux. The
+  standalone durable-log prototype converged after manual snapshot exchange;
+  replicating a test stream between brokers did not test Lux convergence.
