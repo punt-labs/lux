@@ -92,6 +92,7 @@
 - A tree beside other content no longer closes the Lux window when a folder with
   64 or more files is open in it.
 - Text you scroll in a tiled frame no longer draws over the frame's name.
+- A log in a short tile fits it: one scrollbar, and the last line is whole.
 - Typing in OpenCode inside a Lux terminal no longer enters every character
   twice. It happened in programs that use the kitty keyboard protocol, when the
   desktop's input method delivers a character shortly after its key.
