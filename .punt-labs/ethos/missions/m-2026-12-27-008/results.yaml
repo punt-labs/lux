@@ -1,0 +1,111 @@
+results:
+    - mission: m-2026-12-27-008
+      round: 1
+      created_at: "2026-12-27T05:01:02Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/terminal/buffer.py
+          added: 16
+          removed: 0
+        - path: src/punt_lux/display/terminal/clipboard.py
+          added: 11
+          removed: 3
+        - path: src/punt_lux/display/terminal/mouse_selection.py
+          added: 57
+          removed: 0
+        - path: src/punt_lux/display/terminal/selection.py
+          added: 20
+          removed: 8
+        - path: src/punt_lux/display/terminal/view.py
+          added: 10
+          removed: 63
+        - path: src/punt_lux/display/terminal/viewport.py
+          added: 46
+          removed: 0
+        - path: src/punt_lux/terminal/ffi_clipboard.py
+          added: 132
+          removed: 0
+        - path: src/punt_lux/terminal/ffi_terminal.py
+          added: 7
+          removed: 0
+        - path: tests/display/terminal/test_copy_on_select.py
+          added: 144
+          removed: 0
+        - path: tests/display/terminal/test_program_clipboard.py
+          added: 145
+          removed: 0
+        - path: tests/pty/test_clipboard_live.py
+          added: 68
+          removed: 0
+      evidence:
+        - name: 13 new tests failed before the change, log .tmp/copy-tests-before.log
+          status: pass
+        - name: 777 terminal tests passed, log .tmp/copy-tests-after.log
+          status: pass
+        - name: live tmux test failed with registration off and passed with it on
+          status: pass
+        - name: make lint, type, check-layers
+          status: pass
+        - name: tmux drag and vi v/y reached the demo stack clipboard
+          status: pass
+        - name: 'check-coupling: buffer.py avg_lcom 0.533 to 0.652'
+          status: fail
+      open_questions:
+        - 'Leader: bless or redesign the buffer.py avg_lcom regression, and run update-oo'
+    - mission: m-2026-12-27-008
+      round: 2
+      created_at: "2026-12-27T05:07:14Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/terminal/buffer.py
+          added: 12
+          removed: 11
+        - path: src/punt_lux/display/terminal/clipboard.py
+          added: 11
+          removed: 3
+        - path: src/punt_lux/display/terminal/screen_text.py
+          added: 97
+          removed: 0
+        - path: src/punt_lux/display/terminal/selection.py
+          added: 20
+          removed: 8
+        - path: src/punt_lux/display/terminal/view.py
+          added: 13
+          removed: 74
+        - path: src/punt_lux/display/terminal/viewport.py
+          added: 46
+          removed: 0
+        - path: src/punt_lux/terminal/ffi_clipboard.py
+          added: 132
+          removed: 0
+        - path: src/punt_lux/terminal/ffi_terminal.py
+          added: 7
+          removed: 0
+        - path: tests/display/terminal/test_copy_on_select.py
+          added: 177
+          removed: 0
+        - path: tests/display/terminal/test_program_clipboard.py
+          added: 145
+          removed: 0
+        - path: tests/pty/test_clipboard_live.py
+          added: 68
+          removed: 0
+      evidence:
+        - name: 779 terminal tests passed, log .tmp/r2-tests.log
+          status: pass
+        - name: make lint, type, check-coupling, check-layers
+          status: pass
+        - name: 'demo stack: hidden Room and docked writes arrive 0.03s after the write'
+          status: pass
+        - name: 'demo stack: double-click word and triple-click line copied'
+          status: pass
+        - name: 'demo stack: tmux double-click binding copies when it pauses before copy-pipe'
+          status: pass
+        - name: Neovim not installed, not checked
+          status: skip
+      open_questions:
+        - tmux 3.4 sends no OSC 52 when a binding copies straight after entering copy mode; does the user's binding pause?

@@ -1,0 +1,117 @@
+mission_id: m-2026-12-27-008
+status: closed
+type: implement
+created_at: "2026-12-27T04:49:39Z"
+updated_at: "2026-12-27T05:27:19Z"
+closed_at: "2026-12-27T05:27:19Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T04:49:39Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2564
+    references:
+        - docs/WORKFLOW.md
+        - docs/terminal-known-limitations.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/display/terminal/
+    - src/punt_lux/terminal/
+    - tests/display/terminal/
+    - tests/terminal/
+    - tests/pty/test_clipboard_live.py
+success_criteria:
+    - Finishing a drag, a double-click word or a triple-click line puts that text on the clipboard with no key press; shown by a test that failed first
+    - A plain click, or a drag that never left its cell, leaves the clipboard as it was
+    - Text a program sends with OSC 52 while its frame is attached reaches the clipboard of the Display that shows it; shown by a test that failed first
+    - A program asking to read the clipboard gets no clipboard text; shown by a test
+    - An OSC 52 write over the size limit, or one that is not text, changes nothing and does not break the terminal
+    - Attaching to a terminal, or a Display restart, never replays an old clipboard write
+    - tmux copying by mouse drag and by v/y in vi copy mode reaches the clipboard on the demo stack, with the operator's tmux settings
+    - Ctrl+Shift+C and Ctrl+Shift+V still work
+    - make lint, make type, make check-layers, tests/display/terminal and tests/terminal pass
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 044bf589dc30d3223f1b08423f688820
+          round: 1
+          created_at: "2026-12-27T05:02:14Z"
+          author: claude
+          recommendation: continue
+context: |
+    Worktree: <repo>/.claude/worktrees/terminal-copy
+    (branch feat/terminal-copy, from main). Work only there.
+
+    The operator reported on 2026-12-26 that copying in a Lux terminal needs an
+    explicit key, unlike tmux, and that inside tmux neither tmux's automatic copy
+    nor Lux's manual one works.
+
+    Behaviour, settled:
+    1. Finishing a selection copies it. Always on: no setting, no notice, no
+       prompt. The text stays highlighted. Ctrl+Shift+C keeps working.
+    2. OSC 52 writes reach the clipboard, from any program in any attached
+       terminal, focused or not, local or over ssh. This is how tmux and Neovim
+       copy.
+    3. Programs may write the clipboard and never read it: a remote program must
+       not learn what the user copied elsewhere.
+    4. Only the Display showing the terminal sets its clipboard. The terminal
+       daemon keeps its own copy of each screen and must not act on the sequence.
+    5. The clipboard and the X11 primary selection are one here: a write to any
+       location goes to the clipboard. Middle-click paste is not part of this.
+    6. Contents are never logged.
+
+    Known from reading, not proven. First reproduce each fault on the demo stack
+    and record what you saw:
+    - ClipboardActions copies only on the chord; Selection ends a drag silently.
+    - libghostty-vt has GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE, CLIPBOARD_READ and
+      CLIPBOARD_WRITE_MAX_BYTES (see pyghostty/_cdef.py), and Lux sets none.
+      watch_title in src/punt_lux/terminal/ffi.py shows how a callback is
+      registered and kept alive. An exception must not escape into cffi.
+    - With tmux's mouse on, a drag goes to tmux.
+    - A replica is replaced when the Display attaches again, so a callback
+      registered once on the first buffer would be lost.
+    Decide the size limit, state it and why. Look up library behaviour with
+    Context7 or the library itself, not from memory.
+
+    Read before coding: DES-131 (keys), DES-106, docs/adr/README.md and the
+    terminal ADRs it lists. Name the ones you relied on.
+
+    Look as you code. From the worktree:
+    `uv run --extra display python -m tools.demo_stack --state .tmp/copy.json start`
+    gives an X display and a root folder. Start a real terminal daemon with
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/demo_pty.py <root> <DISPLAY>
+    and open a terminal in it. In any shell there, first run
+    `unset TMUX TMUX_PANE` and use a private tmux server (`tmux -L copytest -f
+    <config>`), never the default one: the operator's own work runs in it. The
+    tmux settings to test with are mouse on, set-clipboard on, mode-keys vi, and
+    in copy-mode-vi: v begin-selection, y copy-selection-and-cancel,
+    MouseDragEnd1Pane copy-selection-and-cancel. Read the clipboard back only
+    from the stack's own X display, never the operator's desktop. Save
+    screenshots under .tmp/shots/ and read each one.
+
+    Commands: one per call, short, `cd` as its own call, then
+    `TMPDIR=/tmp nice uv run --extra display pytest ...` or
+    `TMPDIR=/tmp nice make ...`. Never `env ...`, `make -C` or `bash -c`. Run
+    long ones in the background and split them. Stop everything you start. Call
+    biff `plan` once before your first edit.
+
+    Standing contract. Goal: good SOLID object-oriented design, stated as
+    responsibilities: which object owns what, who depends on what. Ratchet
+    numbers are signals, never targets. Classes own data and behaviour; no
+    module-level helpers beside a class; no `| None` without a stated reason;
+    `__new__`, not `__init__`; no public attributes. Forbidden: writing any
+    ratchet baseline or audit file; relax or rebaseline; restoring files from
+    git, rm, clean, stash or switching branches; committing, pushing or touching
+    a PR; Lux MCP tools; piping a gate through head, tail or grep; make restart,
+    make reload and lux commands against the operator's Lux; the model checker
+    (operator ruling); running OpenCode. On a ratchet regression in new behaviour
+    report the numbers and keep working. Evidence, not claims: failing tests
+    first, each gate's output saved under .tmp/ and cited. DESIGN.md, CHANGELOG
+    and the docs are the leader's: report the decision text you suggest.
