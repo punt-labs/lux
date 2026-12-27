@@ -1,0 +1,134 @@
+results:
+    - mission: m-2026-12-27-025
+      round: 1
+      created_at: "2026-12-27T09:10:05Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 7
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/client/end_server.py
+          added: 25
+          removed: 20
+        - path: packages/punt-lux-client/src/punt_lux/client/hub_client.py
+          added: 1
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/owned_frames.py
+          added: 36
+          removed: 2
+        - path: tests/client/test_first_click.py
+          added: 170
+          removed: 0
+      evidence:
+        - name: 'new tests before the fix: 2 failed (click after restart sent as push; update not_found kept the frame), 3 guards passed'
+          status: pass
+        - name: 'pytest tests/client + 3 tests/pty files + tests/hub/test_owned_frame_restart.py: all pass'
+          status: pass
+        - name: 'make lint, make type, make check-coupling: pass'
+          status: pass
+        - name: 'make check-oo: every metric PASS, fails only as ''baseline out of date -- run make update-oo'''
+          status: fail
+        - name: 'private stack, branch library: first menu click after Hub restart shows the frame; refresh after restart refused not_found, no window'
+          status: pass
+        - name: 'private stack, main library: first menu click after Hub restart refused not_found, no window'
+          status: pass
+      open_questions:
+        - 'Not committed: the commit hook requires make update-oo, and .punt-labs/oo-ratchet/ is the leader''s. Changes are staged.'
+        - A client that ignores a not_found refusal still opens a window with its following scene (refusal releases the frame). Vox closes its window on refusal, so it is unaffected.
+      prose: |
+        A click on a menu entry registered with a frame_id releases that frame, so the
+        owner's next scene is a show. Nothing changes at the handshake, so an older
+        kept_frames list cannot drop a show and a same-Hub reconnect still pushes.
+        Vox needs no change: both its entries register a frame_id on clients that
+        carry the end server.
+    - mission: m-2026-12-27-025
+      round: 2
+      created_at: "2026-12-27T09:20:25Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 16
+          removed: 3
+        - path: packages/punt-lux-client/src/punt_lux/client/end_server.py
+          added: 33
+          removed: 20
+        - path: packages/punt-lux-client/src/punt_lux/client/hub_client.py
+          added: 1
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/owned_frames.py
+          added: 35
+          removed: 2
+        - path: tests/client/test_first_click.py
+          added: 226
+          removed: 0
+      evidence:
+        - name: tests/client, three tests/pty files, tests/hub/test_owned_frame_restart.py pass
+          status: pass
+        - name: make lint type check-oo check-coupling pass after make update-oo and update-coupling; commit 96398924
+          status: pass
+        - name: 'main library: refused push then refresh before a handshake is sent as a show (owed close reachable for frames with no menu entry)'
+          status: fail
+      open_questions:
+        - 'Owed close for frames no menu entry names: awaiting the leader''s choice of fix.'
+      prose: |
+        The update half is removed. A click on an entry registered with a frame_id
+        releases that frame; a refusal never releases such a frame.
+    - mission: m-2026-12-27-025
+      round: 3
+      created_at: "2026-12-27T09:48:13Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_scenes.py
+          added: 10
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 20
+          removed: 5
+        - path: packages/punt-lux-client/src/punt_lux/client/end_server.py
+          added: 49
+          removed: 24
+        - path: packages/punt-lux-client/src/punt_lux/client/hub_client.py
+          added: 1
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/owned_frames.py
+          added: 34
+          removed: 2
+        - path: packages/punt-lux-client/src/punt_lux/client/push_buffer.py
+          added: 7
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/push_replay.py
+          added: 13
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/rest_loopback.py
+          added: 16
+          removed: 3
+        - path: tests/client/test_first_click.py
+          added: 307
+          removed: 0
+        - path: tests/client/test_owner_handshake.py
+          added: 7
+          removed: 0
+        - path: tests/client/test_owner_pushes.py
+          added: 3
+          removed: 1
+        - path: tests/client/test_port_follow.py
+          added: 50
+          removed: 0
+        - path: tests/client/test_shared_pushes.py
+          added: 89
+          removed: 0
+      evidence:
+        - name: '65 remove-then-show runs (25 present, 15 gone, 25 after a Hub restart): every SceneShown had an on-screen frame on the Display'
+          status: pass
+        - name: 'one restart run took over 5 s to appear: the Hub answered SceneShown before it connected to the Display'
+          status: pass
+        - name: tests/client, lint, type, check-oo, check-coupling at 8d849cee
+          status: pass
+      prose: |
+        The single blank screen was not reproduced as a lost frame. Replaces the round 1 and 2 numbers. The four ratchet files also changed; they are outside the write set and omitted.
