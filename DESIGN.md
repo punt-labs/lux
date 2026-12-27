@@ -12216,3 +12216,57 @@ the new rules.
 **Consequences.** Six files newly count as part of an import circle, because the
 tool now follows imports through `__init__.py`. Each still imports cleanly alone.
 They are recorded as debt, not fixed here.
+
+## DES-153: Selecting copies, and programs may write the clipboard but not read it
+
+**Status:** ACCEPTED
+
+**Date:** 2026-12-26
+
+**Tracker:** PL-2564
+
+**Builds on:** ADR-0001 (libghostty-vt), ADR-0007 (the Display holds a
+replaceable replica of each terminal), DES-131 (the copy and paste keys).
+
+**Context.** Copying in a terminal took a key press, unlike in tmux. Inside tmux
+nothing worked: tmux takes the mouse, and the sequence it sends to set the
+outer terminal's clipboard (OSC 52) was ignored.
+
+**Decision.**
+
+1. *Finishing a selection copies it.* A drag copies when the button comes up; a
+   double-clicked word and a triple-clicked line copy on that click. There is no
+   setting, notice or prompt, and the text stays highlighted. A plain click leaves
+   the clipboard alone. A drag has moved once the pointer is on another cell or
+   the user scrolled the view; output arriving under a still pointer is not
+   movement. A drag Lux began keeps the mouse until the button is up, even if
+   Shift comes up first, and then the program has it again. One that ended while
+   the terminal was hidden copies nothing.
+2. *A program's OSC 52 write sets the clipboard of the Display that shows the
+   terminal*, whether its frame is focused, docked or in another Room. Clipboard,
+   primary and selection all mean the one clipboard. The terminal service's own
+   screen ignores the sequence. Each replica registers for writes when it is
+   built, so one replaced on attach still hears them, and none replays an old one.
+3. *Programs never read the clipboard.* No read callback is registered, so a
+   program, local or remote, cannot learn what was copied elsewhere.
+4. *A write is text of 1 to 1,048,576 bytes.* The size matches the terminal
+   wire's frame limit and is checked in Lux, because the library's own option does
+   not bound OSC 52. A write that is empty, larger, not UTF-8 or holds NUL is
+   ignored. The text is never logged.
+
+**Alternatives.**
+
+- *A setting or a notice for copying:* rejected; the operator wants it to work
+  like tmux, without prompts.
+- *Ask before a program writes the clipboard:* rejected; tmux and Neovim write on
+  every copy. A hostile program can replace what is on the clipboard, as in other
+  terminals that allow OSC 52.
+
+**Consequences.**
+
+- A copy replaces what was on the clipboard before, including text selected only
+  to read it.
+- If the Display falls so far behind that the service repaints it from a snapshot,
+  a copy inside the skipped output is lost.
+- `ScreenText` owns what a person does with text already on screen: scroll, select,
+  copy and return to live output. `Input` owns what goes to the program.

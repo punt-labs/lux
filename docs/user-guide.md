@@ -379,6 +379,16 @@ list, Return starts and Escape cancels. With the mouse, double-click what to
 start. With no terminal service connected there is nothing to choose, and the
 panel does not open.
 
+Selecting copies. Let go of the mouse after a drag, double-click a word or
+triple-click a line, and the text is on your clipboard; it stays highlighted.
+Ctrl+Shift+C (Cmd+C on macOS) copies the highlighted text again, and
+Ctrl+Shift+V (Cmd+V) pastes. Text that tmux, Neovim or another program copies
+reaches your clipboard too, also over ssh and from a frame that is docked or in
+another Room. A program inside tmux also needs `set -g set-clipboard on` in your
+tmux settings. When a program such as tmux takes the mouse, hold Shift to select
+with Lux instead. Programs can set your clipboard but never read it, and one
+program's copy holds at most 1 MiB.
+
 To start other programs from the same menu, list them in
 `~/.punt-labs/lux/terminals.toml`. `cwd` is optional, and so is `hosts`,
 which names the machines that offer the entry; without it every machine does:

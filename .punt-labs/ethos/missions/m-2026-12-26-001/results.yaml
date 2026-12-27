@@ -1,0 +1,25 @@
+results:
+    - mission: m-2026-12-26-001
+      round: 1
+      created_at: "2026-12-26T20:30:14Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/visual/terminal-glyphs/commands.txt
+          added: 6
+          removed: 0
+        - path: .tmp/visual/terminal-glyphs/start.py
+          added: 80
+          removed: 0
+        - path: .tmp/visual/terminal-glyphs/probe.py
+          added: 25
+          removed: 0
+        - path: .tmp/visual/terminal-glyphs/glyphs.png
+          added: 0
+          removed: 0
+      evidence:
+        - name: screenshot of second instance shows missing glyphs and two-cell shapes
+          status: pass
+        - name: operator luxd pids 60843 60880 68918 still running with original start times
+          status: pass

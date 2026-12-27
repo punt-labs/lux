@@ -1,4 +1,4 @@
-"""Clipboard shortcuts, separate from terminal drawing and sizing."""
+"""What one terminal puts on the Display's clipboard, and pastes from it."""
 
 from __future__ import annotations
 
@@ -27,10 +27,18 @@ class ClipboardActions:
         if not self._chords.lux_held():
             return False
         if imgui.is_key_pressed(imgui.Key.c):
-            if text := self._selection.text():
-                imgui.set_clipboard_text(text)
+            self.copy_selection()
             return True
         if imgui.is_key_pressed(imgui.Key.v):
             self._input.paste(imgui.get_clipboard_text() or "")
             return True
         return False
+
+    def copy_selection(self) -> None:
+        """Copy the selected text; an empty selection leaves the clipboard alone."""
+        if text := self._selection.text():
+            self.put(text)
+
+    def put(self, text: str) -> None:
+        """Set the system clipboard."""
+        imgui.set_clipboard_text(text)
