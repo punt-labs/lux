@@ -87,8 +87,9 @@ class ProgramExit:
 
     def _end(self, detail: str, *, held: bool) -> bytes:
         self._lifecycle.state = SessionState.HELD if held else SessionState.EXITED
-        # Erase what the program had on the rest of the line's row.
-        line = f"\r\n\x1b[?2026l\x1b[2m[process exited{detail}]\x1b[0m\x1b[K"
+        # Erase the program's row first: after text that fills the row the cursor
+        # stays on its last cell, so erasing then would take that character.
+        line = f"\r\n\x1b[?2026l\x1b[K\x1b[2m[process exited{detail}]\x1b[0m"
         if held:  # it takes no input, so it shows no cursor
             line += "\x1b[?25l"
         return self.PLAIN + line.encode()
