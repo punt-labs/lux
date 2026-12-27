@@ -11,8 +11,8 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.fonts import FontLoader
-from punt_lux.display.terminal import font as terminal_font
 from punt_lux.display.terminal.cell_text import CellText
+from punt_lux.display.terminal.fallback_fonts import FallbackFace, FallbackFonts
 from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.terminal.model import Run
 from punt_lux.display.terminal.painter import CellGrid, Painter
@@ -365,11 +365,15 @@ def test_a_blank_braille_character_paints_nothing_and_keeps_its_cell() -> None:
     assert screen.painted() == Counter(_expected(screen, 1, 0x01))
 
 
+# Symbols JetBrains Mono lacks, wider than a cell in the fallback face.
+_WIDE = ("\u21ba", "\u21b9")
+
+
 @pytest.fixture
 def wide_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     """Merge a face whose shapes are wider than a cell, on every platform."""
     monkeypatch.setattr(
-        terminal_font, "_FALLBACKS", ((str(FontLoader.SYMBOLS), False),)
+        FallbackFonts, "FACES", (FallbackFace(str(FontLoader.SYMBOLS)),)
     )
 
 
@@ -389,13 +393,14 @@ def _columns(screen: Screen) -> list[tuple[float, float]]:
 def _assert_in_cells(screen: Screen, cells: list[tuple[int, int]]) -> None:
     """Each glyph lies in its (first column, width), within a pixel of its edges."""
     spans = _columns(screen)
-    slack = 1.0 / screen.grid.cell_w
+    # a shrunk glyph is scaled by a fraction of a pixel after it is baked
+    slack = 1.05 / screen.grid.cell_w
     assert len(spans) == len(cells)
     for (left, right), (col, width) in zip(spans, cells, strict=True):
         assert col - slack <= left <= right <= col + width + slack, spans
 
 
-@pytest.mark.parametrize("glyph", ["\u25a0", "\u25b2", "\u25bc"], ids=ascii)
+@pytest.mark.parametrize("glyph", [*_WIDE, "\u25a0", "\u25b2", "\u25bc"], ids=ascii)
 @pytest.mark.usefixtures("wide_fallback", "font")
 def test_a_wide_shape_in_one_cell_stays_inside_it(glyph: str) -> None:
     screen = Screen(f"ab{glyph}{glyph}cd", LuxTheme.dark())
@@ -455,9 +460,9 @@ def test_glyphs_that_fit_their_cells_are_drawn_in_one_call() -> None:
 
 @pytest.mark.usefixtures("wide_fallback", "font")
 def test_a_wide_glyph_is_drawn_apart_from_the_stretches_beside_it() -> None:
-    drawn = _calls("a\u00e9\u25a0\u00e9b")
+    drawn = _calls("a\u00e9\u21ba\u00e9b")
 
-    assert [text for text, _ in drawn] == ["a\u00e9", "\u25a0", "\u00e9b"]
+    assert [text for text, _ in drawn] == ["a\u00e9", "\u21ba", "\u00e9b"]
     assert [drawn[0][1], drawn[2][1]] == [0, 3]
 
 
@@ -496,7 +501,7 @@ def _vertices(text: CellText, density: float) -> list[tuple[float, float]]:
     imgui.begin("terminal")
     imgui.push_font(TerminalFont.font, TerminalFont.size)
     cell_w = CellGrid.for_current_font(imgui.ImVec2(0, 0)).cell_w
-    line = "\u0416" * 40 + "|"
+    line = _WIDE[0] * 40 + "|"
     dl = imgui.get_window_draw_list()
     first = len(dl.vtx_buffer)
     run = Run(0, line, len(line), _INK)
@@ -510,22 +515,24 @@ def _vertices(text: CellText, density: float) -> list[tuple[float, float]]:
 
 
 @pytest.fixture
-def zoomed_out(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Load the fonts at Lux's zoom 0.8, where 1x and 2x share a 6 px cell."""
+def same_cell_at_both_densities(
+    wide_fallback: None, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """Load the fonts at 14 px: 8 px cells at 1x and 2x, unlike the wide glyphs."""
     imgui.create_context()
     io = imgui.get_io()
     io.set_ini_filename(None)
     io.display_size = imgui.ImVec2(800.0, 600.0)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
-    imgui.get_style().font_scale_main = 0.8
-    io.fonts.add_font_default_bitmap()  # named, so the zoom cannot change it
+    io.fonts.add_font_default_bitmap()  # named, so the density cannot change it
     monkeypatch.setattr(TerminalFont, "font", None)
+    monkeypatch.setattr(TerminalFont, "size", 14.0 * TerminalFont.LINE_HEIGHT)
     TerminalFont.load()
     yield
     imgui.destroy_context()
 
 
-@pytest.mark.usefixtures("zoomed_out")
+@pytest.mark.usefixtures("same_cell_at_both_densities")
 def test_a_glyph_is_measured_again_when_the_display_density_changes() -> None:
     moved = CellText()
     _vertices(moved, 1.0)

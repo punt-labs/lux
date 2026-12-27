@@ -1,56 +1,41 @@
-"""The terminal's monospace font, with CJK and emoji fallbacks merged in.
+"""The terminal's monospace font: JetBrains Mono, bundled with Lux.
 
-A terminal needs a strictly fixed-width font; Lux's UI font (Arial Unicode)
-is proportional. Inconsolata ships inside imgui-bundle, so it needs no
-download. Fallback fonts are merged into the same ImGui font so CJK, Hangul,
-symbols and emoji draw instead of "?" boxes (the base fonts lack
-those characters).
-
-System fallbacks cover macOS and Linux; wide glyphs are not scaled to 2 cells.
+A terminal needs a strictly fixed-width face, and the interface's is
+proportional. JetBrains Mono ships in the package, so a terminal looks the same
+on every machine. System faces are merged in for the characters it lacks.
 """
 
 from __future__ import annotations
 
 import logging
+from contextlib import contextmanager
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar, Final
 
-import imgui_bundle
 from imgui_bundle import imgui
+
+from punt_lux.display.point_size import PointSize
+from punt_lux.display.terminal.fallback_fonts import FallbackFonts
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 __all__ = ["TerminalFont"]
 
 logger = logging.getLogger(__name__)
 
-SIZE = 15.4  # px before Lux's font_scale_main; 14 px at the 1.1 zoom Lux once applied
-_FREETYPE_LOAD_COLOR = 1 << 8  # ImGuiFreeTypeLoaderFlags_LoadColor (imgui_freetype.h)
-
-_MONO = Path(imgui_bundle.__path__[0]) / "assets/fonts/Inconsolata-Medium.ttf"
-_FALLBACKS: tuple[tuple[str, bool], ...] = (  # (path, colour glyphs)
-    # Before the CJK face, whose Greek and Cyrillic are a full em wide.
-    ("/System/Library/Fonts/Menlo.ttc", False),  # mono Greek, Cyrillic, U+276F
-    ("/System/Library/Fonts/Hiragino Sans GB.ttc", False),  # Chinese, kana
-    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", False),  # Hangul
-    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", False),  # symbols
-    # Symbols the faces above lack (U+23BF, U+23F5, U+29C9); macOS only.
-    ("/System/Library/Fonts/Apple Symbols.ttf", False),
-    ("/System/Library/Fonts/Supplemental/STIXTwoMath.otf", False),
-    ("/System/Library/Fonts/Apple Color Emoji.ttc", True),  # emoji
-    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", False),
-    ("/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf", False),
-    ("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", False),
-    ("/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf", False),
-    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", False),
-    ("/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf", False),
-    ("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", True),
+_MONO: Final = (
+    Path(__file__).parents[1] / "fonts/jetbrains_mono/JetBrainsMono-Regular.ttf"
 )
 
 
 class TerminalFont:
-    """Loads the terminal font into the atlas once; the renderer pushes it."""
+    """Loads the terminal font into the atlas once, and wears it to draw text."""
 
+    LINE_HEIGHT: ClassVar[float] = 1.32  # ascent plus descent of the face, in ems
     font: ClassVar[imgui.ImFont | None] = None
-    size: ClassVar[float] = SIZE
+    # ImGui sizes a face by its line height, and points name its em.
+    size: ClassVar[float] = PointSize.TERMINAL.pixels * LINE_HEIGHT
 
     @classmethod
     def load(cls) -> None:
@@ -60,14 +45,22 @@ class TerminalFont:
             return
         atlas = imgui.get_io().fonts
         cls.font = atlas.add_font_from_file_ttf(str(_MONO), cls.size)
-        merged = 0
-        for path, color in _FALLBACKS:
-            if not Path(path).exists():
-                continue
-            config = imgui.ImFontConfig()
-            config.merge_mode = True
-            if color:
-                config.font_loader_flags = _FREETYPE_LOAD_COLOR
-            atlas.add_font_from_file_ttf(path, cls.size, config)
-            merged += 1
+        merged = FallbackFonts(atlas, PointSize.TERMINAL.pixels).merge()
         logger.info("terminal font: %s + %d fallbacks", _MONO.name, merged)
+
+    @classmethod
+    @contextmanager
+    def worn(cls) -> Generator[None]:
+        """Draw what follows in the terminal font, or unchanged when it is missing.
+
+        The interface zoom is divided out: ImGui multiplies every font by it, and
+        the terminal keeps its own size. The desktop's scale still applies.
+        """
+        if cls.font is None:
+            yield
+            return
+        imgui.push_font(cls.font, cls.size / imgui.get_style().font_scale_main)
+        try:
+            yield
+        finally:
+            imgui.pop_font()

@@ -34,8 +34,9 @@ def test_render_and_error_paths_balance_fonts(
     with (
         patch.object(RemoteSessions, "get", return_value=session),
         patch.object(TerminalFont, "font", font),
-        patch("punt_lux.display.terminal.presenter.imgui.push_font") as push,
-        patch("punt_lux.display.terminal.presenter.imgui.pop_font") as pop,
+        patch("imgui_bundle.imgui.get_style", return_value=Mock(font_scale_main=1.0)),
+        patch("imgui_bundle.imgui.push_font") as push,
+        patch("imgui_bundle.imgui.pop_font") as pop,
         patch("punt_lux.display.terminal.presenter.imgui.text_wrapped") as text,
     ):
         if isinstance(error, RuntimeError):

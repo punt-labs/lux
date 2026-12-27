@@ -80,9 +80,3 @@ def test_the_interface_face_is_the_packaged_inter_with_dejavu_symbols_merged(
         primary, merged = FontLoader()._find()
     assert primary == str(FontLoader.INTER)
     assert merged[0] == str(FontLoader.SYMBOLS)
-
-
-def test_the_terminal_font_keeps_its_pixel_size_without_the_old_zoom() -> None:
-    from punt_lux.display.terminal.font import SIZE
-
-    assert pytest.approx(14.0 * 1.1) == SIZE * 1.0
