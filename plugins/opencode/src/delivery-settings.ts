@@ -95,7 +95,8 @@ export class DeliverySettings {
     }
     if (!this.#choice || latest?.key !== this.#revision) {
       const choice = latest ? delivery.parse(latest.value) : { wake: false, topics: [] }
-      if (choice.wake !== this.#choice?.wake) {
+      // Reading an older on must never undo an off that is still being saved.
+      if (this.#consent && choice.wake !== this.#choice?.wake) {
         this.#consent = Symbol()
         this.#denied.clear()
       }

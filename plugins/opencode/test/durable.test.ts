@@ -266,6 +266,18 @@ test('fresh grant follows restored subscriptions; a backlog, fork and moved chec
   assert.deepEqual(effects, ['session_identify', 'ping', 'scene_ls'])
 })
 
+test('off before the first storage read prevents an old on from satisfying ask', async (t) => {
+  const { storage, run } = fixture(t)
+  const previous = await run()
+  await previous.wake(true)
+  await previous.close()
+  const fresh = new DeliverySettings(storage, '/repo', id, () => undefined)
+  fresh.revoke()
+  assert.equal((await fresh.refresh()).wake, true)
+  assert.equal(fresh.wakeConsent, undefined)
+  fresh.close()
+})
+
 test('explicit on restores consent after a failed off read even if storage still says on', async (t) => {
   const { run, faults } = fixture(t)
   const owner = await run()

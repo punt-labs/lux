@@ -116,6 +116,7 @@ export async function registerManager(
   let writes = Promise.resolve()
   const settings = new ConnectionSettings(ctx.storage, stop)
   const plans = new Map<string, DeliverySettings>()
+  const revoking = new Set<string>()
   const plan = (id: string, root: string) => {
     const name = JSON.stringify([root, id])
     let saved = plans.get(name)
@@ -128,6 +129,9 @@ export async function registerManager(
         () => sessions.policyChanged(id, root),
       )
       plans.set(name, saved)
+    }
+    if (revoking.has(id)) {
+      saved.revoke()
     }
     return saved
   }
@@ -249,6 +253,7 @@ export async function registerManager(
         enabled === false ||
         (enabled === 'toggle' && (currentSettings?.wakeConsent || sessions.grant(sessionID)))
       ) {
+        revoking.add(sessionID)
         currentSettings?.revoke()
         void sessions.wake(sessionID, false, signal)
       }
@@ -266,6 +271,7 @@ export async function registerManager(
         const choice = await saved.edit((current) => {
           requested = enabled === 'toggle' ? !current.wake : enabled
           if (requested) {
+            revoking.delete(sessionID)
             saved.requestWake()
           } else {
             saved.revoke()
@@ -278,6 +284,7 @@ export async function registerManager(
           return { enabled: !!sessions.grant(sessionID) }
         }
         if (!choice.wake) {
+          revoking.delete(sessionID)
           return { enabled: false }
         }
         if (sessions.grant(sessionID)) {

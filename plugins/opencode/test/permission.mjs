@@ -46,7 +46,10 @@ try {
           done = true
         })
         const watch = async () => {
-          while (!done) {
+          for (let attempt = 0; attempt < 200; attempt++) {
+            if (done) {
+              return
+            }
             await noPrompt()
             await delay(40, undefined, { signal })
           }
