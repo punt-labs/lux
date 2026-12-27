@@ -18,6 +18,7 @@ const topic = { topic: 'form.reconnect' }
 /** @type {import('node:child_process').ChildProcess | undefined} */
 let child
 let port = 0
+let transportFailure = false
 
 /** @param {() => Promise<boolean>} probe @param {string} label */
 async function until(probe, label) {
@@ -62,7 +63,18 @@ luxd.main()`
       PUNT_TELEMETRY: 'off',
       PATH: process.env.PATH,
     },
-    stdio: ['ignore', 'ignore', 'inherit'],
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  let tail = ''
+  hub.stderr.setEncoding('utf8').on('data', (/** @type {string} */ chunk) => {
+    process.stderr.write(chunk)
+    const output = tail + chunk
+    if (
+      /anyio\.ClosedResourceError|Unexpected ASGI message|Error handling POST request/.test(output)
+    ) {
+      transportFailure = true
+    }
+    tail = output.slice(-80)
   })
   child = hub
   await until(async () => {
@@ -224,3 +236,4 @@ try {
   await stop()
   await rm(root, { recursive: true, force: true })
 }
+assert.equal(transportFailure, false, 'MCP transport failed during recovery')

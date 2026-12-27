@@ -91,6 +91,8 @@
 
 ### Fixed
 
+- OpenCode stops sending cancellation notices for finished Lux operations
+  when the conversation closes. Interrupting a pending receive still cancels it.
 - A tree beside other content no longer closes the Lux window when a folder with
   64 or more files is open in it.
 - Text you scroll in a tiled frame no longer draws over the frame's name.
