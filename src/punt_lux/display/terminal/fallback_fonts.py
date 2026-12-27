@@ -1,4 +1,4 @@
-"""FallbackFonts -- system faces for the characters JetBrains Mono lacks."""
+"""FallbackFonts -- faces for the characters JetBrains Mono lacks."""
 
 from __future__ import annotations
 
@@ -30,6 +30,15 @@ class FallbackFace:
     path: str
     is_color: bool = False
     scale: float = 1.0  # of the em, for a face that draws small
+    is_bundled: bool = False  # ships with Lux, instead of with the system
+
+    def is_expected(self) -> bool:
+        """Return whether the file should load, so that a failure is worth a warning.
+
+        No machine has every system face. A bundled one is missing only from a
+        broken install.
+        """
+        return self.is_bundled or Path(self.path).exists()
 
     def config(self) -> imgui.ImFontConfig:
         """Return how ImGui merges this face into the one before it."""
@@ -43,16 +52,22 @@ class FallbackFace:
 
 @final
 class FallbackFonts:
-    """Merges the installed fallback faces into each terminal face.
+    """Merges the bundled icons and the installed faces into each terminal face.
 
     The files are large, one of them 190 MB, so each is read once and its bytes
     are shared by every face it is merged into.
 
-    The paths cover macOS and Linux. ImGui draws a character from the first
+    The system paths cover macOS and Linux. ImGui draws a character from the first
     face that has it, so the order matters.
     """
 
+    ICONS: ClassVar[Path] = (
+        Path(__file__).parents[1] / "fonts/nerd_symbols/SymbolsNerdFontMono-Regular.ttf"
+    )
     FACES: ClassVar[tuple[FallbackFace, ...]] = (
+        # Before the system faces, some of which draw glyphs of their own at the
+        # private-use characters the icons have.
+        FallbackFace(str(ICONS), is_bundled=True),
         # Before the CJK face, whose Greek and Cyrillic are a full em wide.
         FallbackFace("/System/Library/Fonts/Menlo.ttc"),  # mono symbols
         FallbackFace("/System/Library/Fonts/Hiragino Sans GB.ttc"),  # Chinese, kana
@@ -86,7 +101,7 @@ class FallbackFonts:
         self = super().__new__(cls)
         self._atlas = atlas
         self._em = em
-        self._unread = tuple(face for face in cls.FACES if Path(face.path).exists())
+        self._unread = tuple(face for face in cls.FACES if face.is_expected())
         self._read = []
         return self
 

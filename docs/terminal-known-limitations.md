@@ -63,6 +63,8 @@ terminal; P2 is polish.
 | 3.15 | No padding or margin around the grid | P2 | missing | |
 | 3.16 | Bell | P2 | missing | No visual or sound bell. |
 | 3.17 | A slanted letter can lean past its cell | P2 | partial | By design: a letter that advances one cell keeps its size, so its ink may lean over the edge. A symbol is shrunk to its cell when it passes the edge by more than one device pixel. |
+| 3.18 | Pomicons and Weather Icons do not draw | P2 | missing | The bundled Nerd Fonts icons leave out these two sets (U+E000 to U+E00A and U+E300 to U+E3E3) because of their licence. They draw as boxes, except that on macOS a system face, STIX Two Math, draws unrelated symbols for 7 of the 11 Pomicons and 31 of the 228 Weather Icons. See ADR-0012. |
+| 3.19 | Icons drawn as a set differ in size | P2 | partial | Each icon is sized to its cell on its own. So the parts of the Nerd Fonts progress bar (U+EE00 to U+EE05) do not line up, and the frames of its spinner (U+EE06 to U+EE0B) and icons such as the volume levels (U+F026 to U+F028) change size from one to the next. |
 
 ## 4. Scrollback and selection
 
