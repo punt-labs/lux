@@ -1,6 +1,6 @@
 /** Validate private Lux screenshot files and render local text previews without sending pixels over RPC. */
 import { constants } from 'node:fs'
-import { lstat, open, realpath } from 'node:fs/promises'
+import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 import { crc32, inflate } from 'node:zlib'
@@ -46,6 +46,18 @@ export function remoteCapture(path: string) {
     basename(dirname(path)) === 'screenshots' &&
     /^lux-screenshot-[a-z0-9_]{8}\.png$/.test(basename(path))
   )
+}
+
+/** Remember existing capture names without relying on filesystem clock resolution. */
+export async function existingCaptures(): Promise<ReadonlySet<string>> {
+  try {
+    return new Set(await readdir(directory()))
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return new Set()
+    }
+    throw Error('Cannot check the Lux capture directory.')
+  }
 }
 
 async function readCapture(path: string) {
@@ -124,6 +136,14 @@ async function decode(bytes: Buffer) {
     requireValid(pixels[i]! <= 4)
   }
   return { width, height, pixels, stride }
+}
+
+/** Read and validate the very same bytes returned to an authorized image client. */
+export async function capture(path: string, existing: ReadonlySet<string>): Promise<Buffer> {
+  requireValid(!existing.has(basename(path)))
+  const bytes = await readCapture(path)
+  await decode(bytes)
+  return bytes
 }
 
 function paeth(left: number, up: number, diagonal: number) {

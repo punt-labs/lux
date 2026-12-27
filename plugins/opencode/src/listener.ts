@@ -11,7 +11,7 @@ export type Identity = {
   friendly?: string
   host: string
   repo: string
-  agent: 'opencode'
+  agent: 'opencode' | 'pi'
 }
 
 const ready = z.object({
@@ -112,7 +112,7 @@ export async function listen(endpoint: URL, identity: Identity) {
             kind: 'refusal',
             request_id: frame.request_id,
             code: 'rejected',
-            reason: 'An OpenCode conversation does not provide applet services.',
+            reason: 'An agent conversation does not provide applet services.',
           }),
         )
       }

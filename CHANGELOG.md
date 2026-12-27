@@ -4,6 +4,11 @@
 
 ### Added
 
+- Pi conversations can now connect to Lux with `/lux connect`, manage their
+  own scenes and subscriptions, and show connection and wake status in the
+  footer. `/lux wake-on` lets fresh input start billed turns; wake is off by
+  default. `/lux wake-off` stops future automatic turns. The screenshot tool
+  asks before capturing the shared Display and again before sending the image.
 - What an agent shows opens in the agent's own Room. When an agent or a `lux`
   command runs in a Lux terminal, its new frames open in the Room that terminal
   is in. You stay where you are, and that Room's number gets a dot until you
@@ -42,6 +47,8 @@
 
 ### Fixed
 
+- Disconnecting Pi or OpenCode no longer sends cancellation requests for
+  completed Lux operations, which could cause Hub errors during teardown.
 - `install.sh` no longer fails when OpenCode has only just started. The check
   waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34.
   `lux doctor` now waits up to a minute for each step, and `install.sh` checks
