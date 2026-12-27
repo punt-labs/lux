@@ -132,6 +132,11 @@ writes a report to a program that set mode 2031, and OSC 10 and 11 reports to
 a tmux client that leads the foreground group, has canonical input and echo
 off, and has asked for colours.
 
+Finishing a selection in a terminal copies it (DES-153). A program sets the
+clipboard of the Display that shows its terminal with OSC 52, as tmux and
+Neovim do. A write is 1 to 1,048,576 bytes of UTF-8 without NUL; any other is
+ignored. No program can read the clipboard, and copied text is never logged.
+
 A launcher's session whose program exits non-zero is
 \emph{held}: its frame and output stay, ending with the exit status, until the
 user closes the frame. A shell, and a program ended by Ctrl-C, are never held,
