@@ -276,12 +276,10 @@ def test_a_captioned_column_picture_ignores_the_other_column(
 
 
 @pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
-@pytest.mark.parametrize("captioned", [False, True], ids=["bare", "captioned"])
-def test_a_tab_picture_opens_large_in_a_frame_sizing_itself(
-    frame: _Frame, flags: dict[str, bool] | None, *, captioned: bool
+def test_a_lone_tab_picture_opens_large_in_a_frame_sizing_itself(
+    frame: _Frame, flags: dict[str, bool] | None
 ) -> None:
-    content = [frame.picture("p"), *([_text("t")] if captioned else [])]
-    frame.show(_tabs(*content), size=None, flags=flags)
+    frame.show(_tabs(frame.picture("p")), size=None, flags=flags)
 
     box = frame.box()
 
@@ -292,12 +290,25 @@ def test_a_tab_picture_opens_large_in_a_frame_sizing_itself(
 
 
 @pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
-@pytest.mark.parametrize("is_tabbed", [False, True], ids=["bare", "tabbed"])
+def test_a_captioned_tab_picture_opens_at_its_opening_size(
+    frame: _Frame, flags: dict[str, bool] | None
+) -> None:
+    frame.show(_tabs(frame.picture("p"), _text("t")), size=None, flags=flags)
+    wide = 28 * imgui.get_font_size()
+
+    painted = frame.painted()
+
+    assert painted == pytest.approx((wide, wide / 1.6), abs=1)
+    assert frame.painted() == painted
+
+
+@pytest.mark.parametrize("flags", [None, {"auto_resize": True}])
+@pytest.mark.parametrize("holder", ["bare", "tabbed"])
 def test_tall_content_above_never_shrinks_the_picture_below_its_own_size(
-    frame: _Frame, flags: dict[str, bool] | None, *, is_tabbed: bool
+    frame: _Frame, flags: dict[str, bool] | None, holder: str
 ) -> None:
     content = [*(_text(f"t{n}") for n in range(20)), frame.picture("p")]
-    specs = [_tabs(*content)] if is_tabbed else content
+    specs = [_tabs(*content)] if holder == "tabbed" else content
     frame.show(*specs, size=None, flags=flags)
     wide = 28 * imgui.get_font_size()
 
@@ -344,3 +355,13 @@ def test_a_picture_in_a_window_fills_that_window(frame: _Frame) -> None:
     frame.show(_column(_floating("window", frame.picture("q")), _rows("after", 12)))
 
     assert frame.painted() == alone
+
+
+def test_a_lone_picture_keeps_its_opening_size_on_a_short_display(
+    frame: _Frame,
+) -> None:
+    imgui.get_io().display_size = ImVec2(1000, 360)
+    frame.show(_tabs(frame.picture("p")), size=None, flags={"auto_resize": True})
+    wide = 28 * imgui.get_font_size()
+
+    assert frame.painted() == pytest.approx((wide, wide / 1.6), abs=1)

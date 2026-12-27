@@ -26,7 +26,7 @@ class PictureViewer:
     *left* opens at its own size, then takes what the rest of the window does not
     use. One given its *own* room takes the picture's width, or less, and a
     height of the same shape, so it lays out beside its neighbours. While the
-    window is sizing itself, a viewer of the first two asks for a large box of
+    window is sizing itself, a viewer given the window asks for a large box of
     the picture's shape, which the window then takes its own size from.
     """
 
@@ -95,7 +95,7 @@ class PictureViewer:
         # A table's columns have their widths already, so only outside one can a
         # picture widen the window that is sizing itself.
         context = LiveContext()
-        if room != "own" and context.is_fitting_content and not context.is_in_table:
+        if room == "window" and context.is_fitting_content and not context.is_in_table:
             return self._opening(picture, bar)
         avail = imgui.get_content_region_avail()
         left = avail.y - bar.height - below
@@ -143,7 +143,7 @@ class PictureViewer:
             screen.y * self._OPENING_FILL - above - bar.height - pad.y,
         )
         shown = picture.scaled(picture.fit_scale(limit))
-        # Tall content above scrolls the window rather than shrink the picture.
+        # A short screen scrolls the window rather than shrink the picture.
         least = self._scaled_into(picture, self._WIDE_EMS * imgui.get_font_size())
         if least.width > shown.width:
             shown = least
