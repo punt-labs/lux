@@ -1405,8 +1405,8 @@ Scene introspection reads Hub-authoritative state; optional visibility,
 geometry, and widget facts are proxied from the Display. Display-fact
 operations proxy reads over the Hub's connection. Menus are Hub-owned
 submitted interface state, pushed by the replicator. The screenshot
-operation currently returns \texttt{OpError(rejected)}; the lower-level
-Display capture machinery is not exposed through that operation.
+operation asks the Display for its next painted frame and returns the path of
+the PNG on the Display's host (DES-104). It captures the whole window.
 
 \subsection{REST Routes}
 
@@ -1442,9 +1442,9 @@ the OpenAPI schema from the model, so there is no second schema to maintain.
 \end{tabular}
 \end{center}
 
-The \texttt{GET /display/screenshot} route exists but refuses like its tool:
-the operation deliberately refuses even though lower-level Display capture
-machinery exists. Thus \texttt{screenshot} returns \texttt{rejected}, which the table maps to HTTP 409 (DES-028).
+The \texttt{GET /display/screenshot} route writes a file on the Display's
+host, so it needs a caller identity like a write route (DES-104). A second
+capture while one waits is refused.
 
 REST writes resolve caller identity and scope per request through
 \modpath{rest/identity.py}, rather than sharing one anonymous write scope.
@@ -1525,9 +1525,9 @@ composed controls change; the Display grid uses native scrolling and sorting.
   \item \textbf{Scoped IDs.} Scene submission namespaces scene and frame IDs
     by connection; Display widget state uses scene-scoped keys. Callers
     must still supply unique element IDs within each scene.
-  \item \textbf{No screenshot operation.} The public
-    \tool{display\_screenshot} tool still refuses even though the Display
-    has lower-level capture machinery (DES-028).
+  \item \textbf{Screenshots show every frame on screen.} The
+    \tool{display\_screenshot} tool captures the whole Display, including
+    other callers' frames.
 \end{enumerate}
 
 % ===================================================================
