@@ -309,3 +309,38 @@ def test_tall_content_above_never_shrinks_the_picture_below_its_own_size(
     for _ in range(30):
         assert frame.painted() == painted
     assert frame.window.size.x == width
+
+
+def _floating(kind: str, *children: _Spec) -> _Spec:
+    spec: _Spec = {"kind": kind, "id": "over", "title": "Notes"}
+    if kind == "window":
+        spec.update(x=300, y=80, width=400, height=500)
+    # A dialog holds buttons alone.
+    return spec if kind == "dialog" else {**spec, "children": list(children)}
+
+
+def _column(*children: _Spec) -> _Spec:
+    """A column beside a caption, where a picture fills and reserves below."""
+    return _group("g", "columns", _text("beside"), _group("c", "rows", *children))
+
+
+@pytest.mark.parametrize("kind", ["window", "dialog", "modal"])
+def test_a_floating_element_after_a_picture_takes_none_of_its_room(
+    frame: _Frame, kind: str
+) -> None:
+    frame.show(_column(frame.picture("p")))
+    alone = frame.painted()
+
+    # A fresh id, so no view state carries over.
+    frame.show(_column(frame.picture("q"), _floating(kind, _rows("r", 20))))
+
+    assert frame.painted() == alone
+
+
+def test_a_picture_in_a_window_fills_that_window(frame: _Frame) -> None:
+    frame.show(_column(_floating("window", frame.picture("p"))))
+    alone = frame.painted()
+
+    frame.show(_column(_floating("window", frame.picture("q")), _rows("after", 12)))
+
+    assert frame.painted() == alone

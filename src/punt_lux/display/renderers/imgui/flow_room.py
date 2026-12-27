@@ -6,15 +6,21 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Self
 
 from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.group import GroupElement
+from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.elements.split_pane import SplitPaneElement
 from punt_lux.wire.model.elements.tab_bar import TabBarElement
+from punt_lux.wire.model.elements.window import WindowElement
 from punt_lux.wire.model.validation_walk import HasChildElements
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
 __all__ = ["Flow", "Placed"]
+
+# Kinds painted over their surroundings rather than among them.
+_FLOATING = (WindowElement, DialogElement, ModalElement)
 
 # How a run of siblings lays out: one below the other, one beside the other, or
 # each in a window of its own as the two panes of a split are.
@@ -76,11 +82,23 @@ class Flow:
             is_last = self.is_last and (
                 self.arrangement == "columns" or index == len(elements) - 1
             )
-            stacked = self.stacked
-            if self.arrangement == "stack":
-                stacked = (*stacked, (elements, index))
-            yield Placed(elem, is_last, stacked, self.is_in_columns)
-            yield from self._walk_below(elem, is_last=is_last, stacked=stacked)
+            flow, stacked = self._place(elements, index)
+            yield Placed(elem, is_last, stacked, flow.is_in_columns)
+            yield from flow._walk_below(elem, is_last=is_last, stacked=stacked)
+
+    def _place(
+        self, run: Sequence[object], index: int
+    ) -> tuple[Self, tuple[_Run, ...]]:
+        """Return the flow run[index] belongs to and what it is stacked in."""
+        # A floating element takes no room where it is listed, and what it holds
+        # is a flow of its own.
+        if isinstance(run[index], _FLOATING):
+            return type(self)(self.is_last, "stack", (), is_in_columns=False), ()
+        if self.arrangement != "stack":
+            return self, self.stacked
+        inline = [elem for elem in run if not isinstance(elem, _FLOATING)]
+        floating = sum(isinstance(elem, _FLOATING) for elem in run[:index])
+        return self, (*self.stacked, (inline, index - floating))
 
     def _walk_below(
         self, elem: object, *, is_last: bool, stacked: tuple[_Run, ...]
