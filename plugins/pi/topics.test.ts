@@ -173,8 +173,13 @@ await test('read failure retries without overwriting an unknown subscription lis
   await f.topics.restore(owner)
   await assert.rejects(f.topics.change(owner, 'new', true), /unreadable/)
   assert.equal(f.saved, 'invalid')
-  f.saved = '["board"]'
+  f.saved = '["lux.menu"]'
   t.mock.timers.tick(500)
+  await setImmediate()
+  assert.deepEqual(f.calls, [])
+  await assert.rejects(f.topics.change(owner, 'new', true), /unreadable/)
+  f.saved = '["board"]'
+  t.mock.timers.tick(1000)
   await setImmediate()
   assert.deepEqual(f.calls, ['topic_subscribe'])
   await f.topics.stop()

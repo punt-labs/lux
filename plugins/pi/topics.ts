@@ -3,7 +3,16 @@ import { Value } from 'typebox/value'
 import type { PrivateFile } from './preference.ts'
 import type { Owner } from './session.ts'
 
-export const topicName = Type.String({ pattern: '^(?!lux\\.)[a-zA-Z0-9_.-]{1,128}$' })
+// Strict model APIs reject lookaround in any registered tool, even on unrelated turns.
+export const topicName = Type.String({
+  pattern: '^[a-zA-Z0-9_.-]{1,128}$',
+  description: 'Prefix lux. is reserved.',
+})
+
+export function reservedTopic(topic: string): boolean {
+  return topic.startsWith('lux.')
+}
+
 const stored = Type.Array(topicName, { uniqueItems: true })
 
 /** Only subscription intent survives a socket. Never persist or replay an event. */
@@ -109,7 +118,8 @@ export class Topics {
     try {
       if (this.#unreadable) {
         const topics: unknown = JSON.parse((await this.#file.read()) ?? '[]')
-        if (!Value.Check(stored, topics)) throw Error('Invalid Lux topic preferences.')
+        if (!Value.Check(stored, topics) || topics.some(reservedTopic))
+          throw Error('Invalid Lux topic preferences.')
         this.#desired = new Set(topics)
         this.#unreadable = false
       }

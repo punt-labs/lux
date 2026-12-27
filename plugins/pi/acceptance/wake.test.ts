@@ -391,5 +391,11 @@ await test(
     await run('scene-ls', /No active Lux connection/)
     await run('disconnect', /disconnected/)
     assert.equal(calls.length, 19)
+    // An unsupported tool schema rejects even turns that never call that tool.
+    const request: unknown = JSON.parse(calls[0] ?? '')
+    assert.ok(Value.Check(Type.Object({ tools: Type.Array(Type.Unknown()) }), request))
+    const definitions = JSON.stringify(request.tools)
+    assert.match(definitions, /lux_topic_publish/)
+    assert.doesNotMatch(definitions, /\(\?<?[!=]/u)
   },
 )

@@ -16,6 +16,22 @@ function fixture(call: Hub['call']): Owner {
   }
 }
 
+await test('strict model schemas omit lookaround while Lux still rejects reserved topics', async (): Promise<void> => {
+  const tools: SceneTool[] = []
+  const scenes = new Scenes((): undefined => undefined)
+  scenes.register({
+    registerTool(tool: SceneTool): void {
+      tools.push(tool)
+    },
+  })
+  for (const tool of tools) {
+    assert.doesNotMatch(JSON.stringify(tool.parameters), /\(\?<?[!=]/u, tool.name)
+    if (!['lux_topic_publish', 'lux_topic_subscribe', 'lux_topic_unsubscribe'].includes(tool.name)) continue
+    await assert.rejects(tool.execute('1', { topic: 'lux.menu' }, undefined), /Invalid/)
+    await assert.rejects(tool.execute('2', { topic: 'luxury.menu' }, undefined), /No active Lux/)
+  }
+})
+
 await test('registered tools and commands use the same validated owner', async (): Promise<void> => {
   const tools = new Map<string, SceneTool>()
   const owner = fixture(async (name: string, args: Record<string, unknown>) => {

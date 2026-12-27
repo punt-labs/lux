@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util'
 import { Type, type TSchema } from 'typebox'
 import { Value } from 'typebox/value'
-import { topicName } from './topics.ts'
+import { reservedTopic, topicName } from './topics.ts'
 import type { Owner } from './session.ts'
 
 // A JSON parser exception may contain excerpts of a shared Hub response.
@@ -156,6 +156,7 @@ export class Scenes {
 
   async #invoke(scene: Scene, args: unknown, model: boolean, signal?: AbortSignal): Promise<string> {
     if (!Value.Check(scene.parameters, args)) throw Error(`Invalid arguments for Lux ${scene.name}.`)
+    if ('topic' in args && reservedTopic(args.topic)) throw Error('Invalid topic: lux. is reserved.')
     const owner = this.#current()
     if (!owner) throw Error('No active Lux connection. Use /lux connect.')
     const cancel = signal ? AbortSignal.any([signal, owner.lost]) : owner.lost
