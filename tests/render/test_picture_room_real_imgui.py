@@ -69,6 +69,19 @@ class _Frame:
             return pressed
 
         monkeypatch.setattr(imgui, "invisible_button", record)
+        self._painted: list[tuple[float, float]] = []
+        image = imgui.ImDrawList.add_image
+
+        def painting(
+            draw: imgui.ImDrawList,
+            texture: imgui.ImTextureRef,
+            low: ImVec2,
+            high: ImVec2,
+        ) -> None:
+            self._painted.append((high.x - low.x, high.y - low.y))
+            image(draw, texture, low, high)
+
+        monkeypatch.setattr(imgui.ImDrawList, "add_image", painting)
 
     def picture(self, ident: str) -> _Spec:
         path = picture_file(self._folder, 1280, 800)
@@ -95,6 +108,13 @@ class _Frame:
 
     def box(self) -> _Box:
         (only,) = self.boxes()
+        return only
+
+    def painted(self) -> tuple[float, float]:
+        """Return the width and height the one picture was painted at."""
+        self._painted.clear()
+        self._display.frames(1)
+        (only,) = self._painted
         return only
 
     @property
@@ -251,6 +271,7 @@ def test_a_captioned_column_picture_ignores_the_other_column(
         assert box.height == pytest.approx(box.width / 1.6, abs=1)
     else:
         assert frame.bottom - imgui.get_frame_height() < box.bottom <= frame.bottom
+    assert frame.painted() == pytest.approx((box.width, box.width / 1.6), abs=1)
     assert (frame.window.scroll_max.y > 0) == (rows == 80)
 
 
