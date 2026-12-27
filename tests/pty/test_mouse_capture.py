@@ -113,6 +113,128 @@ def test_release_outside_hover_reaches_program(
     assert sent == []
 
 
+@pytest.mark.parametrize(
+    ("pixels", "frame", "expected"),
+    [
+        (
+            True,
+            MouseFrame(588, 654, CellGrid(ImVec2(), 8, 17), 144, 44),
+            b"\x1b[<0;589;616M",
+        ),
+        (True, MouseFrame(0, 0, CellGrid(ImVec2(), 8, 17), 144, 44), b"\x1b[<0;1;1M"),
+        (
+            True,
+            MouseFrame(191.9, 81.5, CellGrid(ImVec2(), 9.6, 20.4), 20, 4),
+            b"\x1b[<0;160;64M",
+        ),
+        (
+            False,
+            MouseFrame(153.1, 78, CellGrid(ImVec2(), 9.6, 20.4), 20, 4),
+            b"\x1b[<0;16;4M",
+        ),
+        (
+            False,
+            MouseFrame(188, 80, CellGrid(ImVec2(), 9.6, 20.4), 20, 4),
+            b"\x1b[<0;20;4M",
+        ),
+    ],
+)
+def test_program_mouse_matches_the_painted_cell(
+    pointer: SimpleNamespace,
+    terminal: tuple[TerminalView, TerminalBuffer, list[bytes]],
+    *,
+    pixels: bool,
+    frame: MouseFrame,
+    expected: bytes,
+) -> None:
+    view, buffer, sent = terminal
+    if pixels:
+        view.feed(b"\x1b[?1016h")
+    pointer.clicked = {imgui.MouseButton_.left}
+    buffer.input.poll_mouse(frame)
+    assert sent[0] == expected
+
+
+def test_pixel_position_matches_in_band_size_report(
+    pointer: SimpleNamespace,
+    terminal: tuple[TerminalView, TerminalBuffer, list[bytes]],
+) -> None:
+    view, buffer, sent = terminal
+    replies: list[bytes] = []
+    buffer.term.on_reply(replies.append)
+    view.feed(b"\x1b[?2048h\x1b[?1016h")
+    buffer.resize(144, 44)
+    assert replies[-1] == b"\x1b[48;44;144;704;1152t"
+    pointer.clicked = {imgui.MouseButton_.left}
+    frame = MouseFrame(588, 654, CellGrid(ImVec2(), 8, 17), 144, 44)
+    buffer.input.poll_mouse(frame)
+    assert sent[0] == b"\x1b[<0;589;616M"
+    pointer.clicked = set()
+    pointer.released = {imgui.MouseButton_.left}
+    buffer.input.poll_mouse(frame)
+    assert sent[-1] == b"\x1b[<0;589;616m"
+
+
+def test_pixel_motion_inside_one_cell_reaches_a_tracking_program(
+    pointer: SimpleNamespace,
+    terminal: tuple[TerminalView, TerminalBuffer, list[bytes]],
+) -> None:
+    view, buffer, sent = terminal
+    view.feed(b"\x1b[?1003h\x1b[?1016h")
+    for x in (2, 3, 3):
+        buffer.input.poll_mouse(MouseFrame(x, 1, CellGrid(ImVec2(), 8, 16), 20, 4))
+    assert sent == [b"\x1b[<35;3;2M", b"\x1b[<35;4;2M"]
+
+
+def test_cell_motion_and_click_agree_at_fractional_boundary(
+    pointer: SimpleNamespace,
+    terminal: tuple[TerminalView, TerminalBuffer, list[bytes]],
+) -> None:
+    view, buffer, sent = terminal
+    view.feed(b"\x1b[?1003h")
+    for x in (41, 42):
+        buffer.input.poll_mouse(MouseFrame(x, 1, CellGrid(ImVec2(), 8.4, 16), 20, 4))
+    assert sent == [b"\x1b[<35;5;1M", b"\x1b[<35;6;1M"]
+
+
+@pytest.mark.parametrize(
+    ("pixels", "expected"), [(False, b"\x1b[<0;2;2M"), (True, b"\x1b[<0;9;17M")]
+)
+def test_click_uses_the_painted_edge_on_a_dense_screen(
+    pointer: SimpleNamespace,
+    terminal: tuple[TerminalView, TerminalBuffer, list[bytes]],
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    pixels: bool,
+    expected: bytes,
+) -> None:
+    view, _, sent = terminal
+    if pixels:
+        view.feed(b"\x1b[?1016h")
+    grid = CellGrid(ImVec2(0, 0), 9.2, 17.2, 2)
+    monkeypatch.setattr(CellGrid, "for_current_font", Mock(return_value=grid))
+    pointer.pos = grid.on_pixel(1, 1)
+    pointer.clicked = {imgui.MouseButton_.left}
+    view.render()
+    assert sent[0] == expected
+    assert grid.cell_at(pointer.pos.x, pointer.pos.y, 20, 4) == (1, 1)
+
+
+@pytest.mark.parametrize("position", [ImVec2(191, 81), ImVec2(500, 500)])
+def test_last_painted_pixel_reaches_last_virtual_pixel(
+    pointer: SimpleNamespace,
+    position: ImVec2,
+    terminal: tuple[TerminalView, TerminalBuffer, list[bytes]],
+) -> None:
+    view, buffer, sent = terminal
+    view.feed(b"\x1b[?1016h")
+    pointer.pos = position
+    pointer.clicked = {imgui.MouseButton_.left}
+    grid = CellGrid(ImVec2(), 9.6, 20.4)
+    buffer.input.poll_mouse(MouseFrame.at_pointer(grid, (20, 4)))
+    assert sent[0] == b"\x1b[<0;160;64M"
+
+
 def test_capture_retained_until_all_program_buttons_release(
     pointer: SimpleNamespace,
     terminal: tuple[TerminalView, TerminalBuffer, list[bytes]],
@@ -155,5 +277,5 @@ def test_program_coordinates_clamp_to_grid(
     pointer: SimpleNamespace, position: ImVec2, expected: tuple[int, int]
 ) -> None:
     pointer.pos = position
-    frame = MouseFrame.at_pointer(ImVec2(0, 0), (10, 10), (20, 4))
+    frame = MouseFrame.at_pointer(CellGrid(ImVec2(0, 0), 10, 10), (20, 4))
     assert (frame.x, frame.y) == expected
