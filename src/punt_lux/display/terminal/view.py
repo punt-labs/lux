@@ -193,7 +193,10 @@ class TerminalView:
 
     # -- mouse ---------------------------------------------------------------
     def _handle_mouse(self, grid: CellGrid, *, hovered: bool) -> None:
-        if self._buffer.input.program_wants_mouse(hovered=hovered):
+        # A drag begun here is ours until the button comes up, Shift held or not.
+        if not self._buffer.screen.dragging and (
+            self._buffer.input.program_wants_mouse(hovered=hovered)
+        ):
             self._buffer.input.poll_mouse(
                 MouseFrame.at_pointer(
                     grid.origin,

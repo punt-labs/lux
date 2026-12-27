@@ -24,6 +24,7 @@ class ScreenText:
     _selection: Selection
     _viewport: Viewport
     _clipboard: ClipboardActions
+    _pressed: tuple[int, int]  # the viewport cell the current drag began on
 
     def __new__(
         cls, selection: Selection, viewport: Viewport, clipboard: ClipboardActions
@@ -31,6 +32,7 @@ class ScreenText:
         self = super().__new__(cls)
         self._selection, self._viewport = selection, viewport
         self._clipboard = clipboard
+        self._pressed = (0, 0)
         return self
 
     @property
@@ -78,17 +80,23 @@ class ScreenText:
         if hovered and imgui.is_mouse_clicked(left):
             self._press(imgui.get_mouse_clicked_count(left), (col, row))
         elif self._selection.dragging and imgui.is_mouse_down(left):
-            if mouse.y < grid.origin.y:  # dragging past an edge scrolls
-                self.scroll_by(-1)
-            elif mouse.y > grid.origin.y + size[1] * grid.cell_h:
-                self.scroll_by(1)
-            self._selection.extend_drag((col, row + self._viewport.top))
+            # Dragging past an edge scrolls: -1 above the grid, 1 below it.
+            edge = (mouse.y > grid.origin.y + size[1] * grid.cell_h) - (
+                mouse.y < grid.origin.y
+            )
+            if edge:
+                self.scroll_by(edge)
+            self._selection.extend_drag(
+                (col, row + self._viewport.top),
+                has_moved=bool(edge) or (col, row) != self._pressed,
+            )
         if imgui.is_mouse_released(left) and self._selection.end_drag():
             self._clipboard.copy_selection()
 
     def _press(self, clicks: int, at: tuple[int, int]) -> None:
         col, row = at
         if clicks == 1:
+            self._pressed = at
             self._selection.start_drag((col, row + self._viewport.top))
             return
         selection = self._selection

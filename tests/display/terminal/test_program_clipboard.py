@@ -100,13 +100,18 @@ def test_a_write_cut_by_the_snapshot_completes_once(
 
 
 @pytest.mark.parametrize("query", [b"\x1b]52;c;?\x07", b"\x1b]52;p;?\x07"])
+@pytest.mark.parametrize("is_replica", [True, False], ids=["replica", "local"])
 def test_a_read_request_gets_no_clipboard_text(
-    view: TerminalView, clipboard: Mock, query: bytes
+    view: TerminalView, clipboard: Mock, query: bytes, *, is_replica: bool
 ) -> None:
+    """A local terminal answers queries, so silence there is the refusal."""
     clipboard.get.return_value = "secret"
+    asked = view if is_replica else TerminalView(40, 5)
     sent: list[bytes] = []
-    view.on_input = sent.append
-    view.feed(query)
+    asked.on_input = sent.append
+    asked.feed(query)
+    if asked is not view:
+        asked.close()
     assert (sent, clipboard.get.call_count) == ([], 0)
 
 

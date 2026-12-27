@@ -175,3 +175,84 @@ def test_typing_returns_to_the_live_screen(screen: _Screen) -> None:
     imgui.get_io().add_input_character(ord("x"))
     screen.frame(3)
     assert _top_line(screen) == live
+
+
+def _hold(key: imgui.Key, *, down: bool) -> None:
+    imgui.get_io().add_key_event(key, down)
+
+
+def _shift_drag_in_a_mouse_program(screen: _Screen) -> list[bytes]:
+    """Shift+drag over "alpha" while the program tracks the mouse; still held."""
+    screen.view.feed(b"\x1b[?1002h\x1b[?1006h")
+    sent: list[bytes] = []
+    screen.view.on_input = sent.append
+    screen.point(0)
+    _hold(imgui.Key.mod_shift, down=True)
+    screen.button(down=True)
+    screen.point(4)
+    return sent
+
+
+def _click_outside(screen: _Screen) -> None:
+    imgui.get_io().add_mouse_pos_event(400, 500)
+    screen.frame()
+    screen.button(down=True)
+    screen.button(down=False)
+
+
+@pytest.mark.parametrize("together", [False, True], ids=["shift-first", "same-frame"])
+def test_a_shift_drag_copies_however_shift_comes_up(
+    screen: _Screen, *, together: bool
+) -> None:
+    sent = _shift_drag_in_a_mouse_program(screen)
+    imgui.get_io().config_input_trickle_event_queue = False
+    _hold(imgui.Key.mod_shift, down=False)
+    if not together:
+        screen.frame()
+    screen.button(down=False)
+    assert (screen.clipboard, sent) == (["alpha"], [])
+
+
+@pytest.mark.parametrize("together", [False, True], ids=["shift-first", "same-frame"])
+def test_a_click_outside_later_leaves_the_clipboard(
+    screen: _Screen, *, together: bool
+) -> None:
+    _shift_drag_in_a_mouse_program(screen)
+    imgui.get_io().config_input_trickle_event_queue = False
+    _hold(imgui.Key.mod_shift, down=False)
+    if not together:
+        screen.frame()
+    screen.button(down=False)
+    screen.clipboard.clear()
+    _click_outside(screen)
+    assert screen.clipboard == []
+
+
+def _numbered(first: int, last: int) -> bytes:
+    return b"".join(b"\r\nline %d" % n for n in range(first, last))
+
+
+def test_a_click_while_output_scrolls_copies_nothing(screen: _Screen) -> None:
+    screen.view.feed(_numbered(100, 300))
+    screen.point(3)
+    screen.button(down=True)
+    screen.view.feed(_numbered(300, 303))
+    screen.frame()
+    screen.button(down=False)
+    assert screen.clipboard == []
+
+
+def test_a_drag_while_output_scrolls_copies_from_the_pressed_text(
+    screen: _Screen,
+) -> None:
+    screen.view.feed(_numbered(100, 300))
+    screen.frame()
+    top = int(_top_line(screen).split()[1])
+    screen.point(0)
+    screen.button(down=True)
+    screen.view.feed(_numbered(300, 303))
+    screen.frame()
+    screen.point(5)
+    screen.button(down=False)
+    lines = [f"line {top + n}" for n in range(3)]
+    assert screen.clipboard == ["\n".join([*lines, f"line {top + 3}"[:6]])]

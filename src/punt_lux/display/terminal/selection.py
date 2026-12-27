@@ -41,10 +41,14 @@ class Selection:
         self._has_left = False
         self.clear()
 
-    def extend_drag(self, to_screen: Cell) -> None:
+    def extend_drag(self, to_screen: Cell, *, has_moved: bool) -> None:
+        """Drag to a cell; ``has_moved`` says the pointer or the view has moved.
+
+        Output scrolling under a still pointer changes ``to_screen`` but is no drag.
+        """
         if self._anchor is None:
             return
-        self._has_left = self._has_left or to_screen != self._anchor
+        self._has_left = self._has_left or has_moved
         if self._has_left:  # back at the start, the selection is that one cell
             self._set(self._anchor, to_screen, "screen")
 
