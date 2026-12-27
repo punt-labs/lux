@@ -28,14 +28,16 @@ from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import ListRequest
 from tests.pty.daemon_readiness import DaemonLogs
+from tests.pty.private_account import private_account
 from tests.pty.wire_client import WireClient
 
-_REPOSITORY = Path(__file__).parents[2]
 _MAIN = "PtyEntryPoint.main()\n"
 # What an installed ``luxd-pty`` console script does; a test may rewrite it.
 _SCRIPT = """#!{python}
 from punt_lux.pty.__main__ import PtyEntryPoint
+from tests.pty.private_account import require_private_account
 
+require_private_account()
 PtyEntryPoint.main()
 """
 
@@ -96,13 +98,8 @@ class HandoverRig:
         environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
         environment.pop("LUX_IN_TERMINAL", None)
         environment.pop("LUX_PTY_SOCKET", None)
-        environment.update(
-            HOME=str(home),
-            XDG_RUNTIME_DIR=str(root),
-            SHELL="/bin/sh",
-            PYTHONPATH=str(_REPOSITORY),
-            LUX_PTY_NO_MENU="1",
-        )
+        environment.update(private_account(home))
+        environment.update(XDG_RUNTIME_DIR=str(root), LUX_PTY_NO_MENU="1")
         if menu:
             del environment["LUX_PTY_NO_MENU"]
         self._environment = environment
@@ -112,6 +109,7 @@ class HandoverRig:
         script = _SCRIPT.format(python=sys.executable)
         self.build.write_text(script.replace(_MAIN, f"{prelude}\n{_MAIN}"))
         self.build.chmod(0o700)
+        self._install_supervisor()
         logs = DaemonLogs(root)
         with logs.out_path.open("wb") as out, logs.err_path.open("wb") as err:
             self._process = subprocess.Popen(
@@ -120,8 +118,8 @@ class HandoverRig:
                 stderr=err,
                 env=environment,
             )
+        self._supervised.write_text(json.dumps([self.pid]))
         self._wait_listening()
-        self._install_supervisor()
         return self
 
     @property
@@ -158,6 +156,17 @@ class HandoverRig:
 
     def candidates(self) -> list[int]:
         """The daemon's child processes: with no menu or shell, a rehearsal."""
+        platform: str = sys.platform
+        if platform == "darwin":
+            listing = subprocess.run(
+                ["/bin/ps", "-axo", "pid=,ppid="],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=5,
+            )
+            pairs = (line.split() for line in listing.stdout.splitlines())
+            return [int(pid) for pid, parent in pairs if int(parent) == self.pid]
         tasks = Path(f"/proc/{self.pid}/task/{self.pid}/children")
         return [int(pid) for pid in tasks.read_text().split()]
 
@@ -269,7 +278,6 @@ class HandoverRig:
         assert self.unit.is_relative_to(home)
         self.unit.parent.mkdir(parents=True)
         self.unit.write_text("")
-        self._supervised.write_text(json.dumps([self.pid]))
         tools = self._root / "bin"
         tools.mkdir()
         (tools / "systemctl").write_text(
@@ -281,6 +289,10 @@ class HandoverRig:
             )
         )
         (tools / "systemctl").chmod(0o700)
+        # The private daemon is registered here, not in the user's launchd.
+        launchctl = tools / "launchctl"
+        launchctl.write_text('#!/bin/sh\n[ "$*" = "list com.punt-labs.luxd-pty" ]\n')
+        launchctl.chmod(0o700)
         path = self._environment["PATH"]
         self._environment["PATH"] = f"{tools}{os.pathsep}{path}"
 

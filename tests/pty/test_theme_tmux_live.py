@@ -33,7 +33,7 @@ def rig(request: pytest.FixtureRequest) -> Iterator[TmuxRig]:
 
 def _attached(rig: TmuxRig) -> None:
     rig.tmux("new-session -s s")
-    rig.wait(lambda: rig.leader() == "tmux: client", "tmux to attach")
+    rig.wait(lambda: rig.tmux_running(raw=True), "tmux to attach")
     rig.settle(1.0)
 
 
@@ -54,29 +54,30 @@ def test_nothing_is_written_while_tmux_is_suspended_or_detached(
 ) -> None:
     _attached(rig)
     rig.type("\x02\x1a")
-    rig.wait(lambda: rig.leader() == "sh", "tmux to suspend")
+    rig.wait(rig.shell_running, "tmux to suspend")
     assert rig.wrote("light") == b""
     rig.command("fg")
-    rig.wait(lambda: rig.leader() == "tmux: client", "tmux to resume")
+    rig.wait(lambda: rig.tmux_running(raw=True), "tmux to resume")
     rig.settle(1.0)
     owed = _owed(rig, DARK_NOTICE, DARK)
     assert rig.wrote("dark") == owed
     rig.type("\x02d")
-    rig.wait(lambda: rig.leader() == "sh", "tmux to detach")
+    rig.wait(rig.shell_running, "tmux to detach")
     assert rig.wrote("light") == b""
 
 
 def test_a_tmux_command_that_only_waits_is_not_written_to(rig: TmuxRig) -> None:
-    rig.tmux("new-session -d -s s")
-    rig.settle(1.0)
+    rig.detached_session()
     rig.tmux("wait-for done")
-    rig.wait(lambda: rig.leader() == "tmux: client", "wait-for to start")
+    rig.wait(rig.tmux_running, "wait-for to start")
     assert rig.wrote("light") == b""
+    assert rig.tmux_running(), "wait-for left the foreground"
 
 
 def test_a_raw_program_named_tmux_that_never_asked_is_not_written_to(
     rig: TmuxRig,
 ) -> None:
     rig.impostor()
-    rig.wait(lambda: rig.leader() == "tmux", "the impostor to start")
+    rig.wait(rig.impostor_running, "the impostor to start")
     assert rig.wrote("light") == b""
+    assert rig.impostor_running(), "the impostor left the foreground"
