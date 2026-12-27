@@ -15,7 +15,6 @@ __all__ = [
     "ALT",
     "CTRL",
     "KEYMAP",
-    "NO_TEXT_KEYS",
     "SHIFT",
     "SUPER",
     "terminal_mods",
@@ -48,11 +47,6 @@ KEYMAP: dict[int, int] = {
     int(key): getattr(lib, f"GHOSTTY_KEY_{name}") for key, name in _NAMED.items()
 }
 """ImGui key value → ``GHOSTTY_KEY_*``."""
-
-NO_TEXT_KEYS = frozenset(
-    int(k) for k in (_K.enter, _K.keypad_enter, _K.escape, _K.backspace, _K.tab)
-)
-"""Keys whose text event, if any, is not terminal input: the encoder owns them."""
 
 
 class TerminalModifiers:

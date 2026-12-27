@@ -6,12 +6,16 @@ again as text. Strokes leave in the order they happened, so a later stroke waits
 behind one whose character is still due. A busy input method hands them over one
 at a time, so a stroke is given up only after a silence, however long the whole
 queue takes.
+
+Only a key still held repeats. Once its release is queued, its character again
+is a new press, and a release that was never read is forgotten with the key.
 """
 
 from __future__ import annotations
 
+import math
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Container
 from dataclasses import dataclass, replace
 from typing import Self, final
 
@@ -38,6 +42,8 @@ class _Stroke:
     mods: int
     action: int
     text: str = ""
+    # When the key went down: strokes of one frame share it and have no order.
+    struck: float = 0.0
     # OK to be None: a stroke that awaits no character has no time limit.
     due_by: float | None = None
 
@@ -82,9 +88,27 @@ class TypedKeys:
         """Drop what is waiting: its characters can no longer be matched to it."""
         self._queue.clear()
 
+    def flush(self, emit: Callable[[int, int, str | None, int], bool]) -> bool:
+        """Send what awaits no character now and drop the rest.
+
+        For when keys stop being read: a stroke kept for later, Enter above all,
+        would act long after it was typed. True if bytes were sent.
+        """
+        self._queue = [s for s in self._queue if not s.is_due or s.mods & ALT]
+        return self.send(math.inf, emit)
+
+    def forget_lifted(self, held: Container[int]) -> None:
+        """Forget each key not in held whose release will never be read."""
+        releasing = self._releasing()
+        self._down = {
+            key: text
+            for key, text in self._down.items()
+            if key in held or key in releasing
+        }
+
     def press(self, key: int, mods: int, now: float) -> None:
         """Queue a key going down, to wait for its character if it types one."""
-        stroke = _Stroke(key, mods, lib.GHOSTTY_KEY_ACTION_PRESS)
+        stroke = _Stroke(key, mods, lib.GHOSTTY_KEY_ACTION_PRESS, struck=now)
         if stroke.is_typing and not mods & (CTRL | SUPER):
             # Alt may or may not compose a character, and one it composes comes
             # with its key: it gets this frame's characters and no longer.
@@ -111,15 +135,19 @@ class TypedKeys:
         """Give ``char`` to the key waiting for it. False if no key is waiting.
 
         A key labelled with the character wins over an older one, which is then
-        a dead key. A held key's character is its repeat, not a waiting key's.
-        Any character shows the input method is still at work, so every stroke
-        still due starts its wait again.
+        a dead key, though not one struck with it: there the characters give the
+        order. A held key's character is its repeat, not a waiting key's. Any
+        character shows the input method is still at work, so every stroke still
+        due starts its wait again.
         """
         self._wait_again(now)
         if (match := self._waiting_for(char)) is None:
             return False
-        self._queue[match] = replace(self._queue[match], text=char, due_by=None)
-        self._queue[:match] = [s for s in self._queue[:match] if s.due_by is None]
+        struck = self._queue[match].struck
+        older = [s for s in self._queue[:match] if not s.is_due or s.struck == struck]
+        mate = next((i for i, s in enumerate(older) if s.is_due), len(older))
+        older.insert(mate, replace(self._queue[match], text=char, due_by=None))
+        self._queue[: match + 1] = older
         return True
 
     def _wait_again(self, now: float) -> None:
@@ -134,14 +162,22 @@ class TypedKeys:
     def _waiting_for(self, char: str) -> int | None:  # None: no key awaits it
         waiting = [i for i, stroke in enumerate(self._queue) if stroke.is_due]
         labelled = next((i for i in waiting if self._queue[i].is_key_of(char)), None)
-        if labelled is not None or char in self._down.values():
+        if labelled is not None or char in self._repeatable().values():
             return labelled
         return next(iter(waiting), None)
+
+    def _releasing(self) -> set[int]:
+        release = lib.GHOSTTY_KEY_ACTION_RELEASE
+        return {s.key for s in self._queue if s.action == release}
+
+    def _repeatable(self) -> dict[int, str]:
+        releasing = self._releasing()
+        return {k: text for k, text in self._down.items() if k not in releasing}
 
     def type(self, char: str, mods: int) -> None:
         """Queue a character no key was waiting for: a held key's, or text."""
         key = next(
-            (key for key, typed in self._down.items() if typed == char),
+            (key for key, typed in self._repeatable().items() if typed == char),
             lib.GHOSTTY_KEY_UNIDENTIFIED,
         )
         if key == lib.GHOSTTY_KEY_UNIDENTIFIED:

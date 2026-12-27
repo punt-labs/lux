@@ -57,8 +57,15 @@ class KeyboardEvents:
             self._typed_keys.forget_due()
         self._frame = frame
         self._keys(mods, now)
+        self._typed_keys.forget_lifted(
+            {key for held, key in KEYMAP.items() if imgui.is_key_down(imgui.Key(held))}
+        )
         self._characters(mods, now)
         return self._typed_keys.send(now, emit)
+
+    def leave(self, emit: Callable[[int, int, str | None, int], bool]) -> bool:
+        """Send what needs no more reading. True if bytes were sent."""
+        return self._typed_keys.flush(emit)
 
     def _keys(self, mods: int, now: float) -> None:
         # Keys that go down in one frame carry no order of their own. Those that

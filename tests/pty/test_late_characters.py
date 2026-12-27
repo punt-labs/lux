@@ -317,3 +317,73 @@ def test_an_earlier_letter_released_as_enter_goes_down(kitty: _Keyboard) -> None
     kitty.down(imgui.Key.enter)
     kitty.frame()
     assert kitty.sent == b"a\x1b[97;1:3u\r"
+
+
+@pytest.mark.parametrize("flags", [0, 7])
+def test_two_letters_of_one_frame_keep_the_order_of_their_characters(
+    flags: int,
+) -> None:
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.b, imgui.Key.a)
+    keyboard.frame()
+    keyboard.down(imgui.Key.enter)
+    keyboard.frame()
+    keyboard.chars("ba")
+    keyboard.frame()
+    keyboard.up(imgui.Key.b, imgui.Key.a, imgui.Key.enter)
+    keyboard.frame(2)
+    if flags:
+        assert keyboard.sent == b"ba\r\x1b[97;1:3u\x1b[98;1:3u"
+    else:
+        assert keyboard.sent == b"ba\r"
+    keyboard.close()
+
+
+@pytest.mark.parametrize("polled", [True, False])
+def test_a_key_released_unseen_does_not_change_later_typing(
+    plain: _Keyboard, polled: bool
+) -> None:
+    plain.down(imgui.Key.n)
+    plain.chars("т")
+    plain.frame()
+    if polled:  # the window loses focus with the key down
+        imgui.get_io().add_focus_event(False)
+        plain.frame()
+        imgui.get_io().add_focus_event(True)
+    else:
+        plain.frame(polled=False)
+        plain.up(imgui.Key.n)
+        plain.frame(3, polled=False)
+    plain.frame(3)
+    for key, char in zip((imgui.Key.n, imgui.Key.j, imgui.Key.n), "тот", strict=True):
+        plain.down(key)
+        plain.frame()
+        plain.chars(char)
+        plain.frame()
+        plain.up(key)
+        plain.frame()
+    assert plain.sent == "ттот".encode()
+
+
+def test_a_repeated_letter_with_very_late_characters_keeps_its_place(
+    plain: _Keyboard,
+) -> None:
+    plain.down(imgui.Key.n)
+    plain.frame()
+    plain.down(imgui.Key.j)
+    plain.frame()
+    plain.up(imgui.Key.n)
+    plain.frame()
+    plain.up(imgui.Key.j)
+    plain.down(imgui.Key.n)
+    plain.frame()
+    plain.up(imgui.Key.n)
+    plain.down(imgui.Key.enter)
+    plain.frame()
+    plain.up(imgui.Key.enter)
+    plain.frame(10)
+    plain.chars("т")
+    plain.frame()
+    plain.chars("от")
+    plain.frame(60)
+    assert plain.sent == "тот\r".encode()

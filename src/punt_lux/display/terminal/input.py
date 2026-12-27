@@ -97,6 +97,10 @@ class Input:
         """Send presses, repeats, releases and committed text from this frame."""
         return self._keyboard.poll(self.key)
 
+    def leave_keyboard(self) -> None:
+        """Send the keys already typed, on a frame that reads none."""
+        self._keyboard.leave(self.key)
+
     def key(self, key: int, mods: int, text: str | None, action: int) -> bool:
         """Encode and send one key event. True if it produced bytes."""
         return self._emit(
@@ -115,6 +119,7 @@ class Input:
         """
         if not text:
             return
+        self.leave_keyboard()  # keys typed before the paste reach it first
         data = text.encode()
         src = ffi.new("char[]", data)  # rewritten in place by the encoder
         out = ffi.new("char[]", len(data) + 16)  # room for the two brackets
