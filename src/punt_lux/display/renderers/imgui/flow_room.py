@@ -96,9 +96,9 @@ class Flow:
             return type(self)(self.is_last, "stack", (), is_in_columns=False), ()
         if self.arrangement != "stack":
             return self, self.stacked
-        inline = [elem for elem in run if not isinstance(elem, _FLOATING)]
+        unfloated = [elem for elem in run if not isinstance(elem, _FLOATING)]
         floating = sum(isinstance(elem, _FLOATING) for elem in run[:index])
-        return self, (*self.stacked, (inline, index - floating))
+        return self, (*self.stacked, (unfloated, index - floating))
 
     def _walk_below(
         self, elem: object, *, is_last: bool, stacked: tuple[_Run, ...]
