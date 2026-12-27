@@ -13,6 +13,10 @@
   upgrade to this version still ends open terminals once, because the older service
   cannot hand them over. Running `install.sh` again keeps terminals open in the
   same way.
+- Selecting text in a terminal copies it: drag, double-click a word or
+  triple-click a line. Ctrl+Shift+C still works. What tmux, Neovim and other
+  programs copy now reaches the clipboard as well, also over ssh. Programs can
+  set the clipboard but never read it.
 - What an agent shows opens in the agent's own Room. When an agent or a `lux`
   command runs in a Lux terminal, its new frames open in the Room that terminal
   is in. You stay where you are, and that Room's number gets a dot until you

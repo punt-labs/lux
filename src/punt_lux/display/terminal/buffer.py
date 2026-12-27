@@ -1,4 +1,4 @@
-"""Owned native terminal, encoders, selection and render cache behind a view."""
+"""Owned native terminal, encoders, screen text and render cache behind a view."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from typing import Self
 from punt_lux.display.terminal.clipboard import ClipboardActions
 from punt_lux.display.terminal.input import Input, MouseFrame
 from punt_lux.display.terminal.render_state import RenderState
+from punt_lux.display.terminal.screen_text import ScreenText
 from punt_lux.display.terminal.selection import Selection
+from punt_lux.display.terminal.viewport import Viewport
 from punt_lux.terminal.colours import TerminalColours
 from punt_lux.terminal.ffi import Terminal
 from punt_lux.terminal.ffi_terminal import TerminalIO
@@ -17,7 +19,7 @@ __all__ = [
     "Input",
     "MouseFrame",
     "RenderState",
-    "Selection",
+    "ScreenText",
     "TerminalBuffer",
 ]
 
@@ -28,8 +30,7 @@ class TerminalBuffer:
     _io: TerminalIO
     _state: RenderState
     _input: Input
-    _selection: Selection
-    _clipboard: ClipboardActions
+    _screen: ScreenText
     _closed: bool
 
     def __new__(
@@ -43,8 +44,11 @@ class TerminalBuffer:
         self._io = TerminalIO(term)
         self._state = RenderState(term)
         self._input = Input(term, write)
-        self._selection = Selection(term)
-        self._clipboard = ClipboardActions(self._input, self._selection)
+        selection = Selection(term)
+        clipboard = ClipboardActions(self._input, selection)
+        self._screen = ScreenText(selection, Viewport(term), clipboard)
+        # Per buffer, so a replica replaced on attach still hears the program.
+        self._io.on_clipboard_write(clipboard.put)
         self._closed = False
         return self
 
@@ -74,8 +78,8 @@ class TerminalBuffer:
         return self._input
 
     @property
-    def selection(self) -> Selection:
-        return self._selection
+    def screen(self) -> ScreenText:
+        return self._screen
 
     @property
     def size(self) -> tuple[int, int]:
@@ -86,9 +90,6 @@ class TerminalBuffer:
 
     def resize(self, cols: int, rows: int) -> None:
         self._io.resize(cols, rows)
-
-    def clipboard(self) -> bool:
-        return self._clipboard.handle()
 
     def close(self) -> None:
         if not self._closed:

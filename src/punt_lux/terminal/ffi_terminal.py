@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Self
 
 from punt_lux.terminal.ffi import Terminal, terminal_title, watch_title
+from punt_lux.terminal.ffi_clipboard import ClipboardWrites
 
 
 class TerminalIO:
@@ -14,6 +15,7 @@ class TerminalIO:
     _native: Terminal
     _closed: bool
     _title_callback: object  # a cffi callback, opaque to Python
+    _clipboard_writes: ClipboardWrites  # holds its callback alive; set on request
 
     def __new__(cls, native: Terminal) -> Self:
         self = super().__new__(cls)
@@ -46,6 +48,11 @@ class TerminalIO:
         self._check_open()
         # Held so the callback the library points at stays alive.
         self._title_callback = watch_title(self._native, changed)
+
+    def on_clipboard_write(self, wrote: Callable[[str], None]) -> None:
+        """Call ``wrote`` with each text a feed writes to the clipboard."""
+        self._check_open()
+        self._clipboard_writes = ClipboardWrites(self._native, wrote)
 
     def feed(self, data: bytes) -> None:
         self._check_open()
