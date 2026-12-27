@@ -235,6 +235,12 @@ class DemoClass:
         r"(baseline\.json|audit\.jsonl|relax\.json)"
         r"|\.layer-(baseline\.json|audit\.jsonl))$"
     )
+    # Published mission records: history of who did what, never behavior. Other
+    # files under .punt-labs/ethos/, the old missions-closed/ archive included,
+    # are exempt only when they are Markdown.
+    RECORD_FILE: ClassVar[re.Pattern[str]] = re.compile(
+        r"^\.punt-labs/ethos/(missions\.jsonl$|(adrs|missions|provenance)/)"
+    )
     # A module named for input or clicks decides what input does.
     STEM_WORDS: ClassVar[tuple[str, ...]] = ("click", "input", "interaction")
 
@@ -301,6 +307,7 @@ class DemoClass:
             path.endswith(".md")
             or path.startswith(self.EXEMPT_PREFIXES)
             or bool(self.RATCHET_FILE.match(path))
+            or bool(self.RECORD_FILE.match(path))
         )
 
     def _ast_reasons(self, path: str) -> list[str]:

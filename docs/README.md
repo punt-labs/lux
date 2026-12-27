@@ -25,12 +25,16 @@ what the code does today, read
 
 - [../CONTRIBUTING.md](../CONTRIBUTING.md) — setup, quality gates, visual
   checks and the pull-request process.
-- [../CLAUDE.md](../CLAUDE.md) — the operating manual for agents: architecture,
-  code quality rules, delegation and release.
+- [../CLAUDE.md](../CLAUDE.md) — the operating manual for agents: architecture
+  rules, code quality, delegation, and links to the detail.
 - [../AGENTS.md](../AGENTS.md) — the entry point for agents other than Claude
   Code.
 - [WORKFLOW.md](./WORKFLOW.md) — the three loops (backlog, pull request,
-  mission) every change runs through.
+  mission) every change runs through, as lux applies the org standards.
+- [formal-verification.md](./formal-verification.md) — when a change needs a Z
+  specification, and the steps to model-check it.
+- [releasing.md](./releasing.md) — the release command, version step, trusted
+  publishers and plugin packaging.
 - [../tests/CLAUDE.md](../tests/CLAUDE.md) — the test pyramid, the slow class
   and the round-trip acceptance procedure for element kinds.
 - [demo-stack.md](./demo-stack.md) — `make demo-stack`: an isolated Hub and
@@ -79,6 +83,8 @@ Target — what the design converges on:
 
 Current — what the code does:
 
+- [architecture/overview.md](./architecture/overview.md) — the rendering model,
+  handler dispatch, tiers, module table and vision, in brief.
 - [architecture/system.tex](./architecture/system.tex) →
   [pdf](./architecture/system.pdf) — the current system, including the
   identity ladder, multi-Hub aggregation, and cross-host transport and trust
@@ -212,6 +218,8 @@ Terminals:
 
 - [standards/python-oo.md](./standards/python-oo.md) — Lux's OO
   implementation standard and the ratchet that enforces it.
+- [standards/oo-ratchet.md](./standards/oo-ratchet.md) — how to work with the
+  ratchets, and why they exist.
 - [standards/python-oo-scorecard.md](./standards/python-oo-scorecard.md) —
   how far the code meets that standard.
 

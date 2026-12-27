@@ -1,45 +1,39 @@
 # Development Workflow
 
-All work in this repository runs as three nested loops. The outermost loop
-owns the backlog: what is worth doing and in what order. The middle loop owns
-one pull request: a single shippable, revertible change. The innermost loop
-owns one mission: a single delegated piece of work inside that change.
+All work in this repository runs as three nested loops: the backlog loop
+(what is worth doing, in what order), the PR loop (one shippable, revertible
+change) and the mission loop (one delegated piece of work inside that change).
 
-```text
-Level 1 — Backlog loop   one iteration = one work batch     (Linear)
-  Level 2 — PR loop      one iteration = one pull request
-    Level 3 — Mission    one iteration = one delegated mission
-                         (design, code, test — a do-while)
-```
+The org standards define the loops, their state, and their entry and exit
+conditions. This file states the rules lux adds or changes. Where this file
+states a rule, it applies in lux; where it is silent, the standard applies.
+These are the operator's exceptions to the standards. They hold in lux even
+where `workflow.md` §2 says a repo must not weaken a condition:
 
-Each level hands work down and receives finished results back. Escalation of
-scope only goes up: a mission that uncovers a bigger problem grows its PR; a
-PR that uncovers a new line of work files an issue for the backlog loop. Defects
-move the other way — anything found while a PR is open is fixed in that PR,
-never sent back to the backlog.
+- at most three review rounds per PR, local and remote together;
+- a finding no normal user would hit is dismissed in one line, whatever its
+  severity, and the leader rules on a High found in the last round;
+- the demo gate is the verification step, and the leader (not a QA agent)
+  drives it;
+- an architectural unit always waits for the operator's ratification;
+- at most three units are in flight.
 
-The pseudocode at each level gives the control flow; a small Z schema at each
-level gives the doorway conditions — what must be true to enter an iteration
-and what must be true to leave it. The state those schemas observe:
+| Standard | Owns |
+|----------|------|
+| [`workflow.md`](https://github.com/punt-labs/punt-kit/blob/main/standards/workflow.md) | The three loops, issue intake, tiers, missions, gates |
+| [`pr-review.md`](https://github.com/punt-labs/punt-kit/blob/main/standards/pr-review.md) | Local and remote review, the merge gate, close-out |
+| [`git.md`](https://github.com/punt-labs/punt-kit/blob/main/standards/git.md) | Branches, commit trailers, publishing mission records, the squash merge |
 
-```text
-LoopState
-  signals       : ℙ SIGNAL  -- issues, alerts, messages not yet triaged
-  open          : ℙ ISSUE    -- open issues: the single work funnel
-  validated     : ℙ ISSUE    -- re-proven against current main
-  claimed       : ℙ ISSUE    -- the current batch
-  closed        : ℙ ISSUE    -- issues completed by a merged PR
-  activeWorkers : ℙ WORKER  -- sub-agents editing the shared worktree
-  testCount     : ℕ         -- tests collected by the suite
-  ------------------------------------------------------------------
-  validated ⊆ open
-  claimed   ⊆ validated
-  open ∩ closed = ∅         -- an issue is open or closed, never both
-```
+Read them from punt-kit's `main`, not from its working tree, which may be on
+another branch. With `<punt-kit>` as the absolute path of that checkout, run
+`git -C <punt-kit> fetch origin main`, then
+`git -C <punt-kit> show origin/main:standards/git.md`. Read `workflow.md` §4
+before selecting a batch, §5 before opening a PR, and §6 before writing a
+mission contract.
 
-An issue's lifecycle is a walk through these sets: `open → validated → claimed
-→ closed`. Steps that were performed ("the recap was sent") appear as named
-predicates over declared terms, never as bare primed flags.
+Scope escalates up only: a mission that uncovers a bigger problem grows its
+PR, and a PR that uncovers a new line of work files an issue. A defect found
+while a PR is open is fixed in that PR, never sent back to the backlog.
 
 ## Roles
 
@@ -82,7 +76,7 @@ and the UI looks bad, the code is bad. Every rule below serves that.
 5. **Gates after looks.** `make check`, `make test-integration`, the ratchet
    audit, and local review run once the pixels look right — not instead of
    looking.
-6. **Edge cases do not block.** A finding a normal user would never see
+6. **Edge cases do not block.** A finding a normal user would never hit
    (fuzzed input, NaN, duplicate labels, hypothetical races) is dismissed in
    one line, whatever severity a reviewer gives it.
 7. **Screenshots in the PR.** Every PR that changes what the Display paints
@@ -91,159 +85,42 @@ and the UI looks bad, the code is bad. Every rule below serves that.
    keystrokes or clicks, and no branch build is installed on it for testing.
    It is updated from `main` after merges.
 9. **At most three units in flight.** No more than three PRs or workers at
-   once; finish before starting more.
+   once; finish before starting more. Inside lux this cap overrides the
+   workspace's wider concurrency allowance.
 
 ## Level 1 — The backlog loop
 
-The backlog loop keeps the Linear tracker true and decides what to work on
-next. Linear is the single funnel: every piece of work, whatever its origin,
-is an issue before it is anything else. One iteration selects and completes one
-batch of work. The loop runs at session start and again whenever the current
-batch is done.
+Run the loop in `workflow.md` §4: intake, validate, assess, select, close out.
+It runs at session start and again whenever the current batch is done. In
+short:
 
-```text
-function backlog_loop():
+- **Intake.** Every GitHub issue, Dependabot alert, biff message and operator
+  request becomes a Linear issue, or is closed at the door with a reason. A
+  high or critical alert is a P1 issue at the front of the order. Poll with
+  the `/loop` skill or sweep at session start.
+- **Validate.** Before claiming an issue, confirm on current `main` that it is
+  still real, not superseded, one rollback-coherent unit, and correctly linked
+  to its blockers. Fix the issue or close it with the reason.
+- **Assess.** Security severity, then broken user journeys, then the active
+  epic, then debt that blocks throughput, then features.
 
-    # 1. INTAKE — every signal becomes an issue or is disposed at the door
-    for signal in [github_issues, dependabot_alerts, biff_messages,
-                   operator_requests, new_scope_found_while_working]:
-                   # a defect inside an open PR's unit is fixed in that PR,
-                   # never filed — only genuinely NEW scope arrives here
-        if duplicate(signal):  close_at_door(signal, link_existing_issue)
-        elif invalid(signal):  close_at_door(signal, stated_reason)
-        else:                  linear_create(signal, labels, link_back_to_source)
+Lux adds:
 
-    # 2. VALIDATE — an issue must be true before it is workable
-    for issue in candidates(linear_ready):
-        confirm it is still real against current main
-        confirm nothing merged or decided has superseded it
-        confirm it is one rollback-coherent unit (split or merge if not)
-        confirm its blocked-by links reflect reality
-        otherwise: fix the issue, or close it with the reason
-
-    # 3. ASSESS — automatic ordering; escalate only on a genuine fork
-    order = sort(validated, by:
-        security severity                  # open HIGH/CRITICAL first, always
-        > broken user journeys             # bugs on paths users actually hit
-        > active epic continuity           # finish what is started
-        > debt that blocks throughput      # decomposition, testability
-        > features)                        # v1 scope before v2
-    if the ordering hits a fork the charter cannot resolve:
-        ask the operator for a focus ruling
-    else:
-        proceed without asking
-
-    # 4. SELECT AND EXECUTE
-    batch = claim at most three units from the top of the order
-    for unit in rollback_coherent_units(batch):
-        pr_loop(unit)                      # Level 2
-
-    # 5. CLOSE OUT
-    close GitHub issues resolved by the merged PRs, linking each PR
-    send the batch recap via beadle-email  # covers what the per-merge recaps
-                                           # do not: intake dispositions, issues
-                                           # closed at validation, order changes
-    return to intake — new signals have accrued while working
-```
-
-Entry and exit for one batch iteration:
-
-```text
-EnterBatch ≙ [ LoopState ]                -- no precondition: the backlog loop
-                                          -- is a do-while(true); intake always
-                                          -- has standing to run
-
-ExitBatch ≙ [ Δ LoopState |
-  intakeDisposed(signals)                 -- every signal observed at this
-                                          --   iteration's intake became an issue
-                                          --   or was closed at the door with a
-                                          --   reason; new signals keep accruing,
-                                          --   so the live queue is never empty
-  ∧ claimed′ = ∅ ∧ claimed ⊆ closed′      -- the batch drained: every claimed
-                                          --   issue closed by a merged PR
-  ∧ resolvedIssuesClosed(mergedPRs)       -- GitHub issues answered with their PR
-  ∧ batchRecapSent(claimed) ]
-```
-
-### Intake
-
-Work arrives from five places: GitHub issues filed by users, Dependabot
-security alerts, biff messages from agents in other repositories, requests
-from the operator, and new lines of work we discover ourselves. That last
-source carries a boundary: a defect found inside the unit of an open PR is
-fixed in that PR and never becomes an issue; only genuinely new scope —
-discovered outside any open PR, or clearly a separate rollback unit — enters
-at intake. At intake,
-each signal is either turned into an issue or closed at the door with a stated
-reason — duplicate of an existing issue, or invalid. Nothing is left sitting
-in an external queue: a GitHub issue gets a reply naming its Linear issue, and it is
-closed when that issue closes.
-
-Security alerts map severity to priority: a critical or high alert becomes a
-P1 issue and goes to the front of the order. Security work does not wait in
-the backlog.
-
-Intake must not depend on remembering to look. A recurring poll (via the
-`/loop` skill) or a session-start sweep checks the GitHub issue list and the
-Dependabot alert list, so an alert filed overnight is an issue by the time the
-first batch is selected.
-
-### Validation
-
-The codebase moves; issues rot. Before an issue is workable, confirm it is still
-real: reproduce the bug or re-check the premise against current main, confirm
-no merged PR or design decision has superseded it, confirm it describes one
-rollback-coherent unit of work, and confirm its dependency links are correct.
-A stale issue is closed with the reason. A bloated issue is split. Validation
-covers the candidates for the coming batch, not the whole backlog every time.
-
-### Assessment
-
-Ordering is automatic in the steady state. The sort is:
-
-1. **Security severity.** Open high or critical alerts outrank everything.
-2. **Broken user journeys.** A bug on a path users actually hit beats new
-   work.
-3. **Active epic continuity.** An epic in flight keeps its claim until it is
-   done. Interleaving epics is how a backlog churns without shipping.
-4. **Debt that blocks throughput.** Decomposition and testability work that
-   makes the next ten changes cheaper.
-5. **Features.** v1 scope before v2; issues labeled `v2` wait.
-
-The operator is asked for a focus ruling only when the ordering hits a
-genuine fork the rules above cannot resolve: two epics competing to be the
-active one, a strategic pivot, or a drift in the debt-versus-feature balance
-that changes what shipping means. Direction belongs to the operator;
-sequencing inside a settled direction does not require asking.
+- **v1 scope before v2.** Issues labelled `v2` wait.
+- **A batch is at most three units**, and at most three are in flight.
+- **The batch recap goes by beadle-email.** It covers what the per-merge recaps
+  do not: intake dispositions, issues closed at validation, order changes.
+- **The operator is asked for a focus ruling only at a genuine fork**: two
+  epics competing, a strategic pivot, or a drift in the debt-versus-feature
+  balance. Sequencing inside a settled direction does not require asking.
 
 ## Level 2 — The PR loop
 
-One iteration of the PR loop produces one merged pull request. It is entered
-when the backlog loop hands down a unit of work sized for throughput, and it
-runs the missions (Level 3) needed to build that unit.
-
-### Sizing: throughput, not purity
-
-Nobody reads these diffs. Agents review them, and they squash-merge. So the
-size of a PR is an economic decision, not a hygiene one:
-
-- **The floor is transaction cost.** Every PR pays a roughly fixed overhead —
-  branch, full-diff review rounds, the demo, CI, remote review cycles, the
-  merge gate, the recap. A PR too small pays that overhead for too little
-  value.
-- **The ceiling is reviewer effectiveness.** The reviewers are agents, and
-  past a certain diff size their quality drops: local review agents lose
-  focus across a sprawling diff, and the remote reviewers degrade outright on
-  very large ones. A PR too large buys throughput at the cost of review
-  quality.
-- **The typical right size** is several small issues batched together, or one
-  coherent slice of a larger issue. An issue too large to slice into one PR is
-  mis-filed: decompose it into an epic whose child issues fit the band.
-- **Rollback coherence still binds.** Whatever merges must revert together
-  sensibly. That is the one structural constraint. "Purity," "one concern per
-  PR," and "keep the diff small" are not criteria — a docs fix, a debt
-  paydown, or an adjacent bug fix riding along is welcome, and an improvement
-  is never held back or split out for tidiness.
+One iteration produces one merged pull request. Size it for throughput, not
+purity (`workflow.md` §5, "Sizing"): several small issues batched together, or
+one coherent slice of a larger one. The one structural constraint is that
+whatever merges must revert together sensibly. An adjacent fix, a docs change
+or a debt paydown is welcome in the same PR.
 
 ```text
 function pr_loop(unit):
@@ -286,11 +163,17 @@ function pr_loop(unit):
 
     # D. SHIP
     mark the issue Done in Linear
-    push; create the PR (description carries the verification playbook and,
-        when rendering(pr), embedded before/after screenshots)
+    close or abandon every mission of the unit, then publish their records as
+        the branch's last commit      # leader only; commands: git.md §7
+    push; create the PR (description lists every mission id of the unit and
+        carries the verification playbook and, when rendering(pr), embedded
+        before/after screenshots)
+        # every later push publishes the records again, as its last commit
     if the PR changes a file that is not demo_exempt:
-        comment "demo confirmed: <head sha> interaction: leader|none"
-            # once step C passed on that head; the body pastes the make
+        comment "demo confirmed: <demoed sha> interaction: leader|none"
+            # <demoed sha> is the commit step C ran on: the head, or its
+            #   ancestor when only demo_exempt files (such as the mission
+            #   records) changed since; the body pastes the make
             #   demo-class summary; "leader" when interactive(pr) and the
             #   leader drove the interaction
         # a later push that changes a non-exempt file repeats step C on the
@@ -312,6 +195,10 @@ function pr_loop(unit):
 #   - review rounds: lux caps local_review rounds and Qodo rounds together at
 #     three per PR (reviewRounds); this replaces local_review's
 #     four-fix-round limit and merge_gate's round(pr) <= 2
+#   - a new High in the last round: the leader fixes it, or dismisses it when
+#     no normal user would hit it; no escalation comment (this replaces
+#     poll_tick's last-round escalation)
+#   - a finding no normal user would hit is answered by a one-line dismissal
 #   - close_out: branch delete in git.md §4 order, update the operator's
 #     display from main, then the merge recap
 #   - the demo gate is lux's form of pr-review.md's verification step
@@ -347,7 +234,10 @@ function pr_loop(unit):
 #                      .github/workflows/), or a ratchet file: an oo-,
 #                      coupling- or suppression- baseline.json, audit.jsonl
 #                      or relax.json under .punt-labs/oo-ratchet/, or a root
-#                      .layer-baseline.json or .layer-audit.jsonl; and is NOT
+#                      .layer-baseline.json or .layer-audit.jsonl, or a
+#                      published mission record: .punt-labs/ethos/missions.jsonl
+#                      or a file under missions/, provenance/ or adrs/ in
+#                      .punt-labs/ethos/; and is NOT
 #                      under plugin/ — commands, skills,
 #                      agents, and hooks there are behavior even when Markdown,
 #                      because Claude Code executes them, and a workflow under
@@ -361,9 +251,9 @@ function pr_loop(unit):
 #                      demo_exempt
 ```
 
-Entry and exit for one PR iteration. `merge_gate` in the pseudocode is the
-pre-merge subset of these conditions; `ExitPR` describes the state after
-close-out completes.
+Entry and exit for one PR iteration, over the state defined in `workflow.md`
+§2. `merge_gate` in the pseudocode is the pre-merge subset of these conditions;
+`ExitPR` describes the state after close-out completes.
 
 ```text
 EnterPR ≙ [ LoopState; unit : ℙ ISSUE |
@@ -374,7 +264,9 @@ EnterPR ≙ [ LoopState; unit : ℙ ISSUE |
   ∧ adrsConsulted(unit)                   -- the decision log was searched for
                                           --   the topic and the governing ADRs
                                           --   are cited
-  ∧ (architectural(unit) ⇒ designRatified(unit))  -- operator has ruled
+  ∧ (architectural(unit) ⇒ designStagePlanned(unit))  -- ratification is
+                                          --   checked at the implementation
+                                          --   mission (Level 3)
   ∧ #inFlightPRs < 3 ]                    -- at most three units in flight
 
 ExitPR ≙ [ Δ LoopState; pr : PR |
@@ -382,8 +274,9 @@ ExitPR ≙ [ Δ LoopState; pr : PR |
   ∧ (localReviewClean(pr)                 -- a local round that left nothing
      ∨ reviewRounds(pr) = 3)              --   to fix, BEFORE the PR opened and
                                           --   before every fix push; or the
-                                          --   cap reached (only CI and visible
-                                          --   defects block after it)
+                                          --   cap reached (after it, the only
+                                          --   findings that block are defects a
+                                          --   user would hit in normal use)
   ∧ demoConfirmed(pr)                     -- every changed file is
                                           --   demo_exempt; or demoed_head
                                           --   exists and, when interactive(pr),
@@ -402,6 +295,9 @@ ExitPR ≙ [ Δ LoopState; pr : PR |
   ∧ unresolvedThreads(pr) = ∅
   ∧ openEscalations(pr) = ∅               -- each closed by a recorded ruling
   ∧ issuesOf(pr) ⊆ closed′
+  ∧ (∀ m : missionsOf(pr) • recordIn(m, mergeCommit(pr)))
+                                          -- git.md §7; true when the PR had
+                                          --   no mission
   ∧ mergeRecapSent(pr) ]
 ```
 
@@ -422,10 +318,15 @@ loop before it is pushed, including fixes made for PR findings.
 agents (or one Qodo review) over a diff and its findings. Local rounds and
 Qodo rounds count together, and the cap is three; this replaces
 `local_review`'s four-fix-round limit and `merge_gate`'s `round(pr) <= 2`.
-After the third round no reviewer finding blocks the merge; only a red CI
-check or a defect visible in the screenshot does. A finding a normal user
-would never see is dismissed in one line under "Lux is visual first", not
-fixed.
+After the third round the only reviewer finding that blocks the merge is a
+defect a user would hit in normal use, on screen or not. CI, the demo gate and
+current mission records still block it. Any other finding is dismissed in one
+line under "Lux is visual first", not fixed.
+
+A fix made after the cap, such as a CI fix, still gets `local_review` and the
+delta review that `pr-review.md` requires for a new head. Those runs do not
+count as rounds, and only a defect a user would hit in normal use blocks the merge. The
+commit that publishes mission records needs no `local_review`.
 
 From the second round on, the review is scoped to what the diff changed:
 regressions it introduces and Highs inside it. Without that boundary a
@@ -435,9 +336,9 @@ three. Qodo's local review is the
 engine that later reviews the PR, so what it finds locally does not come back
 as a PR round.
 
-Every user-visible finding is fixed in this PR. Any other finding is dismissed
-in one line naming the finding and why a user would never see it. Opening a
-PR with a user-visible finding unfixed is a procedural violation. Nothing is
+Every finding a user would hit in normal use is fixed in this PR. Any other finding is dismissed
+in one line naming the finding and why a user would never hit it. Opening a
+PR with such a finding unfixed is a procedural violation. Nothing is
 deferred to an issue.
 
 ### Remote review: Qodo
@@ -456,7 +357,7 @@ merge. Medium findings appear in the summary. Lows are dropped by
 Qodo's review at open is one round, and one `/agentic_review` is another;
 both count toward the three-round cap. A second Qodo round runs only after a
 High fix and only if the cap leaves room. A High found in the last round is
-fixed if a user would see it; otherwise it is dismissed under "Lux is visual
+fixed if a user would hit it in normal use; otherwise it is dismissed under "Lux is visual
 first".
 
 There is no other remote reviewer. All review is Qodo's `start-pre-pr-review` and the local
@@ -474,6 +375,10 @@ operator's display. It is a re-check: the author already iterated on the
 screenshots while coding ("Lux is visual first"), so a demo that finds a
 visible defect means the author skipped that loop.
 
+The stack's commands are `start`, `status`, `show <scene-id> <elements.json>`,
+`inspect`, `scenes`, `events`, `click`, `click-element`, `key`,
+`screenshot <png>` and `stop` ([demo-stack.md](./demo-stack.md)).
+
 `make check` passing means the code compiles and the tests pass. It does not
 mean the feature works or looks right. Before any PR opens, the feature is
 driven through its real entry point — `demo_stack show`, or an MCP or REST
@@ -485,7 +390,8 @@ Display paints (`rendering(pr)` above), the pixels are the primary evidence:
 `demo_stack screenshot` writes the frame to a PNG and the leader reads it
 back and judges it as a user would. A screenshot that disagrees with the
 introspection snapshot is a defect, not noise. When every changed file is
-`demo_exempt`, there is no demo and no demo comment.
+`demo_exempt`, there is no demo and no demo comment; for a docs-only change,
+markdownlint plus a read-through is the verification.
 
 When the change touches the code that decides what a click, drag, key, focus
 change, or dialog does (`interactive(pr)` above), the leader drives that
@@ -498,89 +404,43 @@ leader runs it end to end.
 
 After a merge, the leader updates the operator's display from `main` so the
 operator sees every merged fix: `make restart` when the terminal wire version
-or the snapshot version changed; otherwise `make reload && lux display
-restart`. Both keep terminal sessions open (ADR-0011).
+or the snapshot version changed (it restarts the Hub, Display and terminal
+daemon); otherwise `make reload && lux display restart`. Both keep terminal
+sessions open, except that `make restart` ends them when the running daemon is
+too old to hand over (ADR-0011). Neither is ever how a branch is tested.
 
 ## Level 3 — The mission loop (design, code, test)
 
-One iteration is one delegated mission: a single piece of design,
-implementation, test, or review work executed by a specialist sub-agent under
-an ethos mission contract. The next mission does not start until this loop
-completes on the current one.
+Run the loop in `workflow.md` §6: contract, dispatch, work, evaluate, repeat
+until a round is clean, close. Its entry and exit conditions apply. Lux adds:
 
-The mission loop is a do-while: the work runs at least once, and the
-review-and-fix cycle repeats until a round comes back clean.
-
-```text
-function mission_loop(mission):
-    contract = write_contract(mission)   # problem, invariants, quality bar —
-                                         # never a write-set for design work
-    dispatch(contract)                   # mission create + background spawn;
-                                         # verify the worker is running
-    do:
-        worker designs / codes / tests   # tests lead; TDD for bug fixes
-        worker looks as it codes         # rendering work: demo stack,
-                                         # screenshot after every change,
-                                         # judged as a user, before gates
-        worker commits locally           # each commit passes make check
-        result   = worker submits
-        findings = evaluator review      # distinct specialist
-                 + leader verification   # run the change, review agents
-                                         # on the mission diff
-        if findings: reflect(findings)   # another round, same mission
-    while findings remain
-    close(mission)
-```
-
-Entry and exit for one mission iteration:
-
-```text
-EnterMission ≙ [ LoopState; m : MISSION |
-  contracted(m)                           -- problem, invariants, quality bar
-  ∧ workerRunning(m)                      -- dispatch is two operations; a
-                                          --   contract alone is orphaned work
-  ∧ activeWorkers = {workerOf(m)}         -- one worker at a time in a shared
-                                          --   worktree
-  ∧ (concurrencyClass(m) ⇒ modelChecked(m)) ]   -- z-spec before code
-
-ExitMission ≙ [ Δ LoopState; m : MISSION |
-  verdict(m) = accept                     -- from an evaluator ≠ worker
-  ∧ findings(m) = ∅                       -- the do-while ran dry
-  ∧ (∀ c : commitsOf(m) • checkGreen(c))  -- every commit passed make check
-  ∧ testCount′ ≥ testCount                -- coverage never decreases
-  ∧ missionClosed(m) ]
-```
+- **One worker at a time in a shared worktree**, and the next mission of a
+  unit starts only when the current one is closed.
+- **An architectural unit's implementation waits for the operator's
+  ratification**, even when the leader's design review finds nothing.
+- **The worker looks as it codes.** Rendering work is screenshotted on the demo
+  stack after every change and judged as a user would, before any gate.
+- **Concurrency, lock and stateful-protocol work is model-checked before
+  implementation** ([formal-verification.md](./formal-verification.md)).
 
 ### Who does what
 
-The leader runs the workflow; the specialists produce the work. The boundary
-is strict in both directions.
-
-**The leader owns the workflow.** The backlog, the mission contract,
-dispatch, monitoring, the local review agents (they are the leader's tools,
-run on each mission's diff and on the full diff), the demo, and every git and
-GitHub operation: creating branches, pushing, opening the PR, driving remote
-review, resolving threads, merging, and closing out. The leader does not
-write production code.
-
-**The worker owns the work.** The thinking and the code inside its mission —
-the design decisions its contract leaves open, the tests, the
-implementation, and local commits on the current branch. A worker never
-creates branches, never pushes, never opens PRs, and never touches review
-threads. Putting workflow operations into a worker's prompt is a contract
-defect.
-
-**The evaluator** — always a different specialist from the worker — reviews
-the worker's result inside the mission before the leader accepts it.
-
-**Remote review findings are the one delegation that is not a mission.**
-When Qodo reports on the PR, the leader reads each finding and
-hands the mechanical fix to a bare agent, then pushes and resolves the thread
-itself. The exception covers *mechanical* fixes only: a fix that changes a
-design — new classes, moved responsibilities, a ratchet regression to resolve
-— is a mission with an evaluator, whatever review raised it. A bare agent has
-no evaluator, so nothing checks its work before its report reaches the
-leader.
+- **The leader owns the workflow:** the backlog, contracts, dispatch,
+  monitoring, the local review agents, the demo, and every git and GitHub
+  operation, including publishing mission records. The leader does not write
+  production code.
+- **The worker owns the work:** the design decisions its contract leaves open,
+  the tests, the implementation, and local commits on the current branch. A
+  worker never creates branches, pushes, opens PRs, commits mission records or
+  touches review threads. Putting those in a worker's prompt is a contract
+  defect.
+- **The evaluator** is always a different specialist from the worker, and
+  reviews the result before the leader accepts it.
+- **Mechanical fixes for remote review findings go to a bare agent**, without a
+  mission. The leader pushes and resolves the thread. A fix that changes a
+  design (new classes, moved responsibilities, a ratchet regression) is a
+  mission with an evaluator, whatever review raised it. This is the only
+  delegation that is not a mission.
 
 ### The lifecycle
 
@@ -621,7 +481,7 @@ leader.
    >
    > **Look as you code.** When the work changes what the Display paints, run
    > the demo stack from your own worktree (`uv run --extra display python
-   > -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop`), show the scene an
+   > -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
    > agent would send — realistic data, no hand-set `frame_size` — and read
    > the screenshot after every change. Iterate until a user would find it
    > clean: no clipped text, no large empty space, no overlap, aligned and
@@ -641,21 +501,15 @@ leader.
    the contract forbids.
 2. **Dispatch is two operations.** Creating the mission writes the contract;
    a separate background agent spawn starts the worker. Verify the worker is
-   actually running — a contract with no agent behind it is orphaned work.
+   actually running.
 3. **The worker executes.** Tests lead: a bug fix starts from a failing test
-   that reproduces the defect, and the fix is done when it passes; a feature
-   ships its tests with the code; coverage rises and the test count never
-   goes down. Work in the concurrency or stateful-protocol class gets its
-   z-spec model-check before implementation. Every commit passes
-   `make check` — zero exceptions, zero suppressions.
-4. **The leader monitors by the filesystem, never by git activity.** A
-   worker editing files is working, even with zero commits — analysis and
-   reading are invisible. Progress is judged by whether the working tree is
-   changing and advancing. An empty commit log is never a reason to
-   intervene, commit by proxy, or stop the agent. A genuine stall — no file
-   changes over a long window and no response to a status message — is the
-   only cause for taking over. Monitoring is silent: concrete facts or
-   action, no narration of the wait.
+   that reproduces the defect. The test count never goes down. Every commit
+   passes `make check` — zero exceptions, zero suppressions.
+4. **The leader monitors by the filesystem, never by git activity.** An empty
+   commit log is never a reason to intervene, commit by proxy, or stop the
+   agent. Only a genuine stall — no file changes over a long window and no
+   response to a status message — justifies taking over. Monitoring is silent:
+   concrete facts or action, no narration of the wait.
 5. **Result and evaluation.** The worker submits its result; the evaluator
    reviews it; reflect-and-advance rounds continue until the evaluator
    accepts.
@@ -667,8 +521,8 @@ leader.
    expected output written first — one invalid input, one missing dependency,
    one boundary.
    Run the applicable local review agents on the mission diff and fix every
-   user-visible finding; dismiss the rest in one line (the finding, and why
-   no user sees it). If the result raises a design
+   finding a user would hit in normal use; dismiss the rest in one line (the finding, and why
+   no user would hit it). If the result raises a design
    question, it goes to the operator as a concrete decision — with a
    recommendation — before any dependent mission dispatches. Then close the
    mission.
@@ -721,8 +575,9 @@ leader.
    follow-up PR. A thread is resolved only once it is answered per
    `answered(f)`, one by one, never in bulk.
 4. **A push restarts CI, not review.** Review rounds, local and remote
-   together, are at most three per PR. After that only a red CI check or a
-   visible defect blocks the merge.
+   together, are at most three per PR. After that the only reviewer finding
+   that blocks the merge is a defect a user would hit in normal use; CI, the
+   demo gate and current mission records still block it.
 5. **Defects flow inward, scope flows outward.** A defect found while a PR is
    open is fixed in that PR. Only genuinely new lines of work become issues.
 6. **Visual first.** How it looks on screen is judged while coding, from the
@@ -732,3 +587,5 @@ leader.
 7. **Close-out is inside the loop.** The recap email, branch hygiene,
    updating the operator's display from `main`, and starting the next unit
    are steps of the loop, not afterthoughts.
+8. **Mission records merge with the work.** The PR that merges a mission's
+   work carries that mission's record. The operator never has to ask for it.
