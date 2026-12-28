@@ -6341,10 +6341,10 @@
   },
   "src/punt_lux/display/embed_limit.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.86,
-    "max_complexity": 5.0,
-    "complexity_excess": 0.0,
-    "module_size": 78.0,
+    "avg_params": 2.0,
+    "max_complexity": 6.0,
+    "complexity_excess": 1.0,
+    "module_size": 92.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7384,7 +7384,7 @@
     "avg_params": 1.0,
     "max_complexity": 2.0,
     "complexity_excess": 0.0,
-    "module_size": 51.0,
+    "module_size": 54.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

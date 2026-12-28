@@ -59,14 +59,14 @@ def test_a_fanned_chain_of_embeds_is_left_unresolved(tmp_path: Path) -> None:
     text, said = _painted(tmp_path, "![[a.md]]\n\n" * 4, _fanned(4))
     expanded = "LEAF" in text
     assert not expanded
-    assert said == ["markdown embeds not shown: too many embedded files"]
+    assert said == ["markdown embeds not shown: too many or too large embedded files"]
 
 
 def test_sections_of_one_file_that_fan_out_are_counted(tmp_path: Path) -> None:
     text, said = _painted(tmp_path, "![[s.md#S0]]", {"s.md": _sections(4)})
     expanded = "LEAF" in text
     assert not expanded
-    assert said == ["markdown embeds not shown: too many embedded files"]
+    assert said == ["markdown embeds not shown: too many or too large embedded files"]
 
 
 def test_an_unresolved_embed_cannot_be_expanded_later(tmp_path: Path) -> None:
@@ -95,6 +95,40 @@ def test_a_cycle_is_finite(tmp_path: Path) -> None:
     files = {"a.md": "![[b.md]]\n", "b.md": "LEAF\n\n![[a.md]]\n"}
     text, said = _painted(tmp_path, "![[a.md]]", files)
     assert ("LEAF" in text, said) == (True, [])
+
+
+_LARGE = {"big.md": "LEAF\n" + "x" * 1_900_000}
+
+
+def test_a_large_file_embedded_often_is_left_unresolved(tmp_path: Path) -> None:
+    text, said = _painted(tmp_path, "![[big.md]]\n\n" * 200, _LARGE)
+    expanded = "LEAF" in text
+    assert not expanded
+    assert said == ["markdown embeds not shown: too many or too large embedded files"]
+
+
+def test_many_sections_of_a_large_file_still_expand(tmp_path: Path) -> None:
+    sections = "".join(f"# S{n}\nLEAF\n{'x' * 10_000}\n" for n in range(20))
+    page = "".join(f"![[big.md#S{n}]]\n\n" for n in range(20))
+    text, said = _painted(tmp_path, page, {"big.md": sections})
+    assert (text.count("LEAF"), said) == (20, [])
+
+
+def test_a_large_file_that_embeds_itself_is_shown_once(tmp_path: Path) -> None:
+    files = {"big.md": "LEAF\n\n![[big.md]]\n" + "x" * 1_900_000}
+    text, said = _painted(tmp_path, "![[big.md]]", files)
+    shown = "LEAF" in text
+    assert shown
+    assert said == []
+
+
+@pytest.mark.slow
+def test_a_large_file_embedded_often_is_refused_within_a_second(
+    tmp_path: Path,
+) -> None:
+    started = time.monotonic()
+    _painted(tmp_path, "![[big.md]]\n\n" * 200, _LARGE)
+    assert time.monotonic() - started < 1.0
 
 
 @pytest.mark.slow

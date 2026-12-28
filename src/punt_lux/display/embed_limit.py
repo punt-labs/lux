@@ -1,4 +1,4 @@
-"""How many embeds resolving a markdown text would expand, counted before it is done."""
+"""What resolving a markdown text's embeds would expand to, judged before it is done."""
 
 from __future__ import annotations
 
@@ -43,14 +43,22 @@ class _Embed:
                 yield cls.written(bare[len(opening) : -2], current_file)
 
 
+@dataclass(frozen=True, slots=True)
+class _Embedded:
+    """What one embed brings in: how much text, and what that text embeds."""
+
+    length: int
+    inside: tuple[_Embed, ...]
+
+
 @final
 class EmbedLimit:
-    """Bound the expansions one markdown block may cause.
+    """Bound the expansions, and the text, one markdown block may embed.
 
     The resolver expands an embed again every time it meets it, so a few small
     files can ask for millions of expansions. This walks the same embeds first,
-    cutting a cycle as the resolver does, and gives up past the limit, so the
-    walk itself is bounded. Each file is read, and each section cut, once.
+    cutting a cycle as the resolver does, and gives up past either limit, so
+    the walk itself is bounded. Each file is read, and each section cut, once.
     """
 
     MOST: ClassVar[int] = 256
@@ -59,21 +67,25 @@ class EmbedLimit:
     _resolve: _Resolve
     _root: str
     _texts: dict[str, str]
-    _inside: dict[_Embed, tuple[_Embed, ...]]
-    __slots__ = ("_inside", "_read", "_resolve", "_root", "_texts")
+    _most_text: int
+    _found: dict[_Embed, _Embedded]
+    __slots__ = ("_found", "_most_text", "_read", "_resolve", "_root", "_texts")
 
-    def __new__(cls, read: _Read, resolve: _Resolve, root: str) -> Self:
+    def __new__(
+        cls, read: _Read, resolve: _Resolve, root: str, *, most_text: int
+    ) -> Self:
         self = super().__new__(cls)
         self._read = read
         self._resolve = resolve
         self._root = root
+        self._most_text = most_text
         self._texts = {}
-        self._inside = {}
+        self._found = {}
         return self
 
     def is_exceeded_by(self, text: str, current_file: str) -> bool:
-        """Report whether ``text``, found in ``current_file``, expands too often."""
-        expansions = 0
+        """Report whether ``text``, found in ``current_file``, embeds too much."""
+        expansions = length = 0
         walking: set[_Embed] = set()
         # The document itself is the bottom entry, which no embed can match.
         stack = [(_Embed("", ""), _Embed.on_lines(text, "![[", current_file))]
@@ -87,22 +99,28 @@ class EmbedLimit:
             expansions += 1
             if expansions > self.MOST:
                 return True
-            if embed not in walking:
+            if embed not in walking:  # a cycle brings in nothing
+                found = self._embedded(embed)
+                length += found.length
+                if length > self._most_text:
+                    return True
                 walking.add(embed)
-                stack.append((embed, iter(self._embedded_by(embed))))
+                stack.append((embed, iter(found.inside)))
         return False
 
-    def _embedded_by(self, embed: _Embed) -> tuple[_Embed, ...]:
-        if embed not in self._inside:
+    def _embedded(self, embed: _Embed) -> _Embedded:
+        if embed not in self._found:
             if embed.fragment:
                 target = f"![[{embed.path}#{embed.fragment}]]"
                 body = self._resolve(target, self._held, embed.path, self._root)
-                found = _Embed.on_lines(body, _HELD, embed.path)
+                inside = _Embed.on_lines(body, _HELD, embed.path)
             else:
-                found = _Embed.on_lines(self._text(embed.path), "![[", embed.path)
+                body = self._text(embed.path)
+                inside = _Embed.on_lines(body, "![[", embed.path)
             # One past the limit already says "too many".
-            self._inside[embed] = tuple(islice(found, self.MOST + 1))
-        return self._inside[embed]
+            kept = tuple(islice(inside, self.MOST + 1))
+            self._found[embed] = _Embedded(len(body), kept)
+        return self._found[embed]
 
     def _held(self, path: str) -> str:
         return self._text(path).replace("![[", _HELD)

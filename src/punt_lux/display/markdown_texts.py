@@ -69,10 +69,13 @@ class MarkdownTexts:
         document = str(Path(root, sources.base, "document.md"))
 
         def embedded() -> str:
-            if EmbedLimit(files.text, resolve, root).is_exceeded_by(text, document):
+            limit = EmbedLimit(
+                files.text, resolve, root, most_text=MarkdownFiles.MAX_BYTES
+            )
+            if limit.is_exceeded_by(text, document):
                 reports.warn_once(
                     "embeds",
-                    "markdown embeds not shown: too many embedded files",
+                    "markdown embeds not shown: too many or too large embedded files",
                     elem.id,
                 )
                 # Escaped, so no later render can expand them either.
