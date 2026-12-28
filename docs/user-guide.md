@@ -489,11 +489,11 @@ your `LESS` setting contains `F`, which makes `less` quit when the text fits
 one screen. A pipeline counts as its last command: `make test | tee log`
 succeeds, and closes, even when the tests fail.
 
-The window shows this machine's terminals through this machine's background
-service, so it needs both that service and the terminal service. When the
-background service restarts, terminal frames read disconnected until the window
-reconnects. The shells keep running, but what you type meanwhile is not
-delivered.
+The window shows this machine's terminals through the local Hub, so it needs
+both the Hub and the terminal service. When the Hub restarts, terminal frames
+show a disconnected banner until the window automatically reconnects to the
+same shells and restores their scrollback. Keystrokes typed while disconnected
+are dropped, not replayed.
 
 Shells keep running when the window restarts or closes, and when Lux is
 upgraded. `lux terminal restart` moves them to the newly installed version and

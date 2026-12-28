@@ -145,7 +145,7 @@ def test_a_hung_up_daemon_is_reported_down_with_its_path(daemon: _Daemon) -> Non
     _serve_until(link, inbox, 1)
     daemon.accept().close()
     arrivals = _serve_until(link, inbox, 1)
-    assert arrivals == [TerminalDown(3, f"{daemon.path}: luxd-pty disconnected")]
+    assert arrivals == [TerminalDown(3, f"{daemon.path}: terminal stream disconnected")]
     assert not link.is_connected
 
 
@@ -156,6 +156,7 @@ def test_an_unreachable_daemon_is_reported_down_not_raised() -> None:
     assert isinstance(down, TerminalDown)
     assert down.link_id == 2
     assert down.message.startswith("/nonexistent/pty.sock: ")
+    assert "terminal socket unavailable" in down.message
 
 
 def test_missing_default_relay_does_not_fall_back_to_the_daemon(

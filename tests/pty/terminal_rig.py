@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Self
 from unittest.mock import MagicMock
@@ -16,6 +17,7 @@ from punt_lux.display.connection.terminal_link import TerminalLink
 from punt_lux.display.handoff import Handoff
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_pool import RemotePool
+from punt_lux.wire.stream.frames import Frame
 
 
 class TerminalRig:
@@ -59,7 +61,9 @@ class TerminalRig:
     def retain_only(self, names: set[str]) -> None:
         self._pool.retain_only(names)
 
-    def pump(self) -> bool:
+    def pump(
+        self, observe: Callable[[tuple[Frame, ...]], None] = lambda _: None
+    ) -> bool:
         """Run one pass of both threads; return whether daemon frames arrived."""
         self._applier.apply(0.0)
         self._link.serve()
@@ -68,7 +72,9 @@ class TerminalRig:
             if not isinstance(arrival, TerminalUp | TerminalFrames | TerminalDown):
                 raise AssertionError(arrival)
             self._pool.apply(arrival)
-            arrived |= isinstance(arrival, TerminalFrames)
+            if isinstance(arrival, TerminalFrames):
+                observe(arrival.frames)
+                arrived = True
         self._applier.apply(0.0)
         return arrived
 

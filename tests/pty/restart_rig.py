@@ -673,6 +673,7 @@ class DaemonProcess:
         hostname: str | None,
         label: str,
         unnamed: bool = False,
+        menu: bool = True,
     ) -> Self:
         """Start a daemon and wait for it to accept connections.
 
@@ -683,10 +684,15 @@ class DaemonProcess:
         self = super().__new__(cls)
         self._sandbox = sandbox
         sandbox.daemon_socket.parent.mkdir(mode=0o700, exist_ok=True)
+        environment = sandbox.environment(
+            hostname=hostname, quiet_shell=True, unnamed=unnamed
+        )
+        if not menu:
+            environment["LUX_PTY_NO_MENU"] = "1"
         self._child = ChildProcess(
             f"luxd-pty {label}",
             [sys.executable, "-c", _DAEMON_MAIN, str(sandbox.daemon_socket)],
-            sandbox.environment(hostname=hostname, quiet_shell=True, unnamed=unnamed),
+            environment,
             sandbox.log_for(f"daemon-{label}"),
         )
         self._family = ProcessFamily(self._child, ProcessGuard())
