@@ -10,11 +10,12 @@ dispatch and the draw subsystem each stay one responsibility (PY-IC-6).
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Self, final
 
 from imgui_bundle import ImVec2, ImVec4, imgui
 
+from punt_lux.display.renderers.canvas_view import CanvasView
+from punt_lux.display.renderers.draw_targets import DrawTargets
 from punt_lux.wire.model.elements.draw import DrawElement
 from punt_lux.wire.model.elements.draw_command_kind import DrawCommand
 from punt_lux.wire.model.elements.draw_commands_curve import BezierCubic
@@ -23,8 +24,6 @@ from punt_lux.wire.model.elements.draw_commands_shape import Circle, Rect, Trian
 from punt_lux.wire.model.elements.draw_commands_text import TextGlyph
 
 __all__ = ["DrawElementRenderer"]
-
-logger = logging.getLogger(__name__)
 
 
 @final
@@ -36,51 +35,48 @@ class DrawElementRenderer:
 
     def render(self, elem: DrawElement) -> None:
         """Paint ``elem``'s background and command list within its canvas."""
-        canvas_pos = imgui.get_cursor_screen_pos()
-        canvas_min = ImVec2(canvas_pos.x, canvas_pos.y)
-        canvas_max = ImVec2(canvas_pos.x + elem.width, canvas_pos.y + elem.height)
+        view = CanvasView(imgui.get_cursor_screen_pos())
+        extent = view.size(elem.width, elem.height)
+        canvas_min = view.origin
+        canvas_max = ImVec2(canvas_min.x + extent.x, canvas_min.y + extent.y)
         draw_list = imgui.get_window_draw_list()
 
         draw_list.push_clip_rect(canvas_min, canvas_max, True)  # noqa: FBT003
 
-        if elem.bg_color is not None:
-            draw_list.add_rect_filled(
-                canvas_min, canvas_max, self._to_imgui_color(elem.bg_color)
-            )
-
-        ox, oy = canvas_pos.x, canvas_pos.y
-        # Wire decoding ran in DrawCommandDecoder; the renderer cannot
-        # receive a malformed command. A prior try/except that swallowed
-        # KeyError/IndexError/TypeError/ValueError masked the silent-default
-        # bug the typed decoder now prevents at the wire boundary.
-        for cmd in elem.commands:
-            self._dispatch_draw_cmd(draw_list, cmd, ox, oy)
-
-        draw_list.pop_clip_rect()
-        imgui.dummy(ImVec2(elem.width, elem.height))
+        try:
+            if elem.bg_color is not None:
+                draw_list.add_rect_filled(
+                    canvas_min, canvas_max, self._to_imgui_color(elem.bg_color)
+                )
+            for cmd in elem.commands:
+                self._dispatch_draw_cmd(draw_list, cmd, view)
+        finally:
+            draw_list.pop_clip_rect()
+        if elem.regions:
+            DrawTargets.paint(elem, view)
+        imgui.dummy(extent)
 
     def _dispatch_draw_cmd(
         self,
         draw_list: Any,
         cmd: DrawCommand,
-        ox: float,
-        oy: float,
+        view: CanvasView,
     ) -> None:
         match cmd:
             case Line():
-                self._draw_line(draw_list, cmd, ox, oy)
+                self._draw_line(draw_list, cmd, view)
             case Rect():
-                self._draw_rect(draw_list, cmd, ox, oy)
+                self._draw_rect(draw_list, cmd, view)
             case Circle():
-                self._draw_circle(draw_list, cmd, ox, oy)
+                self._draw_circle(draw_list, cmd, view)
             case Triangle():
-                self._draw_triangle(draw_list, cmd, ox, oy)
+                self._draw_triangle(draw_list, cmd, view)
             case TextGlyph():
-                self._draw_text(draw_list, cmd, ox, oy)
+                self._draw_text(draw_list, cmd, view)
             case Polyline():
-                self._draw_polyline(draw_list, cmd, ox, oy)
+                self._draw_polyline(draw_list, cmd, view)
             case BezierCubic():
-                self._draw_bezier(draw_list, cmd, ox, oy)
+                self._draw_bezier(draw_list, cmd, view)
             case _:
                 # Unreachable in normal use — DrawCommand is the closed union
                 # of the typed records registered with the decoder. Raise so a
@@ -96,68 +92,75 @@ class DrawElementRenderer:
     # defect that put an int in a float thickness slot and a float in an int
     # flags slot and crashed the display on a valid rect.
 
-    def _draw_line(self, dl: Any, cmd: Line, ox: float, oy: float) -> None:
+    def _draw_line(self, dl: Any, cmd: Line, view: CanvasView) -> None:
         dl.add_line(
-            ImVec2(ox + cmd.p1.x, oy + cmd.p1.y),
-            ImVec2(ox + cmd.p2.x, oy + cmd.p2.y),
+            view.point(cmd.p1),
+            view.point(cmd.p2),
             self._to_imgui_color(cmd.color.value),
-            thickness=cmd.thickness.value,
+            thickness=view.length(cmd.thickness.value),
         )
 
-    def _draw_rect(self, dl: Any, cmd: Rect, ox: float, oy: float) -> None:
+    def _draw_rect(self, dl: Any, cmd: Rect, view: CanvasView) -> None:
         color = self._to_imgui_color(cmd.color.value)
-        lo = ImVec2(ox + cmd.min.x, oy + cmd.min.y)
-        hi = ImVec2(ox + cmd.max.x, oy + cmd.max.y)
+        lo = view.point(cmd.min)
+        hi = view.point(cmd.max)
         if cmd.filled:
-            dl.add_rect_filled(lo, hi, color, rounding=cmd.rounding.value)
+            dl.add_rect_filled(lo, hi, color, rounding=view.length(cmd.rounding.value))
         else:
             dl.add_rect(
                 lo,
                 hi,
                 color,
-                rounding=cmd.rounding.value,
-                thickness=cmd.thickness.value,
+                rounding=view.length(cmd.rounding.value),
+                thickness=view.length(cmd.thickness.value),
             )
 
-    def _draw_circle(self, dl: Any, cmd: Circle, ox: float, oy: float) -> None:
+    def _draw_circle(self, dl: Any, cmd: Circle, view: CanvasView) -> None:
         color = self._to_imgui_color(cmd.color.value)
-        center = ImVec2(ox + cmd.center.x, oy + cmd.center.y)
+        center = view.point(cmd.center)
         if cmd.filled:
-            dl.add_circle_filled(center, cmd.radius.value, color)
+            dl.add_circle_filled(center, view.length(cmd.radius.value), color)
         else:
             dl.add_circle(
-                center, cmd.radius.value, color, thickness=cmd.thickness.value
+                center,
+                view.length(cmd.radius.value),
+                color,
+                thickness=view.length(cmd.thickness.value),
             )
 
-    def _draw_triangle(self, dl: Any, cmd: Triangle, ox: float, oy: float) -> None:
+    def _draw_triangle(self, dl: Any, cmd: Triangle, view: CanvasView) -> None:
         color = self._to_imgui_color(cmd.color.value)
-        p1 = ImVec2(ox + cmd.p1.x, oy + cmd.p1.y)
-        p2 = ImVec2(ox + cmd.p2.x, oy + cmd.p2.y)
-        p3 = ImVec2(ox + cmd.p3.x, oy + cmd.p3.y)
+        p1 = view.point(cmd.p1)
+        p2 = view.point(cmd.p2)
+        p3 = view.point(cmd.p3)
         if cmd.filled:
             dl.add_triangle_filled(p1, p2, p3, color)
         else:
-            dl.add_triangle(p1, p2, p3, color, thickness=cmd.thickness.value)
+            dl.add_triangle(
+                p1, p2, p3, color, thickness=view.length(cmd.thickness.value)
+            )
 
-    def _draw_text(self, dl: Any, cmd: TextGlyph, ox: float, oy: float) -> None:
+    def _draw_text(self, dl: Any, cmd: TextGlyph, view: CanvasView) -> None:
         color = self._to_imgui_color(cmd.color.value)
-        dl.add_text(ImVec2(ox + cmd.pos.x, oy + cmd.pos.y), color, cmd.text)
+        dl.add_text(view.point(cmd.pos), color, cmd.text)
 
-    def _draw_polyline(self, dl: Any, cmd: Polyline, ox: float, oy: float) -> None:
+    def _draw_polyline(self, dl: Any, cmd: Polyline, view: CanvasView) -> None:
         im_draw_flags_closed = 1
         color = self._to_imgui_color(cmd.color.value)
-        points = [ImVec2(ox + p.x, oy + p.y) for p in cmd.points]
+        points = [view.point(p) for p in cmd.points]
         flags = im_draw_flags_closed if cmd.closed else 0
-        dl.add_polyline(points, color, thickness=cmd.thickness.value, flags=flags)
+        dl.add_polyline(
+            points, color, thickness=view.length(cmd.thickness.value), flags=flags
+        )
 
-    def _draw_bezier(self, dl: Any, cmd: BezierCubic, ox: float, oy: float) -> None:
+    def _draw_bezier(self, dl: Any, cmd: BezierCubic, view: CanvasView) -> None:
         dl.add_bezier_cubic(
-            ImVec2(ox + cmd.p1.x, oy + cmd.p1.y),
-            ImVec2(ox + cmd.p2.x, oy + cmd.p2.y),
-            ImVec2(ox + cmd.p3.x, oy + cmd.p3.y),
-            ImVec2(ox + cmd.p4.x, oy + cmd.p4.y),
+            view.point(cmd.p1),
+            view.point(cmd.p2),
+            view.point(cmd.p3),
+            view.point(cmd.p4),
             self._to_imgui_color(cmd.color.value),
-            thickness=cmd.thickness.value,
+            thickness=view.length(cmd.thickness.value),
         )
 
     # -- color helpers ---------------------------------------------------------
@@ -167,38 +170,24 @@ class DrawElementRenderer:
         color: str | list[int] | tuple[int, ...] | Any,
     ) -> tuple[int, int, int, int]:
         """Parse a color value to (r, g, b, a) ints 0-255."""
-        if isinstance(color, (list, tuple)):
-            try:
-                if len(color) >= 4:
-                    return (
-                        int(color[0]),
-                        int(color[1]),
-                        int(color[2]),
-                        int(color[3]),
-                    )
-                if len(color) == 3:
-                    return (int(color[0]), int(color[1]), int(color[2]), 255)
-            except (TypeError, ValueError):
-                pass
-            logger.warning("Invalid RGBA color %r; using fallback white", color)
-            return (255, 255, 255, 255)
-        if not isinstance(color, str):
-            logger.warning("Invalid color type %r; using fallback white", type(color))
-            return (255, 255, 255, 255)
-        h = color.lstrip("#")
         try:
-            if len(h) == 6:
-                return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
-            if len(h) == 8:
-                return (
-                    int(h[0:2], 16),
-                    int(h[2:4], 16),
-                    int(h[4:6], 16),
-                    int(h[6:8], 16),
-                )
-        except ValueError:
-            logger.warning("Invalid hex color %r; using fallback white", color)
-        return (255, 255, 255, 255)
+            channels = DrawElementRenderer._channels(color)
+            if len(channels) == 3:
+                channels += b"\xff"
+            red, green, blue, alpha = channels
+        except (TypeError, ValueError, OverflowError):
+            return (255, 255, 255, 255)
+        return red, green, blue, alpha
+
+    @staticmethod
+    def _channels(color: object) -> bytes:
+        """Decode RGB or RGBA and enforce the byte range for every channel."""
+        if isinstance(color, str):
+            return bytes.fromhex(color.removeprefix("#"))
+        if isinstance(color, (list, tuple)):
+            return bytes(int(channel) for channel in color[:4])
+        message = "expected a hex string or RGB channels"
+        raise TypeError(message)
 
     @staticmethod
     def _to_imgui_color(color: str | list[int] | tuple[int, ...] | Any) -> int:

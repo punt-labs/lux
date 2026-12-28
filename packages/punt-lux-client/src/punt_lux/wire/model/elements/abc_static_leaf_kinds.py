@@ -1,16 +1,15 @@
 """Content leaf-kind wiring: leaves whose data is the point, not a control.
 
-A tree is the one with a handler decoder: a node click is its only interaction.
+Trees and canvases may publish selections from their contents.
 """
 
 from __future__ import annotations
 
+from punt_lux.wire.model.elements.abc_draw_kind import DrawKind
 from punt_lux.wire.model.elements.abc_kind_codec import KindCodec
 from punt_lux.wire.model.elements.abc_kind_spec import AbcKindSpec
 from punt_lux.wire.model.elements.abc_leaf_spec import LeafKindSpec
 from punt_lux.wire.model.elements.abc_tree_kind import TreeKind
-from punt_lux.wire.model.elements.draw import DrawElement
-from punt_lux.wire.model.elements.draw_codec import JsonDrawDecoder, JsonDrawEncoder
 from punt_lux.wire.model.elements.image import ImageElement
 from punt_lux.wire.model.elements.image_codec import JsonImageDecoder, JsonImageEncoder
 from punt_lux.wire.model.elements.plot import PlotElement
@@ -40,7 +39,7 @@ from punt_lux.wire.model.elements.text_codec import JsonTextDecoder, JsonTextEnc
 
 
 class StaticLeafKinds:
-    """Specs for elements that carry content; only the tree takes a click."""
+    """Specs for content elements, including selectable trees and canvases."""
 
     @staticmethod
     def specs() -> list[AbcKindSpec]:
@@ -86,8 +85,5 @@ class StaticLeafKinds:
                 kind="plot",
                 codec=KindCodec(PlotElement, JsonPlotDecoder, JsonPlotEncoder().encode),
             ),
-            LeafKindSpec(
-                kind="draw",
-                codec=KindCodec(DrawElement, JsonDrawDecoder, JsonDrawEncoder().encode),
-            ),
+            DrawKind.spec(),
         ]

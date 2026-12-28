@@ -178,6 +178,23 @@ class TestCommandValidationAtHub:
                 {"kind": "draw", "id": "dr1", "commands": ["not-a-dict"]}
             )
 
+    @patch.object(peripherals.require(DISPLAY), "asks")
+    def test_show_rejects_invalid_background(self, mock_get: MagicMock) -> None:
+        client = _mock_client()
+        mock_get.return_value = client
+        with pytest.raises(ToolError, match="hex string"):
+            show("s1", [{"kind": "draw", "id": "dr1", "bg_color": "#fff"}])
+        client.show.assert_not_called()
+
+    @pytest.mark.parametrize("invalid", ["#fff", "#zzzzzz", "#01_234", "#+12345"])
+    def test_invalid_background_patch_keeps_the_color(self, invalid: str) -> None:
+        draw = DrawElement(id="dr1", bg_color="#abcdef80")
+        with pytest.raises(ValueError, match="hex string"):
+            draw.apply_patch({"bg_color": invalid})
+        assert draw.bg_color == "#abcdef80"
+        draw.apply_patch({"bg_color": None})
+        assert draw.bg_color is None
+
     def test_valid_draw_passes_the_tree_walk(self) -> None:
         assert ElementTreeValidator().validate_tree([_draw()]).ok
 
@@ -295,6 +312,7 @@ class TestLevel5Introspection:
             "height": 300,
             "bg_color": None,
             "commands": [],
+            "regions": [],
             "tooltip": None,
         }
 
