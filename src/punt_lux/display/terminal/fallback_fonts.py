@@ -52,7 +52,7 @@ class FallbackFace:
 
 @final
 class FallbackFonts:
-    """Merges the bundled icons and the installed faces into each terminal face.
+    """Merges the bundled faces and the installed ones into each terminal face.
 
     The files are large, one of them 190 MB, so each is read once and its bytes
     are shared by every face it is merged into.
@@ -61,9 +61,8 @@ class FallbackFonts:
     face that has it, so the order matters.
     """
 
-    ICONS: ClassVar[Path] = (
-        Path(__file__).parents[1] / "fonts/nerd_symbols/SymbolsNerdFontMono-Regular.ttf"
-    )
+    _SHIPPED: ClassVar[Path] = Path(__file__).parents[1] / "fonts"
+    ICONS: ClassVar[Path] = _SHIPPED / "nerd_symbols/SymbolsNerdFontMono-Regular.ttf"
     FACES: ClassVar[tuple[FallbackFace, ...]] = (
         # Before the system faces, some of which draw glyphs of their own at the
         # private-use characters the icons have.
@@ -73,7 +72,7 @@ class FallbackFonts:
         FallbackFace("/System/Library/Fonts/Hiragino Sans GB.ttc"),  # Chinese, kana
         FallbackFace("/System/Library/Fonts/AppleSDGothicNeo.ttc"),  # Hangul
         FallbackFace("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
-        # Symbols the faces above lack (U+23BF, U+23F5, U+29C9); macOS only.
+        # Symbols the faces above lack (U+23BF, U+23F5, U+29C9).
         FallbackFace("/System/Library/Fonts/Apple Symbols.ttf", scale=1.3),
         FallbackFace("/System/Library/Fonts/Supplemental/STIXTwoMath.otf"),
         FallbackFace("/System/Library/Fonts/Apple Color Emoji.ttc", is_color=True),
@@ -83,8 +82,18 @@ class FallbackFonts:
         ),
         FallbackFace("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"),
         FallbackFace("/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf"),
+        # Symbols few Linux machines have a face for. Before the CJK face, whose
+        # arrows and shapes are a full em wide.
+        FallbackFace(
+            str(_SHIPPED / "noto_symbols/NotoSansSymbols2-Regular.ttf"), is_bundled=True
+        ),
+        FallbackFace(
+            str(_SHIPPED / "noto_symbols/NotoSansSymbols-Regular.ttf"), is_bundled=True
+        ),
+        FallbackFace(
+            str(_SHIPPED / "noto_math/NotoSansMath-Regular.ttf"), is_bundled=True
+        ),
         FallbackFace("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
-        FallbackFace("/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf"),
         FallbackFace(
             "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", is_color=True
         ),
