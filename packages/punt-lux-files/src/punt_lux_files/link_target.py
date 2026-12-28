@@ -38,8 +38,7 @@ class LinkTarget:
         """
         files = RootedFiles(root, hidden=False, base=posixpath.dirname(document))
         # A file may be named like an address, so it is looked for first.
-        scheme = _SCHEME.match(href)
-        is_address = scheme is not None and scheme[1].lower() not in _READ_AS_PATHS
+        is_address = cls._is_address(files, href)
         try:
             target = cls._found(root, lambda: files.linked(href), href)
         except OpenRefusedError as refusal:
@@ -61,6 +60,20 @@ class LinkTarget:
         """
         files = RootedFiles(root, hidden=False)
         return cls._found(root, lambda: files.named(path), path)
+
+    @staticmethod
+    def _is_address(files: RootedFiles, href: str) -> bool:
+        """Report whether ``href`` starts with a scheme that is not read as a path.
+
+        In ``README.md:12`` a file stands before the colon, so that is no scheme.
+        """
+        scheme = _SCHEME.match(href)
+        if scheme is None or scheme[1].lower() in _READ_AS_PATHS:
+            return False
+        try:
+            return not files.named(scheme[1]).path.is_file()
+        except (ReadRefusalError, OSError):  # hidden, outside or unreadable
+            return True
 
     @classmethod
     def _found(cls, root: Path, find: Callable[[], RootedFile], name: str) -> Self:

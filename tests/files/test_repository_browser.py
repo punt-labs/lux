@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import cast
+from urllib.parse import unquote
 
 import pytest
 
@@ -304,3 +305,35 @@ def test_a_repository_that_has_gone_still_says_why(
 
     shown = json.dumps(browser.request().elements)
     assert "Cannot list files: not a git repository." in shown
+
+
+@pytest.mark.parametrize("href", ["README.md:12", "README.md:12#usage", "a.py%3A3"])
+def test_a_link_to_a_line_of_a_file_names_what_was_linked(
+    browser: RepositoryBrowser, repo: Path, href: str
+) -> None:
+    (repo / "docs/a.py").write_text("print()\n")
+    browser.choose("docs/guide.md")
+
+    browser.follow("docs/guide.md", href)
+
+    elements = _elements(browser)
+    assert "page:docs/guide.md" in elements
+    named = unquote(href.partition("#")[0])
+    assert elements["refusal"]["content"] == f"Not opened: docs/{named} does not exist."
+
+
+@pytest.mark.parametrize("href", ["peek:1", "out:1", "docs:1", "absent.md:1"])
+def test_a_colon_link_to_nothing_visible_reveals_nothing(
+    browser: RepositoryBrowser, repo: Path, href: str
+) -> None:
+    (repo / "docs/.env").write_text("x\n")
+    (repo / "docs/peek").symlink_to(".env")
+    (repo.parent / "secret").write_text("x\n")
+    (repo / "docs/out").symlink_to(repo.parent / "secret")
+    (repo / "docs/docs").mkdir()
+
+    browser.follow("docs/guide.md", href)
+
+    assert _elements(browser)["refusal"]["content"] == (
+        "Not opened: Files does not open that kind of link."
+    )
