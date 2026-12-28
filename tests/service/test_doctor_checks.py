@@ -235,3 +235,43 @@ def test_an_absent_plugin_names_the_command_that_installs_it(
     assert report.marks == [_OK, _OPTIONAL]
     assert "lux install" in report.messages[1]
     assert report.any_required is False
+
+
+def _wake_lines(monkeypatch: pytest.MonkeyPatch, proxy: str | None) -> list[str]:
+    def _find(_name: str) -> str | None:
+        return proxy
+
+    monkeypatch.setattr("shutil.which", _find)
+    lines: list[str] = []
+
+    def _report(symbol: str, message: str, *, required: bool = True) -> None:
+        assert not required
+        lines.append(f"{symbol} {message}")
+
+    EnvironmentChecks(_report, _PLUGIN_ID).wake()
+    return lines
+
+
+def test_wake_names_the_launch_flag_the_hub_cannot_see(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert _wake_lines(monkeypatch, "/bin/mcp-proxy") == [
+        f"{_OK} mcp-proxy: /bin/mcp-proxy",
+        (
+            f"{_OPTIONAL} A click wakes Claude Code only when it was started with "
+            "--dangerously-load-development-channels=plugin:lux@punt-labs; "
+            "the Hub cannot tell whether it was"
+        ),
+        (
+            f"{_OPTIONAL} If a click still does nothing, run /mcp there and "
+            "reconnect lux and lux-notices"
+        ),
+    ]
+
+
+def test_wake_says_so_when_mcp_proxy_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert _wake_lines(monkeypatch, None)[0] == (
+        f"{_OPTIONAL} mcp-proxy not found, so a click cannot wake Claude Code"
+    )

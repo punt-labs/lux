@@ -193,6 +193,26 @@ These receipts and their lock belong to the user across all checkouts,
 including installations outside Git. If a host manager is unavailable, automatic removal keeps its
 receipt for a later retry. The OpenCode link can be removed without its CLI.
 
+### Claude Code
+
+A click, a submitted form or any other input can wake an idle session, so you
+need not ask the agent to look. Wake is off until you start Claude Code with the
+Lux channel:
+
+```bash
+claude --dangerously-load-development-channels plugin:lux@punt-labs
+```
+
+Claude Code asks you to confirm this at each start. If your organization has
+approved the Lux plugin as a channel, use `--channels plugin:lux@punt-labs`
+instead, with no question.
+
+Wake also needs [`mcp-proxy`](https://github.com/punt-labs/mcp-proxy) on your
+PATH. Without it, `/mcp` lists `lux-notices` as failed and everything else in Lux
+works. If a click does nothing, run `lux doctor`. If the Hub was not running when
+Claude Code started, run `/mcp` and reconnect `lux` and `lux-notices`. Input
+waiting when the Hub restarts is lost.
+
 ### OpenCode
 
 The [native OpenCode plugin](plugins/opencode/README.md) gives each

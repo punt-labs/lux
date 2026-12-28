@@ -152,6 +152,34 @@ class EnvironmentChecks:
             required=False,
         )
 
+    def wake(self) -> None:
+        """Report what a click needs before it can wake an idle Claude Code session.
+
+        The launch flag is printed, not checked: Claude Code drops notices
+        without it and tells the sender nothing.
+        """
+        if proxy := shutil.which("mcp-proxy"):
+            self._report(OK, f"mcp-proxy: {proxy}", required=False)
+        else:
+            self._report(
+                OPTIONAL,
+                "mcp-proxy not found, so a click cannot wake Claude Code",
+                required=False,
+            )
+        self._report(
+            OPTIONAL,
+            "A click wakes Claude Code only when it was started with "
+            f"--dangerously-load-development-channels=plugin:{self._plugin_id}; "
+            "the Hub cannot tell whether it was",
+            required=False,
+        )
+        self._report(
+            OPTIONAL,
+            "If a click still does nothing, run /mcp there and reconnect "
+            "lux and lux-notices",
+            required=False,
+        )
+
     def _report_font(
         self, label: str, found: str, *, missing: str, fatal_when_missing: bool
     ) -> None:
