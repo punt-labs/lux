@@ -521,3 +521,69 @@ def test_a_second_install_leaves_an_uninstalled_files_off(tmp_path: Path) -> Non
             until(lambda: rig.is_running)
         finally:
             rig.stop()
+
+
+_HOSTS = "# Older published wheels"
+_WAKE = (
+    "Wake is off: a click will not wake Claude Code because the download failed. "
+    "Run `lux install` to try again."
+)
+
+
+def _install_hosts(
+    tmp_path: Path, *, says: str, code: int = 0
+) -> subprocess.CompletedProcess[str]:
+    """Run the shipped host step to the end against a stand-in ``lux``."""
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    assert _HOSTS in script
+    message = tmp_path / "message"
+    message.write_text(says + "\n", encoding="utf-8")
+    binary = tmp_path / "lux"
+    binary.write_text(
+        f'#!/bin/sh\n[ "$1" = install ] && {{ /bin/cat "{message}"; exit {code}; }}\n'
+        "echo checked\n",
+        encoding="utf-8",
+    )
+    binary.chmod(0o755)
+    names = (
+        f'PLUGIN_NAME=lux BINARY="{binary}" help=--plugins automatic=0 selection=claude'
+    )
+    text = (
+        f"{script.split(_SETTINGS_END, 1)[0]}\n{names}\n"
+        f"{_HOSTS}{script.split(_HOSTS, 1)[1]}"
+    )
+    result = subprocess.run(
+        ["/bin/sh", "-c", text],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+        timeout=60,
+    )
+    print(result.stdout + result.stderr)  # the text a person reads
+    return result
+
+
+def test_a_wake_warning_is_said_again_at_the_end(tmp_path: Path) -> None:
+    result = _install_hosts(tmp_path, says=f"plugins: claude\n{_WAKE}")
+
+    assert result.returncode == 0, result.stderr
+    assert "plugins: claude" in result.stdout
+    before, after = result.stdout.split("is ready!", 1)
+    assert _WAKE in before
+    assert _WAKE in after
+
+
+def test_no_wake_warning_means_nothing_is_added_at_the_end(tmp_path: Path) -> None:
+    result = _install_hosts(tmp_path, says="plugins: claude")
+
+    assert result.returncode == 0, result.stderr
+    assert "Wake is off" not in result.stdout
+
+
+def test_a_failed_host_install_shows_why_and_stops(tmp_path: Path) -> None:
+    result = _install_hosts(tmp_path, says="Lux: claude plugin failed", code=1)
+
+    assert result.returncode == 1
+    assert "Lux: claude plugin failed" in result.stdout
+    assert "is ready!" not in result.stdout

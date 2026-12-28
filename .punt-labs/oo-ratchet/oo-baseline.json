@@ -5214,7 +5214,7 @@
     "avg_params": 3.33,
     "max_complexity": 2.0,
     "complexity_excess": 0.0,
-    "module_size": 42.0,
+    "module_size": 44.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13224,17 +13224,87 @@
     "avg_params": 0.61,
     "max_complexity": 6.0,
     "complexity_excess": 5.0,
-    "module_size": 184.0,
+    "module_size": 176.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/installation/host_selection.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.14,
+    "max_complexity": 8.0,
+    "complexity_excess": 4.0,
+    "module_size": 65.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/installation/mcp_proxy.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.33,
+    "max_complexity": 7.0,
+    "complexity_excess": 2.0,
+    "module_size": 57.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/installation/program.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 3.0,
+    "max_complexity": 1.0,
+    "complexity_excess": 0.0,
+    "module_size": 23.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/installation/proxy_release.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.86,
+    "max_complexity": 7.0,
+    "complexity_excess": 2.0,
+    "module_size": 149.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/installation/proxy_state.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.0,
+    "max_complexity": 5.0,
+    "complexity_excess": 0.0,
+    "module_size": 81.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/installation/proxy_version.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.67,
+    "max_complexity": 2.0,
+    "complexity_excess": 0.0,
+    "module_size": 25.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "src/punt_lux/installation/transaction.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.07,
+    "avg_params": 0.93,
     "max_complexity": 8.0,
-    "complexity_excess": 12.0,
-    "module_size": 145.0,
+    "complexity_excess": 3.0,
+    "module_size": 109.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/installation/wake_off.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.5,
+    "max_complexity": 5.0,
+    "complexity_excess": 0.0,
+    "module_size": 18.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -15304,7 +15374,7 @@
     "avg_params": 1.33,
     "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 147.0,
+    "module_size": 144.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
