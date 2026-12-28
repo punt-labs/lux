@@ -451,3 +451,13 @@ def test_a_clicked_heading_nobody_handles_is_not_an_error() -> None:
     elem = MarkdownElement(id="doc", content="x")
     AgentLinkDelivery(errors).deliver(elem, HeadingClick(2, "Usage"), _SCENE)
     assert errors.entries == []
+
+
+def test_opening_a_web_link_logs_no_element_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    elem = MarkdownElement(id="page:secret-plan.md", content="x")
+    links = _links(_Browser(), _Errors())
+    with caplog.at_level(logging.INFO), links.painting(elem, _SCENE):
+        links.open_link("https://example.com/")
+    assert "secret-plan" not in caplog.text

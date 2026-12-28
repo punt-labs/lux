@@ -120,7 +120,8 @@ class MarkdownLinks:
         except ValueError:
             self._agent.deliver(elem, LinkClick(href), self._scene)
             return
-        logger.info("markdown %s: opening a web link", elem.id)
+        # A block's id may be a file path, so the shared log does not get it.
+        logger.info("opening a markdown web link")
         self._browser.open(url, f"markdown:{elem.id}")
 
     @property
