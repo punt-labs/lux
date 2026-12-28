@@ -28,7 +28,8 @@ class FolderTree:
     # Folder path ("" is the root) to its entries: name to "is a folder".
     _folders: Mapping[str, Mapping[str, bool]]
     _problem: str
-    __slots__ = ("_folders", "_problem")
+    _cause: str
+    __slots__ = ("_cause", "_folders", "_problem")
 
     def __new__(cls, root: Path, listing: GitListing) -> Self:
         """Arrange ``listing`` of the checkout at ``root`` into folders."""
@@ -48,6 +49,7 @@ class FolderTree:
             )
         self._folders = folders
         self._problem = listing.problem
+        self._cause = listing.cause
         return self
 
     @classmethod
@@ -59,6 +61,11 @@ class FolderTree:
     def problem(self) -> str:
         """Return the line to show about the listing, empty when it is complete."""
         return self._problem
+
+    @property
+    def cause(self) -> str:
+        """Return why git gave no listing, in words for the log; empty if it did."""
+        return self._cause
 
     def nodes(self, open_folders: frozenset[str] = frozenset()) -> tuple[TreeNode, ...]:
         """Return the root's nodes, folders first, with ``open_folders`` open."""

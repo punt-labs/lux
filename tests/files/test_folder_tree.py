@@ -16,6 +16,9 @@ from punt_lux_files import FolderTree
 from .conftest import GIT, Write
 
 _ROOT = Path(__file__).resolve().parents[2]
+_MISSING = "Cannot list files: git is not installed."
+_OWNER = "Cannot list files: git does not trust this folder's owner."
+_FAILED = "Cannot list files: git failed. Run git status there to see why."
 
 
 def _ids(nodes: tuple[TreeNode, ...]) -> Iterator[str]:
@@ -64,11 +67,25 @@ def test_a_folder_without_git_says_so(tmp_path: Path) -> None:
     assert tree.nodes() == ()
 
 
-def test_missing_git_says_so(
+def test_missing_git_is_named(
     repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
-    assert FolderTree.of(repo).problem == "Cannot list files: not a git repository."
+    assert FolderTree.of(repo).problem == _MISSING
+
+
+def test_an_untrusted_owner_is_named(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+    assert FolderTree.of(repo).problem == _OWNER
+
+
+def test_any_other_failure_says_where_to_look(tmp_path: Path) -> None:
+    (tmp_path / ".git").write_text("gitdir: /nowhere\n")
+    assert FolderTree.of(tmp_path).problem == _FAILED
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads every folder")

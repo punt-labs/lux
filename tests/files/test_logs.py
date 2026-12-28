@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from punt_lux.kernel.home_paths import LuxHome
-from punt_lux_files import BrowserState, FolderTree
+from punt_lux_files import BrowserState
+from punt_lux_files.remembered_view import RememberedView
+from punt_lux_files.repository_browser import RepositoryBrowser
 
 if TYPE_CHECKING:
     import pytest
@@ -22,17 +24,24 @@ def _loud(caplog: pytest.LogCaptureFixture) -> str:
     )
 
 
-def test_a_failed_listing_names_no_folder(
+def test_a_failed_listing_is_logged_once_and_names_no_folder(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     root = tmp_path / "secret-project"
     root.mkdir()
     (root / ".git").write_text("gitdir: /nowhere\n")
+    (root / "README.md").write_text("x")
+    home = LuxHome(tmp_path / "home/.punt-labs/lux")
+    (tmp_path / "home").mkdir()
+    browser = RepositoryBrowser(root, RememberedView(BrowserState(home), root))
     caplog.set_level(logging.DEBUG)
 
-    FolderTree.of(root)
+    browser.open()
+    browser.choose("README.md")
+    browser.open()
 
-    assert _loud(caplog)
+    (line,) = [said for said in _loud(caplog).splitlines() if "git" in said]
+    assert "git exited 128" in line
     assert "secret-project" not in _loud(caplog)
 
 

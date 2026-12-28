@@ -30,9 +30,16 @@ class TroubleLog:
 
     def failed(self, error: Exception) -> None:
         """Note a failure; its message is not logged, as it may name a file."""
-        if (reason := failure_details(error)) != self._said:
+        self.note(failure_details(error))
+
+    def note(self, reason: str) -> None:
+        """Note how the work went: why it failed, or empty when it did not.
+
+        ``reason`` is logged as it is, so it must name no file or folder.
+        """
+        if reason and reason != self._said:
             self._logger.warning("%s: %s", self._what, reason)
-            self._said = reason
+        self._said = reason
 
     def worked(self) -> None:
         """Note a success, so the next failure is news again."""

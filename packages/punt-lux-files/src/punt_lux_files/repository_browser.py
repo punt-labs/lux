@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -19,8 +20,11 @@ from .open_refused import OpenRefusedError
 from .page import Page, PageElement
 from .remembered_view import RememberedView
 from .screen_text import ScreenText
+from .trouble_log import TroubleLog
 
 __all__ = ["Place", "RepositoryBrowser"]
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +47,7 @@ class RepositoryBrowser:
     _root: Path
     _memory: RememberedView
     _tree: FolderTree
+    _unlisted: TroubleLog
     _page: PageElement
     _selected: str
     _refusal: str
@@ -57,6 +62,7 @@ class RepositoryBrowser:
         "_root",
         "_selected",
         "_tree",
+        "_unlisted",
     )
 
     def __new__(cls, root: Path, memory: RememberedView) -> Self:
@@ -67,6 +73,7 @@ class RepositoryBrowser:
         self._selected = self._refusal = ""
         self._is_loaded = False
         self._label = str(ScreenText(root.name))
+        self._unlisted = TroubleLog(logger, "Files not listed")
         return self
 
     @staticmethod
@@ -190,6 +197,7 @@ class RepositoryBrowser:
 
     def _relist(self) -> None:
         self._tree = FolderTree.of(self._root)
+        self._unlisted.note(self._tree.cause)
 
     def _load(self) -> None:
         """Read the tree and the remembered file, or the README before any."""
