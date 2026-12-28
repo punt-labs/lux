@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- An open terminal reports a disconnected stream during a Hub restart instead
+  of asking you to enable the still-running terminal daemon.
 - A wrapped cell in a markdown table no longer has an empty line between its
   lines.
 - Markdown files that embed each other many times no longer freeze the window.

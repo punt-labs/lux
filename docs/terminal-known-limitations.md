@@ -29,7 +29,7 @@ terminal; P2 is polish.
 | 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item under Services, its machine, Terminals; each machine has its own submenu, even with one machine. There is no terminal manager scene, and the local Hub's relay reaches one local daemon only. |
 | 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
 | 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. The local Hub's relay reaches one local daemon only (1.9). |
-| 1.12 | A Hub restart interrupts every terminal | P1 | partial | Shells keep running. Output stops until the Display redials the new Hub, and input typed meanwhile is not delivered. Restart recovery (PL-2664) has not shipped. |
+| 1.12 | Terminal input is dropped during a Hub outage | P1 | partial | The Display shows a disconnected banner, then automatically redials and restores the same shell's scrollback and output from a full checkpoint (PL-2664). Input typed while disconnected is deliberately not buffered or replayed. |
 
 ## 2. Input
 

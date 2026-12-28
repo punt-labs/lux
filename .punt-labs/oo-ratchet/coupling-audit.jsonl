@@ -2546,3 +2546,6 @@
 {"ts":"2026-12-28T02:50:09Z","commit":"39838ee0","source":null,"files_scored":1557,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T02:50:10Z","commit":"39838ee0","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T02:50:11Z","commit":"39838ee0","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T02:55:53Z","commit":"a747583e","source":null,"files_scored":1557,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/terminal/connection.py":{"max_lcom":[0.048,0.071],"avg_lcom":[0.048,0.071]}}}
+{"ts":"2026-12-28T02:55:55Z","commit":"a747583e","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T02:55:56Z","commit":"a747583e","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

@@ -11,9 +11,11 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from contextlib import closing
+from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
@@ -36,7 +38,14 @@ from punt_lux.wire.model.machine_name import MachineName
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Generator
+
+
+@pytest.fixture
+def short_root() -> Generator[Path]:
+    """Yield a directory whose socket paths fit the 104 bytes macOS allows."""
+    with tempfile.TemporaryDirectory(prefix="lxhub-", dir="/tmp") as directory:
+        yield Path(directory)
 
 
 @pytest.mark.parametrize(
@@ -138,7 +147,7 @@ class TestNameLookupAtStart:
         monkeypatch.setattr("punt_lux.hub.hub_lifespan.peripherals", MagicMock())
 
     def test_a_connect_during_the_lookup_waits_for_it(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, short_root: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls: list[threading.Thread] = []
         entered, release = threading.Event(), threading.Event()
@@ -158,7 +167,7 @@ class TestNameLookupAtStart:
             connector.complete_handshake(client, "test", 5.0)
 
         async def start_and_connect() -> None:
-            async with HubLifespan(HubPaths(tmp_path / "lux")).run(FastAPI()):
+            async with HubLifespan(HubPaths(short_root / "lux")).run(FastAPI()):
                 assert await asyncio.to_thread(entered.wait, 5.0)
                 dial = threading.Thread(target=connect)
                 send_message(display, ReadyMessage())
@@ -177,7 +186,7 @@ class TestNameLookupAtStart:
         assert len(calls) == 1
 
     def test_the_hub_starts_and_stops_without_waiting_for_the_lookup(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, short_root: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         threads: list[threading.Thread] = []
         entered, release = threading.Event(), threading.Event()
@@ -191,7 +200,7 @@ class TestNameLookupAtStart:
         monkeypatch.setattr(socket, "getfqdn", stuck_fqdn)
 
         async def start_and_stop() -> None:
-            async with HubLifespan(HubPaths(tmp_path / "lux")).run(FastAPI()):
+            async with HubLifespan(HubPaths(short_root / "lux")).run(FastAPI()):
                 assert await asyncio.to_thread(entered.wait, 5.0)
 
         asyncio.run(start_and_stop())
@@ -203,9 +212,9 @@ class TestNameLookupAtStart:
         assert (still_looking, daemon) == (True, True)  # nor will process exit
 
     def test_a_restarted_hub_declares_the_remembered_name_without_waiting(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, short_root: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        paths = HubPaths(tmp_path / "lux")
+        paths = HubPaths(short_root / "lux")
         monkeypatch.setattr(socket, "getfqdn", lambda: "okinos.example")
 
         async def run_until_looked_up() -> None:
@@ -240,7 +249,7 @@ class TestNameLookupAtStart:
 
     def test_a_failed_lookup_is_logged_and_the_hub_starts(
         self,
-        tmp_path: Path,
+        short_root: Path,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -253,7 +262,7 @@ class TestNameLookupAtStart:
         monkeypatch.setattr(socket, "getfqdn", fail)
 
         async def start_and_stop() -> None:
-            async with HubLifespan(HubPaths(tmp_path / "lux")).run(FastAPI()):
+            async with HubLifespan(HubPaths(short_root / "lux")).run(FastAPI()):
                 assert await asyncio.to_thread(failed.wait, 5.0)
                 for thread in threading.enumerate():
                     if thread.name == "hub-machine-name":
@@ -266,11 +275,11 @@ class TestNameLookupAtStart:
 
 
 def test_competing_hub_does_not_remove_live_hub_metadata(
-    per_test_tmpdir: Path, monkeypatch: pytest.MonkeyPatch
+    short_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("punt_lux.hub.hub_lifespan.peripherals", MagicMock())
     monkeypatch.setattr(socket, "getfqdn", lambda: "okinos.example")
-    paths = HubPaths(per_test_tmpdir / "lux")
+    paths = HubPaths(short_root / "lux")
     app = FastAPI()
 
     async def run_competing_hub() -> None:
@@ -301,12 +310,12 @@ def test_competing_hub_does_not_remove_live_hub_metadata(
 
 
 @pytest.mark.integration
-def test_hub_flushes_render_metrics_on_sigterm(per_test_tmpdir: Path) -> None:
-    state = per_test_tmpdir / ".punt-labs" / "lux"
+def test_hub_flushes_render_metrics_on_sigterm(short_root: Path) -> None:
+    state = short_root / ".punt-labs" / "lux"
     paths = HubPaths(state)
     env = {
         **os.environ,
-        "HOME": str(per_test_tmpdir),
+        "HOME": str(short_root),
         "PUNT_TELEMETRY": "on",
         "LUX_TELEMETRY": "on",
         "PUNT_TELEMETRY_EXPORTER": "sqlite",
@@ -318,7 +327,7 @@ def test_hub_flushes_render_metrics_on_sigterm(per_test_tmpdir: Path) -> None:
         "--port",
         "0",
     ]
-    with subprocess.Popen(command, cwd=per_test_tmpdir, env=env) as hub:
+    with subprocess.Popen(command, cwd=short_root, env=env) as hub:
         try:
             deadline = time.monotonic() + 20
             port = paths.read_port()

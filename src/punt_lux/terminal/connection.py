@@ -33,7 +33,7 @@ class TerminalConnection:
         code = self._socket.connect_ex(str(path))
         if code not in (0, errno.EINPROGRESS, errno.EAGAIN, errno.EWOULDBLOCK):
             self.close()
-            raise OSError(code, "luxd-pty unavailable; enable it on this machine")
+            raise OSError(code, "terminal socket unavailable")
         return self
 
     def watch(self, sel: selectors.BaseSelector) -> None:
@@ -63,12 +63,9 @@ class TerminalConnection:
         received = 0
         while time.monotonic() < deadline and received < 256 * 1024:
             try:
-                data = self._socket.recv(MAX_READ_BYTES)
+                data = self._receive()
             except BlockingIOError:
                 break
-            if not data:
-                self._decoder.finish()
-                raise EOFError("luxd-pty disconnected")
             received += len(data)
             frames.extend(self._decoder.feed(data))
         return frames
@@ -100,6 +97,13 @@ class TerminalConnection:
             self._socket.close()
             self._writer.clear()
 
+    def _receive(self) -> bytes:
+        data = self._socket.recv(MAX_READ_BYTES)
+        if not data:
+            self._decoder.finish()
+            raise EOFError("terminal stream disconnected")
+        return data
+
     def _connect_ready(self) -> bool:
         if self._connected:
             return True
@@ -107,7 +111,7 @@ class TerminalConnection:
             return False
         code = self._socket.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
         if code:
-            raise OSError(code, "luxd-pty connection failed")
+            raise OSError(code, "terminal socket connection failed")
         PeerCredentials.require_same_user(self._socket)
         self._connected = True
         return True

@@ -18,6 +18,11 @@ _LOGGER = "punt_lux.wire.model.machine_name"
 
 
 @pytest.fixture(autouse=True)
+def quick_host_lookup() -> None:
+    """Leave the real ``getfqdn`` in place: these tests cover the lookup."""
+
+
+@pytest.fixture(autouse=True)
 def _fresh_cache() -> Iterator[None]:
     MachineName.fallback.cache_clear()
     yield
