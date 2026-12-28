@@ -12847,7 +12847,7 @@ and does not hold the selection.
 **Decision.**
 
 1. *Unavailable, not gone.* A terminal scene whose Hub is not connected stays in
-   its frame. The frame says it is unavailable and names the host. It keeps its
+   its frame. The frame says "*host* went quiet. Saving your spot, not your keystrokes." It keeps its
    space, its selection and the keyboard.
 2. *Input is discarded.* Nothing is painted that could read a key, so nothing is
    sent, held or replayed. Typing moves only when the user selects another frame.

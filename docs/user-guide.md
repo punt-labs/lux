@@ -557,7 +557,8 @@ same shells and restores their scrollback. Keystrokes typed while disconnected
 are dropped, not replayed.
 
 If Lux loses a terminal's Hub while other Hubs stay connected, the terminal's
-window stays where it is and says **Unavailable**, with the host's name. It keeps
+window stays where it is and says "*host* went quiet. Saving your spot, not your
+keystrokes." It keeps
 the keyboard, so what you type goes nowhere rather than to another terminal.
 Click another window to type there. The terminal returns in place when its Hub
 does. Lux cannot tell whether a shell ended while its Hub was away: close the

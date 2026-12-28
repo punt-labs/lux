@@ -90,13 +90,8 @@ class FrameBody:
         if not self._scenes.departure.lost.holds(frame.hub, scene_id):
             self._paint_scene(frame, scene_id)
             return
-        imgui.text_wrapped(
-            f"Unavailable: lost contact with the Hub on {frame.hub.hostname}."
-        )
-        imgui.text_wrapped(
-            "Waiting for it to return. Typing here is discarded. "
-            "Close this window to give up its space."
-        )
+        imgui.text_wrapped(f"{frame.hub.hostname} went quiet.")
+        imgui.text_wrapped("Saving your spot, not your keystrokes.")
 
     @staticmethod
     def _scene_label(frame: Frame, scene_id: str) -> str:
