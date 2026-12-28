@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, final
 from punt_lux.display.cascade_slot import CascadeSlot, WindowHold
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.replica.frame_contents import FrameContents
-from punt_lux.display.tiling.placement import Mode
+from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.title_bar_floor import TitleBarFloor
 
 if TYPE_CHECKING:
@@ -61,23 +61,28 @@ class FreeWindow:
             max(300.0, region.y * cls._FILL),
         )
 
-    def place(self, frame: Frame, imgui: Any, title: str, *, is_again: bool) -> None:
+    def place(self, frame: Frame, imgui: Any, title: str, placement: Placement) -> None:
         """Place a free frame at its cascade slot and declared or content size.
 
         A frame opening for the first time takes them on first use only; one freed
         after being a tile takes them once, always, since ImGui kept the tile's rect.
+        A corner the layout gives stands in for the slot.
 
         Args:
             frame: The frame about to be painted.
             imgui: The ImGui module, or its scripted stand-in.
             title: The window label ImGui will draw; text after ``##`` is hidden.
-            is_again: Whether the frame was a tile and is free again.
+            placement: How the layout places the frame: free, or free again.
         """
+        is_again = placement.mode is Mode.FREE_AGAIN
         cond = (imgui.Cond_.always if is_again else imgui.Cond_.first_use_ever).value
         slot = self._slot(frame)
         width, height = slot.size(*FramePresentation.initial_size(frame, imgui))
         self._bound_fitted_size(frame, imgui, title, is_again=is_again)
-        imgui.set_next_window_pos(slot.position(width, height), cond)
+        corner = slot.position(width, height)
+        if placement.has_corner:
+            corner = (placement.rect.x, placement.rect.y)
+        imgui.set_next_window_pos(corner, cond)
         imgui.set_next_window_size((width, height), cond)
 
     def opens_anew(self, frame: Frame, imgui: Any, mode: Mode) -> bool:

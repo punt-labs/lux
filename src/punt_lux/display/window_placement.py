@@ -178,9 +178,7 @@ class WindowPlacement:
         """
         placement, window = self.of(frame), self._free_window()
         if placement.mode in (Mode.FREE, Mode.FREE_AGAIN):
-            window.place(
-                frame, imgui, title, is_again=placement.mode is Mode.FREE_AGAIN
-            )
+            window.place(frame, imgui, title, placement)
         else:
             cond, rect = self._cond(placement.mode, imgui), placement.rect
             imgui.set_next_window_pos((rect.x, rect.y), cond)

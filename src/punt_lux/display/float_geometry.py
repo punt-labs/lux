@@ -32,6 +32,7 @@ class FloatGeometry:
 
     _FLOATING: ClassVar[frozenset[Mode]] = frozenset({Mode.FREE, Mode.FLOATING})
     _TILES: ClassVar[frozenset[Mode]] = frozenset({Mode.TILED, Mode.FULLSCREEN})
+    _STEP: ClassVar[float] = 30.0  # across and down, from a place that is taken
     _LIMIT: ClassVar[int] = 128  # rects kept; the longest untouched goes first
 
     _rects: dict[PlaceKey, Rect]
@@ -136,14 +137,43 @@ class FloatGeometry:
         return placement
 
     def _returning(self, place: PlaceKey, placement: Placement) -> Placement:
-        if place in self._anew:
-            self._anew.discard(place)
-            self._rects.pop(place, None)
+        if place in self._anew and place in self._rects:
+            return self._opening_apart(place, placement)
         if (rect := self._rects.get(place)) is not None:
             return Placement(Mode.RETURNING, self._shown(place, rect))
         if placement.mode is Mode.FLOATING:
             return Placement(Mode.RETURNING, placement.rect)
         return Placement(Mode.FREE_AGAIN, placement.rect)
+
+    def _opening_apart(self, place: PlaceKey, placement: Placement) -> Placement:
+        """Open a frame as new, by its saved place but where no other frame is.
+
+        The place is kept at once, so another frame opening in this pass avoids it.
+        """
+        self._anew.discard(place)
+        saved = self._inside(self._rects.pop(place))
+        others = [self._inside(rect) for rect in self._rects.values()]
+        taken = {(rect.x, rect.y) for rect in others}
+        steps = (self._STEP, -self._STEP)  # back from an edge it would be held at
+        spots = [self._stepped(saved, step, taken) for step in steps]
+        held = [self._inside(spot) for spot in spots]
+        apart = [spot for spot in held if (spot.x, spot.y) not in taken]
+        spot = next(iter(apart), spots[0])
+        x, y = spot.x, spot.y
+        self._rects[place] = spot
+        if placement.mode is Mode.FLOATING:
+            seed = placement.rect
+            seeded = self._inside(Rect(x, y, seed.width, seed.height))
+            return Placement(Mode.RETURNING, seeded)
+        return Placement(Mode.FREE_AGAIN, Rect(x, y, 0.0, 0.0))
+
+    @staticmethod
+    def _stepped(rect: Rect, step: float, taken: set[tuple[float, float]]) -> Rect:
+        """Return ``rect`` moved along the diagonal to the first corner not taken."""
+        x, y = rect.x, rect.y
+        while (x, y) in taken:
+            x, y = x + step, y + step
+        return Rect(x, y, rect.width, rect.height)
 
     def _refitted(self, place: PlaceKey, placement: Placement) -> Placement:
         """Move a held frame when the area has changed, else leave it be."""

@@ -2385,3 +2385,5 @@
 {"ts":"2026-12-27T22:46:59Z","commit":"7fabf272","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-27T23:57:21Z","commit":"01c864e6","source":null,"files_scored":1537,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-27T23:57:27Z","commit":"01c864e6","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T00:08:10Z","commit":"5f8a2d78","source":null,"files_scored":1537,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/float_geometry.py":{"max_lcom":[0.179,0.154],"avg_lcom":[0.179,0.154]}}}
+{"ts":"2026-12-28T00:08:19Z","commit":"5f8a2d78","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

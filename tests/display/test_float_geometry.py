@@ -15,6 +15,7 @@ from punt_lux.wire.model.identity import HubId
 _HUB = HubId("hub.example.com", 4242)
 _A = HubScopedKey(_HUB, "a")
 _B = HubScopedKey(_HUB, "b")
+_C = HubScopedKey(_HUB, "c")
 _RECT = Rect(10.0, 20.0, 300.0, 200.0)
 _SEED = Rect(1.0, 2.0, 3.0, 4.0)
 _TILE = Placement(Mode.TILED, Rect(0.0, 0.0, 900.0, 700.0))
@@ -121,6 +122,33 @@ def test_a_restored_rect_outside_the_area_is_brought_inside_it() -> None:
     assert geometry.decide(_A, _FLOATING).rect == Rect(700, 20, 300, 600)
 
 
+def test_frames_that_open_anew_in_one_pass_take_places_of_their_own() -> None:
+    geometry = FloatGeometry()
+    shared = Rect(30, 40, 400, 300)
+    geometry.restore(
+        {PlaceKey.of(_A): shared, PlaceKey.of(_B): shared, PlaceKey.of(_C): shared},
+        opening_anew={PlaceKey.of(_A), PlaceKey.of(_B)},
+    )
+
+    corners = [geometry.decide(f, _FREE).rect for f in (_A, _B, _C)]
+
+    assert [(c.x, c.y) for c in corners] == [(60, 70), (90, 100), (30, 40)]
+
+
+def test_a_frame_that_opens_anew_in_the_far_corner_steps_back_from_it() -> None:
+    geometry = FloatGeometry()
+    shared = Rect(600, 300, 400, 300)
+    geometry.restore(
+        {PlaceKey.of(_A): shared, PlaceKey.of(_B): shared},
+        opening_anew={PlaceKey.of(_A)},
+    )
+    geometry.fit(Rect(0, 0, 1000, 600))
+
+    corner = geometry.decide(_A, _FREE).rect
+
+    assert (corner.x, corner.y) == (570, 270)
+
+
 def test_a_briefly_small_area_does_not_change_the_saved_rect() -> None:
     saved = Rect(200, 100, 300, 600)
     geometry = FloatGeometry()
@@ -176,6 +204,7 @@ def test_a_frame_opening_anew_keeps_its_saved_rect_until_it_floats() -> None:
     geometry.restore({place: _RECT}, opening_anew={place})
     assert geometry.rects == {place: _RECT}
 
-    assert geometry.decide(_A, _FREE).mode is Mode.FREE_AGAIN
-    assert geometry.rects == {}
+    assert geometry.decide(_A, _FREE) == Placement(
+        Mode.FREE_AGAIN, Rect(_RECT.x, _RECT.y, 0.0, 0.0)
+    )
     assert geometry.decide(_A, _FREE) == _FREE

@@ -77,8 +77,12 @@ def _save_docked(
     monkeypatch: pytest.MonkeyPatch,
     target: _Target,
     *minimized: str,
+    moves_first: bool = True,
 ) -> str:
-    """Drop one frame on another with docking on; return ImGui's own settings."""
+    """Drop one frame on another with docking on; return ImGui's own settings.
+
+    With ``moves_first`` the frame dropped on has left the place it opened at.
+    """
     painted = DisplaySetup.background
 
     def background_with_dock_space(imgui_module: object) -> None:
@@ -95,7 +99,8 @@ def _save_docked(
         io.mouse_double_click_time = 0.0
         desk.show("host", _TABLE)
         desk.show("guest", _TEXT)
-        desk.drag_title("host", (480.0, 500.0))
+        if moves_first:
+            desk.drag_title("host", (480.0, 500.0))
         pointer = _pointer_over(desk, target)
         desk.drag_title("guest", (pointer[0] - _GRIP[0], pointer[1] - _GRIP[1]))
         desk.paint()
@@ -142,11 +147,18 @@ def test_frames_saved_docked_open_apart_after_a_run_that_showed_neither(
 
 
 @_ONE_INCH
+@pytest.mark.parametrize("moves_first", [True, False])
 @pytest.mark.parametrize("minimized", ["host", "guest"])
 def test_a_frame_saved_docked_and_minimized_is_restored_apart(
-    start: Callable[[], _Desk], monkeypatch: pytest.MonkeyPatch, minimized: str
+    start: Callable[[], _Desk],
+    monkeypatch: pytest.MonkeyPatch,
+    minimized: str,
+    *,
+    moves_first: bool,
 ) -> None:
-    saved = _save_docked(start, monkeypatch, "centre", minimized)
+    saved = _save_docked(
+        start, monkeypatch, "centre", minimized, moves_first=moves_first
+    )
 
     desk = start()
     imgui.load_ini_settings_from_memory(saved)
@@ -154,6 +166,22 @@ def test_a_frame_saved_docked_and_minimized_is_restored_apart(
         desk.display.show_wire(frame, content, title="Report")
     desk.paint()
     desk.bring_back(minimized, "docked")
+
+    assert desk.place("host") != desk.place("guest")
+
+
+@_ONE_INCH
+@pytest.mark.parametrize("first", ["host", "guest"])
+def test_frames_docked_where_they_first_opened_open_apart(
+    start: Callable[[], _Desk], monkeypatch: pytest.MonkeyPatch, first: str
+) -> None:
+    saved = _save_docked(start, monkeypatch, "centre", moves_first=False)
+
+    desk = start()
+    imgui.load_ini_settings_from_memory(saved)
+    second = "guest" if first == "host" else "host"
+    desk.show(first, _TABLE if first == "host" else _TEXT)
+    desk.show(second, _TABLE if second == "host" else _TEXT)
 
     assert desk.place("host") != desk.place("guest")
 
