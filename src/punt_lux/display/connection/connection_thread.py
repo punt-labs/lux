@@ -14,7 +14,7 @@ from punt_lux.display.connection.loop_waker import LoopWaker
 from punt_lux.display.connection.no_cross_host_leg import NoCrossHostLeg
 from punt_lux.display.connection.outbound import Stop
 from punt_lux.display.connection.outbox import Outbox
-from punt_lux.display.connection.terminal_link import TerminalLink
+from punt_lux.display.connection.terminal_links import TerminalLinks
 
 if TYPE_CHECKING:
     import socket
@@ -75,7 +75,7 @@ class ConnectionThread:
             cross_host=(
                 NoCrossHostLeg() if cross_host is None else CrossHostLeg(cross_host)
             ),
-            terminal=TerminalLink(self._inbox),
+            terminal=TerminalLinks(self._inbox),
         )
         self._thread = threading.Thread(
             target=self._run, name="lux-display-connections", daemon=True

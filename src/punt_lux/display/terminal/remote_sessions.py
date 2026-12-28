@@ -6,7 +6,9 @@ from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING, ClassVar
 
 from punt_lux.display.handoff import Handoff
-from punt_lux.display.terminal.remote_pool import RemotePool
+from punt_lux.display.terminal.remote_pools import RemotePools
+from punt_lux.wire.model.hub_id import HubId
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from punt_lux.display.terminal.idling_decision import IdlingDecision
@@ -17,36 +19,46 @@ if TYPE_CHECKING:
 class RemoteSessions:
     """The render thread's terminal replicas, as the paint callbacks reach them.
 
-    The render loop installs the pool it feeds from the connection thread; until
-    then a pool with no connection thread behind it stands in.
+    The render loop installs the pools it feeds from the connection thread; until
+    then pools with no connection thread behind them stand in. A terminal is the
+    owning Hub's: the paint names it by the Hub of the scene being painted.
     """
 
-    _pool: ClassVar[RemotePool] = RemotePool(Handoff.detached())
+    _pools: ClassVar[RemotePools] = RemotePools(Handoff.detached())
+    _painting: ClassVar[HubId] = HubId.stub()
 
     @classmethod
-    def install(cls, pool: RemotePool) -> None:
-        cls._pool = pool
+    def install(cls, pools: RemotePools) -> None:
+        cls._pools = pools
+
+    @classmethod
+    def enter_scene(cls, hub: HubId) -> None:
+        """Take ``hub`` as the owner of every terminal painted from here on."""
+        cls._painting = hub
 
     @classmethod
     def get(cls, name: str) -> RemoteSession:
-        return cls._pool.get(name)
+        return cls._pools.get(HubScopedKey(cls._painting, name))
 
     @classmethod
     def rename(
-        cls, session: str, label: str, answer: Callable[[RenameAnswer], None]
+        cls,
+        terminal: HubScopedKey,
+        label: str,
+        answer: Callable[[RenameAnswer], None],
     ) -> None:
-        cls._pool.rename(session, label, answer)
+        cls._pools.rename(terminal, label, answer)
 
     @classmethod
-    def retain_only(cls, names: Collection[str]) -> None:
+    def retain_only(cls, terminals: Collection[HubScopedKey]) -> None:
         """Release every replica whose terminal element has left the scenes."""
-        cls._pool.retain_only(names)
+        cls._pools.retain_only(terminals)
 
     @classmethod
     def pump_frame(cls) -> IdlingDecision:
-        return cls._pool.pump_frame()
+        return cls._pools.pump_frame()
 
     @classmethod
     def close_all(cls) -> None:
-        """Release only the Display's connection and replicas."""
-        cls._pool.close()
+        """Release only the Display's connections and replicas."""
+        cls._pools.close()

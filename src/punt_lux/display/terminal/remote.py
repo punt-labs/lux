@@ -24,6 +24,7 @@ STATUS_LIMIT = 300  # the longest daemon text shown on a terminal's status line
 
 class RemoteSession:
     _name: str
+    _host: str
     _view: TerminalView
     _send: Callable[[Frame], None]
     _phase: RemotePhase
@@ -42,15 +43,18 @@ class RemoteSession:
         name: str,
         send: Callable[[Frame], None],
         colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
+        *,
+        host: str,
     ) -> Self:
         AttachRequest(1, name)  # apply the daemon's public boundary locally
         self = super().__new__(cls)
         self._name, self._send = name, send
+        self._host = host
         self._view = TerminalView(colours=colours)
         self._view.on_input = self.write
         self._view.on_resize = self.resize
         self._phase = RemotePhase.CONNECTING
-        self._status = "connecting to the terminal service"
+        self._status = f"waiting for the Hub on {host}"
         self._channel = 0
         self._transfer = SnapshotTransfer(name)
         self._shown_at = 0.0
@@ -88,6 +92,11 @@ class RemoteSession:
     @property
     def status(self) -> str:
         return f"{self._phase.value}: {self._status}"
+
+    @property
+    def headline(self) -> str:
+        """What stands in for the screen: the session, its Hub and its status."""
+        return f"Terminal {self._name} on {self._host}: {self.status}"
 
     def request(self, request_id: int) -> AttachRequest:
         cols, rows = self._view.size
@@ -146,7 +155,7 @@ class RemoteSession:
             self._view.render_in_child(label, size)
         else:
             imgui.push_text_wrap_pos(0.0)
-            imgui.text_unformatted(f"Terminal {self._name}: {self.status}")
+            imgui.text_unformatted(self.headline)
             imgui.pop_text_wrap_pos()
 
     def _collect(self, data: bytes) -> None:

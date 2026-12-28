@@ -1,0 +1,231 @@
+"""Carry this Hub's terminal stream to its Display, apart from the scene link.
+
+The Hub dials, as it does for scenes, so a local and a remote Hub serve their
+terminals the same way. Bytes are piped to this Hub's own ``luxd-pty`` and never
+interpreted.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import socket
+import struct
+import threading
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
+from typing import TYPE_CHECKING, Self, cast, final
+
+from punt_lux.hub.handshake_connector import HandshakeConnector
+from punt_lux.kernel.credentials import PeerCredentials
+from punt_lux.kernel.first_report import FirstReport
+from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.wire.model.frame_header import HEADER_FORMAT, HEADER_SIZE
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
+    from punt_lux.hub.display_dialer import DisplayDialer
+    from punt_lux.kernel.hub_paths import HubPaths
+
+__all__ = ["TerminalTunnel"]
+
+logger = logging.getLogger(__name__)
+
+_CHUNK_SIZE = 64 * 1024
+_ACCEPT_LIMIT = 4096
+_DIAL_TIMEOUT = 5.0
+_CLOSE_TIMEOUT = 1.0
+_FIRST_RETRY_S = 0.5
+_RETRY_LIMIT_S = 5.0
+
+type _Stream = tuple[asyncio.StreamReader, asyncio.StreamWriter]
+
+
+@final
+class TerminalTunnel:
+    """Keep one terminal connection to the Display, piped to the local daemon.
+
+    One connection is held idle until the Display speaks on it; only then is the
+    daemon dialled. When either leg ends, both close and the Display is redialled.
+    """
+
+    _dialer: DisplayDialer
+    _upstream_path: Path
+    _first: FirstReport
+    __slots__ = ("_dialer", "_first", "_upstream_path")
+
+    def __new__(cls, dialer: DisplayDialer, upstream_path: Path) -> Self:
+        """Set how the Display is dialled and where the terminal daemon listens."""
+        self = super().__new__(cls)
+        self._dialer = dialer
+        self._upstream_path = upstream_path
+        self._first = FirstReport(logger)
+        return self
+
+    @classmethod
+    def for_hub(cls, paths: HubPaths) -> Self:
+        """Dial the Hub's Display; serve the daemon under the Hub root or override."""
+        override = os.environ.get("LUX_PTY_SOCKET")
+        upstream = LuxHome(paths.dir).pty_socket if override is None else Path(override)
+        dialer = HandshakeConnector(
+            name="lux-hub-terminal", kind="terminal", auto_spawn=False
+        )
+        return cls(dialer, upstream)
+
+    @asynccontextmanager
+    async def running(self) -> AsyncGenerator[None]:
+        """Serve for the context lifetime; close both legs before returning."""
+        serving = asyncio.create_task(self._serve(), name="terminal-tunnel")
+        try:
+            yield
+        finally:
+            serving.cancel()
+            with suppress(asyncio.CancelledError):
+                await serving
+
+    async def _serve(self) -> None:
+        delay = _FIRST_RETRY_S
+        while True:
+            try:
+                served = await self._serve_one()
+            except (OSError, EOFError, ValueError, RuntimeError) as error:
+                # DisplayNotConnectedError is an OSError or RuntimeError subclass.
+                message = str(error)
+                self._first.report(message, "terminal tunnel: %s", message)
+                served = False
+            delay = _FIRST_RETRY_S if served else min(delay * 2, _RETRY_LIMIT_S)
+            await asyncio.sleep(0 if served else delay)
+
+    async def _serve_one(self) -> bool:
+        """Offer one connection and pipe it; whether the Display used it."""
+        display_reader, display_writer = await self._offer()
+        writers = [display_writer]
+        try:
+            if not (first := await display_reader.read(_CHUNK_SIZE)):
+                return False
+            reader, writer = await asyncio.open_unix_connection(
+                self._upstream_path, limit=_CHUNK_SIZE
+            )
+            writers.append(writer)
+            self._authenticate(writer)
+            self._first.forget()
+            writer.write(first)
+            await self._exchange((display_reader, display_writer), (reader, writer))
+            return True
+        finally:
+            await self._close(*writers)
+
+    async def _offer(self) -> _Stream:
+        """Dial the Display and read its acceptance of this terminal connection."""
+        sock = await self._dial()
+        sock.settimeout(0.0)
+        reader, writer = await asyncio.open_unix_connection(
+            sock=sock, limit=_CHUNK_SIZE
+        )
+        try:
+            self._authenticate(writer)
+            async with asyncio.timeout(_DIAL_TIMEOUT):
+                header = await reader.readexactly(HEADER_SIZE)
+                (length,) = struct.unpack(HEADER_FORMAT, header)
+                if length > _ACCEPT_LIMIT:
+                    raise ValueError("the Display did not accept the terminal stream")
+                reply = await reader.readexactly(length)
+            if json.loads(reply).get("type") != "accepted":
+                raise ValueError("the Display refused the terminal stream")
+        except BaseException:
+            writer.close()
+            raise
+        return reader, writer
+
+    async def _dial(self) -> socket.socket:
+        """Dial on a daemon thread: a dial can wait on the machine name lookup,
+        which neither shutdown nor process exit may wait for.
+        """
+        loop = asyncio.get_running_loop()
+        dialled: asyncio.Future[socket.socket] = loop.create_future()
+        threading.Thread(
+            target=self._dial_into,
+            args=(loop, dialled),
+            name="terminal-tunnel-dial",
+            daemon=True,
+        ).start()
+        return await dialled
+
+    def _dial_into(
+        self,
+        loop: asyncio.AbstractEventLoop,
+        dialled: asyncio.Future[socket.socket],
+    ) -> None:
+        try:
+            sock = self._dialer.dial(_DIAL_TIMEOUT).sock
+        except (OSError, ValueError, RuntimeError) as error:
+            with suppress(RuntimeError):  # the loop has closed
+                loop.call_soon_threadsafe(self._settle, dialled, None, error)
+            return
+        try:
+            loop.call_soon_threadsafe(self._settle, dialled, sock, None)
+        except RuntimeError:  # the loop has closed
+            sock.close()
+
+    @staticmethod
+    def _settle(
+        dialled: asyncio.Future[socket.socket],
+        sock: socket.socket | None,
+        error: Exception | None,
+    ) -> None:
+        """Deliver a dial's outcome, closing a socket nobody waits for any more."""
+        if dialled.cancelled():
+            if sock is not None:
+                sock.close()
+        elif sock is not None:
+            dialled.set_result(sock)
+        elif error is not None:
+            dialled.set_exception(error)
+
+    @staticmethod
+    def _authenticate(writer: asyncio.StreamWriter) -> None:
+        peer = cast("socket.socket", writer.get_extra_info("socket"))
+        PeerCredentials.require_same_user(peer)
+
+    @classmethod
+    async def _exchange(cls, display: _Stream, daemon: _Stream) -> None:
+        pumps = (
+            asyncio.create_task(cls._pipe(display[0], daemon[1])),
+            asyncio.create_task(cls._pipe(daemon[0], display[1])),
+        )
+        try:
+            await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for pump in pumps:
+                pump.cancel()
+            for result in await asyncio.gather(*pumps, return_exceptions=True):
+                if isinstance(result, Exception):
+                    logger.debug("terminal tunnel leg ended: %s", result)
+
+    @staticmethod
+    async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        while chunk := await reader.read(_CHUNK_SIZE):
+            writer.write(chunk)
+            await writer.drain()
+
+    @classmethod
+    async def _close(cls, *writers: asyncio.StreamWriter) -> None:
+        for writer in writers:
+            writer.close()
+        await asyncio.gather(*(cls._wait_closed(writer) for writer in writers))
+
+    @staticmethod
+    async def _wait_closed(writer: asyncio.StreamWriter) -> None:
+        closed = asyncio.shield(writer.wait_closed())
+        try:
+            async with asyncio.timeout(_CLOSE_TIMEOUT):
+                await asyncio.shield(closed)
+        except TimeoutError:
+            writer.transport.abort()
+            with suppress(OSError):
+                await closed
+        except OSError:
+            pass

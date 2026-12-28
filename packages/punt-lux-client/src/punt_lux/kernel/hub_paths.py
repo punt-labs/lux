@@ -53,11 +53,6 @@ class HubPaths:
         """Return the port file path for luxd."""
         return self._dir / _PORT_FILE
 
-    @property
-    def terminal_relay_socket(self) -> Path:
-        """Return the Hub's local terminal byte relay endpoint."""
-        return self._dir / "terminal-relay.sock"
-
     def prepare(self) -> None:
         """Secure the Hub state directory before publishing runtime files."""
         self._dir = LuxHome(self._dir).prepare_root()

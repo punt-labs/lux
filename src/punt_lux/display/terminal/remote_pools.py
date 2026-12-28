@@ -1,0 +1,85 @@
+"""RemotePools -- the replicas of every Hub's terminals, one pool per Hub."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Self, final
+
+from punt_lux.display.connection.link_arrivals import TerminalOffered
+from punt_lux.display.terminal.idling_decision import IdlingDecision
+from punt_lux.display.terminal.remote_pool import RemotePool
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection
+
+    from punt_lux.display.connection.link_arrivals import HubTerminalArrival
+    from punt_lux.display.handoff import Handoff
+    from punt_lux.display.terminal.remote import RemoteSession
+    from punt_lux.wire.model.hub_id import HubId
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+    from punt_lux.wire.model.messages.menu import ThemeName
+    from punt_lux.wire.stream.rename_request import RenameAnswer
+
+__all__ = ["RemotePools"]
+
+
+@final
+class RemotePools:
+    """Name each terminal by its owning Hub and session; no pool serves another's."""
+
+    _handoff: Handoff
+    _pools: dict[HubId, RemotePool]
+    _themes: tuple[ThemeName, ...]  # empty until the Display is dressed
+    __slots__ = ("_handoff", "_pools", "_themes")
+
+    def __new__(cls, handoff: Handoff) -> Self:
+        self = super().__new__(cls)
+        self._handoff = handoff
+        self._pools = {}
+        self._themes = ()
+        return self
+
+    def of(self, hub: HubId) -> RemotePool:
+        """Return ``hub``'s pool, making and dressing it on first use."""
+        if (pool := self._pools.get(hub)) is None:
+            pool = self._pools[hub] = RemotePool(self._handoff, hub)
+            for theme in self._themes:
+                pool.wear(theme)
+        return pool
+
+    def get(self, terminal: HubScopedKey) -> RemoteSession:
+        return self.of(terminal.hub).get(terminal.local)
+
+    def rename(
+        self,
+        terminal: HubScopedKey,
+        label: str,
+        answer: Callable[[RenameAnswer], None],
+    ) -> None:
+        self.of(terminal.hub).rename(terminal.local, label, answer)
+
+    def wear(self, theme: ThemeName) -> None:
+        self._themes = (theme,)
+        for pool in self._pools.values():
+            pool.wear(theme)
+
+    def retain_only(self, terminals: Collection[HubScopedKey]) -> None:
+        for hub, pool in self._pools.items():
+            pool.retain_only({t.local for t in terminals if t.hub == hub})
+
+    def apply(self, addressed: HubTerminalArrival) -> None:
+        """Apply one arrival to the pool of the Hub it came from."""
+        pool = self.of(addressed.hub)
+        if not isinstance(addressed.arrival, TerminalOffered):
+            pool.apply(addressed.arrival)
+
+    def pump_frame(self) -> IdlingDecision:
+        decisions = [pool.pump_frame() for pool in self._pools.values()]
+        return IdlingDecision(
+            busy=any(d.busy for d in decisions),
+            has_live_session=any(d.has_live_session for d in decisions),
+            quiet_for=min((d.quiet_for for d in decisions), default=float("inf")),
+        )
+
+    def close(self) -> None:
+        for pool in self._pools.values():
+            pool.close()

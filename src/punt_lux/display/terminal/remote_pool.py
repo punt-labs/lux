@@ -29,6 +29,7 @@ from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
+    from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.messages.menu import ThemeName
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
@@ -36,6 +37,7 @@ _DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
 
 class RemotePool:
+    _host: str
     _link: PoolLink
     _sessions: dict[str, RemoteSession]
     _channels: dict[int, RemoteSession]
@@ -49,9 +51,10 @@ class RemotePool:
     _is_dressed: bool  # ``_theme`` is the Display's own, not the default
     _colours: TerminalColours
 
-    def __new__(cls, handoff: Handoff) -> Self:
+    def __new__(cls, handoff: Handoff, hub: HubId) -> Self:
         self = super().__new__(cls)
-        self._link = PoolLink(handoff)
+        self._host = hub.hostname
+        self._link = PoolLink(handoff, hub)
         self._sessions, self._channels = {}, {}
         self._released = set()
         self._requests = AttachmentRequests(self._link.send, self._released.add)
@@ -82,7 +85,7 @@ class RemotePool:
     def get(self, name: str) -> RemoteSession:
         if (existing := self._sessions.get(name)) is not None:
             return existing
-        session = RemoteSession(name, self._link.send, self._colours)
+        session = RemoteSession(name, self._link.send, self._colours, host=self._host)
         self._sessions[name] = session
         if self._is_dressed:
             self._link.want(has_replicas=True)

@@ -10,7 +10,6 @@ import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
-from unittest.mock import patch
 
 from punt_lux.display.connection import ClientGeneration, WakeGate
 from punt_lux.display.connection.arrivals import (
@@ -23,6 +22,7 @@ from punt_lux.display.connection.connection_thread import ConnectionThread
 from punt_lux.display.connection.frame_handler import FrameDecision, FrameHandler
 from punt_lux.display.connection.inbox import Inbox
 from punt_lux.display.connection.terminal_link import TerminalLink
+from punt_lux.display.connection.terminal_links import TerminalLinks
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model import (
     AcceptedMessage,
@@ -49,7 +49,7 @@ __all__ = [
     "Peer",
     "RecordingHandler",
     "ServedDisplay",
-    "terminal_link_at",
+    "offer_daemon",
     "wait_for",
 ]
 
@@ -65,10 +65,15 @@ EXPLODING_HUB = "explode"
 _WAIT_SECONDS = 3.0
 
 
-def terminal_link_at(inbox: Inbox, path: Path) -> TerminalLink:
-    """Build a real link to a fixture socket without a production path override."""
-    with patch("punt_lux.display.connection.terminal_link._relay_path", lambda: path):
-        return TerminalLink(inbox)
+def offer_daemon(link: TerminalLink | TerminalLinks, path: Path) -> socket.socket:
+    """Offer ``link`` a connection to a fixture daemon, as a Hub's tunnel would."""
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(str(path))
+    if isinstance(link, TerminalLinks):
+        link.offer(HUB, sock)
+    else:
+        link.offer(sock)
+    return sock
 
 
 def _ignore_errors(_severity: str, _message: str, _context: str) -> None:

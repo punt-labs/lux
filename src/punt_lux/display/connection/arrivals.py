@@ -7,9 +7,7 @@ from typing import TYPE_CHECKING, final
 
 from punt_lux.display.connection.delivery_report import DeliveryReport
 from punt_lux.display.connection.link_arrivals import (
-    TerminalDown,
-    TerminalFrames,
-    TerminalUp,
+    HubTerminalArrival,
 )
 
 if TYPE_CHECKING:
@@ -137,7 +135,5 @@ type Arrival = (
     | QueryAsked
     | DeliveryReport
     | ConnectionsFailed
-    | TerminalUp
-    | TerminalFrames
-    | TerminalDown
+    | HubTerminalArrival
 )

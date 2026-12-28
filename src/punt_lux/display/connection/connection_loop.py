@@ -33,9 +33,10 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.no_cross_host_leg import NoCrossHostLeg
     from punt_lux.display.connection.outbound import Interaction
     from punt_lux.display.connection.outbox import Outbox
-    from punt_lux.display.connection.terminal_link import TerminalLink
+    from punt_lux.display.connection.terminal_links import TerminalLinks
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model import Message
+    from punt_lux.wire.model.hub_id import HubId
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ class ConnectionLoop:
     _inbox: Inbox
     _applier: OutboxApplier
     _waker: LoopWaker
-    _terminal: TerminalLink
+    _terminal: TerminalLinks
     _screenshots: ScreenshotWriter
     _mint: GenerationMint
     _clock: Callable[[], float]
@@ -90,7 +91,7 @@ class ConnectionLoop:
         waker: LoopWaker,
         record_error: ErrorRecorder,
         cross_host: CrossHostLeg | NoCrossHostLeg,
-        terminal: TerminalLink,
+        terminal: TerminalLinks,
         clock: Callable[[], float] = time.monotonic,
     ) -> Self:
         self = super().__new__(cls)
@@ -251,6 +252,23 @@ class ConnectionLoop:
             self._send(conn, reply, now)
         if not decision.keep_open:
             self._end(conn, "the protocol ended the connection")
+        for hub in decision.terminal_of:
+            self._release_to_terminal(conn, hub, now)
+
+    def _release_to_terminal(
+        self, conn: ClientConnection, hub: HubId, now: float
+    ) -> None:
+        """Stop reading ``conn`` as a client; its socket now carries ``hub``'s bytes."""
+        self._flush(conn, now)
+        if conn.generation not in self._by_generation:
+            return
+        if conn.wants_write:
+            self._end(conn, "the terminal stream could not be accepted at once")
+            return
+        del self._by_generation[conn.generation]
+        for arrival in self._handler.departed(conn.generation):
+            self._inbox.post(arrival)
+        self._terminal.offer(hub, conn.socket)
 
     def _reply_to(
         self, generation: ClientGeneration, message: Message, now: float

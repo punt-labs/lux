@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.display.connection.arrivals import ClientIdentified
 from punt_lux.display.connection.frame_handler import FrameDecision
@@ -31,10 +31,13 @@ __all__ = ["ConnectHandling"]
 class ConnectHandling:
     """Turns a ``ConnectMessage`` into an identified peer, or refuses it.
 
-    A refusal closes the connection before the peer can identify. A Hub that
-    identifies under a ``HubId`` a live Hub already holds preempts it: the stale
-    connection is ended and the new one becomes the owner. Preemption is keyed on
-    ``HubId``, never on the declared name, so two Hubs sharing a name coexist.
+    A refusal closes the connection before the peer can identify. A
+    ``kind="terminal"`` dial passes the same gates and is handed to that Hub's
+    terminal link without identifying: it preempts nothing and bears no content.
+    A Hub that identifies under a ``HubId`` a live Hub already holds preempts it:
+    the stale connection is ended and the new one becomes the owner. Preemption is
+    keyed on ``HubId``, never on the declared name, so two Hubs sharing a name
+    coexist.
     """
 
     _registry: ClientRegistry
@@ -75,33 +78,36 @@ class ConnectHandling:
         if refusal is not None:
             self._record_error("error", f"{refusal} (client={generation})", "connect")
             return FrameDecision(keep_open=False)
-        return self._identify(generation, message, name, hub)
+        if message.kind == "terminal":
+            return FrameDecision(terminal_of=(hub,))
+        return self._identify(generation, message.kind, name, hub)
 
     def _identify(
         self,
         generation: ClientGeneration,
-        message: ConnectMessage,
+        kind: Literal["hub", "test"],
         name: str,
         hub: HubId,
     ) -> FrameDecision:
-        stale = self._stale_hub(generation, message, hub)
-        if message.kind != "hub":
+        stale = self._stale_hub(generation, kind, hub)
+        if kind != "hub":
             self._note_test_probe(generation, name)
         self._registry.identify(
-            generation, PeerIdentity(message.kind, name, hub, self._wall_clock())
+            generation, PeerIdentity(kind, name, hub, self._wall_clock())
         )
-        logger.info(
-            "client %s identified as %r (kind=%s)", generation, name, message.kind
-        )
-        if message.kind != "hub":
+        logger.info("client %s identified as %r (kind=%s)", generation, name, kind)
+        if kind != "hub":
             return FrameDecision()
         return FrameDecision(ends=stale, arrivals=(ClientIdentified(generation, hub),))
 
     def _stale_hub(
-        self, generation: ClientGeneration, message: ConnectMessage, hub: HubId
+        self,
+        generation: ClientGeneration,
+        kind: Literal["hub", "test"],
+        hub: HubId,
     ) -> tuple[ClientGeneration, ...]:
         """Return the live Hub this one preempts, if any."""
-        if message.kind != "hub":
+        if kind != "hub":
             return ()
         held = self._registry.hub_generation(hub)
         if held is None or held == generation:

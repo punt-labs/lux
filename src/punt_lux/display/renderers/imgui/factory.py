@@ -19,6 +19,7 @@ from punt_lux.display.renderers.imgui.streaming_bindings import (
 )
 from punt_lux.display.renderers.tooltip_painter import TooltipPainter
 from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
@@ -107,6 +108,7 @@ class ImGuiRendererFactory:
         if widget_state is not None:
             self._widget_state = widget_state
         self._popups.enter_scene(HubScopedKey(hub, scene_id))
+        RemoteSessions.enter_scene(hub)
         self._geometry.enter_scene(scene_id)
 
     @property

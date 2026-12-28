@@ -13,7 +13,6 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.terminal.output import SessionSnapshot
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
@@ -24,6 +23,7 @@ from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
 from punt_lux.wire.stream.session_requests import ListRequest
 from tests.pty.restart_rig import DaemonProcess, HubProcess, Sandbox, wait_until
 from tests.pty.terminal_rig import TerminalRig
+from tests.pty.tunnel_display import TunnelDisplay
 from tests.pty.wire_client import WireClient
 
 pytestmark = pytest.mark.integration
@@ -38,22 +38,27 @@ class _Restart:
 
     sandbox: Sandbox
     daemon: DaemonProcess
-    paths: HubPaths
+    display: TunnelDisplay
 
-    def __new__(cls, sandbox: Sandbox, daemon: DaemonProcess) -> Self:
+    def __new__(
+        cls, sandbox: Sandbox, daemon: DaemonProcess, display: TunnelDisplay
+    ) -> Self:
         self = super().__new__(cls)
         self.sandbox = sandbox
         self.daemon = daemon
-        self.paths = HubPaths(sandbox.home / ".punt-labs" / "lux")
+        self.display = display
         return self
 
     def start_hub(self, cleanup: ExitStack) -> HubProcess:
         hub = HubProcess(
-            self.sandbox, {"LUX_PTY_SOCKET": str(self.sandbox.daemon_socket)}
+            self.sandbox,
+            {
+                "LUX_PTY_SOCKET": str(self.sandbox.daemon_socket),
+                "LUX_SOCKET": str(self.display.path),
+            },
         )
         cleanup.callback(hub.stop)
         hub.wait_listening()
-        assert self.paths.terminal_relay_socket.is_socket()
         return hub
 
     def session_position(self, monitor: WireClient, name: str) -> int:
@@ -90,7 +95,9 @@ def restart() -> Iterator[_Restart]:
         cleanup.callback(sandbox.remove)
         daemon = DaemonProcess(sandbox, hostname=None, label="hub-restart", menu=False)
         cleanup.callback(daemon.stop)
-        yield _Restart(sandbox, daemon)
+        display = TunnelDisplay()
+        cleanup.callback(display.close)
+        yield _Restart(sandbox, daemon, display)
 
 
 def _pump_until(
@@ -134,7 +141,7 @@ def test_hub_restart_reattaches_display_to_full_checkpoint(
             name = restart.daemon.open_terminal()
             shell_pids = restart.daemon.shell_pids()
             assert len(shell_pids) == 1
-            rig = TerminalRig()
+            rig = TerminalRig(restart.display)
             cleanup.callback(rig.close)
             replica = rig.get(name)
             _pump_until(rig, lambda: replica.phase is RemotePhase.READY)
@@ -159,7 +166,9 @@ def test_hub_restart_reattaches_display_to_full_checkpoint(
         _pump_until(rig, lambda: replica.phase is RemotePhase.DISCONNECTED)
         assert replica.status.startswith("disconnected:")
         assert replica.channel == 0
-        _pump_until(rig, lambda: "terminal socket unavailable" in replica.status)
+        _pump_until(
+            rig, lambda: "no terminal connection from the Hub" in replica.status
+        )
         restart.assert_peers(1)
         replica.write(b"printf 'unexpected-%s\\n' replay\n")
         release.touch()
