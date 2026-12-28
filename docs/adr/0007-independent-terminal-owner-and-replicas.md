@@ -4,7 +4,12 @@
   [ADR-0008](0008-machine-enabled-terminal-menu-launcher.md) (the owner's
   start policy). The rest is SHIPPED. Under ADR-0008 the daemon is a
   supervised service, and nothing starts it implicitly. How sessions are
-  created, identified and removed is DES-106.
+  created, identified and removed is DES-106. The direct Display-to-owner
+  connection described below is also superseded: the operator ruled that
+  terminal bytes go through the Hub
+  ([spike](../architecture/terminal-via-hub-spike.md#ruling)), and since PL-2662
+  and PL-2663 the Display connects to a byte-pipe relay in the local Hub, which
+  forwards to `luxd-pty`. Ownership, attach and flow control are unchanged.
 - **Date:** 2026-11-18
 - **Evidence:** `docs/pty_{attach,child,peer,credit,daemon}.tex` and their
   coverage reports; `src/punt_lux/pty/`, `src/punt_lux/terminal/`;
