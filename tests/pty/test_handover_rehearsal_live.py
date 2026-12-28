@@ -126,7 +126,7 @@ def test_a_build_that_cannot_read_a_process_is_refused(rig: HandoverRig) -> None
 
     assert refused.returncode == 1
     assert "cannot read a master" in refused.stderr
-    assert "--adopt" not in rig.arguments()
+    assert not rig.handed_over
     assert rig.listed() == before
 
 

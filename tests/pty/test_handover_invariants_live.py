@@ -201,7 +201,7 @@ def test_no_second_daemon_starts_while_rehearsing(rig: HandoverRig) -> None:
 
     assert second.returncode != 0
     assert "already claimed" in second.stderr
-    _wait(lambda: "--adopt" in rig.arguments())
+    _wait(lambda: rig.handed_over)
     assert [item["label"] for item in rig.listed()] == ["Build"]
 
 
