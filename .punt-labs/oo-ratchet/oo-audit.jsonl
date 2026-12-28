@@ -4566,3 +4566,6 @@
 {"ts":"2026-12-28T19:14:21Z","commit":"3edb51de","source":null,"files_scored":1579,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/keys/key_claims.py":{"module_size":[49.0,52.0]}},"removed":[]}
 {"ts":"2026-12-28T19:14:22Z","commit":"3edb51de","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T19:14:23Z","commit":"3edb51de","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T21:22:26Z","commit":"4cb539cf","source":null,"files_scored":1579,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/terminal/input_pauses.py":{"module_size":[91.0,82.0]}},"removed":[]}
+{"ts":"2026-12-28T21:22:27Z","commit":"4cb539cf","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T21:22:28Z","commit":"4cb539cf","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
