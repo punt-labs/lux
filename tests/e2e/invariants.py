@@ -86,10 +86,7 @@ class LoopInvariants:
         expect = self._scenario.interaction
         assert invocation.element_id == self._scenario.target_element_id
         assert invocation.event_kind == expect.event_kind
-        if expect.value_is_generation:
-            assert isinstance(invocation.value, int) and invocation.value > 0
-        else:
-            assert invocation.value == expect.value
+        expect.assert_crossed(invocation.value)
         assert invocation.scene_id == self._scenario.scene_id
 
     def assert_hub_authoritative_once(self) -> None:

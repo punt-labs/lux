@@ -16,7 +16,7 @@ __all__ = ["RemoteEventHandlerInvocation"]
 # Kinds whose value is author-written text the shared interaction log must not
 # hold: any session reads that log through ``event_ls``.
 _PRIVATE_VALUE_KINDS: Final = frozenset(
-    {LinkClicked.kind, WikilinkClicked.kind, HeadingClicked.kind}
+    {LinkClicked.kind, WikilinkClicked.kind, HeadingClicked.kind, "region_selected"}
 )
 
 _Register = Callable[

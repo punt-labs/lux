@@ -12,10 +12,15 @@ import threading
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+from punt_lux.hub.element_invocation_resolver import (
+    ElementInvocationResolver,
+    ResolvedInteraction,
+)
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.hub_store_factory import HubStoreFactory
+from punt_lux.hub.lock_discipline import LockDiscipline
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.elements import ButtonElement, TreeElement
@@ -41,6 +46,33 @@ def _click() -> RemoteEventHandlerInvocation:
         ts=1.0,
         value=True,
     )
+
+
+def test_resolution_is_inside_the_same_store_lock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import punt_lux.hub as hub_module
+
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    store = factory.display
+    factory.lifecycle.arrive(_OWNER, UNOBSERVED)
+    scope = Scope.in_process(_OWNER)
+    store.replace_scene(scope, _SCENE, [ButtonElement(id="b", label="x")])
+    monkeypatch.setattr(hub_module, "hub_display", store)
+    monkeypatch.setattr("punt_lux.hub.replicator_instance.hub_replicator", MagicMock())
+    resolve = ElementInvocationResolver.resolve
+    checked: list[str] = []
+
+    def guarded(
+        self: ElementInvocationResolver, msg: RemoteEventHandlerInvocation
+    ) -> ResolvedInteraction | None:
+        LockDiscipline.require_store("resolving an interaction", store.write_lock())
+        checked.append(msg.element_id)
+        return resolve(self, msg)
+
+    monkeypatch.setattr(ElementInvocationResolver, "resolve", guarded)
+    HubInteractionDispatch.dispatch(_click())
+    assert checked == ["b"]
 
 
 def test_an_agents_show_waits_for_the_handler_that_is_running(

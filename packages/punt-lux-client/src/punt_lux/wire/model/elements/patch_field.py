@@ -83,6 +83,14 @@ class PatchField:
         """
         return None if value is None else self.as_number(value)
 
+    def as_optional_extent(self, value: object) -> int | None:
+        """Read an explicit logical pixel extent; None restores content sizing."""
+        extent = self.as_optional_int(value)
+        if extent is not None and not 1 <= extent <= 16384:
+            message = f"{self._name} must be between 1 and 16384 logical pixels"
+            raise PatchValueError(message)
+        return extent
+
     def as_optional_int(self, value: object) -> int | None:
         """Return ``value`` as ``int | None`` or raise; ``None`` clears the field.
 

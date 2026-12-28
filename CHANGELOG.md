@@ -4,6 +4,11 @@
 
 ### Added
 
+- Standard buttons can have a fixed width, height or both. Drawings can
+  publish the name of a clicked region, so a diagram or game board can be
+  interactive without a separate row of buttons. A drawing with regions needs
+  a click handler and is refused without one. Update the Hub and Display
+  together for protocol 0.13. The terminal protocol has not changed.
 - The Hub exposes a private Unix socket for relaying terminal traffic to the
   separate terminal daemon without sharing the scene transport.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
@@ -103,6 +108,10 @@
 
 - An open terminal reports a disconnected stream during a Hub restart instead
   of asking you to enable the still-running terminal daemon.
+- Drawings now grow with the interface text size and the desktop scale, as the
+  text around them does.
+- Showing or updating a drawing now rejects an invalid `bg_color` instead of
+  painting it white. Use `#RRGGBB` or `#RRGGBBAA`, as for drawing commands.
 - OpenCode stops sending cancellation notices for finished Lux operations
   when the conversation closes. Interrupting a pending receive still cancels it.
 - A tree beside other content no longer closes the Lux window when a folder with
