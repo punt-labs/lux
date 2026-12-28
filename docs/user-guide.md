@@ -563,6 +563,12 @@ terminal is back, press **Ctrl+Shift+Space** (Control, not Command, on a Mac
 too), then check the command line before you type: part of a command you began
 before the connection was lost may still be there.
 
+Restarting the window pauses every terminal that was open before it, even if you
+typed nothing: Lux cannot know what you pressed while the window was gone. Check
+the line, then press **Ctrl+Shift+Space**. One press covers the terminals you can
+see; a terminal behind another tab asks again when you show it. A terminal you
+open afterwards is not paused.
+
 If Lux loses a terminal's Hub while other Hubs stay connected, the terminal's
 window stays where it is and says **Unavailable**, with the host's name. It keeps
 the keyboard, so what you type goes nowhere rather than to another terminal.

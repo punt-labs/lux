@@ -29,7 +29,7 @@ from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
-    from punt_lux.display.terminal.input_hold import InputHold
+    from punt_lux.display.terminal.input_pauses import InputPauses
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.messages.menu import ThemeName
     from punt_lux.wire.stream.rename_request import RenameAnswer
@@ -51,13 +51,13 @@ class RemotePool:
     _theme: ThemeName
     _is_dressed: bool  # ``_theme`` is the Display's own, not the default
     _colours: TerminalColours
-    _input_hold: InputHold | None  # the Display's one, shared by every Hub's pool
+    _pauses: InputPauses | None  # the Display's one, shared by every Hub's pool
 
     def __new__(
         cls,
         handoff: Handoff,
         hub: HubId,
-        input_hold: InputHold | None = None,  # PY-TS-14 OK: None is each its own
+        pauses: InputPauses | None = None,  # PY-TS-14 OK: None is each its own
     ) -> Self:
         self = super().__new__(cls)
         self._host = hub.hostname
@@ -71,7 +71,7 @@ class RemotePool:
         self._last_output_at = 0
         self._theme, self._is_dressed = "dark", False
         self._colours = TerminalColours.named(self._theme)
-        self._input_hold = input_hold
+        self._pauses = pauses
         return self
 
     def pump_frame(self) -> IdlingDecision:
@@ -98,7 +98,7 @@ class RemotePool:
             self._link.send,
             self._colours,
             host=self._host,
-            input_hold=self._input_hold,
+            pauses=self._pauses,
         )
         self._sessions[name] = session
         if self._is_dressed:
