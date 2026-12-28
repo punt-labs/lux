@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import cast
 
@@ -245,3 +247,60 @@ def test_a_name_that_reads_like_a_scheme_still_opens(
     browser.follow("docs/guide.md", "a:b.md")
 
     assert "page:docs/a:b.md" in _elements(browser)
+
+
+@pytest.fixture
+def unreadable(repo: Path) -> Iterator[Path]:
+    """Take every permission from the repository folder, then give them back."""
+    mode = repo.stat().st_mode
+    repo.chmod(0)
+    try:
+        yield repo
+    finally:
+        repo.chmod(mode)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a chmod 0 folder")
+@pytest.mark.parametrize(
+    "act",
+    [
+        lambda browser: browser.choose("docs/guide.md"),
+        lambda browser: browser.follow("docs/guide.md", "README.md"),
+        lambda browser: browser.follow("docs/guide.md", "mailto:a@example.com"),
+        lambda browser: browser.open(),
+    ],
+    ids=["choose", "follow", "follow-address", "open"],
+)
+def test_an_unreadable_repository_says_so_instead_of_raising(
+    browser: RepositoryBrowser,
+    request: pytest.FixtureRequest,
+    act: Callable[[RepositoryBrowser], None],
+) -> None:
+    request.getfixturevalue("unreadable")
+
+    act(browser)
+
+    shown = json.dumps(browser.request().elements)
+    assert "Cannot list files: the folder cannot be read." in shown
+
+
+@pytest.mark.parametrize(
+    "act",
+    [
+        lambda browser: browser.choose("docs/guide.md"),
+        lambda browser: browser.follow("docs/guide.md", "README.md"),
+        lambda browser: browser.open(),
+    ],
+    ids=["choose", "follow", "open"],
+)
+def test_a_repository_that_has_gone_still_says_why(
+    browser: RepositoryBrowser,
+    repo: Path,
+    act: Callable[[RepositoryBrowser], None],
+) -> None:
+    repo.rename(repo.with_name("moved"))
+
+    act(browser)
+
+    shown = json.dumps(browser.request().elements)
+    assert "Cannot list files: not a git repository." in shown

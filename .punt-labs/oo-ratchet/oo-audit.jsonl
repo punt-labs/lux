@@ -4398,3 +4398,6 @@
 {"ts":"2026-12-28T00:56:42Z","commit":"f3f4b67d","source":null,"files_scored":1550,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T00:56:43Z","commit":"f3f4b67d","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T00:56:46Z","commit":"f3f4b67d","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T01:26:20Z","commit":"9e1f3c06","source":null,"files_scored":1550,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T01:26:22Z","commit":"9e1f3c06","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T01:26:25Z","commit":"9e1f3c06","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"packages/punt-lux-files/src/punt_lux_files/git_listing.py":{"avg_params":[1.5,1.67],"module_size":[81.0,91.0]}},"removed":[]}

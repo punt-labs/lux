@@ -18,6 +18,7 @@ _SLOW: Final = "Cannot list files: git took too long."
 _NOT_INSTALLED: Final = "Cannot list files: git is not installed."
 _OWNER: Final = "Cannot list files: git does not trust this folder's owner."
 _FAILED: Final = "Cannot list files: git failed. Run git status there to see why."
+_UNREADABLE: Final = "Cannot list files: the folder cannot be read."
 _COMMAND_NOT_FOUND: Final = 127  # what env exits with when there is no git
 _PARTIAL: Final = "Some folders could not be listed."
 _LIMIT_SECONDS: Final = 10.0
@@ -49,8 +50,11 @@ class GitListing:
         ``core.fsmonitor`` is off and lazy fetching is refused, because the
         repository's own settings could otherwise start a program.
         """
-        if not (root / ".git").exists():  # git would list an enclosing checkout
-            return cls(problem=_NO_GIT, cause="no .git")
+        # Not Path.exists(): from Python 3.14 it reads "permission denied" as "no".
+        try:
+            (root / ".git").stat()  # without it git would list an enclosing checkout
+        except OSError as error:
+            return cls._not_looked_at(root, error)
         environment = {k: v for k, v in os.environ.items() if k not in _REDIRECTS}
         environment |= {"LC_ALL": "C", "GIT_NO_LAZY_FETCH": "1"}
         environment["GIT_OPTIONAL_LOCKS"] = "0"
@@ -90,6 +94,15 @@ class GitListing:
             tuple(os.fsdecode(raw) for raw in result.stdout.split(b"\0") if raw),
             _PARTIAL if partial else "",
         )
+
+    @classmethod
+    def _not_looked_at(cls, root: Path, error: OSError) -> Self:
+        """Word a ``.git`` that is missing, or could not be looked for."""
+        if isinstance(error, FileNotFoundError | NotADirectoryError):
+            return cls(problem=_NO_GIT, cause="no .git")
+        logger.debug("Cannot read %s", root, exc_info=error)
+        cause = f"the folder cannot be read: {type(error).__name__}"
+        return cls(problem=_UNREADABLE, cause=cause)
 
     @classmethod
     def _refused(cls, status: int, said: bytes) -> Self:
