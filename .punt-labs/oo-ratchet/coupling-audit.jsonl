@@ -2569,9 +2569,6 @@
 {"ts":"2026-12-28T06:52:42Z","commit":"0ef99239","source":null,"files_scored":1559,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T06:52:44Z","commit":"0ef99239","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T06:52:47Z","commit":"0ef99239","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
-{"ts":"2026-12-28T07:06:40Z","commit":"73a59d4a","source":null,"files_scored":1559,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
-{"ts":"2026-12-28T07:06:42Z","commit":"73a59d4a","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
-{"ts":"2026-12-28T07:06:44Z","commit":"73a59d4a","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
-{"ts":"2026-12-28T07:15:35Z","commit":"93b71231","source":null,"files_scored":1559,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
-{"ts":"2026-12-28T07:15:37Z","commit":"93b71231","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
-{"ts":"2026-12-28T07:15:39Z","commit":"93b71231","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T07:58:27Z","commit":"a63d3894","source":null,"files_scored":1559,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"packages/punt-lux-client/src/punt_lux/wire/model/session_callback.py":{"efferent_coupling":[3.0,4.0]},"packages/punt-lux-client/src/punt_lux/wire/stream/launcher_requests.py":{"efferent_coupling":[3.0,4.0]},"src/punt_lux/hub/named_sessions.py":{"max_lcom":[0.303,0.423],"avg_lcom":[0.123,0.163]},"src/punt_lux/pty/launcher.py":{"efferent_coupling":[4.0,5.0]},"src/punt_lux/pty/launcher_file.py":{"max_lcom":[0.238,0.489],"avg_lcom":[0.238,0.489]},"src/punt_lux/pty/launcher_menu.py":{"max_lcom":[0.321,0.286],"avg_lcom":[0.321,0.286]}}}
+{"ts":"2026-12-28T07:58:30Z","commit":"a63d3894","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T07:58:32Z","commit":"a63d3894","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

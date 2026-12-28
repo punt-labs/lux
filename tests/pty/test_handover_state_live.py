@@ -129,6 +129,17 @@ def test_a_retried_token_starts_no_second_shell(rig: HandoverRig) -> None:
     assert rig.new() == f"{boot}.{int(number) + 1}"  # an id is never reused
 
 
+def test_project_launcher_retains_name_and_retry_token_after_restart() -> None:
+    entry = Launcher("Git", "echo project-ready; sleep 60", project="/tmp")
+    with handover_rig(entry.to_toml()) as rig:
+        session = rig.new(launcher=entry.key, token="project")
+        rig.wait_screen(session, "project-ready")
+        _restart(rig)
+        assert rig.new(launcher=entry.key, token="project") == session
+        assert _entry(rig, session)["launcher"] == "Git"
+        assert len(rig.listed()) == 1
+
+
 def test_the_daemons_theme_is_kept(rig: HandoverRig) -> None:
     rig.ask(ThemeRequest(rig.request_id(), "light"))
 

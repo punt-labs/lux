@@ -65,6 +65,19 @@ def test_register_callback_succeeds_for_an_identified_listening_caller() -> None
     assert resp.json() == {"kind": "ok"}
 
 
+def test_non_terminal_client_cannot_register_a_project_launcher() -> None:
+    client = make_client(listening=True)
+    resp = client.post(
+        "/menus/callbacks",
+        json={
+            "callback": {"id": "launcher:Git", "label": "Git", "project": "/work/biff"}
+        },
+    )
+    assert resp.status_code == 422
+    assert "terminal" in resp.json()["detail"]
+    assert "Git" not in client.get("/menus").text
+
+
 def test_register_callback_then_list_shows_the_client_under_clients() -> None:
     client = make_client(listening=True)
     client.post(

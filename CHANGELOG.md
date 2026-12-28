@@ -4,6 +4,9 @@
 
 ### Added
 
+- Named terminal programs can appear in **Projects**. Set `project` in
+  `terminals.toml` to choose the checkout and starting directory. Reuse a
+  name across checkouts or service folders. The picker distinguishes them.
 - Set `folder` on a `[[launcher]]` in `terminals.toml` to group programs
   directly under their host in **Services**. Programs without a folder stay
   under **Terminals**. The keyboard picker includes both.

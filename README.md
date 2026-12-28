@@ -228,6 +228,10 @@ To put a program under **Services → your computer → Development**, add
 `folder = "Development"` to its `[[launcher]]` in `~/.punt-labs/lux/terminals.toml`.
 Programs without a folder stay under **Terminals**.
 
+For **Projects → lux → Git**, use `project = "~/Coding/punt-labs/lux"` on
+a launcher named `Git`. The project path also sets the working directory,
+so omit `cwd` and `folder`. You can reuse `Git` in another project or folder.
+
 The Display sends terminal input and resize events and receives terminal output
 and snapshots through the local Hub's `~/.punt-labs/lux/terminal-relay.sock`.
 The Display never connects directly to the terminal daemon. The Hub forwards the
