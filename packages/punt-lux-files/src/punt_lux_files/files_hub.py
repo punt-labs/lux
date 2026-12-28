@@ -86,6 +86,17 @@ class FilesHub:
             if any(owner.connection_id == mine for owner in scene.owners)
         )
 
+    async def repositories(self) -> frozenset[str]:
+        """Return the folders the Hub's connected clients say they work in."""
+        listed = await self._client().session.ls()
+        if isinstance(listed, OpError):
+            raise self._refused(listed)
+        return frozenset(
+            client.identity.repo
+            for client in listed.clients
+            if client.identity is not None and client.identity.repo is not None
+        )
+
     async def forget(self, scene_id: str) -> None:
         """Remove the frame if the Hub has it, so the next show opens it afresh."""
         result = await self._client().frame.remove(scene_id)

@@ -11,7 +11,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Self, final
 
@@ -37,7 +37,7 @@ from punt_lux_files.history import History
 from tests.files.child_environment import child_environment
 from tests.live_luxd import http_get, leaf_id, running_luxd, until
 
-__all__ = ["FilesRig", "daemon_in_this_process", "files_rig"]
+__all__ = ["FilesRig", "daemon_in_this_process", "files_rig", "unlisted_rig"]
 
 
 @final
@@ -87,10 +87,38 @@ class FilesRig:
         )
 
     def enable(self) -> None:
-        marker = self._repo / PERSONAL / "enabled"
+        self.mark(self._repo)
+        self._sync()
+
+    def mark(self, folder: Path) -> None:
+        """Turn Lux on in ``folder`` without telling the list."""
+        marker = folder / PERSONAL / "enabled"
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.touch()
-        self._sync()
+
+    @contextmanager
+    def connected(self, folder: Path) -> Generator[None]:
+        """Hold a client on the Hub that reports working in ``folder``."""
+        identity = ClientIdentity(kind="cli", name=folder.name, repo=str(folder))
+        joined = threading.Event()
+        loop = asyncio.new_event_loop()
+        with _Home(self._home):
+            listener = LuxClient.for_identity(identity).listener(
+                on_callback=lambda _: None,
+                on_event=lambda _topic, _payload: None,
+                on_connect=joined.set,
+            )
+            task = loop.create_task(listener.listen())
+            thread = threading.Thread(
+                target=_run_until_cancelled, args=(loop, task), daemon=True
+            )
+            thread.start()
+            assert joined.wait(timeout=10), f"no connection from {folder}"
+        try:
+            yield
+        finally:
+            loop.call_soon_threadsafe(task.cancel)
+            thread.join(timeout=10)
 
     def disable(self) -> None:
         (self._repo / PERSONAL / "enabled").unlink()
@@ -232,6 +260,14 @@ class FilesRig:
         )
 
 
+def _run_until_cancelled(
+    loop: asyncio.AbstractEventLoop, task: asyncio.Task[None]
+) -> None:
+    with suppress(asyncio.CancelledError):
+        loop.run_until_complete(task)
+    loop.close()
+
+
 @final
 class _Home:
     """Point ``HOME`` elsewhere for one call."""
@@ -264,6 +300,20 @@ def files_rig() -> Generator[FilesRig]:
         rig = FilesRig(Path(directory), port)
         rig.enable()
         rig.start()
+        try:
+            yield rig
+        finally:
+            rig.stop()
+
+
+@contextmanager
+def unlisted_rig() -> Generator[FilesRig]:
+    """Yield a rig with an empty list of checkouts and no daemon yet."""
+    with (
+        tempfile.TemporaryDirectory(prefix="lxf-", dir="/tmp") as directory,
+        running_luxd() as port,
+    ):
+        rig = FilesRig(Path(directory), port)
         try:
             yield rig
         finally:

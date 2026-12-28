@@ -84,6 +84,22 @@ class EnabledCheckouts:
             return line
         return ""
 
+    def learn(self, folder: str) -> None:
+        """List the checkout holding ``folder``, if its own markers say so.
+
+        ``folder`` is only a place to look. A relative path, a missing folder or
+        one outside any checkout adds nothing.
+
+        Raises:
+            OSError: The folder, its markers or the list cannot be read or written.
+        """
+        start = Path(folder)
+        # A missing folder would otherwise be taken for the checkout above it.
+        if not start.is_absolute() or not start.is_dir():
+            return
+        if (checkout := Checkout.find(start.resolve())) is not None:
+            self._record(checkout)
+
     def _record(self, checkout: Checkout) -> None:
         folder, belongs = str(checkout.root), checkout.belongs_on_list
         # Most calls change nothing, and those take no lock and create no file.
