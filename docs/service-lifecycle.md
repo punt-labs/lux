@@ -68,10 +68,20 @@ but unloads the launchd registration.
 The terminal service, `luxd-pty`, binds `~/.punt-labs/lux/pty/luxd-pty.sock` in
 a private directory. Clients must have the same OS user and negotiate matching
 wire and snapshot versions. Sessions survive client disconnects; stopping the
-service ends them. If the service is not running, the Display reports that the
-machine needs it and never starts it. Set `LUX_PTY_SOCKET` on the Display to
-use a different socket. Closing the Display releases its views and connection,
-not the service or its shells.
+service ends them.
+
+The Display does not dial that socket. It connects to the Hub's relay,
+`~/.punt-labs/lux/terminal-relay.sock`, and `luxd-hub` forwards each connection
+to the service. The relay listens for as long as the Hub runs, so terminals
+need both services. If the terminal service is not running, a terminal frame
+shows that it is disconnected, and neither the Display nor the Hub starts it.
+Set `LUX_PTY_SOCKET` in the Hub's environment to relay to a different socket;
+setting it on the Display has no effect. Closing the Display releases its views
+and connection, not the service or its shells.
+
+A Hub restart closes the relayed connections. Shells keep running, output stops
+until the Display redials the new Hub, and input typed meanwhile is not
+delivered. Restart recovery (PL-2664) has not shipped.
 
 Output is credit-controlled per viewer: a stalled viewer receives a fresh
 snapshot instead of an unbounded backlog.

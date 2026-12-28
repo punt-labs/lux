@@ -57,7 +57,9 @@
 
 - The Display routes terminal input, resize events, output, and snapshots through
   the local Hub's terminal relay. The separate terminal daemon still owns the
-  shell processes.
+  shell processes. Terminals now need the Hub running on the window's machine,
+  and restarting it disconnects them until the window reconnects; their shells
+  keep running.
 
 - Floating frames no longer dock to each other. With Tile Frames off, a frame
   dropped on another frame or on the desktop stays where you let go, at its own
