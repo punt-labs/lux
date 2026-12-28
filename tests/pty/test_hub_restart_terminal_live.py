@@ -13,6 +13,7 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
+from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.terminal.output import SessionSnapshot
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
@@ -23,7 +24,7 @@ from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
 from punt_lux.wire.stream.session_requests import ListRequest
 from tests.pty.restart_rig import DaemonProcess, HubProcess, Sandbox, wait_until
 from tests.pty.terminal_rig import TerminalRig
-from tests.pty.tunnel_display import TunnelDisplay
+from tests.pty.tunnel_display import TunnelDisplay, remember_machine_name
 from tests.pty.wire_client import WireClient
 
 pytestmark = pytest.mark.integration
@@ -50,6 +51,7 @@ class _Restart:
         return self
 
     def start_hub(self, cleanup: ExitStack) -> HubProcess:
+        remember_machine_name(HubPaths(self.sandbox.home / ".punt-labs" / "lux"))
         hub = HubProcess(
             self.sandbox,
             {
