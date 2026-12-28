@@ -112,6 +112,6 @@ class PaneInput:
         cause = InputPauses.RESTARTED if restarted else InputPauses.DISCARDED
         imgui.push_text_wrap_pos(0.0)
         imgui.text_colored(
-            ImVec4(*self._NOTICE_COLOUR), f"{cause} {InputPauses.RESUME}"
+            ImVec4(*self._NOTICE_COLOUR), f"{cause}\n{InputPauses.RESUME}"
         )
         imgui.pop_text_wrap_pos()

@@ -43,18 +43,9 @@ class InputPauses:
     no other process.
     """
 
-    RESTARTED = (
-        "Typing is paused: this terminal was already running when Lux started, "
-        "so keys may have been lost."
-    )
-    DISCARDED = (
-        "Typing is paused: keys pressed while a terminal was unavailable may "
-        "have been discarded."
-    )
-    RESUME = (
-        "Check the current line, then, with this terminal focused, press "
-        "Ctrl+Shift+Space to type again."
-    )
+    RESTARTED = "Paused: Lux just got here and may have missed keys."
+    DISCARDED = "Paused: gremlins may have eaten some keys."
+    RESUME = "Check the line, focus here, press Ctrl+Shift+Space."
 
     _clock: Callable[[], float]
     _started: float
