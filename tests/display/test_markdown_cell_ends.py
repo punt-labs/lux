@@ -73,6 +73,13 @@ def test_text_that_is_not_a_table_is_left_as_written(source: str) -> None:
     assert CellEnds(math=False).marked(source) == source
 
 
+def test_a_row_past_the_length_limit_is_left_as_written() -> None:
+    row = "| " + "a" * 10_000 + " |\n"
+
+    assert CellEnds(math=False).marked(_HEAD + row) == _MARKED_HEAD + row
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "rows",
     [
