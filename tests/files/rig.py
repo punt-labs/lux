@@ -120,6 +120,17 @@ class FilesRig:
             loop.call_soon_threadsafe(task.cancel)
             thread.join(timeout=10)
 
+    def checkout(self, name: str) -> Path:
+        """Make a second git checkout, with Lux not turned on in it."""
+        root = self._repo.parent / name
+        self._git("init", "-q", str(root))
+        return root
+
+    def listed(self) -> list[str]:
+        """Return the folders on the list of checkouts."""
+        path = self._home / ".punt-labs/lux/checkouts.json"
+        return json.loads(path.read_text()) if path.exists() else []
+
     def disable(self) -> None:
         (self._repo / PERSONAL / "enabled").unlink()
         self._sync()

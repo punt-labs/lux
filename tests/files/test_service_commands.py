@@ -114,7 +114,7 @@ def test_restart_never_starts_a_stopped_files(supervisor: SupervisorRig) -> None
 def test_status_says_what_state_files_is_in(supervisor: SupervisorRig) -> None:
     assert "not installed" in supervisor.run("status").stdout
     supervisor.run("install")
-    assert supervisor.run("status").stdout == "lux-files is running.\n"
+    assert supervisor.run("status").stdout.startswith("lux-files is running.\n")
     supervisor.stop()
     assert "installed but not running" in supervisor.run("status").stdout
     supervisor.run("uninstall")
@@ -200,6 +200,21 @@ def test_files_waits_for_a_hub_that_is_not_up_yet(
         assert supervisor.is_running
         files.join(port)
         until(files.has_entry)
+
+
+def test_status_counts_repositories_or_says_how_one_gets_added(
+    home: Path, supervisor: SupervisorRig
+) -> None:
+    files = FilesRig(home)
+    said = supervisor.run("status").stdout
+    assert "It knows no repositories yet." in said
+    assert "run `lux enable` there" in said
+
+    files.enable()
+    assert "It knows 1 repository.\n" in supervisor.run("status").stdout
+
+    files.enable_another("second")
+    assert "It knows 2 repositories.\n" in supervisor.run("status").stdout
 
 
 @pytest.mark.parametrize("damage", ["not json", None])

@@ -3279,8 +3279,8 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.143,
-    "avg_lcom": 0.143
+    "max_lcom": 0.133,
+    "avg_lcom": 0.133
   },
   "packages/punt-lux-files/src/punt_lux_files/folder_tree.py": {
     "efferent_coupling": 2.0,
