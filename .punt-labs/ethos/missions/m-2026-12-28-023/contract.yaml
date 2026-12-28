@@ -1,0 +1,113 @@
+mission_id: m-2026-12-28-023
+status: closed
+type: implement
+created_at: "2026-12-28T16:26:09Z"
+updated_at: "2026-12-28T16:45:12Z"
+closed_at: "2026-12-28T16:45:12Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-28T16:26:09Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2750
+write_set:
+    - src/punt_lux/display/renderers/imgui/
+    - src/punt_lux/display/replica/
+    - tests/render/test_table_sort_carry.py
+    - tests/render/test_table_sort.py
+    - tests/display/replica/test_table_state.py
+success_criteria:
+    - A test through real ImGui raises the reported assertion on the unfixed code and passes on the fix; both outputs are saved
+    - A saved sort still comes back after a column reset wherever the column accepts that direction
+    - The whole sequence, driven through a demo stack's Hub, leaves the Display process running with the table painted
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2750: re-showing a sorted table crashed the operator's whole Lux display today.
+
+    What the user saw: the Lux window vanished for about 7 seconds, because the Display exited.
+
+        RuntimeError: IM_ASSERT( n < column->SortDirectionsAvailCount )   ---   imgui_tables.cpp:3100
+        table.py:71 _paint_widget -> table_column_sync.py:117 header_row
+        -> table_sort_carry.py:57 header_row -> table_sort_carry.py:81 _restore
+
+    The Hub log shows a render_table accepted (10 ms) and a second one rejected (0.7 ms) in that same
+    second. After a column reset, _restore puts the saved sort back with
+    imgui.internal.table_set_column_sort_direction, and ImGui asserts when the column does not accept
+    that direction.
+
+    FIRST find out which change to the table gets there; that is not known. Candidates to try through
+    real ImGui, each with a saved sort: the re-shown table is no longer sortable; it gains, loses or
+    reorders columns; its widths change in the same show; it is hidden, folded or in another tab on the
+    frame that runs the reset. Report which of them assert on the unfixed code. Then fix the cause, for
+    all of them. Do not catch the RuntimeError: an ImGui assertion half way through a table leaves its
+    state unusable.
+
+    START HERE: src/punt_lux/display/renderers/imgui/{table,table_column_sync,table_sort_carry}.py,
+    src/punt_lux/display/replica/table_state.py, tests/render/test_table_sort_carry.py.
+    Nothing on the per-frame paint path may log, and nothing may slow painting.
+
+    Worktree: .claude/worktrees/table-sort-crash, branch fix/table-sort-crash. Use one demo stack at a
+    time, with --state .tmp/sort.json, and stop it when done.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time: the machine is busy.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/, plugin/ and the ratchet baselines are the
+      leader's. A small ratchet regression from new behaviour: report the file and numbers and keep working.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. OO rules: PY-CC-1 (__new__), PY-EN-1 (no public
+      attributes), PY-OO-5 and PY-OO-7 (behaviour lives on the class that owns the data), PY-EH-8 (raise,
+      do not return None), PY-TS-14 (justify every Optional).
+    - First commit within 30 minutes, holding the failing test and its fix. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full
+    gate, which takes 30 minutes, so do not run make check yourself: run the touched tests, ruff,
+    mypy, pyright on touched files, make check-oo and make check-coupling.

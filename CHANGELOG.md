@@ -162,6 +162,9 @@
 - A terminal opened under a remote Hub no longer fails with "unknown session".
   Terminal errors now name the Hub, including when it has no terminal
   connection to the Display.
+- The Lux window no longer closes and restarts when a program shows a table again
+  with sorting switched off and different columns or widths after you sorted it.
+  Your sort comes back when the table can be sorted again.
 - Buttons, text, tables, drawings and markdown code draw Nerd Font icons and
   almost all emoji instead of `?`, in every interface font and size. Most emoji
   are in colour; signs such as `⚠️` and `⚙️` have the colour of the text.
