@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       - name: Unit tests (excludes the characterization corpus)
         run: uv run --extra display pytest --ignore=tests/characterization
       - name: Snapshot parity (characterization corpus must replay byte-for-byte)
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       # tests/tools/test_demo_stack.py drives a real Hub and Display on a virtual
       # X screen; with CI set, a missing tool fails the test instead of skipping it.
       - name: Install the demo stack's X tools
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       - name: Slow / timing-sensitive tests (pytest -m slow, non-blocking)
         run: make test-slow
 
@@ -113,7 +113,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       - name: Put uv's tool bin dir on PATH (lux/luxd-hub/luxd-display, shelled out to by tests/e2e/)
         run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Pre-install so ~/.local/bin is populated before pytest collects tests/e2e/
@@ -149,7 +149,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       # A unit test that drives tmux skips itself when it is missing.
       - name: Install tmux
         run: brew install tmux
@@ -170,7 +170,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       # The terminal tests that drive tmux skip themselves when it is missing.
       - name: Install tmux
         run: brew install tmux
