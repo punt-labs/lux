@@ -162,6 +162,15 @@ jobs:
   integration-macos:
     runs-on: macos-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # The two processes that make test-integration runs one after the other.
+        include:
+          - part: pty
+            select: tests/pty
+          - part: everything-else
+            select: --ignore=tests/pty
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -175,4 +184,4 @@ jobs:
       - name: Install tmux
         run: brew install tmux
       - name: Integration tests (pytest -m integration)
-        run: make test-integration
+        run: uv run --extra display pytest -m integration --durations=25 ${{ matrix.select }}
