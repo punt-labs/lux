@@ -60,6 +60,7 @@ dependencies = [
 terminal = ["pyghostty==0.1.4"]  # headless PTY owner; no GPU dependencies
 
 display = [
+    "markdown-it-py>=4.0.0,<5",
     "imgui-bundle==1.93.101",
     "Pillow>=12.3.0",
     "numpy>=2.0.0",

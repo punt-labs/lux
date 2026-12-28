@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, ClassVar, Final, Self, final
 
 from punt_lux.display.element_cache import ElementCache
 from punt_lux.display.embed_limit import EmbedLimit
+from punt_lux.display.markdown_cell_ends import CellEnds
 from punt_lux.display.markdown_files import MarkdownFiles
 
 if TYPE_CHECKING:
@@ -46,7 +47,9 @@ class MarkdownTexts:
         """Return the text ``elem`` paints."""
         key = (elem.id, elem.content, *elem.features.sources.read_key)
         if key not in self._made:
-            self._made.put(key, self._resolved(self._reports, elem))
+            cells = CellEnds(math=elem.features.dialect.latex)
+            text = self._resolved(self._reports, elem)
+            self._made.put(key, cells.marked(text))
         return self._made[key]
 
     def forget(self, elem_ids: frozenset[str]) -> None:

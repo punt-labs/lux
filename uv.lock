@@ -1620,6 +1620,7 @@ aws = [
 ]
 display = [
     { name = "imgui-bundle" },
+    { name = "markdown-it-py" },
     { name = "numpy" },
     { name = "pillow" },
     { name = "pyghostty" },
@@ -1663,6 +1664,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115.0,<1" },
     { name = "fastmcp", specifier = ">=4.2.0,<5" },
     { name = "imgui-bundle", marker = "extra == 'display'", specifier = "==1.93.101" },
+    { name = "markdown-it-py", marker = "extra == 'display'", specifier = ">=4.0.0,<5" },
     { name = "mcp", specifier = ">=2.3.0,<3" },
     { name = "mcp-types", specifier = ">=2.3.0,<3" },
     { name = "numpy", marker = "extra == 'display'", specifier = ">=2.0.0" },

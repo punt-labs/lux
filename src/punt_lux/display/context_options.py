@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.markdown_cell_ends import CellEnds
+
 if TYPE_CHECKING:
     import imgui_bundle
 
@@ -57,6 +59,7 @@ class ContextOptions:
         if dialect.wikilinks:
             options.callbacks.on_wiki_link = self._links.open_wikilink
         options.callbacks.on_image = self._images.load
+        options.callbacks.on_html_span = CellEnds.reached
 
     def resize(
         self, font: imgui_bundle.rich_md.MarkdownFontOptions, sizes: MarkdownSizes
