@@ -79,9 +79,16 @@ Set `LUX_PTY_SOCKET` in the Hub's environment to relay to a different socket;
 setting it on the Display has no effect. Closing the Display releases its views
 and connection, not the service or its shells.
 
-A Hub restart closes the relayed connections. Shells keep running, output stops
-until the Display redials the new Hub, and input typed meanwhile is not
-delivered. Restart recovery (PL-2664) has not shipped.
+A Hub restart closes the relayed connections without stopping the shells.
+The Display shows a disconnected banner and drops keystrokes during the outage.
+It automatically redials the replacement Hub, reattaches to the same session,
+and restores scrollback and output from a full checkpoint before live I/O
+resumes (PL-2664). The terminal service discards the old viewer when its relay
+connection closes.
+
+The relay is local only; it does not support cross-host terminal routing over
+TCP with mutual TLS. Removing the remaining direct-socket paths is separate
+work (PL-2665).
 
 Output is credit-controlled per viewer: a stalled viewer receives a fresh
 snapshot instead of an unbounded backlog.
