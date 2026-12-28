@@ -22,11 +22,11 @@ from typing import TYPE_CHECKING, Literal, Self, cast
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
+from punt_lux.wire.model.elements.draw_canvas import DrawAlign, DrawCanvas
 from punt_lux.wire.model.elements.draw_codec import JsonDrawDecoder, JsonDrawEncoder
 from punt_lux.wire.model.elements.draw_decoder import DrawCommandDecoder
 from punt_lux.wire.model.elements.draw_region import DrawRegion
 from punt_lux.wire.model.elements.draw_selection import DrawSelection
-from punt_lux.wire.model.elements.draw_values import Color
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.value_change_handlers import (
     build_standalone_value_handler_decoder,
@@ -51,11 +51,11 @@ class DrawElement(Element):
 
     Leave ``bg_color`` unset to use the renderer's default background and
     ``tooltip`` unset to omit the hover text. The dimensions are in pixels.
+    ``align`` places a canvas that is narrower than the cell it is shown in.
     """
 
     _id: str
-    _size: tuple[int, int]
-    _bg_color: str | None
+    _canvas: DrawCanvas
     _commands: tuple[DrawCommand, ...]
     _selection: DrawSelection
     _tooltip: str | None
@@ -74,11 +74,11 @@ class DrawElement(Element):
         tooltip: str | None = None,
         regions: tuple[DrawRegion, ...] = (),
         region_revision: int = 0,
+        align: DrawAlign = "left",
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
-        self._size = (width, height)
-        self._set_bg_color(bg_color)
+        self._canvas = DrawCanvas(width, height, bg_color, align)
         self._commands = commands
         self._selection = DrawSelection(id, regions, revision=region_revision)
         self._tooltip = tooltip
@@ -98,17 +98,17 @@ class DrawElement(Element):
     @property
     def width(self) -> int:
         """Return the canvas width in pixels."""
-        return self._size[0]
+        return self._canvas.width
 
     @property
     def height(self) -> int:
         """Return the canvas height in pixels."""
-        return self._size[1]
+        return self._canvas.height
 
     @property
     def bg_color(self) -> str | None:
         """Return the background fill color, or ``None`` for no fill."""
-        return self._bg_color
+        return self._canvas.bg_color
 
     @property
     def commands(self) -> tuple[DrawCommand, ...]:
@@ -119,6 +119,11 @@ class DrawElement(Element):
     def tooltip(self) -> str | None:
         """Return the hover-tooltip text, or ``None`` for no tooltip."""
         return self._tooltip
+
+    @property
+    def align(self) -> DrawAlign:
+        """Return where the canvas sits in a cell wider than itself."""
+        return self._canvas.align
 
     @property
     def regions(self) -> tuple[DrawRegion, ...]:
@@ -153,7 +158,7 @@ class DrawElement(Element):
 
     def validate(self) -> tuple[ValidationError, ...]:
         """Reject a hit target the canvas clips or no handler would hear."""
-        return self._selection.errors(*self._size, self.handler_count)
+        return self._selection.errors(self._canvas, self.handler_count)
 
     def build_remote_event(
         self,
@@ -171,16 +176,15 @@ class DrawElement(Element):
 
     def _set_width(self, value: object) -> None:
         """Replace the canvas width (used by ``Element.apply_patch``)."""
-        self._size = (PatchField("width").as_int(value), self.height)
+        self._canvas = self._canvas.with_width(value)
 
     def _set_height(self, value: object) -> None:
         """Replace the canvas height (used by ``Element.apply_patch``)."""
-        self._size = (self.width, PatchField("height").as_int(value))
+        self._canvas = self._canvas.with_height(value)
 
     def _set_bg_color(self, value: object) -> None:
         """Replace the background color (used by ``Element.apply_patch``)."""
-        color = PatchField("bg_color").as_optional_str(value)
-        self._bg_color = None if color is None else Color(color).value
+        self._canvas = self._canvas.with_bg_color(value)
 
     def _set_commands(self, value: object) -> None:
         """Replace the commands, rejecting a malformed one (``Element.apply_patch``)."""
@@ -189,6 +193,10 @@ class DrawElement(Element):
     def _set_tooltip(self, value: object) -> None:
         """Replace the tooltip text (used by ``Element.apply_patch``)."""
         self._tooltip = PatchField("tooltip").as_optional_str(value)
+
+    def _set_align(self, value: object) -> None:
+        """Replace the alignment (used by ``Element.apply_patch``)."""
+        self._canvas = self._canvas.with_align(value)
 
     def to_dict(self) -> dict[str, object]:
         """Return the JSON-compatible wire representation."""
@@ -214,8 +222,9 @@ class DrawElement(Element):
         return {
             "width": self.width,
             "height": self.height,
-            "bg_color": self._bg_color,
+            "bg_color": self.bg_color,
             "commands": [cmd.to_dict() for cmd in self._commands],
             "regions": [region.to_dict() for region in self.regions],
             "tooltip": self._tooltip,
+            "align": self.align,
         }

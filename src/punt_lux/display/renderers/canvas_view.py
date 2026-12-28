@@ -38,6 +38,15 @@ class CanvasView:
         """Return the canvas's top-left corner on screen."""
         return ImVec2(self._origin.x, self._origin.y)
 
+    def centred_in(self, room: float, width: float) -> CanvasView:
+        """Return the view of a canvas ``width`` wide, centred in ``room``.
+
+        A canvas wider than the room keeps its place at the left. The shift is
+        whole screen pixels, so it cannot soften a line that was sharp.
+        """
+        shift = max(0.0, room - self.length(width)) // 2
+        return CanvasView(ImVec2(self._origin.x + shift, self._origin.y))
+
     def point(self, at: Point2) -> ImVec2:
         """Return the screen position of a canvas position."""
         return ImVec2(

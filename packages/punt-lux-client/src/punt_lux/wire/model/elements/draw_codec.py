@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.wire.model.elements._util import strip_none
+from punt_lux.wire.model.elements.draw_canvas import DRAW_ALIGNS
 from punt_lux.wire.model.elements.draw_decoder import DrawCommandDecoder
 from punt_lux.wire.model.elements.draw_region import DrawRegion
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
@@ -82,6 +83,9 @@ class JsonDrawDecoder:
                 raw.get("commands", ()), "commands"
             ),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
+            align=ctx.optional_choice(
+                raw, "align", choices=DRAW_ALIGNS, default="left"
+            ),
         )
         elem.stamp_show(ctx.optional_int_with_default(raw, "generation", default=0))
         self._handlers.install(elem, raw)
@@ -91,8 +95,9 @@ class JsonDrawDecoder:
 class JsonDrawEncoder:
     """Encode a ``DrawElement`` to its JSON-compatible wire dict.
 
-    Stateless. ``bg_color`` and ``tooltip`` are omitted when absent; the
-    remaining fields are always emitted.
+    Stateless. ``bg_color`` and ``tooltip`` are omitted when absent, and
+    ``align`` when it is ``left``; the other size and command fields are always
+    emitted.
     """
 
     __slots__ = ()
@@ -114,5 +119,6 @@ class JsonDrawEncoder:
                 "commands": [cmd.to_dict() for cmd in elem.commands],
                 "regions": [region.to_dict() for region in elem.regions] or None,
                 "tooltip": elem.tooltip,
+                "align": None if elem.align == "left" else elem.align,
             }
         )

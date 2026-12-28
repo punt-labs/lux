@@ -11,6 +11,9 @@
   that way. It needs `mcp-proxy`, which installing Lux for Claude Code now adds
   if you do not have it; `lux doctor` says what is wrong. Lux's tools keep their
   direct connection and are no slower.
+- A drawing can be centred in the space it has: set `"align": "center"` on the
+  `draw` element. It stays centred when the frame is resized or the text size
+  changes, and its clickable regions move with it.
 - Named terminal programs can appear in **Projects**. Set `project` in
   `terminals.toml` to choose the checkout and starting directory. Reuse a
   name across checkouts or service folders. The picker distinguishes them.

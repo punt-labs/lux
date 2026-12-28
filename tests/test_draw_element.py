@@ -26,7 +26,13 @@ from punt_lux.display import geometry_capture
 from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.draw import ImGuiDrawRenderer
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.hub import Hub
+from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.peripherals import DISPLAY, peripherals
+from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.operations.scene_deps import SceneOperationsDeps
+from punt_lux.operations.scenes import SceneOperations
 from punt_lux.tools import show
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.agent_factory import agent_element_factory
@@ -38,7 +44,11 @@ from punt_lux.wire.model.encoder_factory import JsonEncoderFactory
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
+from punt_lux.wire.operations import Scope, UpdateRequest
+from punt_lux.wire.operations.common import OpError
+from punt_lux.wire.operations.scene_results import SceneShown
 from tests.display.inline_connections import feed, identify
+from tests.hub.owned_frame_rig import Rig
 
 from .geometry_doubles import EXPECTED_RECT, FakeGeomImgui, GeomFactory
 
@@ -314,7 +324,68 @@ class TestLevel5Introspection:
             "commands": [],
             "regions": [],
             "tooltip": None,
+            "align": "left",
         }
+
+
+class TestAlign:
+    def test_a_centred_drawing_keeps_its_align_across_the_wire(self) -> None:
+        wire = DrawElement.from_dict({"id": "dr1", "align": "center"}).to_dict()
+        assert wire["align"] == "center"
+        restored = _decode(wire)
+        assert isinstance(restored, DrawElement)
+        assert restored.align == "center"
+
+    @pytest.mark.parametrize("given", [{}, {"align": "left"}])
+    def test_a_left_drawing_has_no_align_on_the_wire(
+        self, given: dict[str, object]
+    ) -> None:
+        draw = DrawElement.from_dict({"id": "dr1", **given})
+        assert draw.align == "left"
+        assert "align" not in draw.to_dict()
+
+    def test_align_can_be_patched_both_ways(self) -> None:
+        draw = DrawElement(id="dr1")
+        draw.apply_patch({"align": "center"})
+        assert draw.resolved_props()["align"] == "center"
+        draw.apply_patch({"align": "left"})
+        assert "align" not in draw.to_dict()
+
+    @pytest.mark.parametrize("invalid", ["middle", "right", 1, None])
+    def test_a_patch_refuses_an_unknown_align(self, invalid: object) -> None:
+        draw = DrawElement(id="dr1", align="center")
+        with pytest.raises(ValueError, match="align"):
+            draw.apply_patch({"align": invalid})
+        assert draw.align == "center"
+
+    @patch.object(peripherals.require(DISPLAY), "asks")
+    def test_show_refuses_an_unknown_align(self, mock_get: MagicMock) -> None:
+        client = _mock_client()
+        mock_get.return_value = client
+        with pytest.raises(ToolError, match=r"align.*'left', 'center'.*middle"):
+            show("s1", [{"kind": "draw", "id": "dr1", "align": "middle"}])
+        client.show.assert_not_called()
+
+
+class TestAlignThroughUpdate:
+    def test_scene_update_refuses_an_unknown_align(self) -> None:
+        owner = ConnectionId("a")
+        rig = Rig(GracePeriod.default())
+        rig.connect(owner)
+        shown = rig.show(owner, "s1", elements=[{"kind": "draw", "id": "board"}])
+        assert isinstance(shown, SceneShown)
+        deps = SceneOperationsDeps(
+            rig.factory.display, MagicMock(), hub_element_factory, Hub()
+        )
+        request = UpdateRequest.parse([{"id": "board", "set": {"align": "middle"}}])
+        assert isinstance(request, UpdateRequest)
+
+        refused = SceneOperations(deps).update(
+            "s1", request, scope=Scope.in_process(owner)
+        )
+
+        assert isinstance(refused, OpError)
+        assert "align must be one of ('left', 'center'); got 'middle'" in refused.reason
 
 
 class TestPatchPath:
