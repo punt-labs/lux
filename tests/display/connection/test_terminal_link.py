@@ -302,6 +302,34 @@ def test_releasing_sends_queued_input_then_closes(daemon: _Daemon) -> None:
     assert not link.is_connected
 
 
+def test_a_newer_stream_closes_the_unused_one(daemon: _Daemon) -> None:
+    link, _arrivals = _link(daemon.path)
+    first = daemon.accept()
+    offer_daemon(link, daemon.path)
+    first.settimeout(2.0)
+    assert first.recv(1) == b""
+    link.close()
+
+
+def test_closing_closes_an_unused_stream(daemon: _Daemon) -> None:
+    link, _arrivals = _link(daemon.path)
+    peer = daemon.accept()
+    link.close()
+    peer.settimeout(2.0)
+    assert peer.recv(1) == b""
+
+
+def test_a_reopened_link_takes_the_stream_it_held_back(daemon: _Daemon) -> None:
+    link, arrivals = _link(daemon.path)
+    link.wanted(1)
+    _serve_until(link, arrivals, 1)
+    link.released()
+    offer_daemon(link, daemon.path)
+    link.wanted(2)
+    assert _serve_until(link, arrivals, 1) == [TerminalUp(2)]
+    link.close()
+
+
 def test_a_released_link_does_not_take_another_stream(daemon: _Daemon) -> None:
     link, arrivals = _link(daemon.path)
     link.wanted(1)

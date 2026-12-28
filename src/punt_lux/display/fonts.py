@@ -25,6 +25,7 @@ __all__ = ["FontLoader"]
 # ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter keeps stems crisp
 # where the font's native hinting blurs them at this size.
 _FORCE_AUTO_HINT = 1 << 2
+_LOAD_COLOR = 1 << 8  # draws a face that has colours, such as the emoji, in them
 
 
 class _BoldFace:
@@ -71,7 +72,25 @@ class FontLoader:
     _FONTS: ClassVar[Path] = Path(__file__).parent / "fonts"
     # The arrows, check marks and mathematics Inter lacks.
     SYMBOLS: ClassVar[Path] = _FONTS / "dejavu" / "DejaVu-Regular.ttf"
-    # Symbols, then mathematical alphanumerics: the first installed of each.
+    ICONS: ClassVar[Path] = _FONTS / "nerd_symbols" / "SymbolsNerdFontMono-Regular.ttf"
+    EMOJI: ClassVar[Path] = _FONTS / "twemoji" / "Twemoji.Mozilla.ttf"
+    # Behind every face. ImGui takes a character from the first that has it, and
+    # DejaVu has some emoji in one colour, so the emoji come before it.
+    _BUNDLED: ClassVar[tuple[Path, ...]] = (EMOJI, SYMBOLS, ICONS)
+    # Behind the system's own symbols: signs such as a warning, a gear and a pause.
+    SIGNS: ClassVar[tuple[Path, ...]] = (
+        _FONTS / "noto_symbols" / "NotoSansSymbols2-Regular.ttf",
+        _FONTS / "noto_symbols" / "NotoSansSymbols-Regular.ttf",
+    )
+    # Icons and emoji fill a line, so they shrink to clear a button's border. The
+    # signs are small beside the letters, so they grow.
+    _SCALES: ClassVar[dict[Path, float]] = {
+        ICONS: 0.9,
+        EMOJI: 0.9,
+        **dict.fromkeys(SIGNS, 1.35),
+    }
+    # Symbols, which Linux gets from SIGNS, then mathematical alphanumerics: the
+    # first installed of each.
     _FALLBACKS: ClassVar[dict[str, tuple[tuple[str, ...], ...]]] = {
         "Darwin": (
             ("/System/Library/Fonts/Apple Symbols.ttf",),
@@ -81,10 +100,6 @@ class FontLoader:
             ),
         ),
         "Linux": (
-            (
-                "/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf",
-                "/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf",
-            ),
             (
                 "/usr/share/fonts/truetype/noto/NotoSansMath-Regular.ttf",
                 "/usr/share/fonts/noto/NotoSansMath-Regular.ttf",
@@ -141,12 +156,13 @@ class FontLoader:
         """Add all four styles, or none and raise ``FontRejectedError``."""
         from imgui_bundle import imgui
 
+        bundled = (*cls._BUNDLED, *cls.SIGNS)
         # Only running text needs the large symbol fonts the system has.
         plan = (
-            (files.regular, (cls.SYMBOLS, *cls._system_symbols())),
-            (files.bold, (cls.SYMBOLS,)),
-            (files.italic, (cls.SYMBOLS,)),
-            (files.bold_italic, (cls.SYMBOLS,)),
+            (files.regular, (*cls._BUNDLED, *cls._system_symbols(), *cls.SIGNS)),
+            (files.bold, bundled),
+            (files.italic, bundled),
+            (files.bold_italic, bundled),
         )
         added: list[imgui.ImFont] = []
         try:
@@ -196,7 +212,8 @@ class FontLoader:
         for path in merged:
             extra = imgui.ImFontConfig()
             extra.merge_mode = True
-            extra.font_loader_flags = hinting
+            extra.font_loader_flags = hinting | _LOAD_COLOR
+            extra.extra_size_scale = cls._SCALES.get(path, 1.0)
             try:
                 atlas.add_file(str(path), cls.size, extra)
             except FontRejectedError as exc:
@@ -216,7 +233,7 @@ class FontLoader:
             return None
         try:
             # The auto-hinter would narrow this face's columns.
-            return cls._add(file, (cls.SYMBOLS,), hinting=0)
+            return cls._add(file, (*cls._BUNDLED, *cls.SIGNS), hinting=0)
         except FontRejectedError as exc:
             logger.warning("%s; markdown code keeps its own font", exc)
             return None

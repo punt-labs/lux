@@ -148,6 +148,8 @@ class RootCommands:
         from punt_lux.service.opencode_doctor import OpenCodeDoctor
 
         if host in ("claude", "both"):
-            EnvironmentChecks(_check, PLUGIN_ID).plugin()
+            claude = EnvironmentChecks(_check, PLUGIN_ID)
+            claude.plugin()
+            claude.wake()
         if host in ("opencode", "both"):
             OpenCodeDoctor(_check).report()

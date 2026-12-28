@@ -12715,7 +12715,52 @@ element in the Display*: the Display may be on another machine than the files.
 does not know, so the handshake refuses mixed versions. The design of the file
 browser itself is in `docs/architecture/repo-files.md`.
 
-## DES-162: Each Hub Opens Its Own Terminal Stream to the Display
+## DES-162: A Click Wakes the Claude Code Session That Showed It
+
+**Status:** ACCEPTED (operator direction 2026-12-27, PL-2401)
+
+**Date:** 2026-12-28
+
+**Amends:** DES-063, point 1 (no per-session process) for notices only. **Builds
+on:** DES-109 (owned frames), DES-128 (OpenCode's paired listener), DES-057 and
+DES-094 (one trusted local user).
+
+**Context.** An idle Claude Code session did not learn of a click until it called
+`topic_recv`. Claude Code can wake a session, but only for a channel: a stdio
+server it started itself. The operator set two limits: work as Biff's wake does,
+and make nothing in Lux slower.
+
+**Decision.**
+
+1. *Two connections.* Tools stay on direct HTTP. A second server, `lux-notices`,
+   runs `mcp-proxy` to the Hub's `/wake` socket and carries only notices. Sending
+   the tools through `mcp-proxy` measured 1.0 ms slower on a small call and 3.9 ms
+   on a 500-row table.
+2. *Paired by process.* Both connections name the Claude Code process as
+   `claude-<plugin>.<pid>.<start>`, and that is the tool session's connection id.
+   A session id is wrong after `/clear`, and after `--resume` two running
+   sessions can report the same one. The plugin name keeps two Lux plugins in one
+   process apart.
+3. *A notice has no content.* It is one fixed line that names `topic_recv`. A
+   burst gives one. Any read answers it, so the next click sends at once. An
+   unread one repeats after 60 s, doubling to 10 minutes, and never gives up.
+4. *An open notice connection keeps its session.* An idle session makes no calls,
+   and its lease would lapse after 30 minutes and take the inbox with it.
+5. *The user turns it on* by starting Claude Code with the channel. Claude Code
+   does not tell the Hub, so `lux doctor` prints the flag.
+6. *Wake never costs the tools.* If the pairing script or `mcp-proxy` is missing or
+   fails, the tools work without wake.
+
+**Alternatives.** *All traffic through `mcp-proxy`*, as Biff does: slower tools.
+*Lux events in Biff's channel*: silent where Biff is off. *Pairing in a tool
+hook*: a request added to every call.
+
+**Consequences.** One small process per session. A Hub restart loses waiting
+input, because the inbox is in memory. If the Hub is down when Claude Code starts,
+the user reconnects with `/mcp`. Biff, Lux and Vox are to merge; the notice text
+names its product so that one channel can carry all three.
+
+## DES-163: Each Hub Opens Its Own Terminal Stream to the Display
 
 **Status:** PROPOSED (PL-2728)
 
@@ -12738,10 +12783,10 @@ this path uses whatever carries the Hub's content.
 **Consequences.** A remote Hub still depends on the SSH-forwarded Display socket.
 A same-user client that claims a Hub's identity can replace that Hub's terminal
 stream, the trust a content connection already has. Renaming stays limited to the
-Display's own machine. The tunnel's lifecycle has no Z model yet;
-`terminal_relay_lifecycle` describes the retired relay.
+Display's own machine. `docs/specs/terminal_tunnel_lifecycle.tex` models the
+tunnel's lifecycle; `terminal_relay_lifecycle` describes the retired relay.
 
-## DES-163: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
+## DES-164: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
 
 **Status:** ACCEPTED
 

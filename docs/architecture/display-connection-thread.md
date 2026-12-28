@@ -215,7 +215,7 @@ showing and region revision before dispatch. A 0.12 Display cannot install
 that bucket. Version 0.14 adds the side-by-side split, a tree's `filter`, a
 text's `elide`, and markdown's `fill`, `sources.hidden` and `sources.base`, which
 a 0.13 Display refuses (DES-161). Version 0.15 adds the `terminal` connect a
-Hub uses for its terminal stream (DES-162). Nothing is negotiated; update both
+Hub uses for its terminal stream (DES-163). Nothing is negotiated; update both
 peers and restart the older one as directed by the handshake diagnostic. The
 terminal protocol is unchanged.
 

@@ -90,13 +90,14 @@ format-plugins: ## Apply the pinned formatter to hand-written TypeScript and Jav
 check: check-oo check-coupling check-suppressions check-layers lint type check-plugins check-board test ## Run all quality gates; model checks run separately (make check-models)
 
 .PHONY: check-models
-check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
+check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, terminal tunnel, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
 	PROBCLI="$(PROBCLI)" scripts/verify_readiness_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_display_lifecycle_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_peripheral_registry_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_frame_visibility_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_terminal_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_terminal_relay_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_terminal_tunnel_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_client_calls_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_new_tokens_model.sh
 	PROBCLI="$(PROBCLI)" scripts/verify_late_display_grace_model.sh

@@ -4,7 +4,7 @@ The policy for which scenes are orphans is :class:`ManifestPurge`'s; the sweep
 hands each one to the departure, so a purged scene leaves its frame the way every
 other departing scene does. The exception is a terminal whose Hub is gone: its
 shell may still be running, so its frame stays, unavailable, until that Hub,
-restarted, shows it again or the user closes it (DES-163).
+restarted, shows it again or the user closes it (DES-164).
 """
 
 from __future__ import annotations

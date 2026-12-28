@@ -15,7 +15,7 @@ __all__ = ["LostScenes"]
 
 @final
 class LostScenes:
-    """Which scenes are unavailable until their Hub returns (DES-163).
+    """Which scenes are unavailable until their Hub returns (DES-164).
 
     Only what a frame holds is asked about, and every scene a Hub shows is
     recovered, so no removal path has to say a scene left.

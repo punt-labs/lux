@@ -92,6 +92,10 @@ class BoundedInbox:
         if self._notice is not None:
             self._notice.observe(self._phase.depth(), published=published)
 
+    def _read(self) -> None:
+        if self._notice is not None:
+            self._notice.read()
+
     def put(self, message: ObserverMessage) -> None:
         """Hand ``message`` to the first parked wait, else enqueue it.
 
@@ -120,6 +124,8 @@ class BoundedInbox:
         with self._lock:
             entry = self._phase.poll_or_park(timeout)
             self._changed()
+            if entry is not None and not isinstance(entry, RecvWaiter):
+                self._read()
         if not isinstance(entry, RecvWaiter):
             return entry
         return await WaitCall(entry, self._abandon, self._conclude).run(timeout)

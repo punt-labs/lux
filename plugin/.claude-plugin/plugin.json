@@ -13,7 +13,15 @@
       "headers": {
         "X-Lux-Origin-Terminal": "${LUX_TERM_SESSION:-}",
         "X-Lux-Origin-In-Tmux": "${TMUX_PANE:-}"
-      }
+      },
+      "headersHelper": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/lux-headers.sh\""
+    },
+    "lux-notices": {
+      "command": "sh",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/hooks/lux-notices.sh",
+        "ws://127.0.0.1:8430/wake"
+      ]
     }
   }
 }

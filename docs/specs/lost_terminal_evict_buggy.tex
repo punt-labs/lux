@@ -2,7 +2,7 @@
 % lost_terminal_evict_buggy.tex
 %
 % Fidelity variant of lost_terminal.tex: the sweep removes a gone process's
-% pane, and the selection falls to another, as before DES-163 (PL-2734).
+% pane, and the selection falls to another, as before DES-164 (PL-2734).
 % Expected: I1 reachable.
 %   probcli docs/specs/lost_terminal_evict_buggy.tex -model_check \
 %     -p MAX_INITIALISATIONS 10 -goal "#p.(p:selected & inst(p) /: chosen)"
@@ -15,7 +15,7 @@
 \begin{document}
 
 \title{Lux Lost-Terminal Lifecycle: a Z Specification}
-\author{DES-163}
+\author{DES-164}
 \date{}
 \maketitle
 

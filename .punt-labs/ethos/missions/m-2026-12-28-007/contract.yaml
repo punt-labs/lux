@@ -1,0 +1,122 @@
+mission_id: m-2026-12-28-007
+status: closed
+type: implement
+created_at: "2026-12-28T06:00:29Z"
+updated_at: "2026-12-28T06:54:13Z"
+closed_at: "2026-12-28T06:54:13Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-28T06:00:29Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2401
+write_set:
+    - docs/claude-wake-design.md
+    - spikes/claude-wake/
+success_criteria:
+    - A recorded real Claude Code run shows how the notice connection is paired with its tool session
+    - The design adds no work to a Lux tool call or to painting
+    - The design covers /clear, --resume, two sessions in one checkout, and a Hub restart
+    - The design is at most two pages and names its first commit as a click that wakes a real session
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2401: Lux wake in Claude Code, working the way biff wake works.
+
+    GOAL, in the operator's words: "all we are trying to do here is get lux wake to work, like biff
+    wake works" and "Nothing we can do can make lux slower". Find the smallest design that does this.
+
+    What the user gets: they start Claude Code with --channels naming the Lux plugin. They click
+    something in a Lux window that session showed. An idle Claude wakes, calls topic_recv and acts.
+
+    SETTLED.
+    - The plugin's tools keep their direct HTTP connection to the Hub. Putting mcp-proxy in front was
+      timed: +1.0 ms on a small call (6.4 to 7.4 ms), +3.9 ms on a 500-row table (47.4 to 51.3 ms).
+    - So a second MCP server in the plugin carries only notices. Claude Code accepts channel events
+      only from a stdio server it started. Prefer mcp-proxy for that process, as biff does; it already
+      passes CLAUDE_CODE_SESSION_ID as session_key and reconnects over WebSocket.
+    - The Hub decides what to announce. A notice has fixed text naming Lux and topic_recv, never the
+      content. A burst gives one notice. It is settled when the inbox is read, repeated if it is not.
+    - Off unless the user launches with the channel. Once on, nothing blocks it. Retry forever with a
+      capped delay. Say plainly when it cannot be live.
+    - Leave room for biff, Lux and Vox to share one channel later; build nothing for that now.
+
+    QUESTION TO PROVE FIRST. How does the Hub know which HTTP tool session belongs to the notice
+    connection? The stdio server gets CLAUDE_CODE_SESSION_ID. Find what the HTTP side can carry:
+    a ${CLAUDE_CODE_SESSION_ID} header, headersHelper, or the PostToolUse hook that already runs
+    after each Lux tool. No added work per tool call. Consider /clear, --continue, --resume and two
+    sessions in one checkout: a click must never wake the wrong session. Prove it with a real Claude
+    Code run (haiku, a few short turns, --plugin-dir on a throwaway plugin, a scratch HTTP server
+    that records headers), not by reading. If a run needs the operator, stop and report that.
+
+    READ FIRST. DES-063, DES-109, DES-128 in DESIGN.md; docs/adr ADR-0010; src/punt_lux/hub/
+    ws_listen.py, inbox_notice.py, inbox_queue.py, inbox_registry.py. In ../../../../biff, with git
+    show origin/main: packages/punt-biff-daemon/src/biff/mcp/channel*.py and its Claude plugin's
+    proxy launch script. In ../../../../mcp-proxy: README.md and docs/daemon-guide.md.
+
+    DELIVER docs/claude-wake-design.md, at most two pages of plain English: the pairing with its
+    recorded evidence; which classes own what; what is new on the Hub, in the plugin and in the
+    installer; what happens when the Hub restarts with a click waiting (the inbox is in memory only);
+    the notice rate that suits a game played by clicks; the decisions it amends; the tests; and the
+    order of commits, the first being a click that wakes a real session. List any choice that is
+    truly the operator's, with a recommendation. Commit the spike scripts under spikes/claude-wake/.
+
+    Worktree: .claude/worktrees/lux-wake-claude, branch feat/lux-wake-claude.
+
+    SAFETY. The operator's real Lux runs here with its Hub on port 8430. Never connect to it. Use your
+    own demo stack with --state .tmp/wake.json, and stop what you start. Never touch the operator's
+    Claude settings, plugins, ~/.punt-labs or running sessions; give a spike its own HOME only if
+    sign-in still works there without copying credentials. Never print the environment: it holds
+    secrets. No installs, no model checker, no uv lock. Do not write to the biff or mcp-proxy repos.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ... Never env, make -C, curl, wget.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

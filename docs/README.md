@@ -96,6 +96,8 @@ Current — what the code does:
   — the proposed lifecycle of a frame its owner ends (PL-2244).
 - [architecture/terminal-lifecycle.md](./architecture/terminal-lifecycle.md) —
   the terminal session lifecycle, namespace and menu.
+- [architecture/claude-wake.md](./architecture/claude-wake.md) — how a click
+  in a Lux window wakes an idle Claude Code session.
 - [architecture/repo-files.md](./architecture/repo-files.md) — Files, the
   browser for one repository: what it shows, what it refuses, and how it runs.
 - [architecture/display-server.tex](./architecture/display-server.tex) →
@@ -212,8 +214,9 @@ Terminals:
   the Display's replicas.
 - `terminal_release`, `terminal_reopen` — releasing and reopening replicas.
 - `terminal_relay_lifecycle` — the retired terminal byte relay: pairing and
-  closing the two legs of each connection. The tunnel that replaced it is not yet
-  modelled.
+  closing the two legs of each connection.
+- `terminal_tunnel_lifecycle` — the stream each Hub opens to the Display for its
+  terminals: dial, adoption, replacement and teardown (DES-163).
 - `pty_attach`, `pty_child`, `pty_credit`, `pty_daemon`, `pty_peer`,
   `pty_restart` — the terminal daemon: attach, child reaping, viewer credit,
   lifetime, peers and restart.

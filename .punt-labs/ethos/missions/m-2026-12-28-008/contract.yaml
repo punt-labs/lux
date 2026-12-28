@@ -1,0 +1,143 @@
+mission_id: m-2026-12-28-008
+status: closed
+type: implement
+created_at: "2026-12-28T06:54:15Z"
+updated_at: "2026-12-28T08:37:12Z"
+closed_at: "2026-12-28T08:37:12Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-28T06:54:15Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-2401
+write_set:
+    - src/punt_lux/hub/
+    - src/punt_lux/service/
+    - src/punt_lux/cli/
+    - packages/punt-lux-client/src/punt_lux/kernel/
+    - packages/punt-lux-client/src/punt_lux/wire/model/
+    - plugin/
+    - tests/
+    - spikes/claude-wake/
+    - docs/claude-wake-design.md
+success_criteria:
+    - 'A recorded real Claude Code run: a button click in a Lux window wakes the idle session that showed it, and no other session'
+    - A session idle past its lease still wakes, and one that left and came back still wakes; both tests fail without the fix
+    - Lux tools work when the header script fails, hangs or is missing, and when mcp-proxy is not installed
+    - The lux and lux-dev plugins in one Claude process keep separate inboxes
+    - No new work on a tool call beyond reading one header, and none on the paint path
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 2d079446b623fba51f112c110a26a4bf
+          round: 1
+          created_at: "2026-12-28T08:14:22Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2401: build Lux wake in Claude Code. A click in a Lux window wakes the idle session that
+    showed it, as biff wake does for mail.
+
+    Read docs/claude-wake-design.md and spikes/claude-wake/README.md first. Their pairing by Claude Code
+    process is accepted. gvr's review found these gaps; each is part of this mission, with a test that
+    fails first:
+
+    1. An idle session loses its inbox after 30 minutes (src/punt_lux/hub/session_lease.py), because the
+       notice socket does not renew the lease. While a /wake socket is open, renew that connection's
+       lease well inside its limit. Test with a shortened lease: idle past it, then click. Also find out
+       whether the MCP library's own 30-minute idle reap can end the tool session while Claude Code sits
+       idle, and close that hole if it can.
+    2. InboxRegistry.drop() removes the watch with the inbox, so notices never resume after a departure
+       (a /mcp reconnect, a reap). The watch must outlive the inbox and attach to the next one; only the
+       socket's own unwatch removes it. Test: depart, subscribe again, click.
+    3. The lux and lux-dev plugins in one Claude process must not share an id. Put the plugin's name in
+       the value, for example claude-lux-dev.<pid>.<start>. Both scripts pass it.
+    4. Lux's tools must work even when wake cannot. Prove with real Claude Code runs what happens when
+       headersHelper exits 1, hangs, or is missing, and that ${CLAUDE_PLUGIN_ROOT} expands there. The
+       script prints {} when it cannot find the process. If Claude Code refuses the connection when the
+       helper fails, stop and report: the design changes. DO THIS BEFORE WRITING PRODUCT CODE.
+    5. The user must be able to find out why a click did nothing. lux doctor prints the exact launch
+       flag and says the Hub cannot tell whether it was used. No notice-connection count.
+
+    HARD LIMIT: nothing may make Lux slower. No work per tool call beyond reading a header, none on the
+    paint path. The leader times it.
+
+    COMMITS, in order.
+    1. A button click wakes a real idle session: the header, /wake, both scripts, the plugin entry, one
+       notice. Prove it with a real Claude Code session (haiku, --plugin-dir) against your own demo
+       stack, and keep the run as a script under spikes/claude-wake/. Include fixes 1 to 4.
+    2. Repeat an unread notice and settle it when read.
+    3. Recovery: the Hub down at start, the Hub restarted, mcp-proxy reconnecting without a new
+       initialize. After a restart the old click is lost by design.
+    4. The lux doctor lines. Correct docs/claude-wake-design.md so it matches what you built.
+    The installer, the user documentation and the decision record are the leader's.
+
+    plugin/ is in your write set for this mission. The shipped plugin must work with mcp-proxy v0.7.0
+    unchanged; if it cannot, stop and report. If mcp-proxy is not installed, the notice server must
+    exit with one clear line and Lux's tools must be unaffected. Shell scripts must run on Linux and
+    macOS and need only sh and ps. Caller text reaches a header, an id and a log line: validate it.
+
+    Worktree: .claude/worktrees/lux-wake-claude, branch feat/lux-wake-claude.
+
+    SAFETY. The operator's real Lux runs here with its Hub on port 8430. Never connect to it: every
+    spike plugin must name your demo stack's port. Use --state .tmp/wake.json and stop what you start.
+    Never touch the operator's Claude settings, plugins, ~/.punt-labs or running sessions. Never accept
+    a Claude Code offer to change settings. Never print the environment: it holds secrets. No installs,
+    no model checker, no uv lock. Do not write to the biff or mcp-proxy repos.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. At most two test runs at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md and the ratchet baselines are the leader's. A small ratchet
+      regression from new behaviour: report the file and numbers, keep working, leave it uncommitted.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. OO rules: PY-CC-1 (__new__), PY-EN-1 (no public
+      attributes), PY-OO-5 and PY-OO-7 (behaviour lives on the class that owns the data), PY-TS-14
+      (justify every Optional). BEFORE: def parse_process(text: str) -> tuple[int, str] beside a class.
+      AFTER: ClaudeProcess.from_header(text), which raises ValueError.
+    - First commit within 45 minutes. Budget 120 minutes. Report commit 1 as soon as it lands.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full
+    gate, which takes 30 minutes, so do not run make check yourself: run the touched tests, ruff,
+    mypy, pyright on touched files, make check-oo and make check-coupling.

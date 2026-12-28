@@ -1,0 +1,44 @@
+results:
+    - mission: m-2026-12-28-007
+      round: 1
+      created_at: "2026-12-28T06:51:50Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/claude-wake-design.md
+          added: 122
+          removed: 0
+        - path: spikes/claude-wake/README.md
+          added: 39
+          removed: 0
+        - path: spikes/claude-wake/http_server.py
+          added: 78
+          removed: 0
+        - path: spikes/claude-wake/notify_server.py
+          added: 59
+          removed: 0
+        - path: spikes/claude-wake/pane.py
+          added: 128
+          removed: 0
+        - path: spikes/claude-wake/record.py
+          added: 33
+          removed: 0
+        - path: spikes/claude-wake/run.py
+          added: 108
+          removed: 0
+        - path: spikes/claude-wake/side.py
+          added: 30
+          removed: 0
+      evidence:
+        - name: real Claude Code 2.1.358 run woke the right session in 5 cases
+          status: pass
+        - name: make check exit 0, 23692 passed, .tmp/check-spike.log
+          status: pass
+      open_questions:
+        - 'How a user turns it on: allowed channel plugin list, or the development flag with a confirmation at each start'
+        - 'Unproven: mcp-proxy path, Hub down at start, notices after reconnect without initialize, pid start time, macOS'
+      prose: |
+        Pair on the Claude Code process, not the session id. The committed first
+        step is the spike and design. The first product commit (a button click
+        wakes a real session) is not started.

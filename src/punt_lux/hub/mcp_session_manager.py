@@ -63,6 +63,10 @@ class LuxSessionManager:
             app.middleware.insert(0, self.scope_session)
         return self
 
+    def serves(self, key: str) -> bool:
+        """Return whether an MCP session is live under the connection id ``key``."""
+        return key in self._registry
+
     @property
     def session_count(self) -> int:
         """Return the number of live SDK sessions."""
