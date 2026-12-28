@@ -556,7 +556,7 @@ show a disconnected banner until the window automatically reconnects to the
 same shells and restores their scrollback. Keystrokes typed while disconnected
 are dropped, not replayed.
 
-If Lux loses a terminal's Hub while other Hubs stay connected, the terminal's
+If Lux loses a terminal's Hub, the terminal's
 window stays where it is and says "*host* went quiet. Saving your spot, not your
 keystrokes." It keeps
 the keyboard, so what you type goes nowhere rather than to another terminal.

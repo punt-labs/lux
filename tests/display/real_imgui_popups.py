@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING, Literal, Self, cast, final
 from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.connection.arrivals import ClientDeparted
+from punt_lux.display.connection.client_generation import ClientGeneration
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.settings import INTERFACE_SIZE
 from punt_lux.display.setup import DisplaySetup
@@ -355,6 +357,11 @@ class RealImguiPopups:
         named = frozenset(f"scene-{frame}" for frame in frames)
         sweep = self._server._scenes.departure.sweep
         sweep.run(hub, named, frozenset(live))
+
+    def depart(self, hub: HubId, live: set[HubId]) -> None:
+        """Drop ``hub``'s connection, ``live`` Hubs still up."""
+        gone = ClientDeparted(ClientGeneration(9), hub, frozenset(live))
+        self._server._intake.apply(gone)
 
     def remove_scene(self, frame: str, hub: HubId = _HUB) -> None:
         """Remove ``frame``'s scene as the Hub does: an empty push for its id."""

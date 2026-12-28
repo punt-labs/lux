@@ -94,7 +94,7 @@ one Hub.
   p? \in live \\
   live' = live \setminus \{p?\} \\
   shown' = shown \\
-  unavailable' = unavailable \\
+  unavailable' = unavailable \cup (shown \cap \{p?\}) \\
   selected' = selected \\
   chosen' = chosen
 \end{schema}

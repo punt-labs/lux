@@ -64,6 +64,13 @@ class PurgeSweep:
         """Return the record of which Hub restarts which."""
         return self._instances
 
+    def depart(self, hub: HubId) -> None:
+        """Lose ``hub``'s terminals: its connection ended."""
+        for frame in self._book.all():
+            if frame.hub == hub:
+                for scene_id in filter(partial(self._is_terminal, frame), frame.scenes):
+                    self._departure.lost.lose(hub, scene_id)
+
     def supersede(self, frame_id: str, hub: HubId) -> None:
         """Drop the terminal that its own Hub, restarted, now shows.
 

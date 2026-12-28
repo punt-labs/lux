@@ -4614,3 +4614,6 @@
 {"ts":"2026-12-28T19:54:40Z","commit":"c5c6e6d0","source":null,"files_scored":1581,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/frame_body.py":{"module_size":[70.0,65.0]}},"removed":[]}
 {"ts":"2026-12-28T19:54:41Z","commit":"c5c6e6d0","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T19:54:42Z","commit":"c5c6e6d0","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T19:57:03Z","commit":"b02b371a","source":null,"files_scored":1581,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/arrival_applier.py":{"module_size":[137.0,139.0]},"src/punt_lux/display/connection/arrivals.py":{"module_size":[92.0,93.0]},"src/punt_lux/display/replica/purge_sweep.py":{"avg_params":[1.43,1.38],"module_size":[65.0,70.0]}},"removed":[]}
+{"ts":"2026-12-28T19:57:07Z","commit":"b02b371a","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T19:57:10Z","commit":"b02b371a","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

@@ -7,7 +7,8 @@
 %
 % Models src/punt_lux/display/replica/purge_sweep.py (PurgeSweep.run and
 % .supersede), replica/hub_instances.py (HubInstances.is_restart),
-% replica/lost_scenes.py and replica/scene_departure.py.
+% replica/lost_scenes.py, replica/scene_departure.py and, for Die,
+% arrival_applier.py (PurgeSweep.depart).
 %
 % Type-check:  fuzz -t docs/specs/lost_terminal.tex
 % Model-check: probcli docs/specs/lost_terminal.tex -model_check \
@@ -110,14 +111,15 @@ one Hub.
   p? \in live \\
   live' = live \setminus \{p?\} \\
   shown' = shown \\
-  unavailable' = unavailable \\
+  unavailable' = unavailable \cup (shown \cap \{p?\}) \\
   selected' = selected \\
   chosen' = chosen
 \end{schema}
 
 \section{Display operations}
 
-A manifest from any live Hub sweeps the panes of processes that are gone. They
+A process's pane is unavailable as soon as its connection ends, and a manifest
+from any live Hub sweeps the panes of processes that are gone. They
 keep their space and their selection, and read nothing.
 
 \begin{schema}{Sweep}

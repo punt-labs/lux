@@ -308,3 +308,36 @@ def test_a_return_keeps_the_keys_behind_a_selected_document(
     assert shells.typed("there") == b""
     assert shells.typed("here") == b"ab\r"
     assert shells.display.layout.selected == HubScopedKey(OTHER_HUB, "doc")
+
+
+def test_a_close_before_any_manifest_frees_a_departed_hubs_terminal(
+    shells: _Shells,
+) -> None:
+    before = shells.width("there")
+    shells.display.depart(_HERE, {OTHER_HUB})
+    shells.display.frames(6)
+
+    shells.display.layout.apply(TileAction.CLOSE)
+    shells.display.frames(6)
+
+    assert shells.display.queued == []
+    assert shells.width("there") > before
+
+
+def test_a_lone_departed_hubs_terminal_reads_nothing(shells: _Shells) -> None:
+    shells.display.depart(_HERE, set())
+    shells.display.frames(6)
+
+    shells.type()
+
+    assert shells.typed("here") == b""
+    assert shells.typed("there") == b""
+
+
+def test_a_hub_still_connected_elsewhere_keeps_its_terminal(shells: _Shells) -> None:
+    shells.display.depart(_HERE, {_HERE, OTHER_HUB})
+    shells.display.frames(6)
+
+    shells.type()
+
+    assert shells.typed("here") == b"ab\r"

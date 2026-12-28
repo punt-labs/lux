@@ -106,6 +106,7 @@ class ClientDeparted:
 
     generation: ClientGeneration
     hub: HubId | None  # None: the client left before it identified
+    live_hubs: frozenset[HubId] = frozenset()  # the Hubs still connected
 
 
 @final

@@ -152,6 +152,8 @@ class ArrivalApplier:
             return
         self._menus.forget_hub(arrival.hub)
         self._addressing.forget_connection(arrival.hub, str(arrival.generation))
+        if arrival.hub not in arrival.live_hubs:
+            self._scenes.departure.sweep.depart(arrival.hub)
 
     @apply.register
     def _asked(self, arrival: QueryAsked) -> None:

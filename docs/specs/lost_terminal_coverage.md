@@ -17,7 +17,10 @@ operations and the test that drives the real code through it.
 | Exit: the live Hub pushes it empty | `test_a_removal_by_the_live_hub_frees_the_space` |
 | Exit: the live Hub omits it | `test_a_live_hub_omitting_its_terminal_removes_it`, `test_the_live_hub_omitting_a_lost_terminal_frees_its_space` |
 | Close: the user closes an unavailable pane | `test_closing_a_lost_terminal_frees_its_space`, `test_closing_an_unavailable_frame_drops_it_without_asking_a_hub` |
-| Start, Die | Not Display code. The connection registry's live-Hub set feeds `Sweep`. |
+| Die: the pane is unavailable with no other Hub's manifest | `test_a_lone_departed_hubs_terminal_reads_nothing` |
+| Die, then Close before any manifest | `test_a_close_before_any_manifest_frees_a_departed_hubs_terminal` |
+| Die: the Hub is still connected elsewhere | `test_a_hub_still_connected_elsewhere_keeps_its_terminal` |
+| Start | Not Display code. The connection registry's live-Hub set feeds `Die` and `Sweep`. |
 
 Assumed, not tested: one live process per instance ID. Not modelled, and
 tested above: a Hub that declares no ID replaces nothing.
