@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import Enum, auto
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
@@ -12,20 +13,28 @@ if TYPE_CHECKING:
 __all__ = ["KeyClaims"]
 
 
+class _Reader(Enum):
+    """Who, besides the Display's chords, reads this frame's keys."""
+
+    TERMINAL = auto()
+    PANEL = auto()
+    FIELD = auto()
+
+
 @final
 class KeyClaims:
     """Hold this frame's claimed chords; the render thread alone reads and writes."""
 
     _claimed: set[Chord]
     _withheld: frozenset[int]
-    _is_held: bool
-    __slots__ = ("_claimed", "_is_held", "_withheld")
+    _reader: _Reader
+    __slots__ = ("_claimed", "_reader", "_withheld")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._claimed = set()
         self._withheld = frozenset()
-        self._is_held = False
+        self._reader = _Reader.TERMINAL
         return self
 
     @classmethod
@@ -37,7 +46,7 @@ class KeyClaims:
         """Forget last frame's claims."""
         self._claimed.clear()
         self._withheld = frozenset()
-        self._is_held = False
+        self._reader = _Reader.TERMINAL
 
     def claim(self, chord: Chord) -> None:
         """Record that the Display consumed ``chord`` this frame."""
@@ -49,7 +58,16 @@ class KeyClaims:
 
     def hold_all(self) -> None:
         """Keep every key from terminals for this frame: a field is typed in."""
-        self._is_held = True
+        self._reader = _Reader.FIELD
+
+    def leave_to_panel(self) -> None:
+        """Record that a panel of the Display's own reads this frame's keys."""
+        self._reader = _Reader.PANEL
+
+    @property
+    def is_panel_read(self) -> bool:
+        """Return whether this frame's keys are a panel's, so none is lost."""
+        return self._reader is _Reader.PANEL
 
     @property
     def is_withholding(self) -> bool:
@@ -67,7 +85,7 @@ class KeyClaims:
     @property
     def any_claimed(self) -> bool:
         """Return whether terminals must leave this frame's keys alone."""
-        return self._is_held or bool(self._claimed)
+        return self._reader is _Reader.FIELD or bool(self._claimed)
 
 
 _SHARED = KeyClaims()

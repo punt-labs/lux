@@ -1,7 +1,7 @@
 # Remote Display Setup
 
 Show what agents on a remote machine draw in the Lux window on the machine in
-front of you, through an SSH tunnel.
+front of you, over private mutual TLS or through an SSH tunnel.
 
 ## When you need this
 
@@ -35,10 +35,11 @@ and needs no other. Each `luxd` talks to its own machine's `luxd-pty`.
 | B's `luxd` to A's window, scenes and terminals | Unix socket that **SSH** forwards |
 | Each `luxd` to its own `luxd-pty` | Unix socket on that machine |
 
-No hop between machines is native network transport. The Display has an opt-in
-mutual-TLS listener, but `luxd` does not yet dial it, so a two-machine setup that
-works depends on the SSH tunnel. Update the Display and every `luxd` together:
-they must speak the same protocol version.
+For an SSH-free setup, use the [private mutual TLS options](../README.md#connect-a-hub-to-a-display-on-a-private-network)
+instead of forwarding the socket. Both scenes and terminal traffic use the
+private listener. The steps below describe the SSH alternative. Update the
+Display and every Hub together: they must speak the same protocol version.
+Use the matching terminal service as well so new sessions report their age.
 
 ## On machine A (screen)
 

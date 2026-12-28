@@ -18,10 +18,12 @@ from punt_lux.display.connection.link_arrivals import (
 from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.display.connection.terminal_links import TerminalLinks
 from punt_lux.display.handoff import Handoff
+from punt_lux.display.terminal.input_pauses import InputPauses
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.wire.stream.frames import Frame
 from tests.display.connection.connection_harness import HUB, offer_daemon
+from tests.pty.running_display import RunningDisplay
 from tests.pty.tunnel_display import TunnelDisplay
 
 
@@ -31,7 +33,8 @@ class TerminalRig:
     ``pump`` is one connection-thread pass followed by one frame's intake: it
     carries out what the pool posted, reads the daemon, and applies what arrived.
     It takes a new connection whenever it holds none: from a Hub's tunnel through
-    a ``TunnelDisplay``, or straight to a daemon path.
+    a ``TunnelDisplay``, or straight to a daemon path. ``restarted`` is a
+    Display starting now, which holds the terminals it finds running.
     """
 
     _handoff: Handoff
@@ -41,10 +44,16 @@ class TerminalRig:
     _source: Path | TunnelDisplay | None
     _offered: socket | None
 
-    def __new__(cls, source: Path | TunnelDisplay | None = None) -> Self:
+    def __new__(
+        cls,
+        source: Path | TunnelDisplay | None = None,
+        *,
+        restarted: bool = False,
+    ) -> Self:
         self = super().__new__(cls)
         self._handoff = Handoff.detached()
-        self._pool = RemotePool(self._handoff, HUB)
+        pauses = InputPauses() if restarted else RunningDisplay.pauses()
+        self._pool = RemotePool(self._handoff, HUB, pauses.for_hub(HUB))
         self._pool.wear("dark")
         self._source, self._offered = source, None
         self._links = TerminalLinks(self._handoff.inbox, lambda _hub: True)

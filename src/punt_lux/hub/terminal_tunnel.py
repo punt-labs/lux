@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import socket
+import ssl
 import struct
 import threading
 from contextlib import asynccontextmanager, suppress
@@ -19,6 +20,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.hub.handshake_connector import HandshakeConnector
+from punt_lux.hub.terminal_stream import UnixTerminalStream
+from punt_lux.hub.tls_terminal_stream import TlsTerminalStream
 from punt_lux.kernel.credentials import PeerCredentials
 from punt_lux.kernel.first_report import FirstReport
 from punt_lux.kernel.home_paths import LuxHome
@@ -28,6 +31,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
     from punt_lux.hub.display_dialer import DisplayDialer
+    from punt_lux.hub.terminal_stream import TerminalStream
     from punt_lux.kernel.hub_paths import HubPaths
 
 __all__ = ["TerminalTunnel"]
@@ -37,11 +41,8 @@ logger = logging.getLogger(__name__)
 _CHUNK_SIZE = 64 * 1024
 _ACCEPT_LIMIT = 4096
 _DIAL_TIMEOUT = 5.0
-_CLOSE_TIMEOUT = 1.0
 _FIRST_RETRY_S = 0.5
 _RETRY_LIMIT_S = 5.0
-
-type _Stream = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 
 
 @final
@@ -66,13 +67,14 @@ class TerminalTunnel:
         return self
 
     @classmethod
-    def for_hub(cls, paths: HubPaths) -> Self:
+    def for_hub(cls, paths: HubPaths, dialer: DisplayDialer | None = None) -> Self:
         """Dial the Hub's Display; serve the daemon under the Hub root or override."""
         override = os.environ.get("LUX_PTY_SOCKET")
         upstream = LuxHome(paths.dir).pty_socket if override is None else Path(override)
-        dialer = HandshakeConnector(
-            name="lux-hub-terminal", kind="terminal", auto_spawn=False
-        )
+        if dialer is None:
+            dialer = HandshakeConnector(
+                name="lux-hub-terminal", kind="terminal", auto_spawn=False
+            )
         return cls(dialer, upstream)
 
     @asynccontextmanager
@@ -101,49 +103,75 @@ class TerminalTunnel:
 
     async def _serve_one(self) -> bool:
         """Offer one connection and pipe it; whether the Display used it."""
-        display_reader, display_writer = await self._offer()
-        writers = [display_writer]
+        display = await self._offer()
+        streams = [display]
         try:
-            if not (first := await display_reader.read(_CHUNK_SIZE)):
+            if not (first := await display.read(_CHUNK_SIZE)):
                 return False
             reader, writer = await asyncio.open_unix_connection(
                 self._upstream_path, limit=_CHUNK_SIZE
             )
-            writers.append(writer)
+            daemon = UnixTerminalStream(reader, writer)
+            streams.append(daemon)
             self._authenticate(writer)
             self._first.forget()
             writer.write(first)
-            await self._exchange((display_reader, display_writer), (reader, writer))
+            await self._exchange(display, daemon)
             return True
         finally:
-            await self._close(*writers)
+            await asyncio.gather(*(stream.close() for stream in streams))
 
-    async def _offer(self) -> _Stream:
+    async def _offer(self) -> TerminalStream:
         """Dial the Display and read its acceptance of this terminal connection."""
         sock = await self._dial()
-        sock.settimeout(0.0)
-        reader, writer = await asyncio.open_unix_connection(
-            sock=sock, limit=_CHUNK_SIZE
-        )
+        stream = await self._display_stream(sock)
         try:
-            self._authenticate(writer)
             async with asyncio.timeout(_DIAL_TIMEOUT):
-                header = await reader.readexactly(HEADER_SIZE)
+                header = await self._read_exactly(stream, HEADER_SIZE)
                 (length,) = struct.unpack(HEADER_FORMAT, header)
                 if length > _ACCEPT_LIMIT:
                     raise ValueError("the Display did not accept the terminal stream")
-                reply = await reader.readexactly(length)
+                reply = await self._read_exactly(stream, length)
             if json.loads(reply).get("type") != "accepted":
                 raise ValueError("the Display refused the terminal stream")
         except BaseException:
+            await stream.close()
+            raise
+        return stream
+
+    @classmethod
+    async def _display_stream(cls, sock: socket.socket) -> TerminalStream:
+        if isinstance(sock, ssl.SSLSocket):
+            return TlsTerminalStream(sock)
+        sock.settimeout(0.0)
+        try:
+            reader, writer = await asyncio.open_unix_connection(
+                sock=sock, limit=_CHUNK_SIZE
+            )
+        except BaseException:
+            sock.close()
+            raise
+        try:
+            cls._authenticate(writer)
+        except BaseException:
             writer.close()
             raise
-        return reader, writer
+        return UnixTerminalStream(reader, writer)
+
+    @staticmethod
+    async def _read_exactly(stream: TerminalStream, size: int) -> bytes:
+        data = bytearray()
+        while len(data) < size:
+            chunk = await stream.read(size - len(data))
+            if not chunk:
+                raise EOFError("Display closed before accepting the terminal stream")
+            data.extend(chunk)
+        return bytes(data)
 
     async def _dial(self) -> socket.socket:
-        """Dial on a daemon thread, so that exit never waits for a dial.
+        """Dial on a daemon thread so machine name lookup cannot block shutdown.
 
-        A dial can wait on the machine name lookup.
+        Process exit must not wait for the lookup either.
         """
         loop = asyncio.get_running_loop()
         dialled: asyncio.Future[socket.socket] = loop.create_future()
@@ -192,10 +220,10 @@ class TerminalTunnel:
         PeerCredentials.require_same_user(peer)
 
     @classmethod
-    async def _exchange(cls, display: _Stream, daemon: _Stream) -> None:
+    async def _exchange(cls, display: TerminalStream, daemon: TerminalStream) -> None:
         pumps = (
-            asyncio.create_task(cls._pipe(display[0], daemon[1])),
-            asyncio.create_task(cls._pipe(daemon[0], display[1])),
+            asyncio.create_task(cls._pipe(display, daemon)),
+            asyncio.create_task(cls._pipe(daemon, display)),
         )
         try:
             await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
@@ -207,26 +235,6 @@ class TerminalTunnel:
                     logger.debug("terminal tunnel leg ended: %s", result)
 
     @staticmethod
-    async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    async def _pipe(reader: TerminalStream, writer: TerminalStream) -> None:
         while chunk := await reader.read(_CHUNK_SIZE):
-            writer.write(chunk)
-            await writer.drain()
-
-    @classmethod
-    async def _close(cls, *writers: asyncio.StreamWriter) -> None:
-        for writer in writers:
-            writer.close()
-        await asyncio.gather(*(cls._wait_closed(writer) for writer in writers))
-
-    @staticmethod
-    async def _wait_closed(writer: asyncio.StreamWriter) -> None:
-        closed = asyncio.shield(writer.wait_closed())
-        try:
-            async with asyncio.timeout(_CLOSE_TIMEOUT):
-                await asyncio.shield(closed)
-        except TimeoutError:
-            writer.transport.abort()
-            with suppress(OSError):
-                await closed
-        except OSError:
-            pass
+            await writer.send(chunk)

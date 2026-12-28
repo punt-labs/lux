@@ -30,7 +30,7 @@ class _Desk:
     applied: list[LayoutAction]
     _dispatch: KeyDispatch
     _quiet: TerminalQuiet
-    is_open = is_awaiting_release = is_naming = False
+    is_open = is_awaiting_release = is_naming = has_focus = False
 
     def __new__(cls, view: TerminalView) -> Self:
         self = super().__new__(cls)

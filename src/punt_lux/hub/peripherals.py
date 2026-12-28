@@ -7,8 +7,9 @@ from punt_lux.hub.display_peripheral_port import DisplayPeripheralPort
 from punt_lux.hub.peripheral_key import PeripheralKey
 from punt_lux.hub.peripheral_registry import PeripheralRegistry
 
-__all__ = ["DISPLAY", "peripherals"]
+__all__ = ["DISPLAY", "display_clients", "peripherals"]
 
 DISPLAY = PeripheralKey[DisplayPeripheralPort]("display", "ui-replica")
 peripherals = PeripheralRegistry()
-peripherals.register(DISPLAY, ClientRegistry())
+display_clients = ClientRegistry()
+peripherals.register(DISPLAY, display_clients)

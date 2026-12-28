@@ -22,3 +22,13 @@ def test_begin_frame_forgets_claims() -> None:
     claims.claim(Chord.lux("W"))
     claims.begin_frame()
     assert not claims.any_claimed
+
+
+def test_a_panel_reading_keys_claims_none_and_lasts_one_frame() -> None:
+    claims = KeyClaims()
+
+    claims.leave_to_panel()
+
+    assert (claims.is_panel_read, claims.any_claimed) == (True, False)
+    claims.begin_frame()
+    assert not claims.is_panel_read

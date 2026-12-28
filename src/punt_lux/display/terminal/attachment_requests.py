@@ -97,7 +97,7 @@ class AttachmentRequests:
             self._failed(session, reply)
             return None
         self._schedule.succeeded(session)
-        session.begin(dict(reply.result))
+        session.attached(dict(reply.result))
         return session
 
     def _themed(self, reply: Reply) -> None:

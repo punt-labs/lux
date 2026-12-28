@@ -24,7 +24,7 @@ from punt_lux.hub.details_instance import hub_client_details
 from punt_lux.hub.frame_owner_facts_instance import hub_frame_owner_facts
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
-from punt_lux.hub.peripherals import DISPLAY, peripherals
+from punt_lux.hub.peripherals import DISPLAY, display_clients, peripherals
 from punt_lux.hub.replicator_instance import (
     hub_callback_menus,
     hub_callback_router,
@@ -116,6 +116,6 @@ class HubComposition:
     def display_port() -> DisplayPort:
         """Build luxd's one bounded connection to the display for proxied ops."""
         return HubDisplayConnection(
-            is_running=lambda: DisplayPaths().is_running(),
+            is_running=lambda: display_clients.is_remote or DisplayPaths().is_running(),
             clients=peripherals.require(DISPLAY),
         )

@@ -25,6 +25,7 @@ from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from tests.pty.conftest import running_daemon
 from tests.pty.launchers import Launch, LauncherTable
+from tests.pty.running_display import RunningDisplay
 from tests.pty.test_hub_terminal_relay_integration import running_hub
 from tests.pty.tunnel_display import TunnelDisplay
 
@@ -47,7 +48,7 @@ class _Display:
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._handoff = Handoff.detached()
-        self._pools = RemotePools(self._handoff)
+        self._pools = RemotePools(self._handoff, RunningDisplay.pauses())
         self._pools.wear("dark")
         self._links = TerminalLinks(
             self._handoff.inbox, lambda hub: hub in self._sources

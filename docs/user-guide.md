@@ -556,6 +556,27 @@ show a disconnected banner until the window automatically reconnects to the
 same shells and restores their scrollback. Keystrokes typed while disconnected
 are dropped, not replayed.
 
+If anything you type is dropped this way, or a connection is lost before the
+shell answered your last input, Lux pauses every terminal, so the rest of a
+half-sent command cannot run. Each terminal says **Paused**, and why. Once a
+terminal is back, click it and press **Ctrl+Shift+Space** (Control, not Command,
+on a Mac too), then check the command line before you type: part of a command you
+began before the connection was lost may still be there. The chord resumes only
+the terminal you are in.
+
+When the window starts, every terminal that was already running is paused, even
+if you typed nothing: Lux cannot know what you pressed while the window was not
+there. That includes the first start on another machine or with a new profile.
+Each terminal is resumed on its own: click it, check the line, then press
+**Ctrl+Shift+Space**. A terminal you open afterwards is not paused.
+
+A Hub restart by itself pauses nothing: a terminal you had resumed stays
+resumed, and a paused one stays paused.
+
+A terminal service older than the window cannot say how old its terminals are,
+so they all start paused, new ones too, until it is updated
+(`lux terminal restart`).
+
 If Lux loses a terminal's Hub, the terminal's
 window stays where it is and says "*host* went quiet. Saving your spot, not your
 keystrokes." It keeps

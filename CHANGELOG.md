@@ -32,9 +32,9 @@
   the same time. Each Hub carries its own terminals' bytes on a second
   connection to the Display, separate from the scenes, so a terminal is only ever
   asked of the Hub that owns it, and each reconnects to the same shell. Update
-  the Display and every Hub together for protocol 0.16; `luxd-pty` needs no
-  restart. A remote Hub still reaches the Display through the SSH-forwarded
-  Display socket: this adds no network transport. A terminal's name can still be
+  the Display and every Hub together for protocol 0.16. Remote Hubs can
+  connect directly over opt-in mutual TLS on a private
+  network, without SSH. A terminal's name can still be
   changed only for the Display's own machine.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
   file lists such as `eza --icons` use. The icons come with Lux, so no font needs
@@ -162,6 +162,22 @@
 
 ### Fixed
 
+- Opening a terminal with the keyboard no longer pauses typing in every
+  terminal. Keys used by a Display shortcut, or in the terminal picker, are not
+  counted as typing that was lost.
+- Typing across a terminal reconnect no longer sends the rest of a command,
+  or Enter, to a shell. If a key is discarded because a terminal is unavailable,
+  every terminal pauses and says so. Press Ctrl+Shift+Space in a terminal to
+  resume that one. Nothing is replayed. A reconnect you did not type across
+  needs no action. Keys typed while a resize makes the service send the screen
+  again are now delivered instead of dropped. A Hub restart keeps each
+  terminal as it was: a resumed one stays resumed and a paused one stays paused.
+  When the Display starts, every
+  terminal already running is paused the same way, on any machine or profile,
+  because keys pressed before then are lost; terminals opened afterwards are not.
+  Restart the terminal service (`lux terminal restart`) with this release: an
+  older one cannot say how old a terminal is, so all of its terminals start
+  paused.
 - A terminal opened under a remote Hub no longer fails with "unknown session".
   Terminal errors now name the Hub, including when it has no terminal
   connection to the Display.

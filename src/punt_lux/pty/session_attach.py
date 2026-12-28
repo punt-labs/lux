@@ -44,7 +44,10 @@ class SessionAttach:
         snapshot = self._cut(session)
         binding = self._bindings.add(peer, session.name, *size)
         StreamPublisher.attach(
-            binding, request.request_id, snapshot, session.describe()
+            binding,
+            request.request_id,
+            snapshot,
+            session.describe() | session.lifetime(),
         )
 
     def _fit(self, session: TerminalSession, size: tuple[int, int]) -> None:

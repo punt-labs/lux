@@ -102,5 +102,7 @@ class StreamPublisher:
             ended=description["ended"],
             exit_code=description["exit_code"],
         )
+        if "age_s" in description:
+            metadata["age_s"] = description["age_s"]
         StreamPublisher.success(binding.peer, request_id, metadata)
         binding.flow.prepare(snapshot, description, initial=True)
