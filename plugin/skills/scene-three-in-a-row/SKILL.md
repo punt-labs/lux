@@ -214,7 +214,9 @@ so.
   the closed event says the user closed it.
 - After an error that the session ended, your subscription and any click you had
   not read are gone. `topic_subscribe` to the same topic, then call
-  `topic_recv()` once: the closed event means the user closed the board, so end the
-  game. Otherwise `scene_show` the board with the current `marked`, score and
-  status, ask the user to click again if it is their turn, then [wait](#waiting).
+  `topic_recv()` until it answers `none`: a closed event with this board's
+  `frame_id` means the user closed it, so end the game. In OpenCode a reconnect is a new session that is not told about an earlier
+  close, so there ask the user before showing the board again. Otherwise
+  `scene_show` the board with the current `marked`, score and status, ask the user
+  to click again if it is their turn, then [wait](#waiting).
 - When the user says they are done, `topic_unsubscribe(topic="three.<random>")`.

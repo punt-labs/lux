@@ -378,7 +378,8 @@ One declaration per frame, fixed by its first show. A show into a frame that
 declared differently is rejected, naming both declarations.
 
 - `frame_lifetime`: `"detached"` (default) or `"owned"`: the frame goes 5 minutes
-  after your session ends, unless you subscribe again before then. An owned show needs a way to tell you the frame ended:
+  after your session ends, unless the same session subscribes again before then
+  (in OpenCode a reconnect is a new session). An owned show needs a way to tell you the frame ended:
   an inbox, which `topic_subscribe` or `menu_set` gives your session, or a
   program's listen leg. It is refused as `push_required` without either.
 - `frame_end_action`: what the frame's close button and `frame_end` do.

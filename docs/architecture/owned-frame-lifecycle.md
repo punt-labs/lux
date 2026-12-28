@@ -31,7 +31,9 @@ of the client library, so most rules below do not reach it (DES-167):
 - A session that returns gets a new inbox when it subscribes or sets a menu
   (`ensure_writer` in `hub/inbox.py`). In that step the Hub cancels the removal,
   gives the session its elements back, and puts every end it still owes in the
-  new inbox.
+  new inbox. This needs the same connection id, which a Claude Code process
+  keeps. OpenCode's plugin takes a new identity on each reconnect, so its old
+  windows go after the 5 minutes and it is not told about their closes.
 
 ## Facts the rules build on
 
