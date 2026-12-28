@@ -9,6 +9,7 @@ from typing import ClassVar, Literal, Self, cast
 
 from punt_lux.wire.stream.control_fields import ControlError, ControlFields
 from punt_lux.wire.stream.control_json import MAX_CONTROL_BYTES
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 from punt_lux.wire.stream.menu_name import MenuName
 
 
@@ -53,6 +54,7 @@ class LauncherListing:
     elsewhere_count: int = 0  # file entries that ``hosts`` leaves out here
     host: str = ""  # the machine listing; sent only when entries are left out
     folders: tuple[str, ...] = ()  # parallel to names, trailing defaults omitted
+    projects: tuple[str, ...] = ()
     MAX_NAME_BYTES: ClassVar[int] = MAX_CONTROL_BYTES - 256
     MAX_LINE: ClassVar[int] = 200
     MAX_PATH: ClassVar[int] = 256
@@ -80,7 +82,7 @@ class LauncherListing:
             lines.append(line)
         return {
             "launchers": list(self.names),
-            **({"folders": list(self.folders)} if self.folders else {}),
+            **self._locations(),
             "path": path,
             "problem_count": self.problem_count,
             "problems": lines,
@@ -88,10 +90,28 @@ class LauncherListing:
             **elsewhere,
         }
 
+    def _locations(self) -> dict[str, list[str]]:
+        locations = {"folders": self.folders, "projects": self.projects}
+        return {k: list(v) for k, v in locations.items() if v}
+
+    def folder(self, index: int) -> str:
+        """Return the service folder override at this position, if any."""
+        return self.folders[index] if index < len(self.folders) else ""
+
+    def project(self, index: int) -> str:
+        """Return the checkout at this position, if any."""
+        return self.projects[index] if index < len(self.projects) else ""
+
+    def key(self, index: int) -> str:
+        """Return the unambiguous key for a named menu action."""
+        return LauncherCallback.key(
+            self.names[index], self.folder(index), self.project(index)
+        )
+
     @property
     def listed_size(self) -> int:
         """Budget the optional folders together with their names."""
-        extra = 16 + self.encoded_size(self.folders) if self.folders else 0
+        extra = len(json.dumps(self._locations(), ensure_ascii=False).encode()) - 2
         return self.encoded_size(self.names) + extra
 
     @property
@@ -122,8 +142,11 @@ class LauncherListing:
         if type(elsewhere) is not int or elsewhere < 0 or not isinstance(host, str):
             raise ControlError("launchers elsewhere must have a count and a host")
         problems = cls._texts(result, "problems")
-        folders = cls._folders(result, len(names) - added)
-        return cls(names, path, count, problems, added, elsewhere, host, folders)
+        folders = cls._locations_for(result, "folders", len(names) - added)
+        projects = cls._locations_for(result, "projects", len(names) - added)
+        return cls(
+            names, path, count, problems, added, elsewhere, host, folders, projects
+        )
 
     @staticmethod
     def _diagnostics(result: Mapping[str, object]) -> tuple[str, int]:
@@ -133,16 +156,19 @@ class LauncherListing:
         return path, count
 
     @staticmethod
-    def _folders(result: Mapping[str, object], count: int) -> tuple[str, ...]:
-        raw = result.get("folders", [])
+    def _locations_for(
+        result: Mapping[str, object], key: str, count: int
+    ) -> tuple[str, ...]:
+        raw = result.get(key, [])
         if not isinstance(raw, list) or len(cast("list[object]", raw)) > count:
-            raise ControlError("folders must correspond to file launchers")
-        folders: list[str] = []
+            raise ControlError(f"{key} must correspond to file launchers")
+        validate = MenuName.folder if key == "folders" else MenuName.project
+        locations: list[str] = []
         for item in cast("list[object]", raw):
             if not isinstance(item, str):
-                raise ControlError("folder must be text")
-            folders.append(MenuName.folder(item) if item else "")
-        return tuple(folders)
+                raise ControlError(f"{key} must contain text")
+            locations.append(validate(item) if item else "")
+        return tuple(locations)
 
     @staticmethod
     def _texts(result: Mapping[str, object], key: str) -> tuple[str, ...]:

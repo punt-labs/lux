@@ -15,7 +15,7 @@ import pytest
 from punt_lux.pty.launcher import Launcher
 from punt_lux.pty.launcher_catalogue import LauncherCatalogue
 from punt_lux.pty.launcher_file import FileReading, LauncherFile
-from punt_lux.pty.session_refusal import SessionNotFoundError
+from punt_lux.pty.session_refusal import SessionNotFoundError, SessionRejectedError
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.launcher_requests import LauncherListing
 from punt_lux.wire.stream.reply_envelope import ReplyEnvelope
@@ -134,6 +134,9 @@ def test_a_deleted_file_empties_the_list(tmp_path: Path) -> None:
         'name = "bad"\nfolder = ""',
         'name = "bad"\nfolder = "  "',
         'name = "bad"\nfolder = "a/b"',
+        'name = "bad"\nproject = "relative"',
+        'name = "bad"\nproject = "/tmp/project"\nfolder = "Tools"',
+        'name = "bad"\nproject = "/tmp/project"\ncwd = "/tmp"',
         'name = "bad"\nfolder = "a\\u001fb"',
         f'name = "bad"\nfolder = "{"n" * 65}"',
     ],
@@ -165,6 +168,60 @@ def test_folder_replies_must_match_file_launchers(folders: object) -> None:
     result["folders"] = folders
     with pytest.raises(ControlError, match="folder"):
         LauncherListing.from_result(result)
+
+
+def test_same_name_selects_exact_destination_after_reorder_and_removal(
+    tmp_path: Path,
+) -> None:
+    entries = [
+        f'[[launcher]]\nname="Git"\n{scope}\ncommand="echo {i}"\n'
+        for i, scope in enumerate(
+            (
+                'project="~/work/lux"',
+                'project="~/work/biff"',
+                'folder="A"',
+                'folder="B"',
+            )
+        )
+    ]
+    listed = Listed(tmp_path, "".join(entries))
+    assert listed.names() == ["Git"] * 4
+    catalogue = listed.catalogue
+    with pytest.raises(SessionRejectedError, match="ambiguous"):
+        catalogue.resolve("Git")
+    menu = LauncherListing.from_result(catalogue.report().to_result())
+    keys = [menu.key(i) for i in range(4)]
+    assert len(set(keys)) == 4
+    assert catalogue.resolve(keys[0]).directory(str(Path.home())) == str(
+        Path.home() / "work/lux"
+    )
+    listed.path.write_text("".join(reversed(entries)))
+    assert [catalogue.resolve(k).command for k in keys] == [
+        f"echo {i}" for i in range(4)
+    ]
+    listed.path.write_text(entries[1])
+    with pytest.raises(SessionNotFoundError):
+        catalogue.resolve(keys[0])
+    assert catalogue.resolve(keys[1]).command == "echo 1"
+
+
+def test_explicit_default_folder_clashes_and_project_paths_are_normalized(
+    tmp_path: Path,
+) -> None:
+    git = '[[launcher]]\nname="Git"\n'
+    entries = [
+        git,
+        git + 'folder="Terminals"\n',
+        git + 'project="~/work/lux/"\n',
+        git + f'project="{Path.home()}/work/lux"\n',
+    ]
+    listed = Listed(tmp_path, "".join(entries))
+    assert listed.names() == ["Git", "Git"]
+    assert len(listed.catalogue.problems) == 2
+    project = listed.catalogue.entries[1]
+    assert (
+        Launcher.from_table(tomllib.loads(project.to_toml())["launcher"][0]) == project
+    )
 
 
 def test_the_gate_key_is_not_a_problem(

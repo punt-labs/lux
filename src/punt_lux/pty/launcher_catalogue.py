@@ -94,9 +94,13 @@ class LauncherCatalogue:
         """
         if not name:
             return Launcher.SHELL
-        for entry in self.listing():
-            if entry.name == name:
-                return entry
+        matches = [e for e in self.listing() if name in (e.name, e.key)]
+        if len(matches) > 1:
+            raise SessionRejectedError(
+                f"ambiguous launcher {name!r}; choose a menu entry"
+            )
+        if matches:
+            return matches[0]
         raise SessionNotFoundError(f"unknown launcher {name!r}")
 
     def listing(self) -> tuple[Launcher, ...]:
@@ -120,6 +124,7 @@ class LauncherCatalogue:
             elsewhere,
             self._host,
             menu.folders,
+            menu.projects,
         )
 
     def add(self, name: str, command: str, cwd: str = "") -> Launcher:

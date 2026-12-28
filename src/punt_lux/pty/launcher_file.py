@@ -158,28 +158,44 @@ class LauncherFile:
         allows_runtime = document.get("allow_runtime_launchers", False)
         if not isinstance(allows_runtime, bool):
             problems.append("allow_runtime_launchers must be true or false")
+        listed = self._entries(cast("list[object]", tables), problems)
+        if self.menu(listed).listed_size > LauncherListing.MAX_NAME_BYTES:
+            raise ValueError(
+                "the names are too long together; shorten some names or paths"
+            )
+        return FileReading(stamp, listed, tuple(problems), allows_runtime is True)
+
+    def _entries(
+        self, tables: list[object], problems: list[str]
+    ) -> tuple[Launcher, ...]:
         entries: list[Launcher] = []
-        for number, table in enumerate(cast("list[object]", tables), start=1):
+        for number, table in enumerate(tables, start=1):
             try:
                 entry = Launcher.from_table(table)
                 if any(map(entry.clashes_with, entries)):
-                    raise LauncherEntryError("this name is used twice; rename one")
+                    raise LauncherEntryError(
+                        "this name is used twice in the same menu; rename one"
+                    )
             except LauncherEntryError as error:
                 problems.append(f"{self._label(number, table)}: {error}")
             else:
                 entries.append(entry)
-        listed = tuple(entries)
-        if self.menu(listed).listed_size > LauncherListing.MAX_NAME_BYTES:
-            raise ValueError("the names are too long together; shorten some")
-        return FileReading(stamp, listed, tuple(problems), allows_runtime is True)
+        return tuple(entries)
 
     @staticmethod
     def menu(entries: tuple[Launcher, ...]) -> LauncherListing:
         """Keep names and their optional folders in the same host-filtered order."""
-        folders = [entry.folder for entry in entries]
-        while folders and not folders[-1]:
-            folders.pop()
-        return LauncherListing(tuple(e.name for e in entries), folders=tuple(folders))
+        return LauncherListing(
+            tuple(e.name for e in entries),
+            folders=LauncherFile._trim([e.folder for e in entries]),
+            projects=LauncherFile._trim([e.project for e in entries]),
+        )
+
+    @staticmethod
+    def _trim(values: list[str]) -> tuple[str, ...]:
+        while values and not values[-1]:
+            values.pop()
+        return tuple(values)
 
     @staticmethod
     def _label(number: int, table: object) -> str:

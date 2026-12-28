@@ -26,3 +26,4 @@ class CallbackFields:
     shortcut: str = ""
     leading: bool = False
     folder: str = ""
+    project: str = ""
