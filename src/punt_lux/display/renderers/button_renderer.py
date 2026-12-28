@@ -9,6 +9,7 @@ from typing import Self
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers._arrow import ArrowDirections
+from punt_lux.display.theme.scale import Scale
 from punt_lux.wire.model.elements.button import ButtonElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ButtonClicked
@@ -63,4 +64,13 @@ class ButtonRenderer:
             return imgui.arrow_button(f"##{eid}", direction)
         if elem.small:
             return imgui.small_button(f"{label}##{eid}")
-        return imgui.button(f"{label}##{eid}")
+        return self._standard(elem)
+
+    @staticmethod
+    def _standard(elem: ButtonElement) -> bool:
+        label = f"{elem.label}##{elem.id}"
+        if elem.width is None and elem.height is None:
+            return imgui.button(label)
+        # Zero leaves that axis to ImGui, which fits it to the label.
+        size = Scale.pair(elem.width or 0, elem.height or 0)
+        return imgui.button(label, imgui.ImVec2(*size))

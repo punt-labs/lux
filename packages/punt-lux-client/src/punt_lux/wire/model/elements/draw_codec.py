@@ -17,12 +17,16 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.draw_decoder import DrawCommandDecoder
+from punt_lux.wire.model.elements.draw_region import DrawRegion
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.elements.wire_handler_list import WireHandlerList
+from punt_lux.wire.model.interaction import ValueChanged
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from punt_lux.wire.model.elements.draw import DrawElement
+    from punt_lux.wire.model.handler_decoder import HandlerDecoder
     from punt_lux.wire.model.renderer import Emit, RendererFactory
 
 __all__ = ["JsonDrawDecoder", "JsonDrawEncoder"]
@@ -41,6 +45,7 @@ class JsonDrawDecoder:
     _rf: RendererFactory
     _emit: Emit
     _cls: type[DrawElement]
+    _handlers: WireHandlerList[ValueChanged]
 
     def __new__(
         cls,
@@ -48,17 +53,25 @@ class JsonDrawDecoder:
         renderer_factory: RendererFactory,
         emit: Emit,
         element_cls: type[DrawElement],
+        handler_decoder: HandlerDecoder[ValueChanged],
     ) -> Self:
         self = super().__new__(cls)
         self._rf = renderer_factory
         self._emit = emit
         self._cls = element_cls
+        self._handlers = WireHandlerList(
+            kind="draw", event_types={"click": ValueChanged}, decoder=handler_decoder
+        )
         return self
 
     def decode(self, raw: Mapping[str, object]) -> DrawElement:
         """Construct a DrawElement from a JSON-decoded mapping."""
         ctx = ElementWireContext.for_kind("draw")
-        return self._cls(
+        elem = self._cls(
+            regions=DrawRegion.decode_all(raw.get("regions", ())),
+            region_revision=ctx.optional_int_with_default(
+                raw, "region_revision", default=0
+            ),
             renderer_factory=self._rf,
             emit=self._emit,
             id=ctx.require_id(raw),
@@ -70,6 +83,9 @@ class JsonDrawDecoder:
             ),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
         )
+        elem.stamp_show(ctx.optional_int_with_default(raw, "generation", default=0))
+        self._handlers.install(elem, raw)
+        return elem
 
 
 class JsonDrawEncoder:
@@ -90,10 +106,13 @@ class JsonDrawEncoder:
             {
                 "kind": elem.kind,
                 "id": elem.id,
+                "generation": elem.generation or None,
+                "region_revision": elem.region_revision or None,
                 "width": elem.width,
                 "height": elem.height,
                 "bg_color": elem.bg_color,
                 "commands": [cmd.to_dict() for cmd in elem.commands],
+                "regions": [region.to_dict() for region in elem.regions] or None,
                 "tooltip": elem.tooltip,
             }
         )
