@@ -54,13 +54,8 @@ class LuxHome:
 
     @property
     def pty_socket(self) -> Path:
-        """Return the socket path shared by the terminal daemon and Display."""
+        """Return the terminal daemon's own socket path, not the Hub relay."""
         return self._root / "pty" / "luxd-pty.sock"
-
-    @classmethod
-    def display_pty_socket(cls) -> Path:
-        """Resolve the socket used by Display, honoring its environment override."""
-        return cls.terminal_socket(os.environ.get("LUX_PTY_SOCKET"))
 
     @classmethod
     def terminal_socket(cls, override: str | Path | None) -> Path:
@@ -69,14 +64,16 @@ class LuxHome:
 
     def prepare_root(self) -> Path:
         """Create the Lux root or tighten an existing root owned by this user."""
-        namespace = self._root.parent
-        home = namespace.parent.resolve(strict=True)
-        self._require_claim_ancestors(home)
-        self._require_claim_parent(home)
-        namespace = self._prepare_namespace(home / namespace.name)
+        namespace = self._prepare_namespace(self._claim_home() / self._root.parent.name)
         root = namespace / self._root.name
         self._make_private(root)
         return root
+
+    def _claim_home(self) -> Path:
+        home = self._root.parent.parent.resolve(strict=True)
+        self._require_claim_ancestors(home)
+        self._require_claim_parent(home)
+        return home
 
     def _prepare_namespace(self, namespace: Path) -> Path:
         if namespace.name != _NAMESPACE:

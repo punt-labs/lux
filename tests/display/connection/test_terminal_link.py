@@ -30,6 +30,7 @@ from punt_lux.wire.stream.frames import Frame, FrameDecoder, FrameKind
 from tests.display.connection.connection_harness import (
     RecordingHandler,
     ServedDisplay,
+    terminal_link_at,
     wait_for,
 )
 
@@ -80,7 +81,7 @@ def daemon() -> Iterator[_Daemon]:
 
 def _link(path: Path) -> tuple[TerminalLink, Inbox]:
     inbox = Inbox(WakeGate())
-    return TerminalLink(inbox, lambda: path), inbox
+    return terminal_link_at(inbox, path), inbox
 
 
 def _serve_until(link: TerminalLink, inbox: Inbox, count: int) -> list[Arrival]:

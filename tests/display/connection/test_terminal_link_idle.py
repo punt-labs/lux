@@ -16,6 +16,7 @@ from punt_lux.display.connection.inbox import Inbox
 from punt_lux.display.connection.link_arrivals import TerminalDown, TerminalUp
 from punt_lux.display.connection.terminal_link import TerminalLink
 from punt_lux.display.connection.wake_gate import WakeGate
+from tests.display.connection.connection_harness import terminal_link_at
 
 
 class _Clock:
@@ -58,7 +59,7 @@ def _listen(path: Path) -> socket.socket:
 
 def _link(path: Path, *, has_replicas: bool) -> tuple[TerminalLink, Inbox]:
     inbox = Inbox(WakeGate())
-    link = TerminalLink(inbox, lambda: path)
+    link = terminal_link_at(inbox, path)
     link.wanted(1, has_replicas=has_replicas)
     return link, inbox
 

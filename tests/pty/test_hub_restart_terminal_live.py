@@ -123,7 +123,10 @@ def _checkpoint(frames: list[Frame], channel: int) -> SessionSnapshot:
     )
 
 
-def test_hub_restart_reattaches_display_to_full_checkpoint(restart: _Restart) -> None:
+def test_hub_restart_reattaches_display_to_full_checkpoint(
+    restart: _Restart, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(restart.sandbox.home))
     with ExitStack() as cleanup:
         monitor = restart.monitor(cleanup)
         with ExitStack() as first_hub:
@@ -131,7 +134,7 @@ def test_hub_restart_reattaches_display_to_full_checkpoint(restart: _Restart) ->
             name = restart.daemon.open_terminal()
             shell_pids = restart.daemon.shell_pids()
             assert len(shell_pids) == 1
-            rig = TerminalRig(restart.paths.terminal_relay_socket)
+            rig = TerminalRig()
             cleanup.callback(rig.close)
             replica = rig.get(name)
             _pump_until(rig, lambda: replica.phase is RemotePhase.READY)
