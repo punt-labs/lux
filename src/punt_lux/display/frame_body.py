@@ -91,7 +91,7 @@ class FrameBody:
         if not self._scenes.departure.lost.holds(frame.hub, scene_id):
             self._paint_scene(frame, scene_id)
             return
-        RemoteSessions.input_hold().unavailable()
+        RemoteSessions.lost_keys().unavailable()
         imgui.text_wrapped(f"{frame.hub.hostname} went quiet.")
         imgui.text_wrapped("Saving your spot, not your keystrokes.")
 

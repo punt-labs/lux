@@ -1,118 +1,143 @@
-"""Every pause on terminal input, and the record that outlives the Display.
+"""Every terminal's pause on input, and what turns one on.
 
 Keys typed while no Display ran reached nothing, and a new process cannot tell
-whether there were any. So a terminal an earlier process showed starts paused:
-it may hold part of a line whose rest was lost.
+whether there were any. So a terminal that was already running when this process
+started is paused: it may hold part of a line whose rest was lost. Only the
+daemon that owns a terminal knows its age, so no record on this machine is
+needed, and one that cannot tell the age is taken to be old.
+
+Keys lost later pause every terminal, since focus may have moved to another
+shell. Each terminal is resumed on its own, so that none runs a line its user
+has not looked at.
 """
 
 from __future__ import annotations
 
-import json
-import logging
-from typing import TYPE_CHECKING, ClassVar, Self, cast, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.terminal.input_hold import InputHold
-from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.display.terminal.lost_keys import LostKeys
+from punt_lux.terminal.boot_clock import BootClock
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Callable
 
-__all__ = ["InputPauses"]
-
-logger = logging.getLogger(__name__)
+__all__ = ["HubInputPauses", "InputPauses"]
 
 
 @final
 class InputPauses:
-    """One shared pause, and one for each terminal an earlier Display showed.
+    """One pause for each terminal; the render thread alone uses it.
 
-    Terminals are known by the daemon's never-reused session ids.
+    A terminal is its owning Hub's: the same session id under another Hub is
+    judged and resumed on its own.
     """
 
-    _path: Path | None  # None keeps the record in memory only
-    _earlier: frozenset[str]  # shown by processes before this one
-    _names: dict[str, None]  # every name kept, least recently shown first
-    _recorded: set[str]  # shown by this process
-    _holds: dict[str, InputHold]
-    _shared: InputHold  # one for all: typing can move between terminals
-    __slots__ = ("_earlier", "_holds", "_names", "_path", "_recorded", "_shared")
-
-    NOTICE = (
-        "Typing is paused: Lux restarted, and keys pressed meanwhile were lost. "
-        "Check the current line, then press Ctrl+Shift+Space to type again."
+    RESTARTED = (
+        "Typing is paused: this terminal was already running when Lux started, "
+        "so keys may have been lost."
+    )
+    DISCARDED = (
+        "Typing is paused: keys pressed while a terminal was unavailable may "
+        "have been discarded."
+    )
+    RESUME = (
+        "Check the current line, then, with this terminal focused, press "
+        "Ctrl+Shift+Space to type again."
     )
 
-    _LIMIT: ClassVar[int] = 1024
+    _clock: Callable[[], float]
+    _started: float
+    _keys: LostKeys
+    _holds: dict[HubScopedKey, InputHold]
+    _judged: set[HubScopedKey]  # only the first attach counts
+    __slots__ = ("_clock", "_holds", "_judged", "_keys", "_started")
 
-    def __new__(cls, path: Path | None) -> Self:
+    def __new__(cls, clock: Callable[[], float] = BootClock.seconds) -> Self:
         self = super().__new__(cls)
-        self._path = path
-        self._names = dict.fromkeys(self._read(path))
-        self._earlier = frozenset(self._names)
-        self._recorded, self._holds = set(), {}
-        self._shared = InputHold()
+        self._clock, self._started = clock, clock()
+        self._keys = LostKeys(self.lose_all)
+        self._holds, self._judged = {}, set()
+        return self
+
+    @property
+    def keys(self) -> LostKeys:
+        """Return the watch for keys that no terminal could take."""
+        return self._keys
+
+    @property
+    def running_s(self) -> float:
+        """Return how long this Display has run."""
+        return self._clock() - self._started
+
+    def for_hub(self, hub: HubId) -> HubInputPauses:
+        """Return the pauses of the terminals ``hub`` owns."""
+        return HubInputPauses(self, hub)
+
+    def hold_for(self, terminal: HubScopedKey) -> InputHold:
+        """Return ``terminal``'s pause."""
+        if (hold := self._holds.get(terminal)) is None:
+            hold = self._holds[terminal] = InputHold()
+        return hold
+
+    def lose_all(self) -> None:
+        """Pause every terminal there is now."""
+        for hold in self._holds.values():
+            hold.lose()
+
+    def judge(
+        self, terminal: HubScopedKey, age_s: float | None, asked_s: float
+    ) -> None:
+        """Pause ``terminal`` unless it started after this Display did.
+
+        ``age_s`` is the daemon's answer to an attach asked when this Display
+        had run ``asked_s``; None when the daemon cannot tell.
+        """
+        if terminal in self._judged:
+            return
+        self._judged.add(terminal)
+        if age_s is None or age_s >= asked_s:
+            self.hold_for(terminal).lose()
+
+
+@final
+class HubInputPauses:
+    """One Hub's terminals among a Display's pauses, told by their session ids."""
+
+    _pauses: InputPauses
+    _hub: HubId
+    __slots__ = ("_hub", "_pauses")
+
+    def __new__(cls, pauses: InputPauses, hub: HubId) -> Self:
+        self = super().__new__(cls)
+        self._pauses, self._hub = pauses, hub
         return self
 
     @classmethod
-    def at_home(cls) -> Self:
-        """Return the record kept with the user's Display state."""
-        return cls(LuxHome.resolve().root / "shown-terminals.json")
+    def alone(cls) -> Self:
+        """Return pauses no other terminal shares, for a replica outside a pool."""
+        return cls(InputPauses(), HubId.stub())
 
     @property
-    def shared(self) -> InputHold:
-        """Return the pause every terminal's input obeys."""
-        return self._shared
+    def keys(self) -> LostKeys:
+        """Return the Display's watch for keys that no terminal could take."""
+        return self._pauses.keys
 
-    def hold_for(self, name: str) -> InputHold:
-        """Return ``name``'s own pause, on already if an earlier process showed it.
+    @property
+    def running_s(self) -> float:
+        """Return how long the Display has run."""
+        return self._pauses.running_s
 
-        The same pause is returned for as long as this process runs, so a
-        replaced replica neither loses it nor brings it back.
-        """
-        if (hold := self._holds.get(name)) is None:
-            hold = self._holds[name] = InputHold()
-            if name in self._earlier:
-                hold.lose()
-        return hold
+    def hold_for(self, session: str) -> InputHold:
+        """Return ``session``'s pause."""
+        return self._pauses.hold_for(HubScopedKey(self._hub, session))
 
-    def record(self, name: str) -> None:
-        """Note that ``name``'s screen is up; call before it can take input."""
-        if name in self._recorded:
-            return
-        self._recorded.add(name)
-        self._names.pop(name, None)
-        self._names[name] = None
-        while len(self._names) > self._LIMIT:
-            del self._names[next(iter(self._names))]
-        self._write()
+    def lose_all(self) -> None:
+        """Pause every terminal of the Display, whichever Hub owns it."""
+        self._pauses.lose_all()
 
-    def _write(self) -> None:
-        if (path := self._path) is None:
-            return
-        partial = path.with_suffix(".partial")
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            partial.write_text(json.dumps(list(self._names)))
-            partial.replace(path)
-        except OSError:
-            logger.warning(
-                "a restarted Display will not pause these terminals", exc_info=True
-            )
-
-    @staticmethod
-    def _read(path: Path | None) -> list[str]:
-        if path is None:
-            return []
-        try:
-            saved: object = json.loads(path.read_text())
-        except FileNotFoundError:
-            return []
-        except (OSError, ValueError):
-            logger.warning(
-                "no record of shown terminals; none starts paused", exc_info=True
-            )
-            return []
-        if not isinstance(saved, list):
-            logger.warning("%s holds no list; no terminal starts paused", path)
-            return []
-        return [n for n in cast("list[object]", saved) if isinstance(n, str)]
+    def judge(self, session: str, age_s: float | None, asked_s: float) -> None:
+        """Pause ``session`` if it is at least as old as the Display."""
+        self._pauses.judge(HubScopedKey(self._hub, session), age_s, asked_s)

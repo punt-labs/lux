@@ -2,105 +2,98 @@
 
 from __future__ import annotations
 
-import json
-from typing import TYPE_CHECKING
-
 from punt_lux.display.handoff import Handoff
 from punt_lux.display.terminal.input_pauses import InputPauses
 from punt_lux.display.terminal.remote_pools import RemotePools
 from punt_lux.terminal.snapshot import encode_binary, snapshot_version, tracked_terminal
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
-from punt_lux.wire.stream.frames import Frame, FrameKind
 
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    import pytest
+_HUB = HubId("hub.example.com", 1)
+_OTHER = HubId("other.example.com", 2)
+_HERE = HubScopedKey(_HUB, "t1.1")
 
 
-def test_a_terminal_never_shown_is_not_paused(tmp_path: Path) -> None:
-    shown = InputPauses(tmp_path / "shown.json")
+class _Clock:
+    now = 500.0
 
-    assert not shown.hold_for("t1.1").is_held
-
-
-def test_the_next_process_pauses_what_this_one_showed(tmp_path: Path) -> None:
-    InputPauses(tmp_path / "shown.json").record("t1.1")
-
-    after = InputPauses(tmp_path / "shown.json")
-
-    assert after.hold_for("t1.1").is_held
-    assert not after.hold_for("t1.2").is_held
+    def __call__(self) -> float:
+        return self.now
 
 
-def test_showing_a_terminal_never_pauses_it_in_the_same_process(
-    tmp_path: Path,
-) -> None:
-    shown = InputPauses(tmp_path / "shown.json")
-    hold = shown.hold_for("t1.1")
+def test_only_a_terminal_at_least_as_old_as_the_display_is_paused() -> None:
+    for age, is_held in ((10.0, True), (99.0, True), (9.9, False), (0.0, False)):
+        pauses = InputPauses(_Clock())
 
-    shown.record("t1.1")
+        pauses.judge(_HERE, age, asked_s=10.0)
 
-    assert shown.hold_for("t1.1") is hold
-    assert not hold.is_held
+        assert pauses.hold_for(_HERE).is_held is is_held, age
 
 
-def test_a_record_that_cannot_be_read_pauses_nothing(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    for content in ("{not json", json.dumps({"t1.1": 1})):
-        (tmp_path / "shown.json").write_text(content)
+def test_a_terminal_of_unknown_age_is_paused() -> None:
+    pauses = InputPauses(_Clock())
 
-        assert not InputPauses(tmp_path / "shown.json").hold_for("t1.1").is_held
+    pauses.judge(_HERE, None, asked_s=10.0)
 
-    assert "starts paused" in caplog.text
+    assert pauses.hold_for(_HERE).is_held
 
 
-def test_a_record_that_cannot_be_written_is_reported(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    (tmp_path / "file").write_text("")
+def test_only_the_first_attach_judges_a_terminal() -> None:
+    pauses = InputPauses(_Clock())
+    pauses.judge(_HERE, 1.0, asked_s=10.0)
 
-    InputPauses(tmp_path / "file" / "shown.json").record("t1.1")
+    pauses.judge(_HERE, 900.0, asked_s=20.0)  # a reconnect, much later
 
-    assert "will not pause" in caplog.text
-
-
-def test_the_oldest_names_are_dropped_and_a_reshown_one_is_kept(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "shown.json"
-    path.write_text(json.dumps([f"t1.{n}" for n in range(1024)]))
-    shown = InputPauses(path)
-
-    shown.record("t1.0")
-    shown.record("t2.0")
-
-    after = InputPauses(path)
-    assert after.hold_for("t1.0").is_held
-    assert after.hold_for("t2.0").is_held
-    assert not after.hold_for("t1.1").is_held
+    assert not pauses.hold_for(_HERE).is_held
 
 
-def test_the_pools_record_each_screen_they_adopt(tmp_path: Path) -> None:
-    pools = RemotePools(Handoff.detached(), InputPauses(tmp_path / "shown.json"))
-    session = pools.of(HubId("hub.example.com", 1)).get("t1.1")
+def test_one_session_id_under_two_hubs_is_two_terminals() -> None:
+    pauses = InputPauses(_Clock())
+    neighbour = HubScopedKey(_OTHER, "t1.1")
+
+    pauses.judge(_HERE, 900.0, asked_s=10.0)
+    pauses.judge(neighbour, 1.0, asked_s=10.0)
+
+    assert pauses.hold_for(_HERE).is_held
+    assert not pauses.hold_for(neighbour).is_held
+
+
+def test_running_time_counts_from_when_the_display_started() -> None:
+    clock = _Clock()
+    pauses = InputPauses(clock)
+
+    clock.now += 3.0
+
+    assert pauses.running_s == 3.0
+
+
+def test_the_pools_judge_each_hubs_replica_by_its_daemons_answer() -> None:
+    clock = _Clock()
+    pauses = InputPauses(clock)
+    pools = RemotePools(Handoff.detached(), pauses)
+    clock.now += 10.0
     data = encode_binary(tracked_terminal(20, 4))
-    metadata: dict[str, object] = {
-        "session": "t1.1",
-        "position": 0,
-        "cols": 20,
-        "rows": 4,
-        "snapshot_version": snapshot_version(),
-        "format": "binary",
-        "size": len(data),
-        "channel": 1,
-        "ended": False,
-        "exit_code": None,
-    }
+    answers: tuple[tuple[HubId, dict[str, object], bool], ...] = (
+        (_HUB, {"age_s": 1.0}, False),
+        (_OTHER, {"age_s": 60.0}, True),
+        (HubId("old.example.com", 3), {}, True),  # a daemon that tells no age
+        (HubId("bad.example.com", 4), {"age_s": "1"}, True),
+        (HubId("odd.example.com", 5), {"age_s": -1.0}, True),
+    )
 
-    session.begin(metadata)
-    session.receive(Frame(1, FrameKind.SNAPSHOT, data))
+    for hub, age, _ in answers:
+        session = pools.of(hub).get("t1.1")
+        session.request(1)
+        session.attached(
+            {
+                "session": "t1.1",
+                "snapshot_version": snapshot_version(),
+                "size": len(data),
+                "channel": 1,
+                **age,
+            }
+        )
     pools.close()
 
-    assert InputPauses(tmp_path / "shown.json").hold_for("t1.1").is_held
+    for hub, age, is_held in answers:
+        assert pauses.hold_for(HubScopedKey(hub, "t1.1")).is_held is is_held, age

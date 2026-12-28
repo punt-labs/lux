@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the terminal input hold model and its three fidelity mutants.
+# Verify the terminal input hold model and its four fidelity mutants.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,8 +26,9 @@ MODEL="$ROOT/docs/specs/terminal_input_hold.tex"
 NO_HOLD="$ROOT/docs/specs/terminal_input_hold_no_hold_buggy.tex"
 RESEND_DROPS="$ROOT/docs/specs/terminal_input_hold_resend_drops_buggy.tex"
 FORGETS="$ROOT/docs/specs/terminal_input_hold_forget_restart_buggy.tex"
+RESUME_ALL="$ROOT/docs/specs/terminal_input_hold_resume_all_buggy.tex"
 
-for model in "$MODEL" "$NO_HOLD" "$RESEND_DROPS" "$FORGETS"; do
+for model in "$MODEL" "$NO_HOLD" "$RESEND_DROPS" "$FORGETS" "$RESUME_ALL"; do
   label="$(basename "$model" .tex)"
   log="$LOG_DIR/$label-fuzz.log"
   (cd "${model%/*}" && "$FUZZ" -t "./${model##*/}") >"$log" 2>&1 || fail "$label fuzz" "$log"
@@ -39,12 +40,13 @@ source "$ROOT/scripts/prob_model_check.sh"
 check_model 3 "$NO_HOLD" no-hold-fidelity found 'leaked=ztrue'
 check_model 3 "$RESEND_DROPS" resend-drops-fidelity found 'leaked=ztrue'
 check_model 3 "$FORGETS" forget-restart-fidelity found 'leaked=ztrue'
+check_model 3 "$RESUME_ALL" resume-all-fidelity found 'leaked=ztrue'
 check_model 3 "$MODEL" input-hold-safety 'not found' 'leaked=ztrue'
 check_model 3 "$MODEL" input-hold-deadlock 'not found'
-# Every pause, shared or one terminal's own, can always be lifted.
+# Every terminal's pause can always be lifted.
 log="$LOG_DIR/input-resumes.log"
 (cd "${MODEL%/*}" && "$PROBCLI" "./${MODEL##*/}" -p DEFAULT_SETSIZE 2 \
-  -ctlformula 'AG(EF({held = zfalse & own = {}}))') >"$log" 2>&1 || true
+  -ctlformula 'AG(EF({held = {}}))') >"$log" 2>&1 || true
 grep -q '^CTL Formula TRUE' "$log" || fail 'a held Display cannot resume' "$log"
 echo 'PASS: input-resumes CTL holds'
 echo 'PASS: all terminal input hold model checks'

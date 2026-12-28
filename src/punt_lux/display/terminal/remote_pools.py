@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.connection.link_arrivals import HubTerminalArrival
     from punt_lux.display.handoff import Handoff
-    from punt_lux.display.terminal.input_hold import InputHold
+    from punt_lux.display.terminal.lost_keys import LostKeys
     from punt_lux.display.terminal.remote import RemoteSession
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -42,29 +42,31 @@ class RemotePools:
     def __new__(
         cls,
         handoff: Handoff,
-        pauses: InputPauses | None = None,  # PY-TS-14 OK: None is unsaved
+        pauses: InputPauses | None = None,  # PY-TS-14 OK: None is its own
     ) -> Self:
         self = super().__new__(cls)
         self._handoff = handoff
         self._link_ids = count(1)
         self._pools = {}
         self._themes = ()
-        self._pauses = pauses or InputPauses(None)
+        self._pauses = pauses or InputPauses()
         return self
 
     def of(self, hub: HubId) -> RemotePool:
         """Return ``hub``'s pool, making and dressing it on first use."""
         if (pool := self._pools.get(hub)) is None:
-            pool = RemotePool(self._handoff, hub, self._link_ids, self._pauses)
+            pool = RemotePool(
+                self._handoff, hub, self._link_ids, self._pauses.for_hub(hub)
+            )
             self._pools[hub] = pool
             for theme in self._themes:
                 pool.wear(theme)
         return pool
 
     @property
-    def input_hold(self) -> InputHold:
-        """Return the pause every terminal's input obeys."""
-        return self._pauses.shared
+    def lost_keys(self) -> LostKeys:
+        """Return the watch for keys that no terminal could take."""
+        return self._pauses.keys
 
     def get(self, terminal: HubScopedKey) -> RemoteSession:
         return self.of(terminal.hub).get(terminal.local)
