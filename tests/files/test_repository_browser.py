@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 from collections.abc import Callable, Iterator
+from operator import methodcaller
 from pathlib import Path
 from typing import cast
 from urllib.parse import unquote
@@ -265,17 +266,17 @@ def unreadable(repo: Path) -> Iterator[Path]:
 @pytest.mark.parametrize(
     "act",
     [
-        lambda browser: browser.choose("docs/guide.md"),
-        lambda browser: browser.follow("docs/guide.md", "README.md"),
-        lambda browser: browser.follow("docs/guide.md", "mailto:a@example.com"),
-        lambda browser: browser.open(),
+        methodcaller("choose", "docs/guide.md"),
+        methodcaller("follow", "docs/guide.md", "README.md"),
+        methodcaller("follow", "docs/guide.md", "mailto:a@example.com"),
+        methodcaller("open"),
     ],
     ids=["choose", "follow", "follow-address", "open"],
 )
 def test_an_unreadable_repository_says_so_instead_of_raising(
     browser: RepositoryBrowser,
     request: pytest.FixtureRequest,
-    act: Callable[[RepositoryBrowser], None],
+    act: Callable[[RepositoryBrowser], object],
 ) -> None:
     request.getfixturevalue("unreadable")
 
@@ -288,16 +289,16 @@ def test_an_unreadable_repository_says_so_instead_of_raising(
 @pytest.mark.parametrize(
     "act",
     [
-        lambda browser: browser.choose("docs/guide.md"),
-        lambda browser: browser.follow("docs/guide.md", "README.md"),
-        lambda browser: browser.open(),
+        methodcaller("choose", "docs/guide.md"),
+        methodcaller("follow", "docs/guide.md", "README.md"),
+        methodcaller("open"),
     ],
     ids=["choose", "follow", "open"],
 )
 def test_a_repository_that_has_gone_still_says_why(
     browser: RepositoryBrowser,
     repo: Path,
-    act: Callable[[RepositoryBrowser], None],
+    act: Callable[[RepositoryBrowser], object],
 ) -> None:
     repo.rename(repo.with_name("moved"))
 
