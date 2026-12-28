@@ -43,6 +43,10 @@ class SessionRegistry:
         self._active -= Counter({key: 1})
         return key not in self._active
 
+    def __contains__(self, key: object) -> bool:
+        """Return whether a session is live under ``key``."""
+        return key in self._active
+
     @property
     def count(self) -> int:
         """How many MCP sessions are live right now."""

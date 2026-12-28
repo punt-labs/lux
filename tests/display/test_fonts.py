@@ -98,7 +98,7 @@ def test_every_interface_font_is_hinted_and_has_the_symbols_behind_it(
 ) -> None:
     FontLoader.wear(InterfaceFace.named("inter"))
 
-    assert {flags for _name, flags, _merges in atlas.added} == {FORCE_AUTO_HINT}
+    assert all(flags & FORCE_AUTO_HINT for _name, flags, _merges in atlas.added)
     symbols = [merges for name, _, merges in atlas.added if name.startswith("DejaVu")]
     assert symbols == [True] * 4
 

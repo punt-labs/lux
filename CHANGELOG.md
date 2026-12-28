@@ -4,6 +4,12 @@
 
 ### Added
 
+- A click in a Lux window can wake an idle Claude Code session. Start Claude
+  Code with the Lux channel (see **Claude Code** in the README) and click
+  anything the session listens to; Claude wakes, reads it and acts. Only the
+  session that showed the window wakes. It is off unless you start Claude Code
+  that way. It needs `mcp-proxy`; `lux doctor` says what is missing. Lux's tools
+  keep their direct connection and are no slower.
 - Named terminal programs can appear in **Projects**. Set `project` in
   `terminals.toml` to choose the checkout and starting directory. Reuse a
   name across checkouts or service folders. The picker distinguishes them.
@@ -145,9 +151,15 @@
 - A terminal opened under a remote Hub no longer fails with "unknown session".
   Terminal errors now name the Hub, including when it has no terminal
   connection to the Display.
+- Buttons, text, tables, drawings and markdown code draw Nerd Font icons and
+  almost all emoji instead of `?`, in every interface font and size. Most emoji
+  are in colour; signs such as `⚠️` and `⚙️` have the colour of the text.
 - The terminal daemon and its menu helper show as `luxd-pty` and `luxd-pty-menu`
   in `ps` and `pgrep`. On macOS the installer now finds a running terminal daemon
   and updates it, or says that it was not restarted.
+- Terminals draw most emoji in colour, on macOS and Linux, where many drew blank.
+  Lux now ships the Twemoji font for them. On Linux, `❤️` and `⚠️` no longer have a
+  `�` after them.
 - Terminals on Linux draw the symbols Claude Code uses (`⧉`, `⎿`, `⏵`, `⏺`), and
   most other arrows, shapes and maths symbols, instead of `�`. Lux now ships the
   Noto Sans Symbols and Noto Sans Math fonts for them.

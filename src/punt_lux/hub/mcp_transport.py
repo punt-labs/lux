@@ -62,6 +62,10 @@ class McpHttpTransport:
             raise RuntimeError(msg)
         return cast("MCPServer[object]", server)
 
+    def serves(self, key: str) -> bool:
+        """Return whether a tool session is live under the connection id ``key``."""
+        return self._manager.serves(key)
+
     @property
     def session_count(self) -> int:
         """How many MCP sessions are live — the health probe's ``sessions`` field."""

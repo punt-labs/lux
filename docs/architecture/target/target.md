@@ -371,7 +371,7 @@ Display and pty may both use terminal's headless VT, but never each other.
 Terminal output, snapshots, input and resize travel Display → Hub → luxd-pty
 and back, like any other UI state and interaction. A direct Display-to-luxd-pty
 socket is a latency baseline to measure the Hub path against, not the design.
-The path is always through the Hub that owns the terminal (DES-162).
+The path is always through the Hub that owns the terminal (DES-163).
 
 ### Mesh (reserved)
 

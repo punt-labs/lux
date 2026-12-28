@@ -63,7 +63,7 @@ def test_an_icon_comes_from_the_bundled_face(
     codepoint: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     every_face = _load(monkeypatch)
-    only_icons = (FallbackFace(str(FallbackFonts.ICONS)),)
+    only_icons = (FallbackFace(str(FontLoader.ICONS)),)
     monkeypatch.setattr(FallbackFonts, "FACES", only_icons)
     bundled = _load(monkeypatch)
     imgui.new_frame()
@@ -116,7 +116,7 @@ def test_a_missing_icon_file_is_named_once_and_the_others_still_load(
 def test_the_bundled_face_leaves_out(
     codepoints: range | tuple[int, ...], atlas: imgui.ImFontAtlas
 ) -> None:
-    face = atlas.add_font_from_file_ttf(str(FallbackFonts.ICONS), 13.0)
+    face = atlas.add_font_from_file_ttf(str(FontLoader.ICONS), 13.0)
 
     assert face.is_glyph_in_font(_ICONS["git branch"])
     assert [hex(c) for c in codepoints if face.is_glyph_in_font(c)] == []
@@ -140,7 +140,7 @@ def test_the_bundled_face_leaves_out(
     ],
 )
 def test_the_notice_beside_the_face_credits(credit: str) -> None:
-    notice = (FallbackFonts.ICONS.parent / "NOTICE.txt").read_text(encoding="utf-8")
+    notice = (FontLoader.ICONS.parent / "NOTICE.txt").read_text(encoding="utf-8")
 
     assert credit in notice
 
@@ -150,7 +150,7 @@ def test_the_notice_beside_the_face_credits(credit: str) -> None:
     [("LICENSE", "The MIT License"), ("Apache-2.0.txt", "Apache License")],
 )
 def test_the_licences_the_notice_refers_to_ship_with_it(name: str, title: str) -> None:
-    folder = FallbackFonts.ICONS.parent
+    folder = FontLoader.ICONS.parent
 
     assert name in (folder / "NOTICE.txt").read_text(encoding="utf-8")
     assert title in (folder / name).read_text(encoding="utf-8")
