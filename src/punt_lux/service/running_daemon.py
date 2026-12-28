@@ -51,7 +51,8 @@ class RunningDaemon:
             text=True,
             check=True,
         ).stdout.splitlines()
-        helpers = ("punt_lux.pty.menu_entry", "--rehearse")
+        # A helper shows its command until it has named itself.
+        helpers = ("luxd-pty-menu", "punt_lux.pty.menu_entry", "--rehearse")
         return sum(
             1
             for line in listed

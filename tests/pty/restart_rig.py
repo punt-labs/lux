@@ -50,6 +50,7 @@ _STARTUP_S = 30.0
 _PROBE_TIMEOUT_S = 1.0
 _LOG_TAIL_LINES = 40
 _HELPER_MODULE = "punt_lux.pty.menu_entry"
+_HELPER_TITLE = "luxd-pty-menu"
 _DAEMON_MAIN = (
     "import sys; from punt_lux.pty.__main__ import PtyEntryPoint; "
     "sys.argv = ['luxd-pty', '--socket', sys.argv[1]]; PtyEntryPoint.main()"
@@ -338,7 +339,8 @@ class ChildProcess:
     _name: str
     _log: Path
     _process: subprocess.Popen[bytes]
-    __slots__ = ("_log", "_name", "_process")
+    _watchdogs: tuple[subprocess.Popen[bytes], ...]  # none where the kernel does it
+    __slots__ = ("_log", "_name", "_process", "_watchdogs")
 
     def __new__(
         cls, name: str, argv: list[str], environment: dict[str, str], log: Path
@@ -357,8 +359,9 @@ class ChildProcess:
                 start_new_session=True,
                 preexec_fn=cls._die_with_parent if cls._asks_kernel() else None,
             )
+        self._watchdogs = ()
         if not cls._asks_kernel():
-            cls._start_watchdog(self._process.pid)
+            self._watchdogs = (cls._start_watchdog(self._process.pid),)
         return self
 
     @staticmethod
@@ -367,9 +370,9 @@ class ChildProcess:
         return sys.platform == "linux" and not os.environ.get(WATCHDOG_ENVIRONMENT)
 
     @staticmethod
-    def _start_watchdog(child: int) -> None:
+    def _start_watchdog(child: int) -> subprocess.Popen[bytes]:
         """Start a process that kills the child's group once this run is gone."""
-        subprocess.Popen(
+        return subprocess.Popen(
             [
                 sys.executable,
                 "-m",
@@ -436,7 +439,7 @@ class ChildProcess:
         """Send SIGTERM and wait; escalate to SIGKILL when it does not end."""
         self._process.terminate()
         try:
-            self._process.wait(timeout=timeout)
+            self._wait(timeout)
         except subprocess.TimeoutExpired:
             self.kill()
 
@@ -453,7 +456,7 @@ class ChildProcess:
         """
         self._process.terminate()
         try:
-            status = self._process.wait(timeout=timeout)
+            status = self._wait(timeout)
         except subprocess.TimeoutExpired:
             self.kill()
             raise AssertionError(
@@ -474,7 +477,15 @@ class ChildProcess:
         """SIGKILL the process and wait for it; an ended process is left alone."""
         self._process.kill()
         with contextlib.suppress(subprocess.TimeoutExpired):
-            self._process.wait(timeout=10)
+            self._wait(10)
+
+    def _wait(self, timeout: float) -> int:
+        """Collect the process and then its watchdog; return its exit status."""
+        status = self._process.wait(timeout=timeout)
+        for watchdog in self._watchdogs:
+            watchdog.kill()
+            watchdog.wait()
+        return status
 
 
 @final
@@ -767,27 +778,19 @@ class DaemonProcess:
     def helper_pids(self) -> tuple[int, ...]:
         """Return the pids of this daemon's menu helper.
 
-        A helper is a process run as ``-m punt_lux.pty.menu_entry <daemon pid>``:
-        the module and the last argument are matched whole, so a daemon whose pid
-        is a prefix of another's never claims the other's helper.
+        A child shows as its module until it has named itself.
         """
         listing = subprocess.run(
-            ["/bin/ps", "-axww", "-o", "pid=,command="],
+            ["/bin/ps", "-axww", "-o", "ppid=,pid=,command="],
             capture_output=True,
             text=True,
             check=True,
         ).stdout
         found: list[int] = []
         for line in listing.splitlines():
-            pid, _, command = line.strip().partition(" ")
-            words = command.split()
-            is_helper = (
-                "-m" in words
-                and words[words.index("-m") + 1 : words.index("-m") + 2]
-                == [_HELPER_MODULE]
-                and words[-1] == str(self._child.pid)
-            )
-            if is_helper:
+            parent, pid, *words = line.split()
+            is_helper = _HELPER_MODULE in words or _HELPER_TITLE in words
+            if int(parent) == self._child.pid and is_helper:
                 found.append(int(pid))
         return tuple(found)
 
@@ -822,7 +825,8 @@ class DaemonProcess:
         self._child.kill()
         self._family.signal_seen(helpers, signal.SIGKILL)
         assert wait_until(
-            lambda: self._child.has_exited() and not self.helper_pids(), 10.0
+            lambda: self._child.has_exited() and not any(map(_is_alive, helpers)),
+            10.0,
         ), self._child.describe(f"daemon or helper {helpers} survived SIGKILL")
 
     def reap(self) -> tuple[int, ...]:
