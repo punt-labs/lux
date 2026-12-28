@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import socket
 import ssl
-from typing import Self, final
+from typing import Literal, Self, final
 
 from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.handshake_outcome import (
@@ -44,17 +44,20 @@ class CrossHostConnector:
     __slots__ = ("_handshake", "_host", "_port", "_ssl_context")
 
     def __new__(
-        cls, *, host: str, port: int, ssl_context: ssl.SSLContext, name: str
+        cls,
+        *,
+        host: str,
+        port: int,
+        ssl_context: ssl.SSLContext,
+        name: str,
+        kind: Literal["hub", "terminal"] = "hub",
     ) -> Self:
         self = super().__new__(cls)
         self._require_verifying(ssl_context)
         self._host = host
         self._port = port
         self._ssl_context = ssl_context
-        # Always kind="hub": the cross-host listener refuses kind="test" (T6),
-        # so a remote link never declares it. The composed connector supplies
-        # the identity and the transport-agnostic Ready/Connect exchange.
-        self._handshake = HandshakeConnector(name=name, kind="hub")
+        self._handshake = HandshakeConnector(name=name, kind=kind)
         return self
 
     @staticmethod

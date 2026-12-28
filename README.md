@@ -241,6 +241,26 @@ processes. A remote Hub reaches the Display as described in
 If the Hub restarts, the terminal shows as disconnected and
 drops keystrokes until it reconnects to the same shell and recovers its history.
 
+### Connect a Hub to a Display on a private network
+
+A remote Hub can send both scenes and terminal traffic directly to the Display
+over mutual TLS, without SSH. Run `luxd-display` and `luxd-hub` with these five
+options, or set their `LUX_DISPLAY_TLS_` environment equivalents:
+
+| Flag | Environment | Value |
+| --- | --- | --- |
+| `--display-tls-host` | `LUX_DISPLAY_TLS_HOST` | Private bind address on the Display; the Display certificate's host name on the Hub |
+| `--display-tls-port` | `LUX_DISPLAY_TLS_PORT` | Same TCP port on both machines |
+| `--display-tls-ca` | `LUX_DISPLAY_TLS_CA` | PEM bundle for the trusted private CA |
+| `--display-tls-cert` | `LUX_DISPLAY_TLS_CERT` | This machine's PEM certificate chain |
+| `--display-tls-key` | `LUX_DISPLAY_TLS_KEY` | This machine's PEM private key |
+
+Keep the port on the LAN or private VPN; do not forward it from the internet.
+Use a Hub certificate whose DNS SAN matches its Hub hostname. With none of
+these options set, Lux keeps using the local Unix socket. Enabling TLS on the
+Display leaves that socket available for local Hubs and does not expose MCP,
+REST, or WebSocket endpoints.
+
 ## Files
 
 Choose **Services**, your computer, **Files** and a project to read it in Lux.
