@@ -54,8 +54,10 @@ class CellEnds:
         if "|" not in text:
             return text
         # A parser, so that a table quoted in a code block is left as written.
-        # Only its blocks are read, and its inline pass is slow on crafted cells.
-        parser = MarkdownIt("commonmark").enable("table").disable("inline")
+        # Only its blocks are read, so only the steps up to them run: the pass over
+        # each cell's text is slow on crafted cells.
+        parser = MarkdownIt("commonmark").enable("table")
+        parser.core.ruler.enableOnly(["normalize", "block"])
         tokens = parser.parse(text)
         rows = {t.map[0] for t in tokens if t.type == "tr_open" and t.map}
         lines = text.split("\n")
