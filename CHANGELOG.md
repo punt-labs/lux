@@ -209,6 +209,9 @@
   Nothing is replayed. A reconnect you did not type across needs no action.
   Keys typed while a resize makes the service send the screen again are now
   delivered instead of dropped.
+  A restarted Display also pauses each terminal an earlier one showed, because
+  keys pressed while it was not running are lost; press Ctrl+Shift+Space once
+  you have checked the line. Terminals opened afterwards are not paused.
 - A terminal opened under a remote Hub no longer fails with "unknown session".
   Terminal errors now name the Hub, including when it has no terminal
   connection to the Display.

@@ -13267,6 +13267,10 @@ its beginning, followed by Enter.
 3. Only Ctrl+Shift+Space resumes, where a ready terminal shows the notice, and
    only once every key is up. Nothing is buffered or replayed.
 4. A screen being sent again on the same stream stays up and takes input.
+5. A Display records the session id of every screen it shows. A new Display
+   process starts each recorded terminal paused on its own, until
+   Ctrl+Shift+Space while it is on screen. Keys that terminal refuses do not
+   pause the others, so a terminal created afterwards is never delayed.
 
 The model is `docs/specs/terminal_input_hold.tex`.
 
@@ -13274,7 +13278,12 @@ The model is `docs/specs/terminal_input_hold.tex`.
 command. *Resume on Enter:* Enter is what must not get through. *Pause only the
 terminal that lost the key:* typing can move to another shell mid-command.
 *A resume button:* Space or Enter on a focused button would resume by accident.
+*Pause after a restart only if a key is seen:* keys pressed while no window
+exists are never seen, and live traces leaked a command suffix and a lone Enter.
+*Ask the terminal daemon whether a session had a viewer:* it changes the stream
+protocol and needs the daemon restarted, which ends its shells.
 
 **Consequences.** A new terminal typed into before it is ready also pauses.
-Unrelated output can hide an in-flight loss. The pause is not saved across a
-Display restart.
+Unrelated output can hide an in-flight loss. Every Display restart costs one
+chord, even when nothing was typed. The record is local to one Display, so a
+Display without it pauses no restored terminal.

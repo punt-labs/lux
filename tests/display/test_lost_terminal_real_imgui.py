@@ -10,6 +10,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.handoff import Handoff
 from punt_lux.display.keys.key_claims import KeyClaims
+from punt_lux.display.terminal.input_pauses import InputPauses
 from punt_lux.display.terminal.painter import Painter
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
@@ -32,8 +33,8 @@ _NEIGHBOUR = HubId("hub.example.com", 6000)  # another Hub on the same host
 class _Shells:
     """Two hosts' terminals tiled side by side, and what each shell was sent."""
 
-    def __init__(self, display: RealImguiPopups) -> None:
-        self.display = display
+    def __init__(self, display: RealImguiPopups, pauses: InputPauses) -> None:
+        self.display, self._pauses = display, pauses
         self._sent: dict[str, list[Frame]] = {}
         self._sessions: dict[str, RemoteSession] = {}
 
@@ -41,7 +42,7 @@ class _Shells:
         if name not in self._sessions:
             sent = self._sent.setdefault(name, [])
             self._sessions[name] = RemoteSession(
-                name, sent.append, host=name, input_hold=RemoteSessions.input_hold()
+                name, sent.append, host=name, pauses=self._pauses
             )
             self._sessions[name]._phase = RemotePhase.READY
         return self._sessions[name]
@@ -98,8 +99,9 @@ def shells(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Shells]:
     display.declare(_HERE, "here-id")
     display.declare(_RESTARTED, "here-id")
     display.declare(_NEIGHBOUR, "neighbour-id")
-    desk = _Shells(display)
-    pools = RemotePools(Handoff.detached())
+    pauses = InputPauses(None)
+    desk = _Shells(display, pauses)
+    pools = RemotePools(Handoff.detached(), pauses)
     monkeypatch.setattr(RemoteSessions, "_pools", pools)
     monkeypatch.setattr(RemoteSessions, "get", desk.session)
     desk.show("there", OTHER_HUB)

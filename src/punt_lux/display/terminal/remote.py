@@ -10,7 +10,7 @@ from typing import Self, cast
 
 from imgui_bundle import ImVec2, imgui
 
-from punt_lux.display.terminal.input_hold import InputHold
+from punt_lux.display.terminal.input_pauses import InputPauses
 from punt_lux.display.terminal.pane_input import PaneInput
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.terminal_journal import TerminalJournal
@@ -52,7 +52,7 @@ class RemoteSession:
         *,
         host: str,
         hub_pid: int = 0,
-        input_hold: InputHold | None = None,  # PY-TS-14 OK: None is a hold of its own
+        pauses: InputPauses | None = None,  # PY-TS-14 OK: None is its own, unsaved
     ) -> Self:
         AttachRequest(1, name)  # apply the daemon's public boundary locally
         self = super().__new__(cls)
@@ -68,7 +68,7 @@ class RemoteSession:
         self._shown_at = 0.0
         hub = f"Hub {PeerText(host).logged()} (pid {hub_pid})"
         self._journal = TerminalJournal(f"Terminal {name} of {hub}")
-        self._input = PaneInput(input_hold or InputHold())
+        self._input = PaneInput(pauses or InputPauses(None), name)
         self._is_resyncing = False
         return self
 

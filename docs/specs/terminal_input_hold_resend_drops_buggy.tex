@@ -8,7 +8,7 @@
 The counterexample: a screen being sent again discards keys and pauses nothing.
 
 Source of record: \verb|display/terminal/input_hold.py|,
-\verb|display/terminal/pane_input.py| and
+\verb|display/terminal/pane_input.py|, \verb|display/terminal/input_pauses.py| and
 \verb|display/terminal/remote.py|. Check with:
 \begin{verbatim}
 fuzz -t <this file>
@@ -17,7 +17,14 @@ probcli <this file> -model_check -nodead -goal "leaked=ztrue" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
-A pane is down (not attached), unseen (ready but not yet on screen), up, or
+A Display process that starts again has forgotten every pause, and cannot know
+what was typed while it was not running. It keeps only \verb|shown|, the panes
+whose screen was ever up, and starts each of those paused on its own
+(\verb|own|). \verb|suspect| records the panes that may hold part of a line whose
+rest was lost that way. A pane created later is in neither, and what a restored
+pane refuses does not pause it.
+
+A pane is absent (not yet created), down (not attached), unseen (ready but not yet on screen), up, or
 resending (attached, its screen being sent again). The user types into the
 focused pane; focus may move at any time. \verb|lost| records that a key has
 been discarded since the user last resumed, and \verb|leaked| that a later key
@@ -30,7 +37,7 @@ of that typing reached a shell.
 ZBOOL ::= ztrue | zfalse
 \end{zed}
 \begin{zed}
-LINK ::= down | unseen | up | resend
+LINK ::= absent | down | unseen | up | resend
 \end{zed}
 \begin{schema}{Terminals}
 link : PANE \fun LINK \\
@@ -38,14 +45,16 @@ focus : PANE \\
 held : ZBOOL \\
 flight : \power PANE \\
 lost : ZBOOL \\
+shown, own, suspect : \power PANE \\
 leaked : ZBOOL
 \end{schema}
 \begin{schema}{Init}
 Terminals'
 \where
-link' = \{p : PANE @ p \mapsto up\} \\
+link' = \{p : PANE @ p \mapsto absent\} \\
 held' = zfalse \land flight' = \emptyset \\
-lost' = zfalse \land leaked' = zfalse
+lost' = zfalse \land leaked' = zfalse \\
+shown' = \emptyset \land own' = \emptyset \land suspect' = \emptyset
 \end{schema}
 \begin{schema}{Focus}
 \Delta Terminals \\
@@ -53,15 +62,18 @@ p? : PANE
 \where
 focus' = p? \\
 link' = link \land held' = held \land flight' = flight \\
-lost' = lost \land leaked' = leaked
+lost' = lost \land leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{Deliver}
 \Delta Terminals
 \where
 held = zfalse \land link(focus) \in \{up\} \\
+focus \notin own \\
 flight' = flight \cup \{focus\} \\
-leaked' = \IF lost = ztrue \THEN ztrue \ELSE leaked \\
-link' = link \land focus' = focus \land held' = held \land lost' = lost
+leaked' = \IF lost = ztrue \lor focus \in suspect \THEN ztrue \ELSE leaked \\
+link' = link \land focus' = focus \land held' = held \land lost' = lost \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{Discard}
 \Delta Terminals
@@ -70,7 +82,8 @@ held = ztrue \lor link(focus) \in \{down, unseen, resend\} \\
 lost' = ztrue \\
 held' = \IF link(focus) = resend \THEN held \ELSE ztrue \\
 link' = link \land focus' = focus \land flight' = flight \\
-leaked' = leaked
+leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{Answer}
 \Delta Terminals \\
@@ -79,16 +92,18 @@ p? : PANE
 p? \in flight \land link(p?) = up \\
 flight' = flight \setminus \{p?\} \\
 link' = link \land focus' = focus \land held' = held \\
-lost' = lost \land leaked' = leaked
+lost' = lost \land leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{DisconnectIdle}
 \Delta Terminals \\
 p? : PANE
 \where
-p? \notin flight \\
+p? \notin flight \land link(p?) \neq absent \\
 link' = link \oplus \{p? \mapsto down\} \\
 focus' = focus \land held' = held \land flight' = flight \\
-lost' = lost \land leaked' = leaked
+lost' = lost \land leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{DisconnectUnanswered}
 \Delta Terminals \\
@@ -98,7 +113,8 @@ p? \in flight \\
 link' = link \oplus \{p? \mapsto down\} \\
 flight' = flight \setminus \{p?\} \\
 lost' = ztrue \land held' = ztrue \\
-focus' = focus \land leaked' = leaked
+focus' = focus \land leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{Reattach}
 \Delta Terminals \\
@@ -107,7 +123,8 @@ p? : PANE
 link(p?) = down \\
 link' = link \oplus \{p? \mapsto unseen\} \\
 focus' = focus \land held' = held \land flight' = flight \\
-lost' = lost \land leaked' = leaked
+lost' = lost \land leaked' = leaked \\
+shown' = shown \cup \{p?\} \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{Painted}
 \Delta Terminals \\
@@ -116,7 +133,8 @@ p? : PANE
 link(p?) = unseen \\
 link' = link \oplus \{p? \mapsto up\} \\
 focus' = focus \land held' = held \land flight' = flight \\
-lost' = lost \land leaked' = leaked
+lost' = lost \land leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{Resend}
 \Delta Terminals \\
@@ -125,7 +143,8 @@ p? : PANE
 link(p?) = up \\
 link' = link \oplus \{p? \mapsto resend\} \\
 focus' = focus \land held' = held \land flight' = flight \\
-lost' = lost \land leaked' = leaked
+lost' = lost \land leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{ResendDone}
 \Delta Terminals \\
@@ -134,14 +153,38 @@ p? : PANE
 link(p?) = resend \\
 link' = link \oplus \{p? \mapsto up\} \\
 focus' = focus \land held' = held \land flight' = flight \\
-lost' = lost \land leaked' = leaked
+lost' = lost \land leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
 \end{schema}
 \begin{schema}{Resume}
+\Delta Terminals \\
+seen? : \power PANE
+\where
+held = ztrue \lor focus \in own \\
+link(focus) = up \land focus \in seen? \\
+seen? \subseteq \{p : PANE | link(p) = up\} \\
+held' = zfalse \land lost' = zfalse \\
+own' = own \setminus seen? \land suspect' = suspect \setminus seen? \\
+link' = link \land focus' = focus \land flight' = flight \\
+shown' = shown \land leaked' = leaked
+\end{schema}
+\begin{schema}{Create}
+\Delta Terminals \\
+p? : PANE
+\where
+link(p?) = absent \\
+link' = link \oplus \{p? \mapsto down\} \\
+focus' = focus \land held' = held \land flight' = flight \\
+lost' = lost \land leaked' = leaked \\
+shown' = shown \land own' = own \land suspect' = suspect
+\end{schema}
+\begin{schema}{RestartDisplay}
 \Delta Terminals
 \where
-held = ztrue \land link(focus) = up \\
-held' = zfalse \land lost' = zfalse \\
-link' = link \land focus' = focus \land flight' = flight \\
-leaked' = leaked
+link' = \{p : PANE @ p \mapsto
+    (\IF link(p) = absent \THEN absent \ELSE down)\} \\
+held' = zfalse \land lost' = zfalse \land flight' = \emptyset \\
+own' = shown \land suspect' = shown \\
+focus' = focus \land shown' = shown \land leaked' = leaked
 \end{schema}
 \end{document}

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import imgui_bundle
 
+from punt_lux.display.terminal.input_pauses import InputPauses
 from punt_lux.display.terminal.remote_pools import RemotePools
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 
@@ -21,7 +22,7 @@ class TerminalActivity:
     @staticmethod
     def install(handoff: Handoff) -> RemotePools:
         """Make the replicas the paint callbacks reach, fed through ``handoff``."""
-        pools = RemotePools(handoff)
+        pools = RemotePools(handoff, InputPauses.at_home())
         RemoteSessions.install(pools)
         return pools
 
