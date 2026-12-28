@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.link_arrivals import TerminalOffered
 from punt_lux.display.terminal.idling_decision import IdlingDecision
+from punt_lux.display.terminal.input_hold import InputHold
 from punt_lux.display.terminal.remote_pool import RemotePool
 
 if TYPE_CHECKING:
@@ -29,22 +30,29 @@ class RemotePools:
     _handoff: Handoff
     _pools: dict[HubId, RemotePool]
     _themes: tuple[ThemeName, ...]  # empty until the Display is dressed
-    __slots__ = ("_handoff", "_pools", "_themes")
+    _input_hold: InputHold  # one for all: typing can move between Hubs
+    __slots__ = ("_handoff", "_input_hold", "_pools", "_themes")
 
     def __new__(cls, handoff: Handoff) -> Self:
         self = super().__new__(cls)
         self._handoff = handoff
         self._pools = {}
         self._themes = ()
+        self._input_hold = InputHold()
         return self
 
     def of(self, hub: HubId) -> RemotePool:
         """Return ``hub``'s pool, making and dressing it on first use."""
         if (pool := self._pools.get(hub)) is None:
-            pool = self._pools[hub] = RemotePool(self._handoff, hub)
+            pool = self._pools[hub] = RemotePool(self._handoff, hub, self._input_hold)
             for theme in self._themes:
                 pool.wear(theme)
         return pool
+
+    @property
+    def input_hold(self) -> InputHold:
+        """Return the pause every terminal's input obeys."""
+        return self._input_hold
 
     def get(self, terminal: HubScopedKey) -> RemoteSession:
         return self.of(terminal.hub).get(terminal.local)

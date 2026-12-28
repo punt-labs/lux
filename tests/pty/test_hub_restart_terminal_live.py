@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import shlex
+import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
 from typing import Self, cast
+from unittest.mock import Mock
 
 import pytest
 
 pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
+from imgui_bundle import imgui
+
+from punt_lux.display.terminal.painter import Painter
 from punt_lux.display.terminal.remote_phase import RemotePhase
+from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.terminal.output import SessionSnapshot
 from punt_lux.terminal.snapshot import snapshot_version
@@ -22,6 +28,7 @@ from punt_lux.wire.stream.frames import Frame, FrameKind
 from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
 from punt_lux.wire.stream.session_requests import ListRequest
+from tests.display.real_imgui_popups import RealImguiPopups
 from tests.pty.restart_rig import DaemonProcess, HubProcess, Sandbox, wait_until
 from tests.pty.terminal_rig import TerminalRig
 from tests.pty.tunnel_display import TunnelDisplay, remember_machine_name
@@ -209,3 +216,109 @@ def test_hub_restart_reattaches_display_to_full_checkpoint(
         assert [contents.index(marker) for marker in markers] == sorted(
             contents.index(marker) for marker in markers
         )
+
+
+class _Keyboard:
+    """Type into the Display's focused terminal, pumping its link every frame."""
+
+    display: RealImguiPopups
+    rig: TerminalRig
+
+    def __new__(cls, display: RealImguiPopups, rig: TerminalRig) -> Self:
+        self = super().__new__(cls)
+        self.display = display
+        self.rig = rig
+        return self
+
+    def step(self) -> None:
+        self.rig.pump()
+        self.display.frames(1)
+        time.sleep(0.002)
+
+    def type(self, text: str) -> None:
+        io = imgui.get_io()
+        for char in text:
+            if char == "\r":
+                io.add_key_event(imgui.Key.enter, True)
+                self.step()
+                io.add_key_event(imgui.Key.enter, False)
+            else:
+                io.add_input_character(ord(char))
+            self.step()
+
+    def type_until(self, check: Callable[[], bool], line: str) -> int:
+        """Type ``line`` over and over until ``check``; return the bytes typed."""
+        typed = 0
+        deadline = time.monotonic() + 30
+        while not check():
+            assert time.monotonic() < deadline, "the terminal did not get there"
+            self.type(line)
+            typed += len(line)
+        return typed
+
+    def resume(self) -> None:
+        io = imgui.get_io()
+        for down in (True, False):
+            io.add_key_event(imgui.Key.mod_ctrl, down)
+            io.add_key_event(imgui.Key.mod_shift, down)
+            io.add_key_event(imgui.Key.space, down)
+            for _ in range(4):
+                self.step()
+
+
+def test_typing_across_a_hub_restart_sends_the_shell_no_part_of_a_command(
+    restart: _Restart, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the PTY receives is what was typed before the Hub went, and no more."""
+    monkeypatch.setenv("HOME", str(restart.sandbox.home))
+    monkeypatch.setattr(Painter, "paint", Mock())
+    received = restart.sandbox.home / "received-bytes"
+    with ExitStack() as cleanup:
+        display = RealImguiPopups(monkeypatch)
+        cleanup.callback(display.destroy)
+        with ExitStack() as first_hub:
+            restart.start_hub(first_hub)
+            name = restart.daemon.open_terminal()
+            rig = TerminalRig(restart.display)
+            cleanup.callback(rig.close)
+            monkeypatch.setattr(RemoteSessions, "get", rig.get)
+            replica = rig.get(name)
+            _pump_until(rig, lambda: replica.phase is RemotePhase.READY)
+            record = f"stty raw -echo; exec tee {shlex.quote(str(received))}"
+            replica.write(f"exec sh -c {shlex.quote(record)}\r".encode())
+            _pump_until(rig, received.exists)
+            spec: dict[str, object] = {"kind": "terminal", "id": "t", "session": name}
+            display.show_wire("shell", spec)
+            keyboard = _Keyboard(display, rig)
+            for _ in range(10):
+                keyboard.step()
+            display.click_in("shell", dx=60, dy=60)
+            keyboard.type("before ")
+            _pump_until(rig, lambda: received.read_bytes() == b"before ")
+
+        command = "rm -rf scratch\r"
+        typed = keyboard.type_until(
+            lambda: replica.phase is RemotePhase.DISCONNECTED, command
+        )
+        for _ in range(4):  # and on while the Hub is down
+            keyboard.type(command)
+            typed += len(command)
+        with ExitStack() as second_hub:
+            restart.start_hub(second_hub)
+            typed += keyboard.type_until(
+                lambda: replica.phase is RemotePhase.READY, command
+            )
+            for _ in range(8):  # typing goes on well after the screen is back
+                keyboard.type(command)
+                typed += len(command)
+            for _ in range(100):
+                keyboard.step()
+            got = received.read_bytes()
+            print(f"typed {typed} bytes across the restart; PTY received {got!r}")
+            assert got == b"before "
+
+            keyboard.resume()
+            keyboard.type("fresh\r")
+            _pump_until(rig, lambda: received.read_bytes().endswith(b"fresh\r"))
+            print(f"after Ctrl+Shift+Space, PTY received {received.read_bytes()!r}")
+            assert received.read_bytes() == b"before fresh\r"

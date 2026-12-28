@@ -29,6 +29,7 @@ from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
+    from punt_lux.display.terminal.input_hold import InputHold
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.messages.menu import ThemeName
     from punt_lux.wire.stream.rename_request import RenameAnswer
@@ -50,8 +51,14 @@ class RemotePool:
     _theme: ThemeName
     _is_dressed: bool  # ``_theme`` is the Display's own, not the default
     _colours: TerminalColours
+    _input_hold: InputHold | None  # the Display's one, shared by every Hub's pool
 
-    def __new__(cls, handoff: Handoff, hub: HubId) -> Self:
+    def __new__(
+        cls,
+        handoff: Handoff,
+        hub: HubId,
+        input_hold: InputHold | None = None,  # PY-TS-14 OK: None is each its own
+    ) -> Self:
         self = super().__new__(cls)
         self._host = hub.hostname
         self._link = PoolLink(handoff, hub)
@@ -64,6 +71,7 @@ class RemotePool:
         self._last_output_at = 0
         self._theme, self._is_dressed = "dark", False
         self._colours = TerminalColours.named(self._theme)
+        self._input_hold = input_hold
         return self
 
     def pump_frame(self) -> IdlingDecision:
@@ -85,7 +93,13 @@ class RemotePool:
     def get(self, name: str) -> RemoteSession:
         if (existing := self._sessions.get(name)) is not None:
             return existing
-        session = RemoteSession(name, self._link.send, self._colours, host=self._host)
+        session = RemoteSession(
+            name,
+            self._link.send,
+            self._colours,
+            host=self._host,
+            input_hold=self._input_hold,
+        )
         self._sessions[name] = session
         if self._is_dressed:
             self._link.want(has_replicas=True)
@@ -225,14 +239,22 @@ class RemotePool:
         ready = self._requests.ready
         pending = self._requests.receive(data)
         if not ready and self._requests.ready:
-            self._link.establish()
-            self._declare()
-            for session in self._sessions.values():
-                self._attach(session)
+            self._serve()
         elif pending is not None:
-            if pending.channel in self._channels:
-                raise ValueError("duplicate terminal channel")
-            self._channels[pending.channel] = pending
+            self._bind(pending)
+
+    def _serve(self) -> None:
+        """Attach every replica, now the daemon has accepted the hello."""
+        self._link.establish()
+        self._declare()
+        for session in self._sessions.values():
+            self._attach(session)
+
+    def _bind(self, session: RemoteSession) -> None:
+        """Route the channel the daemon gave ``session`` to it."""
+        if session.channel in self._channels:
+            raise ValueError("duplicate terminal channel")
+        self._channels[session.channel] = session
 
     def _failed(self, error: Exception) -> None:
         """Ask for a redial after a stream the daemon should not have sent.

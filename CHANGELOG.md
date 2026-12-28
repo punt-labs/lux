@@ -148,6 +148,12 @@
 
 ### Fixed
 
+- Typing across a terminal reconnect no longer sends the rest of a command,
+  or Enter, to a shell. If a key is discarded because a terminal is unavailable,
+  every terminal pauses and says so; press Ctrl+Shift+Space to type again.
+  Nothing is replayed. A reconnect you did not type across needs no action.
+  Keys typed while a resize makes the service send the screen again are now
+  delivered instead of dropped.
 - A terminal opened under a remote Hub no longer fails with "unknown session".
   Terminal errors now name the Hub, including when it has no terminal
   connection to the Display.

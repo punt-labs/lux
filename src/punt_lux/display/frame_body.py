@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.menus.hidden_id import MenuHiddenId
+from punt_lux.display.terminal.remote_sessions import RemoteSessions
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -90,6 +91,7 @@ class FrameBody:
         if not self._scenes.departure.lost.holds(frame.hub, scene_id):
             self._paint_scene(frame, scene_id)
             return
+        RemoteSessions.input_hold().unavailable()
         imgui.text_wrapped(
             f"Unavailable: lost contact with the Hub on {frame.hub.hostname}."
         )
