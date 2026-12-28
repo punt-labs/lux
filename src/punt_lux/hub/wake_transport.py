@@ -17,6 +17,7 @@ from punt_lux.hub.wake_pairing import WakePairing
 from punt_lux.kernel.claude_process import ClaudeProcess
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.peer_text import PeerText
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.scope import Scope
 
 if TYPE_CHECKING:
@@ -100,6 +101,8 @@ class WakeTransport:
         logger.info("wake connected for %s", connection)
         try:
             await lease.hold(channel.run())
+        except ProgrammerError:
+            raise
         except Exception:
             # The proxy dials again when the socket closes, which starts a
             # fresh renewal; left open, the session would lapse unnoticed.

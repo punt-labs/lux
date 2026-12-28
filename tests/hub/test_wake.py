@@ -6,6 +6,7 @@ declares its Claude Code process, and a real WebSocket speaking MCP to /wake.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import threading
@@ -22,14 +23,17 @@ from mcp.client.streamable_http import streamable_http_client
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from websockets.asyncio.client import ClientConnection, connect
+from websockets.exceptions import ConnectionClosed
 
 from punt_lux.hub import hub_lifecycle
 from punt_lux.hub.inbox import offer
+from punt_lux.hub.inbox_registry import InboxRegistry
 from punt_lux.hub.luxd import build_app
 from punt_lux.hub.notice_schedule import NoticeSchedule
 from punt_lux.hub.wake_transport import WakeTransport
 from punt_lux.kernel.claude_process import ClaudeProcess
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.model.messages.observer import ObserverMessage
 
@@ -38,7 +42,10 @@ pytestmark = pytest.mark.integration
 
 @contextmanager
 def _running_luxd() -> Generator[int]:
-    config = uvicorn.Config(build_app(), host="127.0.0.1", port=0, log_level="warning")
+    # log_config=None as luxd runs it, so server errors reach the log capture.
+    config = uvicorn.Config(
+        build_app(), host="127.0.0.1", port=0, log_level="warning", log_config=None
+    )
     server = uvicorn.Server(config)
     thread = threading.Thread(target=lambda: anyio.run(server.serve), daemon=True)
     thread.start()
@@ -175,6 +182,45 @@ def test_a_failed_lease_renewal_ends_the_socket_and_says_so(
     with _running_luxd() as port:
         assert anyio.run(_drive, port) == 1011
     assert "wake connection failed" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("owner", "method"),
+    [(type(hub_lifecycle), "contact"), (InboxRegistry, "watch")],
+    ids=["lease-renewal", "channel"],
+)
+def test_a_programmer_error_is_not_swallowed_and_ends_the_socket(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    owner: type,
+    method: str,
+) -> None:
+    def _broken(*_: object) -> None:
+        msg = "a broken rule"
+        raise ProgrammerError(msg)
+
+    monkeypatch.setattr(owner, method, _broken)
+
+    async def _drive(port: int) -> int | None:
+        url = f"ws://127.0.0.1:{port}/wake?process=claude-lux.113.a"
+        async with connect(url) as socket:
+            initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+            # A renewal that fails at once may close before this is sent.
+            with contextlib.suppress(ConnectionClosed):
+                await socket.send(json.dumps(initialized))
+            with anyio.move_on_after(3):
+                await socket.wait_closed()
+            return socket.close_code
+
+    with _running_luxd() as port:
+        code = anyio.run(_drive, port)
+    escaped = [
+        record.exc_info[0]
+        for record in caplog.records
+        if record.name.startswith("uvicorn") and record.exc_info
+    ]
+    # Raised on, so uvicorn drops the connection with no close frame.
+    assert (code, escaped) == (1006, [ProgrammerError])
 
 
 def test_an_unread_notice_is_repeated_until_the_inbox_is_read(

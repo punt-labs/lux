@@ -9170,7 +9170,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/wake_channel.py": {
-    "efferent_coupling": 2.0,
+    "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.107,
@@ -9191,7 +9191,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/wake_transport.py": {
-    "efferent_coupling": 9.0,
+    "efferent_coupling": 10.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,

@@ -61,7 +61,7 @@ class NoticeSchedule:
         """Wait twice as long before the next repeat, up to the cap."""
         self._arm(min(self._gap * 2, self.CAP_SECONDS))
 
-    def settle(self) -> None:
+    def disarm(self) -> None:
         """Drop the repeat: the input was read, or is gone."""
         self._gap = self._due = 0.0
 

@@ -2596,3 +2596,6 @@
 {"ts":"2026-12-28T08:38:54Z","commit":"5ed50a66","source":null,"files_scored":1565,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T08:38:55Z","commit":"5ed50a66","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T08:38:56Z","commit":"5ed50a66","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T09:03:34Z","commit":"b2b543af","source":null,"files_scored":1565,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/hub/wake_channel.py":{"efferent_coupling":[2.0,3.0]},"src/punt_lux/hub/wake_transport.py":{"efferent_coupling":[9.0,10.0]}}}
+{"ts":"2026-12-28T09:03:35Z","commit":"b2b543af","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T09:03:36Z","commit":"b2b543af","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

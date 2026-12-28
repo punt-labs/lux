@@ -973,7 +973,9 @@ def test_a_dead_peer_reconnects_without_reaping() -> None:
     repl.start()
     try:
         repl.mark_dirty(scene)
-        assert sender.wait_sent(3.0)
+        # The first send raises, which sets wait_sent before recovery has run;
+        # the repaint is its own event, so wait for the repaint itself.
+        _wait_until(lambda: sender.shows == ["s1"], 5.0)
         assert lifecycle_spy.calls == []  # nothing killed — the peer was already gone
         assert provider.drops == 1
         assert sender.shows == ["s1"]

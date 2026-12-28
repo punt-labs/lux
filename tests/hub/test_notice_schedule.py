@@ -67,8 +67,8 @@ def test_a_new_burst_starts_again_at_a_minute() -> None:
     assert schedule.due_in == 60
 
 
-def test_reading_the_inbox_settles_the_schedule() -> None:
+def test_reading_the_inbox_disarms_the_schedule() -> None:
     schedule = NoticeSchedule(_Clock())
     schedule.sent()
-    schedule.settle()
+    schedule.disarm()
     assert not schedule.is_armed

@@ -17,6 +17,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from punt_lux.hub.inbox_notice import InboxNotice
 from punt_lux.hub.notice_schedule import NoticeSchedule
+from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
     from starlette.websockets import WebSocket
@@ -82,6 +83,8 @@ class WakeChannel:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
                 task.result()
+        except ProgrammerError:
+            raise
         except (WebSocketDisconnect, RuntimeError):
             logger.debug("wake socket closed")
         finally:
@@ -141,7 +144,7 @@ class WakeChannel:
                     await self._notify()
                     self._schedule.repeated()
                 else:
-                    self._schedule.settle()
+                    self._schedule.disarm()
                 continue
             frame = self._inboxes.sample(self._connection, self._notice)
             if frame is None:
@@ -150,7 +153,7 @@ class WakeChannel:
                 await self._notify()
                 self._schedule.sent()
             else:
-                self._schedule.settle()
+                self._schedule.disarm()
 
     def _answered(self) -> None:
         """Return the repeat to its first delay: the session is reading."""
