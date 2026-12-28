@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterator
 from typing import Self
 
@@ -172,7 +173,9 @@ def test_a_control_chord_goes_at_once(plain: _Keyboard) -> None:
 def test_alt_with_a_letter_and_no_character_goes_at_once(plain: _Keyboard) -> None:
     plain.down(imgui.Key.mod_alt, imgui.Key.b)
     plain.frame()
-    assert plain.sent == b"\x1bb"
+    # On a Mac, Option types characters and is not Meta: Option+E alone sends
+    # nothing, because the accented letter that follows is the input.
+    assert plain.sent == (b"" if sys.platform == "darwin" else b"\x1bb")
 
 
 def test_alt_with_a_character_sends_it_once(kitty: _Keyboard) -> None:
@@ -197,7 +200,15 @@ def test_a_held_key_sends_no_lone_repeat(kitty: _Keyboard) -> None:
     "modifier,key,once",
     [
         (imgui.Key.mod_ctrl, imgui.Key.a, b"\x01"),
-        (imgui.Key.mod_alt, imgui.Key.b, b"\x1bb"),
+        pytest.param(
+            imgui.Key.mod_alt,
+            imgui.Key.b,
+            b"\x1bb",
+            marks=pytest.mark.skipif(
+                sys.platform == "darwin",
+                reason="Option types characters on macOS, so it makes no chord",
+            ),
+        ),
     ],
 )
 def test_a_held_chord_still_repeats(

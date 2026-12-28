@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       - name: Shared game rules, native board and Textual input
         run: make check-board
       - name: Unit tests (excludes the characterization corpus)
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       # tests/tools/test_demo_stack.py drives a real Hub and Display on a virtual
       # X screen; with CI set, a missing tool fails the test instead of skipping it.
       - name: Install the demo stack's X tools
@@ -69,6 +69,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # The three-event refit histories take most of the time.
+        include:
+          - part: refit-histories
+            select: any_three_events and font
+          - part: everything-else
+            select: not (any_three_events and font)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -77,9 +86,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       - name: Slow / timing-sensitive tests (pytest -m slow, non-blocking)
-        run: make test-slow
+        run: uv run --extra display pytest -m slow --durations=25 -k "${{ matrix.select }}"
 
   # Tier-3 e2e gate (lux-csjb). Drives the real `make restart` sequence -- a real
   # `uv build` + `uv tool install`, then `lux hub install` / `lux display install`,
@@ -115,10 +124,75 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: uv sync --locked --extra display
+      - run: uv sync --locked --no-build --extra display
       - name: Put uv's tool bin dir on PATH (lux/luxd-hub/luxd-display, shelled out to by tests/e2e/)
         run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Pre-install so ~/.local/bin is populated before pytest collects tests/e2e/
         run: make install
       - name: E2E tests (no ImGui window spawned; gui-marked tests excluded)
         run: make test-e2e
+
+  # The `test` job's suites on macOS, where Lux is mostly used: sockets, process
+  # ids, terminals and Homebrew paths differ from Linux, and a test that fails
+  # only there is invisible to the ubuntu-latest jobs. Separate jobs, not a matrix
+  # on `test` and `integration`: a matrix would rename those two required checks.
+  # Two parts run at once. The second ignores exactly the folders the first
+  # names, so a new test folder always lands in one of them.
+  test-macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: display-and-wire
+            select: tests/display tests/wire
+          - part: everything-else
+            select: --ignore=tests/display --ignore=tests/wire
+    steps:
+      # Full history with tags, for the same reason as the `test` job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --no-build --extra display
+      # A unit test that drives tmux skips itself when it is missing.
+      - name: Install tmux
+        run: brew install tmux
+      - name: Unit tests (excludes the characterization corpus)
+        run: uv run --extra display pytest --durations=25 --ignore=tests/characterization ${{ matrix.select }}
+      - name: Snapshot parity (characterization corpus must replay byte-for-byte)
+        if: matrix.part == 'everything-else'
+        run: make snapshot-parity
+
+  integration-macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # The two processes that make test-integration runs one after the other.
+        include:
+          - part: pty
+            select: tests/pty
+          - part: everything-else
+            select: --ignore=tests/pty
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --no-build --extra display
+      # The terminal tests that drive tmux skip themselves when it is missing.
+      - name: Install tmux
+        run: brew install tmux
+      - name: Integration tests (pytest -m integration)
+        run: uv run --extra display pytest -m integration --durations=25 ${{ matrix.select }}

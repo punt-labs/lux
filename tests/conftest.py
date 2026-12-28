@@ -37,7 +37,11 @@ def private_tmpdir(
     and nothing else will remove it.
     """
     with (
-        tempfile.TemporaryDirectory(prefix="lux-run-") as run,
+        # macOS caps a Unix socket path at 104 bytes and its default TMPDIR uses
+        # 49 of them, so the session root sits directly under the short /tmp.
+        tempfile.TemporaryDirectory(
+            prefix="lux-run-", dir=Path("/tmp").resolve()
+        ) as run,
         pytest.MonkeyPatch.context() as patch,
     ):
         patch.setenv("TMPDIR", run)
@@ -93,6 +97,15 @@ def per_test_tmpdir(
         monkeypatch.setenv("TMPDIR", per_test)
         monkeypatch.setattr(tempfile, "tempdir", per_test)
         yield Path(per_test)
+
+
+@pytest.fixture(autouse=True)
+def quick_host_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answer ``getfqdn`` without DNS, which can stall for 30 seconds or more.
+
+    A module that tests the lookup itself overrides this fixture.
+    """
+    monkeypatch.setattr(socket, "getfqdn", lambda name="": name or socket.gethostname())
 
 
 @pytest.fixture(autouse=True)
