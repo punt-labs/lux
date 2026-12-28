@@ -184,9 +184,9 @@ class TestDisplayCompatibility:
         assert "lux display restart" in caplog.text
 
 
-@pytest.mark.parametrize(("kind", "seated"), [("hub", True), ("test", False)])
-def test_only_a_hub_declares_the_seat_its_state_directory_keeps(
-    kind: Literal["hub", "test"], seated: bool
+@pytest.mark.parametrize(("kind", "identified"), [("hub", True), ("test", False)])
+def test_only_a_hub_declares_the_instance_id_its_state_directory_keeps(
+    kind: Literal["hub", "test"], identified: bool
 ) -> None:
     declared: list[str] = []
     for _ in range(2):
@@ -198,7 +198,7 @@ def test_only_a_hub_declares_the_seat_its_state_directory_keeps(
             )
             message = recv_message(display, CLIENT_VOCABULARY, timeout=1)
             assert isinstance(message, ConnectMessage)
-            declared.append(message.seat)
+            declared.append(message.hub_instance_id)
 
     assert declared[0] == declared[1]
-    assert bool(declared[0]) is seated
+    assert bool(declared[0]) is identified

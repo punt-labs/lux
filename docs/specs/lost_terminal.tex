@@ -1,0 +1,221 @@
+%
+% lost_terminal.tex
+%
+% A Z specification of the Display's terminal panes while Hubs come and go
+% (DES-163): a lost Hub's pane stays where it is, and typing never moves to
+% another shell unless the user moved it.
+%
+% Models src/punt_lux/display/replica/purge_sweep.py (PurgeSweep.run and
+% .supersede), replica/hub_instances.py (HubInstances.is_restart),
+% replica/lost_scenes.py and replica/scene_departure.py.
+%
+% Type-check:  fuzz -t docs/specs/lost_terminal.tex
+% Model-check: probcli docs/specs/lost_terminal.tex -model_check \
+%                -p MAX_INITIALISATIONS 10
+%   The invariants are goals, so the fidelity variants can reuse them and reach
+%   the state each was built to reproduce. None may be reachable here:
+%     I1  -goal "#p.(p:selected & inst(p) /: chosen)"
+%     I2  -goal "#(p,q).(p:shown & q:shown & p/=q & inst(p)=inst(q))"
+%     I3  -goal "not(unavailable <: shown)"
+%     I4  -goal "not(selected <: shown) or card(selected) > 1"
+%     I5  -goal "shown /= {} & selected = {}"
+% Fidelity variants, each of which must reach I1:
+%   lost_terminal_evict_buggy.tex       a sweep removes the lost pane (PL-2734)
+%   lost_terminal_host_match_buggy.tex  any Hub on the host replaces a lost pane
+%
+
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+
+\begin{document}
+
+\title{Lux Lost-Terminal Lifecycle: a Z Specification}
+\author{DES-163}
+\date{}
+\maketitle
+
+\section{Carrier}
+
+Three Hub processes on one host, each showing one terminal under the same frame
+id. $a1$ and $a2$ are successive processes of one Hub, so they share its
+persistent instance ID; $b1$ is a second Hub on the host. A pane is identified
+by the process that showed it.
+
+\begin{zed}
+  PROC ::= a1 | a2 | b1
+\end{zed}
+
+\begin{zed}
+  INSTANCE ::= ia | ib
+\end{zed}
+
+\begin{axdef}
+  inst : PROC \fun INSTANCE
+\where
+  inst = \{ a1 \mapsto ia, a2 \mapsto ia, b1 \mapsto ib \}
+\end{axdef}
+
+The instance ID is not a credential. The connect gates decide which peer is
+admitted before any of these operations; the ID only says which lost pane an
+admitted Hub's new pane replaces.
+
+\section{State}
+
+$chosen$ is a history variable: the Hub whose terminal the user's typing was
+last deliberately given to. A click, a brand new pane (DES-143 decision 6), and
+the removal of the selected pane by a confirmed exit or a close set it. Nothing
+else does.
+
+\begin{schema}{Display}
+  live : \power PROC \\
+  shown : \power PROC \\
+  unavailable : \power PROC \\
+  selected : \power PROC \\
+  chosen : \power INSTANCE
+\end{schema}
+
+\begin{schema}{Init}
+  Display
+\where
+  live = \emptyset \\
+  shown = \emptyset \\
+  unavailable = \emptyset \\
+  selected = \emptyset \\
+  chosen = \emptyset
+\end{schema}
+
+\section{Hub processes}
+
+One live process per instance ID is an assumption: a state directory belongs to
+one Hub.
+
+\begin{schema}{Start}
+  \Delta Display \\
+  p? : PROC
+\where
+  p? \notin live \\
+  \forall q : live @ inst~q \neq inst~p? \\
+  live' = live \cup \{p?\} \\
+  shown' = shown \\
+  unavailable' = unavailable \\
+  selected' = selected \\
+  chosen' = chosen
+\end{schema}
+
+\begin{schema}{Die}
+  \Delta Display \\
+  p? : PROC
+\where
+  p? \in live \\
+  live' = live \setminus \{p?\} \\
+  shown' = shown \\
+  unavailable' = unavailable \\
+  selected' = selected \\
+  chosen' = chosen
+\end{schema}
+
+\section{Display operations}
+
+A manifest from any live Hub sweeps the panes of processes that are gone. They
+keep their space and their selection, and read nothing.
+
+\begin{schema}{Sweep}
+  \Delta Display
+\where
+  live \neq \emptyset \\
+  live' = live \\
+  shown' = shown \\
+  unavailable' = unavailable \cup (shown \setminus live) \\
+  selected' = selected \\
+  chosen' = chosen
+\end{schema}
+
+A live Hub shows its terminal. Panes of earlier processes with its instance ID
+are replaced, and the replacement is selected only if what it replaces was. A
+pane that replaces nothing and was not on screen is brand new and takes the
+selection.
+
+\begin{schema}{Show}
+  \Delta Display \\
+  p? : PROC
+\where
+  p? \in live \\
+  live' = live \\
+  shown' = (shown \setminus \{ q : shown | inst~q = inst~p? \}) \cup \{p?\} \\
+  unavailable' = unavailable \setminus \{ q : PROC | inst~q = inst~p? \} \\
+  selected' = \IF (\forall q : shown @ inst~q \neq inst~p?) \lor
+    (\exists q : selected @ inst~q = inst~p?) \THEN \{p?\} \ELSE selected \\
+  chosen' = \IF (\forall q : shown @ inst~q \neq inst~p?)
+    \THEN \{inst~p?\} \ELSE chosen
+\end{schema}
+
+A live Hub removes its own pane: a confirmed exit. The space reflows, and if the
+pane was selected another pane takes the selection.
+
+\begin{schema}{Exit}
+  \Delta Display \\
+  p? : PROC
+\where
+  p? \in live \\
+  p? \in shown \\
+  live' = live \\
+  shown' = shown \setminus \{p?\} \\
+  unavailable' = unavailable \setminus \{p?\} \\
+  p? \notin selected \implies selected' = selected \land chosen' = chosen \\
+  p? \in selected \implies selected' \subseteq shown' \\
+  p? \in selected \land shown' \neq \emptyset \implies \# selected' = 1 \\
+  p? \in selected \implies chosen' = \{ q : selected' @ inst~q \}
+\end{schema}
+
+The user closes an unavailable pane. No Hub is asked.
+
+\begin{schema}{Close}
+  \Delta Display \\
+  p? : PROC
+\where
+  p? \in unavailable \\
+  p? \in shown \\
+  live' = live \\
+  shown' = shown \setminus \{p?\} \\
+  unavailable' = unavailable \setminus \{p?\} \\
+  p? \notin selected \implies selected' = selected \land chosen' = chosen \\
+  p? \in selected \implies selected' \subseteq shown' \\
+  p? \in selected \land shown' \neq \emptyset \implies \# selected' = 1 \\
+  p? \in selected \implies chosen' = \{ q : selected' @ inst~q \}
+\end{schema}
+
+\begin{schema}{Click}
+  \Delta Display \\
+  p? : PROC
+\where
+  p? \in shown \\
+  live' = live \\
+  shown' = shown \\
+  unavailable' = unavailable \\
+  selected' = \{p?\} \\
+  chosen' = \{inst~p?\}
+\end{schema}
+
+\section{Invariants}
+
+\begin{description}
+  \item[I1] Typing goes only to the shell of the Hub it was given to.
+  \item[I2] One Hub never has two panes.
+  \item[I3] Only a pane on screen is unavailable.
+  \item[I4] At most one pane is selected, and it is on screen.
+  \item[I5] While a pane is on screen one is selected, so the keyboard never
+    falls through to a pane the model does not name.
+\end{description}
+
+Keys typed into an unavailable pane are discarded: nothing is painted that reads
+them, and no state holds them, so there is no replay to model.
+
+\section{Not modelled}
+
+A Hub that declares no instance ID replaces nothing, so its restarted terminal
+is a brand new pane. So is the terminal of a Hub whose lost pane the user
+closed. Geometry is not modelled: a pane's place is kept by host and frame id
+(DES-145).
+
+\end{document}

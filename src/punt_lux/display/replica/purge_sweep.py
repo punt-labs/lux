@@ -13,7 +13,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.replica.element_walk import SceneTreeWalk
-from punt_lux.display.replica.hub_seats import HubSeats
+from punt_lux.display.replica.hub_instances import HubInstances
 from punt_lux.display.replica.manifest_purge import ManifestPurge
 
 if TYPE_CHECKING:
@@ -32,15 +32,15 @@ class PurgeSweep:
     _book: FrameBook
     _purge: ManifestPurge
     _departure: SceneDeparture
-    _seats: HubSeats
-    __slots__ = ("_book", "_departure", "_purge", "_seats")
+    _instances: HubInstances
+    __slots__ = ("_book", "_departure", "_instances", "_purge")
 
     def __new__(cls, book: FrameBook, departure: SceneDeparture) -> Self:
         self = super().__new__(cls)
         self._book = book
         self._purge = ManifestPurge(book)
         self._departure = departure
-        self._seats = HubSeats()
+        self._instances = HubInstances()
         return self
 
     def run(
@@ -57,9 +57,9 @@ class PurgeSweep:
                 self._departure.of_purge(frame, scene_id)
 
     @property
-    def seats(self) -> HubSeats:
+    def instances(self) -> HubInstances:
         """Return the record of which Hub restarts which."""
-        return self._seats
+        return self._instances
 
     def supersede(self, frame_id: str, hub: HubId) -> None:
         """Drop the terminal that its own Hub, restarted, now shows.
@@ -68,7 +68,9 @@ class PurgeSweep:
         it. A terminal's frame id names its session, which no other shell has.
         """
         for frame in self._book.all():
-            if frame.frame_id == frame_id and self._seats.is_restart(frame.hub, hub):
+            if frame.frame_id == frame_id and self._instances.is_restart(
+                frame.hub, hub
+            ):
                 self._drop_terminals(frame)
 
     def _drop_terminals(self, frame: Frame) -> None:

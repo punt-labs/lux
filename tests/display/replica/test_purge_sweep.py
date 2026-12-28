@@ -133,23 +133,23 @@ _NEXT = HubId(_HUB.hostname, _HUB.pid + 1)
 
 
 @pytest.mark.parametrize(
-    ("restarted", "seat", "dropped"),
+    ("restarted", "instance_id", "dropped"),
     [
-        (_NEXT, "seat", [("terminal-s", "terminal-s")]),
-        (_NEXT, "another-seat", []),
+        (_NEXT, "an-id", [("terminal-s", "terminal-s")]),
+        (_NEXT, "another-id", []),
         (_NEXT, "", []),
-        (HubId("elsewhere.invalid", _HUB.pid), "seat", []),
-        (_HUB, "seat", []),
+        (HubId("elsewhere.invalid", _HUB.pid), "an-id", []),
+        (_HUB, "an-id", []),
     ],
-    ids=["restart", "another-hub-on-the-host", "unseated", "another-host", "same"],
+    ids=["restart", "another-hub-on-the-host", "no-match", "another-host", "same"],
 )
 def test_only_a_hubs_own_restart_supersedes_its_terminal(
-    restarted: HubId, seat: str, dropped: list[tuple[str, str]]
+    restarted: HubId, instance_id: str, dropped: list[tuple[str, str]]
 ) -> None:
     departure, book, disposer = _departure()
     _hold_terminal(book)
-    departure.sweep.seats.note(_HUB, "seat")
-    departure.sweep.seats.note(restarted, seat)
+    departure.sweep.instances.note(_HUB, "an-id")
+    departure.sweep.instances.note(restarted, instance_id)
 
     departure.sweep.supersede("terminal-s", restarted)
 
@@ -160,8 +160,8 @@ def test_supersede_leaves_a_frame_with_no_terminal() -> None:
     departure, book, disposer = _departure()
     _hold(book, "s1", "f")
 
-    departure.sweep.seats.note(_HUB, "seat")
-    departure.sweep.seats.note(_NEXT, "seat")
+    departure.sweep.instances.note(_HUB, "an-id")
+    departure.sweep.instances.note(_NEXT, "an-id")
 
     departure.sweep.supersede("f", _NEXT)
 

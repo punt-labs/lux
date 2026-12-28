@@ -139,7 +139,9 @@ class ArrivalApplier:
     @apply.register
     def _identified(self, arrival: ClientIdentified) -> None:
         self._addressing.note_connection(arrival.hub, str(arrival.generation))
-        self._scenes.departure.sweep.seats.note(arrival.hub, arrival.seat)
+        self._scenes.departure.sweep.instances.note(
+            arrival.hub, arrival.hub_instance_id
+        )
 
     @apply.register
     def _departed(self, arrival: ClientDeparted) -> None:

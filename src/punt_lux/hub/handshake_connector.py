@@ -23,7 +23,7 @@ from punt_lux.hub.handshake_outcome import (
     DisplayNotConnectedError,
     HandshakeResult,
 )
-from punt_lux.hub.hub_seat import HubSeat
+from punt_lux.hub.hub_instance import HubInstance
 from punt_lux.hub.ready_handshake import ReadyHandshake
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.kernel.send_timeout import set_send_timeout
@@ -137,7 +137,12 @@ class HandshakeConnector:
 
     def _connect_message(self, name: str) -> ConnectMessage:
         """Build this connection's declared identity, HubId included."""
-        seat = HubSeat(HubPaths().dir).token() if self._kind == "hub" else ""
+        instance_id = (
+            HubInstance(HubPaths().dir).instance_id() if self._kind == "hub" else ""
+        )
         return ConnectMessage(
-            name=name, kind=self._kind, hub_id=self._hub_token, seat=seat
+            name=name,
+            kind=self._kind,
+            hub_id=self._hub_token,
+            hub_instance_id=instance_id,
         )

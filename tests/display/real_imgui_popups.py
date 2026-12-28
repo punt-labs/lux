@@ -342,9 +342,9 @@ class RealImguiPopups:
         """Dispose ``frame`` directly, as a session end does."""
         self._server._scenes.dispose_frame(frame, hub)
 
-    def seat(self, hub: HubId, seat: str) -> None:
-        """Note the seat ``hub`` declared when it connected."""
-        self._server._scenes.departure.sweep.seats.note(hub, seat)
+    def declare(self, hub: HubId, instance_id: str) -> None:
+        """Note the instance ID ``hub`` declared when it connected."""
+        self._server._scenes.departure.sweep.instances.note(hub, instance_id)
 
     def holds(self, key: HubScopedKey) -> bool:
         """Return whether the Display still holds the frame ``key`` names."""
