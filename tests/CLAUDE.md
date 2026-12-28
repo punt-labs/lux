@@ -31,10 +31,10 @@ Tests that need Linux (the demo stack, `/proc`, systemd) skip there.
 
 The `e2e-macos` job runs `make test-e2e` on a macOS runner, where the real
 launchd install path exists. The slow class runs
-in its own `slow` job (`make test-slow`) marked `continue-on-error: true`, so a
+in its own `slow` job (`pytest -m slow`, in two parallel parts) marked `continue-on-error: true`, so a
 timing hiccup on a loaded runner shows in the run but the job is
 **non-gating in CI** and kept **non-required in branch protection**. The default `addopts` filter is
-untouched; each job overrides the marker via its Make target, exactly as they do
+untouched; each job overrides the marker with `-m`, exactly as the Make targets do
 locally.
 
 ## Running tests

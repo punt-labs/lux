@@ -128,7 +128,6 @@ class TmuxRig:
             subprocess.run(
                 ["/usr/bin/codesign", "--force", "--sign", "-", str(binary)],
                 check=True,
-                capture_output=True,
                 timeout=30,
             )
         command = shlex.join([str(binary), "-S", "-c", "import time; time.sleep(30)"])
