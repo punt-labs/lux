@@ -1,0 +1,129 @@
+mission_id: m-2026-12-27-032
+status: closed
+type: implement
+created_at: "2026-12-27T17:28:22Z"
+updated_at: "2026-12-27T17:45:28Z"
+closed_at: "2026-12-27T17:45:28Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-27T17:28:22Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-2378
+write_set:
+    - packages/punt-lux-client/src/punt_lux/kernel/rooted_files.py
+    - packages/punt-lux-client/src/punt_lux/kernel/read_refusal.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/
+    - src/punt_lux/display/markdown_files.py
+    - src/punt_lux/display/markdown_images.py
+    - src/punt_lux/display/markdown_texts.py
+    - tests/kernel/test_rooted_files.py
+    - tests/display/
+    - tests/wire/model/
+success_criteria:
+    - Tests refuse dot-dot, an absolute path, a file URL, a zero byte, a symlink out, a hidden segment, a link to a hidden file, percent-encoded dot-dot, a FIFO without hanging, and a component swapped between resolve and open
+    - A symlink that stays inside the root is read, and a folder link is accepted without reading bytes
+    - The refusal words match the table in the design
+    - sources.hidden false refuses a hidden embed and the default still allows one; sources.base resolves a picture beside docs/guide.md
+    - The Display uses RootedFiles and its previous containment code is gone
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2378, step 1 of the approved design docs/architecture/repo-files.md: RootedFiles and
+    the two new markdown sources fields. Read that document in full first; the sections
+    "Staying inside the root", "When something is refused", "Display changes" item 5 and
+    "Tests" are the specification. The operator approved the design on 2026-12-27.
+
+    Worktree: .claude/worktrees/repo-files, branch feat/repo-files.
+
+    BUILD.
+    1. RootedFiles in punt_lux.kernel (packages/punt-lux-client/src/punt_lux/kernel/). It
+       owns containment, bounded reads and the refusal words. One exception type carries the
+       words shown on screen. Files (built later) and the Display both use it, so the
+       Display's own containment code in src/punt_lux/display/markdown_files.py moves onto
+       it and the old path is deleted in the same commit.
+    2. sources.hidden (bool, default true: today's behaviour) and sources.base (a folder
+       below files_root that names resolve from, default the root itself) on MarkdownSources,
+       its codec, and the Display's image and embed readers.
+
+    KEEP. Every refusal the Display makes today, including the home directory guard. Agents
+    still embed pictures from .tmp/. Reads stay on the threads they run on now.
+    Do NOT change PROTOCOL_VERSION: another branch holds 0.13 and the leader sets the number.
+    Do NOT touch display/markdown_body.py, scene_arrival.py, content_fit.py, or the tree and
+    split pane renderers; another branch is changing them.
+    Linux and macOS are both first class: check that O_NOFOLLOW, O_NONBLOCK and dir_fd use
+    is valid on both, and say what you could not run.
+
+    READ FIRST: DESIGN.md DES-126 and DES-111 in full. Cite what you extend.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

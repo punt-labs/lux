@@ -1,0 +1,139 @@
+results:
+    - mission: m-2026-12-27-045
+      round: 1
+      created_at: "2026-12-27T23:10:41Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 40
+          removed: 11
+        - path: src/punt_lux/display/renderers/imgui/cell_rows.py
+          added: 20
+          removed: 8
+        - path: src/punt_lux/display/renderers/imgui/log_room.py
+          added: 16
+          removed: 62
+        - path: src/punt_lux/display/renderers/imgui/tree.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/display/renderers/imgui/tree_rows.py
+          added: 2
+          removed: 40
+        - path: src/punt_lux/display/settings/split_positions.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/settings/store.py
+          added: 11
+          removed: 2
+        - path: tests/display/renderers/imgui/test_log_room.py
+          added: 8
+          removed: 0
+        - path: tests/display/settings/test_store.py
+          added: 14
+          removed: 0
+        - path: tests/display/test_scene_inspection.py
+          added: 8
+          removed: 1
+      evidence:
+        - name: 'LogRoom test before: assert (False, False) == (True, False); after: passed'
+          status: pass
+        - name: 'saved divider test before: warned split:files/browser is not a setting; after: passed'
+          status: pass
+        - name: pytest tests/render tests/files tests/display exit 0 (777, 91, 6807 collected)
+          status: pass
+        - name: 'TMPDIR=/tmp nice make lint type: exit 0, mypy 3010 files, pyright 0 errors'
+          status: pass
+        - name: 'demo stack: followed deep file and filter at 1200 and 600, dragged divider, Display restart'
+          status: pass
+      open_questions:
+        - Coupling ratchet refuses tree.py efferent_coupling 7 to 11 and settings/__init__.py public_names 12 to 16.
+      prose: |
+        frame_presentation: the fixes' methods, with holds_split added to
+        is_sized_by_content. log_room: Flow, recording logs and trees. tree.py and
+        cell_rows: one CellRows, unseen empty by default; the copy in tree_rows is
+        deleted.
+        LogRoom remembers the arrived element object (a WeakSet, as SceneArrival
+        does for pictures), not a (scene id, element id) pair: that also separates
+        two Hubs with the same scene id.
+        Silent merge fault: report_unknown warned for every saved split: key,
+        because dividers are asked for only when painted. SettingsStore.claim(prefix)
+        now lets SplitPositions own them.
+        Two expectations in test_scene_inspection lacked this branch's elide default.
+        OO ratchet: no regression listed; it needs make update-oo for new and changed
+        files. Files and service ratchets were not run.
+        Pictures in .tmp/: merge-followed-1200.png, merge-filter-1200.png,
+        merge-dragged-1200.png, merge-filter-600.png, merge-restart.png (600).
+        Nothing is committed or added to the index. No docs text becomes false.
+    - mission: m-2026-12-27-045
+      round: 2
+      created_at: "2026-12-27T23:30:20Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 40
+          removed: 11
+        - path: src/punt_lux/display/renderers/imgui/cell_rows.py
+          added: 20
+          removed: 8
+        - path: src/punt_lux/display/renderers/imgui/flow_room.py
+          added: 30
+          removed: 7
+        - path: src/punt_lux/display/renderers/imgui/log_room.py
+          added: 16
+          removed: 62
+        - path: src/punt_lux/display/renderers/imgui/tree.py
+          added: 8
+          removed: 22
+        - path: src/punt_lux/display/renderers/imgui/tree_rows.py
+          added: 18
+          removed: 41
+        - path: src/punt_lux/display/settings/__init__.py
+          added: 0
+          removed: 2
+        - path: src/punt_lux/display/settings/split_positions.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/settings/store.py
+          added: 11
+          removed: 2
+        - path: src/punt_lux/display/setup.py
+          added: 1
+          removed: 1
+        - path: tests/display/renderers/imgui/test_log_room.py
+          added: 13
+          removed: 0
+        - path: tests/display/settings/test_store.py
+          added: 14
+          removed: 0
+        - path: tests/display/test_scene_inspection.py
+          added: 8
+          removed: 1
+        - path: tests/render/test_imgui_tree_renderer.py
+          added: 2
+          removed: 0
+        - path: tests/display/renderers/imgui/test_flow_room.py
+          added: 55
+          removed: 0
+      evidence:
+        - name: 4 Flow tests failed first (nested popup ids counted; 0 == 1 twice; log not last), then passed
+          status: pass
+        - name: 'equal id and lines two-frame log test passes: elements hash by identity'
+          status: pass
+        - name: pytest tests/render tests/files exit 0; tests/display exit 0
+          status: pass
+        - name: 'make lint type exit 0; coupling check: tree.py 10, settings/__init__ 15, no refusal'
+          status: pass
+        - name: 'demo .tmp/merge-flow.png: picture, separators, caption and floating window'
+          status: pass
+      prose: |
+        RowLook.coloured now holds the node colour; lit is unchanged because
+        tree_filter uses it. SplitPositions left the settings package exports.
+        Flow skips floating elements at any depth after a picture, counts unnamed
+        separators at the ends of nested rows groups, and ignores floating siblings
+        when deciding what is last. flow_room.py is at 10 imports, the cap.
+        Tree renderer tests now stub tree_rows.imgui too.
+        Nothing committed or added. No docs text becomes false.

@@ -1,0 +1,21 @@
+results:
+    - mission: m-2026-12-27-021
+      round: 1
+      created_at: "2026-12-28T02:06:31Z"
+      author: djb
+      verdict: fail
+      confidence: 0.85
+      files_changed: []
+      evidence:
+        - name: 'HIGH: nested markdown embeds freeze the shared Display (markdown_texts.py, .tmp/djb021/embed_probe2.py, private demo stack)'
+          status: fail
+        - name: 'MEDIUM: 21 or more nested folders means the frame is never shown (folder_tree.py, .tmp/djb021/daemon_probe.py)'
+          status: fail
+        - name: 'MEDIUM: link to a symlink with a non-UTF-8 target cannot be serialised (link_target.py, .tmp/djb021/last_probe.py)'
+          status: fail
+        - name: 'LOW: web link click logs the document''s relative path (markdown_links.py:123)'
+          status: fail
+        - name: outside-root and hidden-file reads refused in Files and in Display embeds and pictures
+          status: pass
+        - name: git config, filters, hooks and partial-clone samples ran no program through GitListing
+          status: pass

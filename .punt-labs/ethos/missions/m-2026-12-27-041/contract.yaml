@@ -1,0 +1,153 @@
+mission_id: m-2026-12-27-041
+status: closed
+type: implement
+created_at: "2026-12-27T20:07:06Z"
+updated_at: "2026-12-27T20:47:40Z"
+closed_at: "2026-12-27T20:47:40Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-27T20:07:06Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2378
+write_set:
+    - src/punt_lux/display/renderers/imgui/split_pane.py
+    - src/punt_lux/display/renderers/imgui/split_ratio_store.py
+    - src/punt_lux/display/renderers/imgui/split_axis.py
+    - src/punt_lux/display/renderers/imgui/side_split.py
+    - src/punt_lux/display/renderers/imgui/bindings.py
+    - src/punt_lux/display/renderers/imgui/factory.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/split_pane.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/split_pane_codec.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/group.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/group_codec.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/abc_container_kinds.py
+    - src/punt_lux/display/settings/
+    - src/punt_lux/display/replica/widget_state.py
+    - src/punt_lux/display/render_loop.py
+    - src/punt_lux/display/setup.py
+    - tests/test_split_pane.py
+    - tests/test_group_element.py
+    - tests/render/test_split_pane_real_imgui.py
+    - tests/display/settings/
+    - tests/wire/model/messages/test_scene_element_codec.py
+success_criteria:
+    - scene.show accepts a columns group with split_ratio and two children, and refuses other than two with a clear reason
+    - On real ImGui a drag of the divider moves it, and each side scrolls alone under the wheel
+    - The dragged position survives a re-show of the scene and a Display restart, proven by a test
+    - At 600 px wide both sides stay usable, or the design's fallback shows, and nothing overlaps
+    - The composed table's grid and detail split passes its existing tests and looks the same
+    - Demo stack pictures of a tree beside a document in Dark and Light at both widths, with the divider at rest and under the pointer
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 90
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: a1500fa4421a526006c32b8dfbe983b5
+          round: 1
+          created_at: "2026-12-27T20:28:39Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2378 step 2: a side-by-side split with a divider the person drags.
+    - A group with split_ratio may have layout "columns" as well as "rows". Two children, left
+      and right, with a thin vertical divider that brightens under the pointer, as frame borders
+      do. Each side has the frame's normal padding and scrolls by itself. The left side is at
+      least about 220 px and the right about 260 px; say what happens when both do not fit.
+    - The dragged position is remembered in display.toml, keyed by scene and element, under
+      DES-141's rules, so it survives new content, another file and a Display restart. The person's
+      drag always wins over the ratio the program sends. The rows split today keeps its drag only
+      while the scene lives; remember it the same way unless you find a reason not to.
+    - The rows split keeps its look and behaviour otherwise.
+    - One class per axis or one class with an axis value: choose by responsibility, and do not
+      test ids.
+    - PR #857 (fonts, not merged) also changes display/settings/store.py, setting.py and
+      __init__.py. Put new behaviour in new files and keep edits in those three small.
+    Worktree: .claude/worktrees/side-split.
+
+    The approved design is docs/architecture/repo-files.md; read it in full first. The operator
+    approved it on 2026-12-27. The design stage tried this in a throwaway patch, now at
+    <repo>/.claude/worktrees/repo-files/.tmp/split-pane.diff. Take
+    its measurements and ImGui calls as evidence. Do not copy its shape: it tests element ids by
+    prefix and mixes two layouts in one method.
+
+    This is a general feature of a Lux element, for any agent or program, not only for Files.
+    An older Display refuses an option it does not know, so the option is absent from the wire
+    when it has its default. The leader raises PROTOCOL_VERSION; do not.
+
+    SAFETY. The operator's real Lux runs on this machine with its Hub on port 8430. Never connect
+    to it. Look at your work on your own demo stack only, started from your own worktree with
+    --state .tmp/demo.json. tools/demo_stack has click, type, key, scroll, move and resize, and
+    no drag: drive a drag in a test through a real ImGui context, as tests/render does. Never
+    print the environment. Do not run uv lock or any model check.
+
+    Judge the pictures as a person would, in Dark and in Light, at window widths of 1200 and 600.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

@@ -1,0 +1,144 @@
+mission_id: m-2026-12-27-036
+status: closed
+type: implement
+created_at: "2026-12-27T17:47:26Z"
+updated_at: "2026-12-27T18:13:52Z"
+closed_at: "2026-12-27T18:13:52Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-27T17:47:26Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2378
+write_set:
+    - packages/punt-lux-files/
+    - tests/files/
+    - tests/test_workspace.py
+    - tests/test_headless_closure.py
+    - tests/oo_coupling/test_layer_contract.py
+    - tools/workspace_version.py
+    - tools/run_coverage.py
+    - pyproject.toml
+    - uv.lock
+    - Makefile
+success_criteria:
+    - On this repository, FolderTree lists what git tracks and leaves out ignored and hidden files; a folder without git says so
+    - Page turns README.md, a source file, a picture, a binary file and a file over the limit into the elements or words the design gives, and every element passes its own validate
+    - A link outside the repository, a hidden file and a missing file give the design's words and leave History where it was
+    - Back and Forward behave as the design says, including after a new choice
+    - BrowserState survives a restart, a damaged file and two writers
+    - The built wheel imports without the Hub, the Display or imgui
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 7c9effc816d1e46c5d8cfcf581117178
+          round: 1
+          created_at: "2026-12-27T18:05:46Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2378, first part of step 6 of the approved design
+    docs/architecture/repo-files.md: the punt-lux-files package and the classes that need no
+    connection. Read that document in full first; "Reading", "What is listed", "How each file
+    is shown", "When something is refused", "Closing, restarts, outages" and "Classes and
+    package" are the specification. The operator approved the design on 2026-12-27.
+
+    Worktree: .claude/worktrees/repo-files, branch feat/repo-files. RootedFiles,
+    EnabledCheckouts, sources.hidden and sources.base are already there; build on them.
+
+    BUILD in packages/punt-lux-files (import name punt_lux_files):
+    - FolderTree: the git listing as tree nodes, with the "What is listed" rules and the words
+      for a folder without git.
+    - Page: one path to elements (markdown, source, picture or notice), read only through
+      RootedFiles. Markdown gets files_root, hidden=False and base.
+    - History: Back and Forward.
+    - BrowserState: the saved file, history, open folders and open or closed, per checkout, in
+      ~/.punt-labs/lux/files.json. Two processes never leave a half-written file, and a file
+      that cannot be read is set aside, logged and started fresh.
+    Wire the package into the workspace as punt-service is: pyproject.toml members, sources,
+    mypy path, coverage, ratchet and layer settings, tools/workspace_version.py and
+    tests/test_workspace.py. It depends on punt-lux-client and punt-service only and never
+    imports the Hub or the Display.
+
+    LEAVE for later missions, and do not stub: FilesDaemon, RepositoryBrowser, the installer,
+    the release workflow, the side-by-side split, the tree's filter option and markdown's fill
+    option. Say in your result where Page and FolderTree will need those last two.
+    Refusal words may hold a file name from the repository: strip newlines and bidirectional
+    control characters before they are shown.
+    Do not change PROTOCOL_VERSION. If uv lock rewrites more of uv.lock than the new package
+    (the installed uv is older than the file's format), stop and tell the leader.
+    Git runs as a subprocess with a time limit and no shell; a repository's own git settings
+    must not make it run a program (check core.fsmonitor and similar).
+
+    READ FIRST: DESIGN.md DES-063, DES-111, DES-122 and DES-126 in full, and docs/workspace.md.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.
