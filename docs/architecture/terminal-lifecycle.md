@@ -168,7 +168,7 @@ manifest would sweep a terminal of a Hub that is not connected, the Display
 keeps the frame instead: it keeps its space, selection and keyboard, reads no
 input, and names the host it lost. It leaves when its own Hub removes it or the
 user closes it, and is replaced in place when that Hub, restarted, shows the
-same terminal. The Display knows it by the host and by the seat token the Hub
+same terminal. The Display knows it by the host and by the persistent instance ID the Hub
 keeps in its state directory and declares on connect, so another Hub on the same
 host cannot take its place (DES-163).
 

@@ -80,7 +80,9 @@ class ConnectHandling:
             return FrameDecision(keep_open=False)
         if message.kind == "terminal":
             return FrameDecision(terminal_of=(hub,))
-        return self._identify(generation, message.kind, name, hub, message.seat)
+        return self._identify(
+            generation, message.kind, name, hub, message.hub_instance_id
+        )
 
     def _identify(
         self,
@@ -88,7 +90,7 @@ class ConnectHandling:
         kind: Literal["hub", "test"],
         name: str,
         hub: HubId,
-        seat: str,
+        instance_id: str,
     ) -> FrameDecision:
         stale = self._stale_hub(generation, kind, hub)
         if kind != "hub":
@@ -99,7 +101,7 @@ class ConnectHandling:
         logger.info("client %s identified as %r (kind=%s)", generation, name, kind)
         if kind != "hub":
             return FrameDecision()
-        identified = ClientIdentified(generation, hub, seat)
+        identified = ClientIdentified(generation, hub, instance_id)
         return FrameDecision(ends=stale, arrivals=(identified,))
 
     def _stale_hub(

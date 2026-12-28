@@ -138,13 +138,13 @@ class TestWhereEachArrivalGoes:
 
         parts.addressing.note_connection.assert_called_once_with(_HUB_A, str(_GEN))
 
-    def test_a_hubs_seat_is_noted_for_its_restart(self) -> None:
+    def test_a_hubs_instance_id_is_noted_for_its_restart(self) -> None:
         parts = _Parts()
 
-        parts.applier.apply(ClientIdentified(_GEN, _HUB_A, "seat"))
+        parts.applier.apply(ClientIdentified(_GEN, _HUB_A, "an-id"))
 
-        seats = parts.scenes.departure.sweep.seats
-        seats.note.assert_called_once_with(_HUB_A, "seat")
+        instances = parts.scenes.departure.sweep.instances
+        instances.note.assert_called_once_with(_HUB_A, "an-id")
 
     def test_a_question_is_answered_by_the_queries(self) -> None:
         parts = _Parts()

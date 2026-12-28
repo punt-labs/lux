@@ -12769,23 +12769,31 @@ and does not hold the selection.
 4. *A return replaces it in place.* The same Hub process pushing the scene
    recovers the frame. A restarted Hub has a new identity, and several Hubs may
    run on one host with the same frame ids, so neither host nor frame id says
-   which Hub returned. Each Hub keeps a random *seat* token in its state
-   directory (`hub-seat`) and declares it on `connect`. A terminal frame is
-   replaced only by a Hub on the same host, with the same seat, showing the same
-   frame id; it takes the old one's place, and its selection if it had it. A Hub
-   that declares no seat replaces nothing.
+   which Hub returned. Each Hub keeps a random *persistent instance ID* in its
+   state directory (`hub-instance-id`) and declares it on `connect` as
+   `hub_instance_id`. A terminal frame is replaced only by a Hub on the same
+   host, with the same instance ID, showing the same frame id; it takes the old
+   one's place, and its selection if it had it. A Hub that declares no ID
+   replaces nothing.
+5. *The ID is not a credential.* It grants nothing and is no substitute for
+   authenticated ownership. The connect gates still decide who is admitted (the
+   same user on the local socket; a verified hostname over TLS), and the ID is
+   compared only among admitted peers, to say which lost frame a new one
+   replaces. It does not prove which process sent it: a peer already admitted
+   for that host could declare another Hub's ID.
 
 **Consequences.**
 
 - A shell that ends while its Hub is away cannot be told apart from one not yet
   shown again. After a Hub restart such a frame stays until the user closes it.
 - Frames with no terminal are swept as before.
-- A Hub that declares no seat (an older Hub, or a state directory it cannot
+- A Hub that declares no ID (an older Hub, or a state directory it cannot
   write) leaves its lost terminal unavailable; the one it shows after a restart
   is a new frame.
-- `connect` gains an optional `seat` field, omitted when empty.
-- Two Hubs running on one state directory would share a seat. The state
+- `connect` gains an optional `hub_instance_id` field, omitted when empty.
+- Two Hubs running on one state directory would share an instance ID. The state
   directory belongs to one Hub.
+- The lifecycle is modelled in `docs/specs/lost_terminal.tex`.
 - The state is the Display's and is not saved: restarting the Display drops it.
 
 **Alternatives rejected.** *Keep the space but give the keys to nothing:* the

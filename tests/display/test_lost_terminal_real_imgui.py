@@ -85,9 +85,9 @@ class _Shells:
 def shells(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Shells]:
     monkeypatch.setattr(Painter, "paint", Mock())
     display = RealImguiPopups(monkeypatch)
-    display.seat(_HERE, "here-seat")
-    display.seat(_RESTARTED, "here-seat")
-    display.seat(_NEIGHBOUR, "neighbour-seat")
+    display.declare(_HERE, "here-id")
+    display.declare(_RESTARTED, "here-id")
+    display.declare(_NEIGHBOUR, "neighbour-id")
     desk = _Shells(display)
     monkeypatch.setattr(RemoteSessions, "get", desk.session)
     desk.show("there", OTHER_HUB)
@@ -246,7 +246,7 @@ def test_a_restarted_hub_shown_before_any_sweep_replaces_in_place(
 
 
 @pytest.mark.parametrize(
-    "newcomer", [_NEIGHBOUR, HubId("hub.example.com", 7000)], ids=["other", "unseated"]
+    "newcomer", [_NEIGHBOUR, HubId("hub.example.com", 7000)], ids=["other", "no-id"]
 )
 def test_another_hub_on_the_host_never_replaces_a_lost_terminal(
     shells: _Shells, newcomer: HubId
