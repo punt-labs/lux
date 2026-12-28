@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, cast, final
 from starlette.websockets import WebSocketDisconnect
 
 from punt_lux.hub.inbox_notice import InboxNotice
+from punt_lux.hub.notice_schedule import NoticeSchedule
 
 if TYPE_CHECKING:
     from starlette.websockets import WebSocket
@@ -45,12 +46,14 @@ class WakeChannel:
     _inboxes: InboxRegistry
     _outbound: asyncio.Queue[ServerFrame | InboxNotice]
     _notice: InboxNotice
+    _schedule: NoticeSchedule
     _sending: asyncio.Lock
     __slots__ = (
         "_connection",
         "_inboxes",
         "_notice",
         "_outbound",
+        "_schedule",
         "_sending",
         "_socket",
     )
@@ -65,6 +68,7 @@ class WakeChannel:
         self._inboxes = inboxes
         self._outbound = asyncio.Queue()
         self._notice = InboxNotice(self._outbound)
+        self._schedule = NoticeSchedule()
         self._sending = asyncio.Lock()
         return self
 
@@ -124,18 +128,37 @@ class WakeChannel:
             await self._send({"id": request, "error": error})
 
     async def _announce(self) -> None:
-        """Send one notice each time the watched inbox goes from empty to unread."""
+        """Send a notice when the inbox turns unread, and again while it stays so."""
         while True:
-            await self._outbound.get()
+            wait = self._schedule.due_in if self._schedule.is_armed else None
+            try:
+                async with asyncio.timeout(wait):
+                    await self._outbound.get()
+            except TimeoutError:
+                # A session that left takes its inbox with it, so ask the inbox.
+                if self._inboxes.has_unread(self._connection):
+                    await self._notify()
+                    self._schedule.repeated()
+                else:
+                    self._schedule.settle()
+                continue
             frame = self._inboxes.sample(self._connection, self._notice)
-            if frame is not None and frame.pending:
-                await self._send(
-                    {
-                        "method": "notifications/claude/channel",
-                        "params": {"content": self.NOTICE},
-                    }
-                )
-                logger.info("wake notice sent")
+            if frame is None:
+                continue
+            if frame.pending:
+                await self._notify()
+                self._schedule.sent()
+            else:
+                self._schedule.settle()
+
+    async def _notify(self) -> None:
+        await self._send(
+            {
+                "method": "notifications/claude/channel",
+                "params": {"content": self.NOTICE},
+            }
+        )
+        logger.info("wake notice sent")
 
     async def _send(self, message: dict[str, object]) -> None:
         async with self._sending:

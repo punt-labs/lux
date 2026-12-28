@@ -159,3 +159,25 @@ def test_a_displaced_socket_is_silent_and_a_watch_outlives_its_inbox() -> None:
         assert outbound.empty()
 
     asyncio.run(exercise())
+
+
+def test_a_token_taken_with_no_inbox_does_not_silence_the_next_one() -> None:
+    async def exercise() -> None:
+        registry = InboxRegistry()
+        outbound: asyncio.Queue[ServerFrame | InboxNotice] = asyncio.Queue()
+        watch = InboxNotice(outbound)
+        with registry.lock:
+            inbox = registry.ensure(_OWNER)
+        registry.watch(_OWNER, watch)
+        inbox.put(_MESSAGE)
+        registry.drop(_OWNER)
+        assert await asyncio.wait_for(outbound.get(), 2) is watch
+        assert registry.sample(_OWNER, watch) is None
+        with registry.lock:
+            replacement = registry.ensure(_OWNER)
+        replacement.put(_MESSAGE)
+        assert await asyncio.wait_for(outbound.get(), 2) is watch
+        frame = registry.sample(_OWNER, watch)
+        assert frame is not None and frame.pending
+
+    asyncio.run(exercise())

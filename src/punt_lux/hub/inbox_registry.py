@@ -76,8 +76,17 @@ class InboxRegistry:
     def sample(self, key: ConnectionId, notice: InboxNotice) -> InboxFrame | None:
         """Check currency again at send time, including after a takeover."""
         with self._lock:
+            if inbox := self.lookup(key):
+                return inbox.sample(notice)
+            # Take the token anyway, or the next inbox could never queue one.
+            notice.sample()
+            return None
+
+    def has_unread(self, key: ConnectionId) -> bool:
+        """Return whether this owner has input it has not read."""
+        with self._lock:
             inbox = self.lookup(key)
-            return inbox.sample(notice) if inbox is not None else None
+            return inbox is not None and inbox.depth() > 0
 
     def replace(self, key: ConnectionId) -> BoundedInbox | None:
         """Swap queues for a test drain, keeping the listener on the new queue."""

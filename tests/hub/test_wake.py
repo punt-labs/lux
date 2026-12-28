@@ -25,6 +25,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from punt_lux.hub import hub_lifecycle
 from punt_lux.hub.inbox import offer
 from punt_lux.hub.luxd import build_app
+from punt_lux.hub.notice_schedule import NoticeSchedule
 from punt_lux.hub.wake_transport import WakeTransport
 from punt_lux.kernel.claude_process import ClaudeProcess
 from punt_lux.kernel.connection_id import ConnectionId
@@ -164,7 +165,8 @@ def test_a_failed_lease_renewal_ends_the_socket_and_says_so(
     monkeypatch.setattr(type(hub_lifecycle), "contact", _refuse)
 
     async def _drive(port: int) -> int | None:
-        async with _notices(port, "claude-lux.104.a") as socket:
+        url = f"ws://127.0.0.1:{port}/wake?process=claude-lux.104.a"
+        async with connect(url) as socket:
             with anyio.move_on_after(3):
                 await socket.wait_closed()
             return socket.close_code
@@ -172,6 +174,50 @@ def test_a_failed_lease_renewal_ends_the_socket_and_says_so(
     with _running_luxd() as port:
         assert anyio.run(_drive, port) == 1011
     assert "wake connection failed" in caplog.text
+
+
+def test_an_unread_notice_is_repeated_until_the_inbox_is_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process = "claude-lux.105.a"
+    monkeypatch.setattr(NoticeSchedule, "FIRST_SECONDS", 0.3)
+    monkeypatch.setattr(NoticeSchedule, "CAP_SECONDS", 0.3)
+
+    async def _drive(port: int) -> tuple[str | None, str | None, str | None]:
+        async with (
+            _tools(port, process) as session,
+            _notices(port, process) as socket,
+        ):
+            await session.call_tool("topic_subscribe", {"topic": "t"})
+            assert _click(process)
+            first, again = await _next(socket), await _next(socket)
+            await session.call_tool("topic_recv", {})
+            # One repeat may already be on the wire when the read lands.
+            await _next(socket, 0.1)
+            return first, again, await _next(socket, 1)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == (_NOTICE, _NOTICE, None)
+
+
+def test_a_click_after_the_session_left_with_one_unread_still_wakes() -> None:
+    process = "claude-lux.106.a"
+
+    async def _drive(port: int) -> tuple[str | None, str | None]:
+        async with (
+            _tools(port, process) as session,
+            _notices(port, process) as socket,
+        ):
+            await session.call_tool("topic_subscribe", {"topic": "t"})
+            assert _click(process)
+            first = await _next(socket)
+            hub_lifecycle.depart(ConnectionId(process))
+            await session.call_tool("topic_subscribe", {"topic": "t"})
+            assert _click(process)
+            return first, await _next(socket)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == (_NOTICE, _NOTICE)
 
 
 @pytest.mark.parametrize("process", ["", "claude-lux.1", "claude-lux.1.a\n", "x.1.a"])

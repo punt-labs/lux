@@ -2569,3 +2569,6 @@
 {"ts":"2026-12-28T07:28:56Z","commit":"8093a2ce","source":null,"files_scored":1562,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T07:29:02Z","commit":"8093a2ce","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T07:29:08Z","commit":"8093a2ce","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T07:43:33Z","commit":"c3e93045","source":null,"files_scored":1563,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/hub/inbox_registry.py":{"max_lcom":[0.044,0.036],"avg_lcom":[0.044,0.036]},"src/punt_lux/hub/wake_channel.py":{"efferent_coupling":[1.0,2.0]}},"backfilled":["src/punt_lux/hub/notice_schedule.py"]}
+{"ts":"2026-12-28T07:43:36Z","commit":"c3e93045","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T07:43:38Z","commit":"c3e93045","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
