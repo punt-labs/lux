@@ -17,8 +17,8 @@
   connection to the Display, separate from the scenes, so a terminal is only ever
   asked of the Hub that owns it, and each reconnects to the same shell. Update
   the Display and every Hub together for protocol 0.15; `luxd-pty` needs no
-  restart. A remote Hub still reaches the Display through the SSH-forwarded
-  Display socket: this adds no network transport. A terminal's name can still be
+  restart. Remote Hubs can connect directly over opt-in mutual TLS on a private
+  network, without SSH. A terminal's name can still be
   changed only for the Display's own machine.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
   file lists such as `eza --icons` use. The icons come with Lux, so no font needs
