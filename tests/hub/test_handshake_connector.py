@@ -182,3 +182,23 @@ class TestDisplayCompatibility:
                         connector.dial(1)
                     assert future.result(timeout=5) == [b"", b""]
         assert "lux display restart" in caplog.text
+
+
+@pytest.mark.parametrize(("kind", "seated"), [("hub", True), ("test", False)])
+def test_only_a_hub_declares_the_seat_its_state_directory_keeps(
+    kind: Literal["hub", "test"], seated: bool
+) -> None:
+    declared: list[str] = []
+    for _ in range(2):
+        client, display = socket.socketpair()
+        with client, display:
+            send_message(display, ReadyMessage())
+            HandshakeConnector(name="lux", kind=kind).complete_handshake(
+                client, "test", 1
+            )
+            message = recv_message(display, CLIENT_VOCABULARY, timeout=1)
+            assert isinstance(message, ConnectMessage)
+            declared.append(message.seat)
+
+    assert declared[0] == declared[1]
+    assert bool(declared[0]) is seated

@@ -130,7 +130,8 @@ Restart the window and every frame returns to its own Room and place: tiled
 frames with their splits, floating frames where they were and at the size you
 gave them, docked frames in the same order, and the Room that was on screen.
 Frames can come back in any order. One that is not back yet takes no space; its
-neighbours fill it until it returns. A frame you or its owner closed is
+neighbours fill it until it returns. A terminal whose Hub was lost is different:
+see [Terminals](#terminals). A frame you or its owner closed is
 forgotten. A frame lost because a service restarted or a connection dropped keeps
 its place; Lux keeps the 64 most recently lost.
 
@@ -554,6 +555,13 @@ restarts, terminal frames
 show a disconnected banner until the window automatically reconnects to the
 same shells and restores their scrollback. Keystrokes typed while disconnected
 are dropped, not replayed.
+
+If Lux loses a terminal's Hub while other Hubs stay connected, the terminal's
+window stays where it is and says **Unavailable**, with the host's name. It keeps
+the keyboard, so what you type goes nowhere rather than to another terminal.
+Click another window to type there. The terminal returns in place when its Hub
+does. Lux cannot tell whether a shell ended while its Hub was away: close the
+window to give up its space.
 
 Shells keep running when the window restarts or closes, and when Lux is
 upgraded. `lux terminal restart` moves them to the newly installed version and

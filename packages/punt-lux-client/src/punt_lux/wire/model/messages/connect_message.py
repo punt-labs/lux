@@ -39,6 +39,8 @@ class ConnectMessage:
     client never talks to the Display directly, per target.md).  The
     cross-host listener never accepts ``kind="test"``.
 
+    ``seat`` is what a Hub keeps across restarts, ``""`` when it declares none.
+
     ``protocol`` is the wire version the sender speaks. A Display that speaks
     another version refuses the connection, and a sender that predates the field
     decodes as ``""``, which no version equals.
@@ -48,6 +50,7 @@ class ConnectMessage:
     kind: Literal["hub", "test", "terminal"]
     hub_id: str
     protocol: str = PROTOCOL_VERSION
+    seat: str = ""
     type: Literal["connect"] = "connect"
 
     def to_dict(self) -> dict[str, Any]:
@@ -58,6 +61,7 @@ class ConnectMessage:
             "kind": self.kind,
             "hub_id": self.hub_id,
             "protocol": self.protocol,
+            **({"seat": self.seat} if self.seat else {}),
         }
 
     @classmethod
@@ -71,6 +75,7 @@ class ConnectMessage:
             kind=cls._require_kind(d),
             hub_id=cls._require_nonblank_str(d, "hub_id"),
             protocol=str(d.get("protocol", "")),
+            seat=str(d.get("seat", "")),
         )
 
     @staticmethod

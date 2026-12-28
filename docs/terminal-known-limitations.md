@@ -31,7 +31,7 @@ terminal; P2 is polish.
 | 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
 | 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. Rename is limited to the Display's own machine. |
 | 1.12 | Terminal input is dropped during a Hub outage | P1 | partial | The Display shows a disconnected banner, then restores, once the Hub reconnects, the same shell's scrollback and output from a full checkpoint (PL-2664). Input typed while disconnected is deliberately not buffered or replayed. |
-| 1.13 | Typing can move to another machine's terminal while a Hub restarts | P0 | missing | Under investigation (PL-2729). A restarting Hub's pane can leave for a few seconds. Another pane then takes its space, and if the lost pane was selected, keyboard focus moves to the next one without a click (DES-143). Look at which machine's pane is selected before typing after a reconnect. |
+| 1.13 | An unavailable terminal may stand for a shell that has ended | P2 | partial | A terminal whose Hub is gone stays on screen, reading no input (DES-163). If the Hub restarted and the shell ended meanwhile, nothing says so; close the window. |
 
 ## 2. Input
 
@@ -54,7 +54,7 @@ terminal; P2 is polish.
 | 3.2 | No keys for the terminal's font size | P2 | partial | Lux > Fonts > Terminal size changes it for every terminal. Cmd +, - and 0 do nothing, and one terminal cannot have a size of its own. |
 | 3.3 | Three terminal fonts to choose from | P3 | partial | JetBrains Mono, Inconsolata and the system monospace (Lux > Fonts > Terminal). Another installed font cannot be named. |
 | 3.4 | Bold and italic are partly faked | P2 | partial | JetBrains Mono and Menlo have real bold and italic faces. Inconsolata has neither here: bold is drawn twice and italic is slanted. Characters from the system fallback fonts (Chinese, Japanese, Korean, some symbols) are thickened for bold and stay upright in italic. |
-| 3.5 | Most colour emoji draw blank on macOS | P2 | missing | Apple Color Emoji glyphs bake with no visible pixels. Use an emoji font the loader can draw. |
+| 3.5 | Some emoji are drawn plainly | P3 | partial | Emoji come from Twemoji, in colour. A joined emoji (a woman with a laptop) or one with a skin tone draws its parts side by side, or only the first when the program turns on grapheme clusters (mode 2027). A flag draws as its two letters. A symbol made an emoji by a selector (`❤️`) keeps the colour of text, as does one that the chosen typeface has itself: `⚡` in JetBrains Mono, and also `☕`, `⚓` and `♿` in the system one. Emoji newer than Unicode 14 draw as a missing character. |
 | 3.6 | Wide characters aren't centred in their two cells | P2 | partial | Chinese, Japanese and Korean characters fit their two cells but start at the left edge: on macOS 13 px of 16. Centre each one. |
 | 3.7 | Fallback fonts are a fixed list of paths | P1 | partial | macOS and common Linux paths (DejaVu, Liberation, Noto) are tried; a font installed elsewhere is not found. A fontconfig lookup would fix it. |
 | 3.8 | Dashed and diagonal box lines come from the font | P2 | partial | Light, heavy and double lines, rounded corners, blocks and braille are painted from the cell. Dashes (U+2504 to U+250B, U+254C to U+254F) and diagonals (U+2571 to U+2573) are glyphs, so gaps can appear. |

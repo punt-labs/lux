@@ -31,7 +31,7 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     import pytest
 
@@ -341,6 +341,20 @@ class RealImguiPopups:
     def dispose_frame(self, frame: str, hub: HubId = _HUB) -> None:
         """Dispose ``frame`` directly, as a session end does."""
         self._server._scenes.dispose_frame(frame, hub)
+
+    def seat(self, hub: HubId, seat: str) -> None:
+        """Note the seat ``hub`` declared when it connected."""
+        self._server._scenes.departure.sweep.seats.note(hub, seat)
+
+    def holds(self, key: HubScopedKey) -> bool:
+        """Return whether the Display still holds the frame ``key`` names."""
+        return self._server._scenes._book.frame(key.local, key.hub) is not None
+
+    def manifest(self, hub: HubId, frames: Sequence[str], live: set[HubId]) -> None:
+        """Apply ``hub``'s manifest naming ``frames``' scenes, ``live`` Hubs up."""
+        named = frozenset(f"scene-{frame}" for frame in frames)
+        sweep = self._server._scenes.departure.sweep
+        sweep.run(hub, named, frozenset(live))
 
     def remove_scene(self, frame: str, hub: HubId = _HUB) -> None:
         """Remove ``frame``'s scene as the Hub does: an empty push for its id."""
