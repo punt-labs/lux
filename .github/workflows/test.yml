@@ -125,9 +125,19 @@ jobs:
   # ids, terminals and Homebrew paths differ from Linux, and a test that fails
   # only there is invisible to the ubuntu-latest jobs. Separate jobs, not a matrix
   # on `test` and `integration`: a matrix would rename those two required checks.
+  # Two parts run at once. The second ignores exactly the folders the first
+  # names, so a new test folder always lands in one of them.
   test-macos:
     runs-on: macos-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: display-and-wire
+            select: tests/display tests/wire
+          - part: everything-else
+            select: --ignore=tests/display --ignore=tests/wire
     steps:
       # Full history with tags, for the same reason as the `test` job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -144,8 +154,9 @@ jobs:
       - name: Install tmux
         run: brew install tmux
       - name: Unit tests (excludes the characterization corpus)
-        run: uv run --extra display pytest --ignore=tests/characterization
+        run: uv run --extra display pytest --durations=25 --ignore=tests/characterization ${{ matrix.select }}
       - name: Snapshot parity (characterization corpus must replay byte-for-byte)
+        if: matrix.part == 'everything-else'
         run: make snapshot-parity
 
   integration-macos:
