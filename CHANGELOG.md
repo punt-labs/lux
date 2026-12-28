@@ -106,6 +106,8 @@
 
 ### Fixed
 
+- An open terminal reports a disconnected stream during a Hub restart instead
+  of asking you to enable the still-running terminal daemon.
 - Drawings now grow with the interface text size and the desktop scale, as the
   text around them does.
 - Showing or updating a drawing now rejects an invalid `bg_color` instead of
