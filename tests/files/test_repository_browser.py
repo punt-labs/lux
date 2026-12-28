@@ -211,3 +211,37 @@ def test_the_path_above_the_page_is_elided() -> None:
         can_forward=False,
     )
     assert '"elide": true' in json.dumps(frame.elements())
+
+
+@pytest.mark.parametrize(
+    "href", ["mailto:team@example.com", "tel:+15550100", "vscode://open?a=../.."]
+)
+def test_a_link_files_cannot_open_says_so_and_stays(
+    browser: RepositoryBrowser, href: str
+) -> None:
+    browser.choose("docs/guide.md")
+
+    browser.follow("docs/guide.md", href)
+
+    elements = _elements(browser)
+    assert "page:docs/guide.md" in elements
+    assert elements["refusal"]["content"] == (
+        "Not opened: Files does not open that kind of link."
+    )
+    assert elements["back"]["disabled"] is True
+
+
+def test_a_file_url_keeps_its_own_refusal(browser: RepositoryBrowser) -> None:
+    browser.follow("docs/guide.md", "file:///etc/passwd")
+
+    assert "outside this repository" in str(_elements(browser)["refusal"]["content"])
+
+
+def test_a_name_that_reads_like_a_scheme_still_opens(
+    browser: RepositoryBrowser, repo: Path
+) -> None:
+    (repo / "docs/a:b.md").write_text("# A\n")
+
+    browser.follow("docs/guide.md", "a:b.md")
+
+    assert "page:docs/a:b.md" in _elements(browser)

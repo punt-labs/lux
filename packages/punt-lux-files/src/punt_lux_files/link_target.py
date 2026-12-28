@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import posixpath
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Self
+from typing import Final, Self
 
 from punt_lux.kernel.read_refusal import ReadRefusalError
 from punt_lux.kernel.rooted_files import RootedFile, RootedFiles
@@ -14,6 +15,11 @@ from punt_lux.kernel.rooted_files import RootedFile, RootedFiles
 from .open_refused import OpenRefusedError
 
 __all__ = ["LinkTarget"]
+
+_SCHEME: Final = re.compile(r"([a-z][a-z0-9+.-]*):", re.IGNORECASE)
+_READ_AS_PATHS: Final = frozenset({"file", "http", "https"})
+# What a link that is really an address comes to when it is read as a path.
+_NO_SUCH_PATH: Final = frozenset({"missing", "outside", "unreadable"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,7 +37,18 @@ class LinkTarget:
             OpenRefusedError: the link may not be followed.
         """
         files = RootedFiles(root, hidden=False, base=posixpath.dirname(document))
-        return cls._found(root, lambda: files.linked(href), href)
+        # A file may be named like an address, so it is looked for first.
+        scheme = _SCHEME.match(href)
+        is_address = scheme is not None and scheme[1].lower() not in _READ_AS_PATHS
+        try:
+            target = cls._found(root, lambda: files.linked(href), href)
+        except OpenRefusedError as refusal:
+            if is_address and refusal.reason in _NO_SUCH_PATH:
+                raise OpenRefusedError.unsupported_link() from refusal
+            raise
+        if is_address and not (root / target.path).exists():
+            raise OpenRefusedError.unsupported_link()
+        return target
 
     @classmethod
     def from_path(cls, root: Path, path: str) -> Self:
