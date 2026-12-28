@@ -141,8 +141,9 @@ class TerminalTunnel:
         return reader, writer
 
     async def _dial(self) -> socket.socket:
-        """Dial on a daemon thread: a dial can wait on the machine name lookup,
-        which neither shutdown nor process exit may wait for.
+        """Dial on a daemon thread, so that exit never waits for a dial.
+
+        A dial can wait on the machine name lookup.
         """
         loop = asyncio.get_running_loop()
         dialled: asyncio.Future[socket.socket] = loop.create_future()

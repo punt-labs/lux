@@ -32,7 +32,7 @@ from punt_lux.wire.stream.session_requests import KillRequest
 from tests.live_luxd import until
 from tests.pty.conftest import running_daemon
 from tests.pty.launchers import LauncherTable
-from tests.pty.tunnel_display import TunnelDisplay
+from tests.pty.tunnel_display import TunnelDisplay, remember_machine_name
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -49,6 +49,7 @@ def running_hub(
         home = Path(directory)
         paths = HubPaths(home / ".punt-labs" / "lux")
         display = TunnelDisplay()
+        remember_machine_name(paths)
         env = {
             **os.environ,
             "HOME": directory,

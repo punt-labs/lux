@@ -10,11 +10,20 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Self
 
+from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.wire.model import AcceptedMessage, ConnectMessage, ReadyMessage
 from punt_lux.wire.model.framing import recv_message, send_message
+from punt_lux.wire.model.machine_name import RememberedName
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 
-__all__ = ["TunnelDisplay"]
+__all__ = ["TunnelDisplay", "remember_machine_name"]
+
+
+def remember_machine_name(paths: HubPaths) -> None:
+    """Store a name, so that a Hub dials without waiting on a slow DNS lookup."""
+    paths.prepare()
+    hostname = socket.gethostname()
+    RememberedName(paths.dir / "machine-name").write(hostname, hostname)
 
 
 class TunnelDisplay:
