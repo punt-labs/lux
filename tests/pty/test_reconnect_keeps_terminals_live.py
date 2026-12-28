@@ -81,7 +81,7 @@ def test_display_reconnect_keeps_three_running_terminals_attached(
                 )
             finally:
                 first.close()  # the Display goes away and comes back
-            second = TerminalRig(daemon)
+            second = TerminalRig(daemon, restarted=True)
             try:
                 again = {name: second.get(name) for name in tags}
                 await _until(

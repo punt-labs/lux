@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from punt_lux.display.handoff import Handoff
 from punt_lux.display.terminal.input_pauses import InputPauses
 from punt_lux.display.terminal.remote_pools import RemotePools
@@ -56,6 +58,47 @@ def test_one_session_id_under_two_hubs_is_two_terminals() -> None:
 
     assert pauses.hold_for(_HERE).is_held
     assert not pauses.hold_for(neighbour).is_held
+
+
+def test_a_restarted_hub_instance_keeps_its_terminals_pauses() -> None:
+    pauses = InputPauses(_Clock())
+    later = HubId(_HUB.hostname, _HUB.pid + 1)
+    pauses.identified(_HUB, "here-id")
+    pauses.identified(later, "here-id")
+    lost = HubScopedKey(_HUB, "t1.2")
+    pauses.judge(_HERE, 1.0, asked_s=10.0)
+    pauses.judge(lost, 1.0, asked_s=10.0)
+    pauses.hold_for(lost).lose()
+
+    after, lost_after = (HubScopedKey(later, s) for s in ("t1.1", "t1.2"))
+    pauses.judge(after, 900.0, asked_s=20.0)
+    pauses.judge(lost_after, 900.0, asked_s=20.0)
+
+    assert not pauses.hold_for(after).is_held
+    assert pauses.hold_for(lost_after).is_held
+
+
+@pytest.mark.parametrize(
+    ("hub", "instance_id"),
+    [
+        (HubId(_HUB.hostname, 9), "another-id"),  # another Hub on the host
+        (HubId(_OTHER.hostname, 9), "here-id"),  # the same ID claimed elsewhere
+        (HubId(_HUB.hostname, 9), ""),  # no ID declared
+    ],
+)
+def test_only_the_same_instance_on_the_same_host_shares_a_pause(
+    hub: HubId, instance_id: str
+) -> None:
+    pauses = InputPauses(_Clock())
+    pauses.identified(_HUB, "here-id")
+    pauses.identified(hub, instance_id)
+    pauses.judge(_HERE, 1.0, asked_s=10.0)
+
+    elsewhere = HubScopedKey(hub, "t1.1")
+    pauses.judge(elsewhere, 900.0, asked_s=20.0)
+
+    assert pauses.hold_for(elsewhere).is_held
+    assert not pauses.hold_for(_HERE).is_held
 
 
 def test_running_time_counts_from_when_the_display_started() -> None:

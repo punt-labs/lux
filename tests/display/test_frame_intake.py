@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from punt_lux.display.connection.arrivals import ConnectionsFailed
+from punt_lux.display.connection.arrivals import (
+    ClientIdentified,
+    ConnectionsFailed,
+)
+from punt_lux.display.connection.client_generation import ClientGeneration
 from punt_lux.display.connection.link_arrivals import (
     HubTerminalArrival,
     TerminalFrames,
@@ -41,3 +45,11 @@ def test_other_arrivals_go_to_the_applier() -> None:
     intake.apply(failed)
     arrivals.apply.assert_called_once_with(failed)
     terminals.apply.assert_not_called()
+
+
+def test_the_terminals_learn_each_identified_hubs_instance() -> None:
+    intake, arrivals, terminals = _intake()
+    identified = ClientIdentified(ClientGeneration(1), HUB, "here-id")
+    intake.apply(identified)
+    terminals.identified.assert_called_once_with(HUB, "here-id")
+    arrivals.apply.assert_called_once_with(identified)

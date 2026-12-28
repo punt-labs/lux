@@ -25,3 +25,15 @@ def test_each_pause_is_its_own() -> None:
     lost.lose()
 
     assert not other.is_held
+
+
+def test_a_pause_keeps_why_it_began() -> None:
+    restarted, lost = InputHold(), InputHold()
+
+    restarted.restart()
+    restarted.lose()
+    lost.lose()
+    lost.restart()
+
+    assert restarted.is_restarted
+    assert not lost.is_restarted

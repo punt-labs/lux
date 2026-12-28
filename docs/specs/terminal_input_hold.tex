@@ -8,8 +8,8 @@
 No key may reach a terminal that may hold part of a line, until its user resumes it.
 
 Source of record: \verb|display/terminal/input_hold.py|,
-\verb|display/terminal/pane_input.py|, \verb|display/terminal/input_pauses.py| and
-\verb|display/terminal/remote.py|. Check with:
+\verb|display/terminal/pane_input.py|, \verb|display/terminal/input_pauses.py|,
+\verb|display/terminal/lost_keys.py| and \verb|display/terminal/remote.py|. Check with:
 \begin{verbatim}
 fuzz -t <this file>
 probcli <this file> -model_check -p DEFAULT_SETSIZE 2
@@ -26,6 +26,9 @@ A Display process that starts again keeps nothing. The panes that already existe
 (\verb|older|) are those whose daemon reports a session at least as old as the
 Display; each is paused at its first attach (\verb|judged|). A pane created later
 is not in \verb|older|.
+
+A Hub that restarts as the same instance replaces the pane's replica
+(\verb|RestartHub|), and the new one keeps the pause and the judgement.
 
 A pane is absent (not yet created), down (not attached), unseen (ready but not yet
 on screen), up, or resending (attached, its screen being sent again). The user
@@ -171,6 +174,16 @@ link' = link \oplus \{p? \mapsto down\} \\
 focus' = focus \land held' = held \land flight' = flight \\
 older' = older \land judged' = judged \land suspect' = suspect \\
 leaked' = leaked
+\end{schema}
+\begin{schema}{RestartHub}
+\Delta Terminals \\
+p? : PANE
+\where
+p? \notin flight \land link(p?) \neq absent \\
+link' = link \oplus \{p? \mapsto down\} \\
+held' = held \land judged' = judged \\
+focus' = focus \land flight' = flight \land older' = older \\
+suspect' = suspect \land leaked' = leaked
 \end{schema}
 \begin{schema}{RestartDisplay}
 \Delta Terminals

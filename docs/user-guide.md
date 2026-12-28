@@ -601,6 +601,9 @@ there. That includes the first start on another machine or with a new profile.
 Each terminal is resumed on its own: click it, check the line, then press
 **Ctrl+Shift+Space**. A terminal you open afterwards is not paused.
 
+A Hub restart by itself pauses nothing: a terminal you had resumed stays
+resumed, and a paused one stays paused.
+
 A terminal service older than the window cannot say how old its terminals are,
 so they all start paused, new ones too, until it is updated
 (`lux terminal restart`).
