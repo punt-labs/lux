@@ -12783,5 +12783,5 @@ this path uses whatever carries the Hub's content.
 **Consequences.** A remote Hub still depends on the SSH-forwarded Display socket.
 A same-user client that claims a Hub's identity can replace that Hub's terminal
 stream, the trust a content connection already has. Renaming stays limited to the
-Display's own machine. The tunnel's lifecycle has no Z model yet;
-`terminal_relay_lifecycle` describes the retired relay.
+Display's own machine. `docs/specs/terminal_tunnel_lifecycle.tex` models the
+tunnel's lifecycle; `terminal_relay_lifecycle` describes the retired relay.

@@ -1,0 +1,344 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Terminal Tunnel Control: an offer keeps the stream in use}
+\date{}
+\maketitle
+
+Each Hub dials its Display a second time for terminal bytes
+(\texttt{hub/terminal\_tunnel.py}), and the Display holds that stream in the
+Hub's \texttt{TerminalLink} (\texttt{display/connection/terminal\_link.py},
+\texttt{terminal\_links.py}). The model covers both ends and their
+interleaving, for two Hubs and three streams. Bytes, time, backoff, and the
+replicas the streams carry are not modelled, nor is the focus of the panes that
+show them.
+
+A Hub is \texttt{idle} between dials, \texttt{waiting} from its connect until
+the Display first speaks and the daemon answers, \texttt{piping} while both its
+legs are open, and \texttt{stopped}. $leg$ is the Hub's end of its stream and
+$daemon$ the Hubs with a daemon leg. $pending$ holds connects the Display has
+not yet read; $spare$ and $conn$ are the two places a Display holds a stream.
+A stream outside those three is closed at the Display, and one outside
+$\ran leg$ is closed at the Hub. A stream nobody holds is forgotten, so its
+identity can serve a later dial. A Hub that stops while its dial is in flight
+closes the socket the dial returns, which is \texttt{HubStop} with the stream
+still $pending$.
+
+A Display on the Hub's own machine cannot accept a stream the Hub has closed,
+because sending the acceptance fails. Through a forwarded socket it can, so
+\texttt{DisplayAccept} takes any pending stream. A stale one then replaces a
+live stream, which that Hub redials.
+
+\begin{zed}
+  HUB ::= h1 | h2 \\
+  STREAM ::= s1 | s2 | s3 \\
+  PHASE ::= idle | waiting | piping | stopped \\
+  CHURN ::= churning | settled
+\end{zed}
+
+\section{State}
+
+The schema states the types only: ProB disables an operation whose successor
+breaks a state predicate, which would hide the defect. The invariants are goals
+that must be unreachable, listed under \emph{What is checked}.
+
+\begin{schema}{Tunnel}
+  phase : HUB \fun PHASE \\
+  leg : HUB \pfun STREAM \\
+  daemon : \power HUB \\
+  owner : STREAM \pfun HUB \\
+  pending, spoken : \power STREAM \\
+  spare, conn : HUB \pfun STREAM \\
+  churn : CHURN
+\end{schema}
+
+\begin{schema}{Init}
+  Tunnel
+\where
+  phase = HUB \cross \{idle\} \\
+  leg = \emptyset \land daemon = \emptyset \land owner = \emptyset \\
+  pending = \emptyset \land spoken = \emptyset \\
+  spare = \emptyset \land conn = \emptyset \\
+  churn = churning
+\end{schema}
+
+\begin{schema}{Forget}
+  \Delta Tunnel
+\where
+  spoken' \subseteq STREAM \land owner' \in STREAM \pfun HUB \\
+  churn' \in CHURN \\
+  \dom owner' = \ran leg' \cup pending' \cup \ran spare' \cup \ran conn'
+\end{schema}
+
+\section{The Hub}
+
+\begin{schema}{HubDial}
+  \Delta Tunnel \\
+  h? : HUB \\
+  s? : STREAM
+\where
+  phase~h? = idle \land s? \notin \dom owner \\
+  phase' = phase \oplus \{h? \mapsto waiting\} \\
+  leg' = leg \oplus \{h? \mapsto s?\} \\
+  owner' = owner \oplus \{s? \mapsto h?\} \\
+  pending' = pending \cup \{s?\} \\
+  daemon' = daemon \land spoken' = spoken \\
+  spare' = spare \land conn' = conn \\
+  churn' = churn
+\end{schema}
+
+The Display did not answer the connect in time.
+
+\begin{schema}{HubAcceptTimeout}
+  Forget \\
+  h? : HUB
+\where
+  phase~h? = waiting \land h? \in \dom leg \land leg~h? \in pending \\
+  phase' = phase \oplus \{h? \mapsto idle\} \\
+  leg' = \{h?\} \ndres leg \\
+  daemon' = daemon \land pending' = pending \\
+  spare' = spare \land conn' = conn \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+The Display spoke, so the Hub opens its daemon leg.
+
+\begin{schema}{HubDialDaemon}
+  \Delta Tunnel \\
+  h? : HUB
+\where
+  phase~h? = waiting \land h? \in \dom leg \land leg~h? \in spoken \\
+  phase' = phase \oplus \{h? \mapsto piping\} \\
+  daemon' = daemon \cup \{h?\} \\
+  leg' = leg \land owner' = owner \\
+  pending' = pending \land spoken' = spoken \\
+  spare' = spare \land conn' = conn \\
+  churn' = churn
+\end{schema}
+
+The daemon could not be dialled, or refused this user.
+
+\begin{schema}{HubDaemonDialFails}
+  Forget \\
+  h? : HUB
+\where
+  phase~h? = waiting \land h? \in \dom leg \land leg~h? \in spoken \\
+  phase' = phase \oplus \{h? \mapsto idle\} \\
+  leg' = \{h?\} \ndres leg \\
+  daemon' = daemon \land pending' = pending \\
+  spare' = spare \land conn' = conn \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+The daemon leg ended.
+
+\begin{schema}{HubDaemonEnds}
+  Forget \\
+  h? : HUB
+\where
+  phase~h? = piping \\
+  phase' = phase \oplus \{h? \mapsto idle\} \\
+  leg' = \{h?\} \ndres leg \land daemon' = daemon \setminus \{h?\} \\
+  pending' = pending \land spare' = spare \land conn' = conn \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+The Hub reads the end of a stream the Display closed.
+
+\begin{schema}{HubSeesDisplayClosed}
+  Forget \\
+  h? : HUB
+\where
+  h? \in \dom leg \land leg~h? \notin pending \cup \ran spare \cup \ran conn \\
+  phase' = phase \oplus \{h? \mapsto idle\} \\
+  leg' = \{h?\} \ndres leg \land daemon' = daemon \setminus \{h?\} \\
+  pending' = pending \land spare' = spare \land conn' = conn \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+\begin{schema}{HubStop}
+  Forget \\
+  h? : HUB
+\where
+  churn = churning \land phase~h? \neq stopped \\
+  phase' = phase \oplus \{h? \mapsto stopped\} \\
+  leg' = \{h?\} \ndres leg \land daemon' = daemon \setminus \{h?\} \\
+  pending' = pending \land spare' = spare \land conn' = conn \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+A restarted Hub declares a new identity. Reusing the old one here puts its new
+stream into a link that may still hold the old one, which covers more.
+
+\begin{schema}{HubStart}
+  \Delta Tunnel \\
+  h? : HUB
+\where
+  phase~h? = stopped \\
+  phase' = phase \oplus \{h? \mapsto idle\} \\
+  leg' = leg \land daemon' = daemon \land owner' = owner \\
+  pending' = pending \land spoken' = spoken \\
+  spare' = spare \land conn' = conn \\
+  churn' = churn
+\end{schema}
+
+\section{The Display}
+
+The Display gates a connect and refuses it, or cannot send the acceptance.
+
+\begin{schema}{DisplayRefuse}
+  Forget \\
+  s? : STREAM
+\where
+  s? \in pending \\
+  pending' = pending \setminus \{s?\} \\
+  spare' = spare \land conn' = conn \\
+  phase' = phase \land leg' = leg \land daemon' = daemon \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+\texttt{TerminalLink.offer}: the new stream is the spare, and a stream in use is
+given up.
+
+\begin{schema}{DisplayAccept}
+  Forget \\
+  s? : STREAM
+\where
+  s? \in pending \land s? \in \dom owner \\
+  pending' = pending \setminus \{s?\} \\
+  spare' = spare \oplus \{owner~s? \mapsto s?\} \\
+  conn' = conn \\
+  phase' = phase \land leg' = leg \land daemon' = daemon \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+A spare its Hub closed is dropped unused.
+
+\begin{schema}{DisplayDiscardSpare}
+  Forget \\
+  h? : HUB
+\where
+  h? \in \dom spare \land spare~h? \notin \ran leg \\
+  spare' = \{h?\} \ndres spare \\
+  phase' = phase \land leg' = leg \land daemon' = daemon \\
+  pending' = pending \land conn' = conn \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+A terminal wants the link, which adopts the spare.
+
+\begin{schema}{DisplayAdopt}
+  \Delta Tunnel \\
+  h? : HUB
+\where
+  h? \in \dom spare \\
+  conn' = conn \oplus \{h? \mapsto spare~h?\} \\
+  spare' = \{h?\} \ndres spare \\
+  phase' = phase \land leg' = leg \land daemon' = daemon \\
+  owner' = owner \land pending' = pending \land spoken' = spoken \\
+  churn' = churn
+\end{schema}
+
+The terminal's hello, or anything it types.
+
+\begin{schema}{DisplaySpeak}
+  \Delta Tunnel \\
+  h? : HUB
+\where
+  h? \in \dom conn \land conn~h? \in \ran leg \land conn~h? \notin spoken \\
+  spoken' = spoken \cup \{conn~h?\} \\
+  phase' = phase \land leg' = leg \land daemon' = daemon \\
+  owner' = owner \land pending' = pending \\
+  spare' = spare \land conn' = conn \\
+  churn' = churn
+\end{schema}
+
+The stream in use ends: released, dropped as unusable, or read to its end.
+
+\begin{schema}{DisplayEnd}
+  Forget \\
+  h? : HUB
+\where
+  h? \in \dom conn \\
+  conn' = \{h?\} \ndres conn \\
+  phase' = phase \land leg' = leg \land daemon' = daemon \\
+  pending' = pending \land spare' = spare \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+\begin{schema}{DisplayRestart}
+  Forget
+\where
+  churn = churning \\
+  pending' = \emptyset \land spare' = \emptyset \land conn' = \emptyset \\
+  phase' = phase \land leg' = leg \land daemon' = daemon \\
+  owner' = (\ran leg' \cup pending' \cup \ran spare' \cup \ran conn') \dres owner \\
+  spoken' = spoken \cap \dom owner' \\
+  churn' = churn
+\end{schema}
+
+\section{Settling}
+
+After \texttt{Settle} no Hub stops and the Display does not restart again. The
+liveness claim is made about such states, so that a restart cannot stand in for
+a recovery the protocol lacks.
+
+\begin{schema}{Settle}
+  \Delta Tunnel
+\where
+  churn = churning \land churn' = settled \\
+  phase' = phase \land leg' = leg \land daemon' = daemon \\
+  owner' = owner \land pending' = pending \land spoken' = spoken \\
+  spare' = spare \land conn' = conn
+\end{schema}
+
+A stopped Hub may still start again.
+
+\section{What is checked}
+
+\texttt{scripts/verify\_terminal\_tunnel\_model.sh} requires each of these to be
+unreachable:
+
+\begin{description}
+\item[I1] a Display holds a spare beside a Hub's stream in use.
+\item[I2] a Hub, or its link, holds another Hub's stream.
+\item[I3] a daemon leg exists for a stream the Display has not spoken on.
+\item[I4] a Hub holds legs outside the phases that use them, so that a stopped
+or idle Hub holds one, or a piping Hub lacks one.
+\end{description}
+
+That a Hub has at most one stream of its own follows from $leg$ being a
+function. It also checks deadlock freedom, and the CTL property that from every
+reachable state, settled ones included, both Hubs can again pipe at once:
+
+\begin{verbatim}
+AG (EF {phase = {(h1,piping),(h2,piping)}})
+\end{verbatim}
+
+\texttt{DisplayRestart} is enabled until \texttt{Settle}, so the deadlock check
+means something only in settled states. The CTL property asserts that a path
+exists, not that fair scheduling takes it.
+
+Each \texttt{terminal\_tunnel\_lifecycle\_*\_buggy.tex} control removes one
+guard or action. Four reach an invariant goal and one fails liveness. The
+coverage audit is \texttt{terminal\_tunnel\_lifecycle\_coverage.md}.
+\end{document}

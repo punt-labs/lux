@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import json
+import socket
 import struct
 import tempfile
+import threading
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from pathlib import Path
 
 import pytest
 
+from punt_lux.hub import terminal_tunnel
 from punt_lux.hub.handshake_connector import HandshakeConnector
+from punt_lux.hub.handshake_outcome import HandshakeResult
 from punt_lux.hub.terminal_tunnel import TerminalTunnel
 from punt_lux.kernel.credentials import PeerCredentials
 from punt_lux.wire.model import ReadyMessage
@@ -26,7 +30,32 @@ type _Exercise = Callable[
 ]
 
 
-def _run(exercise: _Exercise, *, answer: str = "accepted", daemon: bool = True) -> None:
+class _Dialer:
+    """Hand out one socket, once released; later dials find no Display."""
+
+    def __init__(
+        self, sock: socket.socket, release: threading.Event | None = None
+    ) -> None:
+        self.dialling = threading.Event()
+        self._sockets = [sock]
+        self._release = release
+
+    def dial(self, connect_timeout: float) -> HandshakeResult:
+        self.dialling.set()
+        if self._release is not None:
+            assert self._release.wait(connect_timeout)
+        if not self._sockets:
+            raise OSError("no Display")
+        return HandshakeResult(self._sockets.pop(), "test", ReadyMessage())
+
+
+def _run(
+    exercise: _Exercise,
+    *,
+    answer: str = "accepted",
+    daemon: bool = True,
+    unanswered: int = 0,
+) -> None:
     """Run ``exercise`` against a tunnel between a fake Display and daemon."""
 
     async def main() -> None:
@@ -45,6 +74,8 @@ def _run(exercise: _Exercise, *, answer: str = "accepted", daemon: bool = True) 
                 header = await reader.readexactly(HEADER_SIZE)
                 (length,) = struct.unpack(HEADER_FORMAT, header)
                 connects.append(json.loads(await reader.readexactly(length)))
+                if len(connects) <= unanswered:
+                    return
                 reply = json.dumps({"type": answer, "seq": 1}).encode()
                 writer.write(struct.pack(HEADER_FORMAT, len(reply)) + reply)
                 displays.put_nowait((reader, writer))
@@ -147,3 +178,121 @@ def test_a_peer_of_another_user_gets_no_shell(monkeypatch: pytest.MonkeyPatch) -
 
     _run(exercise)
     assert inspected
+
+
+def test_an_unaccepted_stream_is_given_up_and_redialled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(terminal_tunnel, "_DIAL_TIMEOUT", 0.3)
+
+    async def exercise(
+        displays: asyncio.Queue[_Stream],
+        daemons: asyncio.Queue[_Stream],
+        connects: list[dict[str, object]],
+    ) -> None:
+        await displays.get()
+        assert len(connects) == 2
+        assert daemons.empty()
+
+    _run(exercise, unanswered=1)
+
+
+def test_a_stream_closed_before_the_display_speaks_is_redialled() -> None:
+    async def exercise(
+        displays: asyncio.Queue[_Stream],
+        daemons: asyncio.Queue[_Stream],
+        _connects: list[dict[str, object]],
+    ) -> None:
+        _, writer = await displays.get()
+        writer.close()
+        await displays.get()
+        assert daemons.empty()
+
+    _run(exercise)
+
+
+def test_stopping_the_tunnel_closes_both_legs() -> None:
+    async def main() -> None:
+        root = Path(tempfile.mkdtemp(prefix="lux-"))
+        near, display = socket.socketpair()
+        daemons: asyncio.Queue[_Stream] = asyncio.Queue()
+
+        def accept(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            daemons.put_nowait((reader, writer))
+
+        server = await asyncio.start_unix_server(accept, root / "pty")
+        reply = json.dumps({"type": "accepted"}).encode()
+        display.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply + b"hello")
+        reader, writer = await asyncio.open_unix_connection(sock=display)
+        async with TerminalTunnel(_Dialer(near), root / "pty").running():
+            far_reader, far_writer = await daemons.get()
+            assert await far_reader.readexactly(5) == b"hello"
+        assert await far_reader.read() == b""
+        assert await reader.read() == b""
+        for stream in (writer, far_writer):
+            stream.close()
+        server.close()
+
+    asyncio.run(asyncio.wait_for(main(), 15))
+
+
+def test_a_dial_that_finishes_after_the_stop_is_closed() -> None:
+    near, far = socket.socketpair()
+    release = threading.Event()
+    dialer = _Dialer(near, release)
+
+    async def main() -> None:
+        async with TerminalTunnel(dialer, Path("unused")).running():
+            while not dialer.dialling.is_set():
+                await asyncio.sleep(0.01)
+        release.set()
+        while near.fileno() != -1:
+            await asyncio.sleep(0.01)
+
+    with far:
+        asyncio.run(asyncio.wait_for(main(), 15))
+        far.settimeout(3.0)
+        assert far.recv(1) == b""
+
+
+def test_a_daemon_of_another_user_is_given_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inspected: list[object] = []
+
+    def deny_the_daemon(_cls: object, peer: object) -> None:
+        inspected.append(peer)
+        if len(inspected) == 2:
+            raise PermissionError("not the same user")
+
+    monkeypatch.setattr(
+        PeerCredentials, "require_same_user", classmethod(deny_the_daemon)
+    )
+
+    async def exercise(
+        displays: asyncio.Queue[_Stream],
+        daemons: asyncio.Queue[_Stream],
+        _connects: list[dict[str, object]],
+    ) -> None:
+        reader, writer = await displays.get()
+        writer.write(b"hello")
+        far_reader, _ = await daemons.get()
+        assert await far_reader.read() == b""
+        assert await reader.read() == b""
+
+    _run(exercise)
+
+
+def test_stopping_an_unused_tunnel_closes_its_display_stream() -> None:
+    near, display = socket.socketpair()
+
+    async def main() -> None:
+        reply = json.dumps({"type": "accepted"}).encode()
+        display.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply)
+        reader, writer = await asyncio.open_unix_connection(sock=display)
+        async with TerminalTunnel(_Dialer(near), Path("unused")).running():
+            await asyncio.sleep(0.05)
+        assert await reader.read() == b""
+        writer.close()
+
+    asyncio.run(asyncio.wait_for(main(), 15))
