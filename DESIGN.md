@@ -12644,3 +12644,12 @@ space. Named regions let the author choose the entire usable area instead.
 input must never receive a queued selection. The shared event log omits the
 value. The application handler still receives `value_changed`. Version 0.12
 cannot install the new handler bucket, so the handshake refuses mixed peers.
+
+## DES-160: An Earlier `font_scale` Sets the Interface Size
+
+**Amends** DES-152, point 10, which left a saved `font_scale` unconverted, so
+enlarged text shrank after an upgrade.
+
+**Decision.** With a `font_scale` and no `interface_size` in the file, the interface
+size is the default times that scale, inside the menu's range. A size chosen later
+wins. The file is not rewritten. Terminals keep their own size (ADR-0012).

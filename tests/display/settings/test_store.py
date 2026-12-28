@@ -113,14 +113,14 @@ class TestAKeyNoSettingHas:
         self, path: Path, warnings: list[str]
     ) -> None:
         path.parent.mkdir()
-        path.write_text("font_scale = 1.5\ninterface_size = 15.5\n")
+        path.write_text("font_weight = 1.5\ninterface_size = 15.5\n")
         store = _opened(path, warnings)
         size = store.choice(INTERFACE_SIZE)
 
         store.report_unknown()
 
         [warning] = warnings
-        assert "font_scale" in warning
+        assert "font_weight" in warning
         assert size.value == 15.5
 
     def test_a_file_of_known_settings_gives_no_warning(
