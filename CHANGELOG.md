@@ -147,6 +147,9 @@
 - Buttons, text, tables, drawings and markdown code draw Nerd Font icons and
   almost all emoji instead of `?`, in every interface font and size. Most emoji
   are in colour; signs such as `⚠️` and `⚙️` have the colour of the text.
+- Losing a Hub no longer moves typing to a terminal on another machine. The lost
+  Hub's terminal stays where it is, marked unavailable, and discards input until
+  it returns, you click another window, or you close it.
 - The terminal daemon and its menu helper show as `luxd-pty` and `luxd-pty-menu`
   in `ps` and `pgrep`. On macOS the installer now finds a running terminal daemon
   and updates it, or says that it was not restarted.

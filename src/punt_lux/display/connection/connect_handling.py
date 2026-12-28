@@ -95,7 +95,8 @@ class ConnectHandling:
         )
         if message.kind != "hub":
             return FrameDecision()
-        return FrameDecision(ends=stale, arrivals=(ClientIdentified(generation, hub),))
+        identified = ClientIdentified(generation, hub, message.seat)
+        return FrameDecision(ends=stale, arrivals=(identified,))
 
     def _stale_hub(
         self, generation: ClientGeneration, message: ConnectMessage, hub: HubId

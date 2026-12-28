@@ -12759,3 +12759,57 @@ hook*: a request added to every call.
 input, because the inbox is in memory. If the Hub is down when Claude Code starts,
 the user reconnects with `/mcp`. Biff, Lux and Vox are to merge; the notice text
 names its product so that one channel can carry all three.
+
+## DES-163: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
+
+**Status:** ACCEPTED
+
+**Tracker:** PL-2734, PL-2729
+
+**Builds on:** DES-143 (decision 6, the next frame takes the focus), DES-145 (a
+place outlives its frame). It narrows both for terminals.
+
+**Context.** When a Hub restarted, another Hub's manifest swept its terminal
+frame. The space went to the neighbouring tile, and DES-143 gave that tile the
+keyboard if the lost one had it. Typing then reached a shell on another machine
+with no click. DES-145 kept the lost frame's place, but a place takes no space
+and does not hold the selection.
+
+**Decision.**
+
+1. *Unavailable, not gone.* A terminal scene whose Hub is not connected stays in
+   its frame. The frame says it is unavailable and names the host. It keeps its
+   space, its selection and the keyboard.
+2. *Input is discarded.* Nothing is painted that could read a key, so nothing is
+   sent, held or replayed. Typing moves only when the user selects another frame.
+3. *Removal needs a word from someone.* A live Hub that pushes the scene empty,
+   or leaves it out of its own manifest, has removed it, and the frame goes as
+   before. So does a frame the user closes; no Hub is asked.
+4. *A return replaces it in place.* The same Hub process pushing the scene
+   recovers the frame. A restarted Hub has a new identity, and several Hubs may
+   run on one host with the same frame ids, so neither host nor frame id says
+   which Hub returned. Each Hub keeps a random *seat* token in its state
+   directory (`hub-seat`) and declares it on `connect`. A terminal frame is
+   replaced only by a Hub on the same host, with the same seat, showing the same
+   frame id; it takes the old one's place, and its selection if it had it. A Hub
+   that declares no seat replaces nothing.
+
+**Consequences.**
+
+- A shell that ends while its Hub is away cannot be told apart from one not yet
+  shown again. After a Hub restart such a frame stays until the user closes it.
+- Frames with no terminal are swept as before.
+- A Hub that declares no seat (an older Hub, or a state directory it cannot
+  write) leaves its lost terminal unavailable; the one it shows after a restart
+  is a new frame.
+- `connect` gains an optional `seat` field, omitted when empty.
+- Two Hubs running on one state directory would share a seat. The state
+  directory belongs to one Hub.
+- The state is the Display's and is not saved: restarting the Display drops it.
+
+**Alternatives rejected.** *Keep the space but give the keys to nothing:* the
+input owner would fall back to the last frame that reads keys, which is the
+neighbour. *A timeout:* it would move typing with no action by the user, only
+later. *Match the restart by host and frame id:* a second Hub on the host
+serving the same ids would replace the lost terminal. *Match by session id:* it
+is the daemon's, and two Hubs can show one daemon's sessions.

@@ -46,7 +46,7 @@ class FrameBody:
         if not frame.scenes:
             return
         if len(frame.scenes) == 1:
-            self._paint_scene(frame, frame.scene_order[0])
+            self._paint(frame, frame.scene_order[0], imgui)
         elif frame.hints.layout == "stack":
             self.render_stack(frame, imgui)
         else:
@@ -63,7 +63,7 @@ class FrameBody:
             selected, tab_open = imgui.begin_tab_item(label, closable)
             if selected:
                 frame.active_tab = scene_id
-                self._paint_scene(frame, scene_id)
+                self._paint(frame, scene_id, imgui)
                 imgui.end_tab_item()
             if tab_open is not None and not tab_open:
                 closed_tabs.append(scene_id)
@@ -82,8 +82,21 @@ class FrameBody:
             flags = imgui.TreeNodeFlags_.default_open.value
             if imgui.collapsing_header(label, flags=flags):
                 imgui.push_id(scene_id)
-                self._paint_scene(frame, scene_id)
+                self._paint(frame, scene_id, imgui)
                 imgui.pop_id()
+
+    def _paint(self, frame: Frame, scene_id: str, imgui: Any) -> None:
+        """Paint the scene, or say that its Hub is gone and it reads nothing."""
+        if not self._scenes.departure.lost.holds(frame.hub, scene_id):
+            self._paint_scene(frame, scene_id)
+            return
+        imgui.text_wrapped(
+            f"Unavailable: lost contact with the Hub on {frame.hub.hostname}."
+        )
+        imgui.text_wrapped(
+            "Waiting for it to return. Typing here is discarded. "
+            "Close this window to give up its space."
+        )
 
     @staticmethod
     def _scene_label(frame: Frame, scene_id: str) -> str:
