@@ -4,6 +4,9 @@
 
 ### Added
 
+- Named terminal programs can appear in **Projects**. Set `project` in
+  `terminals.toml` to choose the checkout and starting directory. Reuse a
+  name across checkouts or service folders. The picker distinguishes them.
 - Set `folder` on a `[[launcher]]` in `terminals.toml` to group programs
   directly under their host in **Services**. Programs without a folder stay
   under **Terminals**. The keyboard picker includes both.
@@ -133,6 +136,12 @@
 
 ### Fixed
 
+- The terminal daemon and its menu helper show as `luxd-pty` and `luxd-pty-menu`
+  in `ps` and `pgrep`. On macOS the installer now finds a running terminal daemon
+  and updates it, or says that it was not restarted.
+- Terminals on Linux draw the symbols Claude Code uses (`⧉`, `⎿`, `⏵`, `⏺`), and
+  most other arrows, shapes and maths symbols, instead of `�`. Lux now ships the
+  Noto Sans Symbols and Noto Sans Math fonts for them.
 - An open terminal reports a disconnected stream during a Hub restart instead
   of asking you to enable the still-running terminal daemon.
 - A wrapped cell in a markdown table no longer has an empty line between its

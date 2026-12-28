@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -17,6 +19,16 @@ class LauncherCallback:
     launcher: str = ""
     _SHELL_ID: ClassVar[str] = "terminal"
     _PREFIX: ClassVar[str] = "launcher:"  # so no name can take the shell's id
+
+    @staticmethod
+    def key(name: str, folder: str, project: str) -> str:
+        """Keep a menu click tied to its destination even across a reload.
+
+        The 64-character id fits a new request and cannot be a user name
+        (59 characters at most). The daemon resolves it against its own list.
+        """
+        location = (name, folder or "Terminals", project)
+        return hashlib.sha256(json.dumps(location).encode()).hexdigest()
 
     @property
     def callback_id(self) -> str:

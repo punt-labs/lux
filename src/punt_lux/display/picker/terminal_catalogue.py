@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
 
@@ -97,11 +98,23 @@ class TerminalCatalogue:
     def _launchers(cls, actions: list[tuple[WireAction, str]]) -> Iterator[Launcher]:
         """Yield shells first, then programs from their connections across folders."""
         owners = {cls._owner(a) for a, _ in actions if cls._is_shell(a)}
-        for action, label in sorted(
+        visible = [
+            (a, menu) for a, menu in actions if a.enabled and cls._owner(a) in owners
+        ]
+        yield from cls._distinguished(visible)
+
+    @classmethod
+    def _distinguished(
+        cls, actions: list[tuple[WireAction, str]]
+    ) -> Iterator[Launcher]:
+        labels = Counter(action.label for action, _ in actions)
+        for action, menu in sorted(
             actions, key=lambda pair: not cls._is_shell(pair[0])
         ):
-            if action.enabled and cls._owner(action) in owners:
-                yield cls._launcher(action, label)
+            item = cls._launcher(action, menu)
+            if labels[action.label] > 1:
+                item = Launcher(f"{item.label} · {menu}", item.item_key)
+            yield item
 
     @staticmethod
     def _owner(action: WireAction) -> tuple[HubId | None, str]:

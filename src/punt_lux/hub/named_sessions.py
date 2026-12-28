@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.client_roster import RosterNames
     from punt_lux.hub.client_session import ClientSession
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.session_callback import SessionCallback
 
 __all__ = ["NamedGroup", "NamedSession", "NamedSessions"]
@@ -43,8 +44,16 @@ class NamedSession:
     _name: RosterName
     _session: ClientSession
     _folder: str
+    _menu_identity: ClientIdentity | None
     _callbacks: tuple[SessionCallback, ...]
-    __slots__ = ("_callbacks", "_connection_id", "_folder", "_name", "_session")
+    __slots__ = (
+        "_callbacks",
+        "_connection_id",
+        "_folder",
+        "_menu_identity",
+        "_name",
+        "_session",
+    )
 
     def __new__(
         cls,
@@ -56,6 +65,7 @@ class NamedSession:
         self._connection_id = connection_id
         self._name = name
         self._session = session
+        self._menu_identity = session.identity
         self._folder = ""
         self._callbacks = session.callbacks
         return self
@@ -66,15 +76,22 @@ class NamedSession:
         if identity is None or not identity.is_terminal_daemon or not self.callbacks:
             yield self
             return
-        parts: dict[str, list[SessionCallback]] = {}
-        for callback in self.callbacks:
-            folder = callback.folder if LauncherCallback.is_named(callback.id) else ""
-            parts.setdefault(folder or self.project, []).append(callback)
-        for folder, callbacks in parts.items():
+        for (folder, project), callbacks in self._destinations().items():
             part = NamedSession(self._connection_id, self._name, self._session)
+            if project:
+                part._menu_identity = identity.model_copy(update={"repo": project})
             part._folder = folder if folder != self.project else ""
             part._callbacks = tuple(callbacks)
             yield part
+
+    def _destinations(self) -> dict[tuple[str, str], list[SessionCallback]]:
+        parts: dict[tuple[str, str], list[SessionCallback]] = {}
+        for callback in self.callbacks:
+            location = (self.project, "")
+            if LauncherCallback.is_named(callback.id):
+                location = (callback.folder or self.project, callback.project)
+            parts.setdefault(location, []).append(callback)
+        return parts
 
     @property
     def connection_id(self) -> ConnectionId:
@@ -117,7 +134,7 @@ class NamedSession:
         session shares it, it does not change when one of them leaves, and the
         per-machine numbering is left to number it.
         """
-        identity = self._session.identity
+        identity = self._menu_identity
         if identity is None:
             return self._name.base
         if identity.checkout is None:
@@ -127,7 +144,7 @@ class NamedSession:
     @property
     def project_key(self) -> ProjectKey:
         """The submenu this client's commands go under, apart from its name."""
-        identity = self._session.identity
+        identity = self._menu_identity
         if identity is None:
             return ProjectKey(("anonymous", str(self._connection_id)))
         if self._folder:
@@ -142,7 +159,7 @@ class NamedSession:
 
         An anonymous session declared no repository, so it is read as a service.
         """
-        identity = self._session.identity
+        identity = self._menu_identity
         return TopMenu.SERVICES if identity is None else TopMenu.of(identity)
 
     @property

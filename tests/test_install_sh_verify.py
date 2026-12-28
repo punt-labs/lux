@@ -34,6 +34,7 @@ def _run_install_tail(
     doctor_exit: int,
     running: str = "",
     options: str = "",
+    state: str = "",
     daemon: HandoverRig | None = None,  # None: no real daemon to talk to.
 ) -> subprocess.CompletedProcess[str]:
     """Run the shipped shell options, helpers and verify-to-done steps.
@@ -43,7 +44,7 @@ def _run_install_tail(
     ``options`` sets ``selection`` and ``local_display`` as the script's argument
     parser does, and then the service steps run too, before the verify step.
     ``daemon`` answers ``lux terminal`` and the installed interpreter's question
-    about it; without one the interpreter says nothing can hand over.
+    about it; without one the interpreter answers ``state``, or fails.
     """
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     for marker in (_SETTINGS_END, _SERVICES, _HEALTH, _VERIFY):
@@ -55,7 +56,8 @@ def _run_install_tail(
         services = script.split(_SERVICES, 1)[1].split(_HEALTH, 1)[0]
         tail = f"{options}\n{services}\n{tail}"
     environment = child_environment(PATH=f"{tmp_path}:{os.environ.get('PATH', '')}")
-    terminal = python = "exit 1"
+    terminal = "exit 1"
+    python = f"echo {state}" if state else "exit 1"
     if daemon is not None:
         # The daemon's private home, and no way to the developer's supervisor.
         root = daemon.state.parents[2]
@@ -174,7 +176,9 @@ def test_verify_step_still_calls_doctor() -> None:
 def test_a_running_terminal_daemon_is_named_with_its_restart_command(
     tmp_path: Path,
 ) -> None:
-    result = _run_install_tail(tmp_path, doctor_exit=0, running="luxd-pty")
+    result = _run_install_tail(
+        tmp_path, doctor_exit=0, running="luxd-pty", options=_SERVICE_STEPS
+    )
     assert result.returncode == 0
     last = result.stdout.rstrip().splitlines()[-1]
     assert "was not restarted" in last
@@ -182,8 +186,18 @@ def test_a_running_terminal_daemon_is_named_with_its_restart_command(
     assert "This ends the programs in your open terminals." in last
 
 
+def test_a_terminal_daemon_pgrep_does_not_list_is_named_too(tmp_path: Path) -> None:
+    result = _run_install_tail(
+        tmp_path, doctor_exit=0, options=_SERVICE_STEPS, state="running"
+    )
+    assert result.returncode == 0
+    assert "The terminal daemon was not restarted." in result.stdout
+
+
 def test_no_terminal_daemon_means_no_terminal_warning(tmp_path: Path) -> None:
-    result = _run_install_tail(tmp_path, doctor_exit=0, running="luxd-hub")
+    result = _run_install_tail(
+        tmp_path, doctor_exit=0, running="luxd-hub", options=_SERVICE_STEPS
+    )
     assert result.returncode == 0
     assert "terminal" not in result.stdout
 

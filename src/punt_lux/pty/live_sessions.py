@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.screen_uncapturable import ScreenUncapturableError
@@ -101,7 +102,10 @@ class LiveSessions:
             naming = SessionName.launched(label)
         else:
             naming = SessionName(label)
-        return SessionSpec(self._ids.next(), request, launcher), naming
+        # The retry ledger keeps the original key. A running session and its
+        # hand-over record keep the resolved name, independent of menu edits.
+        resolved = replace(request, launcher=launcher.name)
+        return SessionSpec(self._ids.next(), resolved, launcher), naming
 
     def add(self, session: TerminalSession) -> None:
         """Hold ``session`` and reserve its label."""

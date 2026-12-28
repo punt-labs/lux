@@ -94,7 +94,7 @@ time.sleep(60)
 def _restart(rig: HandoverRig) -> str:
     restarted = rig.command("restart")
     assert restarted.returncode == 0, restarted.stderr
-    assert "--adopt" in rig.arguments()
+    assert rig.handed_over
     return restarted.stdout.strip()
 
 
@@ -127,6 +127,17 @@ def test_a_retried_token_starts_no_second_shell(rig: HandoverRig) -> None:
     assert len(rig.listed()) == 1
     boot, number = first.rsplit(".", 1)
     assert rig.new() == f"{boot}.{int(number) + 1}"  # an id is never reused
+
+
+def test_project_launcher_retains_name_and_retry_token_after_restart() -> None:
+    entry = Launcher("Git", "echo project-ready; sleep 60", project="/tmp")
+    with handover_rig(entry.to_toml()) as rig:
+        session = rig.new(launcher=entry.key, token="project")
+        rig.wait_screen(session, "project-ready")
+        _restart(rig)
+        assert rig.new(launcher=entry.key, token="project") == session
+        assert _entry(rig, session)["launcher"] == "Git"
+        assert len(rig.listed()) == 1
 
 
 def test_the_daemons_theme_is_kept(rig: HandoverRig) -> None:
@@ -231,7 +242,7 @@ def test_a_process_still_being_ended_is_collected(rig: HandoverRig) -> None:
     rig.ask(KillRequest(rig.request_id(), session))
     release.touch()
 
-    _wait(lambda: "--adopt" in rig.arguments())
+    _wait(lambda: rig.handed_over)
     _wait(lambda: _gone(pid))
     assert rig.listed() == []
 
@@ -246,7 +257,7 @@ def test_a_screen_that_cannot_be_cut_refuses_after_waiting(rig: HandoverRig) -> 
     assert time.monotonic() - started >= 5
     assert refused.returncode == 1
     assert "stuck is in the middle of a very long escape sequence" in refused.stderr
-    assert "--adopt" not in rig.arguments()
+    assert not rig.handed_over
     assert _entry(rig, session)["state"] == "running"
 
 

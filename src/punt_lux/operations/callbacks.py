@@ -119,6 +119,11 @@ class CallbackOperations:
         """Turn a registration outcome into its result; the lifecycle marked it."""
         if outcome == "superseded":
             return _PUSH_REQUIRED
+        if outcome == "invalid_project":
+            return OpError(
+                code="invalid_request",
+                reason="only the terminal service can place a launcher in Projects",
+            )
         if outcome == "declined":
             return OpError.identification_required(
                 "declare an identity to own the menu callbacks this session registers"

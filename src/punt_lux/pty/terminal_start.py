@@ -32,7 +32,7 @@ class TerminalStart:
         self._daemon, self._refusal = daemon, RefusalFrame(clients)
         return self
 
-    async def start(self, launcher: str) -> None:
+    async def start(self, launcher: str, label: str = "") -> None:
         """Start ``launcher``; the empty name is New terminal.
 
         Raises:
@@ -44,7 +44,10 @@ class TerminalStart:
             await self._ask(launcher)
         except (OSError, SessionRefusedError) as failure:
             try:
-                await self._refusal.show(launcher, failure)
+                described = label or (
+                    "This program" if len(launcher) == 64 else launcher
+                )
+                await self._refusal.show(described, failure)
             except OSError as error:  # the failure still reaches the caller's log
                 logger.warning("Failure not shown: %s", PeerText(str(error)).logged())
             raise failure

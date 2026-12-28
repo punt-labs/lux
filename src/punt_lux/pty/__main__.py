@@ -9,6 +9,7 @@ from importlib import import_module
 
 from punt_lux.pty.entry_runtime import DaemonOptions, TerminalRuntime
 from punt_lux.pty.handover_record import HandoverRecord
+from punt_lux.pty.process_title import ForkSafeTitle
 from punt_lux.pty.rehearsal import Rehearsal
 from punt_lux.pty.stop_signals import StopRelay, StopSignals
 from punt_lux.service.handover_files import OwnerNote
@@ -25,6 +26,7 @@ class PtyEntryPoint:
         if options.rehearse >= 0:
             PtyEntryPoint._rehearse(options.rehearse)
             return
+        ForkSafeTitle.show("luxd-pty")
         # The socket is claimed as soon as the application is built, and a client
         # can stop the daemon from then on. The signals stay pending until the
         # relay is installed, so none meets the default action and leaves the
