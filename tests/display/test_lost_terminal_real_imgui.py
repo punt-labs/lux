@@ -8,21 +8,21 @@ from unittest.mock import Mock
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.terminal.painter import Painter
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
+from punt_lux.display.terminal.remote_pools import RemotePools
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.display.tiling.tile_action import TileAction
 from punt_lux.wire.model.identity import HubId, HubScopedKey
-from punt_lux.wire.stream.frames import FrameKind
+from punt_lux.wire.stream.frames import Frame, FrameKind
 from tests.display.real_imgui_popups import OTHER_HUB, RealImguiPopups
 from tests.display.test_room_naming_real_imgui import press, type_text
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-
-    from punt_lux.wire.stream.frames import Frame
 
 _HERE = HubId("hub.example.com", 4242)
 _RESTARTED = HubId("hub.example.com", 5151)
@@ -40,7 +40,9 @@ class _Shells:
     def session(self, name: str) -> RemoteSession:
         if name not in self._sessions:
             sent = self._sent.setdefault(name, [])
-            self._sessions[name] = RemoteSession(name, sent.append, host=name)
+            self._sessions[name] = RemoteSession(
+                name, sent.append, host=name, input_hold=RemoteSessions.input_hold()
+            )
             self._sessions[name]._phase = RemotePhase.READY
         return self._sessions[name]
 
@@ -57,6 +59,14 @@ class _Shells:
     def type(self) -> None:
         type_text(self.display, "ab")
         press(self.display, imgui.Key.enter)
+
+    def resume(self) -> None:
+        io = imgui.get_io()
+        for down in (True, False):
+            io.add_key_event(imgui.Key.mod_ctrl, down)
+            io.add_key_event(imgui.Key.mod_shift, down)
+            io.add_key_event(imgui.Key.space, down)
+            self.display.frames(4)
 
     def typed(self, name: str) -> bytes:
         sent = self._sent.setdefault(name, [])
@@ -89,6 +99,8 @@ def shells(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Shells]:
     display.declare(_RESTARTED, "here-id")
     display.declare(_NEIGHBOUR, "neighbour-id")
     desk = _Shells(display)
+    pools = RemotePools(Handoff.detached())
+    monkeypatch.setattr(RemoteSessions, "_pools", pools)
     monkeypatch.setattr(RemoteSessions, "get", desk.session)
     desk.show("there", OTHER_HUB)
     desk.show("here", _HERE)
@@ -147,6 +159,11 @@ def test_a_restarted_hub_takes_the_space_and_the_keys_back(shells: _Shells) -> N
 
     shells.show("here", _RESTARTED)
     assert shells.typed("here") == b""  # nothing typed while lost is replayed
+    shells.type()
+    assert shells.typed("here") == b""  # nor does the rest of the command go
+
+    shells.resume()
+    assert shells.typed("here") == b""  # the chord itself sends nothing
     shells.type()
 
     assert shells.typed("here") == b"ab\r"
@@ -340,6 +357,106 @@ def test_a_hub_still_connected_elsewhere_keeps_its_terminal(shells: _Shells) -> 
     shells.display.depart(_HERE, {_HERE, OTHER_HUB})
     shells.display.frames(6)
 
+    shells.type()
+
+    assert shells.typed("here") == b"ab\r"
+
+
+def test_a_restart_nothing_was_typed_across_needs_no_recovery(
+    shells: _Shells,
+) -> None:
+    shells.lose_here()
+
+    shells.show("here", _RESTARTED)
+    shells.type()
+
+    assert shells.typed("here") == b"ab\r"
+
+
+@pytest.mark.parametrize(
+    "phase", [RemotePhase.DISCONNECTED, RemotePhase.CONNECTING, RemotePhase.SNAPSHOT]
+)
+def test_typing_through_a_reattach_sends_no_part_of_the_command(
+    shells: _Shells, phase: RemotePhase
+) -> None:
+    session = shells.session("here")
+    session._phase = phase
+    type_text(shells.display, "rm -rf /tmp/")
+
+    session._phase = RemotePhase.READY
+    type_text(shells.display, "scratch")
+    press(shells.display, imgui.Key.enter)
+
+    assert shells.typed("here") == b""
+    assert shells.typed("there") == b""
+
+
+def test_keys_read_on_the_first_ready_frames_are_not_sent(shells: _Shells) -> None:
+    session = shells.session("here")
+    session.disconnected("gone")
+    shells.display.frames(3)
+    session._phase = RemotePhase.READY
+    imgui.get_io().add_input_character(ord("x"))
+    shells.display.frames(1)
+
+    shells.display.frames(3)
+    shells.type()
+
+    assert shells.typed("here") == b""
+
+
+def test_a_key_held_across_the_reattach_does_not_repeat_into_the_shell(
+    shells: _Shells,
+) -> None:
+    session = shells.session("here")
+    session.disconnected("gone")
+    io = imgui.get_io()
+    io.add_key_event(imgui.Key.enter, True)
+    shells.display.frames(3)
+    session._phase = RemotePhase.READY
+
+    shells.display.frames(90)  # well past ImGui's repeat delay
+    io.add_key_event(imgui.Key.enter, False)
+    shells.display.frames(3)
+
+    assert shells.typed("here") == b""
+
+
+def test_a_loss_pauses_the_other_shell_too(shells: _Shells) -> None:
+    shells.lose_here()
+    shells.type()
+
+    shells.display.click_in("there", dx=60, dy=60)
+    shells.type()
+    assert shells.typed("there") == b""
+
+    shells.resume()
+    shells.type()
+    assert shells.typed("there") == b"ab\r"
+
+
+def test_input_no_output_followed_pauses_at_a_disconnect(shells: _Shells) -> None:
+    session = shells.session("here")
+    shells.type()
+    assert shells.typed("here") == b"ab\r"
+
+    session.disconnected("gone")
+    session._phase = RemotePhase.READY
+    shells.display.frames(6)
+    shells.type()
+
+    assert shells.typed("here") == b""
+
+
+def test_answered_input_needs_no_recovery_after_a_disconnect(shells: _Shells) -> None:
+    session = shells.session("here")
+    shells.type()
+    session.receive(Frame(session.channel, FrameKind.DATA, b"ok"))
+    shells.typed("here")
+
+    session.disconnected("gone")
+    session._phase = RemotePhase.READY
+    shells.display.frames(6)
     shells.type()
 
     assert shells.typed("here") == b"ab\r"

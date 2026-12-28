@@ -13244,3 +13244,37 @@ windows"; a day's use with no name change.
 `punt_lux`; `install.sh`, `.github/workflows/test.yml`, `README.md`,
 `CHANGELOG.md`; and the tests `test_service_spec.py`, `test_backend_launchd.py`,
 `test_display_restart.py` and `tests/e2e/test_install_sh.py`.
+
+## DES-165: One Lost Key Pauses Every Terminal Until the User Resumes
+
+**Status:** PROPOSED
+
+**Tracker:** PL-2745
+
+**Builds on:** DES-163, DES-164 (decision 2, input to a lost terminal is
+discarded).
+
+**Context.** Keys typed while a terminal was reattaching were dropped, and the
+rest of the same typing reached the shell once it was ready: a command without
+its beginning, followed by Enter.
+
+**Decision.**
+
+1. A key discarded because a terminal on screen cannot take it pauses input to
+   every terminal of the Display. So does a lost connection with input that no
+   output followed.
+2. A newly ready screen takes no keys for its first two frames.
+3. Only Ctrl+Shift+Space resumes, where a ready terminal shows the notice, and
+   only once every key is up. Nothing is buffered or replayed.
+4. A screen being sent again on the same stream stays up and takes input.
+
+The model is `docs/specs/terminal_input_hold.tex`.
+
+**Alternatives rejected.** *A timed quiet period:* a pause in typing is not a new
+command. *Resume on Enter:* Enter is what must not get through. *Pause only the
+terminal that lost the key:* typing can move to another shell mid-command.
+*A resume button:* Space or Enter on a focused button would resume by accident.
+
+**Consequences.** A new terminal typed into before it is ready also pauses.
+Unrelated output can hide an in-flight loss. The pause is not saved across a
+Display restart.

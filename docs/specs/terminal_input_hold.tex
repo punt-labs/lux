@@ -1,0 +1,147 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Terminal input after a loss}
+\maketitle
+
+No key may reach a shell after an earlier one was discarded, until the user resumes.
+
+Source of record: \verb|display/terminal/input_hold.py|,
+\verb|display/terminal/pane_input.py| and
+\verb|display/terminal/remote.py|. Check with:
+\begin{verbatim}
+fuzz -t <this file>
+probcli <this file> -model_check -p DEFAULT_SETSIZE 2
+probcli <this file> -model_check -nodead -goal "leaked=ztrue" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+
+A pane is down (not attached), unseen (ready but not yet on screen), up, or
+resending (attached, its screen being sent again). The user types into the
+focused pane; focus may move at any time. \verb|lost| records that a key has
+been discarded since the user last resumed, and \verb|leaked| that a later key
+of that typing reached a shell.
+
+\begin{zed}
+[PANE]
+\end{zed}
+\begin{zed}
+ZBOOL ::= ztrue | zfalse
+\end{zed}
+\begin{zed}
+LINK ::= down | unseen | up | resend
+\end{zed}
+\begin{schema}{Terminals}
+link : PANE \fun LINK \\
+focus : PANE \\
+held : ZBOOL \\
+flight : \power PANE \\
+lost : ZBOOL \\
+leaked : ZBOOL
+\end{schema}
+\begin{schema}{Init}
+Terminals'
+\where
+link' = \{p : PANE @ p \mapsto up\} \\
+held' = zfalse \land flight' = \emptyset \\
+lost' = zfalse \land leaked' = zfalse
+\end{schema}
+\begin{schema}{Focus}
+\Delta Terminals \\
+p? : PANE
+\where
+focus' = p? \\
+link' = link \land held' = held \land flight' = flight \\
+lost' = lost \land leaked' = leaked
+\end{schema}
+\begin{schema}{Deliver}
+\Delta Terminals
+\where
+held = zfalse \land link(focus) \in \{up, resend\} \\
+flight' = flight \cup \{focus\} \\
+leaked' = \IF lost = ztrue \THEN ztrue \ELSE leaked \\
+link' = link \land focus' = focus \land held' = held \land lost' = lost
+\end{schema}
+\begin{schema}{Discard}
+\Delta Terminals
+\where
+held = ztrue \lor link(focus) \in \{down, unseen\} \\
+lost' = ztrue \\
+held' = ztrue \\
+link' = link \land focus' = focus \land flight' = flight \\
+leaked' = leaked
+\end{schema}
+\begin{schema}{Answer}
+\Delta Terminals \\
+p? : PANE
+\where
+p? \in flight \land link(p?) = up \\
+flight' = flight \setminus \{p?\} \\
+link' = link \land focus' = focus \land held' = held \\
+lost' = lost \land leaked' = leaked
+\end{schema}
+\begin{schema}{DisconnectIdle}
+\Delta Terminals \\
+p? : PANE
+\where
+p? \notin flight \\
+link' = link \oplus \{p? \mapsto down\} \\
+focus' = focus \land held' = held \land flight' = flight \\
+lost' = lost \land leaked' = leaked
+\end{schema}
+\begin{schema}{DisconnectUnanswered}
+\Delta Terminals \\
+p? : PANE
+\where
+p? \in flight \\
+link' = link \oplus \{p? \mapsto down\} \\
+flight' = flight \setminus \{p?\} \\
+lost' = ztrue \land held' = ztrue \\
+focus' = focus \land leaked' = leaked
+\end{schema}
+\begin{schema}{Reattach}
+\Delta Terminals \\
+p? : PANE
+\where
+link(p?) = down \\
+link' = link \oplus \{p? \mapsto unseen\} \\
+focus' = focus \land held' = held \land flight' = flight \\
+lost' = lost \land leaked' = leaked
+\end{schema}
+\begin{schema}{Painted}
+\Delta Terminals \\
+p? : PANE
+\where
+link(p?) = unseen \\
+link' = link \oplus \{p? \mapsto up\} \\
+focus' = focus \land held' = held \land flight' = flight \\
+lost' = lost \land leaked' = leaked
+\end{schema}
+\begin{schema}{Resend}
+\Delta Terminals \\
+p? : PANE
+\where
+link(p?) = up \\
+link' = link \oplus \{p? \mapsto resend\} \\
+focus' = focus \land held' = held \land flight' = flight \\
+lost' = lost \land leaked' = leaked
+\end{schema}
+\begin{schema}{ResendDone}
+\Delta Terminals \\
+p? : PANE
+\where
+link(p?) = resend \\
+link' = link \oplus \{p? \mapsto up\} \\
+focus' = focus \land held' = held \land flight' = flight \\
+lost' = lost \land leaked' = leaked
+\end{schema}
+\begin{schema}{Resume}
+\Delta Terminals
+\where
+held = ztrue \land link(focus) = up \\
+held' = zfalse \land lost' = zfalse \\
+link' = link \land focus' = focus \land flight' = flight \\
+leaked' = leaked
+\end{schema}
+\end{document}

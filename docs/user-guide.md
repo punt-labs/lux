@@ -587,6 +587,13 @@ show a disconnected banner until the window automatically reconnects to the
 same shells and restores their scrollback. Keystrokes typed while disconnected
 are dropped, not replayed.
 
+If anything you type is dropped this way, or a connection is lost before the
+shell answered your last input, Lux pauses every terminal, so the rest of a
+half-sent command cannot run. Each terminal says **Typing is paused**. Once a
+terminal is back, press **Ctrl+Shift+Space** (Control, not Command, on a Mac
+too), then check the command line before you type: part of a command you began
+before the connection was lost may still be there.
+
 If Lux loses a terminal's Hub, the terminal's
 window stays where it is and says "*host* went quiet. Saving your spot, not your
 keystrokes." It keeps
