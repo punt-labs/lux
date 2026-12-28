@@ -66,6 +66,10 @@
   and restarting it disconnects them until the window reconnects; their shells
   keep running.
 
+- Floating frames no longer dock to each other. With Tile Frames off, a frame
+  dropped on another frame or on the desktop stays where you let go, at its own
+  size. Frames that were docked open as separate floating frames. A frame
+  dragged to the bottom bar stops above it, with its title bar in sight.
 - A program started from a launcher closes its frame when it succeeds, however
   quickly it ends. A program that fails keeps its frame and output, as before.
   End a command that only prints with a pager, such as `df -h | less -+F`.

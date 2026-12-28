@@ -62,9 +62,6 @@ class _Imgui:
     def is_window_hovered(self, _flags: int) -> bool:
         return True
 
-    def is_window_docked(self) -> bool:
-        return False
-
     def get_mouse_pos(self) -> Any:
         return SimpleNamespace(x=30.0, y=40.0)
 

@@ -223,7 +223,6 @@ class TiledFrames:
             placements=placements,
             frames=self._shown(frames, placements),
             fits=self._fits,
-            is_tiling=self._layout.is_tiling,
             shows_names=shows_names,
             renaming=self.editing.terminal.frame,
             theme=theme,

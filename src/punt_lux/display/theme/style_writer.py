@@ -118,6 +118,9 @@ class ImGuiStyleWriter:
         "item_spacing": (6.0, 6.0),
         "item_inner_spacing": (6.0, 6.0),
         "cell_padding": (6.0, 6.0),
+        # How much of a frame dragged over an edge stays in the window. Down, it
+        # is the bottom bar and a title bar, so the title bar is never covered.
+        "display_window_padding": (19.0, 56.0),
     }
 
     _imgui: Any  # imgui_bundle ships no type stubs
