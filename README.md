@@ -228,8 +228,9 @@ Programs without a folder stay under **Terminals**.
 
 The Display sends terminal input and resize events and receives terminal output
 and snapshots through the local Hub's `~/.punt-labs/lux/terminal-relay.sock`.
-The Hub forwards the stream to the separate `luxd-pty` daemon, which owns the
-shell processes. If the Hub restarts, the terminal shows as disconnected and
+The Display never connects directly to the terminal daemon. The Hub forwards the
+stream to the separate `luxd-pty` daemon, which owns the shell processes.
+If the Hub restarts, the terminal shows as disconnected and
 drops keystrokes until it reconnects to the same shell and recovers its history.
 
 ## Keyboard Shortcuts

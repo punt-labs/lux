@@ -1309,16 +1309,17 @@ While it runs, luxd listens on \path{~/.punt-labs/lux/terminal-relay.sock}, mode
 \texttt{LUX\_PTY\_SOCKET} in the Hub's environment names another, and copies
 bytes both ways without reading them. Both legs check same-user peer
 credentials, and the end of either leg closes both. The Display's
-\texttt{TerminalLink} dials the relay, so the hello, frames, flow control and
-snapshots pass between the Display and the daemon unchanged. The terminal
-helper still dials the daemon directly.
+\texttt{TerminalLink} dials only the Hub relay, so the hello, frames, flow
+control and snapshots pass between the Display and the daemon unchanged.
+The Display never reads \texttt{LUX\_PTY\_SOCKET} and does not fall back to
+the daemon when the relay is down. The Hub and local terminal CLI and menu
+helper still use the daemon socket.
 
 A Hub restart closes both relay legs, and the terminal daemon removes the old
 viewer. The Display shows a disconnected banner and drops input until it
 automatically redials the new Hub. It reattaches to the same session in
 \tool{luxd-pty} and restores scrollback and output from a full checkpoint before
-live I/O resumes (PL-2664). The remaining direct-socket paths are separate
-cleanup (PL-2665). The relay is local only; it does not support cross-host
+live I/O resumes. The relay is local only; it does not support cross-host
 terminal routing over TCP with mutual TLS. The pairing and closing of the legs
 are modelled in \path{docs/specs/terminal_relay_lifecycle.tex}.
 

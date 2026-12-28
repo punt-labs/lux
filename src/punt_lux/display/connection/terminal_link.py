@@ -21,7 +21,6 @@ from punt_lux.display.connection.redial_policy import RedialPolicy
 from punt_lux.kernel.hub_paths import HubPaths
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from pathlib import Path
 
     from punt_lux.display.connection.inbox import Inbox
@@ -62,14 +61,10 @@ class TerminalLink:
     _demand: Literal["closed", "idle", "replicas"]
     __slots__ = ("_connection", "_demand", "_inbox", "_link_id", "_redial")
 
-    def __new__(
-        cls,
-        inbox: Inbox,
-        path_of: Callable[[], Path] = _relay_path,
-    ) -> Self:
+    def __new__(cls, inbox: Inbox) -> Self:
         self = super().__new__(cls)
         self._inbox = inbox
-        self._redial = RedialPolicy(path_of)
+        self._redial = RedialPolicy(_relay_path)
         self._connection = None
         self._link_id = 0
         self._demand = "closed"

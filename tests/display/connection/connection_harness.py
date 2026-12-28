@@ -10,6 +10,7 @@ import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
+from unittest.mock import patch
 
 from punt_lux.display.connection import ClientGeneration, WakeGate
 from punt_lux.display.connection.arrivals import (
@@ -20,6 +21,8 @@ from punt_lux.display.connection.arrivals import (
 )
 from punt_lux.display.connection.connection_thread import ConnectionThread
 from punt_lux.display.connection.frame_handler import FrameDecision, FrameHandler
+from punt_lux.display.connection.inbox import Inbox
+from punt_lux.display.connection.terminal_link import TerminalLink
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model import (
     AcceptedMessage,
@@ -46,6 +49,7 @@ __all__ = [
     "Peer",
     "RecordingHandler",
     "ServedDisplay",
+    "terminal_link_at",
     "wait_for",
 ]
 
@@ -59,6 +63,12 @@ BAD_DEPARTURE_NAME = "leaves-badly"
 # Resolving this Hub token makes the handler raise.
 EXPLODING_HUB = "explode"
 _WAIT_SECONDS = 3.0
+
+
+def terminal_link_at(inbox: Inbox, path: Path) -> TerminalLink:
+    """Build a real link to a fixture socket without a production path override."""
+    with patch("punt_lux.display.connection.terminal_link._relay_path", lambda: path):
+        return TerminalLink(inbox)
 
 
 def _ignore_errors(_severity: str, _message: str, _context: str) -> None:

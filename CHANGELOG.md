@@ -68,6 +68,8 @@
   shell processes. Terminals now need the Hub running on the window's machine,
   and restarting it disconnects them until the window reconnects; their shells
   keep running.
+- The Display can no longer be pointed at the terminal daemon's socket. The
+  Hub relay is the only path for terminal input and output in a Lux window.
 
 - Floating frames no longer dock to each other. With Tile Frames off, a frame
   dropped on another frame or on the desktop stays where you let go, at its own
