@@ -33,6 +33,16 @@ class LauncherEntry(BaseModel):
 
     name: str
     added: bool
+    folder: str = ""
+    project: str = ""
+
+    def line(self) -> str:
+        """Show where to find this program when several share its name."""
+        if self.project:
+            return f"{self.name}  (project: {self.project})"
+        if self.folder:
+            return f"{self.name}  (folder: {self.folder})"
+        return f"{self.name}  (added)" if self.added else self.name
 
 
 class LauncherList(BaseModel):
@@ -59,7 +69,12 @@ class LauncherList(BaseModel):
         first_added = len(listing.names) - listing.added_count
         return cls(
             launchers=[
-                LauncherEntry(name=name, added=index >= first_added)
+                LauncherEntry(
+                    name=name,
+                    added=index >= first_added,
+                    folder=listing.folder(index),
+                    project=listing.project(index),
+                )
                 for index, name in enumerate(listing.names)
             ],
             path=listing.path,
@@ -79,10 +94,7 @@ class LauncherList(BaseModel):
         ]
 
     def _name_lines(self) -> list[str]:
-        return [
-            f"{entry.name}  (added)" if entry.added else entry.name
-            for entry in self.launchers
-        ] or ["no launchers"]
+        return [entry.line() for entry in self.launchers] or ["no launchers"]
 
     def _elsewhere_lines(self) -> list[str]:
         if not self.elsewhere_count:

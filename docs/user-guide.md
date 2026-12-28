@@ -487,6 +487,29 @@ Saving the file moves the entries without interrupting running programs.
 **New terminal** stays under **Terminals**. The keyboard picker includes
 programs from every folder on the selected machine.
 
+To put a program in **Projects**, set `project` to the checkout directory
+on the machine running it. Use an absolute path or one starting with `~/`.
+This sets the working directory too. Leave out `folder` and `cwd`.
+
+```toml
+[[launcher]]
+name = "Git"
+command = "lazygit"
+project = "~/Coding/punt-labs/lux"
+
+[[launcher]]
+name = "Git"
+command = "lazygit"
+project = "~/Coding/punt-labs/biff"
+```
+
+**Projects → lux → Git** and **Projects → biff → Git** now open Lazygit in
+their respective directories. Each joins the checkout's other actions.
+You can also reuse names across folders in **Services**. Within one checkout
+or one folder on the same machine, each name must be unique. The keyboard
+picker shows the menu name beside repeated program names. Run
+`lux terminal launcher ls` to see paths and folders.
+
 You or your agent can also add one from a command. First allow it, with this
 line above the first `[[launcher]]` in the file:
 
