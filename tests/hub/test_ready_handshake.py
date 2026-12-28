@@ -82,7 +82,7 @@ class TestTheRefusalNamesTheOlderSide:
             f"the Hub speaks {PROTOCOL_VERSION}."
         )
 
-    @pytest.mark.parametrize("version", ["0.14", "0.100", "1.0"])
+    @pytest.mark.parametrize("version", ["0.99", "0.100", "1.0"])
     def test_an_older_hub_is_the_one_to_restart(self, version: str) -> None:
         assert self._refused_version(version) == (
             f"{_HUB} The Display speaks protocol {version}; "
