@@ -8,6 +8,7 @@ together, and only the others apart.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from typing import TYPE_CHECKING, Self
 
@@ -24,6 +25,13 @@ if TYPE_CHECKING:
 __all__ = ["RunPieces"]
 
 _SHARED = GlyphFit(advances_a_cell=True)
+
+# What follows an emoji to change its look: variation selectors, a key cap, skin
+# tones, the tags of a flag, and a joiner with the emoji it joins.
+_EMOJI_CHANGES = re.compile(
+    "[\ufe0e\ufe0f\u20e3\U0001f3fb-\U0001f3ff\U000e0020-\U000e007f]"
+    "|\u200d[\u2190-\u2bff\U0001f000-\U0001faff]"
+)
 
 
 class RunPieces:
@@ -43,14 +51,27 @@ class RunPieces:
         ASCII is the monospace face's own, so it is never measured; a wide glyph
         owns two cells and ends its run. Both take one call.
         """
-        if run.wide or run.text.isascii():
+        if run.wide:
+            yield 0, self._composed(run.text), _SHARED
+        elif run.text.isascii():
             yield 0, run.text, _SHARED
         elif len(run.text) != run.ncells:  # a cluster: one glyph to the eye
-            # ImGui shapes nothing, so compose what has a single code point
-            text = unicodedata.normalize("NFC", run.text)
+            text = self._composed(run.text)
             yield 0, text, self._fits.of(text[0], imgui.get_font_size(), cell_w)
         else:
             yield from self._stretches(run.text, cell_w)
+
+    @staticmethod
+    def _composed(cluster: str) -> str:
+        """Return what to print for ``cluster``, since ImGui shapes nothing.
+
+        It would draw each code point apart. So compose what has a single one, and
+        draw an emoji without the changes to it: a plain thumb for one with a tone.
+        """
+        if len(cluster) == 1:
+            return cluster
+        text = unicodedata.normalize("NFC", cluster)
+        return text[0] + _EMOJI_CHANGES.sub("", text[1:])
 
     def _stretches(
         self, text: str, cell_w: float
