@@ -21,7 +21,7 @@ one process apart. The start time stops a reused pid from inheriting an inbox.
 The Hub checks the value's shape. A malformed header is logged and ignored, and
 a malformed `?process=` closes the socket.
 
-**Why the process** ([spike](../spikes/claude-wake/README.md)):
+**Why the process** ([spike](../../spikes/claude-wake/README.md)):
 
 | Alternative | What the run showed |
 |-------------|---------------------|
@@ -107,6 +107,8 @@ reports `dev`), and the `/clear` and `--resume` cases with the shipped scripts.
 
 ## Decisions
 
+Recorded as DES-162.
+
 - **Amends DES-063 (1):** the plugin has a per-session process, for notices
   only. The tool path stays direct HTTP.
 - **Keeps DES-109:** a notice connection is not a listen connection and does not
@@ -117,10 +119,7 @@ reports `dev`), and the `/clear` and `--resume` cases with the shipped scripts.
 
 ## Open
 
-- **Installer, user documentation and ADR.** `lux install` does not yet make
-  sure `mcp-proxy` is present.
-- **How a user turns it on.** `--channels` accepts only approved plugins. Any
-  other needs `--dangerously-load-development-channels` and a confirmation at
-  every start. **Recommendation:** get Lux onto the organisation's allowed
-  channel plugins, and document the development flag until then. Whether the
-  allow list covers this plugin is unverified.
+- `install.sh` does not install `mcp-proxy` yet (PL-2401).
+- Whether an organization's list of allowed channel plugins accepts Lux has not
+  been tried. Until it does, each start needs the development flag and a
+  confirmation.

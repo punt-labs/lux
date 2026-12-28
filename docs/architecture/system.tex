@@ -1490,6 +1490,14 @@ REST writes resolve caller identity and scope per request through
 The companion WebSocket listen leg in \modpath{hub/ws_listen.py} carries
 callbacks and topic events. MCP exposes the subscribe/publish/recv tools.
 
+A second WebSocket route, \texttt{/wake} in \modpath{hub/wake\_transport.py},
+wakes an idle Claude Code session (DES-162). The plugin starts
+\texttt{mcp-proxy} on it as a channel server with no tools. The route and the
+session's HTTP tools name the same Claude Code process, so they share one
+connection id. \modpath{hub/wake\_channel.py} sends one fixed notice when that
+session's inbox turns unread, and \modpath{hub/wake\_lease.py} renews the
+session's lease while the socket is open. Tool calls do not pass through it.
+
 \subsection{The Command-Line Tool}
 
 The CLI is the third thin client of the one engine.  A \tool{lux scene}
