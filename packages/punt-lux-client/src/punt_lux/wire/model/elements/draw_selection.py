@@ -14,6 +14,7 @@ from punt_lux.wire.model.validation import ValidationError
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.wire.model.elements.draw_canvas import DrawCanvas
     from punt_lux.wire.model.ids import ClientId, SceneId
 
 
@@ -80,15 +81,14 @@ class DrawSelection:
 
     def errors(
         self,
-        width: int,
-        height: int,
+        canvas: DrawCanvas,
         listeners: Callable[[type[ValueChanged]], int],
     ) -> tuple[ValidationError, ...]:
         """Reject a target a resize would clip, or that no handler would hear."""
         clipped = tuple(
             f"region {region.id!r} must fit inside the canvas"
             for region in self._regions
-            if not region.fits(width, height)
+            if not canvas.holds(region)
         )
         heard = not self._regions or listeners(ValueChanged) > 0
         deaf = () if heard else (self._UNHEARD,)

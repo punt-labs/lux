@@ -12,6 +12,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from imgui_bundle import imgui
+
+from punt_lux.display.renderers.canvas_view import CanvasView
 from punt_lux.display.renderers.draw_element_renderer import DrawElementRenderer
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.wire.model.elements.draw import DrawElement
@@ -33,6 +36,16 @@ class ImGuiDrawRenderer(LeafRenderer[DrawElement]):
         self = super().__new__(cls, elem, factory)
         self._painter = DrawElementRenderer()
         return self
+
+    def begin(self) -> bool:
+        """Put the cursor where the canvas goes, then proceed to paint."""
+        # Before the measuring group opens: a move inside it would add the blank
+        # space to the left to the recorded rect and the tooltip's hover area.
+        if self._elem.align == "center":
+            view = CanvasView(imgui.get_cursor_screen_pos())
+            room = imgui.get_content_region_avail().x
+            imgui.set_cursor_screen_pos(view.centred_in(room, self._elem.width).origin)
+        return True
 
     def _paint_widget(self) -> None:
         """Replay the element's commands onto the ImGui draw list."""
