@@ -86,9 +86,12 @@ class FramePainter:
         frame.end_button.painted()
         if not expanded:
             return
-        if placement.has_title_bar(frame) and not imgui.is_window_docked():
+        if placement.has_title_bar(frame):
             self._info.render(frame, imgui)
-        with placement.item_width(frame, imgui):
+        with (
+            placement.content_clip(frame, imgui),
+            placement.item_width(frame, imgui),
+        ):
             self._body.render(frame, imgui)
 
     def _paint_chrome(

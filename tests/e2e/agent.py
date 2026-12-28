@@ -38,6 +38,7 @@ from punt_lux.wire.model.elements.collapsing_header import CollapsingHeaderEleme
 from punt_lux.wire.model.elements.color_picker import ColorPickerElement
 from punt_lux.wire.model.elements.combo import ComboElement
 from punt_lux.wire.model.elements.dialog import DialogElement
+from punt_lux.wire.model.elements.draw import DrawElement
 from punt_lux.wire.model.elements.input_number import InputNumberElement
 from punt_lux.wire.model.elements.input_text import InputTextElement
 from punt_lux.wire.model.elements.markdown import MarkdownElement
@@ -61,6 +62,7 @@ from punt_lux.wire.model.validation_walk import ElementTreeValidator
 from .scenario import (
     COLOR_COMMIT_VALUE,
     COMBO_COMMIT_INDEX,
+    DRAW_CLICK_REGION,
     INPUT_COMMIT_TEXT,
     MARKDOWN_LINK_HREF,
     NUMBER_COMMIT_VALUE,
@@ -330,6 +332,13 @@ class SimulatedAgent:
                 owner_id=ClientId("__display__"),
                 value=not element.selected,
             )
+        if isinstance(element, DrawElement):
+            return ValueChanged(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                value=element.selection_value(DRAW_CLICK_REGION),
+            )
         for elem_type, value in self._FIXED_VALUE_COMMITS:
             if isinstance(element, elem_type):
                 return ValueChanged(
@@ -456,7 +465,8 @@ class SimulatedAgent:
             | ColorPickerElement
             | ComboElement
             | RadioElement
-            | SelectableElement,
+            | SelectableElement
+            | DrawElement,
         ):
             return ValueChanged
         if isinstance(element, CollapsingHeaderElement):

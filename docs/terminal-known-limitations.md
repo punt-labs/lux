@@ -5,8 +5,9 @@ with libghostty-vt (see [the ADRs](adr/README.md) and
 [the user guide](user-guide.md#terminals)). This list covers what a polished
 terminal still needs and does not have.
 
-The Display connects directly to `luxd-pty`'s local Unix socket; the Hub
-stores the scenes that name the sessions and does not carry terminal bytes.
+The Display connects to the local Hub's terminal relay, which forwards the
+stream to `luxd-pty`. The Hub stores the scenes that name the sessions and
+copies terminal bytes without reading them.
 
 **Priority:** P0 blocks wider use; P1 is expected by users of any good
 terminal; P2 is polish.
@@ -25,9 +26,10 @@ terminal; P2 is polish.
 | 1.6 | No agent API to read the screen or send input | P1 | missing | The daemon holds an authoritative copy of each screen, so "what's on screen" and "is it waiting for input" are answerable without a Display; nothing exposes them. |
 | 1.7 | The shell inherits secrets from its directory's `.envrc` | P1 | missing | direnv exports API keys and tokens into the terminal, same as in kitty. A terminal that agents can start (1.2) should account for it. |
 | 1.8 | Some restarts of the daemon still end every shell | P2 | partial | `lux terminal restart` keeps the shells (ADR-0011). A crash, a logout, `--end-programs`, a daemon from Lux 0.41 or earlier, and an upgrade that changes the Ghostty version end them, and new sessions get new ids. |
-| 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item under Services, its machine, Terminals; each machine has its own submenu, even with one machine. There is no terminal manager scene, and the Display routes to one local daemon only. |
+| 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item under Services, its machine, Terminals; each machine has its own submenu, even with one machine. There is no terminal manager scene, and the local Hub's relay reaches one local daemon only. |
 | 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
-| 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. The Display routes to one local daemon only (1.9). |
+| 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. The local Hub's relay reaches one local daemon only (1.9). |
+| 1.12 | A Hub restart interrupts every terminal | P1 | partial | Shells keep running. Output stops until the Display redials the new Hub, and input typed meanwhile is not delivered. Restart recovery (PL-2664) has not shipped. |
 
 ## 2. Input
 
@@ -46,7 +48,7 @@ terminal; P2 is polish.
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
-| 3.1 | Some programs keep the old theme | P2 | partial | A program is told of a change only if it set mode 2031, or is a local tmux (run directly, not through `ssh` or a script) that asked for the colours. Others see the new theme when they next ask. A shell opened in the second after the terminal daemon restarts starts Dark until Lux reconnects. A program that dies with mode 2031 set leaves it set, so the next change types a report into the shell. Only tmux 3.4 on Linux has been run. |
+| 3.1 | Some programs keep the old theme | P2 | partial | A program is told of a change only if it set mode 2031, or is a local tmux (run directly, not through `ssh` or a script) that asked for the colours. Others see the new theme when they next ask. A shell opened after the terminal daemon restarts and before Lux reconnects starts Dark; with no terminal open, reconnecting can take 30 seconds. A program that dies with mode 2031 set leaves it set, so the next change types a report into the shell. Only tmux 3.4 on Linux has been run. |
 | 3.2 | No keys for the terminal's font size | P2 | partial | Lux > Fonts > Terminal size changes it for every terminal. Cmd +, - and 0 do nothing, and one terminal cannot have a size of its own. |
 | 3.3 | Three terminal fonts to choose from | P3 | partial | JetBrains Mono, Inconsolata and the system monospace (Lux > Fonts > Terminal). Another installed font cannot be named. |
 | 3.4 | Bold and italic are partly faked | P2 | partial | JetBrains Mono and Menlo have real bold and italic faces. Inconsolata has neither here: bold is drawn twice and italic is slanted. Characters from the system fallback fonts (Chinese, Japanese, Korean, some symbols) are thickened for bold and stay upright in italic. |

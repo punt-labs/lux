@@ -11034,9 +11034,13 @@ markdown still tile; only the sender knows a frame is a panel.
    takes its seed. A frame that was a tile and is freed by turning tiling off
    takes the placement a new free frame gets (cascade slot, declared or content
    size), once, because ImGui kept the tile's rect.
-   While tiling is on, frame windows take no ImGui dock targets (`no_docking`
-   on every frame window), so a floating frame cannot be snapped into another
-   frame as a tab or split; with tiling off docking is unchanged.
+   A floating frame never joins another as a tab or split, with tiling on or off
+   (amended 2026-12-27, PL-2670; it could with tiling off). ImGui docking is
+   turned off, so dropping a frame on another, or on the desktop, only moves it.
+   Of frames saved docked together as tabs, which share one rect, the newest
+   returns to it and each other opens as a new frame.
+   A frame dragged down stops with its title bar just above the bottom bar, which
+   covers every frame, so it can always be dragged back.
 5. Floating frames, both kinds (floating by default and floated by key), are
    always above every tile in the front-to-back order, even when a tile was
    just clicked or selected by key or arrived after the float. Overlapping
@@ -11044,7 +11048,7 @@ markdown still tile; only the sender knows a frame is a panel.
    ImGui orders them. After every frame has begun, `WindowPlacement.raise_floats`
    lifts each float above the tiles, back to front by focus order. ImGui's
    `no_bring_to_front_on_focus` flag was tried and rejected: on a tile it
-   leaves the window behind the docking host, so a new tile is never painted.
+   leaves the window behind the desktop, so a new tile is never painted.
    A full-screen tile hides every other frame, floats included, as DES-129
    section 3 already has it. With tiling off every frame is free and nothing
    changes. Hover focus (`TileLayout` selecting the tile under the pointer) is
@@ -12451,8 +12455,14 @@ not be enlarged, and one larger than the graphics card's limit closed the Displa
    and fit. One with a declared size is painted at that size, without controls.
 2. *A picture shown alone floats* in a frame of its own shape. An explicit
    `floating` flag wins, so the client sends only the flags its caller set.
-3. *A picture beside other elements takes the room they leave.* This holds for one
-   placed directly in the scene; inside a container it keeps its opening size.
+3. *A picture takes the room it has* (PL-2677). Alone in a scene, a tab, a column
+   or a split pane, it fills it. With other elements stacked above or below, it
+   takes the room they leave; what stands in another column does not count. In a
+   column with something under it, its box ends where the fitted picture does, so
+   the text below stays with it. In a frame that is sizing itself, a picture alone
+   asks for a large box of its own shape, and one with other elements keeps its
+   opening size. Pictures stacked with one another keep their opening size. Logs
+   and pictures find their place through one walk, `Flow`.
 4. *The wheel scrolls* when a window around the picture can scroll. The buttons
    still zoom.
 5. *Zoom and position stay in the Display* (DES-046) and survive a re-send of the
@@ -12592,3 +12602,45 @@ log says when the lookup and the declared name differ.
 The Display keys a Hub's frames by the name it declared, so a second name would
 be a second Hub. *Only move the lookup before the connection.* The restart still
 waited for it.
+
+## DES-155: Size a button or select a region on a canvas
+
+**Status:** ACCEPTED (operator approval 2026-12-27, PL-2644)
+
+**Date:** 2026-12-27
+
+**Context.** A label is not a layout tool. Padding a button with spaces or
+newlines makes both its size and its alignment depend on the font. A diagram
+can already draw precisely, but drawing a shape did not make it selectable.
+
+**Decision.**
+
+1. A standard button may specify either or both extents in logical pixels.
+   An omitted extent fits the label; a patch can restore that behavior with
+   `null`. Small and arrow buttons retain their native sizing. A logical
+   pixel is one pixel at scale 1. The Display multiplies button extents and the
+   whole canvas (shapes, stroke widths, text positions, regions and the space it
+   takes) by the desktop scale and the interface text size.
+2. A canvas keeps drawing commands separate from optional named rectangular
+   regions. One region can cover several strokes. Adjacent regions may share
+   an edge, never an area. The upper bound of 256 limits both the widget count
+   and the cost of checking every pair for overlap. The Hub refuses regions on
+   a drawing with no click handler, at show and at update.
+3. The Display uses native invisible buttons, not a global pointer listener.
+   The Hub resolves, validates and fires under the same store write lock.
+   It accepts a selection only for the installed generation and current region
+   map revision. Replacing the regions retires all clicks already sent, even
+   when a name is reused. A press still held while the scene is shown again
+   lands if its region keeps its name and rectangle. The application gets the region name, not coordinates or
+   a Hub generation. Include an application revision in the name if an event may
+   sit in an inbox after the board changes.
+
+**Alternatives.** A board widget would couple Lux to one game. Inferring hit
+areas from strokes would make thin lines hard to pick and holes in rings dead
+space. Named regions let the author choose the entire usable area instead.
+
+**Consequences.** Existing scenes need no new fields. Hub and Display protocol
+0.13 carries `region_selected`, not a generic text change. A replacement text
+input must never receive a queued selection. The shared event log omits the
+value. The application handler still receives `value_changed`. Version 0.12
+cannot install the new handler bucket, so the handshake refuses mixed peers.

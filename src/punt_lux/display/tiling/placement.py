@@ -27,11 +27,17 @@ class Placement:
     """A frame's mode and the rect that goes with it.
 
     ``rect`` is the tile, the whole region (full screen) or the seed rect of a
-    floating frame; a free or hidden frame has no rect of the layout's.
+    floating frame; a free or hidden frame has no rect of the layout's. A frame
+    free again may have a corner to open at, and then its rect has no size.
     """
 
     mode: Mode
     rect: Rect
+
+    @property
+    def has_corner(self) -> bool:
+        """Return whether there is a corner to open at: the origin is under a bar."""
+        return (self.rect.x, self.rect.y) != (0.0, 0.0)
 
     @classmethod
     def free(cls) -> Placement:

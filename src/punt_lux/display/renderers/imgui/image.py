@@ -43,6 +43,15 @@ class ImGuiImageRenderer(LeafRenderer[ImageElement]):
         key = f"{self._elem.id}{state.PICTURE_VIEW_SUFFIX}"
         if not isinstance(view := state.get(key), PictureView):
             state.set(key, view := PictureView())
+        trailing = self._factory.arrival.trailing(self._elem)
+        below = 0.0
+        if trailing:
+            below = trailing.height(
+                self._factory.geometry.recorder.snapshot(),
+                self._factory.popups.scene.local,
+                spacing=imgui.get_style().item_spacing.y,
+                rule=imgui.get_style().separator_size,
+            )
         imgui.push_id(self._elem.id)
         PictureViewer(view).paint(
             texture.id,
@@ -51,5 +60,6 @@ class ImGuiImageRenderer(LeafRenderer[ImageElement]):
             room="own"
             if state.get(f"frame{state.STACKED_SUFFIX}")
             else self._factory.arrival.room_for(self._elem),
+            below=below,
         )
         imgui.pop_id()

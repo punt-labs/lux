@@ -67,8 +67,8 @@ To configure a session by hand and check the connection, see
   title bar, between the info button (**i**) and **×**; a tiled frame shows the
   same three buttons when you point at its top edge. A floating frame flagged
   `no_collapse` has no dash. Double-clicking a floating frame's title bar docks
-  it too. A frame you have dragged onto another as a tab has no dash; use the
-  keyboard. A docked frame keeps its
+  it too. This is the only docking: a floating frame dropped on another frame or
+  on the bottom bar stays a separate floating frame. A docked frame keeps its
   scenes, widget state, and selected tab, and floats again if it floated; the
   dock bar, Undock All, and the Frames menu bring it back as it was. From the
   keyboard, Ctrl+Shift+Alt+S (Cmd+Option+S on macOS) docks the focused frame, and
@@ -307,6 +307,8 @@ shape. Four buttons sit above it:
 | See it at its real size | Press **100%** |
 | See all of it again | Press **Fit** |
 
+A picture alone in a tab or a column fills it, and stays that size as you zoom. One
+with text or controls around it takes the room they leave.
 A fitted picture follows the frame as you resize it. Once you zoom, your view
 stays put, even when the agent sends the same picture again. In a page long enough
 to scroll, the wheel scrolls the page and the buttons still zoom.
@@ -486,6 +488,12 @@ needs a pager to stay readable: `df -h | less -+F`. The `-+F` matters if
 your `LESS` setting contains `F`, which makes `less` quit when the text fits
 one screen. A pipeline counts as its last command: `make test | tee log`
 succeeds, and closes, even when the tests fail.
+
+The window shows this machine's terminals through this machine's background
+service, so it needs both that service and the terminal service. When the
+background service restarts, terminal frames read disconnected until the window
+reconnects. The shells keep running, but what you type meanwhile is not
+delivered.
 
 Shells keep running when the window restarts or closes, and when Lux is
 upgraded. `lux terminal restart` moves them to the newly installed version and

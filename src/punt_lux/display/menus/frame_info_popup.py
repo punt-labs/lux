@@ -1,6 +1,6 @@
 """FrameInfoPopup — the title-bar info glyph's popup, opened by open_for().
 
-Renders in ImGui's popup layer, always above every normal and docked window, so
+Renders in ImGui's popup layer, always above every window, so
 a popup spawned from a frame's own title-bar glyph sits above that frame. One
 popup at a time, anchored at the glyph. Two gestures dismiss it, both routed
 through ImGui's ``close_current_popup`` so the popup and this object's state

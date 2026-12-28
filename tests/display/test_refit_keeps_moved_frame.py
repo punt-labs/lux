@@ -230,7 +230,6 @@ def test_a_drag_in_progress_goes_on_through_a_refit(
     desk: _Desk, textures: FakeTextures, tmp_path: Path, refit: str, to_x: float
 ) -> None:
     io = imgui.get_io()
-    io.config_docking_with_shift = True
     desk.show("old", _TABLE)
     x, y = desk.drag_title("old", (100.0, 200.0))
     grip = 380.0 if to_x < 0.0 else 60.0

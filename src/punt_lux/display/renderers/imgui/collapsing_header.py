@@ -56,8 +56,10 @@ class ImGuiCollapsingHeaderRenderer:
         """
         arbiter = HeaderOpenArbiter.for_element(self._factory.widget_state, self._elem)
         effective = arbiter.effective_open(authoritative=self._elem.open)
-        imgui.set_next_item_open(effective)
-        reported = imgui.collapsing_header(f"{self._elem.label}##{self._elem.id}")
+        # A shut header has no body, so its own row is all it is measured by.
+        with self._factory.geometry.measuring(self._elem.id, self._elem.kind):
+            imgui.set_next_item_open(effective)
+            reported = imgui.collapsing_header(f"{self._elem.label}##{self._elem.id}")
         self._factory.apply_tooltip(self._elem)
         if reported != effective:
             arbiter.note_pending(fired=reported)

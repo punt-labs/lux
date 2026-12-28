@@ -4,6 +4,11 @@
 
 ### Added
 
+- Standard buttons can have a fixed width, height or both. Drawings can
+  publish the name of a clicked region, so a diagram or game board can be
+  interactive without a separate row of buttons. A drawing with regions needs
+  a click handler and is refused without one. Update the Hub and Display
+  together for protocol 0.13. The terminal protocol has not changed.
 - The Hub exposes a private Unix socket for relaying terminal traffic to the
   separate terminal daemon without sharing the scene transport.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
@@ -49,11 +54,22 @@
   shape. Turn the wheel to zoom at the pointer, drag to move the picture, or use
   the four buttons: zoom out, zoom in, 100% and Fit. It fits the frame as you
   resize it, until you zoom, and it keeps your zoom when the same picture is sent
-  again. A picture with a caption takes the room the text leaves. In a page that
-  scrolls, the wheel scrolls the page.
+  again. A picture in a tab, a column or a pane fills it, and one with a caption
+  takes the room the text leaves. In a page that scrolls, the wheel scrolls the
+  page.
 
 ### Changed
 
+- The Display routes terminal input, resize events, output, and snapshots through
+  the local Hub's terminal relay. The separate terminal daemon still owns the
+  shell processes. Terminals now need the Hub running on the window's machine,
+  and restarting it disconnects them until the window reconnects; their shells
+  keep running.
+
+- Floating frames no longer dock to each other. With Tile Frames off, a frame
+  dropped on another frame or on the desktop stays where you let go, at its own
+  size. Frames that were docked open as separate floating frames. A frame
+  dragged to the bottom bar stops above it, with its title bar in sight.
 - A program started from a launcher closes its frame when it succeeds, however
   quickly it ends. A program that fails keeps its frame and output, as before.
   End a command that only prints with a pager, such as `df -h | less -+F`.
@@ -90,8 +106,16 @@
 
 ### Fixed
 
+- Drawings now grow with the interface text size and the desktop scale, as the
+  text around them does.
+- Showing or updating a drawing now rejects an invalid `bg_color` instead of
+  painting it white. Use `#RRGGBB` or `#RRGGBBAA`, as for drawing commands.
 - OpenCode stops sending cancellation notices for finished Lux operations
   when the conversation closes. Interrupting a pending receive still cancels it.
+- A tree beside other content no longer closes the Lux window when a folder with
+  64 or more files is open in it.
+- Text you scroll in a tiled frame no longer draws over the frame's name.
+- A log in a short tile fits it: one scrollbar, and the last line is whole.
 - Typing in OpenCode inside a Lux terminal no longer enters every character
   twice. It happened in programs that use the kitty keyboard protocol, when the
   desktop's input method delivers a character shortly after its key.

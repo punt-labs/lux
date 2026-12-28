@@ -55,11 +55,12 @@ class KeptLayout:
             file = RoomsFile.at_home()
         content = self._saved.open(file, record_error)
         self._layout.restore(content.layout)
-        self._floats.restore(content.windows)
+        covered = content.covered
+        self._floats.restore(content.windows, opening_anew=covered)
         self._fits.restore(
-            hand_sized=content.hand_sized,
-            floated=content.windows,
-            outdated=content.outdated,
+            hand_sized=content.hand_sized - covered,
+            floated=content.windows.keys() - covered,
+            outdated=content.outdated - covered,
         )
 
     def hold(self, *, is_dragging: bool) -> None:

@@ -26,6 +26,8 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --locked --extra display
+      - name: Shared game rules, native board and Textual input
+        run: make check-board
       - name: Unit tests (excludes the characterization corpus)
         run: uv run --extra display pytest --ignore=tests/characterization
       - name: Snapshot parity (characterization corpus must replay byte-for-byte)

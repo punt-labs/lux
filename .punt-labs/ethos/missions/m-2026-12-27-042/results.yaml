@@ -1,0 +1,82 @@
+results:
+    - mission: m-2026-12-27-042
+      round: 1
+      created_at: "2026-12-27T20:54:34Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/flow_room.py
+          added: 91
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/log_room.py
+          added: 4
+          removed: 54
+        - path: src/punt_lux/display/renderers/imgui/scene_arrival.py
+          added: 11
+          removed: 15
+        - path: tests/render/test_picture_room_real_imgui.py
+          added: 231
+          removed: 0
+      evidence:
+        - name: 'new real-ImGui test on unfixed code: 9 failed, 3 passed (the keep-as-before cases)'
+          status: pass
+        - name: 'new test plus tests/display/images and tests/display/renderers/imgui after fix: all passed'
+          status: pass
+        - name: 'make lint type: ruff clean, mypy no issues, pyright 0 errors (.tmp/lint-type.log)'
+          status: pass
+        - name: check-oo, check-coupling, check-suppressions, check-layers exit 0 after make update-oo update-coupling, no bless
+          status: pass
+        - name: demo stack screenshots read in .tmp/shots, fitted and zoomed, Dark and Light, plus 600 wide in Light
+          status: pass
+      open_questions:
+        - 'DESIGN.md DES-154 decision 3 is now false: inside a container a picture no longer keeps its opening size'
+      prose: |
+        Commit e16a56f1. One walk (Flow, flow_room.py) now serves logs and pictures.
+        A picture with nothing stacked with it takes the window; with neighbours it
+        takes what they leave; stacked with another picture it keeps its own size.
+        Columns and split panes do not count as stacking.
+
+        Not handled: a captioned picture in one column beside a list taller than the
+        frame can shrink to the 8-line floor (not reproduced, from reading
+        RoomShare). Not checked on screen: split panes (test only), Dark at 600
+        wide, a floating frame resized by its corner (test only), full make check.
+    - mission: m-2026-12-27-042
+      round: 2
+      created_at: "2026-12-27T21:19:09Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/images/picture_viewer.py
+          added: 70
+          removed: 16
+        - path: src/punt_lux/display/images/trailing_room.py
+          added: 40
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/flow_room.py
+          added: 15
+          removed: 4
+        - path: src/punt_lux/display/renderers/imgui/image.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/scene_arrival.py
+          added: 16
+          removed: 3
+        - path: tests/render/test_picture_room_real_imgui.py
+          added: 39
+          removed: 0
+      evidence:
+        - name: 'new tests on the round 1 code: 6 failed (.tmp/r2-before.log)'
+          status: pass
+        - name: 'touched test, tests/display/images, tests/display/renderers/imgui: 222 passed, 0 failed (.tmp/r2-junit.xml)'
+          status: pass
+        - name: lint, mypy, pyright, check-oo, check-coupling, check-suppressions, check-layers clean, no bless (.tmp/r2-ratchets.log)
+          status: pass
+        - name: demo stack fitted screenshots read in Dark and Light
+          status: pass
+      prose: |
+        Commit afb4cf21. In columns a captioned picture now leaves room only for what
+        is stacked after it; with a caption below, its box ends at the picture. A
+        picture in a tab of a frame sizing itself asks for a picture-shaped box at up
+        to 0.7 of the screen.
