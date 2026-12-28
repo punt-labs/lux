@@ -6,6 +6,12 @@ this document merges. The paths under `spikes/terminal-via-hub/` below are on
 that branch: raw numbers in `results/`, and the expectations written before the
 runs in `EXPECTATIONS.md`.
 
+Since PL-2662 and PL-2663 the Display reaches `luxd-pty` through the Hub's
+byte-pipe relay on a local Unix socket, without waiting for mutual TLS as the
+recommendation below proposed. The findings describe the code as it was when the
+spike ran. Restart recovery (PL-2664) and final cleanup (PL-2665) have not
+shipped.
+
 ## The question
 
 Is carrying a terminal's output and input through the Hub viable, and what does

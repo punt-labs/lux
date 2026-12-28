@@ -26,6 +26,7 @@ from .repush_effect import PropAfterDispatch, RemovedAfterDispatch, RepushEffect
 __all__ = [
     "COLOR_COMMIT_VALUE",
     "COMBO_COMMIT_INDEX",
+    "DRAW_CLICK_REGION",
     "INPUT_COMMIT_TEXT",
     "MARKDOWN_LINK_HREF",
     "NUMBER_COMMIT_VALUE",
@@ -71,6 +72,10 @@ RADIO_COMMIT_INDEX = 1
 # cannot open itself. Shared with the agent's synthetic-event builder.
 MARKDOWN_LINK_HREF = "docs/README.md"
 
+# The named region of a drawing the loop clicks. Shared with the agent's
+# synthetic-event builder.
+DRAW_CLICK_REGION = "north"
+
 
 @dataclass(frozen=True, slots=True)
 class InteractionExpectation:
@@ -87,6 +92,21 @@ class InteractionExpectation:
     # The payload is a showing number the Hub assigned, so only its kind is
     # known ahead of time; the Hub accepting the close proves it was current.
     value_is_generation: bool = False
+    # A region click crosses as ``generation:revision:region``; the two numbers
+    # are the Hub's, so only the region's name is known ahead of time.
+    value_is_region: bool = False
+
+    def assert_crossed(self, value: object) -> None:
+        """Assert the crossed wire ``value`` is the one this interaction sends."""
+        if self.value_is_generation:
+            assert isinstance(value, int) and value > 0
+        elif self.value_is_region:
+            assert isinstance(value, str)
+            generation, revision, region = value.split(":", 2)
+            assert int(generation) > 0 and int(revision) >= 0
+            assert region == self.value
+        else:
+            assert value == self.value
 
 
 @dataclass(frozen=True, slots=True)
@@ -1490,6 +1510,76 @@ class Scenario:
         )
 
     @classmethod
+    def draw_region_click_progress(cls) -> Self:
+        """A named region clicked in a drawing — the picture-is-a-menu loop.
+
+        The click crosses as ``region_selected``; the Hub accepts it only for the
+        current showing and hands its handlers the region's name, which is the
+        ``value`` the subscriber receives. The drawing is unchanged by the
+        dispatch.
+        """
+        return cls(
+            name="draw-region-click-progress",
+            scene_id="e2e-draw-scene",
+            elements=(
+                {
+                    "kind": "group",
+                    "id": "map-surface",
+                    "layout": "rows",
+                    "children": (
+                        {
+                            "kind": "draw",
+                            "id": "map",
+                            "width": 200,
+                            "height": 100,
+                            "commands": (
+                                {"cmd": "rect", "min": [0, 0], "max": [200, 50]},
+                            ),
+                            "regions": (
+                                {
+                                    "id": DRAW_CLICK_REGION,
+                                    "min": [0, 0],
+                                    "max": [200, 50],
+                                },
+                            ),
+                            "handlers": [
+                                {
+                                    "event": "click",
+                                    "factory": "noop",
+                                    "wrap": [
+                                        {
+                                            "decorator": "publish",
+                                            "topics": ["region_chosen"],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                        {
+                            "kind": "progress",
+                            "id": "map-progress",
+                            "fraction": 0.0,
+                            "label": "idle",
+                        },
+                    ),
+                },
+            ),
+            target_element_id="map",
+            interaction=InteractionExpectation(
+                event_kind="region_selected",
+                value=DRAW_CLICK_REGION,
+                value_is_region=True,
+            ),
+            publish=WirePublish.value("region_chosen", value=DRAW_CLICK_REGION),
+            react=(
+                ReactPatch(element_id="map", field="tooltip", value="north chosen"),
+                ReactPatch(element_id="map-progress", field="fraction", value=1.0),
+            ),
+            display_only_id="map-progress",
+            repush=PropAfterDispatch(element_id="map", field="width", value=200),
+        )
+
+    @classmethod
     def tree_folder_open_loads_children(cls) -> Self:
         """A folder opened in a lazy tree — the user-opens, agent-lists loop.
 
@@ -1619,6 +1709,7 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario.tree_node_toggle_progress(),
     Scenario.tree_folder_open_loads_children(),
     Scenario.markdown_link_progress(),
+    Scenario.draw_region_click_progress(),
     Scenario.dialog_confirm_progress(),
     Scenario.modal_dismiss_progress(),
     Scenario.dialog_dismiss_progress(),

@@ -11041,9 +11041,13 @@ markdown still tile; only the sender knows a frame is a panel.
    takes its seed. A frame that was a tile and is freed by turning tiling off
    takes the placement a new free frame gets (cascade slot, declared or content
    size), once, because ImGui kept the tile's rect.
-   While tiling is on, frame windows take no ImGui dock targets (`no_docking`
-   on every frame window), so a floating frame cannot be snapped into another
-   frame as a tab or split; with tiling off docking is unchanged.
+   A floating frame never joins another as a tab or split, with tiling on or off
+   (amended 2026-12-27, PL-2670; it could with tiling off). ImGui docking is
+   turned off, so dropping a frame on another, or on the desktop, only moves it.
+   Of frames saved docked together as tabs, which share one rect, the newest
+   returns to it and each other opens as a new frame.
+   A frame dragged down stops with its title bar just above the bottom bar, which
+   covers every frame, so it can always be dragged back.
 5. Floating frames, both kinds (floating by default and floated by key), are
    always above every tile in the front-to-back order, even when a tile was
    just clicked or selected by key or arrived after the float. Overlapping
@@ -11051,7 +11055,7 @@ markdown still tile; only the sender knows a frame is a panel.
    ImGui orders them. After every frame has begun, `WindowPlacement.raise_floats`
    lifts each float above the tiles, back to front by focus order. ImGui's
    `no_bring_to_front_on_focus` flag was tried and rejected: on a tile it
-   leaves the window behind the docking host, so a new tile is never painted.
+   leaves the window behind the desktop, so a new tile is never painted.
    A full-screen tile hides every other frame, floats included, as DES-129
    section 3 already has it. With tiling off every frame is free and nothing
    changes. Hover focus (`TileLayout` selecting the tile under the pointer) is
@@ -11772,7 +11776,7 @@ until that person changes it.
    crosses the wire and the protocol does not change. The Display takes its
    settings from the file once, at start.
 2. *What is saved.* Theme, Tile Frames, Frame Names, Always on Top, Borderless,
-   opacity and font size. Frame positions, docked frames, which frames float,
+   opacity, font size and where a split's divider was left (DES-160). Frame positions, docked frames, which frames float,
    full screen and whether the Keys panel is open are layout, not settings, and
    are not saved.
 3. *Only choices are written.* A setting nobody touched is absent, so it follows
@@ -12605,3 +12609,95 @@ log says when the lookup and the declared name differ.
 The Display keys a Hub's frames by the name it declared, so a second name would
 be a second Hub. *Only move the lookup before the connection.* The restart still
 waited for it.
+
+## DES-155: Size a button or select a region on a canvas
+
+**Status:** ACCEPTED (operator approval 2026-12-27, PL-2644)
+
+**Date:** 2026-12-27
+
+**Context.** A label is not a layout tool. Padding a button with spaces or
+newlines makes both its size and its alignment depend on the font. A diagram
+can already draw precisely, but drawing a shape did not make it selectable.
+
+**Decision.**
+
+1. A standard button may specify either or both extents in logical pixels.
+   An omitted extent fits the label; a patch can restore that behavior with
+   `null`. Small and arrow buttons retain their native sizing. A logical
+   pixel is one pixel at scale 1. The Display multiplies button extents and the
+   whole canvas (shapes, stroke widths, text positions, regions and the space it
+   takes) by the desktop scale and the interface text size.
+2. A canvas keeps drawing commands separate from optional named rectangular
+   regions. One region can cover several strokes. Adjacent regions may share
+   an edge, never an area. The upper bound of 256 limits both the widget count
+   and the cost of checking every pair for overlap. The Hub refuses regions on
+   a drawing with no click handler, at show and at update.
+3. The Display uses native invisible buttons, not a global pointer listener.
+   The Hub resolves, validates and fires under the same store write lock.
+   It accepts a selection only for the installed generation and current region
+   map revision. Replacing the regions retires all clicks already sent, even
+   when a name is reused. A press still held while the scene is shown again
+   lands if its region keeps its name and rectangle. The application gets the region name, not coordinates or
+   a Hub generation. Include an application revision in the name if an event may
+   sit in an inbox after the board changes.
+
+**Alternatives.** A board widget would couple Lux to one game. Inferring hit
+areas from strokes would make thin lines hard to pick and holes in rings dead
+space. Named regions let the author choose the entire usable area instead.
+
+**Consequences.** Existing scenes need no new fields. Hub and Display protocol
+0.13 carries `region_selected`, not a generic text change. A replacement text
+input must never receive a queued selection. The shared event log omits the
+value. The application handler still receives `value_changed`. Version 0.12
+cannot install the new handler bucket, so the handshake refuses mixed peers.
+
+## DES-160: Panes Side by Side, and a Tree That Finds
+
+**Status:** ACCEPTED (operator approval of the file browser design 2026-12-27,
+PL-2378)
+
+**Date:** 2026-12-27
+
+**Builds on:** DES-111 (what crosses the wire), DES-122 (applets are separate
+programs), DES-126 (markdown), DES-141 (settings file).
+
+**Context.** The file browser needs a tree beside a document. A `columns` group
+has no divider and its tree cannot scroll. Filtering in the applet would cost a
+round trip and a whole-frame resend for each key. The browser is an applet, so
+whatever it needs from the Display has to be there for every program.
+
+**Decision.**
+
+1. *Side-by-side split.* A `group` with `split_ratio` accepts
+   `layout="columns"`. Each side scrolls by itself. The left side keeps at least
+   220 pixels and the right 260; where both do not fit, they share the room in
+   that proportion.
+2. *The divider is the person's.* Where they leave it is saved in `display.toml`
+   under the scene id and element id the program chose, not under the program's
+   connection, which can change at a restart. It beats the ratio the program
+   sends. It is written when the divider is let go, not while it moves.
+3. *A tree can filter itself.* `filter` puts a box above the tree. Typed words
+   replace the tree with a flat list of the leaves whose path holds every word;
+   the name comes first and the folder is dimmed. Enter selects the first one.
+   Escape empties the box, from the box or from the rows. With none found it says
+   "No matches." The typed text survives a new version of the scene. Where a
+   frame sizes itself to its content, the rows ask for at most 20 lines.
+4. *A tree follows its selection.* A newly selected row that is out of view is
+   scrolled to, up or down only. A row the person clicked is not, because it is
+   under their pointer. A row that cannot be shown within 6 frames, because its
+   folder is shut, is given up, so opening that folder later does not jump.
+5. *Tree rows touch.* A click anywhere on a row's height selects it.
+6. *Long text can keep its end.* `elide` shortens one line from its start and
+   shows the whole text on hover.
+7. *Markdown fills and stays inside.* `fill` gives a single code listing the
+   height left. `sources.hidden` set to false refuses pictures and embeds from
+   names that start with a dot. `sources.base` is the folder names resolve from.
+
+**Alternatives.** *Two tiled frames*: always half and half. *A file browser
+element in the Display*: the Display may be on another machine than the files.
+*Saving the divider by connection*: it would be lost at every restart.
+
+**Consequences.** Hub and Display protocol 0.14. A 0.13 Display refuses fields it
+does not know, so the handshake refuses mixed versions. The design of the file
+browser itself is in `docs/architecture/repo-files.md`.

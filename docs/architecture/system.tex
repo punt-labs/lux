@@ -93,6 +93,10 @@ A third daemon, \tool{luxd-pty}, runs terminal sessions for the
 service) and \path{packages/punt-lux-client/src/punt_lux/} (\texttt{kernel/},
 \texttt{wire/}, \texttt{client/}, \texttt{applets/}).
 
+The Display does not dial \tool{luxd-pty}. Terminal input, resize events, output
+and snapshots cross the local Hub's terminal relay
+(\S\ref{sec:terminal-relay}); \tool{luxd-pty} owns the shells.
+
 \texttt{lux terminal restart} keeps the sessions (ADR-0011). It signals the
 daemon, which writes its state to a private, unlinked file and runs the
 installed \texttt{luxd-pty} on that file as a rehearsal. If the rehearsal
@@ -168,6 +172,9 @@ luxd-display: SceneReplica -> ImGui -> wrapped handler
                                                v
 luxd-hub: HubInteractionDispatch -> real handler
                       -> mark dirty -> replicate scene
+
+luxd-display <- terminal-relay.sock -> luxd-hub: TerminalRelay
+                                           <- luxd-pty.sock -> luxd-pty
 \end{lstlisting}
 
 The applets' WebSocket leg listens for callbacks and topic events;
@@ -578,11 +585,12 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.12}
+The Hub-to-Display protocol version is \texttt{0.14}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
-and \texttt{heading\_clicked} there), the two-state frame visibility, the frame
+and \texttt{heading\_clicked} there, and a drawing with regions
+\texttt{region\_selected}), the two-state frame visibility, the frame
 generation on every scene, and a sequence number on every Hub-to-Display
 frame. A terminal element names a
 running session and carries no command line; a scene that sends one is refused.
@@ -859,7 +867,15 @@ All are on the Element-ABC path (Section \S\ref{sec:hubdisplay}).  The
 
 \texttt{SplitPaneElement} (\modpath{wire/model/elements/split_pane.py}) is a
 \texttt{GroupElement} refinement whose JSON codec emits \texttt{kind="group"}
-with a \texttt{split\_ratio}; it is not an additional wire kind.
+with a \texttt{split\_ratio}; it is not an additional wire kind.  Its panes are
+stacked (\field{rows}) or side by side (\field{columns}), and the Display saves
+where the person leaves the divider in \path{display.toml} (DES-160).
+
+Files, the repository file browser, is an applet in its own distribution,
+\path{packages/punt-lux-files/}.  Its service holds one connection to the Hub,
+with one menu entry and one frame for each enabled checkout.  It reads the disk;
+the Hub and the Display do not.  Its design is in
+\path{docs/architecture/repo-files.md}.
 
 Every kind has one wire form: the plain JSON dict its per-kind codec writes.
 An agent sends it to the Hub, and the Hub sends the same form to the Display
@@ -883,7 +899,7 @@ which the group decoder turns back into a split pane.
 \endhead
 \texttt{basics}    & \elem{text}              & Content plus style
               (heading, caption, success, error, code); optional
-              \field{color} hex string.  ABC. \\
+              \field{color} hex string and \field{elide}.  ABC. \\
             & \elem{markdown}          & CommonMark via imgui\_bundle.rich\_md; optional \texttt{dialect}, \texttt{document}, \texttt{fold}, \texttt{sources}, \texttt{fenced} and click events \texttt{link\_clicked}, \texttt{wikilink\_clicked}, \texttt{heading\_clicked} (DES-126).  ABC. \\
             & \elem{image}             & File path or base64 data.  ABC. \\
             & \elem{separator}         & Visual divider.  ABC. \\
@@ -917,7 +933,7 @@ which the group decoder turns back into a split pane.
             & \elem{window}            & Movable, resizable floating panel.
               ABC container. \\
             & \elem{tree}              & Recursive node hierarchy;
-              \field{flat} flag.  ABC. \\
+              \field{flat} flag; \field{filter} adds a search box.  ABC. \\
             & \elem{modal}             & Modal popup; emits \texttt{"closed"}.
               ABC container. \\
 \midrule
@@ -1113,7 +1129,7 @@ split out of \texttt{SceneReplica} so each has one job.
 \end{tabular}
 \end{center}
 
-Left-clicking the docking background opens the World menu, which is the menu
+Left-clicking the desktop background opens the World menu, which is the menu
 bar brought to where the user clicked.  Both render one menu model
 (\modpath{display/menus/model.py}) that \texttt{MenuReplica} composes each
 frame: the display's own Lux, Frames, and Help menus, then the bars agents
@@ -1292,6 +1308,25 @@ Screenshots, menus, UI introspection, menu-before-scene replication and the
 Display PID/dial restart proof are Display-only. The registry defines no audio
 endpoint; Vox plays audio itself.
 
+\subsection{The Terminal Relay}\label{sec:terminal-relay}
+
+While it runs, luxd listens on \path{~/.punt-labs/lux/terminal-relay.sock}, mode
+\texttt{0600} (\modpath{hub/terminal\_relay.py}, started by
+\modpath{hub/hub\_lifespan.py}). For each connection it accepts, it dials
+\tool{luxd-pty}'s socket, \path{~/.punt-labs/lux/pty/luxd-pty.sock} unless
+\texttt{LUX\_PTY\_SOCKET} in the Hub's environment names another, and copies
+bytes both ways without reading them. Both legs check same-user peer
+credentials, and the end of either leg closes both. The Display's
+\texttt{TerminalLink} dials the relay, so the hello, frames, flow control and
+snapshots pass between the Display and the daemon unchanged. The terminal
+helper still dials the daemon directly.
+
+A Hub restart closes the relayed connections. The shells keep running in
+\tool{luxd-pty}; output stops until the Display redials the new Hub, and input
+typed meanwhile is not delivered. Restart recovery (PL-2664) and final cleanup
+(PL-2665) have not shipped. The pairing and closing of the legs is modelled in
+\path{docs/specs/terminal_relay_lifecycle.tex}.
+
 \subsection{The Display's Connection Thread}
 
 Inside the Display, one \texttt{ConnectionThread}
@@ -1299,7 +1334,7 @@ Inside the Display, one \texttt{ConnectionThread}
 client socket (DES-123). It starts at process start, before the window
 exists. It accepts dials, sends \msg{ReadyMessage}, identifies peers, reads
 and decodes frames, and answers pings and the queries that need no render
-state. It also owns the cross-host listener and the terminal daemon
+state. It also owns the cross-host listener and the terminal relay
 connection. It never imports the replica, ImGui or GL.
 
 The render thread paints and applies what the connection thread delivers; it
@@ -1536,13 +1571,18 @@ composed controls change; the Display grid uses native scrolling and sorting.
 
 \subsection{Trust Boundaries}
 
-There are two boundaries in the code as shipped today.  The first is
+There are two boundaries around the interface state in the code as shipped
+today.  The first is
 luxd's HTTP listener: it binds loopback, refuses a non-loopback bind at
 startup, and rejects a foreign \texttt{Host} or \texttt{Origin} header
 (Section \S\ref{sec:ipc}).  The second is the Display's Unix socket: luxd
 is its only client, filesystem permissions protect the socket directory
 (user-only, mode \texttt{0700}), and an oversize or malformed frame
 disconnects the peer rather than crashing the Display.
+
+The terminal relay socket (\S\ref{sec:terminal-relay}) is a further local
+endpoint. It has mode \texttt{0600}, and the relay requires the same user on both
+of its legs.
 
 An opt-in, mutually authenticated TLS listener is implemented as a
 transport component in \modpath{display/cross_host_listener.py}, but is
@@ -1607,7 +1647,8 @@ that historical execution path is not part of the current rendering API.
 
 The following four foundational Z specifications are checked with Spivey's
 \texttt{fuzz} and ProB. Additional lifecycle, visibility, namespacing,
-listen, and cross-host models and their coverage audits are indexed in
+listen, cross-host and terminal-relay models and their coverage audits are
+indexed in
 \texttt{docs/README.md}. Refinement tests hold the Display's
 \texttt{RenderLoop} to the display-server model.
 

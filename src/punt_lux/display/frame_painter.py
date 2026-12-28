@@ -86,7 +86,7 @@ class FramePainter:
         frame.end_button.painted()
         if not expanded:
             return
-        if placement.has_title_bar(frame) and not imgui.is_window_docked():
+        if placement.has_title_bar(frame):
             self._info.render(frame, imgui)
         with (
             placement.content_clip(frame, imgui),

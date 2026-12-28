@@ -87,7 +87,7 @@ lux ping
 - **Your repository, readable** --- browse a project's files in Lux, with formatted documents, links that work, pictures and a box that finds a file
 - **Apps from other tools** --- voice controls, music players, and tutorials can share the window
 - **Agents can read the screen** --- an agent can check exactly what Lux is showing, element by element, without a screenshot
-- **A tidy desktop** --- each result opens in its own frame; frames can be tabbed, docked, and closed, and new ones never steal focus
+- **A tidy desktop** --- each result opens in its own frame; frames can be moved, tiled, minimized to the bottom bar, and closed, and new ones never steal focus
 - **Display recovery** --- reopening the window restores scenes still held by the running Hub
 - **Themes** --- Dark (the default) and Light, chosen from the menu; the whole screen and open terminals follow
 - **Fonts** --- Lux > Fonts sets the typeface and size of the interface (Inter or the system sans) and of terminals (JetBrains Mono, Inconsolata or the system monospace), at once and across restarts
@@ -224,9 +224,10 @@ Services, your computer, Terminals opens a shell in its own Lux frame. Shells ke
 window restarts. The [user guide](docs/user-guide.md#terminals) has the
 details.
 
-For local terminal clients, the Hub also exposes
-`~/.punt-labs/lux/terminal-relay.sock`. It forwards the terminal stream to the
-separate `luxd-pty` daemon. The Display's default connection is unchanged.
+The Display sends terminal input and resize events and receives terminal output
+and snapshots through the local Hub's `~/.punt-labs/lux/terminal-relay.sock`.
+The Hub forwards the stream to the separate `luxd-pty` daemon, which owns the
+shell processes.
 
 ## Files
 

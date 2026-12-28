@@ -158,6 +158,26 @@ def test_an_unreachable_daemon_is_reported_down_not_raised() -> None:
     assert down.message.startswith("/nonexistent/pty.sock: ")
 
 
+def test_missing_default_relay_does_not_fall_back_to_the_daemon(
+    daemon: _Daemon, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("LUX_PTY_SOCKET", str(daemon.path))
+    inbox = Inbox(WakeGate())
+    link = TerminalLink(inbox)
+    try:
+        link.wanted(2)
+        (down,) = _serve_until(link, inbox, 1)
+        assert isinstance(down, TerminalDown)
+        assert down.link_id == 2
+        assert down.message.startswith(
+            f"{tmp_path / '.punt-labs/lux/terminal-relay.sock'}: "
+        )
+        assert not link.is_connected
+    finally:
+        link.close()
+
+
 def test_a_dropped_stream_closes_the_socket_and_names_the_next_link(
     daemon: _Daemon,
 ) -> None:
@@ -268,14 +288,18 @@ def test_a_released_link_is_not_redialled(daemon: _Daemon) -> None:
     assert (inbox.drain(), link.is_connected) == ((), False)
 
 
-def test_the_connection_thread_dials_reads_and_writes_the_daemon(
+def test_the_connection_thread_dials_reads_and_writes_the_relay(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The render side only posts and drains: the thread owns the daemon socket."""
+    """The render side only posts and drains: the thread owns the relay socket."""
     handler = RecordingHandler()
-    with ServedDisplay(handler) as server:
-        path = server.path.parent / "pty.sock"
-        monkeypatch.setenv("LUX_PTY_SOCKET", str(path))
+    with (
+        tempfile.TemporaryDirectory(prefix="lxhome-", dir="/tmp") as home,
+        ServedDisplay(handler) as server,
+    ):
+        monkeypatch.setenv("HOME", home)
+        path = Path(home) / ".punt-labs/lux/terminal-relay.sock"
+        path.parent.mkdir(parents=True)
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         listener.bind(str(path))
         listener.listen(1)

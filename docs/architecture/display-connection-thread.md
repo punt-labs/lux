@@ -46,7 +46,7 @@ is the only thread that reads or writes a socket. It owns:
   Invariant 1);
 - `FrameAcceptance` (`connection/frame_acceptance.py`): the expected sequence
   number per socket, and the accepts and rejections (section 6);
-- `TerminalLink` (`connection/terminal_link.py`): the terminal daemon socket
+- `TerminalLink` (`connection/terminal_link.py`): the terminal relay socket
   and its buffers (section 8).
 
 No module under `display/connection/` imports `imgui_bundle`, `OpenGL`,
@@ -173,7 +173,7 @@ redial under the existing expiry.
 
 ## 6. Every Hub message is accepted, once, by sequence number
 
-Wire version 0.12 (`PROTOCOL_VERSION`,
+Wire version 0.14 (`PROTOCOL_VERSION`,
 `wire/model/messages/lifecycle.py`). The rule covers every message the Hub
 sends the Display: scenes, menus, callback menus, theme, the manifest,
 `ConnectMessage`, pings and queries.
@@ -208,10 +208,14 @@ sends the Display: scenes, menus, callback menus, theme, the manifest,
 A hidden window that idles at 1 fps accepts within one pass of the connection
 loop, so the stuck rule does not depend on frame rate.
 
-**An old peer.** A 0.12 Hub refuses a 0.11 Display at `ReadyHandshake`
-(`hub/ready_handshake.py`), and a 0.11 Hub refuses a 0.12 Display the same way.
-Nothing is negotiated; `lux display restart` brings the Display to the
-installed version.
+**An old peer.** A 0.14 Hub refuses a 0.13 Display at `ReadyHandshake`
+(`hub/ready_handshake.py`), and a 0.13 Hub refuses a 0.14 Display the same way.
+Version 0.13 adds the `region_selected` handler bucket and checks the canvas
+showing and region revision before dispatch. A 0.12 Display cannot install
+that bucket. Version 0.14 adds the side-by-side split, a tree's `filter`, a
+text's `elide`, and markdown's `fill`, `sources.hidden` and `sources.base`, which
+a 0.13 Display refuses (DES-160). Nothing is negotiated; update both peers and restart the older
+one as directed by the handshake diagnostic. The terminal protocol is unchanged.
 
 ## 7. A scene the Display cannot install
 
@@ -228,10 +232,12 @@ scenes among the dial's unaccepted frames (`AcceptLedger.scene_ids()`,
 
 ## 8. Terminal daemon connection
 
-The terminal daemon socket is split across the threads.
+The Display reaches the terminal daemon through the local Hub's relay,
+`~/.punt-labs/lux/terminal-relay.sock` (`hub/terminal_relay.py`); it does not
+dial the daemon's socket. The link is split across the threads.
 
-- `TerminalLink` (connection thread): dials the daemon on demand, reads its
-  frames, writes input, and redials.
+- `TerminalLink` (connection thread): dials the relay on demand, reads the
+  daemon's frames, writes input, and redials.
 - `PoolLink` (`display/terminal/pool_link.py`, render thread): tracks whether
   the link is wanted and up, and posts the render thread's requests.
 
@@ -321,8 +327,8 @@ sequenceDiagram
     Note over RT: window hidden, idling near 1 fps
     HEL->>HLT: start replicator and keepalive
     HLT->>CT: dial the Unix socket
-    CT->>HLT: Ready, protocol 0.12
-    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.12
+    CT->>HLT: Ready, protocol 0.14
+    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.14
     CT->>HLT: Accepted seq 1
     CT->>CT: identify the peer, check identity gates
     CT->>RT: inbox ClientIdentified, wake the loop

@@ -241,7 +241,6 @@ class DockBar:
             | flags.no_saved_settings.value
             | flags.no_focus_on_appearing.value
             | (0 if takes_keys else flags.no_nav.value)
-            | flags.no_docking.value
             | flags.no_background.value,
         )
         try:

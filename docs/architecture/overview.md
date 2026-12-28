@@ -63,10 +63,11 @@ structural interface, the `Element` class from `wire.model.element`.
 `ConnectionId` and `ProgrammerError` live in kernel; protocol-aware display
 socket/process lifecycle belongs to `service.display_paths`. No alias module
 re-exports a symbol under a second path.
-Protocol version `0.12` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
+Protocol version `0.14` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
 requires scene elements as per-kind JSON with the `remote_handlers` table (no
-pickles, DES-111; a tree declares `node_toggled` and a markdown block
-`link_clicked`, `wikilink_clicked` and `heading_clicked` there), the two-state
+pickles, DES-111; a tree declares `node_toggled`, an interactive canvas
+`region_selected`, and a markdown block `link_clicked`, `wikilink_clicked`
+and `heading_clicked` there), the two-state
 frame visibility, the frame generation on every scene, and a sequence number on every Hub-to-Display frame, which the
 Display answers with `AcceptedMessage` or `RejectedMessage`. A Display on a
 different protocol version must be restarted before it accepts scenes (on the
@@ -104,6 +105,7 @@ distribution, `packages/punt-service/src/punt_service/`.
 | `kernel/` | Shared implementation primitives: timing, tracing, bounded I/O, process/connection identity, credentials and code runtime |
 | `kernel/display_defaults.py` | Shared display round-trip timeout, independent of Hub implementation |
 | `hub/luxd.py`, `hub/mcp_*.py`, `hub/ws_*.py`, `hub/hub_{composition,lifespan}.py` | Hub gateway, transports, sessions and lifetime composition |
+| `hub/terminal_relay.py` | `TerminalRelay` — local byte-pipe relay between the Display and `luxd-pty` on `terminal-relay.sock` |
 | `display/luxd_display.py`, `display/__main__.py` | Display renderer entry point and module executable; `service/display_foreground.py` owns foreground launch without a CLI-to-Display import |
 | `cli/hook_cli.py` | Log-sink setup for the hidden `lux hook` commands |
 | `service/terminal_service.py`, `service/terminal_enablement.py` | Terminal supervisor registration and opt-in lifecycle, independent of PTY execution |

@@ -211,6 +211,8 @@ Terminals:
 - `terminal_lifecycle` — terminal sessions across the daemon, its helper and
   the Display's replicas.
 - `terminal_release`, `terminal_reopen` — releasing and reopening replicas.
+- `terminal_relay_lifecycle` — the Hub's terminal byte relay: pairing and
+  closing the two legs of each connection.
 - `pty_attach`, `pty_child`, `pty_credit`, `pty_daemon`, `pty_peer`,
   `pty_restart` — the terminal daemon: attach, child reaping, viewer credit,
   lifetime, peers and restart.

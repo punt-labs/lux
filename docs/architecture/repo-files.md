@@ -335,7 +335,7 @@ A refusal is one exception type that carries the words shown on screen.
    - `sources.base`, a folder below the root that names resolve from, so a
      picture beside `docs/guide.md` loads.
 
-The protocol version moves to the next free number. The side-by-side split,
+The protocol version is 0.14 (DES-160). The side-by-side split,
 `sources.hidden`, `sources.base`, the tree's `filter` and markdown's `fill` are
 all covered, because an older Display refuses options it does not know.
 

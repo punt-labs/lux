@@ -140,8 +140,6 @@ class WindowHold:
 
         A click that changes neither place nor size takes nothing.
         """
-        if self._window.dock_node is not None:
-            return True
         if self._owner() == 0:
             return False
         if self._is_resizing() and not self._is_recorded_size():

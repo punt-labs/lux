@@ -240,11 +240,11 @@ These tools return what the matching commands in
 
 | Category | Kinds |
 |---|---|
-| Display | `text`, `button` (arrow, small variants), `image`, `separator` |
+| Display | `text`, `button` (optional fixed dimensions on standard buttons; arrow and small variants auto-size), `image`, `separator` |
 | Interactive | `slider`, `checkbox`, `combo`, `input_text`, `input_number`, `radio`, `color_picker` (alpha, picker modes) |
 | Lists | `selectable`, `tree` |
 | Data | `table`, `plot`, `progress`, `spinner`, `markdown`, `log` (levelled lines, clipped, filterable, appendable, follows the newest) |
-| Canvas | `draw` (line, rect, circle, triangle, polyline, text, bezier) |
+| Canvas | `draw` (line, rect, circle, triangle, polyline, text, bezier; optional named click regions) |
 | Layout | `group`, `tab_bar`, `collapsing_header`, `window`, `modal`, `dialog` (confirmation dialog whose buttons run handlers in the background service) |
 | Terminal | `terminal` (attaches to a shell the terminal service already holds) |
 
@@ -253,6 +253,25 @@ Windows, tab bars, groups, and collapsing headers can hold any element, to any
 depth.
 
 ### Example Tool Calls
+
+<details>
+<summary>Size a button or select part of a drawing</summary>
+
+Standard buttons accept `width` and `height` independently, in whole logical
+pixels from 1 to 16384. A missing dimension fits the label. A patch setting
+that dimension to `null` restores automatic sizing. A logical pixel is one
+pixel at scale 1: Lux enlarges sized buttons and drawings with the user's text size and screen scale.
+
+A `draw` element accepts up to 256 `regions`. Each has a unique `id` of 1 to
+128 printable characters, not all whitespace, and two `[x, y]` points:
+`min` (inclusive) and `max` (exclusive), relative to the top left of the
+canvas. Rectangles must fit within the canvas, measure at least one logical
+pixel on each axis and not overlap. A drawing with regions is refused unless
+it has a `click` handler. The handler receives a
+`value_changed` event with the region ID as its `value`. See the
+[interactive canvas example](../plugin/skills/elements/SKILL.md#canvas-element).
+
+</details>
 
 <details>
 <summary>Show text and a button</summary>

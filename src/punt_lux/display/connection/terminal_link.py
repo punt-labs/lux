@@ -1,9 +1,9 @@
-"""TerminalLink -- the Display's terminal daemon socket, on the connection thread."""
+"""TerminalLink -- the Display's terminal relay socket, on the connection thread."""
 
 from __future__ import annotations
 
 import selectors
-from typing import TYPE_CHECKING, Self, assert_never, final
+from typing import TYPE_CHECKING, Literal, Self, assert_never, final
 
 from punt_lux.display.connection.link_arrivals import (
     TerminalDown,
@@ -18,7 +18,7 @@ from punt_lux.display.connection.link_requests import (
     TerminalWanted,
 )
 from punt_lux.display.connection.redial_policy import RedialPolicy
-from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.kernel.hub_paths import HubPaths
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,16 +34,20 @@ __all__ = ["TerminalLink"]
 _READ_BUDGET_S = 0.006
 _DRAIN_ON_RELEASE_S = 0.05
 _POLL_WHILE_DIALLING_S = 0.25
-_POLL_WHILE_IDLE_S = 1.0  # how soon a new daemon socket is noticed
+_POLL_WHILE_IDLE_S = 1.0  # how soon a new relay socket is noticed
 _FAILURES = (OSError, EOFError, ValueError, RuntimeError, BufferError)
+
+
+def _relay_path() -> Path:
+    return HubPaths().terminal_relay_socket
 
 
 @final
 class TerminalLink:
-    """Dials the terminal daemon on demand, reads its frames and writes its input.
+    """Dials the Hub's terminal relay on demand and carries terminal frames.
 
     Runs on the connection thread alone. The render thread says when a terminal
-    element needs the daemon (``wanted``, ``released``) and what to send; this
+    element needs the link (``wanted``, ``released``) and what to send; this
     posts what happened as ``TerminalUp``, ``TerminalFrames`` and
     ``TerminalDown``, each tagged with the link id of the request it answers, so
     the render thread can tell a late arrival from a dial it has since given up.
@@ -55,45 +59,39 @@ class TerminalLink:
     _redial: RedialPolicy
     _connection: TerminalConnection | None
     _link_id: int
-    _is_wanted: bool
-    _has_replicas: bool  # a terminal is waiting on the daemon
-    __slots__ = (
-        "_connection",
-        "_has_replicas",
-        "_inbox",
-        "_is_wanted",
-        "_link_id",
-        "_redial",
-    )
+    _demand: Literal["closed", "idle", "replicas"]
+    __slots__ = ("_connection", "_demand", "_inbox", "_link_id", "_redial")
 
     def __new__(
         cls,
         inbox: Inbox,
-        path_of: Callable[[], Path] = LuxHome.display_pty_socket,
+        path_of: Callable[[], Path] = _relay_path,
     ) -> Self:
         self = super().__new__(cls)
         self._inbox = inbox
         self._redial = RedialPolicy(path_of)
         self._connection = None
         self._link_id = 0
-        self._is_wanted = self._has_replicas = False
+        self._demand = "closed"
         return self
 
     @property
     def is_connected(self) -> bool:
-        """Whether a socket to the daemon is open."""
+        """Whether a terminal relay socket is open."""
         return self._connection is not None
 
     def watch(self, sel: selectors.BaseSelector) -> None:
-        """Register the open daemon socket with ``sel``; nothing when none is open."""
+        """Register the open relay socket with ``sel``; nothing when none is open."""
         if self._connection is not None:
             self._connection.watch(sel)
 
     def seconds_until_service(self) -> float:
         """Return the longest the loop may sleep before this needs a pass."""
-        if not self._is_wanted or self._connection is not None:
+        if self._demand == "closed" or self._connection is not None:
             return float("inf")
-        poll = _POLL_WHILE_DIALLING_S if self._has_replicas else _POLL_WHILE_IDLE_S
+        poll = (
+            _POLL_WHILE_DIALLING_S if self._demand == "replicas" else _POLL_WHILE_IDLE_S
+        )
         return min(self._redial.seconds_until_due(), poll)
 
     def apply(self, request: TerminalRequest) -> None:
@@ -117,14 +115,14 @@ class TerminalLink:
 
         The first terminal to wait on the daemon ends any backoff.
         """
-        if has_replicas and not self._has_replicas:
+        if has_replicas and self._demand != "replicas":
             self._redial.hurry()
         self._link_id = link_id
-        self._is_wanted, self._has_replicas = True, has_replicas
+        self._demand = "replicas" if has_replicas else "idle"
 
     def released(self) -> None:
         """Send what the user already typed, then close the socket."""
-        self._is_wanted = self._has_replicas = False
+        self._demand = "closed"
         if self._connection is not None:
             self._connection.drain(_DRAIN_ON_RELEASE_S)
             self._close()
@@ -149,42 +147,36 @@ class TerminalLink:
         self._redial.connected()
 
     def serve(self) -> None:
-        """Dial when wanted and due, then flush and read what the daemon sent."""
-        if not self._is_wanted:
+        """Dial when wanted and due, then flush and read what the relay sent."""
+        if self._demand == "closed":
             return
         try:
-            if self._connection is None and not self._dial():
-                return
-            if self._connection is not None:
-                self._read(self._connection)
+            connection = self._connection or self._dial()
+            if connection is not None and (frames := connection.pump(_READ_BUDGET_S)):
+                self._inbox.post(TerminalFrames(self._link_id, tuple(frames)))
         except _FAILURES as error:
             self._fail(str(error), is_refusal=False)
 
     def close(self) -> None:
         """Close the socket for good."""
-        self._is_wanted = False
+        self._demand = "closed"
         self._close()
 
-    def _dial(self) -> bool:
+    def _dial(self) -> TerminalConnection | None:
         dialled = self._redial.dial()
-        if dialled is None:
-            return False
-        self._connection = dialled
-        self._inbox.post(TerminalUp(self._link_id))
-        return True
-
-    def _read(self, connection: TerminalConnection) -> None:
-        if frames := connection.pump(_READ_BUDGET_S):
-            self._inbox.post(TerminalFrames(self._link_id, tuple(frames)))
+        if dialled is not None:
+            self._connection = dialled
+            self._inbox.post(TerminalUp(self._link_id))
+        return dialled
 
     def _fail(self, reason: str, *, is_refusal: bool) -> None:
         was_open = self._connection is not None
         self._close()
         message = reason if is_refusal else f"{self._redial.path}: {reason}"
-        is_idle = not self._has_replicas
+        is_idle = self._demand != "replicas"
         self._redial.failed(message, is_refusal=is_refusal, is_idle=is_idle)
         # A failed dial nobody is waiting on is no news to the render thread.
-        if was_open or self._has_replicas:
+        if was_open or not is_idle:
             self._inbox.post(TerminalDown(self._link_id, message))
 
     def _close(self) -> None:
