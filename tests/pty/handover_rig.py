@@ -231,10 +231,11 @@ class HandoverRig:
         """Ask for a hand-over without the command, which needs the state folder."""
         os.kill(self.pid, signal.SIGUSR2)
 
-    def arguments(self) -> str:
-        """The daemon process's command line as the system shows it now."""
-        ps = ["ps", "-ww", "-o", "args=", "-p", str(self.pid)]
-        return subprocess.run(ps, capture_output=True, text=True, check=False).stdout
+    @property
+    def handed_over(self) -> bool:
+        """Whether the daemon has gone over to a new build since it started."""
+        log = self.state / "logs" / "lux.log"
+        return " terminals to new code" in log.read_text()
 
     def wait_logged(self, text: str) -> None:
         log = self.state / "logs" / "lux.log"

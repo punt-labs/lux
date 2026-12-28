@@ -4476,3 +4476,6 @@
 {"ts":"2026-12-28T04:44:23Z","commit":"aa673207","source":null,"files_scored":1558,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T04:44:24Z","commit":"aa673207","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T04:44:26Z","commit":"aa673207","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T05:42:02Z","commit":"d3e13606","source":null,"files_scored":1559,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/pty/__main__.py":{"module_size":[48.0,50.0]},"src/punt_lux/pty/menu_entry.py":{"module_size":[25.0,27.0]},"src/punt_lux/pty/process_title.py":{"encapsulation_ratio":[0.0,1.0],"avg_params":[0.0,1.0],"max_complexity":[0.0,2.0],"complexity_excess":[0.0,0.0],"module_size":[0.0,25.0],"init_violations":[0.0,0.0],"public_attr_violations":[0.0,0.0],"future_annotations":[0.0,1.0]}},"removed":[]}
+{"ts":"2026-12-28T05:42:04Z","commit":"d3e13606","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T05:42:06Z","commit":"d3e13606","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
