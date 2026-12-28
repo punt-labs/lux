@@ -1,0 +1,130 @@
+mission_id: m-2026-12-28-024
+status: closed
+type: implement
+created_at: "2026-12-28T17:06:41Z"
+updated_at: "2026-12-28T17:49:08Z"
+closed_at: "2026-12-28T17:49:08Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-28T17:06:41Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2747
+write_set:
+    - src/punt_lux/display/renderers/imgui/draw.py
+    - src/punt_lux/display/renderers/imgui/column_plan.py
+    - src/punt_lux/display/renderers/imgui/column_sizing.py
+    - src/punt_lux/display/renderers/imgui/group.py
+    - tests/display/test_column_plan.py
+    - tests/display/renderers/imgui/test_column_sizing.py
+    - tests/plugin/test_scene_three_in_a_row_skill.py
+    - plugin/skills/scene-three-in-a-row/SKILL.md
+    - plugins/opencode/src/skills.generated.ts
+success_criteria:
+    - A drawing beside a table in a wide enough frame has a column of its own painted width and the table takes the rest; a test through real ImGui fails first and passes after
+    - When the frame is too narrow for every column's need, the columns share it as they do on origin/main
+    - A row holding only drawings shares a wide frame equally, as on origin/main, and sits side by side in a self-sizing frame
+    - The board's score, YOU and the agent's name are centred over their squares at 10.5, 11.5 and 14 points
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Commit 77fa54c4 made a drawing ask a columns group for its own painted width (min_width_ems in
+    draw.py), so that a self-sizing frame fits a grid of drawings at any text size. The review of its
+    pictures found two defects.
+
+    1. A drawing beside a table in a frame of fixed size got worse. A stretching column's need is also
+       its share of the spare width, so a wide drawing now takes spare width it does not paint: the gap
+       before the table went from 46 to 101 px and the table from 358 to 303 px. Pictures:
+       .tmp/fixed-before.png and .tmp/fixed-after.png in the worktree.
+       Wanted, for one table row of a columns group:
+       - the room holds every column's need, and a drawing sits beside something that stretches: the
+         drawing's column is exactly its painted width, and the others share the rest;
+       - the room is too small: the columns share it exactly as on origin/main, so a very wide drawing
+         does not squeeze a table to nothing;
+       - only drawings (or drawings and fitted widgets): share as on origin/main. Drawings with
+         "align": "center" still centre in their share.
+       A self-sizing frame must still settle at the sum of the needs and must not grow or shrink from
+       frame to frame. You choose where this lives; ColumnPlan owns a row's widths today. Read DES-132
+       and the ADRs DESIGN.md has on columns groups first, and say which you built on.
+    2. The board's header leans left. In plugin/skills/scene-three-in-a-row/SKILL.md the score text
+       starts at x 32 of a 120 wide drawing, so "0 : 0" is about 11 units left of centre; YOU is about
+       as far off. Move the marks and texts inside their drawings, keep the drawings 120 wide and all
+       ids unchanged. The agent's name varies in length: centre it for "Claude". Afterwards run
+       node plugins/opencode/scripts/skills.mjs.
+
+    Look at each of these after every change, at 11.5 points unless said: the board (10.5, 11.5, 14;
+    Dark, and Light at 11.5), a drawing beside a table in a fixed-size frame, in a self-sizing frame and
+    in a tile, a 1200 wide drawing beside a table in an 800 wide frame, and examples/three-in-a-row.
+    The scenes and the .tmp/board_file.py helper from the last run are still in .tmp/.
+    To set the text size: demo_stack --state .tmp/fit.json start prints root:, then write
+    interface_size = 11.5 to <root>~[redacted-user]/lux/display.toml and restart display.
+    Known, not yours: the scrollbar in examples/three-in-a-row at 11.5, and the board being taller than
+    the 800 px test screen at 14 points.
+    Nothing on the per-frame paint path may log, and nothing may slow painting: .tmp/test_paint_time.py
+    times a frame (uv run --frozen --extra display python -m pytest -q -s -p no:cacheprovider
+    .tmp/test_paint_time.py); report its numbers.
+
+    Worktree: <repo>/.claude/worktrees/play-claude-fit, branch
+    feat/play-claude-fit. plugin/ is yours only for the one skill file above.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time: the machine is busy.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/, plugin/ and the ratchet baselines are the
+      leader's. A small ratchet regression from new behaviour: report the file and numbers and keep working.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. OO rules: PY-CC-1 (__new__), PY-EN-1 (no public
+      attributes), PY-OO-5 and PY-OO-7 (behaviour lives on the class that owns the data), PY-EH-8 (raise,
+      do not return None), PY-TS-14 (justify every Optional).
+    - First commit within 30 minutes, holding the failing test and its fix. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full
+    gate, which takes 30 minutes, so do not run make check yourself: run the touched tests, ruff,
+    mypy, pyright on touched files, make check-oo and make check-coupling.

@@ -1,0 +1,63 @@
+results:
+    - mission: m-2026-12-28-016
+      round: 1
+      created_at: "2026-12-28T15:39:58Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: plugin/skills/scene-three-in-a-row/SKILL.md
+          added: 202
+          removed: 0
+        - path: plugin/skills/three-in-a-row/SKILL.md
+          added: 0
+          removed: 200
+        - path: plugins/opencode/src/skills.generated.ts
+          added: 5
+          removed: 5
+        - path: plugins/opencode/test/skills.test.ts
+          added: 2
+          removed: 2
+        - path: tests/plugin/test_scene_three_in_a_row_skill.py
+          added: 75
+          removed: 28
+      evidence:
+        - name: tests/plugin 49 passed (.tmp/sq-pytest.xml)
+          status: pass
+        - name: OpenCode tests 202 of 202 (.tmp/sq-opencode.tap)
+          status: pass
+        - name: turn update 422 characters, winning turn 618, new game 774 to 955 (.tmp/lengths.py)
+          status: pass
+        - name: screenshots of open, mid, both wins and draw in Dark and Light, plus tiled wide and tall, read back
+          status: pass
+      open_questions:
+        - Columns share the frame width, so a tiled (wider) board keeps square tiles but spreads them sideways. The skill sets no_resize on the floating frame.
+        - New game after a win is 955 characters because all nine squares change; the 900 limit is tested on an ordinary turn.
+        - No real agent game was played or timed.
+    - mission: m-2026-12-28-016
+      round: 2
+      created_at: "2026-12-28T16:02:01Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: plugin/skills/scene-three-in-a-row/SKILL.md
+          added: 21
+          removed: 9
+        - path: plugins/opencode/src/skills.generated.ts
+          added: 1
+          removed: 1
+        - path: tests/plugin/test_scene_three_in_a_row_skill.py
+          added: 77
+          removed: 10
+      evidence:
+        - name: tests/plugin 52 passed (.tmp/r2-pytest.xml)
+          status: pass
+        - name: each of the three new tests fails on a broken skill copy, five breaks (.tmp/r2-fail.xml)
+          status: pass
+        - name: OpenCode tests 202 of 202 (.tmp/r2-opencode.tap)
+          status: pass
+        - name: ruff, ruff format, mypy and markdownlint on touched files
+          status: pass
+      open_questions:
+        - The new waiting, typed-move, user-wins and lost-board rules are instructions to an agent; no real agent game has exercised them.
