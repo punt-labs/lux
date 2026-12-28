@@ -1,4 +1,4 @@
-"""Learn the enabled repositories that the Hub's clients are working in."""
+"""Learn the enabled repositories that clients report to the Hub."""
 
 from __future__ import annotations
 

@@ -87,7 +87,7 @@ class FilesHub:
         )
 
     async def repositories(self) -> frozenset[str]:
-        """Return the folders the Hub's connected clients say they work in."""
+        """Return the folders connected clients report; not every client has one."""
         listed = await self._client().session.ls()
         if isinstance(listed, OpError):
             raise self._refused(listed)

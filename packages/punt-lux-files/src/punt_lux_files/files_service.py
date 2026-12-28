@@ -140,9 +140,10 @@ class FilesService(ServiceManager):
             return f"Its list of repositories cannot be read: {error}"
         if count == 0:
             return (
-                "It knows no repositories yet. One is added when Claude Code works "
-                "in a repository where Lux is enabled, or when you run "
-                "`lux enable` there."
+                "It knows no repositories yet. One is added when a Claude Code "
+                "session starts in a repository where Lux is enabled, when another "
+                "Lux client such as an OpenCode session or a tool's panel is "
+                "working in one, or when you run `lux enable` there."
             )
         return f"It knows {count} {'repository' if count == 1 else 'repositories'}."
 
