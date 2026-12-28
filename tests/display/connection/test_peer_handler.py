@@ -127,6 +127,18 @@ class TestConnect:
         assert peers.handler.is_hub(_A)
         assert peers.handler.generation_for_hub(_HUB.wire_token) == _A
 
+    def test_the_instance_id_a_hub_declares_arrives_with_its_identity(
+        self, peers: _Setup
+    ) -> None:
+        peers.admit(_A)
+        message = ConnectMessage(
+            name="luxd", kind="hub", hub_id=_HUB.wire_token, hub_instance_id="an-id"
+        )
+
+        decision = peers.handler.handle(_A, message)
+
+        assert decision.arrivals == (ClientIdentified(_A, _HUB, "an-id"),)
+
     def test_a_test_probe_is_identified_but_is_not_a_hub(self, peers: _Setup) -> None:
         peers.admit(_A)
         decision = peers.connect(_A, HubId.stub(), kind="test")

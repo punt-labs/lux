@@ -31,7 +31,7 @@ terminal; P2 is polish.
 | 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
 | 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. Rename is limited to the Display's own machine. |
 | 1.12 | Terminal input is dropped during a Hub outage | P1 | partial | The Display shows a disconnected banner, then restores, once the Hub reconnects, the same shell's scrollback and output from a full checkpoint (PL-2664). Input typed while disconnected is deliberately not buffered or replayed. |
-| 1.13 | Typing can move to another machine's terminal while a Hub restarts | P0 | missing | Under investigation (PL-2729). A restarting Hub's pane can leave for a few seconds. Another pane then takes its space, and if the lost pane was selected, keyboard focus moves to the next one without a click (DES-143). Look at which machine's pane is selected before typing after a reconnect. |
+| 1.13 | An unavailable terminal may stand for a shell that has ended | P2 | partial | A terminal whose Hub is gone stays on screen, reading no input (DES-166). If the Hub restarted and the shell ended meanwhile, nothing says so; close the window. |
 
 ## 2. Input
 

@@ -354,7 +354,7 @@ class RenderLoop:
             if result == "minimized":
                 minimized_frames.append(frame.frame_id)
             elif result == "ended":
-                self._outbox.emit(frame.end_request())
+                sm.departure.of_close(frame, self._outbox.emit)
         placement.raise_floats(
             imgui, placement.frames, self._addressing.frame_window_label
         )

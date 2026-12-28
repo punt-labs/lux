@@ -103,10 +103,10 @@ class ReplicaFramePort(FramePort):
             held.heading.adopt(title, None)
 
     def end(self, frame: HubScopedKey) -> None:
-        """Ask the Hub to end the frame, as its close button does."""
+        """End the frame, as its close button does."""
         held = self._scenes.frame(frame.local, frame.hub)
         if held is not None:
-            self._emit(held.end_request())
+            self._scenes.departure.of_close(held, self._emit)
 
     def dock(self, frame: HubScopedKey) -> None:
         """Put the frame away in the dock."""

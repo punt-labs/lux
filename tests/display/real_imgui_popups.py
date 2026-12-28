@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING, Literal, Self, cast, final
 from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.connection.arrivals import ClientDeparted
+from punt_lux.display.connection.client_generation import ClientGeneration
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.settings import INTERFACE_SIZE
 from punt_lux.display.setup import DisplaySetup
@@ -31,7 +33,7 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     import pytest
 
@@ -341,6 +343,25 @@ class RealImguiPopups:
     def dispose_frame(self, frame: str, hub: HubId = _HUB) -> None:
         """Dispose ``frame`` directly, as a session end does."""
         self._server._scenes.dispose_frame(frame, hub)
+
+    def declare(self, hub: HubId, instance_id: str) -> None:
+        """Note the instance ID ``hub`` declared when it connected."""
+        self._server._scenes.departure.sweep.instances.note(hub, instance_id)
+
+    def holds(self, key: HubScopedKey) -> bool:
+        """Return whether the Display still holds the frame ``key`` names."""
+        return self._server._scenes._book.frame(key.local, key.hub) is not None
+
+    def manifest(self, hub: HubId, frames: Sequence[str], live: set[HubId]) -> None:
+        """Apply ``hub``'s manifest naming ``frames``' scenes, ``live`` Hubs up."""
+        named = frozenset(f"scene-{frame}" for frame in frames)
+        sweep = self._server._scenes.departure.sweep
+        sweep.run(hub, named, frozenset(live))
+
+    def depart(self, hub: HubId, live: set[HubId]) -> None:
+        """Drop ``hub``'s connection, ``live`` Hubs still up."""
+        gone = ClientDeparted(ClientGeneration(9), hub, frozenset(live))
+        self._server._intake.apply(gone)
 
     def remove_scene(self, frame: str, hub: HubId = _HUB) -> None:
         """Remove ``frame``'s scene as the Hub does: an empty push for its id."""

@@ -1,22 +1,26 @@
 """SceneDeparture — the one path a scene takes out of a frame.
 
-An empty push, a re-push under a new frame, a Hub's manifest (or death) and a
-closed tab each take a scene out; :class:`SceneEviction` settles the frame left.
+An empty push, a re-push under a new frame, a Hub's manifest (or death), a
+closed tab and the close of an unavailable frame each take a scene out;
+:class:`SceneEviction` settles the frame left.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.replica.lost_scenes import LostScenes
 from punt_lux.display.replica.purge_sweep import PurgeSweep
 from punt_lux.display.replica.scene_eviction import SceneEviction
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.display.replica.frame import Frame
     from punt_lux.display.replica.frame_book import FrameBook
     from punt_lux.display.replica.frame_disposer import FrameDisposer
     from punt_lux.display.replica.owner_facts_cache import OwnerFactsStore
-    from punt_lux.wire.model import SceneMessage
+    from punt_lux.wire.model import RemoteEventHandlerInvocation, SceneMessage
     from punt_lux.wire.model.identity import HubScopedKey
 
 __all__ = ["SceneDeparture"]
@@ -29,7 +33,8 @@ class SceneDeparture:
     _book: FrameBook
     _eviction: SceneEviction
     _sweep: PurgeSweep
-    __slots__ = ("_book", "_eviction", "_sweep")
+    _lost: LostScenes
+    __slots__ = ("_book", "_eviction", "_lost", "_sweep")
 
     def __new__(
         cls, book: FrameBook, owner_facts: OwnerFactsStore, disposer: FrameDisposer
@@ -38,6 +43,7 @@ class SceneDeparture:
         self._book = book
         self._eviction = SceneEviction(book, owner_facts, disposer)
         self._sweep = PurgeSweep(book, self)
+        self._lost = LostScenes()
         return self
 
     def of_empty_push(self, key: HubScopedKey, msg: SceneMessage) -> None:
@@ -57,9 +63,27 @@ class SceneDeparture:
         """Drop a scene whose tab the user closed."""
         self._eviction.from_frame(frame, scene_id, None)
 
+    def of_close(
+        self, frame: Frame, emit: Callable[[RemoteEventHandlerInvocation], None]
+    ) -> None:
+        """Act on a frame's close button: ask its Hub through ``emit``.
+
+        An unavailable frame has no Hub to ask, so it is dropped here.
+        """
+        if not self._lost.any_in(frame):
+            emit(frame.end_request())
+            return
+        for scene_id in list(frame.scene_order):
+            self.of_dismissal(frame, scene_id)
+
     def of_purge(self, frame: Frame, scene_id: str) -> None:
         """Drop an orphan of a dead or reconnected Hub; its frame is lost."""
         self._eviction.from_frame(frame, scene_id, None, "purged")
+
+    @property
+    def lost(self) -> LostScenes:
+        """The scenes unavailable until their Hub returns."""
+        return self._lost
 
     @property
     def sweep(self) -> PurgeSweep:

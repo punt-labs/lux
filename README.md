@@ -263,6 +263,8 @@ processes. A remote Hub reaches the Display as described in
 [the remote display guide](docs/guide-remote-display.md).
 If the Hub restarts, the terminal shows as disconnected and
 drops keystrokes until it reconnects to the same shell and recovers its history.
+With several Hubs, a lost Hub's terminal keeps its space and the keyboard, so
+losing a Hub never moves typing to another machine.
 
 ## Files
 

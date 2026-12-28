@@ -61,4 +61,4 @@ Each removes one guard from the model and must fail.
 - The lifetime of a departed Hub's link and pool on the Display; see
   [terminal_hub_retirement.tex](./terminal_hub_retirement.tex).
 - A client that claims another Hub's identity.
-- Pane focus across a reconnect (PL-2734).
+- Pane focus across a reconnect (PL-2734); see [lost_terminal.tex](./lost_terminal.tex).

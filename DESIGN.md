@@ -12859,3 +12859,68 @@ A tile's width comes from the layout, so a tiled frame always follows rules 2 to
 then takes spare width it does not paint, and the table beside it shrinks. *Fit
 the column to the drawing always:* rows of drawings would pack to the left of a
 wide frame, and `align: center` would have no room to centre in.
+
+## DES-166: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
+
+**Status:** ACCEPTED
+
+**Tracker:** PL-2734, PL-2729
+
+**Builds on:** DES-143 (decision 6, the next frame takes the focus), DES-145 (a
+place outlives its frame). It narrows both for terminals.
+
+**Context.** When a Hub restarted, another Hub's manifest swept its terminal
+frame. The space went to the neighbouring tile, and DES-143 gave that tile the
+keyboard if the lost one had it. Typing then reached a shell on another machine
+with no click. DES-145 kept the lost frame's place, but a place takes no space
+and does not hold the selection.
+
+**Decision.**
+
+1. *Unavailable, not gone.* A terminal scene whose Hub is not connected stays in
+   its frame from the moment its connection ends. The frame says "*host* went
+   quiet. Saving your spot, not your keystrokes." It keeps its space, its
+   selection and the keyboard.
+2. *Input is discarded.* Nothing is painted that could read a key, so nothing is
+   sent, held or replayed. Typing moves only when the user selects another frame.
+3. *Removal needs a word from someone.* A live Hub that pushes the scene empty,
+   or leaves it out of its own manifest, has removed it, and the frame goes as
+   before. So does a frame the user closes; no Hub is asked.
+4. *A return replaces it in place.* The same Hub process pushing the scene
+   recovers the frame. A restarted Hub has a new identity, and several Hubs may
+   run on one host with the same frame ids, so neither host nor frame id says
+   which Hub returned. Each Hub keeps a random *persistent instance ID* in its
+   state directory (`hub-instance-id`) and declares it on `connect` as
+   `hub_instance_id`. A terminal frame is replaced only by a Hub on the same
+   host, with the same instance ID, showing the same frame id; it takes the old
+   one's place, its selection if it had it, and its turn for the keys. A Hub
+   that declares no ID replaces nothing.
+5. *The ID is not a credential.* It grants nothing and is no substitute for
+   authenticated ownership. The connect gates still decide who is admitted (the
+   same user on the local socket; a verified hostname over TLS), and the ID is
+   compared only among admitted peers, to say which lost frame a new one
+   replaces. It does not prove which process sent it: a peer already admitted
+   for that host could declare another Hub's ID.
+
+**Consequences.**
+
+- A shell that ends while its Hub is away cannot be told apart from one not yet
+  shown again. After a Hub restart such a frame stays until the user closes it.
+- Frames with no terminal are swept as before.
+- A Hub that declares no ID (an older Hub, or a state directory it cannot
+  write) leaves its lost terminal unavailable; the one it shows after a restart
+  is a new frame.
+- `connect` gains an optional `hub_instance_id` field, omitted when empty.
+- Two Hubs running on one state directory would share an instance ID. The state
+  directory belongs to one Hub.
+- The lifecycle is modelled in `docs/specs/lost_terminal.tex`.
+- The state is the Display's and is not saved: restarting the Display drops it.
+- Out of scope: input a restored shell already holds as part of a line (PL-2745),
+  and the direct Hub-to-Display link (PL-2733).
+
+**Alternatives rejected.** *Keep the space but give the keys to nothing:* the
+input owner would fall back to the last frame that reads keys, which is the
+neighbour. *A timeout:* it would move typing with no action by the user, only
+later. *Match the restart by host and frame id:* a second Hub on the host
+serving the same ids would replace the lost terminal. *Match by session id:* it
+is the daemon's, and two Hubs can show one daemon's sessions.

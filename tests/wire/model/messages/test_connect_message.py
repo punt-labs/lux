@@ -30,6 +30,16 @@ class TestConnectMessage:
         restored = ConnectMessage.from_dict(d)
         assert restored.hub_id == "pembroke\x1f123"
 
+    def test_roundtrip_preserves_an_instance_id_and_omits_an_absent_one(self) -> None:
+        identified = ConnectMessage(
+            name="lux", kind="hub", hub_id="h\x1f1", hub_instance_id="s"
+        )
+        bare = ConnectMessage(name="lux", kind="hub", hub_id="h\x1f1")
+
+        assert ConnectMessage.from_dict(identified.to_dict()) == identified
+        assert "hub_instance_id" not in bare.to_dict()
+        assert ConnectMessage.from_dict(bare.to_dict()).hub_instance_id == ""
+
     def test_decode_rejects_missing_kind(self) -> None:
         """No default -- every caller must declare 'hub' or 'test' explicitly."""
         with pytest.raises(ValueError, match="missing or invalid 'kind'"):

@@ -106,3 +106,15 @@ def test_pointer_ignored_while_a_button_is_held() -> None:
     ring = ring_of(A, B)
     assert not ring.pointer_over(A, moved=True, button_held=True, popup_open=False)
     assert ring.history[0] == B
+
+
+def test_a_successor_takes_its_predecessors_place_in_the_history() -> None:
+    ring = ring_of(A, B, C)  # history: C, B, A
+    before = ring.history
+    heir = HubScopedKey(HubId("restarted.invalid", 9), B.local)
+    ring.forget(B)
+    ring.defer(heir)
+
+    ring.inherit(before, [(B, heir)])
+
+    assert ring.history == (C, heir, A)

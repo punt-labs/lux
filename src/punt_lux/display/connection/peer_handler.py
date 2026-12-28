@@ -103,7 +103,7 @@ class PeerHandler:
         """Forget ``generation``; the render thread learns who left."""
         identity = self._registry.forget(generation)
         hub = None if identity is None else identity.hub
-        return (ClientDeparted(generation, hub),)
+        return (ClientDeparted(generation, hub, self._registry.live_hubs()),)
 
     def handle(self, generation: ClientGeneration, message: Message) -> FrameDecision:
         """Decide the reply and the render-side arrivals for ``message``."""

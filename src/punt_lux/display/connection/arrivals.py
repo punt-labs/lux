@@ -92,10 +92,11 @@ class ManifestArrived:
 @final
 @dataclass(frozen=True, slots=True)
 class ClientIdentified:
-    """A peer passed the identity gates as ``hub``."""
+    """A peer passed the identity gates as ``hub``, declaring its instance ID."""
 
     generation: ClientGeneration
     hub: HubId
+    hub_instance_id: str = ""
 
 
 @final
@@ -105,6 +106,7 @@ class ClientDeparted:
 
     generation: ClientGeneration
     hub: HubId | None  # None: the client left before it identified
+    live_hubs: frozenset[HubId] = frozenset()  # the Hubs still connected
 
 
 @final

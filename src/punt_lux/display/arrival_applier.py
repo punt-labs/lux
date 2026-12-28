@@ -139,6 +139,9 @@ class ArrivalApplier:
     @apply.register
     def _identified(self, arrival: ClientIdentified) -> None:
         self._addressing.note_connection(arrival.hub, str(arrival.generation))
+        self._scenes.departure.sweep.instances.note(
+            arrival.hub, arrival.hub_instance_id
+        )
 
     @apply.register
     def _departed(self, arrival: ClientDeparted) -> None:
@@ -149,6 +152,8 @@ class ArrivalApplier:
             return
         self._menus.forget_hub(arrival.hub)
         self._addressing.forget_connection(arrival.hub, str(arrival.generation))
+        if arrival.hub not in arrival.live_hubs:
+            self._scenes.departure.sweep.depart(arrival.hub)
 
     @apply.register
     def _asked(self, arrival: QueryAsked) -> None:
