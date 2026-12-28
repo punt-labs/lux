@@ -67,7 +67,7 @@ class WakeChannel:
         self._connection = connection
         self._inboxes = inboxes
         self._outbound = asyncio.Queue()
-        self._notice = InboxNotice(self._outbound)
+        self._notice = InboxNotice(self._outbound, self._answered)
         self._schedule = NoticeSchedule()
         self._sending = asyncio.Lock()
         return self
@@ -150,6 +150,14 @@ class WakeChannel:
                 self._schedule.sent()
             else:
                 self._schedule.settle()
+
+    def _answered(self) -> None:
+        """Return the repeat to its first delay: the session is reading."""
+        if not self._schedule.is_armed:
+            return
+        self._schedule.sent()
+        # An unqueued token samples as nothing; it only re-times the wait.
+        self._outbound.put_nowait(self._notice)
 
     async def _notify(self) -> None:
         await self._send(

@@ -19,7 +19,10 @@ while IFS= read -r line || [ -n "$line" ]; do
       ;;
   esac
 done <"${0%/*}/../.claude-plugin/plugin.json"
-[ -n "$plugin" ]
+if [ -z "$plugin" ]; then
+  echo "lux: no plugin name in plugin.json" >&2
+  exit 1
+fi
 
 # Claude Code is the first ancestor that is not a shell.
 pid=$PPID
@@ -33,16 +36,36 @@ while [ "$pid" -gt 1 ]; do
     *) break ;;
   esac
 done
-[ "$pid" -gt 1 ]
+if [ "$pid" -le 1 ]; then
+  echo "lux: every parent process is a shell" >&2
+  exit 1
+fi
 
-# The start time, with its separators removed.
-started=$(ps -o lstart= -p "$pid")
-IFS=' :'
-set -f
-# shellcheck disable=SC2086
-set -- $started
-IFS=
-start="$*"
-[ -n "$start" ]
+if [ -r "/proc/$pid/stat" ]; then
+  # ps derives lstart from the boot time, which moves when the clock is stepped;
+  # the start ticks since boot do not. The command name may hold spaces, newlines
+  # and parentheses, so count the fields from the last ")".
+  stat=
+  while IFS= read -r line || [ -n "$line" ]; do
+    stat="$stat $line"
+  done <"/proc/$pid/stat"
+  set -f
+  # shellcheck disable=SC2086
+  set -- ${stat##*\)}
+  start=${20}
+else
+  # The start time, with its separators removed.
+  started=$(ps -o lstart= -p "$pid")
+  IFS=' :'
+  set -f
+  # shellcheck disable=SC2086
+  set -- $started
+  IFS=
+  start="$*"
+fi
+if [ -z "$start" ]; then
+  echo "lux: cannot read the start time of process $pid" >&2
+  exit 1
+fi
 
 printf 'claude-%s.%s.%s\n' "$plugin" "$pid" "$start"

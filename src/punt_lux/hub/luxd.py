@@ -79,7 +79,7 @@ def build_app(
     transport.mount(app)
     RestSurface.for_hub().mount(app)
     HubListenTransport.for_hub().mount(app)
-    WakeTransport.for_hub().mount(app)
+    WakeTransport.for_hub(transport.serves).mount(app)
     return app
 
 

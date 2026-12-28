@@ -181,3 +181,23 @@ def test_a_token_taken_with_no_inbox_does_not_silence_the_next_one() -> None:
         assert frame is not None and frame.pending
 
     asyncio.run(exercise())
+
+
+def test_a_read_answers_nothing_for_a_listener_that_did_not_ask() -> None:
+    async def exercise() -> None:
+        registry = InboxRegistry()
+        outbound: asyncio.Queue[ServerFrame | InboxNotice] = asyncio.Queue()
+        watch = InboxNotice(outbound)
+        registry.watch(_OWNER, watch)
+        with registry.lock:
+            inbox = registry.ensure(_OWNER)
+        inbox.put(_MESSAGE)
+        inbox.put(_MESSAGE)
+        assert await asyncio.wait_for(outbound.get(), 2) is watch
+        assert registry.sample(_OWNER, watch) == InboxFrame(revision=1, pending=True)
+        assert await inbox.take(0) == _MESSAGE
+        inbox.put(_MESSAGE)
+        await asyncio.sleep(0)
+        assert outbound.empty()
+
+    asyncio.run(exercise())

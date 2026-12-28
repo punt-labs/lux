@@ -54,7 +54,7 @@ class NoticeSchedule:
         return max(0.0, self._due - self._clock())
 
     def sent(self) -> None:
-        """Start over after a notice for newly arrived input."""
+        """Start over: a notice went out for new input, or some input was read."""
         self._arm(self.FIRST_SECONDS)
 
     def repeated(self) -> None:

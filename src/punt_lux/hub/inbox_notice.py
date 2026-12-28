@@ -9,6 +9,8 @@ from punt_lux.wire.model.messages.inbox_checkpoint import InboxCheckpoint
 from punt_lux.wire.model.messages.inbox_frame import InboxFrame
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.wire.model.messages.listen import ServerFrame
 
 __all__ = ["InboxNotice"]
@@ -27,6 +29,7 @@ class InboxNotice:
     __slots__ = (
         "_announced",
         "_loop",
+        "_on_read",
         "_outbound",
         "_pending",
         "_queued",
@@ -40,20 +43,44 @@ class InboxNotice:
     _pending: bool
     _queued: bool
     _revision: int
+    # None for a listener that is not told of reads and hears nothing from them.
+    _on_read: Callable[[], None] | None
 
-    def __new__(cls, outbound: asyncio.Queue[ServerFrame | InboxNotice]) -> Self:
+    def __new__(
+        cls,
+        outbound: asyncio.Queue[ServerFrame | InboxNotice],
+        # None keeps one notice per burst until the backlog drains.
+        on_read: Callable[[], None] | None = None,
+    ) -> Self:
+        """Queue tokens on ``outbound``.
+
+        With ``on_read``, a read answers the outstanding notice: it is called on
+        this loop, and the next publication queues a token despite any backlog.
+        """
         self = super().__new__(cls)
         self._loop = asyncio.get_running_loop()
         self._outbound = outbound
         self._announced = self._pending = self._queued = False
         self._revision = 0
         self._rearm = False
+        self._on_read = on_read
         return self
 
     def checkpoint(self, request: int) -> None:
         """Return the current revision without advancing or sampling the writer."""
         self._rearm = self._pending
         self._outbound.put_nowait(InboxCheckpoint(id=request, revision=self._revision))
+
+    def read(self) -> None:
+        """Record that the owner read a message, for a listener that asked."""
+        if self._on_read is None:
+            return
+        self._rearm = True
+        try:
+            self._loop.call_soon_threadsafe(self._on_read)
+        except RuntimeError:
+            # A closed loop has no notice left to repeat.
+            self._rearm = False
 
     def observe(self, depth: int, *, published: bool = False) -> None:
         """Schedule at most one writer token; never call the socket from a producer."""

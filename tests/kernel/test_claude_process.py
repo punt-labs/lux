@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -89,3 +90,45 @@ def test_without_mcp_proxy_the_notice_server_exits_with_one_line(
     assert done.stderr == (
         "lux: mcp-proxy is not installed, so a click cannot wake this session\n"
     )
+
+
+@pytest.mark.skipif(not Path("/proc/self/stat").exists(), reason="needs /proc")
+def test_the_start_is_the_kernel_tick_count_whatever_the_command_is_called() -> None:
+    """The tick count does not move when the wall clock is stepped."""
+    child = (
+        "import pathlib, subprocess, sys\n"
+        "pathlib.Path('/proc/self/comm').write_text('a) (b c')\n"
+        "stat = pathlib.Path('/proc/self/stat').read_text()\n"
+        "print(stat.rsplit(')', 1)[1].split()[19], flush=True)\n"
+        "subprocess.run(['sh', sys.argv[1]], check=True)\n"
+    )
+    ticks, value = _run(
+        sys.executable, "-c", child, str(_HOOKS / "claude-process.sh")
+    ).splitlines()
+
+    assert value.endswith(f".{ticks}")
+
+
+def test_the_notice_server_says_why_it_cannot_name_the_process(
+    tmp_path: Path,
+) -> None:
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    for script in ("claude-process.sh", "lux-notices.sh"):
+        shutil.copy(_HOOKS / script, hooks)
+    proxy = tmp_path / "mcp-proxy"
+    proxy.write_text("#!/bin/sh\n")
+    proxy.chmod(0o700)
+
+    sh = shutil.which("sh")
+    assert sh is not None
+    done = subprocess.run(
+        [sh, str(hooks / "lux-notices.sh"), "ws://127.0.0.1:1/wake"],
+        check=False,
+        capture_output=True,
+        text=True,
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+    )
+
+    assert done.returncode == 1
+    assert "plugin.json" in done.stderr

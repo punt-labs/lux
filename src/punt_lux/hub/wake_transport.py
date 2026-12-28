@@ -13,12 +13,15 @@ from punt_lux.hub import hub_lifecycle
 from punt_lux.hub.inbox_registry import registry
 from punt_lux.hub.wake_channel import WakeChannel
 from punt_lux.hub.wake_lease import WakeLease
+from punt_lux.hub.wake_pairing import WakePairing
 from punt_lux.kernel.claude_process import ClaudeProcess
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.wire.model.scope import Scope
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from fastapi import FastAPI
     from starlette.websockets import WebSocket
 
@@ -47,25 +50,28 @@ class WakeTransport:
     _lifecycle: ClientLifecycle
     _inboxes: InboxRegistry
     _renew_every: float
-    __slots__ = ("_inboxes", "_lifecycle", "_renew_every")
+    _has_tools: Callable[[str], bool]
+    __slots__ = ("_has_tools", "_inboxes", "_lifecycle", "_renew_every")
 
     def __new__(
         cls,
         lifecycle: ClientLifecycle,
         inboxes: InboxRegistry,
         renew_every: float,
+        has_tools: Callable[[str], bool],
     ) -> Self:
         """Bind the route to the sessions it keeps and the inboxes it watches."""
         self = super().__new__(cls)
         self._lifecycle = lifecycle
         self._inboxes = inboxes
         self._renew_every = renew_every
+        self._has_tools = has_tools
         return self
 
     @classmethod
-    def for_hub(cls) -> Self:
-        """Wire the transport over the Hub's process singletons."""
-        return cls(hub_lifecycle, registry, cls.RENEW_SECONDS)
+    def for_hub(cls, has_tools: Callable[[str], bool]) -> Self:
+        """Wire the transport over the Hub's singletons and its tool sessions."""
+        return cls(hub_lifecycle, registry, cls.RENEW_SECONDS, has_tools)
 
     def mount(self, app: FastAPI) -> None:
         """Add the ``/wake`` WebSocket route to the parent app."""
@@ -89,10 +95,11 @@ class WakeTransport:
         )
         scope = Scope.observed(connection, ClientHost.of_connection(websocket))
         channel = WakeChannel(websocket, connection, self._inboxes)
+        pairing = WakePairing(connection, self._has_tools)
+        lease = WakeLease(self._lifecycle, scope, self._renew_every, pairing.check)
+        logger.info("wake connected for %s", connection)
         try:
-            await WakeLease(self._lifecycle, scope, self._renew_every).hold(
-                channel.run()
-            )
+            await lease.hold(channel.run())
         except Exception:
             # The proxy dials again when the socket closes, which starts a
             # fresh renewal; left open, the session would lapse unnoticed.

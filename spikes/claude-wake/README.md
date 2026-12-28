@@ -91,6 +91,17 @@ a request in flight, so the tool session is not reaped.
 === woke after idling past the reap
 ```
 
+`lux_wake.py <work dir> --partial-read`, on 2026-12-28. Claude Code was paused
+while the button was clicked twice, then told to read once per notice. It read
+one, stayed stopped for 10 s with one unread, and the third click woke it.
+
+```text
+=== the third click woke it, 8s after
+```
+
+Start the demo stack fresh for each run: an earlier run's tool session makes
+the script send its prompt before Claude Code is ready.
+
 ## Recovery, the flag and the missing proxy
 
 `recovery.py <work dir> <port> <case>` runs its own Hub under a private HOME.

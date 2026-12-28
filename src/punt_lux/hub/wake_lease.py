@@ -6,7 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Coroutine
+    from collections.abc import Callable, Coroutine
 
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.wire.model.scope import Scope
@@ -27,14 +27,22 @@ class WakeLease:
     _lifecycle: ClientLifecycle
     _scope: Scope
     _every: float
-    __slots__ = ("_every", "_lifecycle", "_scope")
+    _renewed: Callable[[], None]
+    __slots__ = ("_every", "_lifecycle", "_renewed", "_scope")
 
-    def __new__(cls, lifecycle: ClientLifecycle, scope: Scope, every: float) -> Self:
-        """Renew ``scope``'s connection every ``every`` seconds."""
+    def __new__(
+        cls,
+        lifecycle: ClientLifecycle,
+        scope: Scope,
+        every: float,
+        renewed: Callable[[], None],
+    ) -> Self:
+        """Renew ``scope``'s connection every ``every`` seconds, then ``renewed``."""
         self = super().__new__(cls)
         self._lifecycle = lifecycle
         self._scope = scope
         self._every = every
+        self._renewed = renewed
         return self
 
     async def hold(self, serving: Coroutine[object, object, None]) -> None:
@@ -56,4 +64,5 @@ class WakeLease:
     async def _renew(self) -> None:
         while True:
             self._lifecycle.contact(self._scope)
+            self._renewed()
             await asyncio.sleep(self._every)

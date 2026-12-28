@@ -40,7 +40,7 @@ a malformed `?process=` closes the socket.
 
 | Part | Responsibility |
 |------|----------------|
-| `plugin/hooks/claude-process.sh` | Print the value for the first non-shell parent. Needs `sh` and `ps` |
+| `plugin/hooks/claude-process.sh` | Print the value for the first non-shell parent, or say why it cannot. Needs `sh` and `ps` |
 | `plugin/hooks/lux-headers.sh` | Print the header, or `{}` when there is no value |
 | `plugin/hooks/lux-notices.sh` | Run `mcp-proxy` with the value, or exit with one line saying why not |
 | `ClaudeProcess` (kernel) | Validate the value and give its connection id |
@@ -48,10 +48,15 @@ a malformed `?process=` closes the socket.
 | `WakeTransport` | Serve `/wake`; close the socket if it fails |
 | `WakeLease` | Renew the session's lease while the socket is open |
 | `WakeChannel` | Speak MCP as a channel server with no tools; send notices |
+| `WakePairing` | Warn when no tool session shares the socket's id |
 | `NoticeSchedule` | Say when an unread notice is sent again |
 | `InboxRegistry` | Keep a socket's watch across the inboxes of one connection |
 
 Publish, menu clicks and `topic_recv` feed and drain the inbox.
+
+The start time is field 22 of `/proc/<pid>/stat` (ticks since boot), or the
+`lstart` column of `ps` where there is no `/proc`. On Linux `lstart` is derived
+from the boot time, so stepping the clock would change the value.
 
 A session makes no tool calls while idle, so its lease would lapse and take the
 inbox with it. `WakeLease` renews it every 15 s. The MCP library's 30-minute
@@ -68,8 +73,11 @@ it returns none." It carries no content.
 
 - Send at once when the inbox goes from empty to unread. There is no minimum
   gap, so a game played by clicks moves at Claude's pace.
-- A burst gives one notice. The next needs the inbox read first.
-- While unread, repeat after 60 s, doubling to 10 minutes, with no give-up.
+- A burst with no read gives one notice.
+- Any read answers it. The next click sends a notice at once, even with older
+  input still unread.
+- While unread, repeat after 60 s, doubling to 10 minutes, with no give-up. A
+  read returns the delay to 60 s.
 - A `topic_recv` call already waiting takes the click, so no notice is sent.
 
 ## When something is missing
@@ -84,6 +92,12 @@ it returns none." It carries no content.
 
 **Hub restart with a click waiting.** The inbox is in memory, so the click is
 lost, along with the scene and the subscription. No wake is sent.
+
+**In the log.** The Hub logs each `/wake` connection at INFO. If no tool session
+shares its id after two renewals (30 s), it logs one WARNING naming the likely
+cause, a failed `headersHelper`, and the `/mcp` reconnect. A Hub restart can
+raise it falsely when the session makes no tool call for 30 s, because the tool
+connection returns only on the next call.
 
 The Hub cannot see whether the channel flag was used. `lux doctor` prints the
 flag, reports a missing `mcp-proxy` and says to reconnect with `/mcp`.

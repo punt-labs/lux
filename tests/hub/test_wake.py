@@ -7,6 +7,7 @@ declares its Claude Code process, and a real WebSocket speaking MCP to /wake.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 from collections.abc import AsyncGenerator, Generator
@@ -236,6 +237,98 @@ def test_a_notice_socket_that_reconnects_first_still_wakes() -> None:
 
     with _running_luxd() as port:
         assert anyio.run(_drive, port) == _NOTICE
+
+
+async def _subscribed(session: ClientSession) -> None:
+    await session.call_tool("topic_subscribe", {"topic": "t"})
+
+
+def test_a_click_after_a_partial_read_wakes_at_once() -> None:
+    process = "claude-lux.108.a"
+
+    async def _drive(port: int) -> tuple[str | None, str | None, str | None]:
+        async with (
+            _tools(port, process) as session,
+            _notices(port, process) as socket,
+        ):
+            await _subscribed(session)
+            assert _click(process)
+            assert _click(process)
+            first, burst = await _next(socket), await _next(socket, 0.5)
+            await session.call_tool("topic_recv", {})
+            assert _click(process)
+            return first, burst, await _next(socket)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == (_NOTICE, None, _NOTICE)
+
+
+def test_a_read_returns_the_repeat_to_its_first_delay(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process = "claude-lux.109.a"
+    monkeypatch.setattr(NoticeSchedule, "FIRST_SECONDS", 0.3)
+    monkeypatch.setattr(NoticeSchedule, "CAP_SECONDS", 30.0)
+
+    async def _drive(port: int) -> str | None:
+        async with (
+            _tools(port, process) as session,
+            _notices(port, process) as socket,
+        ):
+            await _subscribed(session)
+            assert _click(process)
+            assert _click(process)
+            # The notice and two repeats: the next one is 1.2 s away.
+            for _ in range(3):
+                assert await _next(socket) == _NOTICE
+            await session.call_tool("topic_recv", {})
+            return await _next(socket, 0.8)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == _NOTICE
+
+
+def _unpaired_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelname == "WARNING" and "/mcp" in record.getMessage()
+    ]
+
+
+def test_a_notice_socket_with_no_tool_session_warns_once(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    process = "claude-lux.110.a"
+    monkeypatch.setattr(WakeTransport, "RENEW_SECONDS", 0.1)
+    caplog.set_level(logging.INFO, logger="punt_lux.hub")
+
+    async def _drive(port: int) -> None:
+        async with _notices(port, process):
+            await anyio.sleep(0.8)
+
+    with _running_luxd() as port:
+        anyio.run(_drive, port)
+    (warning,) = _unpaired_warnings(caplog)
+    assert process in warning
+    assert f"wake connected for {process}" in caplog.text
+
+
+def test_a_tool_session_that_connects_later_is_not_warned_about(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    process = "claude-lux.111.a"
+    monkeypatch.setattr(WakeTransport, "RENEW_SECONDS", 0.5)
+
+    async def _drive(port: int) -> None:
+        async with _notices(port, process):
+            await anyio.sleep(0.2)
+            async with _tools(port, process):
+                await anyio.sleep(1.6)
+
+    with _running_luxd() as port:
+        anyio.run(_drive, port)
+    assert _unpaired_warnings(caplog) == []
 
 
 @pytest.mark.parametrize("process", ["", "claude-lux.1", "claude-lux.1.a\n", "x.1.a"])

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import sys
 import time
 from http.client import HTTPConnection
@@ -38,6 +39,10 @@ ASK = (
     '"Ship it","publish":{{"topic":"wake.{who}","payload":{{"by":"{who}"}}}}}}]). '
     "Later, if a lux notice says input is waiting, call topic_recv and reply with "
     "the word WOKE followed by the exact line it returned."
+)
+ASK_ONE = ASK + (
+    " For this test, on each notice call topic_recv exactly once, never a second"
+    " time, even though the notice asks for more; then end your turn."
 )
 
 
@@ -83,18 +88,46 @@ def scene(state: StackState, who: str) -> None:
         raise SystemExit(msg)
 
 
-def start(rig: Rig, port: int, who: str, count: int) -> Pane:
+def start(rig: Rig, port: int, who: str, count: int, ask: str = ASK) -> Pane:
     """Start one session and have it subscribe and show its own window."""
     pane = Pane(rig, who, plugin="lux-dev", allowed=TOOLS)
     pane.answer_dialogs(lambda: sessions(port) >= count, "tool session")
-    pane.submit(ASK.format(who=who))
+    pane.submit(ask.format(who=who))
     pane.wait(lambda: "● READY" in pane.screen(), "READY")
     return pane
+
+
+def partial_read(rig: Rig, state: StackState) -> None:
+    """Click twice, let the session read one, and click again."""
+    driver = StackDriver(state)
+    pane = start(rig, state.hub_port, "a", 1, ASK_ONE)
+    time.sleep(5)
+    # Claude is paused so both clicks are waiting before it can read either.
+    group = os.getpgid(int(rig.tmux("list-panes", "-a", "-F", "#{pane_pid}")))
+    os.killpg(group, signal.SIGSTOP)
+    try:
+        for _ in range(2):
+            rig.step(driver.click(*SHIP_A, expect_event=True, expect_element="go-a"))
+            time.sleep(1)
+    finally:
+        os.killpg(group, signal.SIGCONT)
+    pane.wait(lambda: "WOKE event:wake.a" in pane.screen(), "first woken reply")
+    time.sleep(10)
+    if pane.screen().count("WOKE event") != 1:
+        msg = "the session did not stop after one read"
+        raise SystemExit(msg + "\n" + pane.screen())
+    rig.step("after two clicks and one read\n" + pane.screen().rstrip())
+    clicked = time.monotonic()
+    rig.step(driver.click(*SHIP_A, expect_event=True, expect_element="go-a"))
+    pane.wait(lambda: pane.screen().count("WOKE event") >= 2, "second woken reply")
+    rig.step(f"the third click woke it, {time.monotonic() - clicked:.0f}s after")
+    rig.step("after the third click\n" + pane.screen().rstrip())
 
 
 def main(work: Path, mode: str = "") -> None:
     """Click session a's button: a wakes, b stays idle.
 
+    With --partial-read, one session reads one of two clicks before a third.
     With --no-proxy the notice server cannot find mcp-proxy, and one session
     must still be able to use the Lux tools.
     """
@@ -103,8 +136,11 @@ def main(work: Path, mode: str = "") -> None:
     state = StackState.load(ROOT / ".tmp" / "wake.json")
     driver = StackDriver(state)
     rig = Rig(work.resolve(), f"lux-wake-{state.hub_port}")
-    write_plugin(rig, state.hub_port, "/usr/bin:/bin" if mode else "")
+    write_plugin(rig, state.hub_port, "/usr/bin:/bin" if mode == "--no-proxy" else "")
     try:
+        if mode == "--partial-read":
+            partial_read(rig, state)
+            return
         if mode:
             start(rig, state.hub_port, "a", 1)
             scene(state, "a")
