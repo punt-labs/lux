@@ -180,11 +180,12 @@ use `/lux/refresh` and `/lux/topic-recv` to check for remaining input.
   those permissions for conversations allowed to see that information.
 
 For a temporary form, specify `frame_lifetime: "owned"`. Closing the
-conversation releases its listener. The Hub removes owned frames after its
+conversation ends its Hub session. The Hub removes its owned frames after a
 grace period (five minutes by default). A `detached` frame, the default,
-stays visible until it is ended or expires. Use `menu_set` and `topic_recv`
-for agent menus. Callback and service registration and owner-handled frame
-endings require a service application.
+stays visible until it is ended or expires. With `frame_end_action: "owner"`,
+closing an owned frame removes it and `topic_recv` returns a `lux.frame` event.
+Use `menu_set` and `topic_recv` for agent menus. Callback and service
+registration require a service application.
 
 Forking creates an independent owner. Archive, delete, move or plugin
 shutdown releases the old owner. Restore and reconnect start fresh. A

@@ -9,6 +9,7 @@ tested against fakes rather than a client registry and a socket:
   registry), read before the router's lock so the two never nest.
 - ``CallbackListener`` — a persistent leg's payload-less wake, registered for as
   long as its connection lives.
+- ``CompanionLeg`` — a leg that may only accompany a session's inbox.
 - ``CallProvider`` — a leg that also serves typed requests, and so must resolve the
   calls pending on it when its session ends.
 """
@@ -23,7 +24,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.client_session import ClientSession
     from punt_lux.kernel.connection_id import ConnectionId
 
-__all__ = ["CallProvider", "CallbackListener", "LiveSessions"]
+__all__ = ["CallProvider", "CallbackListener", "CompanionLeg", "LiveSessions"]
 
 
 @runtime_checkable
@@ -45,6 +46,16 @@ class CallbackListener(Protocol):
 
     def wake(self) -> None:
         """Signal that a routed invocation is waiting for this connection."""
+        ...
+
+
+@runtime_checkable
+class CompanionLeg(Protocol):
+    """A leg that says whether it only accompanies its session's inbox."""
+
+    @property
+    def accompanies_inbox(self) -> bool:
+        """Whether the session hears through its inbox, so the leg is not asked."""
         ...
 
 

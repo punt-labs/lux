@@ -15,7 +15,7 @@ import gc
 import inspect
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from types import CellType
@@ -40,6 +40,7 @@ from punt_lux.hub.client_calls import ClientCalls
 from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.departure_cascade import DepartureCascade
 from punt_lux.hub.departure_sinks import DepartureSink
+from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRelayed
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
@@ -57,6 +58,7 @@ from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements.text import TextElement
+from punt_lux.wire.model.frame_ending import FrameEnding
 from punt_lux.wire.model.ids import SceneId, Topic
 from punt_lux.wire.model.menu_models import Menu, MenuAction
 from punt_lux.wire.model.messages.listen import CallbackFrame, ServerFrames
@@ -1327,3 +1329,82 @@ def test_a_request_whose_call_ended_while_it_was_queued_is_never_sent(
         sent = [ws.receive_json()["request_id"] for _ in range(2)]
 
     assert sent == [first.frame.request_id, third.frame.request_id]
+
+
+_INBOX_PROTOCOLS = ["lux.mcp-inbox", "lux.mcp-inbox.notify", "lux.mcp-inbox.scenes"]
+_WINDOW = ConnectionScopedId.compose(_AGENT_CONN, "board")
+_GAME = SceneId(ConnectionScopedId.compose(_AGENT_CONN, "game"))
+
+
+@pytest.fixture
+def agent_inbox() -> Iterator[None]:
+    """Drop the agent's inbox however the test left it."""
+    yield
+    drop_session(_AGENT_CONN)
+
+
+def _show_owner_window(wired: _Wiring) -> None:
+    wired.display.show_scene(
+        Scope.in_process(_AGENT_CONN),
+        _GAME,
+        [TextElement(id="t", content="x")],
+        ScenePresentation(
+            frame_id=_WINDOW,
+            ending=FrameEnding(lifetime="owned", end_action="owner"),
+        ),
+    )
+
+
+@pytest.mark.parametrize("protocol", _INBOX_PROTOCOLS)
+def test_a_leg_that_only_accompanies_an_inbox_is_not_asked_to_end_a_window(
+    protocol: str, agent_inbox: None
+) -> None:
+    wired = _wired()
+    with wired.client.websocket_connect(
+        "/ws", headers=dict(_AGENT_HEADERS), subprotocols=[protocol]
+    ) as ws:
+        ws.receive_json()  # ready
+        inbox = inbox_for(_AGENT_CONN)
+        _show_owner_window(wired)
+        frames = wired.display.frames
+
+        outcome = frames.end_current(_WINDOW)
+
+        assert isinstance(outcome, FrameEnded), outcome
+        assert not wired.display.scene_roots(_GAME)
+        assert [end.frame_id for end in frames.owed_ends(_AGENT_CONN)] == ["board"]
+        assert [message.topic for message in inbox.drain()] == ["lux.frame"]
+
+
+def test_an_applet_leg_is_still_asked_and_keeps_its_window_until_it_answers() -> None:
+    wired = _wired()
+    with wired.client.websocket_connect("/ws", headers=dict(_AGENT_HEADERS)) as ws:
+        ws.receive_json()  # ready
+        _show_owner_window(wired)
+
+        outcome = wired.display.frames.end_current(_WINDOW)
+
+        assert isinstance(outcome, FrameEndRelayed), outcome
+        assert wired.display.scene_roots(_GAME)
+        assert wired.display.frames.owed_ends(_AGENT_CONN) == ()
+
+
+def test_a_paired_window_of_a_session_with_no_inbox_goes_and_stays_owed(
+    agent_inbox: None,
+) -> None:
+    wired = _wired()
+    with wired.client.websocket_connect(
+        "/ws", headers=dict(_AGENT_HEADERS), subprotocols=["lux.mcp-inbox"]
+    ) as ws:
+        ws.receive_json()  # ready
+        _show_owner_window(wired)
+        frames = wired.display.frames
+
+        outcome = frames.end_current(_WINDOW)
+
+        assert isinstance(outcome, FrameEnded), outcome
+        assert not wired.display.scene_roots(_GAME)
+        assert len(frames.owed_ends(_AGENT_CONN)) == 1
+        # A later subscribe makes an inbox, which holds no notice of the close.
+        assert inbox_for(_AGENT_CONN).drain() == ()
+        assert len(frames.owed_ends(_AGENT_CONN)) == 1

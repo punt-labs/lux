@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import importlib
+import importlib.util
 from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import patch
@@ -104,19 +104,27 @@ class TestServerImport:
     """Importing the server module reads no config at module load."""
 
     def test_import_reads_no_display_config(self) -> None:
-        """A module-level config read would fire before per-test spies exist."""
-        try:
-            with (
-                patch("punt_lux.service.config.ConfigManager.read") as read,
-                patch(
-                    "punt_lux.service.display_preference.DisplayPreference._main_checkout"
-                ) as resolve,
-            ):
-                importlib.reload(server_module)
-                read.assert_not_called()
-                resolve.assert_not_called()
-        finally:
-            importlib.reload(server_module)
+        """A module-level config read would fire before per-test spies exist.
+
+        The module runs as a second copy: a reload would leave the tools and every
+        later test holding different session bindings.
+        """
+        source = server_module.__spec__
+        assert source is not None
+        assert source.origin is not None
+        spec = importlib.util.spec_from_file_location("server_copy", source.origin)
+        assert spec is not None
+        assert spec.loader is not None
+        with (
+            patch("punt_lux.service.config.ConfigManager.read") as read,
+            patch(
+                "punt_lux.service.display_preference.DisplayPreference._main_checkout"
+            ) as resolve,
+        ):
+            spec.loader.exec_module(importlib.util.module_from_spec(spec))
+
+        read.assert_not_called()
+        resolve.assert_not_called()
 
 
 class TestExplicitEnable:

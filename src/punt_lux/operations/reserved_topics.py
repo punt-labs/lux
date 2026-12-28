@@ -16,7 +16,7 @@ class ReservedTopics:
     """The topic namespace whose events the Hub owns and a reader trusts.
 
     Topics under the reserved prefix (``lux.``) carry Hub-emitted events —
-    ``lux.menu`` menu clicks today, any future ``lux.*`` — whose payloads a
+    ``lux.menu`` menu clicks, ``lux.frame`` closed windows — whose payloads a
     ``recv()`` reader trusts to be genuine. The Hub delivers them by enqueuing
     directly on a session inbox, never through the public publish path, so
     reserving the prefix at every public topic entry point is what makes

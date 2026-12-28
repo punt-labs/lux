@@ -36,7 +36,9 @@ class OwnerLegs:
         return self
 
     def of(self, owner: ConnectionId) -> RelayLeg | None:
-        """Return ``owner``'s leg if it holds one that carries requests, else None."""
+        """Return ``owner``'s leg if it holds one to ask, else None."""
         session = self._clients.session_of(owner)
-        leg = None if session is None else session.listener
+        if session is None or not session.takes_end_requests:
+            return None
+        leg = session.listener
         return leg if isinstance(leg, RelayLeg) else None

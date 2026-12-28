@@ -89,12 +89,12 @@ def publish(topic: str, payload: dict[str, object] | None = None) -> str:
 
 @mcp.tool(name="topic_recv")
 async def recv(timeout_seconds: float = 0.0) -> str:
-    """Take the next business event for this session: "event:<topic>:<json-payload>",
-    or "none". timeout_seconds, 0 to 60 (default 0 polls; outside is an error), waits
-    that long and returns the moment an event arrives. Events come from topics you
-    subscribed to, and menu clicks as {"menu": ..., "item": "<id>"} on lux.menu,
-    which need no subscribe. Errors if the session ended or never subscribed or
-    called menu_set: do both again. Element clicks and drags are not delivered.
+    """Take the next event for this session: "event:<topic>:<json-payload>", or "none".
+    timeout_seconds, 0 to 60 (default 0 polls; outside is an error), waits that long
+    for one. Events come from topics you subscribed to and, with no subscribe, from
+    lux.menu (a click on your menu) and lux.frame (the user closed your owner-ended
+    frame). Errors if the session ended or never subscribed or called menu_set: do
+    both again. Element clicks and drags are not delivered.
     """
     try:
         wait = RecvWait(timeout_seconds)

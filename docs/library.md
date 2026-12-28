@@ -251,7 +251,9 @@ no per-session process in the path. A copy-paste example is in
 
 After identifying, such a session can own agent-menu entries through `menu_set`.
 Items may raise one of its frames; clicks also arrive in its inbox as `lux.menu`
-events, drained with `topic_recv()` without a subscription. This is separate from listener-backed
+events, drained with `topic_recv()` without a subscription. When the user closes a
+frame it showed as `owned` with end action `owner`, a `lux.frame` event arrives the
+same way. This is separate from listener-backed
 callbacks: `callback_register` requires a persistent listen leg and is refused
 for a tool-only MCP session. Applets such as vox's music player hold that leg and service
 their own callbacks.

@@ -12924,3 +12924,74 @@ neighbour. *A timeout:* it would move typing with no action by the user, only
 later. *Match the restart by host and frame id:* a second Hub on the host
 serving the same ids would replace the lost terminal. *Match by session id:* it
 is the daemon's, and two Hubs can show one daemon's sessions.
+
+## DES-167: A Drawing Remembers Its Pick, and an Agent's Window Tells It When Closed
+
+**Status:** ACCEPTED 2026-12-28 (operator approval, PL-2766, PL-2767)
+
+**Builds on:** D21 (the Hub runs handlers), DES-035 (element behavior is Lux's
+own), DES-040 (view logic and business logic), DES-046 (discrete selections
+belong to the Hub), DES-098 (a menu click reaches an agent's inbox), DES-162
+(wake). **Extends** DES-155 (clickable drawings). **Amends** DES-109 point 3
+(who may declare an `owner` end action).
+
+**Problem.** In three in a row the user's X appears only after the click has gone
+to the agent as a topic and the agent has replied, which takes seconds. When the
+user closes the board, the agent is not told and goes on waiting. A checkbox has
+neither problem: the Hub changes the value itself, then publishes. A drawing has
+no value to change, and an agent may not declare the end action a terminal uses.
+
+**Decision.**
+
+1. *A drawing remembers its pick.* Three optional fields:
+
+   | Field | Set by | Meaning |
+   |---|---|---|
+   | `marks` | agent | named lists of draw commands, placed from a region's top-left corner |
+   | `marked` | agent | which regions show which mark, such as `{"4": "x", "0": "o"}` |
+   | `pick_mark` | agent | the mark a click leaves; without it a click only publishes, as before |
+
+   and one the Hub sets: `picked`, the region the user chose.
+2. *A click is handled in the Hub.* The drawing's built-in handler sets `picked`,
+   as a checkbox's sets `value`. The declared publish then runs. The scene is
+   resent whether or not an agent is listening. The Display paints the result and
+   runs no handler.
+3. *One pick at a time.* While `picked` is set the drawing takes no more clicks,
+   and a region in `marked` never takes one. The Hub refuses a click already on
+   its way. Setting `marked` clears `picked` in the same step, so the agent's
+   reply names both moves and reopens the board. `picked` shows in
+   `scene_inspect`, so an agent that lost the event can still find the move.
+   An agent may clear `picked` but not name one. New `regions` keep the pick only
+   while the chosen region keeps its id and place. Showing the scene again starts
+   a new drawing with no pick.
+4. *An agent's window may ask its owner.* A session with an inbox may declare
+   `frame_lifetime: owned` and `frame_end_action: owner`, as the terminals and the
+   file browser do. The refusal stays for a client with neither an inbox nor a
+   listen leg.
+5. *× does not wait for an agent.* The Hub removes the window at once and owes the
+   owner the end, as it does today for an owner with no listen leg. It puts that
+   end in the session's inbox as a reserved `lux.frame` event naming the frame.
+   `topic_recv` returns it with no subscription, and it wakes the agent when wake
+   is on. The agent then ends the game and unsubscribes from its topic. The
+   end stops being owed when `topic_recv` returns it. An end still owed when a
+   session comes back is put in its new inbox.
+6. *Nothing changes by default.* A window that declares nothing is still removed
+   without a word, so closing a chart costs no agent turn.
+7. *An owned agent window follows its session.* It goes 5 minutes after the
+   session ends, the period DES-109 set. The session's own departure starts
+   that period, not the loss of a leg that only accompanies its inbox. A session
+   that gets its inbox again within the period keeps the window.
+
+**Alternatives rejected.** *A general "on click, apply these patches" handler:*
+agents would describe behavior, which DES-035 decided against. *Painting the mark
+in the Display first:* the Display would hold state the Hub had not accepted.
+*Nine separate drawings:* none knows another was picked, so a quick second click
+leaves an extra X. *A topic for the close:* a second way to say what `owner`
+already says. *Keeping the window until the agent closes it:* it would stay for
+seconds, or for good when the agent is gone.
+
+**Consequences.** The new drawing fields raise the Hub and Display protocol to
+0.17, so both must be updated together. If the agent never answers, the board
+takes no more moves; the user can still close it. A drawing without `pick_mark`
+and a window without `owner` behave as before. Opening the board, each reply and
+painting are timed before and after, and a slowdown blocks the merge.

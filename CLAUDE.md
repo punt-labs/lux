@@ -15,7 +15,7 @@ Lux is a **visual output window for Claude Code**. Vox gives agents a voice; Lux
 
 - **Package**: `punt-lux`
 - **Executables**: `lux` (CLI), `luxd-hub` (Hub daemon), `luxd-display` (Display renderer), `luxd-pty` (terminal daemon)
-- **MCP server**: `luxd` serves streamable HTTP at `/mcp`; the plugin connects directly (no per-session process)
+- **MCP server**: `luxd` serves streamable HTTP at `/mcp`; the plugin's tools connect directly. Each Claude Code session with the plugin also runs `mcp-proxy` for notices, which wake it when it was started with the Lux channel (DES-162)
 - **Python**: 3.13+, managed with `uv`
 
 ## Mandatory Reading

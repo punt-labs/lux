@@ -24,7 +24,7 @@ class DrawTargets:
         """Return the cursor to the start before the canvas reserves its space."""
         imgui.push_id(canvas.id.encode("utf-8").hex())
         try:
-            for region in canvas.regions:
+            for region in canvas.open_regions:
                 if cls._clicked(region, view):
                     canvas.fire(
                         ValueChanged(

@@ -31,7 +31,7 @@ from punt_lux.operations.ports import HubPorts
 from punt_lux.operations.pubsub import PubSubOperations
 from punt_lux.operations.scene_deps import SceneOperationsDeps
 from punt_lux.operations.scenes import SceneOperations
-from punt_lux.tools import read_tools, write_tools
+from punt_lux.tools import write_tools
 from punt_lux.tools.server import bind_session
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements import DrawElement
@@ -49,12 +49,12 @@ _NAME = "scene-three-in-a-row"
 _SKILL = Path(__file__).parents[2] / "plugin" / "skills" / _NAME / "SKILL.md"
 _TOPIC = "three.0a1b2c3d"
 _SCENE = "three-in-a-row"
-_UPDATE_LIMIT = 900
+_UPDATE_LIMIT = 160
 
 
 def _source(skill: str, heading: str) -> str:
     """Return the first JSON block under ``heading``, placeholders filled in."""
-    section = skill.split(f"\n## {heading}", 1)[1]
+    section = re.split(rf"\n###? {heading}\n", skill, maxsplit=1)[1]
     found = re.search(r"```json\n(.*?)```", section, re.DOTALL)
     assert found, heading
     return found.group(1).replace("<random>", "0a1b2c3d").replace("<name>", "Claude")
@@ -64,24 +64,12 @@ def _block(skill: str, heading: str) -> dict[str, object]:
     return cast("dict[str, object]", json.loads(_source(skill, heading)))
 
 
-def _quoted(skill: str, pattern: str) -> str:
-    """Return the value the skill's prose tells the agent to write."""
-    found = re.search(pattern, skill)
-    assert found, pattern
-    return found.group(1)
-
-
 def _score_command(skill: str) -> dict[str, object]:
     """Return the opening board's one score text command."""
     elements = cast("list[dict[str, Any]]", _block(skill, "Open the board")["elements"])
     header = cast("list[dict[str, Any]]", elements[0]["children"])
     score = next(e for e in header if e["id"] == "score")
     return cast("dict[str, object]", score["commands"][0])
-
-
-def _patched(call: dict[str, object]) -> list[str]:
-    patches = cast("list[dict[str, object]]", call["patches"])
-    return [str(patch["id"]) for patch in patches]
 
 
 @final
@@ -126,7 +114,11 @@ class _Game:
                 "scene_id": call["scene_id"],
                 "title": call["title"],
                 "elements": call["elements"],
-                "frame": {"flags": call["frame_flags"]},
+                "frame": {
+                    "flags": call["frame_flags"],
+                    "lifetime": call["frame_lifetime"],
+                    "end_action": call["frame_end_action"],
+                },
             }
         )
         assert not isinstance(request, OpError), request
@@ -152,22 +144,31 @@ class _Game:
         assert isinstance(element, DrawElement)
         return element
 
-    def square(self, number: int) -> DrawElement:
-        return self.element(f"s{number}")
+    @property
+    def board(self) -> DrawElement:
+        return self.element("board")
 
-    def regions(self) -> list[str]:
-        """Return every click target on the board, square by square."""
-        return [r.id for n in range(9) for r in self.square(n).regions]
+    def open_squares(self) -> list[str]:
+        """Return the squares that take a click now."""
+        return [region.id for region in self.board.open_regions]
 
-    def click(self, number: int, wire_value: str) -> None:
+    def marks(self) -> dict[str, str]:
+        """Return the mark the board paints on each square that has one."""
+        props = self.board.to_dict()
+        marked = dict(cast("dict[str, str]", props.get("marked", {})))
+        if (picked := props.get("picked")) is not None:
+            marked[str(picked)] = str(props["pick_mark"])
+        return marked
+
+    def click(self, square: str, wire_value: str | None = None) -> None:
         """Deliver what the Display sends for a click on the square."""
         HubInteractionDispatch.dispatch(
             RemoteEventHandlerInvocation(
-                element_id=f"s{number}",
+                element_id="board",
                 action="click",
                 event_kind="region_selected",
                 scene_id=str(self._scene()),
-                value=wire_value,
+                value=wire_value or self.board.selection_value(square),
             )
         )
 
@@ -180,6 +181,11 @@ class _Game:
                 scene_id=str(self._scene()),
             )
         )
+
+    def press_close(self) -> None:
+        """Do what the window's close button does."""
+        frames, frame = hub_display.frames, str(self._scene())
+        frames.end_frame(frame, self._scene(), frames.generation_of(frame))
 
     def receive(self) -> BusEvent | None:
         result = asyncio.run(self._bus.receive(scope=self._scope, wait=RecvWait(0.0)))
@@ -208,43 +214,41 @@ def game(skill: str) -> Iterator[_Game]:
     drop_session(connection)
 
 
-def test_a_click_reaches_the_agent_as_game_and_square(game: _Game) -> None:
-    assert game.regions() == [f"1:{n}" for n in range(9)]
+def test_a_click_shows_the_x_at_once_and_reaches_the_agent(game: _Game) -> None:
+    assert game.open_squares() == [str(n) for n in range(9)]
 
-    game.click(4, game.square(4).selection_value("1:4"))
+    game.click("4")
 
+    assert game.marks() == {"4": "x"}
     event = game.receive()
     assert event is not None
     assert event.topic == _TOPIC
-    assert event.payload["element_id"] == "s4"
-    assert event.payload["value"] == "1:4"
+    assert event.payload["element_id"] == "board"
+    assert event.payload["value"] == "4"
 
 
-def test_one_turn_names_two_squares_and_the_status(game: _Game, skill: str) -> None:
-    turn = _block(skill, "Play a turn")
-    taken = game.square(4).selection_value("1:4")
+def test_a_second_click_waits_for_the_agents_move(game: _Game) -> None:
+    early = game.board.selection_value("8")
+    game.click("4")
+    game.receive()
 
-    game.update(turn)
+    assert game.open_squares() == []
+    game.click("8", early)
 
-    assert _patched(turn) == ["s4", "s0", "status"]
-    assert game.regions() == [f"1:{n}" for n in (1, 2, 3, 5, 6, 7, 8)]
-    assert game.square(4).commands
-    assert game.square(0).commands
-    game.click(4, taken)
+    assert game.marks() == {"4": "x"}
     assert game.receive() is None
 
 
-def test_an_early_click_on_an_empty_square_still_arrives(
+def test_a_reply_names_every_taken_square_and_reopens_the_board(
     game: _Game, skill: str
 ) -> None:
-    early = game.square(8).selection_value("1:8")
+    game.click("4")
+    game.receive()
+
     game.update(_block(skill, "Play a turn"))
 
-    game.click(8, early)
-
-    event = game.receive()
-    assert event is not None
-    assert event.payload["value"] == "1:8"
+    assert game.marks() == {"4": "x", "0": "o"}
+    assert game.open_squares() == [str(n) for n in (1, 2, 3, 5, 6, 7, 8)]
 
 
 def test_a_turn_is_short_enough_to_write_quickly(skill: str) -> None:
@@ -253,68 +257,52 @@ def test_a_turn_is_short_enough_to_write_quickly(skill: str) -> None:
     assert len(turn) < _UPDATE_LIMIT
 
 
-def test_new_game_empties_the_board_under_the_next_number(
+def test_a_finished_game_is_lit_scored_and_takes_no_more_marks(
     game: _Game, skill: str
 ) -> None:
-    game.update(_block(skill, "Play a turn"))
-    new_game = _block(skill, "New game")
-    patches = cast("list[dict[str, object]]", new_game["patches"])
-    cast("dict[str, object]", patches[4]["set"])["commands"] = []
+    finish = _block(skill, "When the game ends")
 
-    game.update(new_game)
+    game.update(finish)
 
-    assert game.regions() == [f"2:{n}" for n in range(9)]
-    assert not any(game.square(n).commands for n in range(9))
-
-
-def test_all_nine_squares_click_through_in_both_games(game: _Game, skill: str) -> None:
-    for number in (1, 2):
-        for square in range(9):
-            (region,) = game.square(square).regions
-            assert region.to_dict()["min"] == [0, 0]
-            assert region.to_dict()["max"] == [120, 120]
-            game.click(square, game.square(square).selection_value(region.id))
-            event = game.receive()
-            assert event is not None
-            assert event.payload["value"] == f"{number}:{square}"
-        if number == 1:
-            game.update(_block(skill, "New game"))
+    marks = game.marks()
+    assert [square for square, mark in marks.items() if mark == "X"] == ["2", "4", "6"]
+    assert _score_command(skill)["text"] == "0   :   0"
+    assert game.element("score").commands[0].to_dict() == {
+        **_score_command(skill),
+        "text": "1   :   0",
+    }
+    game.click("8")
+    assert game.marks() == marks
 
 
-def test_a_win_lights_a_square_scores_and_is_reset(game: _Game, skill: str) -> None:
-    light = _quoted(skill, r'`(\{"id": "s2", "set": \{"bg_color": [^`]+\}\})`')
-    unlit = _quoted(skill, r'`"bg_color": "(#[0-9A-F]+)"` to every lit one')
-    plain = game.square(2).bg_color
-    command = {**_score_command(skill), "text": "1   :   0"}
-
-    game.update({"patches": [json.loads(light)]})
-    game.update({"patches": [{"id": "score", "set": {"commands": [command]}}]})
-
-    assert game.square(2).bg_color != plain
-    assert game.element("score").commands[0].to_dict()["text"] == "1   :   0"
-    game.update({"patches": [{"id": "s2", "set": {"bg_color": unlit}}]})
-    assert game.square(2).bg_color == plain
-
-
-def test_the_skill_quotes_what_the_tools_say_about_a_closed_board(
-    skill: str,
+def test_new_game_empties_the_board_and_marks_clicks_again(
+    game: _Game, skill: str
 ) -> None:
-    with pytest.raises(ToolError) as refused:
-        write_tools.update(_SCENE, [{"id": "s0", "set": {"regions": []}}])
-    missing = read_tools.inspect_scene(_SCENE)
-    assert isinstance(missing, OpError)
-    closed = skill.split("\n## Closed board", 1)[1]
+    game.update(_block(skill, "When the game ends"))
 
-    assert f"`{refused.value}`" in closed
-    prose = " ".join(closed.split())
-    lost, sep, by_user = prose.partition("- With no session error,")
-    assert sep
-    assert "session ended" in lost
-    assert f"`{missing.code}`, Lux lost the board" in lost
-    assert lost.count("then [wait](#waiting)") == 2
-    assert f"`{missing.code}`" in by_user
-    assert f"`{refused.value}`" in by_user
-    assert "the user closed the board" in by_user
+    game.update(_block(skill, "New game"))
+
+    assert game.marks() == {}
+    assert game.open_squares() == [str(n) for n in range(9)]
+    game.click("8")
+    assert game.marks() == {"8": "x"}
+
+
+def test_every_mark_fits_a_square_and_a_win_only_adds_a_glow(
+    game: _Game, skill: str
+) -> None:
+    elements = cast("list[dict[str, Any]]", _block(skill, "Open the board")["elements"])
+    marks = next(e for e in elements if e["id"] == "board")["marks"]
+
+    assert set(marks) == {"x", "o", "X", "O"}
+    assert marks["X"][1:] == marks["x"]
+    assert marks["O"][1:] == marks["o"]
+    assert marks["X"][0] == marks["O"][0]
+    for region in game.board.regions:
+        low, high = region.to_dict()["min"], region.to_dict()["max"]
+        assert isinstance(low, list)
+        assert isinstance(high, list)
+        assert [b - a for a, b in zip(low, high, strict=True)] == [132, 132]
 
 
 def test_the_new_game_button_publishes_to_the_games_topic(game: _Game) -> None:
@@ -324,6 +312,24 @@ def test_the_new_game_button_publishes_to_the_games_topic(game: _Game) -> None:
     assert event is not None
     assert event.topic == _TOPIC
     assert event.payload["element_id"] == "new"
+
+
+def test_closing_the_board_tells_the_agent_what_the_skill_quotes(
+    game: _Game, skill: str
+) -> None:
+    game.press_close()
+
+    event = game.receive()
+    assert event is not None
+    assert event.topic == "lux.frame"
+    assert event.payload["event"] == "closed"
+    assert event.payload["frame_id"] == _SCENE
+    quoted = f'event:lux.frame:{{"event": "closed", "frame_id": "{_SCENE}", ...}}'
+    closed = " ".join(skill.split("\n## Closed board", 1)[1].split())
+    assert f"`{quoted}`" in closed
+    with pytest.raises(ToolError) as refused:
+        game.update(_block(skill, "Play a turn"))
+    assert f"`{refused.value}`" in closed
 
 
 def test_the_skill_says_how_to_wait_and_how_the_game_ends(skill: str) -> None:
@@ -337,14 +343,14 @@ def test_the_skill_says_how_to_wait_and_how_the_game_ends(skill: str) -> None:
     assert "reaches you only between calls" in prose
     assert "Wait only after a `scene_show` or `scene_update` that succeeded" in prose
     assert "never wait on a closed board" in prose.split("## Waiting", 1)[1]
-    assert "tell the user in one line that the game is over" in closed
+    assert "Tell the user in one line that the game is over" in closed
     assert "end your turn; never wait on a closed board" in closed
+    assert "never show it again" in closed
+    assert closed.count("then [wait](#waiting)") == 1
+    assert closed.count("topic_unsubscribe(") == 2
     assert "`topic_recv()` without `timeout_seconds`, which never waits" in skill
     assert "answer it straight away" in skill
     assert "say your move" in skill
-    assert "not_found" in skill
-    assert "never show it again" in skill
-    assert skill.count("topic_unsubscribe(") >= 1
     assert "mcp__lux__scene_update" in skill
 
 

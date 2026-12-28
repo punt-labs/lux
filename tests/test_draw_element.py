@@ -325,6 +325,10 @@ class TestLevel5Introspection:
             "regions": [],
             "tooltip": None,
             "align": "left",
+            "marks": {},
+            "marked": {},
+            "pick_mark": None,
+            "picked": None,
         }
 
 

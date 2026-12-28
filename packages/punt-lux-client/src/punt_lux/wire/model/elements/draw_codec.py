@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.draw_canvas import DRAW_ALIGNS
 from punt_lux.wire.model.elements.draw_decoder import DrawCommandDecoder
+from punt_lux.wire.model.elements.draw_marks import DrawMarks
 from punt_lux.wire.model.elements.draw_region import DrawRegion
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.wire_handler_list import WireHandlerList
@@ -83,6 +84,7 @@ class JsonDrawDecoder:
                 raw.get("commands", ()), "commands"
             ),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
+            marks=DrawMarks.decode(raw),
             align=ctx.optional_choice(
                 raw, "align", choices=DRAW_ALIGNS, default="left"
             ),
@@ -120,5 +122,6 @@ class JsonDrawEncoder:
                 "regions": [region.to_dict() for region in elem.regions] or None,
                 "tooltip": elem.tooltip,
                 "align": None if elem.align == "left" else elem.align,
+                **elem.marks.to_dict(),
             }
         )

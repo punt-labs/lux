@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.inbox_notice import InboxNotice
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.messages.inbox_frame import InboxFrame
+    from punt_lux.wire.model.messages.observer import ObserverMessage
 
 __all__ = ["InboxRegistry", "registry"]
 
@@ -46,6 +47,31 @@ class InboxRegistry:
             self._boxes[key] = BoundedInbox(key)
             self._boxes[key].watch(self._watches.get(key))
         return self._boxes[key]
+
+    def holds(self, key: ConnectionId) -> bool:
+        """Return whether ``key`` has an inbox now."""
+        with self._lock:
+            return self.lookup(key) is not None
+
+    def open(self, key: ConnectionId) -> bool:
+        """Give ``key`` an inbox; say whether it had none until now."""
+        with self._lock:
+            if key in self._boxes:
+                return False
+            self.ensure(key)
+            return True
+
+    def offer(self, key: ConnectionId, message: ObserverMessage) -> bool:
+        """Put ``message`` on ``key``'s inbox, never resurrecting a dropped one.
+
+        The lookup and the put share one hold, so a concurrent :meth:`drop`
+        leaves the message either delivered or refused, never in an orphan.
+        """
+        with self._lock:
+            if (inbox := self.lookup(key)) is None:
+                return False
+            inbox.put(message)
+            return True
 
     def watch(self, key: ConnectionId, notice: InboxNotice) -> None:
         """Observe this owner without giving an unsubscribed owner a new inbox."""

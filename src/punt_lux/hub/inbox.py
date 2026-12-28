@@ -96,13 +96,19 @@ def ensure_writer(connection_id: ConnectionId, host: ClientHost) -> None:
     whole sequence runs under the Hub store's write lock, so it can never
     straddle a departure cascade the way a same-identity reconnect could
     otherwise land inside.
+
+    Creating the inbox is how a session that was away returns: the lifecycle is
+    told in the same hold, and only then, so a live session hears nothing twice.
+    Locks are taken store first, then the inbox registry's.
     """
     with hub_lifecycle.exclusive():
         hub_lifecycle.arrive(connection_id, host)
         # The inbox and its cleanup exist independently of any Hub writer, so a
         # listener session (writer already bound) still receives menu_set clicks.
-        inbox_for(connection_id)
+        opened = registry.open(connection_id)
         hub_lifecycle.bind_sink(connection_id, drop_session)
+        if opened:
+            hub_lifecycle.inbox_opened(connection_id)
         if hub.has_writer(connection_id):
             return
 
@@ -168,9 +174,4 @@ def offer(connection_id: ConnectionId, message: ObserverMessage) -> bool:
     ``docs/specs/menu_lifecycle.tex``). ``_writer`` shares this atomicity (WG,
     ``docs/specs/writer_publish_generation.tex``).
     """
-    with _inboxes_lock:
-        inbox = registry.lookup(connection_id)
-        if inbox is None:
-            return False
-        inbox.put(message)
-        return True
+    return registry.offer(connection_id, message)

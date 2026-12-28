@@ -39,10 +39,10 @@ _FRAME_GONE = OpError(
 )
 _PUSH_REQUIRED = OpError(
     code="push_required",
-    reason="frame_lifetime 'owned' needs a connection holding luxd's /ws listen leg, "
-    "since the content is cleaned up when that leg detaches; show it from a "
-    "session's applet or a client built with LuxClient.listener, or use "
-    "frame_lifetime 'detached'",
+    reason="frame_lifetime 'owned' needs an owner that can be told the frame ended: "
+    "a session with an inbox (call topic_subscribe or menu_set first), or a "
+    "connection holding luxd's /ws listen leg, such as an applet or a client built "
+    "with LuxClient.listener; otherwise use frame_lifetime 'detached'",
 )
 
 
