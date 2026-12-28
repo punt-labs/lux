@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from itertools import count
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.connection.link_arrivals import TerminalOffered
+from punt_lux.display.connection.link_arrivals import (
+    TerminalDeparted,
+    TerminalOffered,
+)
 from punt_lux.display.terminal.idling_decision import IdlingDecision
 from punt_lux.display.terminal.remote_pool import RemotePool
 
@@ -27,13 +31,15 @@ class RemotePools:
     """Name each terminal by its owning Hub and session; no pool serves another's."""
 
     _handoff: Handoff
+    _link_ids: count[int]  # shared, so a retired pool's arrivals match no successor
     _pools: dict[HubId, RemotePool]
     _themes: tuple[ThemeName, ...]  # empty until the Display is dressed
-    __slots__ = ("_handoff", "_pools", "_themes")
+    __slots__ = ("_handoff", "_link_ids", "_pools", "_themes")
 
     def __new__(cls, handoff: Handoff) -> Self:
         self = super().__new__(cls)
         self._handoff = handoff
+        self._link_ids = count(1)
         self._pools = {}
         self._themes = ()
         return self
@@ -41,7 +47,8 @@ class RemotePools:
     def of(self, hub: HubId) -> RemotePool:
         """Return ``hub``'s pool, making and dressing it on first use."""
         if (pool := self._pools.get(hub)) is None:
-            pool = self._pools[hub] = RemotePool(self._handoff, hub)
+            pool = RemotePool(self._handoff, hub, self._link_ids)
+            self._pools[hub] = pool
             for theme in self._themes:
                 pool.wear(theme)
         return pool
@@ -67,10 +74,25 @@ class RemotePools:
             pool.retain_only({t.local for t in terminals if t.hub == hub})
 
     def apply(self, addressed: HubTerminalArrival) -> None:
-        """Apply one arrival to the pool of the Hub it came from."""
-        pool = self.of(addressed.hub)
-        if not isinstance(addressed.arrival, TerminalOffered):
-            pool.apply(addressed.arrival)
+        """Apply one arrival to the pool of the Hub it came from.
+
+        Only an offered connection makes a pool: a late arrival for a retired
+        one is dropped.
+        """
+        match addressed.arrival:
+            case TerminalOffered():
+                self.of(addressed.hub)
+            case TerminalDeparted():
+                self._retire(addressed.hub)
+            case arrival:
+                if (pool := self._pools.get(addressed.hub)) is not None:
+                    pool.apply(arrival)
+
+    def _retire(self, hub: HubId) -> None:
+        """Forget a departed Hub's pool, unless a scene still shows its terminals."""
+        if (pool := self._pools.get(hub)) is not None and pool.is_empty:
+            del self._pools[hub]
+            pool.close()
 
     def pump_frame(self) -> IdlingDecision:
         decisions = [pool.pump_frame() for pool in self._pools.values()]

@@ -344,7 +344,7 @@ def test_a_released_link_does_not_take_another_stream(daemon: _Daemon) -> None:
 def test_each_hubs_requests_reach_only_its_own_stream(daemon: _Daemon) -> None:
     other = HubId("okinos", 9)
     with ServedDisplay(RecordingHandler()) as server:
-        links = TerminalLinks(server.thread.inbox)
+        links = TerminalLinks(server.thread.inbox, lambda _hub: True)
         offer_daemon(links, daemon.path)
         first = daemon.accept()
         theirs = _Daemon()
@@ -371,7 +371,7 @@ def test_each_hubs_requests_reach_only_its_own_stream(daemon: _Daemon) -> None:
 def test_the_connection_thread_uses_the_offered_stream(daemon: _Daemon) -> None:
     """The render side only posts and drains: the links own the stream."""
     with ServedDisplay(RecordingHandler()) as server:
-        links = TerminalLinks(server.thread.inbox)
+        links = TerminalLinks(server.thread.inbox, lambda _hub: True)
         offer_daemon(links, daemon.path)
         peer = daemon.accept()
         links.apply(HubTerminalRequest(HUB, TerminalWanted(5)))

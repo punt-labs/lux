@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Literal, Self, assert_never, final
 
 from punt_lux.display.connection.link_arrivals import (
+    TerminalDeparted,
     TerminalDown,
     TerminalFrames,
     TerminalUp,
@@ -58,11 +59,13 @@ class TerminalLink:
     _link_id: int
     _demand: Literal["closed", "idle", "replicas"]
     _is_absence_told: bool
+    _is_departure_told: bool  # since the last offer or change of demand
     __slots__ = (
         "_connection",
         "_demand",
         "_host",
         "_is_absence_told",
+        "_is_departure_told",
         "_link_id",
         "_post",
         "_redial",
@@ -76,13 +79,29 @@ class TerminalLink:
         self._spare = self._connection = None
         self._link_id = 0
         self._demand = "closed"
-        self._is_absence_told = False
+        self._is_absence_told = self._is_departure_told = False
         return self
 
     @property
     def is_connected(self) -> bool:
         """Whether a terminal stream is in use."""
         return self._connection is not None
+
+    @property
+    def holds_stream(self) -> bool:
+        """Whether the Hub has a connection here, in use or spare."""
+        return self._connection is not None or self._spare is not None
+
+    @property
+    def is_closed(self) -> bool:
+        """Whether no terminal wants the link."""
+        return self._demand == "closed"
+
+    def tell_departure(self) -> None:
+        """Say once, until asked anew, that the Hub has gone."""
+        if not self._is_departure_told:
+            self._is_departure_told = True
+            self._post(TerminalDeparted())
 
     def offer(self, sock: socket.socket) -> None:
         """Hold ``sock``, the Hub's newest connection.
@@ -95,6 +114,7 @@ class TerminalLink:
         self._discard_spare()
         sock.settimeout(0.0)
         self._spare = sock
+        self._is_departure_told = False
 
     def watch(self, sel: selectors.BaseSelector) -> None:
         """Register the stream in use, or the spare so its closing is noticed."""
@@ -137,10 +157,12 @@ class TerminalLink:
             self._is_absence_told = False
         self._link_id = link_id
         self._demand = "replicas" if has_replicas else "idle"
+        self._is_departure_told = False
 
     def released(self) -> None:
         """Send what the user already typed, then close the stream."""
         self._demand = "closed"
+        self._is_departure_told = False
         if self._connection is not None:
             self._connection.drain(_DRAIN_ON_RELEASE_S)
             self._close()

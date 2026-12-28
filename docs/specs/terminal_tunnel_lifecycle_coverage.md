@@ -58,6 +58,7 @@ Each removes one guard from the model and must fail.
 - Backoff timing (`RedialPolicy`), covered by `test_terminal_link_idle.py`.
 - Link ids, which drop late arrivals from a link the render thread gave up.
 - Replica pools and sessions; see [terminal_lifecycle.tex](./terminal_lifecycle.tex).
-- The lifetime of a departed Hub's link and pool on the Display.
+- The lifetime of a departed Hub's link and pool on the Display; see
+  [terminal_hub_retirement.tex](./terminal_hub_retirement.tex).
 - A client that claims another Hub's identity.
 - Pane focus across a reconnect (PL-2734).

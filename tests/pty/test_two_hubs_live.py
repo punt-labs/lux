@@ -49,7 +49,9 @@ class _Display:
         self._handoff = Handoff.detached()
         self._pools = RemotePools(self._handoff)
         self._pools.wear("dark")
-        self._links = TerminalLinks(self._handoff.inbox)
+        self._links = TerminalLinks(
+            self._handoff.inbox, lambda hub: hub in self._sources
+        )
         self._applier = OutboxApplier(
             outbox=self._handoff.outbox,
             inbox=self._handoff.inbox,
@@ -64,6 +66,11 @@ class _Display:
     @property
     def pools(self) -> RemotePools:
         return self._pools
+
+    @property
+    def held(self) -> tuple[set[HubId], set[HubId]]:
+        """The Hubs that still have a link, and those that still have a pool."""
+        return set(self._links._links), set(self._pools._pools)
 
     def connect(self, hub: HubId, source: TunnelDisplay) -> None:
         self._sources[hub] = source
@@ -100,6 +107,19 @@ class _Display:
 def _shell(daemon: Path) -> str:
     table = LauncherTable(daemon.parent.parent / "launchers.json")
     return Launch(daemon, table).session("/bin/sh -i")
+
+
+def _run_and_restart(display: _Display, daemon: Path, terminal: HubScopedKey) -> None:
+    """Use ``terminal`` through a Hub of its identity, then stop that Hub."""
+    marker = f"run-{terminal.hub.pid}"
+    with running_hub(daemon) as (_, _, streams):
+        display.connect(terminal.hub, streams)
+        there = display.pools.get(terminal)
+        display.pump_until(lambda: there.phase is RemotePhase.READY)
+        there.write(f"echo {marker}\r".encode())
+        display.pump_until(lambda: marker in there.view.term.text())
+        display.disconnect(terminal.hub)
+    display.pump_until(lambda: "okinos" in there.status)
 
 
 def test_each_terminal_runs_on_its_own_hub_and_survives_the_other_restarting() -> None:
@@ -145,6 +165,35 @@ def test_each_terminal_runs_on_its_own_hub_and_survives_the_other_restarting() -
                     there.write(b"echo again-$mark\r")  # the same shell's variable
                     display.pump_until(lambda: "again-remote" in there.view.term.text())
                     display.disconnect(_REMOTE)
+                display.disconnect(_LOCAL)
+        finally:
+            display.close()
+
+
+def test_restarted_hubs_leave_no_state_while_the_other_keeps_its_shell() -> None:
+    with (
+        tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp") as local_root,
+        tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp") as remote_root,
+        running_daemon(Path(local_root)) as local_daemon,
+        running_daemon(Path(remote_root)) as remote_daemon,
+    ):
+        local = HubScopedKey(_LOCAL, _shell(local_daemon))
+        session = _shell(remote_daemon)
+        display = _Display()
+        try:
+            with running_hub(local_daemon) as (_, _, local_streams):
+                display.connect(_LOCAL, local_streams)
+                here = display.pools.get(local)
+                display.pump_until(lambda: here.phase is RemotePhase.READY)
+                here.write(b"mark=local\r")
+                for pid in range(2, 5):
+                    hub = HubId("okinos", pid)  # a restarted Hub is a new identity
+                    terminal = HubScopedKey(hub, session)
+                    _run_and_restart(display, remote_daemon, terminal)
+                    display.pools.retain_only((local,))
+                    display.pump_until(lambda: display.held == ({_LOCAL}, {_LOCAL}))
+                here.write(b"echo still-$mark\r")
+                display.pump_until(lambda: "still-local" in here.view.term.text())
                 display.disconnect(_LOCAL)
         finally:
             display.close()

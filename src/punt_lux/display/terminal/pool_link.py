@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from itertools import count
 from typing import TYPE_CHECKING, Self
 
 if TYPE_CHECKING:
+    from itertools import count
+
     from punt_lux.display.handoff import Handoff
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.stream.frames import Frame
@@ -15,7 +16,8 @@ class PoolLink:
     """Track whether the daemon link is wanted and up, and post its requests.
 
     Each wanted link carries a fresh id so arrivals from a link given up since
-    are recognised and ignored.
+    are recognised and ignored. Pools that succeed one another draw from the same
+    ``link_ids``, so a Hub's new pool ignores what was addressed to its retired one.
     """
 
     _handoff: Handoff
@@ -27,10 +29,10 @@ class PoolLink:
     _is_up: bool
     _is_busy: bool
 
-    def __new__(cls, handoff: Handoff, hub: HubId) -> Self:
+    def __new__(cls, handoff: Handoff, hub: HubId, link_ids: count[int]) -> Self:
         self = super().__new__(cls)
         self._handoff, self._hub = handoff, hub
-        self._link_ids = count(1)
+        self._link_ids = link_ids
         self._link_id = 0
         self._is_wanted = self._is_up = self._is_busy = False
         self._has_replicas = False

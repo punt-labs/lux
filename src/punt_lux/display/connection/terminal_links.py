@@ -13,6 +13,7 @@ from punt_lux.display.connection.terminal_link import TerminalLink
 if TYPE_CHECKING:
     import selectors
     import socket
+    from collections.abc import Callable
 
     from punt_lux.display.connection.inbox import Inbox
     from punt_lux.display.connection.link_arrivals import TerminalArrival
@@ -24,15 +25,20 @@ __all__ = ["TerminalLinks"]
 
 @final
 class TerminalLinks:
-    """Route each terminal request to the owning Hub's link, and no other."""
+    """Route each terminal request to the owning Hub's link, and no other.
+
+    A link is dropped once its Hub has gone, it holds no connection and no
+    terminal wants it: it then holds nothing a new one would not.
+    """
 
     _inbox: Inbox
+    _is_hub_connected: Callable[[HubId], bool]
     _links: dict[HubId, TerminalLink]
-    __slots__ = ("_inbox", "_links")
+    __slots__ = ("_inbox", "_is_hub_connected", "_links")
 
-    def __new__(cls, inbox: Inbox) -> Self:
+    def __new__(cls, inbox: Inbox, is_hub_connected: Callable[[HubId], bool]) -> Self:
         self = super().__new__(cls)
-        self._inbox = inbox
+        self._inbox, self._is_hub_connected = inbox, is_hub_connected
         self._links = {}
         return self
 
@@ -59,8 +65,13 @@ class TerminalLinks:
 
     def serve(self) -> None:
         """Serve every link."""
-        for link in self._links.values():
+        for hub, link in tuple(self._links.items()):
             link.serve()
+            if link.holds_stream or self._is_hub_connected(hub):
+                continue
+            link.tell_departure()
+            if link.is_closed:
+                del self._links[hub]
 
     def close(self) -> None:
         """Close every link."""

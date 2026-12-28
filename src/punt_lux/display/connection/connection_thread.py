@@ -75,7 +75,10 @@ class ConnectionThread:
             cross_host=(
                 NoCrossHostLeg() if cross_host is None else CrossHostLeg(cross_host)
             ),
-            terminal=TerminalLinks(self._inbox),
+            terminal=TerminalLinks(
+                self._inbox,
+                lambda hub: handler.generation_for_hub(hub.wire_token) is not None,
+            ),
         )
         self._thread = threading.Thread(
             target=self._run, name="lux-display-connections", daemon=True

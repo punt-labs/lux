@@ -12814,7 +12814,8 @@ a session owned by another Hub was asked of the wrong daemon and failed as
 pipes that stream to its own `luxd-pty`. The Display keeps one link and one
 replica pool per Hub. There is no other terminal path and no fallback.
 `terminal-relay.sock` is removed. Terminal bytes stay off the scene connection,
-and `/ws` viewers never see a stream. Protocol 0.16.
+and `/ws` viewers never see a stream. Protocol 0.16. A Hub's link and pool are
+dropped once it holds no connection and no scene shows its terminals.
 
 **Alternatives.** *Forward each Hub's relay socket over SSH*: a second forward per
 host and a second path to choose between. *A direct Display-to-`luxd-pty`
@@ -12825,4 +12826,5 @@ this path uses whatever carries the Hub's content.
 A same-user client that claims a Hub's identity can replace that Hub's terminal
 stream, the trust a content connection already has. Renaming stays limited to the
 Display's own machine. `docs/specs/terminal_tunnel_lifecycle.tex` models the
-tunnel's lifecycle; `terminal_relay_lifecycle` describes the retired relay.
+tunnel's lifecycle and `terminal_hub_retirement.tex` the dropping of a departed
+Hub's state; `terminal_relay_lifecycle` describes the retired relay.

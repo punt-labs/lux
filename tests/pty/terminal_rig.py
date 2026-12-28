@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 
 from punt_lux.display.connection.link_arrivals import (
     HubTerminalArrival,
+    TerminalDeparted,
     TerminalFrames,
     TerminalOffered,
 )
@@ -46,7 +47,7 @@ class TerminalRig:
         self._pool = RemotePool(self._handoff, HUB)
         self._pool.wear("dark")
         self._source, self._offered = source, None
-        self._links = TerminalLinks(self._handoff.inbox)
+        self._links = TerminalLinks(self._handoff.inbox, lambda _hub: True)
         self._applier = OutboxApplier(
             outbox=self._handoff.outbox,
             inbox=self._handoff.inbox,
@@ -83,7 +84,7 @@ class TerminalRig:
             if isinstance(report, TerminalFrames):
                 observe(report.frames)
                 arrived = True
-            if not isinstance(report, TerminalOffered):
+            if not isinstance(report, TerminalOffered | TerminalDeparted):
                 self._pool.apply(report)
         self._applier.apply(0.0)
         return arrived

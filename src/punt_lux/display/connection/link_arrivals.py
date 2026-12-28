@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 __all__ = [
     "HubTerminalArrival",
     "TerminalArrival",
+    "TerminalDeparted",
     "TerminalDown",
     "TerminalFrames",
     "TerminalOffered",
@@ -51,7 +52,15 @@ class TerminalOffered:
     """The Hub opened a terminal connection; its daemon can hear the theme."""
 
 
-type TerminalArrival = TerminalUp | TerminalFrames | TerminalDown | TerminalOffered
+@final
+@dataclass(frozen=True, slots=True)
+class TerminalDeparted:
+    """The Hub has gone: it holds no connection here, for content or terminals."""
+
+
+type TerminalArrival = (
+    TerminalUp | TerminalFrames | TerminalDown | TerminalOffered | TerminalDeparted
+)
 
 
 @final

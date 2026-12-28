@@ -82,4 +82,26 @@ check_model "${M}_any_hub_buggy" I2 found "$I2"
 check_model "${M}_eager_daemon_buggy" I3 found "$I3"
 check_model "${M}_daemon_leg_left_buggy" I4 found "$I4"
 check_recovery "${M}_deaf_idle_buggy" violated
+H=terminal_hub_retirement
+QUIET='reqs=<> & notes=<>'
+GONE="content=no & spare=no & conn=no & scene=no"
+R1="$QUIET & $GONE & ((link/=none & link/=closed & told=yes) or (link=none & pool=present))"
+R2="$QUIET & pool=present & (link=none or link=closed)"
+R3='scene=yes & pool=absent'
+R4="$QUIET & scene=yes & link/=replicas"
+for suffix in "" _keep_all_buggy _no_rearm_buggy _retire_shown_buggy _drop_wanted_buggy; do
+  log="$LOG_DIR/$H$suffix-fuzz.log"
+  "$FUZZ" -t "docs/specs/$H$suffix.tex" >"$log" 2>&1 || fail "$H$suffix: fuzz failed" "$log"
+  echo "PASS: $H$suffix fuzz"
+done
+check_model "$H" R1 absent "$R1"
+check_model "$H" R2 absent "$R2"
+check_model "$H" R3 absent "$R3"
+check_model "$H" R4 absent "$R4"
+check_model "${H}_keep_all_buggy" R1 found "$R1"
+check_model "${H}_no_rearm_buggy" R1 found "$R1"
+check_model "${H}_retire_shown_buggy" R3 found "$R3"
+check_model "${H}_drop_wanted_buggy" R2 found "$R2"
+RECOVERS='AG (EF {conn=yes & link=replicas & scene=yes})'
+check_recovery "$H" holds
 echo "PASS: all terminal tunnel checks"
