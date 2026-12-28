@@ -30,7 +30,7 @@ class RepoSelection:
         roots = await RepoRoots(self._context).advertised()
         root = roots[0] if roots and target not in roots else None
         for checkout in (root, target):
-            if checkout is not None and not (state := checkout.state()).enabled:
+            if checkout and not (state := checkout.reported_state()).enabled:
                 return state
         return None
 

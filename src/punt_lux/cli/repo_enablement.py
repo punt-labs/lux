@@ -92,6 +92,6 @@ class RepoCommands:
     @staticmethod
     def status_line() -> str:
         try:
-            return Checkout.resolve(Path.cwd()).state().describe()
+            return Checkout.resolve(Path.cwd()).reported_state().describe()
         except ValueError:
             return "Lux repo integration: off (no git checkout)"

@@ -21,6 +21,7 @@ class ActivationState:
     enabled: bool
     deciding_file: Path
     notice: str | None = None  # absent: the change left nothing to report
+    unreadable: bool = False  # the markers could not be looked for
 
     def with_note(self, line: str) -> Self:
         """Return this state also reporting ``line``; an empty line adds nothing."""
@@ -28,12 +29,26 @@ class ActivationState:
         return replace(self, notice=notice or None)
 
     def describe(self) -> str:
+        if self.unreadable:
+            return (
+                "Lux repo integration: off — the repository's Lux folder "
+                f"cannot be read: {self.deciding_file}"
+            )
         state = "enabled" if self.enabled else "off"
         suffix = " (marker absent)" if not self.deciding_file.exists() else ""
         if self.deciding_file.name == "disabled":
             suffix = " (a shared guide still loads if imported)"
         line = f"Lux repo integration: {state} — {self.deciding_file}{suffix}"
         return "\n".join(filter(None, (line, self.notice)))
+
+    def refusal(self) -> str:
+        """Return why nothing is done for this checkout, and what would change it."""
+        remedy = (
+            "Restore read permission on that folder."
+            if self.unreadable
+            else "Run /lux enable or lux enable in that checkout."
+        )
+        return f"{self.describe()}. {remedy}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,11 +61,6 @@ class Checkout:
             return None
         path = RepoRoot.of("headless", start).declared_path
         return cls(Path(path).resolve()) if path is not None else None
-
-    @classmethod
-    def enabled_at(cls, start: Path) -> Self | None:
-        checkout = cls.find(start)
-        return checkout if checkout is not None and checkout.state().enabled else None
 
     @classmethod
     def resolve(cls, start: Path, *, main: bool = False) -> Self:
@@ -86,6 +96,17 @@ class Checkout:
             check=False,
             timeout=5,
         )
+
+    def reported_state(self) -> ActivationState:
+        """Return what to tell the user; an unreadable folder counts as off."""
+        try:
+            return self.state()
+        except OSError:
+            return ActivationState(
+                enabled=False,
+                deciding_file=self.root / SHARED.parent,
+                unreadable=True,
+            )
 
     def state(self) -> ActivationState:
         """Return what the markers say.

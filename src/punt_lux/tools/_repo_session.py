@@ -46,8 +46,7 @@ class RepoSession:
         state = await RepoSelection(session).off_state(declared, selected)
         if state is not None:
             await self._suspend(session, active)
-            msg = f"{state.describe()}. Run /lux enable or lux enable in that checkout."
-            raise ToolError(msg)
+            raise ToolError(state.refusal())
         identifying = context.message.name == "session_identify"
         if saved is not None and not identifying and declared is None:
             self._operations.identify(saved, scope=self._scope)

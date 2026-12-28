@@ -39,7 +39,11 @@ class RootCommands:
     @staticmethod
     def session_start() -> None:
         """Return display context without waiting for hook stdin to close."""
-        if (checkout := Checkout.enabled_at(Path.cwd())) is None:
+        if (checkout := Checkout.find(Path.cwd())) is None:
+            return
+        if not (state := checkout.reported_state()).enabled:
+            if state.unreadable:
+                typer.echo(state.describe(), err=True)
             return
         HookCommands.configure_logging()
         # A committed marker, or one older than the list, is learned here.

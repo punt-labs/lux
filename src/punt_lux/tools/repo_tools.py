@@ -62,7 +62,7 @@ class _RepoTools:
     @staticmethod
     def _report(checkout: Checkout, repo: str) -> str:
         mode = DisplayModeStore(repo).read()
-        line = checkout.state().describe()
+        line = checkout.reported_state().describe()
         if isinstance(mode, OpError):
             return f"{line}\nDisplay preference unavailable: {mode.reason}"
         return f"{line}\nLux display preference: {mode.mode}"
