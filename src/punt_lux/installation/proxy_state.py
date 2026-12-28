@@ -62,7 +62,7 @@ class ProxyState:
         longer for its first run.
         """
         if found := shutil.which("mcp-proxy"):
-            return cls._judged(Path(found), seconds)
+            return cls._judged(Path(found), seconds, "take it off PATH")
         return cls._off_path(cls.target(), seconds)
 
     @classmethod
@@ -75,7 +75,7 @@ class ProxyState:
         if not os.access(target, os.X_OK):
             line = WakeOffError(f"{target} exists and cannot be run", aside)
             return cls(target, str(line))
-        state = cls._judged(target, seconds)
+        state = cls._judged(target, seconds, "move it aside")
         if state.complaint:
             return state
         folder = target.parent
@@ -85,8 +85,9 @@ class ProxyState:
         return cls(target, str(line))
 
     @classmethod
-    def _judged(cls, program: Path, seconds: float) -> Self:
-        replace = "or take it off PATH, then run `lux install`."
+    def _judged(cls, program: Path, seconds: float, remedy: str) -> Self:
+        """Run *program*; *remedy* is how to get it out of the way where it is."""
+        replace = f"or {remedy}, then run `lux install`."
         try:
             usable = ProxyVersion.of(program, seconds).usable
         except TimeoutExpired:
@@ -96,17 +97,16 @@ class ProxyState:
             why = f"{program} could not be run{WakeOffError.system_words(error)}"
             line = WakeOffError(why, f"Repair it, {replace}")
         except ValueError:
-            line = cls._not_ours(program)
+            line = cls._not_ours(program, replace)
         else:
             if usable:
                 return cls(program, "")
-            line = cls._not_ours(program)
+            line = cls._not_ours(program, replace)
         return cls(program, str(line))
 
     @staticmethod
-    def _not_ours(program: Path) -> WakeOffError:
+    def _not_ours(program: Path, replace: str) -> WakeOffError:
         return WakeOffError(
             f"the program at {program} is not Punt Labs' mcp-proxy, or is too old",
-            f"Update it to {ProxyVersion.number} or later, or take it off PATH, "
-            "then run `lux install`.",
+            f"Update it to {ProxyVersion.number} or later, {replace}",
         )

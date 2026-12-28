@@ -234,3 +234,17 @@ def test_doctor_says_what_install_says(
     assert mark != "✓"
     assert words in machine.install("--plugins", "claude").output
     assert machine.asked == []
+
+
+def test_a_bad_program_off_path_is_moved_aside_not_taken_off_path(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", str(machine.stubs))
+    found = machine.stub("mcp-proxy", "echo other 3.0", machine.local_bin)
+
+    _, words = machine.doctor()
+
+    assert words == (
+        f"{LINE}the program at {found} is not Punt Labs' mcp-proxy, or is too old. "
+        "Update it to 0.7.0 or later, or move it aside, then run `lux install`."
+    )

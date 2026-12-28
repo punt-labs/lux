@@ -13271,10 +13271,10 @@
   },
   "src/punt_lux/installation/proxy_state.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.0,
+    "avg_params": 1.22,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 81.0,
+    "module_size": 80.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
