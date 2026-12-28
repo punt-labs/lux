@@ -36,6 +36,25 @@ def test_each_launcher_is_keyed_by_the_item_a_click_would_fire() -> None:
     )
 
 
+def test_folder_keeps_named_program_in_picker_with_its_own_shell() -> None:
+    payloads = services(atlas=(), pembroke=())
+    host = payloads[0]["items"][0]  # type: ignore[index]  # test payload
+    host["items"].insert(
+        0,
+        {
+            "label": "Agents",
+            "host": "atlas",
+            "items": [
+                {"id": item_id("atlas", "launcher:Pi"), "label": "Pi"},
+                {"id": item_id("other", "launcher:Other"), "label": "Other"},
+            ],
+        },
+    )
+    atlas, pembroke = _read(payloads).hosts
+    assert [x.label for x in atlas.launchers] == ["Shell", "Pi"]
+    assert [x.label for x in pembroke.launchers] == ["Shell"]
+
+
 def test_the_problems_entry_is_no_launcher() -> None:
     payloads = services(atlas=("htop",))
     terminals = payloads[0]["items"][0]["items"][0]  # type: ignore[index]  # test payload

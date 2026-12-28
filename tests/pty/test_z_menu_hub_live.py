@@ -31,6 +31,49 @@ def _local_ids(port: int) -> list[str]:
     return [scene["local_id"] for scene in scenes]
 
 
+def _folders(port: int) -> dict[str, list[str]]:
+    return {
+        folder["label"]: [item["label"] for item in folder["items"]]
+        for menu in json.loads(http_get(port, "/menus"))["menus"]
+        if menu["label"] == "Services"
+        for host in menu["items"]
+        for folder in host["items"]
+    }
+
+
+def _exercise_folders(port: int, state: Path) -> None:
+    path = state / "terminals.toml"
+    entries = (
+        '[[launcher]]\nname="Plain"\n'
+        '[[launcher]]\nname="Editor"\nfolder="Tools"\n'
+        '[[launcher]]\nname="Files"\nfolder="Tools"\ncommand="sleep 60"\n'
+    )
+    path.write_text(entries)
+    until(lambda: "Plain" in http_get(port, "/menus"), timeout=8)
+    until(
+        lambda: (
+            "Files" in http_get(port, "/menus") or "problem" in http_get(port, "/menus")
+        ),
+        timeout=8,
+    )
+    assert _folders(port) == {
+        "Terminals": ["New terminal", "Plain"],
+        "Tools": ["Editor", "Files"],
+    }
+    leaf = leaf_id(port, "Files")
+    assert hub_callback_router.route(CallbackInvocation.from_menu_id(leaf)) == "routed"
+    until(lambda: len(_local_ids(port)) == 3, timeout=8)
+    running = set(_local_ids(port))
+    path.write_text(entries.replace("Tools", "Development"))
+    until(lambda: "Tools" not in _folders(port), timeout=8)
+    assert _folders(port)["Development"] == ["Editor", "Files"]
+    assert leaf_id(port, "Files") == leaf
+    path.write_text(entries.replace('folder="Tools"\n', ""))
+    until(lambda: "Development" not in _folders(port), timeout=8)
+    assert _folders(port) == {"Terminals": ["New terminal", "Editor", "Files", "Plain"]}
+    assert set(_local_ids(port)) == running
+
+
 def test_daemon_registers_menu_before_any_terminal_and_services_click() -> None:
     with (
         tempfile.TemporaryDirectory(prefix="lxmenu-", dir="/tmp") as directory,
@@ -72,6 +115,7 @@ def test_daemon_registers_menu_before_any_terminal_and_services_click() -> None:
                 == "routed"
             )
             until(lambda: len(set(_local_ids(port))) == 2, timeout=8)
+            _exercise_folders(port, state)
             assert process.poll() is None
         finally:
             if process.poll() is None:

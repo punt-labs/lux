@@ -131,20 +131,39 @@ class LauncherMenu:
             )
         )
         listing = await self._listing()
-        listed = {LauncherCallback(n).callback_id: n for n in listing.names}
-        for name in listing.added:
-            listed[LauncherCallback(name).callback_id] = self._added_label(name)
-        if count := listing.problem_count:
-            noun = "problem" if count == 1 else "problems"
-            listed[self._PROBLEMS_ID] = f"terminals.toml: {count} {noun}"
+        listed = self._labels(listing)
+        folders = self._folders(listing)
         for gone in self._registered - listed.keys():
             self._require(await callbacks.unregister(gone))
             self._registered.discard(gone)
         for entry, label in listed.items():
             # Noted first: a register that fails late may still have landed.
             self._registered.add(entry)
-            self._require(await callbacks.register(entry, label))
+            if entry in folders:
+                self._require(
+                    await callbacks.register(entry, label, folder=folders[entry])
+                )
+            else:
+                self._require(await callbacks.register(entry, label))
         await self._problems.follow(listing)
+
+    @classmethod
+    def _labels(cls, listing: LauncherListing) -> dict[str, str]:
+        listed = {LauncherCallback(n).callback_id: n for n in listing.names}
+        for name in listing.added:
+            listed[LauncherCallback(name).callback_id] = cls._added_label(name)
+        if count := listing.problem_count:
+            noun = "problem" if count == 1 else "problems"
+            listed[cls._PROBLEMS_ID] = f"terminals.toml: {count} {noun}"
+        return listed
+
+    @staticmethod
+    def _folders(listing: LauncherListing) -> dict[str, str]:
+        return {
+            LauncherCallback(name).callback_id: folder
+            for name, folder in zip(listing.names, listing.folders, strict=False)
+            if folder
+        }
 
     async def clicked(self, callback: str) -> None:
         """Start a new terminal for each click, or show the file's problems.

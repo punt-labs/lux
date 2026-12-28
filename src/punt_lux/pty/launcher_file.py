@@ -168,13 +168,18 @@ class LauncherFile:
                 problems.append(f"{self._label(number, table)}: {error}")
             else:
                 entries.append(entry)
-        if (
-            LauncherListing.encoded_size(tuple(entry.name for entry in entries))
-            > LauncherListing.MAX_NAME_BYTES
-        ):
-            raise ValueError("the names are too long together; shorten some")
         listed = tuple(entries)
+        if self.menu(listed).listed_size > LauncherListing.MAX_NAME_BYTES:
+            raise ValueError("the names are too long together; shorten some")
         return FileReading(stamp, listed, tuple(problems), allows_runtime is True)
+
+    @staticmethod
+    def menu(entries: tuple[Launcher, ...]) -> LauncherListing:
+        """Keep names and their optional folders in the same host-filtered order."""
+        folders = [entry.folder for entry in entries]
+        while folders and not folders[-1]:
+            folders.pop()
+        return LauncherListing(tuple(e.name for e in entries), folders=tuple(folders))
 
     @staticmethod
     def _label(number: int, table: object) -> str:

@@ -467,7 +467,7 @@ tmux settings. When a program such as tmux takes the mouse, hold Shift to select
 with Lux instead. Programs can set your clipboard but never read it, and one
 program's copy holds at most 1 MiB.
 
-To start other programs from the same menu, list them in
+To start other programs from **Services**, list them in
 `~/.punt-labs/lux/terminals.toml`. `cwd` is optional, and so is `hosts`,
 which names the machines that offer the entry; without it every machine does:
 
@@ -475,9 +475,17 @@ which names the machines that offer the entry; without it every machine does:
 [[launcher]]
 name = "Lazygit"
 command = "lazygit"
+folder = "Development"
 cwd = "~/projects/shop"
 hosts = ["pembroke"]
 ```
+
+This places **Lazygit** under **Services → pembroke → Development**.
+Use the same `folder` on several programs to group them. Give one name
+(up to 64 characters, without slashes), or omit it to use **Terminals**.
+Saving the file moves the entries without interrupting running programs.
+**New terminal** stays under **Terminals**. The keyboard picker includes
+programs from every folder on the selected machine.
 
 You or your agent can also add one from a command. First allow it, with this
 line above the first `[[launcher]]` in the file:

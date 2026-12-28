@@ -4,6 +4,9 @@
 
 ### Added
 
+- Set `folder` on a `[[launcher]]` in `terminals.toml` to group programs
+  directly under their host in **Services**. Programs without a folder stay
+  under **Terminals**. The keyboard picker includes both.
 - Standard buttons can have a fixed width, height or both. Drawings can
   publish the name of a clicked region, so a diagram or game board can be
   interactive without a separate row of buttons. A drawing with regions needs
