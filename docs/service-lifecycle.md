@@ -84,12 +84,12 @@ A Hub restart closes the forwarded connections without stopping the shells.
 The Display shows a disconnected banner and drops keystrokes during the outage.
 It automatically redials the replacement Hub, reattaches to the same session,
 and restores scrollback and output from a full checkpoint before live I/O
-resumes (PL-2664). The terminal service discards the old viewer when its relay
+resumes (PL-2664). The terminal service discards the old viewer when its forwarded
 connection closes.
 
-The relay is local only; it does not support cross-host terminal routing over
-TCP with mutual TLS. Removing the remaining direct-socket paths is separate
-work (PL-2665).
+The terminal stream crosses machines only as far as the Hub's Display
+connection does: today through an SSH-forwarded socket, not mutual TLS (see
+[the remote display guide](guide-remote-display.md)).
 
 Output is credit-controlled per viewer: a stalled viewer receives a fresh
 snapshot instead of an unbounded backlog.

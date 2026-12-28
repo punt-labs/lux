@@ -524,8 +524,10 @@ your `LESS` setting contains `F`, which makes `less` quit when the text fits
 one screen. A pipeline counts as its last command: `make test | tee log`
 succeeds, and closes, even when the tests fail.
 
-The window shows this machine's terminals through the local Hub, so it needs
-both the Hub and the terminal service. When the Hub restarts, terminal frames
+The window shows each machine's terminals through that machine's Hub, so each
+needs both the Hub and the terminal service. A remote machine reaches the window
+over SSH, as in [the remote display guide](guide-remote-display.md). When a Hub
+restarts, terminal frames
 show a disconnected banner until the window automatically reconnects to the
 same shells and restores their scrollback. Keystrokes typed while disconnected
 are dropped, not replayed.

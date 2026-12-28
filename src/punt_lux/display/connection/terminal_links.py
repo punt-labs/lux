@@ -64,8 +64,8 @@ class TerminalLinks:
 
     def close(self) -> None:
         """Close every link."""
-        for link in self._links.values():
-            link.close()
+        for terminal in self._links.values():
+            terminal.close()
 
     def _link(self, hub: HubId) -> TerminalLink:
         if (link := self._links.get(hub)) is None:

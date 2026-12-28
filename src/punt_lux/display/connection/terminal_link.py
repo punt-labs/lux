@@ -170,7 +170,7 @@ class TerminalLink:
         if self._demand == "closed":
             return
         try:
-            connection = self._connection or self._take()
+            connection = self._connection or self._adopt_spare()
             if connection is not None and (frames := connection.pump(_READ_BUDGET_S)):
                 self._post(TerminalFrames(self._link_id, tuple(frames)))
         except EOFError:
@@ -185,7 +185,7 @@ class TerminalLink:
         self._discard_spare()
         self._close()
 
-    def _take(self) -> TerminalConnection | None:
+    def _adopt_spare(self) -> TerminalConnection | None:
         if self._redial.seconds_until_due() > 0:
             return None
         if self._spare is None:
