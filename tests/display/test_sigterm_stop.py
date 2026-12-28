@@ -69,7 +69,6 @@ def stuck_display(socket_path: Path, tmp_path: Path) -> Iterator[subprocess.Pope
     process = subprocess.Popen(
         [sys.executable, "-c", _STUCK_DISPLAY, str(socket_path)],
         stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
         text=True,
         env={
             **os.environ,

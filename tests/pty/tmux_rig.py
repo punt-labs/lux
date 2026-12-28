@@ -119,7 +119,17 @@ class TmuxRig:
         # A shebang exposes the interpreter's name on macOS, and the OS
         # may refuse proc_name for a copy of a protected system binary.
         binary = self._root / "tmux"
-        shutil.copy(sys.executable, binary)
+        # A macOS framework build's python only launches this second program,
+        # which would replace the copy and its name.
+        framework = Path(sys.base_prefix, "Resources/Python.app/Contents/MacOS/Python")
+        shutil.copy(framework if framework.exists() else sys.executable, binary)
+        if framework.exists():
+            # macOS kills a copy whose signature belongs to its app bundle.
+            subprocess.run(
+                ["/usr/bin/codesign", "--force", "--sign", "-", str(binary)],
+                check=True,
+                timeout=30,
+            )
         command = shlex.join([str(binary), "-S", "-c", "import time; time.sleep(30)"])
         home = shlex.quote(sys.base_prefix)
         self.command(f"stty raw -echo && PYTHONHOME={home} exec {command}")
