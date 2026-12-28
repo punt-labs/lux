@@ -216,9 +216,6 @@ class _FakeImgui(FloatBorderCalls):
     def get_current_context() -> SimpleNamespace:
         return SimpleNamespace(hovered_window=None, nav_window=None, active_id=0)
 
-    def is_window_docked(self) -> bool:
-        return False
-
     def set_window_collapsed(self, _collapsed: bool) -> None: ...
 
     def end(self) -> None: ...

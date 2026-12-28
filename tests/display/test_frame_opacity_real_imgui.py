@@ -26,7 +26,6 @@ def context() -> Iterator[None]:
     io = imgui.get_io()
     io.set_ini_filename(None)
     io.display_size = imgui.ImVec2(1000.0, 800.0)
-    io.config_flags |= imgui.ConfigFlags_.docking_enable.value
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     yield
     imgui.destroy_context()

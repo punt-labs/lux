@@ -32,6 +32,24 @@ class RoomsContent:
     hand_sized: frozenset[PlaceKey] = frozenset()
     outdated: frozenset[PlaceKey] = frozenset()
 
+    @property
+    def covered(self) -> frozenset[PlaceKey]:
+        """Return the frames whose rect is exactly that of another in their Room.
+
+        Frames once docked together as tabs were saved so. Opened as windows of
+        their own they would hide each other, so all but the newest need another place.
+        A minimized frame is in no Room, and may be restored to any.
+        """
+        rooms = {p.place: p.room for p in self.layout.places}
+        taken: dict[Rect, set[str]] = {}
+        covered: set[PlaceKey] = set()
+        for place, rect in reversed(self.windows.items()):
+            room, others = rooms.get(place, ""), taken.setdefault(rect, set())
+            if others and (not room or {room, ""} & others):
+                covered.add(place)
+            others.add(room)
+        return frozenset(covered)
+
     def to_dict(self) -> dict[str, object]:
         """Return the file's form."""
         return {

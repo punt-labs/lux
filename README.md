@@ -86,7 +86,7 @@ lux ping
 - **Tables you can explore** --- search, filter, and open the details of a row without asking the agent again
 - **Apps from other tools** --- voice controls, music players, and tutorials can share the window
 - **Agents can read the screen** --- an agent can check exactly what Lux is showing, element by element, without a screenshot
-- **A tidy desktop** --- each result opens in its own frame; frames can be tabbed, docked, and closed, and new ones never steal focus
+- **A tidy desktop** --- each result opens in its own frame; frames can be moved, tiled, minimized to the bottom bar, and closed, and new ones never steal focus
 - **Display recovery** --- reopening the window restores scenes still held by the running Hub
 - **Themes** --- Dark (the default) and Light, chosen from the menu; the whole screen and open terminals follow
 - **Fonts** --- Lux > Fonts sets the typeface and size of the interface (Inter or the system sans) and of terminals (JetBrains Mono, Inconsolata or the system monospace), at once and across restarts

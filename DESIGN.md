@@ -11034,9 +11034,13 @@ markdown still tile; only the sender knows a frame is a panel.
    takes its seed. A frame that was a tile and is freed by turning tiling off
    takes the placement a new free frame gets (cascade slot, declared or content
    size), once, because ImGui kept the tile's rect.
-   While tiling is on, frame windows take no ImGui dock targets (`no_docking`
-   on every frame window), so a floating frame cannot be snapped into another
-   frame as a tab or split; with tiling off docking is unchanged.
+   A floating frame never joins another as a tab or split, with tiling on or off
+   (amended 2026-12-27, PL-2670; it could with tiling off). ImGui docking is
+   turned off, so dropping a frame on another, or on the desktop, only moves it.
+   Of frames saved docked together as tabs, which share one rect, the newest
+   returns to it and each other opens as a new frame.
+   A frame dragged down stops with its title bar just above the bottom bar, which
+   covers every frame, so it can always be dragged back.
 5. Floating frames, both kinds (floating by default and floated by key), are
    always above every tile in the front-to-back order, even when a tile was
    just clicked or selected by key or arrived after the float. Overlapping
@@ -11044,7 +11048,7 @@ markdown still tile; only the sender knows a frame is a panel.
    ImGui orders them. After every frame has begun, `WindowPlacement.raise_floats`
    lifts each float above the tiles, back to front by focus order. ImGui's
    `no_bring_to_front_on_focus` flag was tried and rejected: on a tile it
-   leaves the window behind the docking host, so a new tile is never painted.
+   leaves the window behind the desktop, so a new tile is never painted.
    A full-screen tile hides every other frame, floats included, as DES-129
    section 3 already has it. With tiling off every frame is free and nothing
    changes. Hover focus (`TileLayout` selecting the tile under the pointer) is
