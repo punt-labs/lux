@@ -1,0 +1,98 @@
+"""luxd's ``/wake`` route: the notice connection of one Claude Code process."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from typing import TYPE_CHECKING, ClassVar, Self, final
+
+from starlette.routing import WebSocketRoute
+
+from punt_lux.hub import hub_lifecycle
+from punt_lux.hub.inbox_registry import registry
+from punt_lux.hub.wake_channel import WakeChannel
+from punt_lux.hub.wake_lease import WakeLease
+from punt_lux.kernel.claude_process import ClaudeProcess
+from punt_lux.kernel.client_host import ClientHost
+from punt_lux.kernel.peer_text import PeerText
+from punt_lux.wire.model.scope import Scope
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+    from starlette.websockets import WebSocket
+
+    from punt_lux.hub.client_lifecycle import ClientLifecycle
+    from punt_lux.hub.inbox_registry import InboxRegistry
+
+__all__ = ["WAKE_PATH", "WakeTransport"]
+
+logger = logging.getLogger(__name__)
+
+WAKE_PATH = "/wake"
+
+_POLICY_VIOLATION = 1008
+# The subprotocol an MCP WebSocket client offers, mcp-proxy among them.
+_SUBPROTOCOL = "mcp"
+
+
+@final
+class WakeTransport:
+    """Mounts ``/wake`` and serves one channel per connection."""
+
+    # Far inside every lease length a session holds.
+    RENEW_SECONDS: ClassVar[float] = 15.0
+
+    _lifecycle: ClientLifecycle
+    _inboxes: InboxRegistry
+    _renew_every: float
+    __slots__ = ("_inboxes", "_lifecycle", "_renew_every")
+
+    def __new__(
+        cls,
+        lifecycle: ClientLifecycle,
+        inboxes: InboxRegistry,
+        renew_every: float,
+    ) -> Self:
+        """Bind the route to the sessions it keeps and the inboxes it watches."""
+        self = super().__new__(cls)
+        self._lifecycle = lifecycle
+        self._inboxes = inboxes
+        self._renew_every = renew_every
+        return self
+
+    @classmethod
+    def for_hub(cls) -> Self:
+        """Wire the transport over the Hub's process singletons."""
+        return cls(hub_lifecycle, registry, cls.RENEW_SECONDS)
+
+    def mount(self, app: FastAPI) -> None:
+        """Add the ``/wake`` WebSocket route to the parent app."""
+        app.router.routes.append(WebSocketRoute(WAKE_PATH, self._endpoint, name="wake"))
+
+    async def _endpoint(self, websocket: WebSocket) -> None:
+        """Serve a notice connection that names a well-formed process."""
+        declared = websocket.query_params.get(ClaudeProcess.PARAMETER, "")
+        try:
+            connection = ClaudeProcess(declared).connection_id
+        except ValueError:
+            logger.warning(
+                "refusing a wake connection with a malformed process value: %s",
+                PeerText(declared).logged(),
+            )
+            await websocket.close(code=_POLICY_VIOLATION)
+            return
+        offered = websocket.scope.get("subprotocols", ())
+        await websocket.accept(
+            subprotocol=_SUBPROTOCOL if _SUBPROTOCOL in offered else None
+        )
+        scope = Scope.observed(connection, ClientHost.of_connection(websocket))
+        lease = asyncio.create_task(
+            WakeLease(self._lifecycle, scope, self._renew_every).run()
+        )
+        try:
+            await WakeChannel(websocket, connection, self._inboxes).run()
+        finally:
+            lease.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await lease

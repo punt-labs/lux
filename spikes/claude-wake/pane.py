@@ -56,7 +56,14 @@ class Rig:
 class Pane:
     """One Claude Code session in a tmux window."""
 
-    def __init__(self, rig: Rig, name: str, *extra: str) -> None:
+    def __init__(
+        self,
+        rig: Rig,
+        name: str,
+        *extra: str,
+        plugin: str = "claude-wake",
+        allowed: str = TOOL,
+    ) -> None:
         self.rig, self.name = rig, name
         claude = (
             "claude",
@@ -64,8 +71,8 @@ class Pane:
             "--permission-mode=manual",
             "--setting-sources=project,local",
             f"--plugin-dir={rig.work / 'plugin'}",
-            f"--allowedTools={TOOL}",
-            "--dangerously-load-development-channels=plugin:claude-wake@inline",
+            f"--allowedTools={allowed}",
+            f"--dangerously-load-development-channels=plugin:{plugin}@inline",
             *extra,
         )
         size = ("-x", "200", "-y", "50", "-c", str(rig.work / "checkout"))
@@ -90,13 +97,20 @@ class Pane:
         """Answer the start-up dialogs, then wait for the tool list."""
         before = self.rig.count("method", "tools/list")
 
+        self.answer_dialogs(
+            lambda: self.rig.count("method", "tools/list") > before, "tool list"
+        )
+
+    def answer_dialogs(self, done: Callable[[], bool], what: str) -> None:
+        """Press Enter on each start-up dialog until done."""
+
         def ready() -> bool:
             if any(dialog in self.screen() for dialog in DIALOGS):
                 self.rig.tmux("send-keys", "-t", self.name, "Enter")
                 time.sleep(2)
-            return self.rig.count("method", "tools/list") > before
+            return done()
 
-        self.wait(ready, "tool list")
+        self.wait(ready, what)
         time.sleep(4)
 
     def ask(self) -> None:

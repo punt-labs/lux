@@ -1,0 +1,164 @@
+"""A click reaches the notice socket of the session that asked, and no other.
+
+These drive luxd's assembled app over a real port: a real MCP tool session that
+declares its Claude Code process, and a real WebSocket speaking MCP to /wake.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from collections.abc import AsyncGenerator, Generator
+from contextlib import asynccontextmanager, contextmanager
+
+import anyio
+import httpx2
+import pytest
+import uvicorn
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+from websockets.asyncio.client import ClientConnection, connect
+
+from punt_lux.hub import hub_lifecycle
+from punt_lux.hub.inbox import offer
+from punt_lux.hub.luxd import build_app
+from punt_lux.hub.wake_transport import WakeTransport
+from punt_lux.kernel.claude_process import ClaudeProcess
+from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.wire.model.ids import Topic
+from punt_lux.wire.model.messages.observer import ObserverMessage
+
+pytestmark = pytest.mark.integration
+
+
+@contextmanager
+def _running_luxd() -> Generator[int]:
+    config = uvicorn.Config(build_app(), host="127.0.0.1", port=0, log_level="warning")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=lambda: anyio.run(server.serve), daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert server.started
+        yield server.servers[0].sockets[0].getsockname()[1]
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+
+
+@asynccontextmanager
+async def _tools(port: int, process: str) -> AsyncGenerator[ClientSession]:
+    headers = {ClaudeProcess.HEADER: process}
+    url = f"http://127.0.0.1:{port}/mcp"
+    async with (
+        httpx2.AsyncClient(headers=headers) as http,
+        streamable_http_client(url, http_client=http) as (read, write),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+        yield session
+
+
+@asynccontextmanager
+async def _notices(port: int, process: str) -> AsyncGenerator[ClientConnection]:
+    url = f"ws://127.0.0.1:{port}/wake?process={process}"
+    async with connect(url, subprotocols=["mcp"]) as socket:  # type: ignore[list-item]
+        request = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18"},
+        }
+        await socket.send(json.dumps(request))
+        reply = json.loads(await socket.recv())
+        assert "claude/channel" in reply["result"]["capabilities"]["experimental"]
+        initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+        await socket.send(json.dumps(initialized))
+        yield socket
+
+
+def _click(process: str) -> bool:
+    """Deliver what a menu click delivers to the session's inbox."""
+    message = ObserverMessage(topic=Topic("lux.menu"), payload={"item": "go"})
+    return offer(ConnectionId(process), message)
+
+
+async def _next(socket: ClientConnection, seconds: float = 3) -> str | None:
+    with anyio.move_on_after(seconds):
+        return str(json.loads(await socket.recv())["method"])
+    return None
+
+
+_NOTICE = "notifications/claude/channel"
+
+
+def test_a_click_notifies_only_the_session_it_is_for() -> None:
+    mine, other = "claude-lux.101.a", "claude-lux-dev.101.a"
+
+    async def _drive(port: int) -> tuple[str | None, str | None]:
+        async with (
+            _tools(port, mine) as a,
+            _tools(port, other) as b,
+            _notices(port, mine) as first,
+            _notices(port, other) as second,
+        ):
+            await a.call_tool("topic_subscribe", {"topic": "t"})
+            await b.call_tool("topic_subscribe", {"topic": "t"})
+            assert _click(mine)
+            return await _next(first), await _next(second, 0.5)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == (_NOTICE, None)
+
+
+def test_a_session_idle_past_its_lease_still_wakes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process = "claude-lux.102.a"
+    monkeypatch.setattr("punt_lux.hub.session_lease._UNIDENTIFIED_TTL", 1.0)
+    monkeypatch.setattr(WakeTransport, "RENEW_SECONDS", 0.2)
+
+    async def _drive(port: int) -> str | None:
+        async with _tools(port, process) as session:
+            await session.call_tool("topic_subscribe", {"topic": "t"})
+            async with _notices(port, process) as socket:
+                await anyio.sleep(1.6)
+                hub_lifecycle.depart_lapsed(frozenset())
+                assert _click(process)
+                return await _next(socket)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == _NOTICE
+
+
+def test_a_session_that_left_and_came_back_still_wakes() -> None:
+    process = "claude-lux.103.a"
+
+    async def _drive(port: int) -> str | None:
+        async with (
+            _tools(port, process) as session,
+            _notices(port, process) as socket,
+        ):
+            await session.call_tool("topic_subscribe", {"topic": "t"})
+            hub_lifecycle.depart(ConnectionId(process))
+            await session.call_tool("topic_subscribe", {"topic": "t"})
+            assert _click(process)
+            return await _next(socket)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == _NOTICE
+
+
+@pytest.mark.parametrize("process", ["", "claude-lux.1", "claude-lux.1.a\n", "x.1.a"])
+def test_a_malformed_process_value_is_refused(process: str) -> None:
+    client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect("/wake", params={"process": process}),
+    ):
+        pass

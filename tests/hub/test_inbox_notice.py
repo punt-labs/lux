@@ -133,7 +133,7 @@ def test_cancelled_receive_rearms_a_notice_but_a_completed_wait_never_does() -> 
     asyncio.run(exercise())
 
 
-def test_displaced_socket_and_expired_inbox_cannot_notify_a_successor() -> None:
+def test_a_displaced_socket_is_silent_and_a_watch_outlives_its_inbox() -> None:
     async def exercise() -> None:
         registry = InboxRegistry()
         outbound: asyncio.Queue[ServerFrame | InboxNotice] = asyncio.Queue()
@@ -154,7 +154,7 @@ def test_displaced_socket_and_expired_inbox_cannot_notify_a_successor() -> None:
             replacement = registry.ensure(_OWNER)
         replacement.put(_MESSAGE)
         assert await asyncio.wait_for(outbound.get(), 2) is new
-        assert registry.sample(_OWNER, new) is None
+        assert registry.sample(_OWNER, new) == InboxFrame(revision=3, pending=True)
         assert await replacement.take(0) == _MESSAGE
         assert outbound.empty()
 

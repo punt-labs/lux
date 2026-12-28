@@ -89,9 +89,12 @@ class InboxRegistry:
             return old
 
     def drop(self, key: ConnectionId) -> None:
-        """Retire the listener and end pending waits on departure."""
+        """Close the inbox on departure; the watch waits for the next one.
+
+        A socket can outlive the session it watches, so only its own
+        :meth:`unwatch` removes it.
+        """
         with self._lock:
-            self._watches.pop(key, None)
             inbox = self._boxes.pop(key, None)
         if inbox is not None:
             inbox.close()

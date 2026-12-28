@@ -56,3 +56,37 @@ A broken helper never costs the tools. A hung one delays them by about 9 s.
 Pair on the Claude Code process, not the session id. A session id is wrong
 after `/clear`. In the last case A and C were both running and both channel
 servers reported `a409acaf`, so a session id would have named two sessions.
+
+## The shipped pieces, end to end
+
+Three runs with Claude Code 2.1.358 and haiku, using the plugin's own manifest
+and scripts, on 2026-12-27.
+
+`lux_wake.py <work dir>` against a demo stack: two sessions each showed a window
+with a button, and one button was clicked.
+
+```text
+=== both idle; clicking the button in session a's window
+=== clicked (44, 84) in window 2097165 'Lux'
+=== a woke, 6s after the click
+=== b stayed idle: True
+
+<- lux-notices: Lux: input is waiting. Call the lux topic_recv tool until i...
+* WOKE event:wake.a:{"by": "a"}
+```
+
+`lux_wake.py <work dir> --no-proxy`, the notice server unable to find mcp-proxy:
+
+```text
+=== without mcp-proxy the session subscribed and showed its window
+```
+
+`idle_reap.py <work dir> <port>`, the MCP library's 30-minute idle reap cut to
+10 seconds. Claude Code holds its event stream open, which the library counts as
+a request in flight, so the tool session is not reaped.
+
+```text
+=== sessions after 45s idle: 1
+=== delivered: True
+=== woke after idling past the reap
+```
