@@ -75,7 +75,8 @@
   steps of one point. The menu stays open while you try sizes, and floating frames
   sized to their content or their picture are fitted again. It replaces Increase
   Font and Decrease Font. Your choices are kept across restarts. A `font_scale`
-  saved by an earlier version is ignored, with a warning in `lux error ls`.
+  saved by an earlier version sets the size until you choose one, so text stays as
+  large as it was.
 - Choose the terminal's font and size under Lux ▸ Fonts too: JetBrains Mono,
   Inconsolata or the system monospace (Menlo on macOS), in steps of one point and
   apart from the interface's size. A change shows at once in every open terminal.

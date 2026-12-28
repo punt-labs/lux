@@ -12602,3 +12602,28 @@ log says when the lookup and the declared name differ.
 The Display keys a Hub's frames by the name it declared, so a second name would
 be a second Hub. *Only move the lookup before the connection.* The restart still
 waited for it.
+
+## DES-160: An Earlier `font_scale` Sets the Interface Size
+
+**Amends** DES-152, point 10 and its first consequence, which left a saved
+`font_scale` unconverted.
+
+**Problem.** A person who had enlarged Lux's text with Increase Font had
+`font_scale` in `display.toml`. After the upgrade the text shrank to the default
+size, with only a warning in `lux error ls`. A choice somebody made is to stay in
+force through an upgrade.
+
+**Decision.**
+
+1. When the file has a `font_scale` and no `interface_size`, the interface size is
+   the default size times that scale, to the nearest half point and inside the
+   range the Fonts menu allows.
+2. An `interface_size` in the file wins, so a size chosen later is the one kept.
+   The old key then has no effect and gives no warning.
+3. The size is worked out at each start and is not written to the file. The file
+   still holds only what somebody chose.
+4. A `font_scale` outside 0.5 to 3.0, which no version could have saved, is a key
+   that is no setting, as before.
+
+**Alternatives rejected.** *Rewrite the file at the first start:* it adds a write
+nobody asked for, and a failed one would need its own handling.
