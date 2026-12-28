@@ -1,4 +1,4 @@
-"""A restarted Display pauses the terminals an earlier one showed, and no other."""
+"""A fresh Display pauses every terminal older than itself, and no newer one."""
 
 from __future__ import annotations
 
@@ -23,28 +23,29 @@ from tests.display.test_room_naming_real_imgui import press, type_text
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
 _HERE = HubId("hub.example.com", 4242)
 
 
 class _Display:
-    """One Display's terminals across restarts, and what each shell was sent."""
+    """A daemon's terminals across Displays, and what each shell was sent."""
 
     def __init__(
-        self, imgui_display: RealImguiPopups, record: Path, patch: pytest.MonkeyPatch
+        self, imgui_display: RealImguiPopups, patch: pytest.MonkeyPatch
     ) -> None:
-        self.imgui = imgui_display
-        self._record, self._patch = record, patch
+        self.imgui, self._patch = imgui_display, patch
+        self._now = 1000.0
+        self._born: dict[str, float] = {}
         self._sent: dict[str, list[Frame]] = {}
         self._sessions: dict[str, RemoteSession] = {}
         self.restart()
 
     def restart(self) -> None:
-        """Replace everything a Display process holds; the record stays on disk."""
+        """Replace everything a Display process holds; nothing is left on disk."""
         self.close()
         self._sessions = {}
-        self._pauses = InputPauses(self._record)
+        self._now += 60.0
+        self._pauses = InputPauses(clock=lambda: self._now)
         self._pools = RemotePools(Handoff.detached(), self._pauses)
         self._patch.setattr(RemoteSessions, "_pools", self._pools)
         self._patch.setattr(RemoteSessions, "get", self.session)
@@ -56,7 +57,7 @@ class _Display:
                 name,
                 sent.append,
                 host=name,
-                pauses=self._pauses,
+                pauses=self._pauses.for_hub(_HERE),
             )
         return self._sessions[name]
 
@@ -66,10 +67,13 @@ class _Display:
         self.imgui.frames(2)
 
     def attach(self, name: str) -> None:
-        """Send ``name``'s screen, as the daemon does on every attach."""
+        """Answer ``name``'s attach, as the daemon that started it does."""
         data = encode_binary(tracked_terminal(20, 4))
         session = self.session(name)
-        session.begin(
+        self._now += 1.0
+        born = self._born.setdefault(name, self._now - 0.5)
+        session.request(1)
+        session.attached(
             {
                 "session": name,
                 "position": 0,
@@ -81,6 +85,7 @@ class _Display:
                 "channel": 1,
                 "ended": False,
                 "exit_code": None,
+                "age_s": self._now - born,
             }
         )
         session.receive(Frame(1, FrameKind.SNAPSHOT, data))
@@ -116,13 +121,13 @@ class _Display:
 
 
 @pytest.fixture
-def desk(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[_Display]:
-    """Return a restarted Display whose one terminal held half a command before."""
+def desk(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Display]:
+    """Return a fresh Display whose one terminal already holds half a command."""
     monkeypatch.setattr(Painter, "paint", Mock())
     imgui_display = RealImguiPopups(monkeypatch)
     imgui_display.declare(_HERE, "here-id")
     imgui_display.declare(OTHER_HUB, "neighbour-id")
-    display = _Display(imgui_display, tmp_path / "shown.json", monkeypatch)
+    display = _Display(imgui_display, monkeypatch)
     display.show("old")
     display.attach("old")
     display.click("old")
@@ -166,23 +171,29 @@ def test_a_new_terminal_is_not_paused(desk: _Display) -> None:
     assert desk.typed("old") == b""
 
 
-def test_every_restored_terminal_waits_for_the_chord(desk: _Display) -> None:
-    desk.show("new", OTHER_HUB)
-    desk.attach("new")
+@pytest.mark.parametrize(("first", "peer"), [("old", "other"), ("other", "old")])
+def test_resuming_one_restored_terminal_leaves_its_peer_paused(
+    desk: _Display, first: str, peer: str
+) -> None:
+    desk.show("other", OTHER_HUB)
+    desk.attach("other")
     desk.restart()
     desk.attach("old")
-    desk.attach("new")
+    desk.attach("other")
 
-    for name in ("old", "new"):
-        desk.click(name)
-        desk.type()
-        assert desk.typed(name) == b""
+    desk.click(first)
+    desk.resume()
+    assert (desk.typed(first), desk.typed(peer)) == (b"", b"")
+    desk.type()
+    assert (desk.typed(first), desk.typed(peer)) == (b"ab\r", b"")
 
-    desk.resume()  # both are on screen, so one chord answers both notices
-    for name in ("old", "new"):
-        desk.click(name)
-        desk.type()
-        assert desk.typed(name) == b"ab\r"
+    desk.click(peer)
+    desk.type()
+    assert desk.typed(peer) == b""  # still waiting for its own chord
+    desk.resume()
+    assert (desk.typed(first), desk.typed(peer)) == (b"", b"")
+    desk.type()
+    assert (desk.typed(first), desk.typed(peer)) == (b"", b"ab\r")
 
 
 def test_a_screen_sent_again_after_resuming_does_not_pause(desk: _Display) -> None:

@@ -103,6 +103,9 @@ class MidSequenceSession:
             self._name, self._pos, 80, 24, "test", b"screen", SnapshotEncoding.VT
         )
 
+    def lifetime(self) -> dict[str, object]:
+        return {}
+
     def describe(self) -> dict[str, object]:
         return dict(IDLE)
 

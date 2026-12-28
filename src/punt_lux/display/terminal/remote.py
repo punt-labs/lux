@@ -10,7 +10,7 @@ from typing import Self, cast
 
 from imgui_bundle import ImVec2, imgui
 
-from punt_lux.display.terminal.input_pauses import InputPauses
+from punt_lux.display.terminal.input_pauses import HubInputPauses
 from punt_lux.display.terminal.pane_input import PaneInput
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.view import TerminalView
@@ -49,7 +49,7 @@ class RemoteSession:
         colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
         *,
         host: str,
-        pauses: InputPauses | None = None,  # PY-TS-14 OK: None is its own, unsaved
+        pauses: HubInputPauses | None = None,  # PY-TS-14 OK: None pauses on its own
     ) -> Self:
         AttachRequest(1, name)  # apply the daemon's public boundary locally
         self = super().__new__(cls)
@@ -63,7 +63,7 @@ class RemoteSession:
         self._channel = 0
         self._transfer = SnapshotTransfer(name)
         self._shown_at = 0.0
-        self._input = PaneInput(pauses or InputPauses(None), name)
+        self._input = PaneInput(pauses or HubInputPauses.alone(), name)
         self._is_resyncing = False
         return self
 
@@ -115,8 +115,14 @@ class RemoteSession:
         return f"Terminal {self._name} on {self._host}: {self.status}"
 
     def request(self, request_id: int) -> AttachRequest:
+        self._input.asked()
         cols, rows = self._view.size
         return AttachRequest(request_id, self._name, cols, rows)
+
+    def attached(self, reply: dict[str, object]) -> None:
+        """Take the daemon's answer to an attach: judge the terminal, then show it."""
+        self._input.attached(reply.get("age_s"))
+        self.begin(reply)
 
     def begin(self, metadata: dict[str, object]) -> None:
         self._transfer.begin(metadata)

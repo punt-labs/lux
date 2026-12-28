@@ -29,7 +29,7 @@ from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
-    from punt_lux.display.terminal.input_pauses import InputPauses
+    from punt_lux.display.terminal.input_pauses import HubInputPauses
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.messages.menu import ThemeName
     from punt_lux.wire.stream.rename_request import RenameAnswer
@@ -51,13 +51,13 @@ class RemotePool:
     _theme: ThemeName
     _is_dressed: bool  # ``_theme`` is the Display's own, not the default
     _colours: TerminalColours
-    _pauses: InputPauses | None  # the Display's one, shared by every Hub's pool
+    _pauses: HubInputPauses | None  # this Hub's among the Display's
 
     def __new__(
         cls,
         handoff: Handoff,
         hub: HubId,
-        pauses: InputPauses | None = None,  # PY-TS-14 OK: None is each its own
+        pauses: HubInputPauses | None = None,  # PY-TS-14 OK: None is each its own
     ) -> Self:
         self = super().__new__(cls)
         self._host = hub.hostname

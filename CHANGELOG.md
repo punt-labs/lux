@@ -150,13 +150,15 @@
 
 - Typing across a terminal reconnect no longer sends the rest of a command,
   or Enter, to a shell. If a key is discarded because a terminal is unavailable,
-  every terminal pauses and says so; press Ctrl+Shift+Space to type again.
-  Nothing is replayed. A reconnect you did not type across needs no action.
-  Keys typed while a resize makes the service send the screen again are now
-  delivered instead of dropped.
-  A restarted Display also pauses each terminal an earlier one showed, because
-  keys pressed while it was not running are lost; press Ctrl+Shift+Space once
-  you have checked the line. Terminals opened afterwards are not paused.
+  every terminal pauses and says so. Press Ctrl+Shift+Space in a terminal to
+  resume that one. Nothing is replayed. A reconnect you did not type across
+  needs no action. Keys typed while a resize makes the service send the screen
+  again are now delivered instead of dropped. When the Display starts, every
+  terminal already running is paused the same way, on any machine or profile,
+  because keys pressed before then are lost; terminals opened afterwards are not.
+  Restart the terminal service (`lux terminal restart`) with this release: an
+  older one cannot say how old a terminal is, so all of its terminals start
+  paused.
 - A terminal opened under a remote Hub no longer fails with "unknown session".
   Terminal errors now name the Hub, including when it has no terminal
   connection to the Display.

@@ -12848,7 +12848,7 @@ later. *Match the restart by host and frame id:* a second Hub on the host
 serving the same ids would replace the lost terminal. *Match by session id:* it
 is the daemon's, and two Hubs can show one daemon's sessions.
 
-## DES-165: One Lost Key Pauses Every Terminal Until the User Resumes
+## DES-165: A Terminal That May Hold Part of a Line Pauses Until the User Resumes It
 
 **Status:** PROPOSED
 
@@ -12859,34 +12859,46 @@ discarded).
 
 **Context.** Keys typed while a terminal was reattaching were dropped, and the
 rest of the same typing reached the shell once it was ready: a command without
-its beginning, followed by Enter.
+its beginning, followed by Enter. A Display process that starts again cannot
+even know whether keys were typed while it was not running.
 
 **Decision.**
 
 1. A key discarded because a terminal on screen cannot take it pauses input to
    every terminal of the Display. So does a lost connection with input that no
    output followed.
-2. A newly ready screen takes no keys for its first two frames.
-3. Only Ctrl+Shift+Space resumes, where a ready terminal shows the notice, and
-   only once every key is up. Nothing is buffered or replayed.
-4. A screen being sent again on the same stream stays up and takes input.
-5. A Display records the session id of every screen it shows. A new Display
-   process starts each recorded terminal paused on its own, until
-   Ctrl+Shift+Space while it is on screen. Keys that terminal refuses do not
-   pause the others, so a terminal created afterwards is never delayed.
+2. A terminal that was already running when the Display process started is
+   paused at its first attach. The owning terminal daemon stamps each session
+   with its start on a clock that counts sleep, and reports the session's age
+   in the attach reply. The Display compares it with how long it had run when
+   it sent the request; an age at least that long, or no age, pauses. Only ages
+   cross machines, never clock readings. Later attaches judge nothing.
+3. A terminal is its owning Hub's: the same session id under another Hub is
+   judged and paused separately.
+4. A newly ready screen takes no keys for its first two frames.
+5. Each pause is one terminal's. Only Ctrl+Shift+Space resumes it, while it has
+   the keyboard and is ready, and only once every key is up. It never resumes
+   another terminal. Nothing is buffered or replayed.
+6. A screen being sent again on the same stream stays up and takes input.
 
 The model is `docs/specs/terminal_input_hold.tex`.
 
 **Alternatives rejected.** *A timed quiet period:* a pause in typing is not a new
 command. *Resume on Enter:* Enter is what must not get through. *Pause only the
 terminal that lost the key:* typing can move to another shell mid-command.
+*One chord for every paused terminal:* it releases a line the user has not
+looked at; a two-pane lab run delivered Enter to the second shell that way.
 *A resume button:* Space or Enter on a focused button would resume by accident.
 *Pause after a restart only if a key is seen:* keys pressed while no window
-exists are never seen, and live traces leaked a command suffix and a lone Enter.
-*Ask the terminal daemon whether a session had a viewer:* it changes the stream
-protocol and needs the daemon restarted, which ends its shells.
+exists are never seen. *A record on the Display of the terminals it showed:* a
+new machine, a new profile, the first start after an upgrade or an unreadable or
+full record admits input. *Ask whether a session ever had a viewer:* a second
+Display would pause a new terminal, and one never viewed would not pause.
 
 **Consequences.** A new terminal typed into before it is ready also pauses.
 Unrelated output can hide an in-flight loss. Every Display restart costs one
-chord, even when nothing was typed. The record is local to one Display, so a
-Display without it pauses no restored terminal.
+chord for each existing terminal, even when nothing was typed. A terminal daemon
+from before this change reports no age, so all its terminals start paused, new
+ones included, until it is restarted on new code; sessions it carries over stay
+of unknown age. A terminal opened within one network round trip of the Display
+starting may be taken for an older one.

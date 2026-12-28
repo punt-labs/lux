@@ -1,4 +1,4 @@
-"""The shared pause's state, apart from the keys that only imgui reports.
+"""A terminal pause's state, apart from the keys that only imgui reports.
 
 The keyboard paths are driven through real ImGui in
 ``tests/display/test_lost_terminal_real_imgui.py``.

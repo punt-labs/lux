@@ -42,7 +42,10 @@ class _Shells:
         if name not in self._sessions:
             sent = self._sent.setdefault(name, [])
             self._sessions[name] = RemoteSession(
-                name, sent.append, host=name, pauses=self._pauses
+                name,
+                sent.append,
+                host=name,
+                pauses=self._pauses.for_hub(HubId.stub()),
             )
             self._sessions[name]._phase = RemotePhase.READY
         return self._sessions[name]
@@ -99,7 +102,7 @@ def shells(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Shells]:
     display.declare(_HERE, "here-id")
     display.declare(_RESTARTED, "here-id")
     display.declare(_NEIGHBOUR, "neighbour-id")
-    pauses = InputPauses(None)
+    pauses = InputPauses()
     desk = _Shells(display, pauses)
     pools = RemotePools(Handoff.detached(), pauses)
     monkeypatch.setattr(RemoteSessions, "_pools", pools)
@@ -376,8 +379,35 @@ def test_a_loss_pauses_the_other_shell_too(shells: _Shells) -> None:
     assert shells.typed("there") == b""
 
     shells.resume()
+    assert shells.typed("there") == b""
     shells.type()
     assert shells.typed("there") == b"ab\r"
+
+
+@pytest.mark.parametrize(("first", "peer"), [("here", "there"), ("there", "here")])
+def test_resuming_after_a_loss_never_resumes_the_other_shell(
+    shells: _Shells, first: str, peer: str
+) -> None:
+    shells.display.click_in("here", dx=60, dy=60)
+    shells.type()
+    shells.typed("here")
+    shells.session("here").disconnected("gone")
+    shells.session("here")._phase = RemotePhase.READY
+    shells.display.frames(6)
+
+    shells.display.click_in(first, dx=60, dy=60)
+    shells.resume()
+    assert (shells.typed(first), shells.typed(peer)) == (b"", b"")
+    shells.type()
+    assert (shells.typed(first), shells.typed(peer)) == (b"ab\r", b"")
+
+    shells.display.click_in(peer, dx=60, dy=60)
+    shells.type()
+    assert shells.typed(peer) == b""  # still waiting for its own chord
+    shells.resume()
+    assert (shells.typed(first), shells.typed(peer)) == (b"", b"")
+    shells.type()
+    assert (shells.typed(first), shells.typed(peer)) == (b"", b"ab\r")
 
 
 def test_input_no_output_followed_pauses_at_a_disconnect(shells: _Shells) -> None:
