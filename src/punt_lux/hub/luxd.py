@@ -8,10 +8,8 @@ Domain state lives in ``punt_lux.hub``; this module bootstraps transport.
 
 from __future__ import annotations
 
-import argparse
 import logging
 import os
-import ssl
 import sys
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -23,16 +21,14 @@ from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
 from punt_lux.hub.cross_host_link import CrossHostEndpoint
+from punt_lux.hub.hub_command import run_hub_command
 from punt_lux.hub.loopback_guard import LoopbackGuard
 from punt_lux.hub.mcp_transport import McpHttpTransport
 from punt_lux.hub.transport_policy import LoopbackTransportPolicy
 from punt_lux.hub.wake_transport import WakeTransport
 from punt_lux.hub.ws_transport import HubListenTransport
 from punt_lux.kernel.hub_defaults import DEFAULT_HUB_PORT
-from punt_lux.kernel.logging_config import process_diagnostics
 from punt_lux.rest import HubHealth, RestSurface
-from punt_lux.service.proctitle import set_process_title
-from punt_lux.trust.display_tls_settings import DisplayTlsSettings
 
 logger = logging.getLogger(__name__)
 
@@ -188,22 +184,4 @@ def serve(
 
 def main() -> None:
     """Boot the Hub daemon and its HTTP MCP server with shared diagnostics."""
-    parser = argparse.ArgumentParser(description="Lux session hub daemon")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind address")
-    parser.add_argument("--port", type=int, default=DEFAULT_HUB_PORT, help="Bind port")
-    DisplayTlsSettings.add_arguments(parser)
-    args = parser.parse_args()
-    try:
-        tls = DisplayTlsSettings.from_args(args)
-        remote_display = (
-            None
-            if tls is None
-            else CrossHostEndpoint(
-                tls.host, tls.port, tls.context(ssl.Purpose.SERVER_AUTH)
-            )
-        )
-    except (OSError, ValueError) as exc:
-        parser.error(str(exc))
-    with process_diagnostics("daemon", "luxd-hub"):
-        set_process_title("luxd-hub")
-        serve(host=args.host, port=args.port, remote_display=remote_display)
+    run_hub_command(serve)
