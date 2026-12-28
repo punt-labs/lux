@@ -30,12 +30,15 @@ class TerminalRig:
     _link: TerminalLink
     _applier: OutboxApplier
 
-    def __new__(cls, path: Path) -> Self:
+    def __new__(cls, path: Path | None = None) -> Self:
         self = super().__new__(cls)
         self._handoff = Handoff.detached()
         self._pool = RemotePool(self._handoff)
         self._pool.wear("dark")
-        self._link = TerminalLink(self._handoff.inbox, lambda: path)
+        if path is None:
+            self._link = TerminalLink(self._handoff.inbox)
+        else:
+            self._link = TerminalLink(self._handoff.inbox, lambda: path)
         self._applier = OutboxApplier(
             outbox=self._handoff.outbox,
             inbox=self._handoff.inbox,

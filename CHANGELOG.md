@@ -55,6 +55,10 @@
 
 ### Changed
 
+- The Display routes terminal input, resize events, output, and snapshots through
+  the local Hub's terminal relay. The separate terminal daemon still owns the
+  shell processes.
+
 - Floating frames no longer dock to each other. With Tile Frames off, a frame
   dropped on another frame or on the desktop stays where you let go, at its own
   size. Frames that were docked open as separate floating frames. A frame
