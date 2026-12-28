@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from punt_lux.kernel.checkout import Checkout, Scope
 from punt_lux.service.display_mode_store import DisplayModeStore
 from punt_lux.service.enablement import Action, Enablement, Integration
-from punt_lux.service.repo_activation import Checkout, Scope
 from punt_lux.tools.repo_gate import RepoGate
 from punt_lux.tools.server import mcp as mcp
 from punt_lux.wire.operations import OpError

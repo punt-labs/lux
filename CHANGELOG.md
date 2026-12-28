@@ -52,9 +52,28 @@
   again. A picture in a tab, a column or a pane fills it, and one with a caption
   takes the room the text leaves. In a page that scrolls, the wheel scrolls the
   page.
+- Files, a file browser for each repository where Lux is enabled. Choose
+  Services ▸ your machine ▸ Files ▸ the repository: the tree is on the left and
+  the document on the right. Links between documents open, Back and Forward
+  return to where you were, and typing in the box above the tree finds a file.
+  It lists what git would show and never reads outside the repository. Lux
+  installs it as a login service; `lux-files uninstall` turns it off for good.
+- Side-by-side panes with a divider you can drag: a `columns` group with a
+  `split_ratio`. Lux remembers where you leave a divider, in tables with a detail
+  panel too, also after a Display restart.
+- A tree can have a box that finds its items as you type (`filter`).
+- A long path can be shortened from its start to fit its pane (`elide`). Resting
+  the pointer on it shows the whole text.
+- Markdown that is one code listing can take the room its pane has left
+  (`fill`), so a long source file scrolls by itself.
+- Markdown can keep hidden files out of its images and embeds (`sources.hidden`)
+  and find them beside the document (`sources.base`).
 
 ### Changed
 
+- A click anywhere on a tree row selects it, and a tree scrolls to a newly
+  selected row that is out of view. The selected row is easier to see.
+- `make restart` and `make reload` also restart a running Files.
 - A program started from a launcher closes its frame when it succeeds, however
   quickly it ends. A program that fails keeps its frame and output, as before.
   End a command that only prints with a pager, such as `df -h | less -+F`.
@@ -91,6 +110,8 @@
 
 ### Fixed
 
+- A click between two rows of a tree selects a row. Only the height of the text
+  took clicks before, so about three clicks in ten did nothing.
 - OpenCode stops sending cancellation notices for finished Lux operations
   when the conversation closes. Interrupting a pending receive still cancels it.
 - A tree beside other content no longer closes the Lux window when a folder with

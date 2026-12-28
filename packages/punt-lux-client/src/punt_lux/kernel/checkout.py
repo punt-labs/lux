@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, Self
 
@@ -20,7 +20,12 @@ PERSONAL = Path(".punt-labs/local/lux")
 class ActivationState:
     enabled: bool
     deciding_file: Path
-    notice: str | None = None
+    notice: str | None = None  # absent: the change left nothing to report
+
+    def with_note(self, line: str) -> Self:
+        """Return this state also reporting ``line``; an empty line adds nothing."""
+        notice = "\n".join(filter(None, (self.notice, line)))
+        return replace(self, notice=notice or None)
 
     def describe(self) -> str:
         state = "enabled" if self.enabled else "off"
@@ -94,6 +99,38 @@ class Checkout:
                 return ActivationState(enabled, candidate)
         return ActivationState(
             enabled=False, deciding_file=self.root / SHARED / "enabled"
+        )
+
+    @property
+    def is_linked_worktree(self) -> bool:
+        """Report whether this is an extra worktree of a repository.
+
+        Read from the files git keeps, so a poll over many checkouts starts no
+        process. A submodule also has a ``.git`` file but no ``commondir``.
+
+        Raises:
+            OSError: The ``.git`` file cannot be read.
+        """
+        pointer = self.root / ".git"
+        if not pointer.is_file():
+            return False
+        line = os.fsdecode(pointer.read_bytes()).removesuffix("\n")
+        return (self.root / line.removeprefix("gitdir: ") / "commondir").is_file()
+
+    @property
+    def belongs_on_list(self) -> bool:
+        """Report whether this folder is one of the enabled checkouts.
+
+        A linked worktree inherits a committed marker just by being created, so
+        it counts only once Lux was turned on there by hand.
+
+        Raises:
+            OSError: A marker or the ``.git`` file cannot be read.
+        """
+        if not self.state().enabled:
+            return False
+        return (
+            not self.is_linked_worktree or (self.root / PERSONAL / "enabled").exists()
         )
 
     def require_private(self, *paths: Path) -> None:

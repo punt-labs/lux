@@ -163,9 +163,12 @@ alone in a `scene_update`; it replaces that group and leaves the others.
 | Bigger or smaller text | `sizes` (`regular_size` in pixels, default the interface size: Inter at 14 px on Linux, 13 on macOS; `header_size_factors`, `code_size_factor`, `code_block_size_factor`) |
 | Know which heading was clicked | a `heading_clicked` handler |
 | Images from the user's disk, or `![[file]]` embeds | `sources.files_root` |
+| Refuse images and embeds whose path has a name starting with `.` | `sources.hidden`: `false` (default `true`, which allows them) |
+| Names that resolve from a folder below the root, such as the document's own | `sources.base`, relative to `files_root` |
 | Images from a web URL | `sources.image_urls` |
 | ```` ```csv ```` / ```` ```tsv ```` blocks as tables | `fenced` |
 | Text the user cannot select | `selectable: false` |
+| One long code listing that scrolls by itself in its pane | `fill: true`, with `content` that is a single fenced block |
 
 ```json
 {"kind": "markdown", "id": "doc", "content": "# Notes\n\nH~2~O and x^2^, see [[Release plan]].",
@@ -189,6 +192,14 @@ alone in a `scene_update`; it replaces that group and leaves the others.
 ```json
 {"kind": "markdown", "id": "plan", "content": "![chart](chart.png)\n\n![[intro.md]]",
  "sources": {"files_root": "/home/me/project/docs", "image_urls": false}}
+```
+
+To show `docs/guide.md` from a repository, set the root to the repository and the
+base to the document's folder, so `![](chart.png)` finds `docs/chart.png`:
+
+```json
+{"kind": "markdown", "id": "guide", "content": "![chart](chart.png)",
+ "sources": {"files_root": "/home/me/project", "base": "docs", "hidden": false}}
 ```
 
 ```json

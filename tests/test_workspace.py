@@ -27,6 +27,18 @@ def test_published_versions_and_exact_dependency_pins_agree() -> None:
         assert f"{name}=={project['version']}" in project["dependencies"]
 
 
+def test_files_is_versioned_and_pinned_with_the_release() -> None:
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    member = tomllib.loads(
+        (ROOT / "packages/punt-lux-files/pyproject.toml").read_text()
+    )["project"]
+    assert member["version"] == version
+    assert member["dependencies"] == [
+        f"punt-lux-client=={version}",
+        f"punt-service=={version}",
+    ]
+
+
 def test_service_has_only_standard_library_and_own_imports() -> None:
     project = tomllib.loads(
         (ROOT / "packages/punt-service/pyproject.toml").read_text()
@@ -54,13 +66,13 @@ def _manifests(root: Path) -> list[Path]:
         root / "pyproject.toml",
         *(
             root / "packages" / name / "pyproject.toml"
-            for name in ("punt-lux-client", "punt-service")
+            for name in ("punt-lux-client", "punt-service", "punt-lux-files")
         ),
     ]
     for index, path in enumerate(paths):
         path.parent.mkdir(parents=True, exist_ok=True)
         text = '[project]\nversion = "1.2.3"\n'
-        if index == 0:
+        if index in (0, 3):
             text += 'dependencies = ["punt-lux-client==1.2.3", "punt-service==1.2.3"]\n'
         path.write_text(text)
     return paths
@@ -68,7 +80,7 @@ def _manifests(root: Path) -> list[Path]:
 
 def test_release_operation_updates_all_versions_and_pins(tmp_path: Path) -> None:
     paths = _manifests(tmp_path)
-    assert synchronize(tmp_path, "2.0.0") == paths
+    assert sorted(synchronize(tmp_path, "2.0.0")) == sorted(paths)
     assert all(
         tomllib.loads(path.read_text())["project"]["version"] == "2.0.0"
         for path in paths
@@ -86,7 +98,7 @@ def test_invalid_release_input_never_partially_writes(
             paths[0].read_text().replace("punt-service==1.2.3", "punt-service>=1")
         )
     elif error == "member":
-        paths[-1].unlink()
+        paths[2].unlink()
     before = {path: path.read_text() for path in paths if path.exists()}
     with pytest.raises((ValueError, FileNotFoundError)):
         synchronize(tmp_path, "invalid" if error == "version" else "2.0.0")

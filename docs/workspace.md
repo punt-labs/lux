@@ -1,16 +1,17 @@
 # Published workspace
 
 The root project is `punt-lux`; the other published members are
-`packages/punt-lux-client` and `packages/punt-service`. All use `uv_build`.
-`uv sync --locked --extra display` installs all three editable distributions.
-`make build` builds all three wheels and source distributions
+`packages/punt-lux-client`, `packages/punt-service` and
+`packages/punt-lux-files` (the file browser). All use `uv_build`.
+`uv sync --locked --extra display` installs all four editable distributions.
+`make build` builds all four wheels and source distributions
 (`uv build --all-packages`) and runs `twine check` on them. `punt_lux` is a
 namespace package split across `punt-lux` and `punt-lux-client`, so no
 `punt_lux/__init__.py` belongs in any wheel.
 
 ## Release versions
 
-All three project versions and both exact internal dependency pins must agree.
+All four project versions and the exact internal dependency pins must agree.
 `tests/test_workspace.py` enforces this. Do not bump them for ordinary changes.
 
 The shared `punt release run` implementation bumps only the root
@@ -22,17 +23,19 @@ make sync-workspace-version
 ```
 
 Run it on the release branch after the root release bump and before the build
-gate; it synchronizes both members and exact root pins, then refreshes `uv.lock`.
-Include all three manifests and the lock in the release commit. If the shared
+gate; it synchronizes the members and exact pins, then refreshes `uv.lock`.
+Include all four manifests and the lock in the release commit. If the shared
 release driver has already reached the build, its version assertion fails
 closed: synchronize, commit the mirrors, then resume `punt release run` with
 `--resume-from build`. `make sync-workspace-version VERSION=X.Y.Z` can also
-perform the three-manifest version change as one operation. Plugin, installer
+perform the four-manifest version change as one operation. Plugin, installer
 and changelog mirrors remain the shared Phase 2's responsibility.
 
-Release CI builds all three distributions once and uploads one artifact per
-package. Each index publishes `punt-service`, `punt-lux-client`, and `punt-lux`
-in that order, using `testpypi` on TestPyPI and `release` on PyPI.
+Release CI builds all four distributions once and uploads one artifact per
+package. Each index publishes `punt-service`, `punt-lux-client`,
+`punt-lux-files` and `punt-lux` in that order, using `testpypi` on TestPyPI and
+`release` on PyPI. Each package needs its own Trusted Publisher on both indexes
+before its first release; without one its publish job fails.
 
 The PyPI service job waits for a TestPyPI install and import of `punt-service`.
 The client and Lux PyPI jobs wait for the full Lux TestPyPI smoke test.
@@ -40,8 +43,10 @@ To recover a partial release, fix the failure and select **Re-run failed jobs**
 on the original Actions run while its build artifacts are still available.
 Successful publish jobs are not rerun.
 
-Neither `punt-lux-client` nor `punt-service` declares a CLI entry point.
-Lux's scripts and extras live in the root `punt-lux` project. No publishing action is
+`punt-lux-files` declares the `lux-files` command, which installs into the
+same tool environment as `lux`. Neither `punt-lux-client` nor `punt-service`
+declares a CLI entry point. Lux's other scripts and its extras live in the root
+`punt-lux` project. No publishing action is
 required to test the workspace locally.
 
 ## Ratchets

@@ -1,0 +1,21 @@
+[project]
+name = "punt-lux-files"
+version = "0.41.0"
+description = "Browse one repository in Lux."
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Punt Labs" }]
+dependencies = [
+    "punt-lux-client==0.41.0",
+    "punt-service==0.41.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.14,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "punt_lux_files"
+
+[project.scripts]
+lux-files = "punt_lux_files.__main__:main"

@@ -79,6 +79,7 @@ def test_element_inspection_reports_resolved_props() -> None:
         "style": None,
         "tooltip": None,
         "color": "",
+        "elide": False,
     }
 
 
@@ -184,7 +185,13 @@ def test_inspect_scene_resolved_props_read_back_including_defaults() -> None:
         ],
     )
     text_props = _record(resp, "t1")["props"]
-    assert text_props == {"content": "hi", "style": None, "tooltip": None, "color": ""}
+    assert text_props == {
+        "content": "hi",
+        "style": None,
+        "tooltip": None,
+        "color": "",
+        "elide": False,
+    }
 
     # value=False and label="" are defaults the checkbox codec strips from the
     # wire dict; resolved_props must still report them.

@@ -13,6 +13,7 @@ resolution-markers = [
 members = [
     "punt-lux",
     "punt-lux-client",
+    "punt-lux-files",
     "punt-service",
 ]
 
@@ -1637,6 +1638,7 @@ dev = [
     { name = "httpx" },
     { name = "markdown" },
     { name = "mypy" },
+    { name = "punt-lux-files" },
     { name = "punt-oo-ratchet" },
     { name = "pyright" },
     { name = "pytest" },
@@ -1690,6 +1692,7 @@ dev = [
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "markdown", specifier = "==3.11.4" },
     { name = "mypy", specifier = ">=1.18.1" },
+    { name = "punt-lux-files", editable = "packages/punt-lux-files" },
     { name = "punt-oo-ratchet", specifier = "==0.15.0" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pytest", specifier = ">=8.4.2" },
@@ -1721,6 +1724,21 @@ requires-dist = [
     { name = "punt-observe", specifier = "==0.1.1" },
     { name = "pydantic", specifier = ">=2.0.0,<3" },
     { name = "websockets", specifier = ">=16.0,<18" },
+]
+
+[[package]]
+name = "punt-lux-files"
+version = "0.41.0"
+source = { editable = "packages/punt-lux-files" }
+dependencies = [
+    { name = "punt-lux-client" },
+    { name = "punt-service" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "punt-lux-client", editable = "packages/punt-lux-client" },
+    { name = "punt-service", editable = "packages/punt-service" },
 ]
 
 [[package]]

@@ -33,24 +33,30 @@ class SettingsStore:
     """
 
     _choices: dict[str, _Restorable]
+    _families: tuple[str, ...]
     _saved: SavedSettings
-    __slots__ = ("_choices", "_saved")
+    __slots__ = ("_choices", "_families", "_saved")
 
     def __new__(cls, clock: Callable[[], float] = time.monotonic) -> Self:
         self = super().__new__(cls)
         self._choices = {}
+        self._families = ()
         self._saved = SavedSettings(clock)
         return self
 
     def choice[T: (bool, float, str)](self, setting: Setting[T]) -> Choice[T]:
         """Return the choice for ``setting``, holding what was saved for it.
 
-        Every choice is handed out before a file is opened.
+        One handed out after the file is opened is restored all the same.
         """
         choice = Choice(setting, self._saved.choose)
         self._choices[setting.key] = choice
         self._restore(setting.key)
         return choice
+
+    def claim(self, prefix: str) -> None:
+        """Treat every key starting ``prefix`` as a setting, chosen yet or not."""
+        self._families = (*self._families, prefix)
 
     def keep_in(self, file: SettingsFile, record_error: ErrorRecorder) -> None:
         """Restore what ``file`` holds, and save every later choice to it."""
@@ -61,7 +67,10 @@ class SettingsStore:
     def report_unknown(self) -> None:
         """Warn of each key in the file that is no setting, so has no effect."""
         for key in self._saved.held().keys() - self._choices.keys():
-            self._saved.report(f"{key} is not a setting of this Display; ignoring it")
+            if not key.startswith(self._families):
+                self._saved.report(
+                    f"{key} is not a setting of this Display; ignoring it"
+                )
 
     def retry_if_due(self) -> None:
         """Try a save that failed again, once its wait is over."""

@@ -17,9 +17,9 @@ def run(command: list[str]) -> None:
 
 
 def prove(wheels: Path, output: Path) -> None:
-    """Install only local artifacts for the three synchronized distributions."""
+    """Install only local artifacts for the four synchronized distributions."""
     built = {}
-    for name in ("punt_lux", "punt_lux_client", "punt_service"):
+    for name in ("punt_lux", "punt_lux_client", "punt_lux_files", "punt_service"):
         matches = list(wheels.glob(f"{name}-*.whl"))
         if len(matches) != 1:
             raise ValueError(f"Expected one {name} wheel, found {len(matches)}")
@@ -28,7 +28,8 @@ def prove(wheels: Path, output: Path) -> None:
     for label, names in (
         ("client", ("punt_lux_client",)),
         ("service", ("punt_service",)),
-        ("full", ("punt_lux", "punt_lux_client", "punt_service")),
+        ("files", ("punt_lux_files", "punt_lux_client", "punt_service")),
+        ("full", ("punt_lux", "punt_lux_client", "punt_lux_files", "punt_service")),
     ):
         environment = output / label
         if environment.exists():
@@ -91,7 +92,26 @@ print('SERVICE-ONLY: ServiceManager and ServiceSpec import; '
 """,
                 ]
             )
+        elif label == "files":
+            run([str(environment / "bin/lux-files"), "--help"])
+            run(
+                [
+                    str(python),
+                    "-I",
+                    "-c",
+                    """
+import importlib.metadata as metadata
+import importlib.util
+installed = {d.metadata['Name'].lower() for d in metadata.distributions()}
+assert 'punt-lux' not in installed
+assert importlib.util.find_spec('punt_lux.hub') is None
+assert importlib.util.find_spec('punt_lux.display') is None
+print('FILES-ONLY: lux-files --help runs; punt-lux absent: PASS')
+""",
+                ]
+            )
         else:
+            run([str(environment / "bin/lux-files"), "--help"])
             run([str(environment / "bin/lux"), "--version"])
             run([str(python), "-I", "-P", "-m", "punt_lux.cli", "--help"])
             print(

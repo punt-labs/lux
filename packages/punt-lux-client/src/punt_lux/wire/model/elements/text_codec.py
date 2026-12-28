@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.elements.text_look import TextLook
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -61,25 +62,26 @@ class JsonTextDecoder:
     def decode(self, raw: Mapping[str, object]) -> TextElement:
         """Construct a TextElement from a JSON-decoded mapping."""
         ctx = ElementWireContext.for_kind("text")
-        # The wire accepts an explicit ``{"color": null}``; coerce a null
-        # color to the empty-string default so a decoded element is total.
-        color_raw = ctx.optional_nullable_str(raw, "color")
+        element_id = ctx.require_id(raw)
+        content = ctx.require_str(raw, "content")
+        look = TextLook.from_wire(ctx, raw)
         return self._cls(
             renderer_factory=self._rf,
             emit=self._emit,
-            id=ctx.require_id(raw),
-            content=ctx.require_str(raw, "content"),
-            style=ctx.optional_nullable_str(raw, "style"),
-            tooltip=ctx.optional_nullable_str(raw, "tooltip"),
-            color=color_raw if color_raw is not None else "",
+            id=element_id,
+            content=content,
+            style=look.style,
+            tooltip=look.tooltip,
+            color=look.color,
+            elide=look.elide,
         )
 
 
 class JsonTextEncoder:
     """Encode a ``TextElement`` to its JSON-compatible wire dict.
 
-    Stateless. ``style``, ``tooltip``, and ``color`` are omitted when
-    absent; every other field is always emitted.
+    Stateless. ``style``, ``tooltip``, ``color`` and ``elide`` are omitted
+    when absent or off; every other field is always emitted.
     """
 
     __slots__ = ()
@@ -89,14 +91,11 @@ class JsonTextEncoder:
 
     def encode(self, elem: TextElement) -> dict[str, object]:
         """Serialize a TextElement to a JSON-compatible dict."""
-        # ``color`` "" sentinel flattens to None so strip_none drops it.
         return strip_none(
             {
                 "kind": elem.kind,
                 "id": elem.id,
                 "content": elem.content,
-                "style": elem.style,
-                "tooltip": elem.tooltip,
-                "color": elem.color or None,
+                **elem.look.to_wire(),
             }
         )

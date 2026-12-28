@@ -15,6 +15,7 @@ from punt_lux.display.image_downloads import ImageDownloads
 from punt_lux.display.markdown_files import MarkdownFiles
 from punt_lux.display.markdown_reports import MarkdownReports
 from punt_lux.display.pinned_fetch import PinnedFetch
+from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSources
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -34,7 +35,7 @@ class _Recorded:
         )
 
     def files(self, root: Path) -> MarkdownFiles:
-        return MarkdownFiles(str(root), self.reports, "doc")
+        return MarkdownFiles(MarkdownSources(files_root=str(root)), self.reports, "doc")
 
 
 @pytest.fixture
@@ -74,8 +75,10 @@ def test_a_root_that_holds_the_home_directory_reads_nothing(
     home.mkdir(parents=True)
     (tmp_path / "chart.png").write_bytes(b"png")
     monkeypatch.setenv("HOME", str(home))
+    # A link is how a root holding the home gets past the element's own check.
+    (tmp_path.parent / f"{tmp_path.name}-link").symlink_to(tmp_path)
     recorded = _Recorded()
-    files = recorded.files(tmp_path)
+    files = recorded.files(tmp_path.parent / f"{tmp_path.name}-link")
     assert [files.image("chart.png"), files.image("chart.png")] == [None, None]
     refusal = (
         "markdown file 'chart.png' is refused: "

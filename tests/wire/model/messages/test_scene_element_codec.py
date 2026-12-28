@@ -182,10 +182,10 @@ def test_a_split_pane_crosses_as_a_split_pane() -> None:
 
 @pytest.mark.parametrize(
     ("layout", "children", "ratio"),
-    [("columns", 2, 0.5), ("rows", 1, 0.5), ("rows", 3, 0.5), ("rows", 2, 1.5)],
-    ids=["columns", "one-child", "three-children", "ratio-out-of-range"],
+    [("columns", 3, 0.5), ("rows", 1, 0.5), ("rows", 3, 0.5), ("rows", 2, 1.5)],
+    ids=["three-columns", "one-child", "three-children", "ratio-out-of-range"],
 )
-def test_a_split_that_is_not_two_stacked_panes_is_refused(
+def test_a_split_that_is_not_two_panes_is_refused(
     layout: str, children: int, ratio: float
 ) -> None:
     raw: dict[str, object] = {
@@ -197,7 +197,7 @@ def test_a_split_that_is_not_two_stacked_panes_is_refused(
             {"kind": "text", "id": f"t{i}", "content": "x"} for i in range(children)
         ],
     }
-    with pytest.raises(ValueError, match="split_ratio needs layout 'rows'"):
+    with pytest.raises(ValueError, match="split_ratio needs exactly two children"):
         _hub(raw)
 
 

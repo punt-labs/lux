@@ -99,4 +99,11 @@ if [[ "$DEV_MODE" == "false" ]]; then
   fi
 fi
 
+# Lux learns here of a checkout enabled only by its committed marker. The
+# display text this prints belongs to other hosts, not to a Claude session.
+if command -v lux >/dev/null 2>&1; then
+  lux hook session-start >/dev/null ||
+    echo "session-start: lux hook session-start failed" >&2
+fi
+
 exit 0

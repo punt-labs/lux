@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import signal
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Literal, Self, final
 
@@ -43,7 +43,7 @@ class StackProcess:
         """Describe the live process ``pid``; raise if it has already gone."""
         try:
             start = int(cls._fields(pid)[_START])
-            exe = str(Path(f"/proc/{pid}/exe").readlink())
+            exe = cls._executable(pid)
         except OSError as exc:
             msg = f"process {pid} is not running"
             raise StackError(msg) from exc
@@ -64,11 +64,12 @@ class StackProcess:
         return self._pid
 
     def is_gone(self) -> bool:
-        """Return whether the process has exited (a zombie counts as exited)."""
-        try:
-            return self._fields(self._pid)[_STATE] == "Z"
-        except OSError:
-            return True
+        """Return whether no thread of the process is left running.
+
+        A zombie counts as exited only then: the main thread can end first, and
+        the others still hold every file and socket open.
+        """
+        return not any(self._live_threads(self._pid))
 
     def identity(self) -> Identity:
         """Say whether the pid still names the process this stack started.
@@ -79,7 +80,7 @@ class StackProcess:
         """
         try:
             start = int(self._fields(self._pid)[_START])
-            exe = str(Path(f"/proc/{self._pid}/exe").readlink())
+            exe = self._executable(self._pid)
         except OSError:
             return "gone"
         if start != self._start:
@@ -101,9 +102,36 @@ class StackProcess:
                 fields = self._fields(int(entry.name))
             except OSError:
                 continue
-            if int(fields[_PGRP]) == self._pid and fields[_STATE] != "Z":
+            if int(fields[_PGRP]) == self._pid and any(
+                self._live_threads(int(entry.name))
+            ):
                 return True
         return False
+
+    @staticmethod
+    def _live_threads(pid: int) -> Iterator[Path]:
+        """Yield the ``/proc`` directory of each thread of ``pid`` still running."""
+        try:
+            threads = tuple(Path(f"/proc/{pid}/task").iterdir())
+        except OSError:
+            return
+        for thread in threads:
+            try:
+                stat = (thread / "stat").read_text()
+            except OSError:
+                continue  # it ended while being looked at
+            if stat.rsplit(")", 1)[1].split()[_STATE] not in ("Z", "X"):
+                yield thread
+
+    @classmethod
+    def _executable(cls, pid: int) -> str:
+        """Return the executable, read through a live thread if the main one ended."""
+        try:
+            return str(Path(f"/proc/{pid}/exe").readlink())
+        except OSError:
+            for thread in cls._live_threads(pid):
+                return str((thread / "exe").readlink())
+            raise
 
     @staticmethod
     def _bare(exe: str) -> str:

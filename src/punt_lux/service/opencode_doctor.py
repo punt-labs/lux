@@ -11,9 +11,9 @@ from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import quote
 
+from punt_lux.kernel.checkout import Checkout
 from punt_lux.service.doctor_checks import CheckReporter
 from punt_lux.service.doctor_report import FAIL, OK, OPTIONAL
-from punt_lux.service.repo_activation import Checkout
 
 __all__ = ["OpenCodeDoctor"]
 

@@ -36,7 +36,7 @@ from mcp_types.version import (
 from punt_lux.hub import hub_display
 from punt_lux.hub.luxd import build_app
 from punt_lux.hub.mcp_transport import SESSION_IDLE_TIMEOUT_SECONDS, McpHttpTransport
-from punt_lux.service.repo_activation import SHARED
+from punt_lux.kernel.checkout import SHARED
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 pytestmark = pytest.mark.integration

@@ -47,6 +47,10 @@ cannot be shown. URLs are not accepted; send a local `path` or base64 `data`. Th
 pictures of one scene may be 5 MB together; save a larger one smaller first, or the
 user sees only its `alt`. After redrawing a file, show the scene again.
 
+A text with `"elide": true` stays on one line and is shortened from its start to
+fit its pane, so the end of a long path stays readable. Resting the pointer on it
+shows the whole text.
+
 ### Interactive elements
 
 These change state in the displayed scene.
@@ -91,6 +95,14 @@ node; the user cannot build a multi-node selection by clicking, because a click
 carries one node id and no modifier keys. Only the agent can set several ids, with
 `selected_node_ids`. The Hub reports the selection in `selected_node_ids`. A click
 on the arrow only opens or closes the branch.
+
+A click anywhere on a row selects it. A newly selected row that is out of view is
+scrolled into view; send its folders with `open: true`, or it stays hidden.
+
+`filter` (default `false`) adds a box above the tree. While it holds text, a flat
+list shows the leaves whose path of labels contains every word typed, ignoring
+case. Enter selects the first match and Escape empties the box. Give the nodes
+ids and a `selection_mode`, or the user can find an item but not choose it.
 
 No two nodes may share an `id`, in any tree. A selectable tree, or one with a
 declared handler, also needs an `id` on every node. `validate` reports a
@@ -232,6 +244,20 @@ Window:       {"kind": "window", "id": "w1", "title": "Panel", "x": 50,
 
 A `columns` group gives each child an equal-width column of its own and takes at
 most 32 children; a `rows` group stacks its children and has no limit.
+
+A group with `split_ratio` has a divider the user can drag. It needs exactly two
+children; the ratio, above 0 and below 1, is the first child's share. `rows` puts
+one above the other; `columns` puts them side by side. Each pane scrolls by
+itself. Lux remembers where the user leaves the divider, and that overrides
+`split_ratio`. Put the split last in its scene, and give it no `tooltip`:
+
+```json
+{"kind": "group", "id": "browse", "layout": "columns", "split_ratio": 0.3,
+ "children": [
+   {"kind": "tree", "id": "files", "label": "Files", "filter": true,
+    "selection_mode": "single", "nodes": [{"label": "README.md", "id": "README.md"}]},
+   {"kind": "markdown", "id": "page", "content": "# Title"}]}
+```
 
 ### Dialogs and modals
 

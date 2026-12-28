@@ -5,13 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
-from punt_lux.service.repo_activation import Checkout
+from punt_lux.kernel.checkout import Checkout
 from punt_lux.tools._repo_roots import RepoRoots
 
 if TYPE_CHECKING:
     from fastmcp import Context
 
-    from punt_lux.service.repo_activation import ActivationState
+    from punt_lux.kernel.checkout import ActivationState
 
 
 class RepoSelection:

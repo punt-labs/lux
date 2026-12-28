@@ -20,8 +20,8 @@ __all__ = ["MarkdownTexts"]
 class MarkdownTexts:
     """Give each block its paintable text, reading embed files once per content.
 
-    The key is the element, its source and its files root, so a changed source
-    or root reads again and an unchanged block never touches the disk while it
+    The key is the element, its content and its sources, so a change to either
+    reads again and an unchanged block never touches the disk while it
     paints. The table is bounded; the oldest entry goes first.
     """
 
@@ -39,10 +39,9 @@ class MarkdownTexts:
 
     def of(self, elem: MarkdownElement) -> str:
         """Return the text ``elem`` paints."""
-        root = elem.features.sources.files_root
-        key = (elem.id, elem.content, root)
+        key = (elem.id, elem.content, *elem.features.sources.read_key)
         if key not in self._made:
-            self._made.put(key, self._resolved(self._reports, elem, root))
+            self._made.put(key, self._resolved(self._reports, elem))
         return self._made[key]
 
     def forget(self, elem_ids: frozenset[str]) -> None:
@@ -50,21 +49,22 @@ class MarkdownTexts:
         self._made.forget(elem_ids)
 
     @staticmethod
-    def _resolved(reports: MarkdownReports, elem: MarkdownElement, root: str) -> str:
+    def _resolved(reports: MarkdownReports, elem: MarkdownElement) -> str:
         """Return the source with its common indent removed and its embeds resolved."""
         import imgui_bundle  # optional extra, absent on stripped builds
 
         text = textwrap.dedent(elem.content)
-        if not root:
+        sources = elem.features.sources
+        if not (root := sources.files_root):
             return text
-        files = MarkdownFiles(root, reports, elem.id)
+        files = MarkdownFiles(sources, reports, elem.id)
         # An embed must name a file beside or below a document, so the text is
         # given a (never read) name inside the root.
         return reports.attempt(
             elem.id,
             "resolving embeds",
             lambda: imgui_bundle.rich_md.resolve_transclusions(
-                text, files.text, str(Path(root) / "document.md"), root
+                text, files.text, str(Path(root, sources.base, "document.md")), root
             ),
             text,
         )

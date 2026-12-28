@@ -515,6 +515,7 @@ class TestLevel5Introspection:
             "label": "Files",
             "nodes": [],
             "flat": False,
+            "filter": False,
             "tooltip": None,
             "selection_mode": "none",
             "selected_node_ids": [],
@@ -883,3 +884,19 @@ class TestNodeKeyStability:
         by_id = ImGuiTreeRenderer._node_key(TreeNode(label="a", id="3"), 0)
         by_pos = ImGuiTreeRenderer._node_key(TreeNode(label="b"), 3)
         assert by_id != by_pos
+
+
+class TestFilterOption:
+    """``filter`` crosses the wire only when on: an older Display refuses it."""
+
+    def test_it_is_absent_from_the_wire_when_off(self) -> None:
+        assert "filter" not in TreeElement(id="t").to_dict()
+
+    def test_it_survives_the_round_trip_when_on(self) -> None:
+        wire = TreeElement(id="t", filter=True).to_dict()
+        assert wire["filter"] is True
+        assert TreeElement.from_dict(wire).filter
+
+    def test_a_value_that_is_not_a_flag_is_refused(self) -> None:
+        with pytest.raises(ValueError, match="filter"):
+            TreeElement.from_dict({"kind": "tree", "id": "t", "filter": "yes"})

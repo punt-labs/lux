@@ -408,9 +408,7 @@ class ToolExerciser:
 
         if setup.get("standalone_repo"):
             stubs.append(
-                mock.patch(
-                    "punt_lux.service.repo_activation.Checkout.find", return_value=None
-                )
+                mock.patch("punt_lux.kernel.checkout.Checkout.find", return_value=None)
             )
 
         session = setup.get("session_key")

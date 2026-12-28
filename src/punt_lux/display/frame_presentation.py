@@ -25,6 +25,8 @@ class FramePresentation:
         "no_background": "no_background",
         "no_scrollbar": "no_scrollbar",
     }
+    # Two panes side by side or stacked have no content width to fit.
+    _SPLIT_SIZE: ClassVar[tuple[float, float]] = (900.0, 600.0)
 
     @staticmethod
     def flags(frame: Frame, imgui: Any) -> int:
@@ -62,8 +64,8 @@ class FramePresentation:
         """Return the size ``frame`` opens at.
 
         A declared size is used as given. A terminal frame opens at 132 by 40
-        cells and a lone picture at its own shape; any other frame gets
-        ``(0, 0)``, which lets ImGui fit its content.
+        cells, a lone picture at its own shape and a split at 900 by 600; any other
+        frame gets ``(0, 0)``, which lets ImGui fit its content.
         """
         if size := frame.hints.initial_size:
             return float(size[0]), float(size[1])
@@ -73,6 +75,8 @@ class FramePresentation:
         if contents.holds_terminal:
             has_tabs = len(frame.scenes) > 1 and frame.hints.layout == "tab"
             return TerminalFrameSize.measure(imgui, has_tabs=has_tabs)
+        if contents.holds_split:
+            return FramePresentation._SPLIT_SIZE
         return 0.0, 0.0
 
     @staticmethod
@@ -86,12 +90,14 @@ class FramePresentation:
 
         A declared size is used as given unless ``auto_resize`` overrules it. A
         terminal sizes its grid to the frame, so its content cannot size the frame,
-        and nor can a viewer that fills it.
+        and nor can a viewer that fills it, or a split.
         """
         if not cls.is_auto_resize(frame) and frame.hints.initial_size is not None:
             return False
         contents = FrameContents.of(frame)
-        return not (contents.holds_terminal or contents.viewed_picture)
+        return not (
+            contents.holds_terminal or contents.viewed_picture or contents.holds_split
+        )
 
     @staticmethod
     def opens_at_picture(frame: Frame) -> bool:

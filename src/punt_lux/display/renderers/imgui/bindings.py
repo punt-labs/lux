@@ -65,6 +65,7 @@ from punt_lux.wire.model.renderer import Renderer
 
 if TYPE_CHECKING:
     from punt_lux.display.markdown_host import MarkdownHost
+    from punt_lux.display.settings.split_positions import SplitPositions
 
 
 class ImGuiRendererBindings:
@@ -72,12 +73,14 @@ class ImGuiRendererBindings:
 
     @classmethod
     def table(
-        cls, host: MarkdownHost
+        cls,
+        host: MarkdownHost,
+        positions: SplitPositions | None = None,  # PY-TS-14: None keeps none
     ) -> tuple[tuple[type, Callable[..., Renderer]], ...]:
         """Return the adapters; every one is called as ``(elem, factory)``.
 
-        The markdown adapter is bound to ``host`` here, so the factory never
-        carries markdown services.
+        The markdown adapter is bound to ``host`` and the split adapter to
+        ``positions`` here, so the factory never carries either.
         """
         return (
             (TextElement, ImGuiTextRenderer),
@@ -89,7 +92,7 @@ class ImGuiRendererBindings:
             (ModalElement, ImGuiModalRenderer),
             (WindowElement, ImGuiWindowRenderer),
             # SplitPaneElement subclasses GroupElement, so it must match first.
-            (SplitPaneElement, ImGuiSplitPaneRenderer),
+            (SplitPaneElement, ImGuiSplitPaneRenderer.bound_to(positions)),
             (GroupElement, ImGuiGroupRenderer.for_element),
             (CollapsingHeaderElement, ImGuiCollapsingHeaderRenderer),
             (TabBarElement, ImGuiTabBarRenderer),

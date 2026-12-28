@@ -1,0 +1,130 @@
+"""The checkout list reports only enabled folders and loses no concurrent write."""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from punt_lux.kernel import enabled_checkouts
+from punt_lux.kernel.checkout import Checkout
+from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
+from punt_lux.kernel.home_paths import LuxHome
+
+MARKER = Path(".punt-labs/local/lux/enabled")
+
+_ADD = """
+import sys
+from pathlib import Path
+from punt_lux.kernel.checkout import Checkout
+from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
+
+print("ready", flush=True)
+sys.stdin.readline()
+for folder in sys.argv[1:]:
+    if line := EnabledCheckouts.sync(Checkout(Path(folder))):
+        raise SystemExit(line)
+"""
+
+
+@pytest.fixture
+def listing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> EnabledCheckouts:
+    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    return EnabledCheckouts(LuxHome.resolve())
+
+
+def enabled(root: Path) -> Checkout:
+    (root / MARKER).parent.mkdir(parents=True)
+    (root / MARKER).touch()
+    return Checkout(root.resolve())
+
+
+def test_no_list_reports_nothing(listing: EnabledCheckouts) -> None:
+    assert listing.current() == ()
+    assert not listing.path.exists()
+
+
+def test_an_entry_without_its_marker_or_folder_is_not_reported(
+    listing: EnabledCheckouts, tmp_path: Path
+) -> None:
+    kept, unmarked, gone = (enabled(tmp_path / name) for name in ("a", "b", "c"))
+    for checkout in (kept, unmarked, gone):
+        assert EnabledCheckouts.sync(checkout) == ""
+    (unmarked.root / MARKER).unlink()
+    shutil.rmtree(gone.root)
+    assert listing.current() == (kept,)
+
+
+def test_a_checkout_that_stops_qualifying_is_removed(
+    listing: EnabledCheckouts, tmp_path: Path
+) -> None:
+    first, second = enabled(tmp_path / "a"), enabled(tmp_path / "b")
+    EnabledCheckouts.sync(first)
+    EnabledCheckouts.sync(second)
+    (first.root / MARKER).unlink()
+    EnabledCheckouts.sync(first)
+    assert json.loads(listing.path.read_text()) == [str(second.root)]
+    assert list(listing.path.parent.glob(".checkouts-*")) == []
+
+
+@pytest.mark.parametrize("content", ["{}", '["/a", 1]', "not json"])
+def test_a_damaged_list_is_refused_and_kept(
+    listing: EnabledCheckouts, tmp_path: Path, content: str
+) -> None:
+    listing.path.parent.mkdir(parents=True, mode=0o700)
+    listing.path.write_text(content)
+    with pytest.raises(ValueError, match=r"checkouts\.json"):
+        listing.current()
+    assert str(listing.path) in EnabledCheckouts.sync(enabled(tmp_path / "a"))
+    assert listing.path.read_text() == content
+
+
+def test_a_held_lock_is_reported_instead_of_waited_on_forever(
+    listing: EnabledCheckouts, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(enabled_checkouts, "_LOCK_WAIT", 0.0)
+    lock = listing.path.with_name("checkouts.lock")
+    lock.parent.mkdir(parents=True, mode=0o700)
+    with lock.open("w") as holder:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        assert "has held" in EnabledCheckouts.sync(enabled(tmp_path / "a"))
+    assert not listing.path.exists()
+
+
+def test_two_processes_adding_different_folders_lose_neither(
+    listing: EnabledCheckouts, tmp_path: Path
+) -> None:
+    batches = [
+        [str(enabled(tmp_path / f"{side}{index}").root) for index in range(40)]
+        for side in "ab"
+    ]
+    writers = [
+        subprocess.Popen(
+            [sys.executable, "-c", _ADD, *batch],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            env=os.environ.copy(),
+            text=True,
+        )
+        for batch in batches
+    ]
+    for writer in writers:
+        assert writer.stdout is not None
+        assert writer.stdout.readline() == "ready\n"
+    for writer in writers:
+        assert writer.stdin is not None
+        writer.stdin.write("go\n")
+        writer.stdin.flush()
+    assert [writer.wait(timeout=60) for writer in writers] == [0, 0]
+    for writer in writers:
+        writer.communicate()
+    stored = json.loads(listing.path.read_text())
+    assert sorted(stored) == sorted(batches[0] + batches[1])

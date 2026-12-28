@@ -10140,7 +10140,9 @@ went in #692 and the applet still shipped.
    console script, the `lux beads` CLI verb, the board-ordering specs
    (`docs/board_ordering*.tex` and their coverage notes), and their tests.
 2. The session-start hook no longer launches an applet. It deploys the `/lux`
-   command and cleans up older command copies, and nothing else. The
+   command and cleans up older command copies, and lists the checkout it starts
+   in for the file browser when Lux is enabled there
+   (`docs/architecture/repo-files.md`). The
    repo-enabled check no longer accepts `lux-beads` as proof that Lux is
    installed.
 3. The launch diagnostics that existed only for the applet go too: the hidden
@@ -10330,7 +10332,9 @@ owes a frame. Vox's model of its own window found fifteen of them.
    handshake completes; one it refuses retryably stays buffered, is retried on
    the next reconnect, and the handshake completes. The application writes no
    code for this.
-7. A Hub restart restores no owned frame.
+7. A Hub restart restores no owned frame. An owner may show its frame again
+   when it reconnects if the person left the frame open; the file browser does
+   (`docs/architecture/repo-files.md`).
 
 **Alternatives rejected.** An application-held generation counter (vox's
 `voxdGen`): it needs the Hub's number to continue and cannot see owed ends. A
@@ -10444,7 +10448,10 @@ agent can use; the element looks like the library's tour.
    .hpp .glsl .vert .frag .js .mjs`) and a 2 MB cap; symlinks out of the root,
    `..` and absolute paths are refused. Agents are trusted with the choice of root (the image element already
    reads any path an agent gives); markdown text alone can neither set nor widen
-   it, and `/` and the home directory themselves are refused as a root. With no
+   it, and `/` and the home directory themselves are refused as a root.
+   `sources.hidden` set to false also refuses any name under the root that starts
+   with `.`; it is on by default, so agents still embed pictures from `.tmp/`.
+   `sources.base` is a folder below the root that names resolve from. With no
    `files_root`, `![[file]]` stays literal text: `rich_md` reads nothing from the
    Display's working directory (checked on the demo stack, in a list item too). `sources.image_urls` turns on image
    downloads: `http` and `https` only, public addresses only, 8 MB, 10 s. The

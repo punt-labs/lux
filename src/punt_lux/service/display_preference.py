@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Self
 
+from punt_lux.kernel.checkout import PERSONAL, Checkout
 from punt_lux.service.config import ConfigManager, LuxConfig
-from punt_lux.service.repo_activation import PERSONAL, Checkout
 
 DEFAULT_CONFIG_PATH = PERSONAL / "display.local.md"
 LEGACY_CONFIG_PATH = Path(".punt-labs/lux.md")

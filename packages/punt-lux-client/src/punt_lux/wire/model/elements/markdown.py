@@ -120,6 +120,10 @@ class MarkdownElement(MarkdownClickHost, Element):
         """Replace the ``selectable`` feature (used by ``Element.apply_patch``)."""
         self._shown = self._shown.with_selectable(value)
 
+    def _set_fill(self, value: object) -> None:
+        """Replace the ``fill`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_fill(value)
+
     def _set_sizes(self, value: object) -> None:
         """Replace the ``sizes`` feature (used by ``Element.apply_patch``)."""
         self._shown = self._shown.with_sizes(value)

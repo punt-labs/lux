@@ -1,0 +1,213 @@
+"""What one browser shows, with no Hub."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from punt_lux.display.theme.palette import Palette
+from punt_lux.kernel.checkout import Checkout
+from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.wire.model.elements.text import TextElement
+from punt_lux_files import BrowserState
+from punt_lux_files.browser_frame import BrowserFrame
+from punt_lux_files.checkout_entry import CheckoutEntry
+from punt_lux_files.press import Press
+from punt_lux_files.remembered_view import RememberedView
+from punt_lux_files.repository_browser import RepositoryBrowser
+
+
+def _git(*args: str, cwd: Path) -> None:
+    subprocess.run(("/usr/bin/env", "git", *args), cwd=cwd, check=True)
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    (root / "docs").mkdir(parents=True)
+    (root / "docs/README.md").write_text("# Docs\n")
+    (root / "docs/guide.md").write_text("# Guide\n")
+    (root / "src").mkdir()
+    (root / "src/main.py").write_text("print()\n")
+    _git("init", "-q", cwd=root)
+    return root
+
+
+@pytest.fixture
+def browser(repo: Path, tmp_path: Path) -> RepositoryBrowser:
+    state = BrowserState(LuxHome(tmp_path / "home/.punt-labs/lux"))
+    (tmp_path / "home").mkdir()
+    found = RepositoryBrowser(repo, RememberedView(state, repo))
+    found.open()
+    return found
+
+
+def _elements(browser: RepositoryBrowser) -> dict[str, dict[str, object]]:
+    found: dict[str, dict[str, object]] = {}
+    pending = list(browser.request().elements)
+    while pending:
+        element = pending.pop()
+        found[str(element["id"])] = element
+        pending.extend(cast("list[dict[str, object]]", element.get("children", [])))
+    return found
+
+
+def test_with_no_readme_the_page_says_to_choose(browser: RepositoryBrowser) -> None:
+    page = _elements(browser)["choose"]
+
+    assert page["content"] == "Choose a file in the tree."
+
+
+def test_a_folder_click_shows_its_readme(browser: RepositoryBrowser) -> None:
+    browser.choose("docs")
+
+    assert "page:docs/README.md" in _elements(browser)
+
+
+def test_a_folder_without_a_readme_keeps_the_page(
+    browser: RepositoryBrowser,
+) -> None:
+    browser.choose("docs/guide.md")
+
+    browser.choose("src")
+
+    elements = _elements(browser)
+    assert "page:docs/guide.md" in elements
+    assert elements["tree"]["selected_node_ids"] == ["src"]
+
+
+def test_back_to_a_deleted_file_says_why_and_stays(
+    browser: RepositoryBrowser, repo: Path
+) -> None:
+    browser.choose("docs/guide.md")
+    browser.choose("src/main.py")
+    (repo / "docs/guide.md").unlink()
+
+    browser.back()
+
+    elements = _elements(browser)
+    assert "page:src/main.py" in elements
+    assert elements["refusal"]["content"] == (
+        "Not opened: docs/guide.md does not exist."
+    )
+
+
+def test_a_heading_link_is_left_to_the_display(browser: RepositoryBrowser) -> None:
+    press = Press.published("files.link", {"href": "#x", "element_id": "page:a.md"})
+
+    assert press.apply(browser) is False
+
+
+def test_an_unreadable_state_file_is_never_overwritten(
+    repo: Path, tmp_path: Path
+) -> None:
+    home = LuxHome(tmp_path / "home/.punt-labs/lux")
+    saved = home.root / "files.json"
+    saved.mkdir(parents=True)  # reading a directory fails as any I/O error would
+    memory = RememberedView(BrowserState(home), repo)
+    browser = RepositoryBrowser(repo, memory)
+
+    browser.open()
+
+    assert browser.is_open
+    assert saved.is_dir()
+
+
+def test_a_worktree_is_named_after_its_repository(repo: Path) -> None:
+    _git("commit", "-q", "--allow-empty", "-m", "one", cwd=repo)
+    worktree = repo.parent / "trees/feature"
+    _git("worktree", "add", "-q", str(worktree), cwd=repo)
+
+    entries = CheckoutEntry.naming([Checkout(repo), Checkout(worktree)])
+
+    assert [entry.label for entry in entries] == ["repo", "repo · feature"]
+
+
+def test_two_folders_of_one_name_show_their_parents(tmp_path: Path) -> None:
+    roots = [tmp_path / "a/app", tmp_path / "b/app"]
+
+    entries = CheckoutEntry.naming(Checkout(root) for root in roots)
+
+    assert [entry.label for entry in entries] == ["a/app", "b/app"]
+
+
+def test_back_and_forward_skip_a_deleted_file(
+    browser: RepositoryBrowser, repo: Path
+) -> None:
+    for path in ("docs/README.md", "src/main.py", "docs/guide.md"):
+        browser.choose(path)
+    (repo / "src/main.py").unlink()
+    line = "Not opened: src/main.py does not exist."
+
+    browser.back()
+    back = _elements(browser)
+    browser.forward()
+    forward = _elements(browser)
+
+    assert "page:docs/README.md" in back
+    assert back["refusal"]["content"] == line
+    assert "page:docs/guide.md" in forward
+    assert forward["refusal"]["content"] == line
+
+
+def test_the_tree_has_its_filter_box(browser: RepositoryBrowser) -> None:
+    assert _elements(browser)["tree"]["filter"] is True
+
+
+def test_the_halves_have_a_divider(browser: RepositoryBrowser) -> None:
+    halves = _elements(browser)["files"]
+
+    assert (halves["layout"], halves["split_ratio"]) == ("columns", 0.28)
+
+
+def _luminance(channels: tuple[float, ...]) -> float:
+    linear = [
+        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+        for c in channels[:3]
+    ]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+@pytest.mark.parametrize("palette", [Palette.dark(), Palette.light()])
+def test_the_refusal_line_reads_on_every_frame_background(palette: Palette) -> None:
+    frame = BrowserFrame(
+        scene_id="s",
+        nodes=(),
+        selected="",
+        listing_problem="",
+        path="",
+        refusal="Not opened.",
+        page=TextElement(id="page", content=""),
+        can_back=False,
+        can_forward=False,
+    )
+    pending, colors = frame.elements(), []
+    while pending:
+        element = pending.pop()
+        pending.extend(cast("list[dict[str, object]]", element.get("children", [])))
+        if element.get("content") == "Not opened.":
+            colors.append(str(element["color"]))
+    [color] = colors
+    ink = _luminance(tuple(int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)))
+    for background in (palette.frame, palette.floating):
+        low, high = sorted((ink, _luminance(background.as_tuple())))
+        assert (high + 0.05) / (low + 0.05) >= 4.0
+
+
+def test_the_path_above_the_page_is_elided() -> None:
+    frame = BrowserFrame(
+        scene_id="s",
+        nodes=(),
+        selected="",
+        listing_problem="",
+        path="a/b.py",
+        refusal="",
+        page=TextElement(id="page", content=""),
+        can_back=False,
+        can_forward=False,
+    )
+    assert '"elide": true' in json.dumps(frame.elements())

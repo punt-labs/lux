@@ -18,6 +18,7 @@ from punt_lux.display.settings import (
     SettingsFile,
     SettingsStore,
 )
+from punt_lux.display.settings.split_positions import SplitPositions
 from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
 from punt_lux.wire.model.elements.markdown_option_groups import (
     MarkdownDialect,
@@ -87,6 +88,11 @@ class DisplaySetup:
         """
         store.keep_in(SettingsFile.at_home(), record_error)
         store.report_unknown()
+
+    @staticmethod
+    def split_positions(store: SettingsStore) -> SplitPositions:
+        """Return the divider positions, kept with the other settings."""
+        return SplitPositions(store)
 
     @staticmethod
     def chrome(live: WindowChromeCommands, store: SettingsStore) -> RememberedChrome:

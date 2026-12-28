@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Annotated
 import typer
 
 from punt_lux.cli._shared import JsonFlag, OutputFlags, QuietFlag, VerboseFlag
+from punt_lux.kernel.checkout import Checkout
 from punt_lux.service.enablement import Action, Enablement
-from punt_lux.service.repo_activation import Checkout
 
 if TYPE_CHECKING:
     from punt_lux.cli.types import EnablementReport

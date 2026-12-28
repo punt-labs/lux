@@ -21,11 +21,17 @@ class CellRows:
     """
 
     @classmethod
-    def spans(cls, count: int) -> Iterator[tuple[int, int]]:
-        """Yield the ``[first, last)`` rows to paint, holding the room of the rest.
+    def spans(
+        cls, count: int, unseen: tuple[int, ...] = ()
+    ) -> Iterator[tuple[int, int]]:
+        """Yield the ``[first, last)`` runs to paint, holding the room of the rest.
 
         The caller paints each yielded run before asking for the next, because
         the room after it is held only then.
+
+        Args:
+            count: How many rows there are.
+            unseen: Rows to paint even when they are out of view.
         """
         line = imgui.get_text_line_height_with_spacing()
         top = imgui.get_cursor_screen_pos().y
@@ -34,12 +40,18 @@ class CellRows:
         above = int((clip.get_clip_rect_min().y - top) // line) - 1
         below = int((clip.get_clip_rect_max().y - top) // line) + 2
         first, last = max(0, above), min(count, below)
-        if first >= last:
-            cls._skip(count, line)
-            return
-        cls._skip(first, line)
-        yield first, last
-        cls._skip(count - last, line)
+        runs = [(row, row + 1) for row in unseen]
+        if first < last:
+            runs.append((first, last))
+        done = 0
+        for start, stop in sorted(runs):
+            if stop <= done:
+                continue
+            start = max(start, done)
+            cls._skip(start - done, line)
+            yield start, stop
+            done = stop
+        cls._skip(count - done, line)
 
     @staticmethod
     def _skip(rows: int, line: float) -> None:
