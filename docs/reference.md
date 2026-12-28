@@ -45,6 +45,7 @@ and sends it to Lux.
 | `/lux:scene-log <request>` | Shows a log coloured by level, filtered as you type, that follows the newest line, for example `/lux:scene-log the hub log`. |
 | `/lux:scene-progress <request>` | Shows a progress bar for a long task and updates it as each step finishes, for example `/lux:scene-progress the test run`. |
 | `/lux:scene-form <request>` | Asks you to fill in a form and reads back the answers, for example `/lux:scene-form release settings`. |
+| `/lux:scene-three-in-a-row` | Plays three in a row with you on a board you click. Saying "let's play tic-tac-toe" works too. The agent picks its own moves, which take several seconds each. |
 
 You can also just ask: "show that as a chart in Lux" works without a slash
 command.

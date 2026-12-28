@@ -12829,7 +12829,38 @@ Display's own machine. `docs/specs/terminal_tunnel_lifecycle.tex` models the
 tunnel's lifecycle and `terminal_hub_retirement.tex` the dropping of a departed
 Hub's state; `terminal_relay_lifecycle` describes the retired relay.
 
-## DES-165: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
+## DES-165: A Drawing's Column Is as Wide as the Drawing
+
+**Status.** ACCEPTED 2026-12-28 (PL-2747). Builds on DES-132 (a floating frame
+opens at the size its content needs) and DES-155 (clickable drawings).
+
+**Problem.** In a frame that sizes itself, each column of a `columns` group asked
+for 16 text lines of width, whatever it held. A row of three 120-wide drawings
+opened with gaps as wide as the drawings. A fixed `frame_size` avoided the gaps,
+but drawings grow with the interface text size and the frame does not, so larger
+text pushed the last rows out of view.
+
+**Decision.** A drawing asks for its own painted width. Each table row of a
+`columns` group (`ColumnRow`) divides its width by one rule:
+
+1. *The frame is sizing itself:* the row is as wide as its columns' needs.
+2. *The frame is too narrow for every need:* the columns share it as if a
+   drawing had no width of its own, so one wide drawing cannot squeeze a table
+   to nothing.
+3. *There is room, and a drawing sits beside something that stretches:* the
+   drawing keeps its painted width and the others take the rest.
+4. *There is room, and nothing stretches:* the drawings share it equally when
+   each then fits, else in proportion to their widths.
+
+A tile's width comes from the layout, so a tiled frame always follows rules 2 to
+4, whatever its `auto_resize` flag says.
+
+**Alternatives rejected.** *Weight the spare width by need alone:* a wide drawing
+then takes spare width it does not paint, and the table beside it shrinks. *Fit
+the column to the drawing always:* rows of drawings would pack to the left of a
+wide frame, and `align: center` would have no room to centre in.
+
+## DES-166: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
 
 **Status:** ACCEPTED
 

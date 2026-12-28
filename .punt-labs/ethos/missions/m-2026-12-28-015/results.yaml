@@ -1,0 +1,36 @@
+results:
+    - mission: m-2026-12-28-015
+      round: 1
+      created_at: "2026-12-28T15:25:29Z"
+      author: dna
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: plugin/skills/three-in-a-row/SKILL.md
+          added: 200
+          removed: 0
+        - path: plugins/opencode/src/skills.generated.ts
+          added: 5
+          removed: 0
+        - path: plugins/opencode/test/skills.test.ts
+          added: 3
+          removed: 2
+        - path: tests/plugin/test_three_in_a_row_skill.py
+          added: 206
+          removed: 0
+      evidence:
+        - name: new test fails before the skill exists (.tmp/three-fail.xml)
+          status: pass
+        - name: new test, 4 cases, passes
+          status: pass
+        - name: 'tests/plugin: one failure, skill name does not start with a surface noun (DES-120)'
+          status: fail
+        - name: OpenCode tests 202 of 202 and npm run check
+          status: pass
+        - name: ruff, ruff format, mypy, markdownlint on touched files
+          status: pass
+        - name: screenshots of five board states in Dark and Light read back
+          status: pass
+      open_questions:
+        - The contract names the skill three-in-a-row; DES-120 and tests/plugin/test_command_names.py require a surface noun first. Recommend renaming to scene-three-in-a-row.
+        - One update per turn means the board never shows a thinking state, which the contract also asks for. A second small update would add it at the cost of one more call.

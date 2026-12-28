@@ -5,6 +5,7 @@ import {
   readFileSync,
   mkdtempSync,
   mkdirSync,
+  readdirSync,
   rmSync,
   writeFileSync,
   symlinkSync,
@@ -12,6 +13,8 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import test from 'node:test'
+
+const packaged = readdirSync('plugin/skills').map((name) => `lux/${name}`)
 
 /** Exercise the wheel's standalone probe without a running host or Hub.
  * @param {string} input
@@ -107,10 +110,8 @@ await test('doctor checks the registry location before trusting manual MCP setti
 })
 
 /** @param {string} path */
-function inventory(path, manual = false) {
-  const skills = JSON.stringify(
-    Array.from({ length: 12 }, (_, i) => ({ name: i ? `lux/${i}` : 'lux/elements' })),
-  )
+function inventory(path, manual = false, names = packaged) {
+  const skills = JSON.stringify(names.map((name) => ({ name })))
   return JSON.stringify({
     version: '2.6.4',
     'config.get': JSON.stringify(manual ? [{ info: { plugins: [path] } }] : []),
@@ -206,8 +207,55 @@ await test('doctor reads the packaged catalog and reports failed diagnostic sess
   const output = probe(inventory('plugins/opencode'))
   assert.match(output, /info OpenCode source: manual/)
   assert.match(output, /^ok 28 packaged native commands$/m)
-  assert.match(output, /^ok 12 OpenCode skills and slash commands$/m)
+  assert.match(output, skillsLine('ok', packaged.length))
   assert.match(output, /^fail 30 Hub tools:/m)
   assert.match(output, /^ok Display response$/m)
   assert.match(output, /^info Could not confirm cleanup/m)
+})
+
+/** @param {'ok' | 'fail'} status @param {number} count */
+function skillsLine(status, count) {
+  return RegExp(`^${status} ${count} OpenCode skills and slash commands(?::|$)`, 'm')
+}
+
+await test('doctor requires exactly the skills the installed package carries', () => {
+  const count = packaged.length
+  assert.match(probe(inventory('plugins/opencode')), skillsLine('ok', count))
+  const [first = '', ...rest] = packaged
+  for (const names of [
+    packaged.slice(1),
+    [...packaged, first],
+    [...rest, rest[0] ?? ''],
+    [...rest, 'lux/stray'],
+    [...packaged, 'lux/stray'],
+  ]) {
+    const output = probe(inventory('plugins/opencode', false, names))
+    assert.match(output, skillsLine('fail', count))
+    assert.match(output, /^ok Display response$/m)
+  }
+})
+
+await test('doctor fails the skill check when the packaged skill list is unusable', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'lux-skills-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'src'))
+  for (const file of ['package.json', 'src/commands.generated.ts']) {
+    copyFileSync(join('plugins/opencode', file), join(dir, file))
+  }
+  const source = join(dir, 'src/skills.generated.ts')
+  for (const content of [
+    undefined,
+    'private-token',
+    'export const skills = [private-token]\n',
+    'export const skills = []\n',
+    'export const skills = [{"name": 1}]\n',
+  ]) {
+    if (content !== undefined) {
+      writeFileSync(source, content)
+    }
+    const output = probe(inventory(dir, false, []))
+    assert.match(output, /^fail OpenCode skills and slash commands: /m)
+    assert.doesNotMatch(output, /OpenCode registry/)
+    assert.match(output, /^ok Display response$/m)
+  }
 })

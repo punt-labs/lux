@@ -25,6 +25,7 @@ test('the packaged catalog matches all canonical skills and their references', (
       'scene-markdown',
       'scene-progress',
       'scene-table',
+      'scene-three-in-a-row',
       'scene-tree',
     ].map((name) => `lux/${name}`),
   )
@@ -66,7 +67,7 @@ test('an existing ID or slash name blocks registration before any additions', as
     },
   } as unknown as Plugin.Context
   await registerSkills(ctx)
-  assert.equal(added.length, 12)
+  assert.equal(added.length, 13)
   const last = added.at(-1)!
   const first = added[0]!
   added.length = 0
