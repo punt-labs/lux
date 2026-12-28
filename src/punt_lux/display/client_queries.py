@@ -30,8 +30,6 @@ from punt_lux.wire.model import (
 )
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.geometry import GeometryRecorder
     from punt_lux.display.handoff import Handoff
@@ -63,14 +61,11 @@ class ClientQueries:
         scenes: SceneReplica,
         geometry: GeometryRecorder,
         settings: WindowSettings,
-        screenshot_dir: Path,
     ) -> Self:
         self = super().__new__(cls)
         self._handoff = handoff
         self._query_router = query_router
-        self._screenshots = ScreenshotQueue(
-            query_router.record_error, handoff, screenshot_dir
-        )
+        self._screenshots = ScreenshotQueue(query_router.record_error, handoff)
         query_router.register_handler(
             "inspect_scene", SceneInspector(scenes=scenes, geometry=geometry).inspect
         )

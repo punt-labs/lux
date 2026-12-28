@@ -46,7 +46,7 @@ class HandshakeConnector:
     """
 
     _name: str | None
-    _kind: Literal["hub", "test"]
+    _kind: Literal["hub", "test", "terminal"]
     _socket_path: Path | None
     _auto_spawn: bool
 
@@ -54,7 +54,7 @@ class HandshakeConnector:
         cls,
         *,
         name: str | None,
-        kind: Literal["hub", "test"],
+        kind: Literal["hub", "test", "terminal"],
         socket_path: str | Path | None = None,
         auto_spawn: bool = True,
     ) -> Self:
@@ -68,7 +68,7 @@ class HandshakeConnector:
     @property
     def _hub_token(self) -> str:
         """The wire identity; a Hub's costs a name lookup the first time."""
-        return (HubId.current() if self._kind == "hub" else HubId.stub()).wire_token
+        return (HubId.current() if self._kind != "test" else HubId.stub()).wire_token
 
     def resolve_identity(self) -> None:
         """Work out the declared identity now; a dialer calls this before connecting.

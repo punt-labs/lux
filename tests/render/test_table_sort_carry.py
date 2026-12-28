@@ -2,21 +2,29 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Self, cast
+from unittest.mock import MagicMock
 
+import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
 from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
 from punt_lux.display.renderers.imgui.table_heading import TableHeading
 from punt_lux.display.renderers.imgui.table_sort_carry import TableSortCarry
 from punt_lux.display.replica.saved_sort import SortSpecs
 from punt_lux.display.replica.table_state import TableState
+from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.wire.model.elements.table import TableElement
+from punt_lux.wire.model.elements.table_flags import TableFlags
 from punt_lux.wire.model.elements.table_style import TableStyle
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    import pytest
+    from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 
     Frame = Callable[[Callable[[], None]], None]
 
@@ -177,3 +185,102 @@ class TestRestoreWithNothingToRestore:
     ) -> None:
         live = _draw(frame, monkeypatch, TableSortCarry(_record()), reset_has_run=True)
         assert live == ((0, True),)
+
+
+_COLUMNS = ("name", "size", "age")
+
+
+@dataclass(frozen=True, slots=True)
+class _Show:
+    """What one show of the table declares; every change here resets the columns."""
+
+    columns: tuple[str, ...] = _COLUMNS
+    widths: tuple[float, ...] = ()
+    sortable: bool = True
+
+    def element(self) -> TableElement:
+        return TableElement(
+            id="files",
+            columns=self.columns,
+            rows=(tuple("x" for _ in self.columns),),
+            column_widths=self.widths,
+            flags=TableFlags.from_wire(["sortable"] if self.sortable else []),
+        )
+
+
+class _Screen:
+    """Paint one table over many frames after the viewer sorts by ``size``."""
+
+    _frame: Frame
+    _state: WidgetState
+    _live: list[SortSpecs]
+
+    def __new__(cls, frame: Frame, monkeypatch: pytest.MonkeyPatch) -> Self:
+        self = super().__new__(cls)
+        self._frame = frame
+        self._state = WidgetState(TableStates())
+        self._live = []
+        real = TableHeading.draw
+        clicks = [(1, False)]
+
+        def clicking(heading: TableHeading) -> None:
+            self._live.append(TableSortCarry.live())
+            real(heading)
+            if clicks:
+                column, ascending = clicks.pop()
+                _sort(column, ascending=ascending)
+
+        monkeypatch.setattr(TableHeading, "draw", clicking)
+        self.paint(_Show())
+        return self
+
+    def paint(self, show: _Show, *, frames: int = 3) -> SortSpecs:
+        """Paint ``show``; return the sort its last frame began with."""
+        factory = MagicMock()
+        factory.widget_state = self._state
+        renderer = ImGuiTableRenderer(
+            show.element(), cast("ImGuiRendererFactory", factory)
+        )
+        for _ in range(frames):
+            self._frame(renderer.paint)
+        return self._live[-1]
+
+    def hide(self) -> None:
+        """Paint a frame without the table, as when it is folded or in another tab."""
+        self._frame(lambda: None)
+
+
+# Each change that resets the columns, and where ``size`` is afterwards.
+_RESETS = {
+    "widths": (_COLUMNS, (3.0, 1.0, 1.0), 1),
+    "gains": ((*_COLUMNS, "kind"), (), 1),
+    "loses": (("name", "size"), (), 1),
+    "reorders": (("size", "name", "age"), (), 0),
+}
+
+
+@pytest.mark.parametrize("change", _RESETS)
+class TestSortAcrossAReset:
+    def test_a_reshow_keeps_the_sort(
+        self, frame: Frame, monkeypatch: pytest.MonkeyPatch, change: str
+    ) -> None:
+        columns, widths, size = _RESETS[change]
+        screen = _Screen(frame, monkeypatch)
+        assert screen.paint(_Show(columns, widths)) == ((size, False),)
+
+    def test_the_sort_returns_when_the_table_is_sortable_again(
+        self, frame: Frame, monkeypatch: pytest.MonkeyPatch, change: str
+    ) -> None:
+        columns, widths, size = _RESETS[change]
+        screen = _Screen(frame, monkeypatch)
+        screen.paint(_Show(columns, widths, sortable=False))
+        assert screen.paint(_Show(columns, widths)) == ((size, False),)
+
+    def test_a_table_hidden_before_the_reset_runs_keeps_the_sort(
+        self, frame: Frame, monkeypatch: pytest.MonkeyPatch, change: str
+    ) -> None:
+        columns, widths, size = _RESETS[change]
+        screen = _Screen(frame, monkeypatch)
+        screen.paint(_Show(columns, widths), frames=1)
+        screen.hide()
+        assert screen.paint(_Show(columns, widths)) == ((size, False),)

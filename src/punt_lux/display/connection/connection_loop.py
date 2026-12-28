@@ -20,12 +20,13 @@ from punt_lux.display.connection.delivery_report import (
 from punt_lux.display.connection.loop_waker import LoopWaker
 from punt_lux.display.connection.new_clients import NewClients
 from punt_lux.display.connection.outbox_applier import OutboxApplier
-from punt_lux.display.connection.screenshot_writer import ScreenshotWriter
+from punt_lux.display.connection.screenshot_encoder import ScreenshotEncoder
 from punt_lux.wire.model import PingMessage, PongMessage, ReadyMessage
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
+    from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.cross_host_leg import CrossHostLeg
     from punt_lux.display.connection.frame_handler import FrameHandler
@@ -33,9 +34,10 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.no_cross_host_leg import NoCrossHostLeg
     from punt_lux.display.connection.outbound import Interaction
     from punt_lux.display.connection.outbox import Outbox
-    from punt_lux.display.connection.terminal_link import TerminalLink
+    from punt_lux.display.connection.terminal_links import TerminalLinks
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model import Message
+    from punt_lux.wire.model.hub_id import HubId
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +60,8 @@ class ConnectionLoop:
     _inbox: Inbox
     _applier: OutboxApplier
     _waker: LoopWaker
-    _terminal: TerminalLink
-    _screenshots: ScreenshotWriter
+    _terminal: TerminalLinks
+    _screenshots: ScreenshotEncoder
     _mint: GenerationMint
     _clock: Callable[[], float]
     _record_error: ErrorRecorder
@@ -90,14 +92,14 @@ class ConnectionLoop:
         waker: LoopWaker,
         record_error: ErrorRecorder,
         cross_host: CrossHostLeg | NoCrossHostLeg,
-        terminal: TerminalLink,
+        terminal: TerminalLinks,
         clock: Callable[[], float] = time.monotonic,
     ) -> Self:
         self = super().__new__(cls)
         listener.settimeout(0.0)
         self._handler = handler
         self._inbox = inbox
-        self._screenshots = ScreenshotWriter(outbox.post, record_error)
+        self._screenshots = ScreenshotEncoder(outbox.post, record_error)
         self._applier = OutboxApplier(
             outbox=outbox,
             inbox=inbox,
@@ -159,14 +161,7 @@ class ConnectionLoop:
         readable: list[socket.socket] = []
         writable: list[socket.socket] = []
         with selectors.DefaultSelector() as sel:
-            for sock in (self._new_clients.listener, self._waker.readable):
-                sel.register(sock, selectors.EVENT_READ, sock)
-            for conn in connections:
-                events = selectors.EVENT_READ
-                if conn.wants_write:
-                    events |= selectors.EVENT_WRITE
-                sel.register(conn.socket, events, conn.socket)
-            self._terminal.watch(sel)
+            self._register(sel, connections)
             timeout = self._select_timeout(
                 connections,
                 self._clock(),
@@ -182,6 +177,19 @@ class ConnectionLoop:
                 if events & selectors.EVENT_WRITE:
                     writable.append(ready)
         return readable, writable
+
+    def _register(
+        self, sel: selectors.BaseSelector, connections: tuple[ClientConnection, ...]
+    ) -> None:
+        """Watch the listener, the waker, every client and every terminal stream."""
+        for sock in (self._new_clients.listener, self._waker.readable):
+            sel.register(sock, selectors.EVENT_READ, sock)
+        for conn in connections:
+            events = selectors.EVENT_READ
+            if conn.wants_write:
+                events |= selectors.EVENT_WRITE
+            sel.register(conn.socket, events, conn.socket)
+        self._terminal.watch(sel)
 
     @staticmethod
     def _ready(
@@ -245,12 +253,32 @@ class ConnectionLoop:
         decision = self._handler.handle(conn.generation, message)
         for stale in decision.ends:
             self._end_generation(stale, "preempted by a newer connection")
-        for arrival in decision.arrivals:
-            self._inbox.post(arrival)
+        self._post_all(decision.arrivals)
         for reply in decision.replies:
             self._send(conn, reply, now)
         if not decision.keep_open:
             self._end(conn, "the protocol ended the connection")
+        self._release_to_terminal(conn, decision.terminal_of, now)
+
+    def _release_to_terminal(
+        self, conn: ClientConnection, hubs: tuple[HubId, ...], now: float
+    ) -> None:
+        """Stop reading ``conn`` as a client; its socket now carries a Hub's bytes."""
+        for hub in hubs:
+            self._flush(conn, now)
+            if conn.generation not in self._by_generation:
+                return
+            if conn.wants_write:
+                self._end(conn, "the terminal stream could not be accepted at once")
+                return
+            del self._by_generation[conn.generation]
+            for arrival in self._handler.departed(conn.generation):
+                self._inbox.post(arrival)
+            self._terminal.offer(hub, conn.socket)
+
+    def _post_all(self, arrivals: Iterable[Arrival]) -> None:
+        for arrival in arrivals:
+            self._inbox.post(arrival)
 
     def _reply_to(
         self, generation: ClientGeneration, message: Message, now: float
@@ -312,8 +340,7 @@ class ConnectionLoop:
         if unsent := conn.outcomes(is_closing=True):
             self._inbox.post(DeliveryReport(unsent))
         conn.close()
-        for arrival in self._handler.departed(conn.generation):
-            self._inbox.post(arrival)
+        self._post_all(self._handler.departed(conn.generation))
 
     def _close_all(self) -> None:
         for conn in tuple(self._by_generation.values()):

@@ -40,7 +40,7 @@ class _Shells:
     def session(self, name: str) -> RemoteSession:
         if name not in self._sessions:
             sent = self._sent.setdefault(name, [])
-            self._sessions[name] = RemoteSession(name, sent.append)
+            self._sessions[name] = RemoteSession(name, sent.append, host=name)
             self._sessions[name]._phase = RemotePhase.READY
         return self._sessions[name]
 

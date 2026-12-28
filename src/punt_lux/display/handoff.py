@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.inbox import Inbox
 from punt_lux.display.connection.link_requests import (
+    HubTerminalRequest,
     TerminalDropped,
     TerminalEstablished,
     TerminalReleased,
@@ -19,12 +20,11 @@ from punt_lux.display.connection.wake_gate import WakeGate
 from punt_lux.display.display_log import DisplayLog
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.raw_frame import RawFrame
     from punt_lux.wire.model import Message, RemoteEventHandlerInvocation
+    from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.stream.frames import Frame
 
 __all__ = ["Handoff"]
@@ -89,28 +89,32 @@ class Handoff:
         """Offer one interaction to the Hub that ``hub_token`` names."""
         self._outbox.post(Interaction(key, hub_token, event))
 
-    def post_screenshot(
-        self, generation: ClientGeneration, frame: RawFrame, directory: Path
-    ) -> None:
-        """Hand a frame read for ``generation`` over to be written in ``directory``."""
-        self._outbox.post(ScreenshotCaptured(generation, frame, directory))
+    def post_screenshot(self, generation: ClientGeneration, frame: RawFrame) -> None:
+        """Hand a frame read for ``generation`` over to be encoded and sent."""
+        self._outbox.post(ScreenshotCaptured(generation, frame))
 
-    def want_terminal(self, link_id: int, *, has_replicas: bool) -> None:
+    def want_terminal(self, hub: HubId, link_id: int, *, has_replicas: bool) -> None:
         """Ask the connection thread to dial the terminal daemon as ``link_id``."""
-        self._outbox.post(TerminalWanted(link_id, has_replicas))
+        self._outbox.post(
+            HubTerminalRequest(hub, TerminalWanted(link_id, has_replicas))
+        )
 
-    def release_terminal(self) -> None:
+    def release_terminal(self, hub: HubId) -> None:
         """Tell the connection thread no terminal element remains."""
-        self._outbox.post(TerminalReleased())
+        self._outbox.post(HubTerminalRequest(hub, TerminalReleased()))
 
-    def send_terminal(self, frame: Frame) -> None:
+    def send_terminal(self, hub: HubId, frame: Frame) -> None:
         """Queue ``frame`` for the terminal daemon."""
-        self._outbox.post(TerminalSend(frame))
+        self._outbox.post(HubTerminalRequest(hub, TerminalSend(frame)))
 
-    def drop_terminal(self, link_id: int, reason: str, *, is_refusal: bool) -> None:
+    def drop_terminal(
+        self, hub: HubId, link_id: int, reason: str, *, is_refusal: bool
+    ) -> None:
         """Report the daemon's stream unusable and ask for a redial as ``link_id``."""
-        self._outbox.post(TerminalDropped(link_id, reason, is_refusal))
+        self._outbox.post(
+            HubTerminalRequest(hub, TerminalDropped(link_id, reason, is_refusal))
+        )
 
-    def establish_terminal(self) -> None:
+    def establish_terminal(self, hub: HubId) -> None:
         """Report that the daemon accepted the hello."""
-        self._outbox.post(TerminalEstablished())
+        self._outbox.post(HubTerminalRequest(hub, TerminalEstablished()))

@@ -5,8 +5,9 @@ with libghostty-vt (see [the ADRs](adr/README.md) and
 [the user guide](user-guide.md#terminals)). This list covers what a polished
 terminal still needs and does not have.
 
-The Display connects to the local Hub's terminal relay, which forwards the
-stream to `luxd-pty`. The Hub stores the scenes that name the sessions and
+Each Hub opens a terminal connection to the Display and forwards it to its own
+`luxd-pty`. A remote Hub depends on the SSH-forwarded Display socket, and its
+terminals cannot be renamed from the Display. The Hub stores the scenes that name the sessions and
 copies terminal bytes without reading them.
 
 **Priority:** P0 blocks wider use; P1 is expected by users of any good
@@ -26,11 +27,11 @@ terminal; P2 is polish.
 | 1.6 | No agent API to read the screen or send input | P1 | missing | The daemon holds an authoritative copy of each screen, so "what's on screen" and "is it waiting for input" are answerable without a Display; nothing exposes them. |
 | 1.7 | The shell inherits secrets from its directory's `.envrc` | P1 | missing | direnv exports API keys and tokens into the terminal, same as in kitty. A terminal that agents can start (1.2) should account for it. |
 | 1.8 | Some restarts of the daemon still end every shell | P2 | partial | `lux terminal restart` keeps the shells (ADR-0011). A crash, a logout, `--end-programs`, a daemon from Lux 0.41 or earlier, and an upgrade that changes the Ghostty version end them, and new sessions get new ids. |
-| 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item under Services, its machine, Terminals; each machine has its own submenu, even with one machine. There is no terminal manager scene, and the local Hub's relay reaches one local daemon only. |
+| 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item under Services, its machine, Terminals; each machine has its own submenu, even with one machine. There is no terminal manager scene, and each Hub reaches only its own machine's daemon. |
 | 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
-| 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. The local Hub's relay reaches one local daemon only (1.9). |
-| 1.12 | Terminal input is dropped during a Hub outage | P1 | partial | The Display shows a disconnected banner, then automatically redials and restores the same shell's scrollback and output from a full checkpoint (PL-2664). Input typed while disconnected is deliberately not buffered or replayed. |
-| 1.13 | An unavailable terminal may stand for a shell that has ended | P2 | partial | A terminal whose Hub is gone stays on screen, reading no input (DES-164). If the Hub restarted and the shell ended meanwhile, nothing says so; close the window. |
+| 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. Rename is limited to the Display's own machine. |
+| 1.12 | Terminal input is dropped during a Hub outage | P1 | partial | The Display shows a disconnected banner, then restores, once the Hub reconnects, the same shell's scrollback and output from a full checkpoint (PL-2664). Input typed while disconnected is deliberately not buffered or replayed. |
+| 1.13 | An unavailable terminal may stand for a shell that has ended | P2 | partial | A terminal whose Hub is gone stays on screen, reading no input (DES-165). If the Hub restarted and the shell ended meanwhile, nothing says so; close the window. |
 
 ## 2. Input
 

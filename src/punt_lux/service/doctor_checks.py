@@ -21,6 +21,7 @@ import subprocess
 from pathlib import Path
 from typing import Literal, Protocol, Self, final, runtime_checkable
 
+from punt_lux.installation.proxy_state import ProxyState
 from punt_lux.service.doctor_report import FAIL, OK, OPTIONAL
 
 __all__ = ["CheckReporter", "EnvironmentChecks"]
@@ -158,14 +159,10 @@ class EnvironmentChecks:
         The launch flag is printed, not checked: Claude Code drops notices
         without it and tells the sender nothing.
         """
-        if proxy := shutil.which("mcp-proxy"):
-            self._report(OK, f"mcp-proxy: {proxy}", required=False)
+        if (state := ProxyState.read()).complaint:
+            self._report(OPTIONAL, state.complaint, required=False)
         else:
-            self._report(
-                OPTIONAL,
-                "mcp-proxy not found, so a click cannot wake Claude Code",
-                required=False,
-            )
+            self._report(OK, f"mcp-proxy: {state.path}", required=False)
         self._report(
             OPTIONAL,
             "A click wakes Claude Code only when it was started with "

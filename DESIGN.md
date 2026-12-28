@@ -120,7 +120,7 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-101 | The Client Door Is a Lifecycle Callers Hold, Not a Store They Ask | ACCEPTED |
 | DES-102 | A Display Dial Is a Generation | PARTLY SUPERSEDED by DES-123 (receipt rules) |
 | DES-103 | Three Navigation Views Over One Menu Model, Minimize and End Instead of Close | ACCEPTED |
-| DES-104 | In-Process Screenshot Works | SHIPPED |
+| DES-104 | In-Process Screenshot Works | SHIPPED; amended by DES-163 |
 | DES-105 | Typed Hub Peripheral Registry, Display Semantics Stay Local | ACCEPTED |
 | DES-106 | A Terminal Daemon Holds Many Sessions, Created by `new` and Resumed by `attach` | ACCEPTED |
 | DES-107 | The Hub Relays a Typed Request to a Provider Client and Returns Its Reply | SHIPPED |
@@ -8529,7 +8529,8 @@ Two further problems surfaced in the same discussion.
 
 ## DES-104: In-Process Screenshot Works — DES-028 Mis-Diagnosed a Scale Bug as Render-Loop Timing
 
-**Status:** SHIPPED
+**Status:** SHIPPED. DES-163 amends points 2, 3 and 4 and the scope: the
+reply carries the picture, and the Display writes no file.
 **Date:** 2026-11-22
 **Topic:** Why `lux display screenshot` never produced an image, and the one-line
 cause; the `screenshot` query answered a frame late instead of a dedicated
@@ -12760,7 +12761,75 @@ input, because the inbox is in memory. If the Hub is down when Claude Code start
 the user reconnects with `/mcp`. Biff, Lux and Vox are to merge; the notice text
 names its product so that one channel can carry all three.
 
-## DES-164: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
+## DES-163: A Screenshot Is the Picture, Not a Path
+
+**Status:** ACCEPTED (operator request, PL-2700)
+
+**Date:** 2026-12-28
+
+**Amends:** DES-104, points 2, 3 and 4 and its scope. **Builds on:** DES-102 (one query in flight),
+DES-111 (JSON on the wire).
+
+**Context.** A screenshot was written on the Display's machine and the caller got
+its path. An agent on another machine could not open that file, so it could not
+see Lux.
+
+**Decision.**
+
+1. *The reply carries the picture.* The `screenshot` query answers with the PNG as
+   base64, its size and the screen's size. The protocol version is 0.15.
+2. *The Display writes no file.* It still reads the pixels before the swap and
+   encodes them on a separate worker, so painting never waits. It uses the
+   fastest PNG compression: the default took over 7 s for a 5120 x 2880 screen
+   full of photos, and the Hub waits 5 s.
+3. *At most 5 MiB of base64*, which is what model providers accept for one picture.
+   A larger screen is scaled down whole, never cropped, and the caller is told both
+   sizes.
+4. *Each client uses it in its own way.* The MCP tool returns an image and one line
+   of text. REST returns the JSON. `lux display screenshot` saves the PNG where the
+   command runs, in a private folder that is refused if another user owns it.
+5. *The caller must still say who it is*, because the picture shows everything on
+   screen.
+
+**Alternatives.** *Keep the path and add a second call to fetch the file*: two
+calls, and files nobody removes. *Save a copy on the agent's machine*: the Hub
+cannot reach that machine's disk, and Claude Code keeps the original itself.
+
+**Consequences.** One capture took 83 ms where the file took 105 ms (demo stack,
+20 captures). Encoding an ordinary screen takes 0.1 s at 1920 x 1080 and 0.5 s at
+5120 x 2880; one full of photos takes about 2 s at that size. The Hub and
+Display must be updated together. A picture costs the agent more context than a
+path did.
+
+## DES-164: Each Hub Opens Its Own Terminal Stream to the Display
+
+**Status:** PROPOSED (PL-2728)
+
+**Problem.** The Display reached terminals only through the local Hub's relay, so
+a session owned by another Hub was asked of the wrong daemon and failed as
+"unknown session".
+
+**Decision.** Every Hub, local or remote, dials the Display a second time with a
+`terminal` connect through the same socket and identity gates as its content, and
+pipes that stream to its own `luxd-pty`. The Display keeps one link and one
+replica pool per Hub. There is no other terminal path and no fallback.
+`terminal-relay.sock` is removed. Terminal bytes stay off the scene connection,
+and `/ws` viewers never see a stream. Protocol 0.16. A Hub's link and pool are
+dropped once it holds no connection and no scene shows its terminals.
+
+**Alternatives.** *Forward each Hub's relay socket over SSH*: a second forward per
+host and a second path to choose between. *A direct Display-to-`luxd-pty`
+connection*: bypasses the Hub. *Wire the mutual-TLS dialer first*: separate work;
+this path uses whatever carries the Hub's content.
+
+**Consequences.** A remote Hub still depends on the SSH-forwarded Display socket.
+A same-user client that claims a Hub's identity can replace that Hub's terminal
+stream, the trust a content connection already has. Renaming stays limited to the
+Display's own machine. `docs/specs/terminal_tunnel_lifecycle.tex` models the
+tunnel's lifecycle and `terminal_hub_retirement.tex` the dropping of a departed
+Hub's state; `terminal_relay_lifecycle` describes the retired relay.
+
+## DES-165: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
 
 **Status:** ACCEPTED
 
@@ -12814,6 +12883,8 @@ and does not hold the selection.
   directory belongs to one Hub.
 - The lifecycle is modelled in `docs/specs/lost_terminal.tex`.
 - The state is the Display's and is not saved: restarting the Display drops it.
+- Out of scope: input a restored shell already holds as part of a line (PL-2745),
+  and the direct Hub-to-Display link (PL-2733).
 
 **Alternatives rejected.** *Keep the space but give the keys to nothing:* the
 input owner would fall back to the last frame that reads keys, which is the

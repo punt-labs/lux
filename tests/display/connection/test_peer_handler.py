@@ -92,7 +92,7 @@ class _Setup:
         self,
         generation: ClientGeneration,
         hub: HubId = _HUB,
-        kind: Literal["hub", "test"] = "hub",
+        kind: Literal["hub", "test", "terminal"] = "hub",
     ) -> FrameDecision:
         message = ConnectMessage(
             name="luxd",
@@ -177,6 +177,28 @@ class TestConnect:
         assert decision.keep_open is False
         assert not peers.handler.is_hub(_A)
         assert "hostname verification failed" in peers.errors[0][1]
+
+    def test_a_terminal_dial_is_handed_over_and_is_not_a_hub(
+        self, peers: _Setup
+    ) -> None:
+        peers.admit(_A)
+        decision = peers.connect(_A, kind="terminal")
+        assert (decision.terminal_of, decision.ends) == ((_HUB,), ())
+        assert not peers.handler.is_hub(_A)
+
+    @pytest.mark.parametrize("kind", ["hub", "test"])
+    def test_no_other_kind_of_client_gets_a_terminal_stream(
+        self, peers: _Setup, kind: Literal["hub", "test"]
+    ) -> None:
+        peers.admit(_A)
+        assert peers.connect(_A, kind=kind).terminal_of == ()
+
+    def test_a_tls_peer_that_fails_verification_gets_no_terminal_stream(
+        self, peers: _Setup
+    ) -> None:
+        peers.admit_tls(_A)
+        decision = peers.connect(_A, kind="terminal")
+        assert (decision.terminal_of, decision.keep_open) == ((), False)
 
     def test_a_second_hub_with_the_same_identity_preempts_the_first(
         self, peers: _Setup

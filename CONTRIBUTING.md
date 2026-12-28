@@ -250,8 +250,8 @@ lux display screenshot
 
 It prints the path, under `/tmp/lux-$USER/screenshots` (or
 `$XDG_RUNTIME_DIR/lux/screenshots`), a directory only your user can read. The
-`display_screenshot` MCP tool and `GET /display/screenshot` return the same
-path. The capture is the framebuffer the display just drew, so it needs no
+`display_screenshot` MCP tool and `GET /display/screenshot` return the picture
+itself. The capture is the framebuffer the display just drew, so it needs no
 Screen Recording permission, works with the window occluded or on another
 Space, and matches what ImGui painted rather than what the window server
 composited.

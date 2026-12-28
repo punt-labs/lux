@@ -181,12 +181,13 @@ try {
           assert.deepEqual(waiting, [], 'OpenCode asked before a screenshot')
         } while (!(await Promise.race([finished, delay(20, false)])))
       }
-      const [path] = await Promise.all([shot, watch()])
-      assert.match(path, /\/screenshots\/lux-screenshot-[a-z0-9_]{8}\.png/)
+      const [taken] = await Promise.all([shot, watch()])
+      assert.match(taken, /Lux, \d+ x \d+/)
       console.log('Screenshot returned without a prompt under an ask rule')
       const denied = await session('Screenshot under a deny rule', 'deny')
       const refusal = await denied.call('display_screenshot')
-      assert.doesNotMatch(refusal, /\.png/)
+      assert.doesNotMatch(refusal, /Lux, \d+ x \d+/)
+      assert.match(refusal, /denied/i)
       console.log('Deny rule blocked the screenshot:', refusal)
     },
   )

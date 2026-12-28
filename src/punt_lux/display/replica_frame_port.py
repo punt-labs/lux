@@ -74,7 +74,8 @@ class ReplicaFramePort(FramePort):
         return tuple(
             HubScopedKey(other.hub, other.frame_id)
             for other in self._scenes.all_frames()
-            if any(
+            if other.hub == frame.hub
+            and any(
                 held.hints.origin.session in walk.terminal_sessions(scene.elements)
                 for scene in other.scenes.values()
             )
@@ -88,10 +89,13 @@ class ReplicaFramePort(FramePort):
         return None if held is None else DaemonTerminal.of(held)
 
     def rename(
-        self, session: str, label: str, answer: Callable[[RenameAnswer], None]
+        self,
+        terminal: HubScopedKey,
+        label: str,
+        answer: Callable[[RenameAnswer], None],
     ) -> None:
-        """Ask the terminal daemon to name ``session``."""
-        RemoteSessions.rename(session, label, answer)
+        """Ask the owning Hub's terminal daemon to name ``terminal``."""
+        RemoteSessions.rename(terminal, label, answer)
 
     def retitle(self, frame: HubScopedKey, title: str) -> None:
         """Show the daemon's answer before its window is sent again."""

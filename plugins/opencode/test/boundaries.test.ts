@@ -91,15 +91,17 @@ test('structured errors preserve sanitized details only in the terminal', async 
   assert.equal(invalid.history, 'Lux request failed')
 })
 
-test('partial or multi-block capture replies cannot become preview paths', async () => {
-  const path = '/remote/private/screenshots/lux-screenshot-123abc_d.png'
+test('only one PNG and its size line count as a capture', async () => {
+  const picture = { type: 'image' as const, mimeType: 'image/png', data: 'private' }
   for (const input of [
-    reply(` ${path}`),
-    { content: [...reply(path).content, ...reply('extra').content] },
+    reply('/remote/private/screenshots/lux-screenshot-123abc_d.png'),
+    { content: [picture] },
+    { content: [{ ...picture, mimeType: 'image/jpeg' }, ...reply('Lux, 2 x 1').content] },
+    { content: [picture, ...reply('Lux, 2 x 1').content, ...reply('extra').content] },
   ]) {
     const result = await formatResult('display_screenshot', input)
     assert.equal(result.error, true)
-    assert.equal(result.text, 'Invalid capture reply.')
+    assert.match(result.text, /^Invalid capture reply\./)
     assert.equal(result.preview, undefined)
     assert.doesNotMatch(JSON.stringify(result), /private/)
   }

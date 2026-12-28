@@ -23,11 +23,7 @@ from punt_lux.display.connection.arrivals import (
 )
 from punt_lux.display.connection.client_generation import ClientGeneration
 from punt_lux.display.connection.delivery_report import DeliveryReport
-from punt_lux.display.connection.link_arrivals import (
-    TerminalDown,
-    TerminalFrames,
-    TerminalUp,
-)
+from punt_lux.display.connection.link_arrivals import HubTerminalArrival
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model import (
     CallbackMenuMessage,
@@ -90,7 +86,7 @@ class TestEveryArrivalHasAnApplier:
         dispatch = ArrivalApplier.__dict__["apply"]
         registered = set(dispatch.dispatcher.registry) - {object}
 
-        terminal = {TerminalUp, TerminalFrames, TerminalDown}
+        terminal = {HubTerminalArrival}
         assert registered == set(get_args(Arrival.__value__)) - terminal
 
     def test_an_arrival_of_no_known_kind_is_a_programmer_error(self) -> None:

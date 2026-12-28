@@ -25,6 +25,21 @@ or at `/tmp/lux-$USER/display.sock` when `XDG_RUNTIME_DIR` is not set.
 `LUX_SOCKET`, when set, names the socket instead. The tunnel puts A's socket at
 that path on B.
 
+Terminals that B's `luxd` offers work the same way. `luxd` opens a second
+connection to the same socket for terminal bytes, so the one forward carries both
+and needs no other. Each `luxd` talks to its own machine's `luxd-pty`.
+
+| Hop | Carried by |
+|---|---|
+| A's `luxd` to A's window | Unix socket on A |
+| B's `luxd` to A's window, scenes and terminals | Unix socket that **SSH** forwards |
+| Each `luxd` to its own `luxd-pty` | Unix socket on that machine |
+
+No hop between machines is native network transport. The Display has an opt-in
+mutual-TLS listener, but `luxd` does not yet dial it, so a two-machine setup that
+works depends on the SSH tunnel. Update the Display and every `luxd` together:
+they must speak the same protocol version.
+
 ## On machine A (screen)
 
 **1. Install Lux and start the window:**

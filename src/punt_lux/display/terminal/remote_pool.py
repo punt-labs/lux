@@ -29,6 +29,7 @@ from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
+    from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.messages.menu import ThemeName
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
@@ -36,6 +37,7 @@ _DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
 
 class RemotePool:
+    _host: str
     _link: PoolLink
     _sessions: dict[str, RemoteSession]
     _channels: dict[int, RemoteSession]
@@ -49,9 +51,15 @@ class RemotePool:
     _is_dressed: bool  # ``_theme`` is the Display's own, not the default
     _colours: TerminalColours
 
-    def __new__(cls, handoff: Handoff) -> Self:
+    def __new__(
+        cls,
+        handoff: Handoff,
+        hub: HubId,
+        link_ids: count[int] | None = None,  # PY-TS-14 OK: a lone pool counts its own
+    ) -> Self:
         self = super().__new__(cls)
-        self._link = PoolLink(handoff)
+        self._host = hub.hostname
+        self._link = PoolLink(handoff, hub, count(1) if link_ids is None else link_ids)
         self._sessions, self._channels = {}, {}
         self._released = set()
         self._requests = AttachmentRequests(self._link.send, self._released.add)
@@ -75,6 +83,11 @@ class RemotePool:
         )
 
     @property
+    def is_empty(self) -> bool:
+        """Whether no scene shows a terminal of this Hub."""
+        return not self._sessions
+
+    @property
     def _has_live_session(self) -> bool:
         now = time.monotonic()
         return any(s.pins_frame_rate(now) for s in self._sessions.values())
@@ -82,7 +95,7 @@ class RemotePool:
     def get(self, name: str) -> RemoteSession:
         if (existing := self._sessions.get(name)) is not None:
             return existing
-        session = RemoteSession(name, self._link.send, self._colours)
+        session = RemoteSession(name, self._link.send, self._colours, host=self._host)
         self._sessions[name] = session
         if self._is_dressed:
             self._link.want(has_replicas=True)
@@ -126,9 +139,7 @@ class RemotePool:
         for name in gone:
             self._drop(self._sessions.pop(name))
         if gone and not self._sessions:
-            self._release_daemon()
-            if self._is_dressed:
-                self._link.want(has_replicas=False)
+            self._idle_daemon()
 
     def apply(self, arrival: TerminalUp | TerminalFrames | TerminalDown) -> None:
         """Apply one arrival from the terminal link; ignore a link given up since."""
@@ -183,6 +194,12 @@ class RemotePool:
         self._forget_connection()
         self._requests.reset()
 
+    def _idle_daemon(self) -> None:
+        """Give up the connection and take a fresh one that no viewer is bound to."""
+        self._release_daemon()
+        if self._is_dressed:
+            self._link.want(has_replicas=False)
+
     def _drop(self, session: RemoteSession) -> None:
         """Close one replica and tell the daemon to drop its viewer binding.
 
@@ -222,14 +239,22 @@ class RemotePool:
         ready = self._requests.ready
         pending = self._requests.receive(data)
         if not ready and self._requests.ready:
-            self._link.establish()
-            self._declare()
-            for session in self._sessions.values():
-                self._attach(session)
+            self._greeted()
         elif pending is not None:
-            if pending.channel in self._channels:
-                raise ValueError("duplicate terminal channel")
-            self._channels[pending.channel] = pending
+            self._bind(pending)
+
+    def _greeted(self) -> None:
+        """Attach every replica now that the daemon accepted the hello."""
+        self._link.establish()
+        self._declare()
+        for session in self._sessions.values():
+            self._attach(session)
+
+    def _bind(self, session: RemoteSession) -> None:
+        """Take frames on the channel the daemon gave ``session``."""
+        if session.channel in self._channels:
+            raise ValueError("duplicate terminal channel")
+        self._channels[session.channel] = session
 
     def _failed(self, error: Exception) -> None:
         """Ask for a redial after a stream the daemon should not have sent.

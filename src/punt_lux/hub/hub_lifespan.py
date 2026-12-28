@@ -14,7 +14,7 @@ from punt_lux.hub.display_workers import display_workers
 from punt_lux.hub.expiry_sweep import ExpirySweep
 from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
 from punt_lux.hub.peripherals import peripherals
-from punt_lux.hub.terminal_relay import TerminalRelay
+from punt_lux.hub.terminal_tunnel import TerminalTunnel
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.usage import capture_usage
 from punt_lux.wire.model.machine_name import MachineName, RememberedName
@@ -110,7 +110,7 @@ class HubLifespan:
             # replicator stops; the lease reap has no dependency on it, so
             # the two nest in either order.
             async with (
-                TerminalRelay.for_hub(self._paths).running(),
+                TerminalTunnel.for_hub(self._paths).running(),
                 _periodic_sweep_running(expiry, name="frame-expiry"),
                 _periodic_sweep_running(lease_reap, name="lease-reap"),
             ):

@@ -1,0 +1,1073 @@
+schema_version: 1
+branch_head: 3572480e39f05ba4ba0b28a1e0d5b9585c312d63
+base: 425f36dceb3acdad8f0b318d86c37733742f22c1
+missions:
+    - m-2026-12-28-023
+associations:
+    - mission: m-2026-12-28-023
+      delegation: d-2026-12-28-076
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-28-023/contract.yaml
+      sha256: 218db364807724ec15cccdeaa70ebd61d39a193aa799928bdebcfe3160b9a099
+    - path: .punt-labs/ethos/missions/m-2026-12-28-023/corrections.yaml
+      sha256: 96996367cb63b485297bb54a552490f48e4c1f1c597436f09377991cc84d6fd2
+    - path: .punt-labs/ethos/missions/m-2026-12-28-023/delegations/d-2026-12-28-076/record.yaml
+      sha256: 5282c1e2ec82d6acbe79f78a7a4ff8e7aa1cebd597634ff04e67be1480f90eca
+    - path: .punt-labs/ethos/missions/m-2026-12-28-023/results.yaml
+      sha256: 89dec81a4c79f1aa88f3a5d41b48efcd01ea182c68d003e123c95e49ecbc1ba2
+summaries:
+    - mission: m-2026-12-28-023
+      sha256: 419a52636b374dfc3c25fb6c8182a7ca54700e7f6ff4233f7d6d4f3d56f8e87a
+sources:
+    - path: CHANGELOG.md
+      blob: dc0c4f0fe1b5754fc2328f12ea9423dfcb4169be
+      ranges:
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: 3572480e39f05ba4ba0b28a1e0d5b9585c312d63
+            path: CHANGELOG.md
+            line: 156
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: 3572480e39f05ba4ba0b28a1e0d5b9585c312d63
+            path: CHANGELOG.md
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: 3572480e39f05ba4ba0b28a1e0d5b9585c312d63
+            path: CHANGELOG.md
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+      blob: f5a3bdba7bf1b858ac6151c6a991d3163b78d39e
+      ranges:
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_column_sync.py
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+      blob: d80ea1e53d881fe0bcde6db0e6f09ac8efa1b912
+      ranges:
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: src/punt_lux/display/renderers/imgui/table_sort_carry.py
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/render/test_table_sort_carry.py
+      blob: 7ae56d2eb1525e1ffab83f8a89979e04dfdf4448
+      ranges:
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 190
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 191
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 192
+          end: 192
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 192
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 193
+          end: 193
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 194
+          end: 194
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 195
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 196
+          end: 196
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 196
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 197
+          end: 197
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 197
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 199
+          end: 199
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 200
+          end: 200
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 200
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 201
+          end: 201
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 202
+          end: 202
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 204
+          end: 204
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 204
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 205
+          end: 205
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 205
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 206
+          end: 206
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 206
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 207
+          end: 207
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 207
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 208
+          end: 208
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 208
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 209
+          end: 209
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 209
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 210
+          end: 210
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 210
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 211
+          end: 211
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 211
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 212
+          end: 212
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 212
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 213
+          end: 213
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 213
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 214
+          end: 214
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 214
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 215
+          end: 215
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 215
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 216
+          end: 216
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 216
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 217
+          end: 217
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 217
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 218
+          end: 218
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 218
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 219
+          end: 219
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 219
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 220
+          end: 220
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 220
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 221
+          end: 221
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 221
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 222
+          end: 222
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 222
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 223
+          end: 223
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 223
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 224
+          end: 224
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 224
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 225
+          end: 225
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 225
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 226
+          end: 226
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 226
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 227
+          end: 227
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 227
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 228
+          end: 228
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 228
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 229
+          end: 229
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 229
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 230
+          end: 230
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 230
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 231
+          end: 231
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 231
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 232
+          end: 232
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 232
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 233
+          end: 233
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 233
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 234
+          end: 234
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 234
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 235
+          end: 235
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 235
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 236
+          end: 236
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 236
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 237
+          end: 237
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 237
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 238
+          end: 238
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 238
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 239
+          end: 239
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 239
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 240
+          end: 240
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 240
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 241
+          end: 241
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 241
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 242
+          end: 242
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 242
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 243
+          end: 243
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 243
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 244
+          end: 244
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 244
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 245
+          end: 245
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 245
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 246
+          end: 246
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 246
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 247
+          end: 247
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 247
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 248
+          end: 248
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 248
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 249
+          end: 249
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 249
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 250
+          end: 250
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 250
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 251
+          end: 251
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 251
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 252
+          end: 252
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 252
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 253
+          end: 253
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 253
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 254
+          end: 254
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 254
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 255
+          end: 255
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 255
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 256
+          end: 256
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 256
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 257
+          end: 257
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 257
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 258
+          end: 258
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 258
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 259
+          end: 259
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 259
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 260
+          end: 260
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 260
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 261
+          end: 261
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 261
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 262
+          end: 262
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 262
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 263
+          end: 263
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 263
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 264
+          end: 264
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 264
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 265
+          end: 265
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 265
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 266
+          end: 266
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 266
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 267
+          end: 267
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 267
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 268
+          end: 268
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 268
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 269
+          end: 269
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 269
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 270
+          end: 270
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 270
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 271
+          end: 271
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 271
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 272
+          end: 272
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 272
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 273
+          end: 273
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 273
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 274
+          end: 274
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 274
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 275
+          end: 275
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 275
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 276
+          end: 276
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 276
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 277
+          end: 277
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 277
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 278
+          end: 278
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 278
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 279
+          end: 279
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 279
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 280
+          end: 280
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 280
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 281
+          end: 281
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 281
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 282
+          end: 282
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 282
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 283
+          end: 283
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 283
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 284
+          end: 284
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 284
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 285
+          end: 285
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 285
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 286
+          end: 286
+          candidates: []
+          evidence:
+            commit: ff730c9d4ee88dc86282b09c5a4219e771d3a5ad
+            path: tests/render/test_table_sort_carry.py
+            line: 286
+          unknown: branch trailers do not establish one selected mission/delegation tuple

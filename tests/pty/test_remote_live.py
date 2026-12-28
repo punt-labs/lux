@@ -22,17 +22,18 @@ from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
 from tests.pty.launchers import Launch
 from tests.pty.terminal_rig import TerminalRig
 from tests.pty.test_hub_terminal_relay_integration import running_hub
+from tests.pty.tunnel_display import TunnelDisplay
 from tests.pty.wire_client import WireClient
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-def hub_relay(daemon: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    with running_hub(daemon) as (paths, _):
+def hub_relay(daemon: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TunnelDisplay]:
+    with running_hub(daemon) as (paths, _, display):
         monkeypatch.setenv("HOME", str(paths.dir.parent.parent))
         monkeypatch.setenv("LUX_PTY_SOCKET", str(daemon))
-        yield
+        yield display
 
 
 class PoolWait:
@@ -63,9 +64,8 @@ class PoolWait:
             client.close()
 
 
-@pytest.mark.usefixtures("hub_relay")
 def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
-    daemon: Path, launch: Launch
+    daemon: Path, launch: Launch, hub_relay: TunnelDisplay
 ) -> None:
     code = (
         "import sys; print('READY',flush=True); "
@@ -73,7 +73,7 @@ def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
         "sys.stdin.readline()"
     )
     name = launch.session(shlex.join([sys.executable, "-u", "-c", code]))
-    first = TerminalRig()
+    first = TerminalRig(hub_relay)
     try:
         session = first.get(name)
         PoolWait.until(
@@ -89,7 +89,7 @@ def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
     finally:
         first.close()
     time.sleep(0.05)
-    second = TerminalRig()
+    second = TerminalRig(hub_relay)
     try:
         session = second.get(name)
         PoolWait.until(second, lambda: session.phase is RemotePhase.READY)
@@ -105,13 +105,12 @@ def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
         client.close()
 
 
-@pytest.mark.usefixtures("hub_relay")
 def test_exited_program_is_removed_and_a_new_replica_is_refused(
-    daemon: Path, launch: Launch
+    daemon: Path, launch: Launch, hub_relay: TunnelDisplay
 ) -> None:
     code = "import sys; sys.stdin.readline(); print('finished')"
     name = launch.session(shlex.join([sys.executable, "-u", "-c", code]))
-    first = TerminalRig()
+    first = TerminalRig(hub_relay)
     try:
         session = first.get(name)
         PoolWait.until(first, lambda: session.phase is RemotePhase.READY)
@@ -120,7 +119,7 @@ def test_exited_program_is_removed_and_a_new_replica_is_refused(
         assert "finished" in session.view.term.text()
     finally:
         first.close()
-    second = TerminalRig()
+    second = TerminalRig(hub_relay)
     try:
         replica = second.get(name)
         PoolWait.until(second, lambda: replica.phase is RemotePhase.FAILED)
@@ -142,12 +141,11 @@ def test_exited_program_is_removed_and_a_new_replica_is_refused(
         client.close()
 
 
-@pytest.mark.usefixtures("hub_relay")
 def test_shell_resize_and_final_input_survive_release_and_reattach(
-    launch: Launch,
+    launch: Launch, hub_relay: TunnelDisplay
 ) -> None:
     name = launch.session("/bin/sh -i")
-    first = TerminalRig()
+    first = TerminalRig(hub_relay)
     try:
         session = first.get(name)
         PoolWait.until(first, lambda: session.phase is RemotePhase.READY)
@@ -165,7 +163,7 @@ def test_shell_resize_and_final_input_survive_release_and_reattach(
     finally:
         first.close()
 
-    second = TerminalRig()
+    second = TerminalRig(hub_relay)
     try:
         session = second.get(name)
         PoolWait.until(

@@ -207,8 +207,11 @@ Claude Code asks you to confirm this at each start. If your organization has
 approved the Lux plugin as a channel, use `--channels plugin:lux@punt-labs`
 instead, with no question.
 
-Wake also needs [`mcp-proxy`](https://github.com/punt-labs/mcp-proxy) on your
-PATH. Without it, `/mcp` lists `lux-notices` as failed and everything else in Lux
+Wake also needs [`mcp-proxy`](https://github.com/punt-labs/mcp-proxy) 0.7.0 or
+later on your PATH. Installing Lux for Claude Code adds it, with Homebrew if you
+have it and otherwise as a checked download in `~/.local/bin`. One you already
+have is never changed, and removing Lux leaves it in place. If it cannot be added,
+the installer says that wake is off and how to fix it; everything else in Lux
 works. If a click does nothing, run `lux doctor`. If the Hub was not running when
 Claude Code started, run `/mcp` and reconnect `lux` and `lux-notices`. Input
 waiting when the Hub restarts is lost.
@@ -253,9 +256,11 @@ a launcher named `Git`. The project path also sets the working directory,
 so omit `cwd` and `folder`. You can reuse `Git` in another project or folder.
 
 The Display sends terminal input and resize events and receives terminal output
-and snapshots through the local Hub's `~/.punt-labs/lux/terminal-relay.sock`.
-The Display never connects directly to the terminal daemon. The Hub forwards the
-stream to the separate `luxd-pty` daemon, which owns the shell processes.
+and snapshots over a second connection that the terminal's own Hub opens to the
+Display. The Display never connects directly to the terminal daemon. That Hub
+forwards the stream to its machine's `luxd-pty` daemon, which owns the shell
+processes. A remote Hub reaches the Display as described in
+[the remote display guide](docs/guide-remote-display.md).
 If the Hub restarts, the terminal shows as disconnected and
 drops keystrokes until it reconnects to the same shell and recovers its history.
 With several Hubs, a lost Hub's terminal keeps its space and the keyboard, so

@@ -40,9 +40,12 @@ class FramePort(Protocol):
         ...
 
     def rename(
-        self, session: str, label: str, answer: Callable[[RenameAnswer], None]
+        self,
+        terminal: HubScopedKey,
+        label: str,
+        answer: Callable[[RenameAnswer], None],
     ) -> None:
-        """Ask the terminal daemon to name ``session``."""
+        """Ask the owning Hub's terminal daemon to name ``terminal``."""
         ...
 
     def retitle(self, frame: HubScopedKey, title: str) -> None:

@@ -237,11 +237,14 @@ def test_an_absent_plugin_names_the_command_that_installs_it(
     assert report.any_required is False
 
 
-def _wake_lines(monkeypatch: pytest.MonkeyPatch, proxy: str | None) -> list[str]:
-    def _find(_name: str) -> str | None:
-        return proxy
-
-    monkeypatch.setattr("shutil.which", _find)
+def _wake_lines(monkeypatch: pytest.MonkeyPatch, home: Path, said: str) -> list[str]:
+    """Run the wake check on a machine whose mcp-proxy answers *said*."""
+    if said:
+        proxy = home / "mcp-proxy"
+        proxy.write_text(f"#!/bin/sh\necho {said}\n")
+        proxy.chmod(0o755)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("PATH", str(home))
     lines: list[str] = []
 
     def _report(symbol: str, message: str, *, required: bool = True) -> None:
@@ -253,10 +256,10 @@ def _wake_lines(monkeypatch: pytest.MonkeyPatch, proxy: str | None) -> list[str]
 
 
 def test_wake_names_the_launch_flag_the_hub_cannot_see(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    assert _wake_lines(monkeypatch, "/bin/mcp-proxy") == [
-        f"{_OK} mcp-proxy: /bin/mcp-proxy",
+    assert _wake_lines(monkeypatch, tmp_path, "mcp-proxy 0.7.0") == [
+        f"{_OK} mcp-proxy: {tmp_path / 'mcp-proxy'}",
         (
             f"{_OPTIONAL} A click wakes Claude Code only when it was started with "
             "--dangerously-load-development-channels=plugin:lux@punt-labs; "
@@ -270,8 +273,9 @@ def test_wake_names_the_launch_flag_the_hub_cannot_see(
 
 
 def test_wake_says_so_when_mcp_proxy_is_missing(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    assert _wake_lines(monkeypatch, None)[0] == (
-        f"{_OPTIONAL} mcp-proxy not found, so a click cannot wake Claude Code"
+    assert _wake_lines(monkeypatch, tmp_path, "")[0] == (
+        f"{_OPTIONAL} Wake is off: a click will not wake Claude Code because "
+        "mcp-proxy is not installed. Run `lux install` to add it."
     )

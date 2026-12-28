@@ -12,24 +12,24 @@ from punt_lux.display.connection.link_requests import (
     TerminalSend,
     TerminalWanted,
 )
-from punt_lux.display.connection.outbound import Outbound
 from punt_lux.display.handoff import Handoff
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.wire.stream.frames import Frame, FrameKind
 from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
+from tests.display.connection.connection_harness import HUB, terminal_requests
 
 
 def _pool() -> tuple[RemotePool, Handoff]:
     handoff = Handoff.detached()
-    pool = RemotePool(handoff)
+    pool = RemotePool(handoff, HUB)
     pool.wear("dark")
-    handoff.outbox.drain()
+    terminal_requests(handoff)
     return pool, handoff
 
 
-def _sent(posted: tuple[Outbound, ...]) -> list[Frame]:
+def _sent(posted: tuple[object, ...]) -> list[Frame]:
     return [o.frame for o in posted if isinstance(o, TerminalSend)]
 
 
@@ -78,9 +78,9 @@ def _released_pool_with_a_live_peer() -> tuple[RemotePool, RemoteSession, list[F
     gone, live = pool.get("gone"), pool.get("live")
     gone._channel, live._channel = 7, 8
     pool._channels[7], pool._channels[8] = gone, live
-    handoff.outbox.drain()
+    terminal_requests(handoff)
     pool.retain_only({"live"})
-    return pool, live, _sent(handoff.outbox.drain())
+    return pool, live, _sent(terminal_requests(handoff))
 
 
 @pytest.mark.parametrize("kind", [FrameKind.DATA, FrameKind.SNAPSHOT, FrameKind.CLOSE])
@@ -99,11 +99,11 @@ def test_a_late_attach_reply_for_a_released_replica_closes_its_channel() -> None
     request_id = next(iter(pool._requests._pending))
     pool.get("live")
     pool.retain_only({"live"})
-    handoff.outbox.drain()
+    terminal_requests(handoff)
     reply = ReplyCodec.encode(SuccessReply(request_id, {"channel": 9}))
     pool._receive(Frame(0, FrameKind.DATA, reply))
     assert session.phase is RemotePhase.CLOSED
-    assert Frame(9, FrameKind.CLOSE, b"") in _sent(handoff.outbox.drain())
+    assert Frame(9, FrameKind.CLOSE, b"") in _sent(terminal_requests(handoff))
     assert 9 not in pool._channels
 
 
@@ -113,9 +113,9 @@ def test_releasing_the_last_terminal_releases_the_idle_connection() -> None:
     session = pool.get("t1")
     session._channel = 7
     pool._channels[7] = session
-    handoff.outbox.drain()
+    terminal_requests(handoff)
     pool.retain_only(set())
-    assert TerminalReleased() in handoff.outbox.drain()
+    assert TerminalReleased() in terminal_requests(handoff)
     assert not pool._released
     assert not pool._requests.ready
 
@@ -126,7 +126,7 @@ def test_releasing_the_last_terminal_with_an_unsent_attach_asks_for_nothing() ->
     pool.get("t1")
     pool.retain_only(set())
     pool.pump_frame()
-    assert handoff.outbox.drain() == (
+    assert terminal_requests(handoff) == (
         TerminalWanted(1),
         TerminalReleased(),
         TerminalWanted(2, has_replicas=False),
@@ -141,13 +141,13 @@ def test_a_name_reopened_before_its_cancelled_reply_waits_for_it() -> None:
     old_id = max(pool._requests._pending)
     pool.retain_only({"other"})
     reopened = pool.get("n")
-    queued = _sent(handoff.outbox.drain())
+    queued = _sent(terminal_requests(handoff))
     assert len([f for f in queued if b'"session":"n"' in f.payload]) == 1
     reply = ReplyCodec.encode(SuccessReply(old_id, {"channel": 9}))
     pool._receive(Frame(0, FrameKind.DATA, reply))
     for session in pool._requests.due():
         pool._attach(session)
-    queued = _sent(handoff.outbox.drain())
+    queued = _sent(terminal_requests(handoff))
     assert len([f for f in queued if b'"session":"n"' in f.payload]) == 1
     assert reopened.phase is RemotePhase.CONNECTING
 
@@ -174,10 +174,10 @@ def test_input_typed_on_the_last_terminal_is_posted_before_the_release() -> None
     session = pool.get("t1")
     session._channel = 7
     pool._channels[7] = session
-    handoff.outbox.drain()
+    terminal_requests(handoff)
     pool.send(Frame(7, FrameKind.DATA, b"echo hi\r"))
     pool.retain_only(set())
-    posted = handoff.outbox.drain()
+    posted = terminal_requests(handoff)
     assert posted[0] == TerminalSend(Frame(7, FrameKind.DATA, b"echo hi\r"))
     assert posted[-2:] == (
         TerminalReleased(),

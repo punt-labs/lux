@@ -51,6 +51,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from fastmcp.exceptions import ToolError
+from fastmcp.tools import ToolResult
+from mcp.types import TextContent
 
 import punt_lux.tools as tools_pkg
 from punt_lux.hub import hub
@@ -262,6 +264,11 @@ class ToolExerciser:
                 # the shipped line as its message; the corpus captures that same
                 # line, so an error is the same characterisation as a success.
                 return str(exc)
+        if isinstance(response, ToolResult):
+            # A picture's bytes are not characterised; its text line is.
+            response = "\n".join(
+                b.text for b in response.content if isinstance(b, TextContent)
+            )
         if not isinstance(response, str):
             msg = f"tool {tool!r} returned non-string: {type(response).__name__}"
             raise ToolCallError(msg)

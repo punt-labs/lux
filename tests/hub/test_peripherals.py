@@ -25,6 +25,7 @@ from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.wire.model import QueryResponse
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.query_geometry import GeometryUnavailable
+from tests.picture_double import picture, picture_payload
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,9 +90,7 @@ def test_screenshot_routes_only_through_selected_display(
     monkeypatch.setattr(composition, "peripherals", registry)
     monkeypatch.setattr(DisplayPaths, "is_running", MagicMock(return_value=True))
     query = MagicMock(
-        return_value=QueryResponse(
-            method="screenshot", result={"path": "/display/capture.png"}
-        )
+        return_value=QueryResponse(method="screenshot", result=picture_payload())
     )
     monkeypatch.setattr(
         display,
@@ -101,7 +100,7 @@ def test_screenshot_routes_only_through_selected_display(
     control = DisplayControlOperations(composition.HubComposition.display_port())
     screenshot = control.screenshot()
     assert not isinstance(screenshot, OpError)
-    assert screenshot.path == "/display/capture.png"
+    assert screenshot == picture()
     query.assert_called_once_with("screenshot", {})
     assert registry.require(audio).is_connected
 

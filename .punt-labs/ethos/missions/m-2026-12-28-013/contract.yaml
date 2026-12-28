@@ -1,0 +1,136 @@
+mission_id: m-2026-12-28-013
+status: closed
+type: implement
+created_at: "2026-12-28T10:20:46Z"
+updated_at: "2026-12-28T10:40:08Z"
+closed_at: "2026-12-28T10:40:08Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-28T10:20:46Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2741
+write_set:
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/
+    - src/punt_lux/display/renderers/
+    - tests/test_draw_element.py
+    - tests/render/test_draw_element_renderer.py
+    - tests/display/test_draw_regions_real_imgui.py
+    - tests/display/test_draw_scale_real_imgui.py
+    - tests/display/test_draw_align_real_imgui.py
+success_criteria:
+    - A drawing with align center is centred in its cell, and stays centred when the frame is resized and at more than one text size
+    - Its click regions move with it; a click on a centred region reports that region
+    - A drawing without align is painted exactly where it is today and its wire form is unchanged
+    - A drawing wider than its cell stays at the left edge
+    - An unknown align value is refused by scene_show and by scene_update with a plain message
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 8c62ad25389b07ff145d694250c66a4c
+          round: 1
+          created_at: "2026-12-28T10:29:09Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2741: let an agent centre a drawing in the space it has.
+
+    What the user sees today: a draw element always starts at the left edge of its cell, and the agent
+    does not know how wide the cell is. The new Vox player window draws its previous, play and next
+    controls in one drawing and centres them with blank columns, which is right at one width and one
+    text size only: 65 px off at 1100 px.
+
+    DESIGN (settled by the leader).
+    - One optional field on the draw element, align: "left" (default) or "center". A Literal type, not
+      a str with a comment. Left out of the wire form when it is "left", so an existing drawing's JSON
+      does not change; additive, so the protocol version stays.
+    - It can be patched with scene_update like the other fields, and appears in resolved_props.
+    - The renderer moves the start by half the spare width of the cell, never less than zero. Regions
+      and the space the drawing takes follow from the same origin. Use whole pixels if a half pixel
+      visibly softens lines; check it in a screenshot.
+    - A trial patch of three lines is in the issue: measure CanvasView.size first, then
+      imgui.set_cursor_pos_x(get_cursor_pos_x() + max(0.0, spare / 2)), then build the view.
+    - Nothing may slow painting or log per frame.
+
+    CHECK THESE, by test or screenshot: a drawing in one column of a columns group; in a rows group; in
+    a tab; in a frame that sizes itself to its content (frame_flags auto_resize, and a floating frame),
+    where it must not make the frame grow, shrink or jitter from frame to frame; a drawing beside
+    something else on the same line; the element after a centred drawing still starts at the left.
+
+    ADRs that bind this: DES-111 (scenes cross as per-kind JSON) and DES-155 (regions on a canvas) in
+    DESIGN.md. Read both; cite them in your result.
+    START HERE: draw.py, draw_codec.py and draw_region.py under wire/model/elements/;
+    draw_element_renderer.py, draw_targets.py and canvas_view.py under display/renderers/; the tests
+    test_draw_element.py, display/test_draw_regions_real_imgui.py, display/test_draw_scale_real_imgui.py.
+    How other elements refuse a bad Literal value: look at the group element's layout and the table's
+    column_align, and do the same.
+
+    LOOK. Scene for the screenshots: a small music player as Vox would send it, in columns and alone:
+    a title, a drawing with previous, play and next (regions and handlers), a progress bar. Take it at
+    two frame widths and two text sizes, and once with align left to show nothing moved.
+
+    Worktree: .claude/worktrees/draw-align, branch feat/draw-align.
+
+    SAFETY. The operator's real Lux runs on this machine. Only ever use your own demo stack:
+    uv run --frozen --extra display python -m tools.demo_stack --state .tmp/draw.json start, and the
+    same --state on every later call; stop it at the end. Never touch ~/.punt-labs, and never print the
+    environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time: the machine is busy.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's. Ratchet files:
+      only through make update-oo update-coupling, staged with your commit. A small ratchet regression
+      from new behaviour: report the file and numbers and keep working.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. OO rules: PY-CC-1 (__new__), PY-EN-1 (no public
+      attributes), PY-OO-5 and PY-OO-7 (behaviour lives on the class that owns the data), PY-TS-8
+      (Literal for a fixed set), PY-EH-8 (raise, do not return None). BEFORE: align: str = "left" with a
+      comment listing the values. AFTER: align: Literal["left", "center"] = "left", checked where the
+      wire value comes in.
+    - A failing test first. First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full
+    gate, which takes 30 minutes, so do not run make check yourself: run the touched tests, ruff,
+    mypy, pyright on touched files, make check-oo and make check-coupling.

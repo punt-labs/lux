@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Self, final
 from urllib.parse import urlencode
 
+from pydantic import ValidationError
+
 from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_reply import RestReply
+from punt_lux.kernel.display_defaults import DEFAULT_RECV_TIMEOUT
 from punt_lux.wire.operations import (
     DisplayInfo,
     DisplayModeState,
@@ -22,6 +26,11 @@ if TYPE_CHECKING:
     from punt_lux.client.rest_transport import HttpTransport
 
 __all__ = ["_DisplayRestOps"]
+
+logger = logging.getLogger(__name__)
+
+# The Hub may queue behind one Display wait before spending its own on the capture.
+_SCREENSHOT_PATIENCE = 3 * DEFAULT_RECV_TIMEOUT
 
 
 @final
@@ -71,5 +80,19 @@ class _DisplayRestOps:
 
     def screenshot(self) -> Screenshot | OpError:
         """Capture the display framebuffer through ``GET /display/screenshot``."""
-        call = HttpCall.read("/display/screenshot", self._headers)
-        return RestReply(self._transport.request(call)).read(Screenshot)
+        call = HttpCall.read("/display/screenshot", self._headers).waiting(
+            _SCREENSHOT_PATIENCE
+        )
+        body = RestReply(self._transport.request(call)).read_json()
+        if isinstance(body, OpError):
+            return body
+        # Not ``RestReply.read``: its error previews the body, which holds the picture.
+        try:
+            return Screenshot.model_validate(body)
+        except ValidationError as exc:
+            logger.warning("Screenshot body refused: %s", exc)
+            reason = (
+                "luxd returned no valid picture; the Hub may be an older version, "
+                "run `lux hub restart`"
+            )
+            return OpError(code="fault", reason=reason)

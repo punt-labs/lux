@@ -8,8 +8,12 @@
   Code with the Lux channel (see **Claude Code** in the README) and click
   anything the session listens to; Claude wakes, reads it and acts. Only the
   session that showed the window wakes. It is off unless you start Claude Code
-  that way. It needs `mcp-proxy`; `lux doctor` says what is missing. Lux's tools
-  keep their direct connection and are no slower.
+  that way. It needs `mcp-proxy`, which installing Lux for Claude Code now adds
+  if you do not have it; `lux doctor` says what is wrong. Lux's tools keep their
+  direct connection and are no slower.
+- A drawing can be centred in the space it has: set `"align": "center"` on the
+  `draw` element. It stays centred when the frame is resized or the text size
+  changes, and its clickable regions move with it.
 - Named terminal programs can appear in **Projects**. Set `project` in
   `terminals.toml` to choose the checkout and starting directory. Reuse a
   name across checkouts or service folders. The picker distinguishes them.
@@ -21,8 +25,14 @@
   interactive without a separate row of buttons. A drawing with regions needs
   a click handler and is refused without one. Update the Hub and Display
   together for protocol 0.13. The terminal protocol has not changed.
-- The Hub exposes a private Unix socket for relaying terminal traffic to the
-  separate terminal daemon without sharing the scene transport.
+- One window shows live terminals from the local Hub and from remote Hubs at
+  the same time. Each Hub carries its own terminals' bytes on a second
+  connection to the Display, separate from the scenes, so a terminal is only ever
+  asked of the Hub that owns it, and each reconnects to the same shell. Update
+  the Display and every Hub together for protocol 0.16; `luxd-pty` needs no
+  restart. A remote Hub still reaches the Display through the SSH-forwarded
+  Display socket: this adds no network transport. A terminal's name can still be
+  changed only for the Display's own machine.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
   file lists such as `eza --icons` use. The icons come with Lux, so no font needs
   installing. Pomicons and Weather Icons are left out: they draw as boxes, or on
@@ -92,6 +102,11 @@
 
 ### Changed
 
+- A screenshot now reaches the agent as a picture, wherever the Display runs. An
+  agent on another machine used to get a path it could not open. A screen too large
+  to send is shrunk, and the reply says so. `lux display screenshot` saves the PNG
+  on the machine where you run it and prints that path. Update the Hub and Display
+  together for protocol 0.15.
 - The Display routes terminal input, resize events, output, and snapshots through
   the local Hub's terminal relay. The separate terminal daemon still owns the
   shell processes. Terminals now need the Hub running on the window's machine,
@@ -144,6 +159,12 @@
 
 ### Fixed
 
+- A terminal opened under a remote Hub no longer fails with "unknown session".
+  Terminal errors now name the Hub, including when it has no terminal
+  connection to the Display.
+- The Lux window no longer closes and restarts when a program shows a table again
+  with sorting switched off and different columns or widths after you sorted it.
+  Your sort comes back when the table can be sorted again.
 - Buttons, text, tables, drawings and markdown code draw Nerd Font icons and
   almost all emoji instead of `?`, in every interface font and size. Most emoji
   are in colour; signs such as `⚠️` and `⚙️` have the colour of the text.

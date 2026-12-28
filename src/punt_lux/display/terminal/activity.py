@@ -6,22 +6,29 @@ from typing import TYPE_CHECKING
 
 import imgui_bundle
 
-from punt_lux.display.terminal.remote_pool import RemotePool
+from punt_lux.display.terminal.remote_pools import RemotePools
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
+    from punt_lux.wire.model.hub_id import HubId
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 
 class TerminalActivity:
     """Keep the window awake while terminal output is arriving."""
 
     @staticmethod
-    def install(handoff: Handoff) -> RemotePool:
+    def install(handoff: Handoff) -> RemotePools:
         """Make the replicas the paint callbacks reach, fed through ``handoff``."""
-        pool = RemotePool(handoff)
-        RemoteSessions.install(pool)
-        return pool
+        pools = RemotePools(handoff)
+        RemoteSessions.install(pools)
+        return pools
+
+    @staticmethod
+    def painting(hub: HubId) -> None:
+        """Take ``hub`` as the owner of every terminal painted from here on."""
+        RemoteSessions.enter_scene(hub)
 
     @staticmethod
     def pump() -> None:
@@ -30,9 +37,9 @@ class TerminalActivity:
         )
 
     @staticmethod
-    def retain(names: frozenset[str]) -> None:
+    def retain(terminals: frozenset[HubScopedKey]) -> None:
         """Release every replica whose terminal element has left the scenes."""
-        RemoteSessions.retain_only(names)
+        RemoteSessions.retain_only(terminals)
 
     @staticmethod
     def close() -> None:

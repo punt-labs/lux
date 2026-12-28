@@ -30,7 +30,7 @@ __all__ = ["OnSceneReplacedFn", "SceneReplica"]
 
 # Receives the session names the replica's scenes still hold, after every
 # change; a replica built without terminal replicas settles nothing.
-type _OnTerminalsHeldFn = Callable[[frozenset[str]], None]
+type _OnTerminalsHeldFn = Callable[[frozenset[HubScopedKey]], None]
 
 # handle_framed_scene's own-Hub default; stands in for the many existing
 # callers with no real Hub connection -- production resolves the real HubId.
@@ -59,7 +59,7 @@ class SceneReplica:
         *,
         on_scene_replaced: OnSceneReplacedFn,
         popups: PopupLedger,
-        on_terminals_held: _OnTerminalsHeldFn = lambda _names: None,
+        on_terminals_held: _OnTerminalsHeldFn = lambda _terminals: None,
         on_frame_raised: Callable[[HubScopedKey], None] = lambda _key: None,
     ) -> Self:
         self = super().__new__(cls)
@@ -257,10 +257,14 @@ class SceneReplica:
         if self._settling:
             return
         walk = SceneTreeWalk()
-        held: set[str] = set()
-        for scene in self._book.framed_scenes():
-            held |= walk.terminal_sessions(scene.elements)
-        self._on_terminals_held(frozenset(held))
+        self._on_terminals_held(
+            frozenset(
+                HubScopedKey(hub, session)
+                for hub in self._book.scene_hubs()
+                for scene in self._book.framed_scenes_of(hub)
+                for session in walk.terminal_sessions(scene.elements)
+            )
+        )
 
     def frame_ids(self) -> frozenset[str]:
         return frozenset(self._book.frames)

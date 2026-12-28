@@ -232,6 +232,10 @@ Markdown:     {"kind": "markdown", "id": "md1", "content": "# Title\n**bold**"}
 Draw:         {"kind": "draw", "id": "d1", "commands": [...]}
 ```
 
+A drawing starts at the left edge of its cell. Add
+`"align": "center"` to keep it in the middle as the frame is resized; its
+regions move with it. A drawing wider than its cell stays at the left edge.
+
 To make a drawing interactive, subscribe to the topic before showing it.
 Use the same conversation for both operations. Give each selectable area a
 unique `id` and a rectangle in canvas-local logical pixels. For example:

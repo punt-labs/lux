@@ -17,7 +17,7 @@ export const catalog = {
   },
   "display-screenshot": {
     "tool": "display_screenshot",
-    "title": "Capture the display's next painted frame to a PNG",
+    "title": "Capture the display's next painted frame as a picture",
     "hint": ""
   },
   "error-ls": {
