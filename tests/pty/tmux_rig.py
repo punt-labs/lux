@@ -123,6 +123,14 @@ class TmuxRig:
         # which would replace the copy and its name.
         framework = Path(sys.base_prefix, "Resources/Python.app/Contents/MacOS/Python")
         shutil.copy(framework if framework.exists() else sys.executable, binary)
+        if framework.exists():
+            # macOS kills a copy whose signature belongs to its app bundle.
+            subprocess.run(
+                ["/usr/bin/codesign", "--force", "--sign", "-", str(binary)],
+                check=True,
+                capture_output=True,
+                timeout=30,
+            )
         command = shlex.join([str(binary), "-S", "-c", "import time; time.sleep(30)"])
         home = shlex.quote(sys.base_prefix)
         self.command(f"stty raw -echo && PYTHONHOME={home} exec {command}")
