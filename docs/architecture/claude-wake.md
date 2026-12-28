@@ -100,10 +100,30 @@ raise it falsely when the session makes no tool call for 30 s, because the tool
 connection returns only on the next call.
 
 The Hub cannot see whether the channel flag was used. `lux doctor` prints the
-flag, reports a missing `mcp-proxy` and says to reconnect with `/mcp`.
+flag, reports an `mcp-proxy` that wake cannot use and says to reconnect with
+`/mcp`.
 
-**Not proven:** macOS, a run with `mcp-proxy` v0.7.0 (the installed build
-reports `dev`), and the `/clear` and `--resume` cases with the shipped scripts.
+**Proven:** a click wakes the right one of two real sessions on Linux, with the
+released 0.7.0 that the installer downloads. **Not proven:** macOS, and the
+`/clear` and `--resume` cases with the shipped scripts.
+
+## Installing `mcp-proxy`
+
+`lux install` adds it when Claude Code is one of the hosts, and so does
+`install.sh`, which runs `lux install`.
+
+1. **On PATH already:** it is used and never replaced, because other tools share
+   it. `mcp-proxy version` tells it from another program of the same name.
+2. **Homebrew present:** `brew install punt-labs/tap/mcp-proxy`.
+3. **Otherwise:** the pinned 0.7.0 release is downloaded over HTTPS and compared
+   with a SHA-256 kept in Lux's source before it is written or run. It goes to
+   `~/.local/bin/mcp-proxy`.
+
+A failure is one line, "Wake is off: ...", with the reason and the fix. It never
+fails the rest of the install, and the next `lux install` tries again. That line
+never copies an error message, an address or a server's reply, because those can
+carry a proxy password. `ProxyState` judges what is installed, and both
+`lux install` and `lux doctor` read it, so they agree.
 
 ## Decisions
 
@@ -119,7 +139,6 @@ Recorded as DES-162.
 
 ## Open
 
-- `install.sh` does not install `mcp-proxy` yet (PL-2743).
 - Whether an organization's list of allowed channel plugins accepts Lux has not
   been tried. Until it does, each start needs the development flag and a
   confirmation.
