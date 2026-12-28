@@ -97,7 +97,7 @@ carries one node id and no modifier keys. Only the agent can set several ids, wi
 on the arrow only opens or closes the branch.
 
 A click anywhere on a row selects it. A newly selected row that is out of view is
-scrolled into view; send its folders with `open: true`, or it stays hidden.
+scrolled into view, unless the user clicked it; send its folders with `open: true`, or it stays hidden.
 
 `filter` (default `false`) adds a box above the tree. While it holds text, a flat
 list shows the leaves whose path of labels contains every word typed, ignoring

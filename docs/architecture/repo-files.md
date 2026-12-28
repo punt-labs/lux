@@ -110,9 +110,16 @@ A submodule or nested repository shows as a folder with nothing under it. A file
 deleted but still tracked says "does not exist" when clicked. The list is read
 again when the frame is opened from the menu and when a file is chosen.
 
-If the folder is not a git repository, or git is missing, the tree says
-`Cannot list files: not a git repository.` Links from an open page still work.
-`lux enable` works only in a git checkout, so this means `.git` was removed.
+When git gives no list, the tree says why and links from an open page still
+work:
+
+| Cause | Words in the tree |
+|---|---|
+| `.git` was removed after `lux enable` | `Cannot list files: not a git repository.` |
+| git is missing | `Cannot list files: git is not installed.` |
+| git refuses a folder another user owns | `Cannot list files: git does not trust this folder's owner.` |
+| git needs more than 10 seconds | `Cannot list files: git took too long.` |
+| Anything else | `Cannot list files: git failed. Run git status there to see why.` |
 
 ### How each file is shown
 
@@ -143,6 +150,7 @@ says why.
 | Missing | `Not opened: docs/x.md does not exist.` |
 | Cannot be read | `Not opened: permission denied.` |
 | Neither a regular file nor a folder | `Not opened: x is not a file.` |
+| `mailto:` and other links that are not files or web pages | `Not opened: Files does not open that kind of link.` |
 | git could not read a folder | `Some folders could not be listed.` |
 | The Hub refuses the new page | `Not opened: the file could not be shown.` |
 
@@ -260,7 +268,10 @@ the core:
   checkouts are added by `lux enable`.
 
 Files re-reads the list on change (a 2 second check) and drops any entry whose
-marker no longer enables it, or whose folder is gone.
+marker no longer enables it, or whose folder is gone. A checkout that cannot be
+read, such as one on a network drive that dropped, keeps its entry and frame
+until Files can tell. A damaged list is set aside and starts empty; `lux enable`
+or the next Claude Code session in a checkout lists it again.
 
 The entries are one flat list, with no submenu. A listed worktree is named after
 its repository: `lux · repo-files`. Two unrelated folders of one name are
@@ -306,7 +317,7 @@ A refusal is one exception type that carries the words shown on screen.
    draws the box and the flat list: name first, folder dimmed, Enter for the
    first row, Escape to empty. A filtered tree keeps the box fixed while its rows
    scroll, both ways. Every tree scrolls to a newly selected row that is out of
-   view.
+   view, except a row the person clicked, which is under their pointer.
 3. **A picture fills its pane.** `SceneArrival` (`scene_arrival.py`) gives the
    spare room only to a picture at the top level of a scene; a picture inside a
    pane gets "own", its own size. A picture that ends a side of a side-by-side

@@ -72,7 +72,8 @@
 ### Changed
 
 - A click anywhere on a tree row selects it, and a tree scrolls to a newly
-  selected row that is out of view. The selected row is easier to see.
+  selected row that is out of view, unless you clicked it. The selected row is
+  easier to see.
 - `make restart` and `make reload` also restart a running Files.
 - A program started from a launcher closes its frame when it succeeds, however
   quickly it ends. A program that fails keeps its frame and output, as before.
