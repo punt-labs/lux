@@ -1,0 +1,4242 @@
+schema_version: 1
+branch_head: 6a18b6e3717035d8ae27987ff01c2bdb2feb588a
+base: f6a7aaa05290b015f689d82dfc129e1aea52b22b
+missions:
+    - m-2026-12-28-010
+associations:
+    - mission: m-2026-12-28-010
+      delegation: d-2026-12-28-044
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-28-010/contract.yaml
+      sha256: 8871a726d5e84dbdd44f2db66047bdde1e39a3854767de98c1ee3c1c263dcb42
+    - path: .punt-labs/ethos/missions/m-2026-12-28-010/corrections.yaml
+      sha256: 75e3951765b28aba69c288d9a6ef6e7f425bff9443db27b339ffd76e05e6a2d3
+    - path: .punt-labs/ethos/missions/m-2026-12-28-010/delegations/d-2026-12-28-044/record.yaml
+      sha256: b768e4eac9630dc5c4f26480e850550c806718108b52e2465a37018df38d3de0
+    - path: .punt-labs/ethos/missions/m-2026-12-28-010/results.yaml
+      sha256: 9325d361a917dea9e65cb60796e035ef2bb0a3f3a29b17b07dd7154040bce23d
+summaries:
+    - mission: m-2026-12-28-010
+      sha256: eabbce6e209dae373707374944799b5e24f58b3994d1771733e24f2771c1ebf4
+sources:
+    - path: CHANGELOG.md
+      blob: d7f2cc8f569242ab97244218cee1b8a4eb6eeaf3
+      ranges:
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: CHANGELOG.md
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: CHANGELOG.md
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: CHANGELOG.md
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/architecture/repo-files.md
+      blob: c51e239e4b076ad99143db0ee9862475a6349784
+      ranges:
+        - start: 272
+          end: 272
+          candidates: []
+          evidence:
+            commit: 97803eef2cd9f70d7607f08c077e84599e42e667
+            path: docs/architecture/repo-files.md
+            line: 272
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 273
+          end: 273
+          candidates: []
+          evidence:
+            commit: 97803eef2cd9f70d7607f08c077e84599e42e667
+            path: docs/architecture/repo-files.md
+            line: 273
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 274
+          end: 274
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: docs/architecture/repo-files.md
+            line: 274
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 275
+          end: 275
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: docs/architecture/repo-files.md
+            line: 275
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 276
+          end: 276
+          candidates: []
+          evidence:
+            commit: 97803eef2cd9f70d7607f08c077e84599e42e667
+            path: docs/architecture/repo-files.md
+            line: 276
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 288
+          end: 288
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: docs/architecture/repo-files.md
+            line: 288
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 289
+          end: 289
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: docs/architecture/repo-files.md
+            line: 289
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 290
+          end: 290
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: docs/architecture/repo-files.md
+            line: 290
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 385
+          end: 385
+          candidates: []
+          evidence:
+            commit: 97803eef2cd9f70d7607f08c077e84599e42e667
+            path: docs/architecture/repo-files.md
+            line: 384
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: docs/reference.md
+      blob: 7e097c5f8849c0eee67c65839e91cddc261f6031
+      ranges:
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: docs/reference.md
+            line: 149
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+      blob: 588c25e1dd3dd11b831a0d285e459ee2a03b7399
+      ranges:
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-client/src/punt_lux/kernel/enabled_checkouts.py
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: packages/punt-lux-files/src/punt_lux_files/__main__.py
+      blob: c66d2536459c7c470910d1a01f50a20f046f8d62
+      ranges:
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: packages/punt-lux-files/src/punt_lux_files/__main__.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+      blob: 812bad1dc9c823b1f996e7c539fa25a2d8c236a2
+      ranges:
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 150
+          end: 150
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+            line: 150
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+      blob: a5865efe642c4368d5fa3be491ae1aafb0137b85
+      ranges:
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+      blob: 748050f8946b42322a083fca25e4c3418035a850
+      ranges:
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 136
+          end: 136
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 136
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 137
+          end: 137
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 137
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 138
+          end: 138
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 138
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 139
+          end: 139
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 139
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 140
+          end: 140
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 140
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 141
+          end: 141
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 141
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 142
+          end: 142
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 142
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 143
+          end: 143
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 143
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 144
+          end: 144
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 144
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 145
+          end: 145
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 145
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 146
+          end: 146
+          candidates: []
+          evidence:
+            commit: 47e769f5ae689c49ee3ea20eabfc7c4702d7e2b4
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 147
+          end: 147
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 146
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 148
+          end: 148
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 147
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 149
+          end: 149
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+            line: 148
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+      blob: e68ab048b07ae3dc4c1e7b93d3d89fb5fc092cb3
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: packages/punt-lux-files/src/punt_lux_files/repository_discovery.py
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/files/rig.py
+      blob: 78c6e52a66c32c0cdd9519b4209247b91e8fb7b6
+      ranges:
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 129
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 132
+          end: 132
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 132
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 133
+          end: 133
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/rig.py
+            line: 133
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 274
+          end: 274
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 263
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 275
+          end: 275
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 264
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 276
+          end: 276
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 265
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 277
+          end: 277
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 266
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 278
+          end: 278
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 267
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 279
+          end: 279
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 268
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 280
+          end: 280
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 269
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 281
+          end: 281
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 270
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 320
+          end: 320
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 309
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 321
+          end: 321
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 310
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 322
+          end: 322
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 311
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 323
+          end: 323
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 312
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 324
+          end: 324
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 313
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 325
+          end: 325
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 314
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 326
+          end: 326
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 315
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 327
+          end: 327
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 316
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 328
+          end: 328
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 317
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 329
+          end: 329
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 318
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 330
+          end: 330
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 319
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 331
+          end: 331
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 320
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 332
+          end: 332
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 321
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 333
+          end: 333
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/rig.py
+            line: 322
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/files/test_discovery.py
+      blob: 70c4192b0ede07d4670a001bbb94e516ef8e8a62
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: b76da41a827842d6224b6dc23dbf435150a0a6da
+            path: tests/files/test_discovery.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_discovery.py
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/files/test_repository_discovery.py
+      blob: 836e806668399be2d145966f24df5fcf16815ffb
+      ranges:
+        - start: 1
+          end: 1
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 1
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 2
+          end: 2
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 2
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 3
+          end: 3
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 3
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 4
+          end: 4
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 4
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 5
+          end: 5
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 5
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 6
+          end: 6
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 6
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 7
+          end: 7
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 7
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 8
+          end: 8
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 8
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 9
+          end: 9
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 9
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 10
+          end: 10
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 10
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 11
+          end: 11
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 11
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 12
+          end: 12
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 12
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 13
+          end: 13
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 13
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 15
+          end: 15
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 15
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 16
+          end: 16
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 16
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 17
+          end: 17
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 17
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 18
+          end: 18
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 18
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 19
+          end: 19
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 19
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 20
+          end: 20
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 20
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 21
+          end: 21
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 21
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 22
+          end: 22
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 22
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 23
+          end: 23
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 23
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 24
+          end: 24
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 24
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 25
+          end: 25
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 25
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 26
+          end: 26
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 26
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 27
+          end: 27
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 27
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 28
+          end: 28
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 28
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 30
+          end: 30
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 30
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 31
+          end: 31
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 31
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 32
+          end: 32
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 32
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 33
+          end: 33
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 33
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 34
+          end: 34
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 34
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 35
+          end: 35
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 35
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 36
+          end: 36
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 36
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 37
+          end: 37
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 37
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 38
+          end: 38
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 38
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 39
+          end: 39
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 39
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 40
+          end: 40
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 40
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 41
+          end: 41
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 41
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 42
+          end: 42
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 42
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 43
+          end: 43
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 43
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 44
+          end: 44
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 44
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 45
+          end: 45
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 45
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 46
+          end: 46
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 46
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 51
+          end: 51
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 51
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 52
+          end: 52
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 52
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 53
+          end: 53
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 53
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 54
+          end: 54
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 54
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 55
+          end: 55
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 55
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 56
+          end: 56
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 56
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 57
+          end: 57
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 57
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 58
+          end: 58
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 58
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 59
+          end: 59
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 59
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 60
+          end: 60
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 60
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 61
+          end: 61
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 61
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 62
+          end: 62
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 62
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 63
+          end: 63
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 63
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 64
+          end: 64
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 64
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 65
+          end: 65
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 65
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 66
+          end: 66
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 66
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 67
+          end: 67
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 67
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 68
+          end: 68
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 68
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 69
+          end: 69
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 69
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 70
+          end: 70
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 70
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 71
+          end: 71
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 71
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 72
+          end: 72
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 72
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 73
+          end: 73
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 73
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 74
+          end: 74
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 74
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 75
+          end: 75
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 75
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 76
+          end: 76
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 76
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 77
+          end: 77
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 77
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 78
+          end: 78
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 78
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 79
+          end: 79
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 79
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 80
+          end: 80
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 80
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 81
+          end: 81
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 81
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 82
+          end: 82
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 82
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 83
+          end: 83
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 83
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 84
+          end: 84
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 84
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 87
+          end: 87
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 87
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 88
+          end: 88
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 88
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 89
+          end: 89
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 89
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 90
+          end: 90
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 90
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 91
+          end: 91
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 91
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 92
+          end: 92
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 92
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 93
+          end: 93
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 93
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 94
+          end: 94
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 94
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 95
+          end: 95
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 95
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 96
+          end: 96
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 96
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 97
+          end: 97
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 97
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 98
+          end: 98
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 98
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 99
+          end: 99
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 99
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 100
+          end: 100
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 100
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 101
+          end: 101
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 101
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 102
+          end: 102
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 102
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 103
+          end: 103
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 103
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 104
+          end: 104
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 104
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 108
+          end: 108
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 108
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 110
+          end: 110
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 110
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 111
+          end: 111
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 111
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 112
+          end: 112
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 112
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 113
+          end: 113
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 113
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 114
+          end: 114
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 114
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 115
+          end: 115
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 115
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 116
+          end: 116
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 116
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 118
+          end: 118
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 118
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 119
+          end: 119
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 119
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 120
+          end: 120
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 120
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 121
+          end: 121
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 121
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 122
+          end: 122
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 122
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 123
+          end: 123
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 123
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 124
+          end: 124
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 124
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 125
+          end: 125
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 125
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 126
+          end: 126
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 126
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 127
+          end: 127
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 127
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 128
+          end: 128
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 128
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 129
+          end: 129
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 129
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 130
+          end: 130
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 130
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 131
+          end: 131
+          candidates: []
+          evidence:
+            commit: d670f4abc45ee80e635cc543545810111936a525
+            path: tests/files/test_repository_discovery.py
+            line: 131
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/files/test_service_commands.py
+      blob: 9e1c338ca43efa374ffad63632d57deefb465a19
+      ranges:
+        - start: 117
+          end: 117
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 117
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 205
+          end: 205
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 205
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 206
+          end: 206
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 206
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 207
+          end: 207
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 207
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 208
+          end: 208
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 208
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 209
+          end: 209
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 209
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 210
+          end: 210
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 210
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 211
+          end: 211
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 211
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 212
+          end: 212
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 212
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 213
+          end: 213
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 213
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 214
+          end: 214
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 214
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 215
+          end: 215
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 215
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 216
+          end: 216
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 216
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 217
+          end: 217
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 217
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 218
+          end: 218
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 218
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 219
+          end: 219
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/files/test_service_commands.py
+            line: 219
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/kernel/test_enabled_checkouts.py
+      blob: 59a4319714a151912fd7b9d07a5043c3c995569f
+      ranges:
+        - start: 155
+          end: 155
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 155
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 156
+          end: 156
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 156
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 157
+          end: 157
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 157
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 158
+          end: 158
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 158
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 159
+          end: 159
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 159
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 160
+          end: 160
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 160
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 161
+          end: 161
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 161
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 162
+          end: 162
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 162
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 163
+          end: 163
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 163
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 164
+          end: 164
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 164
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 165
+          end: 165
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 165
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 166
+          end: 166
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 166
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 167
+          end: 167
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 167
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 168
+          end: 168
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 168
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 169
+          end: 169
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 169
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 170
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 171
+          end: 171
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 171
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 172
+          end: 172
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 172
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 173
+          end: 173
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 173
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 174
+          end: 174
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 174
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 175
+          end: 175
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 175
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 176
+          end: 176
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 176
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 177
+          end: 177
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 177
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 178
+          end: 178
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 178
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 179
+          end: 179
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 179
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 180
+          end: 180
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 180
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 181
+          end: 181
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 181
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 182
+          end: 182
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 182
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 183
+          end: 183
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 183
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 184
+          end: 184
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 184
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 185
+          end: 185
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 185
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 186
+          end: 186
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 186
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 187
+          end: 187
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 187
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 188
+          end: 188
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 188
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 189
+          end: 189
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 189
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 190
+          end: 190
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 190
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 191
+          end: 191
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 191
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 192
+          end: 192
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 192
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 193
+          end: 193
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 194
+          end: 194
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 195
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 196
+          end: 196
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 196
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 197
+          end: 197
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 197
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 199
+          end: 199
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 200
+          end: 200
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 200
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 201
+          end: 201
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 202
+          end: 202
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 204
+          end: 204
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 204
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 205
+          end: 205
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 205
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 206
+          end: 206
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 206
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 207
+          end: 207
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 207
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 208
+          end: 208
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 208
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 209
+          end: 209
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 209
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 210
+          end: 210
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 210
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 211
+          end: 211
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 211
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 212
+          end: 212
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 212
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 213
+          end: 213
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 213
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 214
+          end: 214
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 214
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 215
+          end: 215
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 215
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 216
+          end: 216
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 216
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 217
+          end: 217
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 217
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 218
+          end: 218
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 218
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 219
+          end: 219
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 219
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 220
+          end: 220
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 220
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 221
+          end: 221
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 221
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 222
+          end: 222
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 222
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 223
+          end: 223
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 223
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 224
+          end: 224
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 224
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 225
+          end: 225
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 225
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 226
+          end: 226
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 226
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 227
+          end: 227
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 227
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 228
+          end: 228
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 228
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 229
+          end: 229
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 229
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 230
+          end: 230
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 230
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 231
+          end: 231
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 231
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 232
+          end: 232
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 232
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 233
+          end: 233
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 233
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 234
+          end: 234
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 234
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 235
+          end: 235
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 235
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 236
+          end: 236
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 236
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 237
+          end: 237
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 237
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 238
+          end: 238
+          candidates: []
+          evidence:
+            commit: b905b939e467a663d6e0f0e0ff919566e6535aed
+            path: tests/kernel/test_enabled_checkouts.py
+            line: 238
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/pty/test_hub_terminal_relay_integration.py
+      blob: 2c2ee98a7594a95fb2738b96bc23879c6cf5deb7
+      ranges:
+        - start: 14
+          end: 14
+          candidates: []
+          evidence:
+            commit: a14451b7116f20cc2a564c22866672e1b75edb52
+            path: tests/pty/test_hub_terminal_relay_integration.py
+            line: 14
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: a14451b7116f20cc2a564c22866672e1b75edb52
+            path: tests/pty/test_hub_terminal_relay_integration.py
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 199
+          end: 199
+          candidates: []
+          evidence:
+            commit: a14451b7116f20cc2a564c22866672e1b75edb52
+            path: tests/pty/test_hub_terminal_relay_integration.py
+            line: 199
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 200
+          end: 200
+          candidates: []
+          evidence:
+            commit: a14451b7116f20cc2a564c22866672e1b75edb52
+            path: tests/pty/test_hub_terminal_relay_integration.py
+            line: 200
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 201
+          end: 201
+          candidates: []
+          evidence:
+            commit: a14451b7116f20cc2a564c22866672e1b75edb52
+            path: tests/pty/test_hub_terminal_relay_integration.py
+            line: 201
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 202
+          end: 202
+          candidates: []
+          evidence:
+            commit: a14451b7116f20cc2a564c22866672e1b75edb52
+            path: tests/pty/test_hub_terminal_relay_integration.py
+            line: 202
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 203
+          end: 203
+          candidates: []
+          evidence:
+            commit: a14451b7116f20cc2a564c22866672e1b75edb52
+            path: tests/pty/test_hub_terminal_relay_integration.py
+            line: 203
+          unknown: branch trailers do not establish one selected mission/delegation tuple

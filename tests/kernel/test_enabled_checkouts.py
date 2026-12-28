@@ -152,3 +152,87 @@ def test_two_processes_adding_different_folders_lose_neither(
         writer.communicate()
     stored = json.loads(listing.path.read_text())
     assert sorted(stored) == sorted(batches[0] + batches[1])
+
+
+def repository(root: Path) -> Path:
+    subprocess.run(("/usr/bin/env", "git", "init", "-q", str(root)), check=True)
+    return root.resolve()
+
+
+def test_a_subfolder_teaches_the_checkout_that_holds_it(
+    listing: EnabledCheckouts, tmp_path: Path
+) -> None:
+    checkout = enabled(repository(tmp_path / "a"))
+    (checkout.root / "src/deep").mkdir(parents=True)
+
+    listing.learn(str(checkout.root / "src/deep"))
+
+    assert listing.current() == CheckoutRoll(enabled=(checkout,))
+
+
+@pytest.mark.parametrize("marker", ["local/lux/disabled", "lux/opt-out", None])
+def test_a_repository_whose_markers_do_not_enable_it_is_not_learned(
+    listing: EnabledCheckouts, tmp_path: Path, marker: str | None
+) -> None:
+    root = repository(tmp_path / "a")
+    if marker is not None:
+        enabled(root)
+        (root / ".punt-labs" / marker).parent.mkdir(parents=True, exist_ok=True)
+        (root / ".punt-labs" / marker).touch()
+
+    listing.learn(str(root))
+
+    assert not listing.path.exists()
+
+
+def test_a_missing_folder_does_not_teach_the_checkout_above_it(
+    listing: EnabledCheckouts, tmp_path: Path
+) -> None:
+    root = enabled(repository(tmp_path / "a")).root
+
+    listing.learn(str(root / "gone"))
+
+    assert not listing.path.exists()
+
+
+def test_a_folder_outside_any_checkout_is_not_learned(
+    listing: EnabledCheckouts, tmp_path: Path
+) -> None:
+    listing.learn(str(enabled(tmp_path / "plain").root))
+
+    assert not listing.path.exists()
+
+
+def test_a_relative_path_is_not_learned(
+    listing: EnabledCheckouts, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    enabled(repository(tmp_path / "a"))
+    monkeypatch.chdir(tmp_path)
+
+    listing.learn("a")
+
+    assert not listing.path.exists()
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+def test_a_worktree_is_learned_only_once_turned_on_there(
+    listing: EnabledCheckouts, tmp_path: Path, by_hand: bool
+) -> None:
+    main = repository(tmp_path / "main")
+    author = ("-c", "user.name=a", "-c", "user.email=a@b")
+    (main / ".punt-labs/lux").mkdir(parents=True)
+    (main / ".punt-labs/lux/enabled").touch()
+    for command in (
+        ("add", "-A"),
+        (*author, "commit", "-qm", "1"),
+        ("worktree", "add", "-q", str(tmp_path / "side")),
+    ):
+        subprocess.run(("/usr/bin/env", "git", *command), cwd=main, check=True)
+    side = (tmp_path / "side").resolve()
+    if by_hand:
+        (side / MARKER).parent.mkdir(parents=True)
+        (side / MARKER).touch()
+
+    listing.learn(str(side))
+
+    assert listing.current().known == ((Checkout(side),) if by_hand else ())
