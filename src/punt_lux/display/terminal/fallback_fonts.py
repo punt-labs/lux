@@ -10,6 +10,7 @@ from typing import ClassVar, Self, final
 from imgui_bundle import imgui
 
 from punt_lux.display.font_atlas import FontAtlas, FontRejectedError
+from punt_lux.display.fonts import FontLoader
 
 __all__ = ["FallbackFace", "FallbackFonts"]
 
@@ -62,15 +63,13 @@ class FallbackFonts:
     """
 
     _SHIPPED: ClassVar[Path] = Path(__file__).parents[1] / "fonts"
-    ICONS: ClassVar[Path] = _SHIPPED / "nerd_symbols/SymbolsNerdFontMono-Regular.ttf"
-    EMOJI: ClassVar[Path] = _SHIPPED / "twemoji/Twemoji.Mozilla.ttf"
     FACES: ClassVar[tuple[FallbackFace, ...]] = (
         # Before the system faces, some of which draw glyphs of their own at the
         # private-use characters the icons have.
-        FallbackFace(str(ICONS), is_bundled=True),
+        FallbackFace(str(FontLoader.ICONS), is_bundled=True),
         # Before the faces that draw some emoji in one colour. It holds only the
         # characters that are emoji by default, so a heart or an arrow stays text.
-        FallbackFace(str(EMOJI), is_color=True, is_bundled=True),
+        FallbackFace(str(FontLoader.EMOJI), is_color=True, is_bundled=True),
         # Before the CJK face, whose Greek and Cyrillic are a full em wide.
         FallbackFace("/System/Library/Fonts/Menlo.ttc"),  # mono symbols
         FallbackFace("/System/Library/Fonts/Hiragino Sans GB.ttc"),  # Chinese, kana

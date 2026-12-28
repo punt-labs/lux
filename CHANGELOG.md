@@ -142,6 +142,9 @@
 
 ### Fixed
 
+- Buttons, text, tables, drawings and markdown code draw Nerd Font icons and
+  almost all emoji instead of `?`, in every interface font and size. Most emoji
+  are in colour; signs such as `⚠️` and `⚙️` have the colour of the text.
 - The terminal daemon and its menu helper show as `luxd-pty` and `luxd-pty-menu`
   in `ps` and `pgrep`. On macOS the installer now finds a running terminal daemon
   and updates it, or says that it was not restarted.
