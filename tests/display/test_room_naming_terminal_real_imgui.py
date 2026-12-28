@@ -47,7 +47,7 @@ def terminal(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Terminal]:
     monkeypatch.setattr(Painter, "paint", Mock())
     display = RealImguiPopups(monkeypatch)
     sent: list[Frame] = []
-    session = RemoteSession("shell", sent.append)
+    session = RemoteSession("shell", sent.append, host="okinos")
     session._phase = RemotePhase.READY  # as after the daemon's snapshot
 
     def held(_name: str) -> RemoteSession:

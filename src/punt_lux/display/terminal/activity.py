@@ -11,6 +11,7 @@ from punt_lux.display.terminal.remote_sessions import RemoteSessions
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
+    from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 
@@ -23,6 +24,11 @@ class TerminalActivity:
         pools = RemotePools(handoff)
         RemoteSessions.install(pools)
         return pools
+
+    @staticmethod
+    def painting(hub: HubId) -> None:
+        """Take ``hub`` as the owner of every terminal painted from here on."""
+        RemoteSessions.enter_scene(hub)
 
     @staticmethod
     def pump() -> None:

@@ -160,14 +160,7 @@ class ConnectionLoop:
         readable: list[socket.socket] = []
         writable: list[socket.socket] = []
         with selectors.DefaultSelector() as sel:
-            for sock in (self._new_clients.listener, self._waker.readable):
-                sel.register(sock, selectors.EVENT_READ, sock)
-            for conn in connections:
-                events = selectors.EVENT_READ
-                if conn.wants_write:
-                    events |= selectors.EVENT_WRITE
-                sel.register(conn.socket, events, conn.socket)
-            self._terminal.watch(sel)
+            self._register(sel, connections)
             timeout = self._select_timeout(
                 connections,
                 self._clock(),
@@ -183,6 +176,19 @@ class ConnectionLoop:
                 if events & selectors.EVENT_WRITE:
                     writable.append(ready)
         return readable, writable
+
+    def _register(
+        self, sel: selectors.BaseSelector, connections: tuple[ClientConnection, ...]
+    ) -> None:
+        """Watch the listener, the waker, every client and every terminal stream."""
+        for sock in (self._new_clients.listener, self._waker.readable):
+            sel.register(sock, selectors.EVENT_READ, sock)
+        for conn in connections:
+            events = selectors.EVENT_READ
+            if conn.wants_write:
+                events |= selectors.EVENT_WRITE
+            sel.register(conn.socket, events, conn.socket)
+        self._terminal.watch(sel)
 
     @staticmethod
     def _ready(
@@ -252,23 +258,23 @@ class ConnectionLoop:
             self._send(conn, reply, now)
         if not decision.keep_open:
             self._end(conn, "the protocol ended the connection")
-        for hub in decision.terminal_of:
-            self._release_to_terminal(conn, hub, now)
+        self._release_to_terminal(conn, decision.terminal_of, now)
 
     def _release_to_terminal(
-        self, conn: ClientConnection, hub: HubId, now: float
+        self, conn: ClientConnection, hubs: tuple[HubId, ...], now: float
     ) -> None:
-        """Stop reading ``conn`` as a client; its socket now carries ``hub``'s bytes."""
-        self._flush(conn, now)
-        if conn.generation not in self._by_generation:
-            return
-        if conn.wants_write:
-            self._end(conn, "the terminal stream could not be accepted at once")
-            return
-        del self._by_generation[conn.generation]
-        for arrival in self._handler.departed(conn.generation):
-            self._inbox.post(arrival)
-        self._terminal.offer(hub, conn.socket)
+        """Stop reading ``conn`` as a client; its socket now carries a Hub's bytes."""
+        for hub in hubs:
+            self._flush(conn, now)
+            if conn.generation not in self._by_generation:
+                return
+            if conn.wants_write:
+                self._end(conn, "the terminal stream could not be accepted at once")
+                return
+            del self._by_generation[conn.generation]
+            for arrival in self._handler.departed(conn.generation):
+                self._inbox.post(arrival)
+            self._terminal.offer(hub, conn.socket)
 
     def _reply_to(
         self, generation: ClientGeneration, message: Message, now: float

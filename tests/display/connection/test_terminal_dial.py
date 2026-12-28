@@ -7,7 +7,7 @@ import shutil
 import socket
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -33,7 +33,7 @@ from tests.display.connection.connection_harness import ServedDisplay, wait_for
 
 
 @contextmanager
-def _tunnel(display: Path, daemon: Path) -> Iterator[None]:
+def _tunnel(display: Path, daemon: Path) -> Generator[None]:
     """Run one Hub's tunnel on its own loop, as ``luxd`` does."""
     dialer = HandshakeConnector(
         name="lux-hub-terminal", kind="terminal", socket_path=display, auto_spawn=False

@@ -27,7 +27,7 @@ _ABOVE = -5.0  # above the tile's top edge: outside its window
 def desk(monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
     """Two tiles over a desktop; the terminal of the rig is not selected."""
     monkeypatch.setattr(Painter, "paint", Mock())
-    session = RemoteSession("s1", lambda _frame: None)
+    session = RemoteSession("s1", lambda _frame: None, host="okinos")
 
     def get(_name: str) -> RemoteSession:
         return session

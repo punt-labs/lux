@@ -47,12 +47,17 @@ class Daemon:
 
     def __init__(self) -> None:
         self.asked: list[tuple[str, str]] = []
+        self.hubs: list[HubId] = []
         self._answers: list[Callable[[RenameAnswer], None]] = []
 
     def rename(
-        self, session: str, label: str, answer: Callable[[RenameAnswer], None]
+        self,
+        terminal: HubScopedKey,
+        label: str,
+        answer: Callable[[RenameAnswer], None],
     ) -> None:
-        self.asked.append((session, label))
+        self.asked.append((terminal.local, label))
+        self.hubs.append(terminal.hub)
         self._answers.append(answer)
 
     def answer(self, reply: RenameAnswer) -> None:
@@ -109,7 +114,7 @@ class Rig:
 def rig(monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
     monkeypatch.setattr(Painter, "paint", Mock())
     daemon = Daemon()
-    session = RemoteSession("s1", lambda _frame: None)
+    session = RemoteSession("s1", lambda _frame: None, host="okinos")
 
     def get(_name: str) -> RemoteSession:
         return session
@@ -134,7 +139,7 @@ def test_return_sends_the_name_and_the_new_one_shows(rig: Rig) -> None:
     rig.rename_key()
     type_text(rig.display, "Deploys")
     press(rig.display, imgui.Key.enter)
-    assert rig.daemon.asked == [("s1", "Deploys")]
+    assert (rig.daemon.asked, rig.daemon.hubs) == ([("s1", "Deploys")], [HUB])
 
     rig.daemon.answer(Renamed("Deploys"))
     rig.display.frames(4)
