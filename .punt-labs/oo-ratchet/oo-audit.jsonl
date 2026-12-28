@@ -4581,3 +4581,6 @@
 {"ts":"2026-12-28T13:05:25Z","commit":"cb292f62","source":null,"files_scored":1575,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T13:05:26Z","commit":"cb292f62","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T13:05:28Z","commit":"cb292f62","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T16:37:31Z","commit":"425f36dc","source":null,"files_scored":1575,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/renderers/imgui/table_column_sync.py":{"max_complexity":[3.0,4.0],"module_size":[79.0,81.0]},"src/punt_lux/display/renderers/imgui/table_sort_carry.py":{"avg_params":[1.0,0.83],"module_size":[49.0,53.0]}},"removed":[]}
+{"ts":"2026-12-28T16:37:50Z","commit":"425f36dc","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T16:38:02Z","commit":"425f36dc","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

@@ -57,6 +57,16 @@ class TableSortCarry:
             self._restore(heading.columns)
 
     @staticmethod
+    def is_accepted() -> bool:
+        """Report whether the current table can be given a sort.
+
+        ImGui offers no sort direction on any column of a table that is not
+        sortable, and asserts when one is set there.
+        """
+        flags = imgui.internal.get_current_table().flags
+        return bool(flags & int(imgui.TableFlags_.sortable.value))
+
+    @staticmethod
     def live() -> SortSpecs:
         """Return ``(column_index, ascending)`` from ImGui's live sort specs."""
         # None when nothing is sorted.
