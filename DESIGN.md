@@ -12861,8 +12861,8 @@ and does not hold the selection.
    state directory (`hub-instance-id`) and declares it on `connect` as
    `hub_instance_id`. A terminal frame is replaced only by a Hub on the same
    host, with the same instance ID, showing the same frame id; it takes the old
-   one's place, and its selection if it had it. A Hub that declares no ID
-   replaces nothing.
+   one's place, its selection if it had it, and its turn for the keys. A Hub
+   that declares no ID replaces nothing.
 5. *The ID is not a credential.* It grants nothing and is no substitute for
    authenticated ownership. The connect gates still decide who is admitted (the
    same user on the local socket; a verified hostname over TLS), and the ID is

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.display.replica.hub_instances import HubInstances
 from punt_lux.display.replica.manifest_purge import ManifestPurge
+from punt_lux.wire.model.identity import HubScopedKey
 
 if TYPE_CHECKING:
     from punt_lux.display.replica.frame import Frame
@@ -33,7 +34,8 @@ class PurgeSweep:
     _purge: ManifestPurge
     _departure: SceneDeparture
     _instances: HubInstances
-    __slots__ = ("_book", "_departure", "_instances", "_purge")
+    _successions: list[tuple[HubScopedKey, HubScopedKey]]
+    __slots__ = ("_book", "_departure", "_instances", "_purge", "_successions")
 
     def __new__(cls, book: FrameBook, departure: SceneDeparture) -> Self:
         self = super().__new__(cls)
@@ -41,6 +43,7 @@ class PurgeSweep:
         self._purge = ManifestPurge(book)
         self._departure = departure
         self._instances = HubInstances()
+        self._successions = []
         return self
 
     def run(
@@ -65,13 +68,23 @@ class PurgeSweep:
         """Drop the terminal that its own Hub, restarted, now shows.
 
         The layout keeps its place by host and frame id, so the new frame takes
-        it. A terminal's frame id names its session, which no other shell has.
+        it, and its turn for the keys. A terminal's frame id names its session,
+        which no other shell has.
         """
         for frame in self._book.all():
             if frame.frame_id == frame_id and self._instances.is_restart(
                 frame.hub, hub
             ):
                 self._drop_terminals(frame)
+                if self._book.frame(frame_id, frame.hub) is None:
+                    old = HubScopedKey(frame.hub, frame_id)
+                    self._successions.append((old, HubScopedKey(hub, frame_id)))
+
+    def take_successions(self) -> tuple[tuple[HubScopedKey, HubScopedKey], ...]:
+        """Return, once, each frame superseded and the one that succeeds it."""
+        taken = tuple(self._successions)
+        self._successions.clear()
+        return taken
 
     def _drop_terminals(self, frame: Frame) -> None:
         for scene_id in list(filter(partial(self._is_terminal, frame), frame.scenes)):

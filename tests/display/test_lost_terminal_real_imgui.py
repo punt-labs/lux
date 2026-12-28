@@ -286,3 +286,25 @@ def test_a_restart_beside_a_same_host_hub_replaces_only_its_own(
     assert shells.display.layout.selected == HubScopedKey(_RESTARTED, "here")
     assert shells.typed("here") == b"ab\r"
     assert shells.typed("twin") == b""
+
+
+@pytest.mark.parametrize("swept", [True, False], ids=["swept", "not-yet-swept"])
+def test_a_return_keeps_the_keys_behind_a_selected_document(
+    shells: _Shells, swept: bool
+) -> None:
+    shells.display.show_wire(
+        "doc", {"kind": "text", "id": "doc-t", "content": "x"}, hub=OTHER_HUB
+    )
+    shells.display.frames(6)
+    shells.type()
+    assert shells.typed("here") == b"ab\r"
+    if swept:
+        shells.display.manifest(OTHER_HUB, ("there", "doc"), {OTHER_HUB})
+        shells.display.frames(6)
+
+    shells.show("here", _RESTARTED)
+    shells.type()
+
+    assert shells.typed("there") == b""
+    assert shells.typed("here") == b"ab\r"
+    assert shells.display.layout.selected == HubScopedKey(OTHER_HUB, "doc")

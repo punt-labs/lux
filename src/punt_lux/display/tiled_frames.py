@@ -203,7 +203,8 @@ class TiledFrames:
         closed = self._scenes.take_closed()
         self._floats.fit(bounds)
         self._fits.note_font(bounds.y)
-        self._layout.sync(keys, bounds, docked, closed)
+        successions = self._scenes.departure.sweep.take_successions()
+        self._layout.sync(keys, bounds, docked, closed, successions)
         for gone in closed:
             self._floats.forget(gone)
             self._fits.forget(gone)

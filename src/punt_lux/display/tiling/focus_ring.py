@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Sequence
 
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -47,6 +47,26 @@ class FocusRing:
         """Make ``frame`` the least recent, so it takes the selection from none."""
         self.forget(frame)
         self._history.append(frame)
+
+    def inherit(
+        self,
+        before: Sequence[HubScopedKey],
+        successions: Iterable[tuple[HubScopedKey, HubScopedKey]],
+    ) -> None:
+        """Give each successor the place its predecessor had in ``before``."""
+        order = list(before)
+        for old, new in successions:
+            if old in order:
+                order[order.index(old)] = new
+                if new in self._history:
+                    self._reseat(new, order)
+
+    def _reseat(self, frame: HubScopedKey, order: list[HubScopedKey]) -> None:
+        """Put ``frame`` back ahead of whatever followed it in ``order``."""
+        self._history.remove(frame)
+        later = order[order.index(frame) + 1 :]
+        kept = (self._history.index(f) for f in later if f in self._history)
+        self._history.insert(next(kept, len(self._history)), frame)
 
     def most_recent(self, candidates: Iterable[HubScopedKey]) -> HubScopedKey:
         """Return the candidate selected most recently; never-selected ones come last.
