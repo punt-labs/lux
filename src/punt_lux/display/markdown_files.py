@@ -2,13 +2,33 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, ClassVar, Final, Self, final
+
+from punt_lux.kernel.read_refusal import ReadReason, ReadRefusalError
+from punt_lux.kernel.rooted_files import RootedFiles
 
 if TYPE_CHECKING:
     from punt_lux.display.markdown_reports import MarkdownReports
+    from punt_lux.kernel.rooted_files import RootedFile
+    from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSources
 
 __all__ = ["MarkdownFiles"]
+
+# The screen words name a repository; an agent's element names a files_root.
+_PHRASES: Final[dict[ReadReason, str]] = {
+    "outside": "is outside sources.files_root",
+    "link_out": "is outside sources.files_root",
+    "home": "is refused: sources.files_root holds the home directory",
+    "hidden": "is hidden",
+    "missing": "was not found",
+    "denied": "cannot be read",
+    "not_file": "was not found",
+    "not_folder": "was not found",
+    "too_large": "is too large",
+    "unreadable": "cannot be read",
+}
 
 
 @final
@@ -36,15 +56,17 @@ class _Refusals:
 class MarkdownFiles:
     """Read text and images from below a root the agent's element named.
 
-    A path that leaves the root (``..``, an absolute path, a symlink out) is
-    refused, as is a file of another type or over the size cap. Each refusal is
-    recorded once for the element, with its reason; nothing here logs, because
-    the reads sit under the paint call.
+    Image names resolve from ``sources.base``; with ``sources.hidden`` off, a
+    hidden file or folder is refused.
+
+    A path that leaves the root is refused, as is a file of another type or over
+    the size cap. Each refusal is recorded once for the element, with its
+    reason; nothing here logs, because the reads sit under the paint call.
     """
 
-    _root: Path
+    _files: RootedFiles
     _refusals: _Refusals
-    __slots__ = ("_refusals", "_root")
+    __slots__ = ("_files", "_refusals")
 
     IMAGE_SUFFIXES: ClassVar[frozenset[str]] = frozenset(
         {".png", ".jpg", ".jpeg", ".gif", ".bmp"}
@@ -55,78 +77,56 @@ class MarkdownFiles:
     )
     MAX_BYTES: ClassVar[int] = 2_000_000
 
-    def __new__(cls, root: str, reports: MarkdownReports, elem_id: str) -> Self:
+    def __new__(
+        cls, sources: MarkdownSources, reports: MarkdownReports, elem_id: str
+    ) -> Self:
         self = super().__new__(cls)
-        self._root = Path(root).resolve()
+        self._files = RootedFiles(
+            sources.files_root, hidden=sources.hidden, base=sources.base
+        )
         self._refusals = _Refusals(reports, elem_id)
         return self
 
-    def image(self, name: str) -> Path | None:
+    def image(self, name: str) -> Path | None:  # None: refused and recorded
         """Return the file an image name refers to, or None when it may not be read."""
-        return self._allowed(self._root / name, self.IMAGE_SUFFIXES, name)
+        try:
+            found = self._typed(self._files.base_path / name, self.IMAGE_SUFFIXES)
+            if found is None:
+                self._refusals.record(name, "is not a supported file type")
+                return None
+            found.require_file(self.MAX_BYTES)
+        except ReadRefusalError as exc:
+            self._refusals.record(name, _PHRASES[exc.reason])
+            return None
+        return found.path
 
-    @classmethod
-    def is_barred(cls, root: str, name: str) -> bool:
-        """Return whether an image ``name`` under ``root`` is barred by policy.
+    def is_barred(self, name: str) -> bool:
+        """Return whether an image ``name`` is barred by policy.
 
         Policy bars a file wherever it is; absence is not a bar, since the file
         may be written later.
         """
-        base = Path(root).resolve()
         try:
-            resolved = (base / name).resolve()
-        except (OSError, ValueError):
+            path = self._files.base_path / name
+            return self._typed(path, self.IMAGE_SUFFIXES) is None
+        except ReadRefusalError:
             return True
-        return bool(
-            cls._where(resolved, base)
-            or resolved.suffix.lower() not in cls.IMAGE_SUFFIXES
-        )
 
-    def text(self, path: str) -> str | None:
+    def text(self, path: str) -> str | None:  # None: rich_md's "not embedded"
         """Return the text of ``path`` (an embed target), or None when unreadable."""
-        found = self._allowed(Path(path), self.TEXT_SUFFIXES, path)
-        if found is None:
-            return None
         try:
-            return found.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            self._refusals.record(path, "cannot be read")
+            found = self._typed(Path(path), self.TEXT_SUFFIXES)
+            if found is None:
+                self._refusals.record(path, "is not a supported file type")
+                return None
+            data = io.BytesIO(found.read(self.MAX_BYTES))
+        except ReadRefusalError as exc:
+            self._refusals.record(path, _PHRASES[exc.reason])
             return None
+        # A text wrapper turns CRLF into newlines, as reading a text file does.
+        return io.TextIOWrapper(data, encoding="utf-8", errors="replace").read()
 
-    def _allowed(
-        self, candidate: Path, suffixes: frozenset[str], shown: str
-    ) -> Path | None:
-        """Return ``candidate`` resolved, only if it is a small file below the root."""
-        try:
-            resolved = candidate.resolve()
-            reason = self._reason(resolved, self._root, suffixes)
-        except (OSError, ValueError):
-            self._refusals.record(shown, "cannot be read")
-            return None
-        if reason:
-            self._refusals.record(shown, reason)
-            return None
-        return resolved
-
-    @classmethod
-    def _reason(cls, resolved: Path, root: Path, suffixes: frozenset[str]) -> str:
-        """Return why ``resolved`` may not be read, or ``""`` when it may."""
-        return cls._where(resolved, root) or cls._what(resolved, suffixes)
-
-    @staticmethod
-    def _where(resolved: Path, root: Path) -> str:
-        if Path.home().is_relative_to(root):
-            return "is refused: sources.files_root holds the home directory"
-        if not resolved.is_relative_to(root):
-            return "is outside sources.files_root"
-        return ""
-
-    @classmethod
-    def _what(cls, resolved: Path, suffixes: frozenset[str]) -> str:
-        if resolved.suffix.lower() not in suffixes:
-            return "is not a supported file type"
-        if not resolved.is_file():
-            return "was not found"
-        if resolved.stat().st_size > cls.MAX_BYTES:
-            return "is too large"
-        return ""
+    def _typed(self, path: Path, suffixes: frozenset[str]) -> RootedFile | None:
+        """Return the file ``path`` reaches, or None when its type is not allowed."""
+        found = self._files.at(path)
+        return found if found.path.suffix.lower() in suffixes else None

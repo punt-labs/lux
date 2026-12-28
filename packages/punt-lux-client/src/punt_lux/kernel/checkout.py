@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, Self
 
@@ -20,15 +20,35 @@ PERSONAL = Path(".punt-labs/local/lux")
 class ActivationState:
     enabled: bool
     deciding_file: Path
-    notice: str | None = None
+    notice: str | None = None  # absent: the change left nothing to report
+    unreadable: bool = False  # the markers could not be looked for
+
+    def with_note(self, line: str) -> Self:
+        """Return this state also reporting ``line``; an empty line adds nothing."""
+        notice = "\n".join(filter(None, (self.notice, line)))
+        return replace(self, notice=notice or None)
 
     def describe(self) -> str:
+        if self.unreadable:
+            return (
+                "Lux repo integration: off — the repository's Lux folder "
+                f"cannot be read: {self.deciding_file}"
+            )
         state = "enabled" if self.enabled else "off"
         suffix = " (marker absent)" if not self.deciding_file.exists() else ""
         if self.deciding_file.name == "disabled":
             suffix = " (a shared guide still loads if imported)"
         line = f"Lux repo integration: {state} — {self.deciding_file}{suffix}"
         return "\n".join(filter(None, (line, self.notice)))
+
+    def refusal(self) -> str:
+        """Return why nothing is done for this checkout, and what would change it."""
+        remedy = (
+            "Restore read permission on that folder."
+            if self.unreadable
+            else "Run /lux enable or lux enable in that checkout."
+        )
+        return f"{self.describe()}. {remedy}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,11 +61,6 @@ class Checkout:
             return None
         path = RepoRoot.of("headless", start).declared_path
         return cls(Path(path).resolve()) if path is not None else None
-
-    @classmethod
-    def enabled_at(cls, start: Path) -> Self | None:
-        checkout = cls.find(start)
-        return checkout if checkout is not None and checkout.state().enabled else None
 
     @classmethod
     def resolve(cls, start: Path, *, main: bool = False) -> Self:
@@ -82,7 +97,23 @@ class Checkout:
             timeout=5,
         )
 
+    def reported_state(self) -> ActivationState:
+        """Return what to tell the user; an unreadable folder counts as off."""
+        try:
+            return self.state()
+        except OSError:
+            return ActivationState(
+                enabled=False,
+                deciding_file=self.root / SHARED.parent,
+                unreadable=True,
+            )
+
     def state(self) -> ActivationState:
+        """Return what the markers say.
+
+        Raises:
+            OSError: a marker cannot be looked for, so nothing can be said.
+        """
         for zone, file, enabled in (
             (SHARED, "opt-out", False),
             (PERSONAL, "disabled", False),
@@ -90,10 +121,51 @@ class Checkout:
             (PERSONAL, "enabled", True),
         ):
             candidate = self.root / zone / file
-            if candidate.exists():
+            if self._is_present(candidate):
                 return ActivationState(enabled, candidate)
         return ActivationState(
             enabled=False, deciding_file=self.root / SHARED / "enabled"
+        )
+
+    @staticmethod
+    def _is_present(marker: Path) -> bool:
+        # Path.exists() reads "permission denied" as "no" from Python 3.14.
+        try:
+            marker.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        return True
+
+    @property
+    def is_linked_worktree(self) -> bool:
+        """Report whether this is an extra worktree of a repository.
+
+        Read from the files git keeps, so a poll over many checkouts starts no
+        process. A submodule also has a ``.git`` file but no ``commondir``.
+
+        Raises:
+            OSError: The ``.git`` file cannot be read.
+        """
+        pointer = self.root / ".git"
+        if not pointer.is_file():
+            return False
+        line = os.fsdecode(pointer.read_bytes()).removesuffix("\n")
+        return (self.root / line.removeprefix("gitdir: ") / "commondir").is_file()
+
+    @property
+    def belongs_on_list(self) -> bool:
+        """Report whether this folder is one of the enabled checkouts.
+
+        A linked worktree inherits a committed marker just by being created, so
+        it counts only once Lux was turned on there by hand.
+
+        Raises:
+            OSError: A marker or the ``.git`` file cannot be read.
+        """
+        if not self.state().enabled:
+            return False
+        return (
+            not self.is_linked_worktree or (self.root / PERSONAL / "enabled").exists()
         )
 
     def require_private(self, *paths: Path) -> None:

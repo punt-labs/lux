@@ -1,0 +1,170 @@
+results:
+    - mission: m-2026-12-27-043
+      round: 1
+      created_at: "2026-12-27T21:13:59Z"
+      author: rmh
+      verdict: fail
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown.py
+          added: 4
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_features.py
+          added: 13
+          removed: 5
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_frame.py
+          added: 4
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/page.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/markdown_body.py
+          added: 14
+          removed: 0
+        - path: src/punt_lux/display/markdown_host.py
+          added: 15
+          removed: 2
+        - path: src/punt_lux/display/markdown_source_view.py
+          added: 105
+          removed: 0
+        - path: tests/display/test_markdown_fill_real_imgui.py
+          added: 140
+          removed: 0
+        - path: tests/files/test_repository_browser.py
+          added: 10
+          removed: 0
+        - path: tests/wire/model/test_markdown_features.py
+          added: 24
+          removed: 0
+      evidence:
+        - name: filter and divider tests failed first (KeyError filter, KeyError split_ratio), then passed
+          status: pass
+        - name: 'fill tests failed first (7: listing 30px tall or past frame bottom; no attribute fill), then passed'
+          status: pass
+        - name: '.tmp/tests.log: 177 passed, 15 deselected'
+          status: pass
+        - name: '.tmp/lint.log: make lint exit 0'
+          status: pass
+        - name: '.tmp/ratchets.log: make check-oo check-coupling, PASS no regressions'
+          status: pass
+        - name: 'criterion d, every contents heading readable at 600 and 1200: NOT met'
+          status: fail
+      open_questions:
+        - Contents headings are cut in the side panel and in the narrow drop-down; choose hover tooltip or own contents list
+        - markdown_content.py (with_fill, 4 lines) is outside the write set
+      prose: |
+        Criterion d is not met. imgui_md exposes no panel width and no wrap option;
+        hovering a cut row shows nothing; the narrow drop-down cuts the same
+        headings. The reader can drag the panel edge (documented, not tried), which
+        does not help the drop-down.
+        Recommendation: a tooltip on the hovered row, built from
+        rich_md.last_render_headings() and the row position. It depends on the
+        library's row layout, so it needs a real ImGui test.
+    - mission: m-2026-12-27-043
+      round: 2
+      created_at: "2026-12-27T21:42:25Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_frame.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/markdown_body.py
+          added: 126
+          removed: 1
+        - path: tests/display/test_markdown_options.py
+          added: 139
+          removed: 0
+        - path: tests/files/test_repository_browser.py
+          added: 37
+          removed: 0
+      evidence:
+        - name: tooltip, amber and filter tests failed first, then passed; themed tooltip tests failed 4 of 4 before the fix
+          status: pass
+        - name: '.tmp/tests.log: all passed'
+          status: pass
+        - name: '.tmp/lint.log and .tmp/type.log: exit 0, mypy 2960 files, pyright 0 errors'
+          status: pass
+        - name: '.tmp/ratchets.log: PASS no regressions'
+          status: pass
+        - name: 'demo stack: tooltip panel and drop-down, filter, floating, 600 wide, Light refusal, copy and paste, divider across applet and Display restart'
+          status: pass
+      open_questions:
+        - One frame shot right after a Display restart had squashed columns and an empty tree; the next shot was normal. Not investigated.
+      prose: |
+        Also changed under the round 2 grant, not in the contract write set:
+        src/punt_lux/display/renderers/imgui/tree_filter.py (61+, 12-) and
+        tests/render/test_imgui_tree_filter_real.py (65+, 1-).
+        The band under the path row is the 0.6-line gap every markdown block keeps
+        above itself (MarkdownGap), not an empty line; left as is.
+        Text for the leader. CHANGELOG: Files has a filter box and a draggable
+        divider; source files fill the pane; a cut contents heading or filter match
+        shows whole on hover; the refusal line is readable in Light. Markdown gains
+        fill. docs/architecture/repo-files.md: source now fills, only pictures do
+        not; the listing is a read-only TextEditor, not the code-snippet viewer.
+        Plugin markdown element reference: add fill, default false, for a lone
+        fenced block.
+    - mission: m-2026-12-27-043
+      round: 3
+      created_at: "2026-12-27T22:40:06Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_frame.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/page.py
+          added: 2
+          removed: 1
+        - path: tests/files/test_page.py
+          added: 1
+          removed: 1
+        - path: tests/files/test_repository_browser.py
+          added: 16
+          removed: 0
+      evidence:
+        - name: 'each of the six items: a test failed first, then passed'
+          status: pass
+        - name: '.tmp/tests.log: touched test files all passed'
+          status: pass
+        - name: '.tmp/lint.log and .tmp/type.log: exit 0, pyright 0 errors'
+          status: pass
+        - name: '.tmp/ratchets.log: PASS no regressions, after update-oo and update-coupling'
+          status: pass
+        - name: 'demo stack: deep link at 1200, 600 and floating 600, Dark and Light, Back, both tooltips, exact-name filter, binary notice'
+          status: pass
+      open_questions:
+        - Floating a frame shrinks the tree and can leave the selected row below the view; it is revealed only when the selection changes. Left as is.
+      prose: |
+        Also changed, outside the write set:
+        packages/punt-lux-client/src/punt_lux/wire/model/elements/text.py (27+, 31-)
+        packages/punt-lux-client/src/punt_lux/wire/model/elements/text_codec.py (13+, 14-)
+        packages/punt-lux-client/src/punt_lux/wire/model/elements/text_look.py (68+, 0-)
+        src/punt_lux/display/renderers/cut_text.py (59+, 0-)
+        src/punt_lux/display/renderers/imgui/tree.py (7+, 4-)
+        src/punt_lux/display/renderers/imgui/tree_filter.py (7+, 30-)
+        src/punt_lux/display/renderers/imgui/tree_follow.py (6+, 13-)
+        src/punt_lux/display/renderers/imgui/tree_rows.py (33+, 7-)
+        src/punt_lux/display/renderers/text_renderer.py (29+, 0-)
+        tools/demo_stack/process.py (37+, 9-)
+        tests/render/test_imgui_text_elide_real.py (119+, 0-)
+        tests/render/test_imgui_tree_filter_real.py (84+, 0-)
+        tests/render/test_imgui_tree_follow_real.py (14+, 3-)
+        tests/render/test_imgui_tree_renderer.py (2+, 1-)
+        tests/render/test_leaf_renderer.py (1+, 0-)
+        tests/tools/test_demo_stack.py (38+, 0-)
+        tests/wire/model/test_text_elide.py (31+, 0-)
+        Items 4 and 5 share commit bd03bfce. The notice without the path applies to
+        the too-large notice as well as the binary one.
+        Found and fixed: clicking the name of an open folder still loading did not
+        select it.
+        text_look.TextLook owns style, color, tooltip and elide; TextElement's
+        keywords, properties and wire form are unchanged, and elide is omitted when
+        off.
+        Text for the leader. docs/architecture/repo-files.md line 76: following a
+        link scrolls up and down only, not sideways. CHANGELOG: text gains elide
+        (default false); a cut tree name shows whole on hover; an exact file name
+        lists first in the filter. plugin/skills/elements/SKILL.md, Text: add elide,
+        one line with the start shortened and the whole text on hover.

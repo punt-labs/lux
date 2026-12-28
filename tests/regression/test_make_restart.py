@@ -43,6 +43,7 @@ def _run_make_restart(
     pid: int | None = None,  # Nothing serves the socket.
     fail: str = "",  # a lux command line that exits 1
     extra_env: dict[str, str] | None = None,
+    target: str = "restart",
 ) -> _Run:
     extra_env = extra_env or {}
     calls = tmp_path / "calls"
@@ -52,6 +53,12 @@ def _run_make_restart(
         '[ "$*" = "$LUX_FAIL" ] && exit 1\nexit 0\n'
     )
     lux.chmod(0o700)
+    files = tmp_path / "lux-files"
+    files.write_text(
+        '#!/bin/sh\nprintf "lux-files %s\\n" "$*" >> "$LUX_CALLS"\n'
+        '[ "lux-files $*" = "$LUX_FAIL" ] && exit 1\nexit 0\n'
+    )
+    files.chmod(0o700)
     uv = tmp_path / "uv"
     uv.write_text(
         '#!/bin/sh\n[ "$#" = 6 ] && [ "$1" = run ] && [ "$5" = python ] || exit 99\n'
@@ -123,7 +130,7 @@ def _run_make_restart(
         monkeypatch.setenv(name, value)
 
     result = subprocess.run(
-        ["/usr/bin/make", "-o", "install", "restart"],
+        ["/usr/bin/make", "-o", "install", target],
         cwd=_REPO_ROOT,
         capture_output=True,
         text=True,
@@ -180,7 +187,7 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
     if running and installed:
         expected.append(run.restart)
     if not error:
-        expected += ["hub restart", "display restart"]
+        expected += ["hub restart", "display restart", "lux-files restart"]
     assert run.called == expected
     if error:
         assert run.result.returncode != 0
@@ -202,8 +209,13 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
             ["hub restart", "display restart"],
             "run 'lux display restart'",
         ),
+        (
+            "lux-files restart",
+            ["hub restart", "display restart", "lux-files restart"],
+            "run 'lux-files restart'",
+        ),
     ],
-    ids=["hub-fails", "display-fails"],
+    ids=["hub-fails", "display-fails", "files-fails"],
 )
 def test_a_failed_later_step_says_what_state_is_left(
     tmp_path: Path,
@@ -217,6 +229,14 @@ def test_a_failed_later_step_says_what_state_is_left(
     assert run.result.returncode != 0
     assert "already restarted" in run.result.stderr
     assert recovery in run.result.stderr
+
+
+def test_make_reload_restarts_files_after_the_hub(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run_make_restart(tmp_path, monkeypatch, target="reload")
+    assert run.result.returncode == 0, run.result.stderr
+    assert run.called == ["hub restart", "lux-files restart"]
 
 
 def test_no_new_terminal_service_stops_the_recipe(
@@ -333,6 +353,7 @@ def _make_restart_beside(
     scripts = {
         "uv": f'#!/bin/sh\nexec "{sys.executable}" "$6"\n',
         "lux": f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{tmp_path / "calls"}"\n',
+        "lux-files": "#!/bin/sh\nexit 0\n",
         # The rig's systemctl only restarts; the recipe also asks if it is active.
         "systemctl": "#!/bin/sh\n"
         '[ "$2" = is-active ] && { echo active; exit 0; }\n'

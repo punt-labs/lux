@@ -170,6 +170,7 @@ class RenderLoop:
             # Display-tier emit is a no-op; interactions route to the Hub.
             emit=lambda _msg: None,
             markdown_host=self._setup.markdown_host,
+            split_positions=DisplaySetup.split_positions(self._saved),
         )
 
         # Register display-specific query handlers that need ImGui state.

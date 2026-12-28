@@ -197,6 +197,8 @@ def test_resolved_props_read_back_every_option_including_defaults() -> None:
     assert cast("dict[str, object]", props["sources"]) == {
         "files_root": "",
         "image_urls": False,
+        "hidden": True,
+        "base": "",
     }
 
 
@@ -311,3 +313,27 @@ def test_a_files_root_beside_the_home_directory_is_accepted(
     monkeypatch.setenv("HOME", str(home))
     docs = tmp_path / "srv" / "docs"
     assert MarkdownSources(files_root=str(docs)).files_root == str(docs)
+
+
+def test_fill_round_trips() -> None:
+    elem = _round_trip(_wire(fill=True))
+
+    assert elem.features.fill is True
+    assert elem.to_dict() == _wire(fill=True)
+
+
+def test_fill_that_is_off_is_not_encoded() -> None:
+    assert MarkdownElement.from_dict(_wire(fill=False)).to_dict() == _wire()
+
+
+def test_fill_that_is_not_a_boolean_is_refused() -> None:
+    with pytest.raises(ValueError, match="'fill' must be a boolean"):
+        MarkdownElement.from_dict(_wire(fill="yes"))
+
+
+def test_a_patch_switches_fill() -> None:
+    elem = MarkdownElement(id="a", content="x")
+
+    elem.apply_patch({"fill": True})
+
+    assert elem.features.fill is True

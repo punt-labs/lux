@@ -106,34 +106,22 @@ class MarkdownImages:
         imgui_bundle.rich_md.set_download_function(self.download)
 
     def _file(self, elem: MarkdownElement, path: str) -> Path | None:
-        """Return the file ``path`` names below the block's root, or None."""
-        root = elem.features.sources.files_root
-        key = (elem.id, root, path)
+        """Return the file path names below the block's root, or None."""
+        sources = elem.features.sources
+        key = (elem.id, *sources.read_key, path)
         if key in self._found:
             return self._found[key]
-        found = self._read_allowed(self._reports, elem, root, path)
-        if self._is_settled(root, path, found):
-            self._found.put(key, found)
-        return found
-
-    @staticmethod
-    def _is_settled(root: str, path: str, found: Path | None) -> bool:
-        """Return whether the answer holds until the scene returns.
-
-        A file that is merely absent may be written later, so its answer does
-        not; a file found, or one policy bars, stays so.
-        """
-        return bool(root) and (found is not None or MarkdownFiles.is_barred(root, path))
-
-    @staticmethod
-    def _read_allowed(
-        reports: MarkdownReports, elem: MarkdownElement, root: str, path: str
-    ) -> Path | None:
-        if not root:
-            reports.warn_once(
+        if not sources.files_root:
+            self._reports.warn_once(
                 path,
                 f"image {path!r} not shown: the element has no sources.files_root",
                 elem.id,
             )
             return None
-        return MarkdownFiles(root, reports, elem.id).image(path)
+        files = MarkdownFiles(sources, self._reports, elem.id)
+        found = files.image(path)
+        # A file that is merely absent may be written later, so only a file
+        # found, or one policy bars, is remembered until the scene returns.
+        if found is not None or files.is_barred(path):
+            self._found.put(key, found)
+        return found

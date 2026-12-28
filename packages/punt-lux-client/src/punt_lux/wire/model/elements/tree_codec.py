@@ -63,6 +63,7 @@ class JsonTreeDecoder:
             label=ctx.optional_str(raw, "label", default=""),
             nodes=TreeNode.decode_all(raw.get("nodes", []), "nodes"),
             flat=ctx.optional_bool(raw, "flat", default=False),
+            filter=ctx.optional_bool(raw, "filter", default=False),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
             selection_mode=SelectionWire.decode_mode(raw.get("selection_mode", "none")),
             selected_node_ids=frozenset(
@@ -90,6 +91,8 @@ class JsonTreeEncoder:
                 "label": elem.label,
                 "nodes": [TreeNode.to_dict(node) for node in elem.nodes],
                 "flat": elem.flat or None,
+                # Absent when off: an older Display refuses an option it lacks.
+                "filter": elem.filter or None,
                 "tooltip": elem.tooltip,
             }
         )

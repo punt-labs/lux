@@ -24,6 +24,7 @@ from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.text_codec import JsonTextDecoder, JsonTextEncoder
+from punt_lux.wire.model.elements.text_look import TextLook
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -34,24 +35,11 @@ __all__ = ["TextElement"]
 
 
 class TextElement(Element):
-    """Render a block of plain text.
-
-    PY-TS-14 OK: ``style`` and ``tooltip`` stay ``str | None`` —
-    ``style`` stays permissive so snapshot parity can accept arbitrary
-    style strings, ``tooltip`` absence is the documented contract.
-
-    ``color`` is ``str = ""`` rather than ``str | None`` — the empty
-    string is the discriminated "no override" state; the renderer's
-    ``parse_hex_color(elem.color) if elem.color else None`` treats
-    empty/None equivalently, so the byte-on-wire shape is unchanged
-    (the encoder omits ``color`` when it's the default).
-    """
+    """Render a block of plain text."""
 
     _id: str
     _content: str
-    _style: str | None
-    _tooltip: str | None
-    _color: str
+    _look: TextLook
     _kind: Literal["text"]
 
     def __new__(
@@ -64,13 +52,12 @@ class TextElement(Element):
         style: str | None = None,
         tooltip: str | None = None,
         color: str = "",
+        elide: bool = False,
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
         self._content = content
-        self._style = style
-        self._tooltip = tooltip
-        self._color = color
+        self._look = TextLook(style=style, tooltip=tooltip, color=color, elide=elide)
         self._kind = "text"
         return self
 
@@ -94,17 +81,27 @@ class TextElement(Element):
     @property
     def style(self) -> str | None:
         """Return the rendering style hint, or ``None`` for the default."""
-        return self._style
+        return self._look.style
 
     @property
     def tooltip(self) -> str | None:
         """Return the hover-tooltip text, or ``None`` for no tooltip."""
-        return self._tooltip
+        return self._look.tooltip
 
     @property
     def color(self) -> str:
         """Return the foreground color, or ``""`` for the renderer default."""
-        return self._color
+        return self._look.color
+
+    @property
+    def elide(self) -> bool:
+        """Return whether the text keeps one line, shortened from its start."""
+        return self._look.elide
+
+    @property
+    def look(self) -> TextLook:
+        """Return how the text looks."""
+        return self._look
 
     # -- minimal setters for the scene patch path ---------------------------
     #
@@ -118,15 +115,19 @@ class TextElement(Element):
 
     def _set_style(self, value: object) -> None:
         """Replace the style hint (used by ``Element.apply_patch``)."""
-        self._style = PatchField("style").as_optional_str(value)
+        self._look = self._look.with_style(value)
 
     def _set_tooltip(self, value: object) -> None:
         """Replace the tooltip text (used by ``Element.apply_patch``)."""
-        self._tooltip = PatchField("tooltip").as_optional_str(value)
+        self._look = self._look.with_tooltip(value)
 
     def _set_color(self, value: object) -> None:
-        """Replace the color (``null`` coerces to "" matching decoder)."""
-        self._color = "" if value is None else PatchField("color").as_str(value)
+        """Replace the color (used by ``Element.apply_patch``)."""
+        self._look = self._look.with_color(value)
+
+    def _set_elide(self, value: object) -> None:
+        """Switch eliding (used by ``Element.apply_patch``)."""
+        self._look = self._look.with_elide(value)
 
     # -- codec delegators ---------------------------------------------------
 
@@ -149,9 +150,4 @@ class TextElement(Element):
 
     def resolved_props(self) -> Mapping[str, object]:
         """Return the full resolved state, including defaulted fields."""
-        return {
-            "content": self._content,
-            "style": self._style,
-            "tooltip": self._tooltip,
-            "color": self._color,
-        }
+        return {"content": self._content, **self._look.resolved()}

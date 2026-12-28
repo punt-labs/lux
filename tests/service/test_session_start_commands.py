@@ -277,3 +277,36 @@ def test_no_hash_tool_is_named_and_removes_nothing(
     assert path.exists()
     assert "no sha256 tool" in result.stderr
     assert "cannot read" not in result.stderr
+
+
+def _lux(home: Path, body: str) -> None:
+    program = home / "bin/lux"
+    program.parent.mkdir()
+    program.write_text(f"#!/bin/sh\n{body}\n")
+    program.chmod(0o755)
+
+
+@pytest.mark.parametrize("dev", [False, True])
+def test_a_session_lets_lux_learn_its_checkout_and_adds_no_context(
+    prod_plugin: Path, home: Path, repo: Path, dev: bool
+) -> None:
+    _lux(home, 'echo "$PWD $*" >> "$HOME/calls"\necho context')
+    result = _run(PLUGIN if dev else prod_plugin, home, repo)
+    assert result.returncode == 0
+    assert (home / "calls").read_text() == f"{repo} hook session-start\n"
+    assert result.stdout == ""
+
+
+def test_a_failing_lux_is_reported_and_never_fails_the_hook(
+    prod_plugin: Path, home: Path, repo: Path
+) -> None:
+    _lux(home, "exit 3")
+    result = _run(prod_plugin, home, repo)
+    assert result.returncode == 0
+    assert "lux hook session-start failed" in result.stderr
+
+
+def test_a_missing_lux_is_no_error(prod_plugin: Path, home: Path, repo: Path) -> None:
+    result = _run(prod_plugin, home, repo)
+    assert result.returncode == 0
+    assert "lux hook session-start" not in result.stderr

@@ -37,6 +37,7 @@ class MarkdownFeatures:
     sources: MarkdownSources = field(default_factory=MarkdownSources)
     fenced: tuple[FencedKind, ...] = ()
     selectable: bool = True
+    fill: bool = False  # a lone code listing takes the height its pane has left
     sizes: MarkdownSizes = field(default_factory=MarkdownSizes)
 
     def __post_init__(self) -> None:
@@ -62,6 +63,8 @@ class MarkdownFeatures:
             out["fold"] = self.fold.to_dict()
         if not self.selectable:
             out["selectable"] = False
+        if self.fill:
+            out["fill"] = True
         return out
 
     @classmethod
@@ -77,7 +80,8 @@ class MarkdownFeatures:
             fold=cls._fold(raw.get("fold")),
             sources=MarkdownSources.from_wire(raw.get("sources", {})),
             fenced=cls._fenced(raw.get("fenced", [])),
-            selectable=cls._selectable(raw.get("selectable", True)),
+            selectable=cls._flag("selectable", raw.get("selectable", True)),
+            fill=cls._flag("fill", raw.get("fill", False)),
             sizes=MarkdownSizes.from_wire(raw.get("sizes", {})),
         )
 
@@ -103,7 +107,11 @@ class MarkdownFeatures:
 
     def with_selectable(self, value: object) -> Self:
         """Return these features with text selection switched."""
-        return replace(self, selectable=self._selectable(value))
+        return replace(self, selectable=self._flag("selectable", value))
+
+    def with_fill(self, value: object) -> Self:
+        """Return these features with filling switched."""
+        return replace(self, fill=self._flag("fill", value))
 
     def with_sizes(self, value: object) -> Self:
         """Return these features with the type sizes replaced from a wire object."""
@@ -123,6 +131,7 @@ class MarkdownFeatures:
             "sources": asdict(self.sources),
             "fenced": list(self.fenced),
             "selectable": self.selectable,
+            "fill": self.fill,
             "sizes": asdict(self.sizes),
         }
 
@@ -150,11 +159,10 @@ class MarkdownFeatures:
         raise ElementWireContext.refusal(msg)
 
     @staticmethod
-    def _selectable(raw: object) -> bool:
+    def _flag(name: str, raw: object) -> bool:
         if not isinstance(raw, bool):
             msg = (
-                "markdown element 'selectable' must be a boolean, "
-                f"got {type(raw).__name__}"
+                f"markdown element {name!r} must be a boolean, got {type(raw).__name__}"
             )
             raise ElementWireContext.refusal(msg)
         return raw

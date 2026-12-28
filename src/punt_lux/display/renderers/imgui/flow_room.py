@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import takewhile
 from typing import TYPE_CHECKING, Literal, Self
 
 from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.modal import ModalElement
@@ -42,27 +44,25 @@ class Placed:
 
     def ids_after(self) -> tuple[frozenset[str], ...]:
         """Return the ids stacked after it, one set for each level that has any."""
-        walk = SceneTreeWalk()
-        levels = (walk.ids_of(run[index + 1 :]) for run, index in self.stacked)
+        levels = (
+            frozenset(
+                elem.id for elem in after if isinstance(elem, Element) and elem.id
+            )
+            for after in self._levels_after()
+        )
         return tuple(ids for ids in levels if ids)
 
     def unnamed_rules_after(self) -> int:
         """Count the separators after it that no painted rect spans.
 
         A separator without an id records no geometry, so one at either end of
-        what follows lies outside the rects of its neighbours.
+        what follows lies outside the rects of its neighbours. A rows group
+        records none either, so its ends are the ends of what follows.
         """
-        total = 0
-        for run, index in self.stacked:
-            named = [
-                not (isinstance(elem, SeparatorElement) and not elem.id)
-                for elem in run[index + 1 :]
-            ]
-            if True in named:
-                total += named.index(True) + named[::-1].index(True)
-            else:
-                total += len(named)
-        return total
+        return sum(
+            self._count_at_ends(self._unnamed_rule_marks(after))
+            for after in self._levels_after()
+        )
 
     @property
     def stands_alone(self) -> bool:
@@ -76,6 +76,42 @@ class Placed:
             walk.contains([*run[:index], *run[index + 1 :]], kind)
             for run, index in self.stacked
         )
+
+    @staticmethod
+    def takes_room(element: object) -> bool:
+        """Return whether ``element`` is painted among its siblings, not over them."""
+        return not isinstance(element, _FLOATING)
+
+    def _levels_after(self) -> Iterator[Iterator[object]]:
+        """Yield, for each level, what takes room after it there."""
+        for run, index in self.stacked:
+            yield self._taking_room(run[index + 1 :])
+
+    @classmethod
+    def _taking_room(cls, elements: Sequence[object]) -> Iterator[object]:
+        """Yield ``elements`` and all they hold that take room, in paint order."""
+        for elem in filter(cls.takes_room, elements):
+            yield elem
+            if isinstance(elem, HasChildElements):
+                yield from cls._taking_room(elem.child_elements())
+
+    @staticmethod
+    def _unnamed_rule_marks(elements: Iterator[object]) -> tuple[bool, ...]:
+        """Mark which of ``elements`` that paint something are unnamed rules."""
+        return tuple(
+            isinstance(elem, SeparatorElement) and not elem.id
+            for elem in elements
+            # A rows group is its children, stacked where it stands.
+            if not (isinstance(elem, GroupElement) and elem.layout == "rows")
+        )
+
+    @staticmethod
+    def _count_at_ends(marks: tuple[bool, ...]) -> int:
+        """Count the marked items in the unbroken runs that open and close ``marks``."""
+        leading = sum(1 for _ in takewhile(bool, marks))
+        if leading == len(marks):
+            return leading
+        return leading + sum(1 for _ in takewhile(bool, reversed(marks)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,13 +133,19 @@ class Flow:
 
     def walk(self, elements: Sequence[object]) -> Iterator[Placed]:
         """Yield every element under ``elements``, placed, in paint order."""
+        # A floating sibling listed later is not painted below anything.
+        final = self._last_in_room(elements)
         for index, elem in enumerate(elements):
-            is_last = self.is_last and (
-                self.arrangement == "columns" or index == len(elements) - 1
-            )
+            is_last = self.is_last and (self.arrangement == "columns" or index >= final)
             flow, stacked = self._place(elements, index)
             yield Placed(elem, is_last, stacked, flow.is_in_columns)
             yield from flow._walk_below(elem, is_last=is_last, stacked=stacked)
+
+    @staticmethod
+    def _last_in_room(elements: Sequence[object]) -> int:
+        """Return the index of the last element that takes room, or -1."""
+        indexes = range(len(elements) - 1, -1, -1)
+        return next((i for i in indexes if Placed.takes_room(elements[i])), -1)
 
     def _place(
         self, run: Sequence[object], index: int
@@ -111,13 +153,13 @@ class Flow:
         """Return the flow run[index] belongs to and what it is stacked in."""
         # A floating element takes no room where it is listed, and a pane is a
         # window of its own: what either holds is a flow of its own.
-        if isinstance(run[index], _FLOATING) or self.arrangement == "panes":
+        if not Placed.takes_room(run[index]) or self.arrangement == "panes":
             return type(self)(self.is_last, "stack", (), is_in_columns=False), ()
         if self.arrangement != "stack":
             return self, self.stacked
-        unfloated = [elem for elem in run if not isinstance(elem, _FLOATING)]
-        floating = sum(isinstance(elem, _FLOATING) for elem in run[:index])
-        return self, (*self.stacked, (unfloated, index - floating))
+        level = tuple(filter(Placed.takes_room, run))
+        position = sum(map(Placed.takes_room, run[:index]))
+        return self, (*self.stacked, (level, position))
 
     @staticmethod
     def _arrangement_of(elem: HasChildElements) -> _Arrangement:

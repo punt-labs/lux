@@ -6,12 +6,16 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
 
 pytest.importorskip("pyghostty")
 
+from tests.files.child_environment import child_environment
+from tests.files.supervisor_rig import SupervisorRig
+from tests.live_luxd import until
 from tests.pty.handover_rig import HandoverRig, handover_rig
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,7 +54,7 @@ def _run_install_tail(
     if options:
         services = script.split(_SERVICES, 1)[1].split(_HEALTH, 1)[0]
         tail = f"{options}\n{services}\n{tail}"
-    environment = {**os.environ, "PATH": f"{tmp_path}:{os.environ.get('PATH', '')}"}
+    environment = child_environment(PATH=f"{tmp_path}:{os.environ.get('PATH', '')}")
     terminal = python = "exit 1"
     if daemon is not None:
         # The daemon's private home, and no way to the developer's supervisor.
@@ -121,7 +125,7 @@ def _run_with_slow_host(
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        env=child_environment(PATH=f"{tmp_path}:{os.environ['PATH']}"),
     )
     return result, len(runs.read_text(encoding="utf-8").splitlines())
 
@@ -296,3 +300,210 @@ def test_no_running_display_means_no_display_warning(
     assert result.returncode == 0, result.stderr
     assert "ran: display restart" not in result.stdout
     assert _DISPLAY_WARNING not in result.stdout
+
+
+_PACKAGES = "# --- Step 4: Install lux CLI ---"
+_FILES = "# --- Step 5d: Set up Files ---"
+_FILES_PIN = "--with-executables-from punt-lux-files==9.9.9"
+
+
+# What uv 0.9 prints, wrapped as it wraps it.
+_NOT_PUBLISHED = (
+    "  x No solution found when resolving dependencies:\n"
+    "  -> Because punt-lux-files was not found in the package registry and you\n"
+    "      require punt-lux-files==9.9.9, we can conclude that your requirements\n"
+    "      are unsatisfiable."
+)
+_NO_SUCH_VERSION = (
+    "  x No solution found when resolving dependencies:\n"
+    "  -> Because there is no version of\n"
+    "      punt-lux-files==9.9.9 and you require punt-lux-files==9.9.9, we can\n"
+    "      conclude that your requirements are unsatisfiable."
+)
+_NO_NETWORK = (
+    "error: Request failed after 3 retries\n"
+    "  Caused by: Failed to fetch: `https://pypi.org/simple/punt-lux-files/`"
+)
+
+
+def _install_packages(
+    tmp_path: Path,
+    *,
+    files_refusal: str = "",
+    fails_once: bool = False,
+    old_uv: bool = False,
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    """Run the shipped package step against a stand-in ``uv``.
+
+    A ``files_refusal`` is printed, and uv fails, when Files is asked for;
+    ``fails_once`` lets the next try succeed. An ``old_uv`` lacks the option.
+    """
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    step = script.split(_PACKAGES, 1)[1].split(_SERVICES, 1)[0]
+    calls = tmp_path / "uv-calls"
+    refusal = tmp_path / "refusal"
+    refusal.write_text(files_refusal)
+    refuse = f'cat "{refusal}" >&2; exit 1' if files_refusal else ":"
+    if fails_once:
+        refuse = f'[ -e "{tmp_path}/tried" ] || {{ : > "{tmp_path}/tried"; {refuse}; }}'
+    option = "--with" if old_uv else "--with-executables-from"
+    if old_uv:
+        refuse = "echo 'error: unexpected argument' >&2; exit 2"
+    uv = tmp_path / "uv"
+    uv.write_text(
+        f'#!/bin/sh\nif [ "$2" = dir ]; then echo "{tmp_path}"; exit 0; fi\n'
+        f'if [ "$3" = --help ]; then echo "  {option} <X>"; exit 0; fi\n'
+        f'echo "$*" >> "{calls}"\n'
+        f'case "$*" in *punt-lux-files*) {refuse};; esac\n'
+        "echo 'Installed 4 executables' >&2\n"
+    )
+    for name in ("lux", "lux-files"):
+        (tmp_path / name).write_text("#!/bin/sh\necho --plugins\n")
+        (tmp_path / name).chmod(0o755)
+    uv.chmod(0o755)
+    settings = (
+        "PACKAGE=punt-lux EXTRAS=display VERSION=9.9.9 PYTHON_FLAG= "
+        "selection=none automatic=1"
+    )
+    preamble = script.split(_SETTINGS_END, 1)[0]
+    result = subprocess.run(
+        ["/bin/sh", "-c", f"{preamble}\n{settings}\n{step}"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        timeout=60,
+    )
+    print(result.stdout + result.stderr)  # the text a person reads
+    return result, calls.read_text().splitlines()
+
+
+def test_files_is_installed_into_the_same_environment(tmp_path: Path) -> None:
+    result, calls = _install_packages(tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert calls == [f"tool install --force {_FILES_PIN} punt-lux[display]==9.9.9"]
+    assert "Installed 4 executables" in result.stderr  # not held back by the script
+    assert "Files is not part" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    "refusal", [_NOT_PUBLISHED, _NO_SUCH_VERSION], ids=["package", "version"]
+)
+def test_a_version_without_files_still_installs_lux(
+    tmp_path: Path, refusal: str
+) -> None:
+    result, calls = _install_packages(tmp_path, files_refusal=refusal)
+
+    assert result.returncode == 0, result.stderr
+    assert calls[-1].endswith("punt-lux[display]==9.9.9")
+    assert "punt-lux-files" not in calls[-1]
+    assert "punt-lux-files" in result.stdout + result.stderr  # uv's own words
+    assert "Files is not part of punt-lux 9.9.9" in result.stdout
+    assert "lux-files install" not in result.stdout
+    assert "uv tool install" not in result.stdout
+
+
+def test_any_other_uv_failure_stops_the_install(tmp_path: Path) -> None:
+    result, calls = _install_packages(tmp_path, files_refusal=_NO_NETWORK)
+
+    assert result.returncode == 1
+    # Tried twice, never without Files: that would remove an installed lux-files.
+    assert [_FILES_PIN in call for call in calls] == [True, True]
+    assert "Failed to fetch" in result.stdout + result.stderr
+    assert "Failed to install punt-lux[display]==9.9.9" in result.stdout
+
+
+def test_a_download_that_fails_once_still_installs_files(tmp_path: Path) -> None:
+    result, calls = _install_packages(
+        tmp_path, files_refusal=_NO_NETWORK, fails_once=True
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [_FILES_PIN in call for call in calls] == [True, True]
+    assert "installed without it" not in result.stdout
+
+
+def test_an_older_uv_installs_lux_and_says_how_to_update(tmp_path: Path) -> None:
+    result, calls = _install_packages(tmp_path, old_uv=True)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert calls == ["tool install --force punt-lux[display]==9.9.9"]
+    assert "Files needs a newer uv" in result.stdout
+    assert "curl -LsSf https://astral.sh/uv/install.sh | sh" in result.stdout
+
+
+def _set_up_files(
+    tmp_path: Path, binary: Path, environment: dict[str, str], *, seconds: int = 60
+) -> subprocess.CompletedProcess[str]:
+    """Run the shipped Files step and the closing messages."""
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    step = script.split(_FILES, 1)[1].split(_HEALTH, 1)[0]
+    assert "files_seconds=60" in step
+    step = step.replace("files_seconds=60", f"files_seconds={seconds}")
+    done = script.split("# --- Done ---", 1)[1]
+    text = (
+        f"{script.split(_SETTINGS_END, 1)[0]}\nPLUGIN_NAME=lux\n"
+        f'FILES_BINARY="{binary}"\n{step}\n{done}'
+    )
+    result = subprocess.run(
+        ["/bin/sh", "-c", text],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=environment,
+        timeout=90,
+    )
+    print(result.stdout + result.stderr)  # the text a person reads
+    return result
+
+
+def test_a_files_that_will_not_start_names_the_command(tmp_path: Path) -> None:
+    binary = tmp_path / "lux-files"
+    binary.write_text("#!/bin/sh\necho 'no user manager' >&2\nexit 1\n")
+    binary.chmod(0o755)
+
+    result = _set_up_files(tmp_path, binary, {"PATH": "/usr/bin:/bin"})
+
+    assert result.returncode == 0, result.stderr
+    assert "no user manager" in result.stdout
+    after = result.stdout.split("is ready!", 1)[1]
+    assert "Run this installer again" in after
+    assert "lux-files install" not in result.stdout  # it forgets an uninstall
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the rig stands in for systemd")
+def test_a_supervisor_that_never_answers_does_not_hang_the_install(
+    tmp_path: Path,
+) -> None:
+    with tempfile.TemporaryDirectory(prefix="lxf-", dir="/tmp") as home:
+        rig = SupervisorRig(Path(home))
+        rig.hang_starting()
+        binary = Path(home) / ".local/bin/lux-files"
+
+        result = _set_up_files(tmp_path, binary, rig.environment, seconds=3)
+
+        assert result.returncode == 0, result.stderr
+        assert "did not answer within 3 seconds" in result.stdout
+        assert "is ready!" in result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the rig stands in for systemd")
+def test_a_second_install_leaves_an_uninstalled_files_off(tmp_path: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="lxf-", dir="/tmp") as home:
+        rig = SupervisorRig(Path(home))
+        binary = Path(home) / ".local/bin/lux-files"
+        try:
+            first = _set_up_files(tmp_path, binary, rig.environment)
+            assert first.returncode == 0, first.stderr
+            until(lambda: rig.is_running)
+            assert rig.run("uninstall").returncode == 0
+
+            second = _set_up_files(tmp_path, binary, rig.environment)
+
+            assert "lux-files stays off" in second.stdout
+            assert not rig.is_running
+            assert rig.run("install").returncode == 0
+            until(lambda: rig.is_running)
+        finally:
+            rig.stop()

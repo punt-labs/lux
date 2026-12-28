@@ -1,0 +1,163 @@
+mission_id: m-2026-12-27-039
+status: closed
+type: implement
+created_at: "2026-12-27T19:23:39Z"
+updated_at: "2026-12-27T20:28:00Z"
+closed_at: "2026-12-27T20:28:00Z"
+leader: claude
+worker: adb
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-27T19:23:39Z"
+    hash: 62d7f7bf222fa5a677102c719879617d6c43309f4b453ca5a6c28959673ec3b2
+inputs:
+    ticket: PL-2378
+write_set:
+    - packages/punt-lux-files/
+    - tests/files/
+    - install.sh
+    - Makefile
+    - scripts/
+    - .github/workflows/release.yml
+    - tools/prove_workspace_wheels.py
+    - tests/test_install_sh_verify.py
+    - tests/e2e/
+    - tests/regression/test_make_restart.py
+success_criteria:
+    - Wheels built here and installed into a private tool folder give a lux-files command that runs, from the same environment as lux
+    - With a stand-in supervisor, lux-files install registers and starts the service, restart takes new code, and uninstall stops it and removes its entries and frames
+    - After lux-files uninstall, a second install.sh run leaves Files off, and lux-files install turns it back on
+    - A failure to install or start Files leaves the rest of install.sh to finish and names the command to run
+    - The wheel proof passes for all four packages, and release.yml publishes punt-lux-files after the client and before punt-lux
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 90
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: 6dccb10a55f675defd1aed91a20b7bde
+          round: 1
+          created_at: "2026-12-27T19:47:45Z"
+          author: claude
+          recommendation: continue
+        - id: d89c603ff34fe9c713442a7b35bb6b12
+          round: 2
+          created_at: "2026-12-27T20:18:07Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2378, last part of step 6 of the approved design
+    docs/architecture/repo-files.md: "Install and start". The Files daemon works and runs in
+    the foreground with `lux-files run`. Make it install, start at login, restart and stop.
+
+    Worktree: .claude/worktrees/repo-files, branch feat/repo-files.
+
+    BUILD
+    - lux-files install, uninstall, restart and status, through punt_service.ServiceManager,
+      as punt_lux.service.terminal_service.TerminalService does for luxd-pty.
+    - install.sh and `make install` also install the punt-lux-files package, so the lux-files
+      command is on PATH from the same tool environment (uv has --with-executables-from).
+      install.sh then registers the service and takes the new code when it already runs.
+    - `make restart` and `make reload` restart Files when it runs, and never start it.
+    - release.yml publishes the fourth package after punt-lux-client and before punt-lux, with
+      the same TestPyPI install check first. tools/prove_workspace_wheels.py proves the
+      punt-lux-files wheel installs without punt-lux and runs lux-files --help.
+
+    BEHAVIOUR TO GET RIGHT
+    - Uninstall is the person's choice and is remembered. A later install.sh run, or make
+      install, must not bring Files back. Typing `lux-files install` does, and clears the
+      choice. Off takes effect even when the choice cannot be saved; then say that an upgrade
+      may bring it back, and exit nonzero.
+    - Uninstall also removes the Files menu entries and frames. A restart keeps them: the
+      person's open windows come back on the same file.
+    - No prompts and no confirmation flags. Each command acts and prints what it did.
+    - Files failing to install or start must not stop install.sh from installing Lux. It warns
+      and says which command to run.
+    - An older published version of Lux has no punt-lux-files package. Keep install.sh working
+      for the version it pins, and say in the result what happens between merge and release.
+    - The daemon runs git. Say how it finds git under launchd and systemd, and test it.
+    - The Hub may not be up when Files starts at login. Files waits; the supervisor must not
+      give up on it.
+
+    NOT IN THIS MISSION: the Display changes, PROTOCOL_VERSION, docs, CHANGELOG, pyproject
+    versions, lux doctor. List the words the leader should add to the docs.
+
+    SAFETY. This machine is the operator's own, and their real Lux, systemd user services and
+    uv tools are live on it. NEVER run install.sh, make install, make restart, make reload,
+    uv tool install, systemctl or launchctl against them, and never register a real unit.
+    A temporary HOME does not protect the systemd user manager: `systemctl --user` still
+    reaches the real one. Prove the commands with a stand-in systemctl/launchctl first on
+    PATH, as the existing tests in tests/e2e and tests/service do. For the real packaging
+    proof, build wheels and install them with UV_TOOL_DIR and UV_TOOL_BIN_DIR pointing at a new
+    folder under .tmp/, and check both are set in the same command.
+    Run cd as its own call, then TMPDIR=/tmp nice uv run --frozen --extra display pytest ...
+    or TMPDIR=/tmp nice make .... Never env ... or make -C. Keep shell commands short.
+    Do not run uv lock. Do not run probcli or any model check.
+
+    READ FIRST: DESIGN.md DES-063, DES-122 and DES-124, docs/adr/0011*, docs/workspace.md.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

@@ -1,0 +1,143 @@
+mission_id: m-2026-12-27-043
+status: closed
+type: implement
+created_at: "2026-12-27T20:51:29Z"
+updated_at: "2026-12-27T22:44:17Z"
+closed_at: "2026-12-27T22:44:17Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-27T20:51:29Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2378
+write_set:
+    - packages/punt-lux-files/src/punt_lux_files/
+    - tests/files/
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_codec.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_features.py
+    - src/punt_lux/display/markdown_body.py
+    - src/punt_lux/display/markdown_host.py
+    - src/punt_lux/display/markdown_contexts.py
+    - src/punt_lux/display/markdown_source_view.py
+    - src/punt_lux/display/renderers/markdown_renderer.py
+    - src/punt_lux/display/renderers/imgui/markdown.py
+    - tests/test_markdown_element.py
+    - tests/display/test_markdown_options.py
+    - tests/display/test_markdown_fill_real_imgui.py
+    - tests/wire/model/test_markdown_features.py
+success_criteria:
+    - The running applet shows the filter box and a divider that can be dragged and is remembered
+    - A source file fills its pane and scrolls inside it, tested on real ImGui, failing first
+    - fill round-trips through the codec and changes nothing for other content
+    - Every heading in the contents list can be read at 600 and 1200 wide
+    - Screenshots of the running applet with a document, a source file, a filter and a refusal, tiled and floating, in Dark and Light
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 90
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: a7ca9c933b09029fb6d96b6d78171364
+          round: 1
+          created_at: "2026-12-27T21:20:11Z"
+          author: claude
+          recommendation: continue
+        - id: 807c5b1e0ea60ba171664282ae0ba883
+          round: 2
+          created_at: "2026-12-27T22:05:56Z"
+          author: claude
+          recommendation: continue
+context: |
+    The file browser applet (packages/punt-lux-files) works, and the Display can now draw a tree with
+    a filter box and a draggable side-by-side divider. The applet does not use them yet, and a source
+    file sits in a block of its own height instead of filling its pane. This mission finishes it.
+
+    Read docs/architecture/repo-files.md first, the parts on what the person sees, how each file is
+    shown, and the Display changes. It is the approved design.
+
+    1. BrowserFrame (browser_frame.py) sends the tree with its filter on, and the two halves as a
+       columns group with split_ratio 0.28, so the divider can be dragged and is remembered.
+    2. markdown gains fill, a bool, default false. A block that is one fenced code block and nothing
+       else, with fill on, takes the height its pane has left and scrolls inside, by line and
+       sideways. Any other content ignores fill. Page sends it for source files.
+    3. The contents list of a markdown document cuts long headings off with no way to read them.
+       A person must be able to read every heading, at 600 and at 1200 wide.
+    4. A person reading the running applet sees one clean product. Tree, divider, buttons, path and
+       page line up, nothing is clipped, and no part scrolls away that should stay.
+
+    A picture filling its pane is another mission, PL-2677. Leave image code alone.
+    Worktree: .claude/worktrees/repo-files, branch feat/repo-files.
+
+    SAFETY. The operator's real Lux runs on this machine with its Hub on port 8430. Never connect to
+    it. Use only your own demo stack, with --state .tmp/demo.json, and run the applet against that
+    Hub only, as tests/files/rig.py does. Never print the environment. No real systemd unit, uv tool,
+    install.sh, make install, restart or reload. No uv lock and no model check. Use uv run --frozen.
+
+    RULES FOR THIS RUN.
+    - One command per Bash call: no &&, ||, ;, pipes or $(). Short commands; long ones are
+      refused. cd to the worktree as its own call first; work only there.
+    - Run checks as TMPDIR=/tmp nice uv run --extra display pytest ... or
+      TMPDIR=/tmp nice make ... Never env, make -C, curl, wget, or bash before a command.
+    - Run only the test files you touch or that import what you touch. The leader runs the
+      full gate. Split slow test runs into independent parts and run those side by side.
+    - Never touch the operator's Lux, Vox or terminals: no make restart, make reload,
+      lux display, lux hub, lux terminal restart or vox daemon commands against the real
+      home, and no lux MCP tools. Use the private demo stack (python -m tools.demo_stack
+      --state .tmp/NAME.json) and stop what you start.
+    - No model checker of any kind (operator ruling). No installs.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally on the
+      current branch; do not push, switch branches or open a PR.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, docs/, plugin/ and .punt-labs/oo-ratchet/ are the
+      leader's. List the text there that your change makes false.
+    - Bug fixes and behaviour changes are test first: record the failing output, then the
+      passing output, in your result.
+    - A small ratchet regression caused by new behaviour is reported to the leader, who
+      blesses it. Never extract a class to move a number.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Docstrings and comments: why, not what; no issue numbers, no history. Avoid "surface"
+      and "seam". OO rules PY-CC-1 (__new__), PY-EN-1 (no public attributes), PY-OO-5 and
+      PY-OO-7 (behaviour lives on the class that owns the data; no helper functions beside
+      it), PY-TS-14 (justify every Optional). BEFORE: def count_of(sessions: list) -> int
+      beside a class. AFTER: a count method on the class that owns the sessions.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Run `make check` with output saved to a file
+    under `.tmp/`; cite the file and its final summary line. A commit is
+    made only after that file shows exit 0. The evaluator and the leader
+    re-run it; a report that disagrees with their run rejects the work.

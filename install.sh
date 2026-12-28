@@ -147,9 +147,46 @@ fi
 
 info "Installing $PACKAGE..."
 
+# Files, the repository browser, ships as its own package in the same tool
+# environment. A version that published none must still install.
+FILES_PIN="punt-lux-files==${VERSION}"
+files_included=1
+files_warning=''
+case "$(uv tool install --help 2>&1)" in
+  *--with-executables-from*) ;;
+  *)
+    files_included=0
+    files_warning="Files needs a newer uv; installed without it. Update uv with: curl -LsSf https://astral.sh/uv/install.sh | sh
+    Then run this installer again." ;;
+esac
+# uv writes to the terminal, so a long download shows its progress. A failure is
+# tried once more, captured, to read the reason.
 # shellcheck disable=SC2086
-uv tool install --force $PYTHON_FLAG "${PACKAGE}[${EXTRAS}]==${VERSION}" || fail "Failed to install ${PACKAGE}[${EXTRAS}]==${VERSION}"
+if [ "$files_included" = 1 ] && ! uv tool install --force $PYTHON_FLAG --with-executables-from "$FILES_PIN" "${PACKAGE}[${EXTRAS}]==${VERSION}"; then
+  # shellcheck disable=SC2086
+  if said=$(uv tool install --force --color never $PYTHON_FLAG --with-executables-from "$FILES_PIN" "${PACKAGE}[${EXTRAS}]==${VERSION}" 2>&1); then
+    printf '%s\n' "$said"
+  else
+    printf '%s\n' "$said" >&2
+    # Installing without Files removes an installed one, so only uv saying this
+    # version published none allows it. uv wraps its message across lines.
+    case "$(printf '%s' "$said" | tr -s '[:space:]' ' ')" in
+      *"punt-lux-files was not found in the package registry"*) ;;
+      *"there is no version of punt-lux-files==${VERSION} and"*) ;;
+      *) fail "Failed to install ${PACKAGE}[${EXTRAS}]==${VERSION}" ;;
+    esac
+    files_included=0
+    files_warning="Files is not part of ${PACKAGE} ${VERSION}; installed without it."
+  fi
+fi
+if [ "$files_included" = 0 ]; then
+  # shellcheck disable=SC2086
+  uv tool install --force $PYTHON_FLAG "${PACKAGE}[${EXTRAS}]==${VERSION}" || fail "Failed to install ${PACKAGE}[${EXTRAS}]==${VERSION}"
+fi
 ok "$PACKAGE installed"
+if [ -n "$files_warning" ]; then
+  warn "$files_warning"
+fi
 
 bin_dir=$(uv tool dir --bin) || fail 'Cannot locate uv tool executables'
 tool_dir=$(uv tool dir) || fail 'Cannot locate uv tool environments'
@@ -158,6 +195,8 @@ case "$bin_dir" in /*) ;; *) fail 'Expected an absolute uv tool directory' ;; es
 BINARY=$bin_dir/lux
 [ -x "$BINARY" ] || fail "Missing $BINARY"
 ok "$BINARY"
+FILES_BINARY=''
+if [ "$files_included" = 1 ]; then FILES_BINARY=$bin_dir/lux-files; fi
 help=$(NO_COLOR=1 "$BINARY" install --help </dev/null) || fail 'Lux CLI could not start'
 case "$help:$selection" in
   *--plugins*:*|*:claude|*:none) ;;
@@ -234,6 +273,24 @@ raise SystemExit(not RunningDaemon(LuxHome.resolve().pty_socket).takes_signal)
   fi
 fi
 
+# --- Step 5d: Set up Files ---
+# 'upgrade' registers Files, or moves a running one to the new code, and leaves
+# it off for someone who uninstalled it. Files waits for the Hub by itself, and
+# its failure never stops the install.
+
+if [ -n "${FILES_BINARY:-}" ]; then
+  info "Setting up Files..."
+  # lux-files keeps the limit itself: macOS has no timeout command.
+  files_seconds=60
+  if said=$("$FILES_BINARY" upgrade --within "$files_seconds" </dev/null 2>&1); then
+    ok "$said"
+  else
+    files_warning="Files did not start: $said
+    Run this installer again to retry."
+    warn "$files_warning"
+  fi
+fi
+
 # --- Step 6: Health-check luxd ---
 
 info "Waiting for luxd..."
@@ -307,6 +364,10 @@ fi
 if [ "${display_was_running:-0}" = 1 ] && [ "${display_restarted:-0}" = 0 ]; then
   # shellcheck disable=SC2016
   warn 'The Display was not restarted. Run `lux display restart` to update it.'
+fi
+# Said again here: the lines since are long enough to bury it.
+if [ -n "${files_warning:-}" ]; then
+  warn "$files_warning"
 fi
 # A daemon that cannot hand over is left alone: its restart ends programs.
 if [ -n "${terminal_refusal:-}" ]; then

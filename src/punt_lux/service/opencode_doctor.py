@@ -11,9 +11,9 @@ from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import quote
 
+from punt_lux.kernel.checkout import ActivationState, Checkout
 from punt_lux.service.doctor_checks import CheckReporter
 from punt_lux.service.doctor_report import FAIL, OK, OPTIONAL
-from punt_lux.service.repo_activation import Checkout
 
 __all__ = ["OpenCodeDoctor"]
 
@@ -37,14 +37,21 @@ class OpenCodeDoctor:
         if not node:
             self.check(FAIL, "OpenCode needs Node 22.23 or newer.")
             return
-        if Checkout.enabled_at(Path.cwd()) is None:
-            self.check(OPTIONAL, "Checkout disabled. Opt in with /lux/enable.")
-        else:
-            self.check(OK, "Checkout enabled")
+        self._report_checkout()
         try:
             self._probe(node, host)
         except (OSError, subprocess.SubprocessError, ValueError):
             self.check(FAIL, "OpenCode unavailable. Check opencode plugin list.")
+
+    def _report_checkout(self) -> None:
+        checkout = Checkout.find(Path.cwd())
+        match checkout and checkout.reported_state():
+            case ActivationState(enabled=True):
+                self.check(OK, "Checkout enabled")
+            case ActivationState(unreadable=True) as state:
+                self.check(FAIL, state.describe())
+            case _:
+                self.check(OPTIONAL, "Checkout disabled. Opt in with /lux/enable.")
 
     @staticmethod
     def _run(binary: str, args: list[str], payload: str = "") -> str:

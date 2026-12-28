@@ -33,6 +33,7 @@ from punt_lux.display.renderers.imgui.split_ratio_store import SplitRatioStore
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.display.settings.split_positions import SplitPositions
 from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.elements.split_pane import SplitPaneElement, SplitPaneRenderer
 from punt_lux.wire.model.elements.text import TextElement
@@ -54,27 +55,36 @@ def _split(default_ratio: float = 0.6) -> SplitPaneElement:
     )
 
 
+def _store(
+    state: WidgetState,
+    element_id: str = "sp",
+    positions: SplitPositions | None = None,
+) -> SplitRatioStore:
+    """Build one split's ratio store over ``state``."""
+    return SplitRatioStore(state, element_id, positions, "s")
+
+
 # -- the ratio store --------------------------------------------------------
 
 
 class TestSplitRatioStore:
     def test_absent_ratio_returns_the_default(self) -> None:
-        store = SplitRatioStore(WidgetState(TableStates()), "sp")
+        store = _store(WidgetState(TableStates()))
         assert store.ratio(0.55) == 0.55
 
     def test_stored_ratio_survives_a_reread(self) -> None:
         state = WidgetState(TableStates())
-        SplitRatioStore(state, "sp").set_ratio(0.42)
+        _store(state).set_ratio(0.42)
         # A fresh store over the SAME scene state reads the persisted value: a
         # re-push rebuilds the arbiter but keeps the WidgetState, so the drag holds.
-        assert SplitRatioStore(state, "sp").ratio(0.6) == pytest.approx(0.42)
+        assert _store(state).ratio(0.6) == pytest.approx(0.42)
 
     def test_ratio_is_clamped_only_off_the_degenerate_edges(self) -> None:
         # The store's job is to reject 0/1 garbage, not impose layout policy; the
         # renderer's per-frame pixel floors are the real clamp. So the band is
         # degenerate: 1.0 -> 0.99, 0.0 -> 0.01, and everything strictly between is
         # left untouched.
-        store = SplitRatioStore(WidgetState(TableStates()), "sp")
+        store = _store(WidgetState(TableStates()))
         store.set_ratio(1.0)
         assert store.ratio(0.6) == 0.99  # capped off the top edge
         store.set_ratio(0.0)
@@ -87,16 +97,16 @@ class TestSplitRatioStore:
         # must pass such a fraction through untouched, so the drag holds.
         state = WidgetState(TableStates())
         floor_fraction = 0.03  # e.g. 64px of grid in a ~2000px pane
-        SplitRatioStore(state, "sp").set_ratio(floor_fraction)
-        assert SplitRatioStore(state, "sp").ratio(0.6) == pytest.approx(floor_fraction)
-        SplitRatioStore(state, "sp").set_ratio(0.97)  # symmetric detail-floor case
-        assert SplitRatioStore(state, "sp").ratio(0.6) == pytest.approx(0.97)
+        _store(state).set_ratio(floor_fraction)
+        assert _store(state).ratio(0.6) == pytest.approx(floor_fraction)
+        _store(state).set_ratio(0.97)  # symmetric detail-floor case
+        assert _store(state).ratio(0.6) == pytest.approx(0.97)
 
     def test_non_finite_is_rejected_as_garbage(self) -> None:
         # NaN/inf never come from the renderer (top+bottom > 0 is guarded), but a
         # corrupt slot or a bad caller must not poison the split: set is ignored,
         # and a corrupted stored NaN reads back as the default.
-        store = SplitRatioStore(WidgetState(TableStates()), "sp")
+        store = _store(WidgetState(TableStates()))
         store.set_ratio(0.4)
         store.set_ratio(math.nan)  # ignored — the good value stands
         assert store.ratio(0.6) == pytest.approx(0.4)
@@ -105,30 +115,30 @@ class TestSplitRatioStore:
 
     def test_an_out_of_band_default_is_confined(self) -> None:
         # A corrupt or extreme default can never collapse a pane on first render.
-        assert SplitRatioStore(WidgetState(TableStates()), "sp").ratio(2.0) == 0.99
+        assert _store(WidgetState(TableStates())).ratio(2.0) == 0.99
 
     def test_panes_are_isolated_per_scene(self) -> None:
         # Two scenes each keep their own divider; a drag in one never moves the
         # other. Per-scene isolation is the WidgetState boundary itself.
         scene_a, scene_b = WidgetState(TableStates()), WidgetState(TableStates())
-        SplitRatioStore(scene_a, "sp").set_ratio(0.3)
-        SplitRatioStore(scene_b, "sp").set_ratio(0.8)
-        assert SplitRatioStore(scene_a, "sp").ratio(0.6) == pytest.approx(0.3)
-        assert SplitRatioStore(scene_b, "sp").ratio(0.6) == pytest.approx(0.8)
+        _store(scene_a).set_ratio(0.3)
+        _store(scene_b).set_ratio(0.8)
+        assert _store(scene_a).ratio(0.6) == pytest.approx(0.3)
+        assert _store(scene_b).ratio(0.6) == pytest.approx(0.8)
 
     def test_two_panes_in_one_scene_do_not_collide(self) -> None:
         state = WidgetState(TableStates())
-        SplitRatioStore(state, "left").set_ratio(0.3)
-        SplitRatioStore(state, "right").set_ratio(0.7)
-        assert SplitRatioStore(state, "left").ratio(0.6) == pytest.approx(0.3)
-        assert SplitRatioStore(state, "right").ratio(0.6) == pytest.approx(0.7)
+        _store(state, "left").set_ratio(0.3)
+        _store(state, "right").set_ratio(0.7)
+        assert _store(state, "left").ratio(0.6) == pytest.approx(0.3)
+        assert _store(state, "right").ratio(0.6) == pytest.approx(0.7)
 
     def test_discard_for_clears_the_ratio(self) -> None:
         # A departed scene's dragged divider must not haunt a re-added same-id pane.
         state = WidgetState(TableStates())
-        SplitRatioStore(state, "sp").set_ratio(0.3)
+        _store(state).set_ratio(0.3)
         state.discard_for("sp")
-        assert SplitRatioStore(state, "sp").ratio(0.6) == 0.6  # back to the default
+        assert _store(state).ratio(0.6) == 0.6  # back to the default
 
 
 # -- render-order drive (spy) ----------------------------------------------
@@ -197,20 +207,20 @@ class _SpySplitRenderer:
 
     def end(self, *, opened: bool) -> None: ...
 
-    def open_top(self) -> None:
-        self._rec.events.append("open_top")
+    def open_first(self) -> None:
+        self._rec.events.append("open_first")
 
-    def close_top(self) -> None:
-        self._rec.events.append("close_top")
+    def close_first(self) -> None:
+        self._rec.events.append("close_first")
 
     def draw_divider(self) -> None:
         self._rec.events.append("divider")
 
-    def open_bottom(self) -> None:
-        self._rec.events.append("open_bottom")
+    def open_second(self) -> None:
+        self._rec.events.append("open_second")
 
-    def close_bottom(self) -> None:
-        self._rec.events.append("close_bottom")
+    def close_second(self) -> None:
+        self._rec.events.append("close_second")
 
 
 class _PlainRenderer:
@@ -231,13 +241,13 @@ class TestRenderOrder:
         split.bind_renderer_factory(_RecordingFactory(rec))
         split._render_children(_SpySplitRenderer(rec))
         assert rec.events == [
-            "open_top",
+            "open_first",
             "render:grid",
-            "close_top",
+            "close_first",
             "divider",
-            "open_bottom",
+            "open_second",
             "render:detail",
-            "close_bottom",
+            "close_second",
         ]
 
     def test_split_requires_a_split_renderer(self) -> None:
@@ -360,18 +370,18 @@ class _LayoutSplitRenderer:
 
     def end(self, *, opened: bool) -> None: ...
 
-    def open_top(self) -> None:
+    def open_first(self) -> None:
         self._layout.open("top", self._layout.top_height())
 
-    def close_top(self) -> None: ...
+    def close_first(self) -> None: ...
 
     def draw_divider(self) -> None:
         self._layout.open_divider()
 
-    def open_bottom(self) -> None:
+    def open_second(self) -> None:
         self._layout.open("bottom", self._layout.bottom_height())
 
-    def close_bottom(self) -> None: ...
+    def close_second(self) -> None: ...
 
 
 class _NullChildFactory:
@@ -461,11 +471,10 @@ class _RealSignatureSplitter:
         return self
 
     def __call__(self, *args: object) -> tuple[object, ...]:
-        if len(args) != self._required:
-            msg = (
-                f"{len(args)} positional args, binding requires exactly "
-                f"{self._required}"
-            )
+        # The call site also sets the reach and the hover delay.
+        passed = self._required + 2
+        if len(args) != passed:
+            msg = f"{len(args)} positional args, binding requires exactly {passed}"
             raise TypeError(msg)
         for value, (name, annotation, _required) in zip(
             args, self._params, strict=False
@@ -501,24 +510,25 @@ class _StoreFactory:
     def widget_state(self) -> WidgetState:
         return self._state
 
+    @property
+    def popups(self) -> MagicMock:
+        popups = MagicMock()
+        popups.scene.local = "s"
+        return popups
+
 
 def _fake_split_imgui(splitter: _RealSignatureSplitter) -> MagicMock:
     """A fake ``imgui`` for the renderer: real geometry types, faked frame calls.
 
     ``ImRect``/``Axis``/``ImVec2`` are the real (context-free) constructors so the
     call passes genuine types into the splitter double; the calls that need a live
-    frame (``get_id``, cursor/region, colour, draw list, ``dummy``) are stubbed.
+    frame (``get_id``, cursor/region, ``dummy``) are stubbed.
     """
     fake = MagicMock()
     fake.get_id.return_value = 7
     fake.get_content_region_avail.return_value = imgui.ImVec2(400.0, 300.0)
     fake.get_cursor_screen_pos.return_value = imgui.ImVec2(0.0, 100.0)
     fake.get_text_line_height_with_spacing.return_value = 16.0
-    # The grab colour resolves through the vec4 helpers, never the ambiguous
-    # get_color_u32 int overloads.
-    fake.Col_.separator.value = 28
-    fake.get_style_color_vec4.return_value = imgui.ImVec4(0.5, 0.5, 0.5, 1.0)
-    fake.color_convert_float4_to_u32.return_value = 0xFF808080
     fake.ImVec2 = imgui.ImVec2
     fake.internal.ImRect = imgui.internal.ImRect
     fake.internal.Axis = imgui.internal.Axis
@@ -535,14 +545,14 @@ class TestSplitterSignature:
         # held drag must persist the new ratio into the store.
         splitter = _RealSignatureSplitter()
         monkeypatch.setattr(
-            "punt_lux.display.renderers.imgui.split_pane.imgui",
+            "punt_lux.display.renderers.imgui.split_axis.imgui",
             _fake_split_imgui(splitter),
         )
         factory = cast("ImGuiRendererFactory", _StoreFactory())
         renderer = ImGuiSplitPaneRenderer(_split(), factory)
         renderer.draw_divider()  # raises TypeError on any signature mismatch
         # held=True with top==bottom==100 → the store records the 0.5 split.
-        store = SplitRatioStore(factory.widget_state, "sp")
+        store = _store(factory.widget_state)
         assert store.ratio(0.6) == pytest.approx(0.5)
 
     def test_the_guard_reproduces_a_drifted_call_site(self) -> None:
@@ -552,47 +562,34 @@ class TestSplitterSignature:
         splitter = _RealSignatureSplitter()
         rect = imgui.internal.ImRect(0.0, 0.0, 10.0, 8.0)
         with pytest.raises(TypeError, match="id_"):
-            splitter(rect, 3.0, imgui.internal.Axis.y, 100.0, 100.0, 64.0, 48.0)
+            splitter(
+                rect, 3.0, imgui.internal.Axis.y, 100.0, 100.0, 64.0, 48.0, 4.0, 0.0
+            )
 
     def test_the_guard_rejects_a_dropped_argument(self) -> None:
-        # A call site that DROPS a required arg (six, not the seven the binding
-        # requires) must fail as loudly as a reorder — not slip through.
+        # A call site that DROPS an argument (eight, not nine) fails as loudly
+        # as one that reorders them.
         splitter = _RealSignatureSplitter()
         rect = imgui.internal.ImRect(0.0, 0.0, 10.0, 8.0)
         with pytest.raises(TypeError, match="requires exactly"):
-            splitter(rect, 7, imgui.internal.Axis.y, 100.0, 100.0, 64.0)
+            splitter(rect, 7, imgui.internal.Axis.y, 100.0, 100.0, 64.0, 48.0, 4.0)
 
-    def test_the_guard_accepts_exactly_the_required_arity_and_rejects_more(
+    def test_the_guard_accepts_exactly_the_passed_arity_and_rejects_more(
         self,
     ) -> None:
-        # Exactly the seven required params (bb, id_, axis, size1, size2,
-        # min_size1, min_size2) bind cleanly; an eighth positional — supplying a
-        # defaulted trailing param the call site should not — is rejected too.
+        # The seven required params, the reach and the hover delay bind cleanly;
+        # a tenth positional the call site should not supply is rejected.
         splitter = _RealSignatureSplitter()
         rect = imgui.internal.ImRect(0.0, 0.0, 10.0, 8.0)
-        seven = (rect, 7, imgui.internal.Axis.y, 100.0, 100.0, 64.0, 48.0)
-        assert splitter(*seven) == (True, 100.0, 100.0)  # binds, returns 3-tuple
+        sizes = (100.0, 100.0, 64.0, 48.0)
+        nine = (rect, 7, imgui.internal.Axis.y, *sizes, 4.0, 0.04)
+        assert splitter(*nine) == (True, 100.0, 100.0)  # binds, returns 3-tuple
         with pytest.raises(TypeError, match="requires exactly"):
-            splitter(*seven, 0.0)  # an eighth positional
+            splitter(*nine, 0)
 
     def test_the_guard_pins_the_three_tuple_return_arity(self) -> None:
         # The renderer unpacks three values; the binding must declare three.
         assert _return_arity(imgui.internal.splitter_behavior) == 3
-
-    def test_grab_colour_avoids_the_ambiguous_int_overload(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        # get_color_u32 has both an index-int and a packed-u32-int overload, so a
-        # bare int is ambiguous (two reviewers disagreed which wins). The grab must
-        # resolve the theme colour to a vec4 and pack it — never call get_color_u32.
-        fake = _fake_split_imgui(_RealSignatureSplitter())
-        monkeypatch.setattr("punt_lux.display.renderers.imgui.split_pane.imgui", fake)
-        factory = cast("ImGuiRendererFactory", _StoreFactory())
-        ImGuiSplitPaneRenderer(_split(), factory).draw_divider()
-        fake.get_color_u32.assert_not_called()
-        fake.color_convert_float4_to_u32.assert_called_once_with(
-            fake.get_style_color_vec4.return_value
-        )
 
 
 # -- factory dispatch guard -------------------------------------------------
@@ -611,3 +608,47 @@ class TestFactoryDispatch:
             markdown_host=MarkdownHost.detached(),
         )
         assert isinstance(factory(_split()), ImGuiSplitPaneRenderer)
+
+
+# -- side by side -----------------------------------------------------------
+
+
+def _wire_split(layout: str, count: int = 2) -> dict[str, object]:
+    children = [{"kind": "text", "id": f"t{i}", "content": "x"} for i in range(count)]
+    return {
+        "kind": "group",
+        "id": "sp",
+        "layout": layout,
+        "split_ratio": 0.28,
+        "children": children,
+    }
+
+
+class TestColumnsSplit:
+    def test_a_columns_group_with_a_ratio_decodes_to_a_split(
+        self, element_factory: JsonElementFactory
+    ) -> None:
+        decoded = element_factory.element_from_dict(_wire_split("columns"))
+        assert type(decoded) is SplitPaneElement
+        assert decoded.layout == "columns"
+        assert decoded.to_dict()["layout"] == "columns"
+
+    @pytest.mark.parametrize("count", [1, 3])
+    def test_other_than_two_children_is_refused_with_the_count(
+        self, element_factory: JsonElementFactory, count: int
+    ) -> None:
+        with pytest.raises(ValueError, match=f"exactly two children.*{count} children"):
+            element_factory.element_from_dict(_wire_split("columns", count))
+
+    def test_a_detached_side_renders_as_a_plain_stack(self) -> None:
+        rec = _Recorder()
+        split = SplitPaneElement(
+            id="sp",
+            top=TextElement(id="grid", content="grid"),
+            bottom=TextElement(id="detail", content="detail"),
+            layout="columns",
+        )
+        split.bind_renderer_factory(_RecordingFactory(rec))
+        split.remove_child(split.children[1])
+        split._render_children(_PlainRenderer())
+        assert rec.events == ["render:grid"]

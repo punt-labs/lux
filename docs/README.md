@@ -96,6 +96,8 @@ Current — what the code does:
   — the proposed lifecycle of a frame its owner ends (PL-2244).
 - [architecture/terminal-lifecycle.md](./architecture/terminal-lifecycle.md) —
   the terminal session lifecycle, namespace and menu.
+- [architecture/repo-files.md](./architecture/repo-files.md) — Files, the
+  browser for one repository: what it shows, what it refuses, and how it runs.
 - [architecture/display-server.tex](./architecture/display-server.tex) →
   [pdf](./architecture/display-server.pdf) — a Z model of the Display's frame
   handling; refinement tests hold the Display code to it.

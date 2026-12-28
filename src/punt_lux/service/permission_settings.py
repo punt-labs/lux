@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Self
 
+from punt_lux.kernel.checkout import Scope
 from punt_lux.service.activation_file import ActivationFile
-from punt_lux.service.repo_activation import Scope
 from punt_lux.service.settings_document import SettingsDocument
 
 

@@ -149,13 +149,17 @@ class MarkdownSources(_OptionGroup):
     images given as paths and ``![[file]]`` embeds are read from below it and
     nowhere else. A root that holds the home directory (``/``, ``/home``) is
     refused. ``image_urls`` lets the Display download ``http(s)`` images.
+    ``hidden`` off refuses any file or folder under the root whose name starts
+    with ``.``. ``base`` is a folder below the root that names resolve from.
     """
 
     files_root: str = ""
     image_urls: bool = False
+    hidden: bool = True
+    base: str = ""
 
     def __post_init__(self) -> None:
-        """Refuse a root that is relative, climbs with ``..``, or holds the home."""
+        """Refuse a root or a base that could reach past the files meant."""
         root = self.files_root
         if root and not self._is_narrow(Path(root)):
             msg = (
@@ -164,6 +168,22 @@ class MarkdownSources(_OptionGroup):
                 "home directory"
             )
             raise ElementWireContext.refusal(msg)
+        if not self._is_below(self.base):
+            msg = (
+                f"markdown sources.base {self.base!r} must be a relative folder "
+                "below sources.files_root, with no '..'"
+            )
+            raise ElementWireContext.refusal(msg)
+
+    @property
+    def read_key(self) -> tuple[str, str, str]:
+        """Return what decides which files are read, as a cache key part."""
+        return self.files_root, str(self.hidden), self.base
+
+    @staticmethod
+    def _is_below(base: str) -> bool:
+        path = Path(base)
+        return not (path.is_absolute() or ".." in path.parts or "\x00" in base)
 
     @staticmethod
     def _is_narrow(root: Path) -> bool:
@@ -180,6 +200,8 @@ class MarkdownSources(_OptionGroup):
         sources = cls(
             files_root=wire.text("files_root", default=""),
             image_urls=wire.flag("image_urls", default=False),
+            hidden=wire.flag("hidden", default=True),
+            base=wire.text("base", default=""),
         )
         wire.done()
         return sources

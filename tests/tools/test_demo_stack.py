@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal, Self
@@ -169,6 +170,43 @@ def test_terminate_kills_the_group_after_its_leader_exited() -> None:
     assert group.group_alive()
     assert group.terminate()
     assert not group.group_alive()
+
+
+# The main thread ends and leaves a zombie in /proc while another keeps the
+# process, and every socket it holds, alive.
+_OUTLIVED_BY_A_THREAD = """
+import ctypes, sys, threading, time
+threading.Thread(target=time.sleep, args=(60,)).start()
+sys.stdin.readline()
+ctypes.CDLL(None).pthread_exit(None)
+"""
+
+
+@needs_proc
+def test_a_process_is_not_gone_while_any_of_its_threads_runs() -> None:
+    child = subprocess.Popen(
+        [sys.executable, "-c", _OUTLIVED_BY_A_THREAD],
+        stdin=subprocess.PIPE,
+        start_new_session=True,
+    )
+    try:
+        process = StackProcess.of(child.pid)
+        assert child.stdin is not None
+        child.stdin.write(b"\n")
+        child.stdin.close()
+        stat = Path(f"/proc/{child.pid}/stat")
+        deadline = time.monotonic() + 10
+        while stat.read_text().rsplit(")", 1)[1].split()[0] != "Z":
+            assert time.monotonic() < deadline, "the main thread never ended"
+            time.sleep(0.01)
+        assert not process.is_gone()
+        assert process.group_alive()
+        assert process.identity() == "same"
+        assert process.terminate()
+        assert process.is_gone()
+    finally:
+        child.kill()
+        child.wait()
 
 
 @needs_proc

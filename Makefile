@@ -1,6 +1,7 @@
 LUX_SOURCES = --namespace punt_lux src/punt_lux packages/punt-lux-client/src/punt_lux
 SERVICE_ROOT = packages/punt-service/src/punt_service
 SERVICE_SOURCES = --namespace punt_service $(SERVICE_ROOT)
+FILES_SOURCES = --namespace punt_lux_files packages/punt-lux-files/src/punt_lux_files
 PYTHON_SOURCES = src packages
 
 .PHONY: sync-workspace-version
@@ -111,18 +112,22 @@ check-models: ## Type-check and model-check readiness, display lifecycle, regist
 check-oo: ## OO ratchet — must improve over baseline, never regress
 	uv run --extra display oo-ratchet oo check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 	uv run --extra display oo-ratchet oo check $(SERVICE_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet oo check $(FILES_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 
 update-oo: ## Update OO baseline after improvements (stage .punt-labs/oo-ratchet/oo-baseline.json and .punt-labs/oo-ratchet/oo-audit.jsonl)
 	uv run --extra display oo-ratchet oo update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet oo update $(SERVICE_SOURCES)
+	uv run --extra display oo-ratchet oo update $(FILES_SOURCES)
 
 check-suppressions: ## Suppression ratchet — count must not increase
 	uv run --extra display oo-ratchet suppressions check $(LUX_SOURCES)
 	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(FILES_SOURCES)
 
 update-suppressions: ## Update suppression baseline
 	uv run --extra display oo-ratchet suppressions update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(FILES_SOURCES)
 
 check-plugin-surface: ## Verify the plugin/ surface resolves entirely inside itself
 	scripts/check-plugin-surface.sh
@@ -151,10 +156,12 @@ demo-stack: ## Start an isolated Hub+Display on Xvfb; ARGS="<subcommand> ..." fo
 check-coupling: ## Coupling ratchet — must not regress against .punt-labs/oo-ratchet/coupling-baseline.json
 	uv run --extra display oo-ratchet coupling check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 	uv run --extra display oo-ratchet coupling check $(SERVICE_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
+	uv run --extra display oo-ratchet coupling check $(FILES_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 
 update-coupling: ## Update coupling baseline
 	uv run --extra display oo-ratchet coupling update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet coupling update $(SERVICE_SOURCES)
+	uv run --extra display oo-ratchet coupling update $(FILES_SOURCES)
 
 export FILES REASON
 bless-coupling: override FILES := $(value FILES)
@@ -164,6 +171,7 @@ bless-coupling: ## Bounded coupling bless (FILES=src/punt_lux/a.py,src/punt_lux/
 	set -f; status=0; IFS=,; for file in $$FILES; do \
 		case "/$$file" in \
 			*/$(SERVICE_ROOT)/*) set -- $(SERVICE_SOURCES) ;; \
+			*/packages/punt-lux-files/*) set -- $(FILES_SOURCES) ;; \
 			*) set -- $(LUX_SOURCES) ;; \
 		esac; \
 		uv run --extra display oo-ratchet coupling rebaseline "$$@" --file "$$file" --reason "$$REASON" || status=1; \
@@ -192,7 +200,7 @@ build: ## Build wheel and sdist
 	uv build --all-packages
 	uvx twine check dist/*
 
-# Reinstall only this workspace's three packages. Replacing the whole tool
+# Reinstall only this workspace's four packages. Replacing the whole tool
 # environment (--force) makes macOS Gatekeeper rescan every third-party native
 # library on first load, about a second each, and leaves no bytecode; the
 # Display then misses the restart readiness window.
@@ -206,7 +214,10 @@ install: build ## Build and install locally (with display extras)
 		--reinstall-package punt-lux \
 		--reinstall-package punt-lux-client \
 		--reinstall-package punt-service \
+		--reinstall-package punt-lux-files \
 		--find-links dist/ \
+		--with-executables-from punt-lux-files \
+		--with "$$(ls dist/punt_lux_files-*.whl)" \
 		--with "$$(ls dist/punt_lux_client-*.whl)" \
 		--with "$$(ls dist/punt_service-*.whl)" \
 		"$$(ls dist/punt_lux-*.whl)[display]"
@@ -215,14 +226,16 @@ install: build ## Build and install locally (with display extras)
 install-opencode: install ## Install the local wheels and refresh only OpenCode's stable Lux registration
 	"$$(uv tool dir --bin)/lux" install --plugins opencode --non-interactive
 
-restart: install ## Install + restart a running luxd-pty first, then the Hub and Display (terminals keep their programs)
+restart: install ## Install + restart a running luxd-pty first, then the Hub, Display and a running lux-files (terminals keep their programs)
 	@uv run --locked --extra display python scripts/restart_terminal.py
 	@lux hub restart || { echo "error: 'lux hub restart' failed — see output above. luxd-pty was already restarted, so run 'lux hub restart && lux display restart'" >&2; exit 1; }
 	@lux display restart || { echo "error: 'lux display restart' failed — see output above. luxd-pty and the Hub were already restarted, so run 'lux display restart'" >&2; exit 1; }
+	@lux-files restart || { echo "error: 'lux-files restart' failed — see output above. The other services were already restarted, so run 'lux-files restart'" >&2; exit 1; }
 
-reload: install ## Install + restart luxd only (display keeps running)
+reload: install ## Install + restart luxd and a running lux-files (display keeps running)
 	@lux hub restart || { echo "error: 'lux hub restart' failed — see output above" >&2; exit 1; }
 	@echo "luxd restarted through the service supervisor"
+	@lux-files restart || { echo "error: 'lux-files restart' failed — see output above. luxd was already restarted, so run 'lux-files restart'" >&2; exit 1; }
 
 prove-reaping: ## Manual regression demo for dead-connection reaping (lux-d84d) — needs a running luxd on branch code (`lux hub restart`); takes ~2 minutes
 	@echo "prove-reaping: requires luxd already running the branch's code — run 'lux hub restart' first if unsure"

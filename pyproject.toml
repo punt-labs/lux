@@ -60,6 +60,7 @@ dependencies = [
 terminal = ["pyghostty==0.1.4"]  # headless PTY owner; no GPU dependencies
 
 display = [
+    "markdown-it-py>=4.0.0,<5",
     "imgui-bundle==1.93.101",
     "Pillow>=12.3.0",
     "numpy>=2.0.0",
@@ -88,6 +89,8 @@ aws = [
 [dependency-groups]
 dev = [
     "httpx>=0.28,<1",
+    # Installed for development; the published punt-lux does not depend on it.
+    "punt-lux-files",
     "punt-oo-ratchet==0.15.0",
     "ruff>=0.13.0",
     "mypy>=1.18.1",
@@ -134,10 +137,15 @@ module-name = "punt_lux"
 namespace = true
 
 [tool.uv.workspace]
-members = ["packages/punt-lux-client", "packages/punt-service"]
+members = [
+    "packages/punt-lux-client",
+    "packages/punt-lux-files",
+    "packages/punt-service",
+]
 
 [tool.uv.sources]
 punt-lux-client = { workspace = true }
+punt-lux-files = { workspace = true }
 punt-service = { workspace = true }
 
 [tool.oo-ratchet.coupling]
@@ -289,11 +297,17 @@ skip-magic-trailing-comma = false
 line-ending = "auto"
 
 [tool.ruff.lint.isort]
-known-first-party = ["punt_lux", "punt_service"]
+known-first-party = ["punt_lux", "punt_lux_files", "punt_service"]
 combine-as-imports = true
 
 [tool.mypy]
-mypy_path = ["typings", "src", "packages/punt-lux-client/src", "packages/punt-service/src"]
+mypy_path = [
+    "typings",
+    "src",
+    "packages/punt-lux-client/src",
+    "packages/punt-lux-files/src",
+    "packages/punt-service/src",
+]
 explicit_package_bases = true
 python_version = "3.13"
 strict = true
@@ -348,7 +362,13 @@ typeCheckingMode = "strict"
 venvPath = "."
 venv = ".venv"
 include = ["src", "packages", "tests"]
-extraPaths = [".", "src", "packages/punt-lux-client/src", "packages/punt-service/src"]
+extraPaths = [
+    ".",
+    "src",
+    "packages/punt-lux-client/src",
+    "packages/punt-lux-files/src",
+    "packages/punt-service/src",
+]
 reportMissingTypeStubs = false
 
 [[tool.pyright.executionEnvironments]]

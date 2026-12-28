@@ -69,4 +69,4 @@ def test_the_tree_is_walked_only_when_the_scenes_change(
         assert not FrameContents([scene]).holds_markdown
     first = len(walks)
     assert FrameContents([_scene(MarkdownElement(id="m", content="x"))]).holds_markdown
-    assert (first, len(walks) > first) == (2, True)
+    assert (first, len(walks) > first) == (3, True)

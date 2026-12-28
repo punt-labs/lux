@@ -585,7 +585,7 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.13}
+The Hub-to-Display protocol version is \texttt{0.14}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
@@ -867,7 +867,15 @@ All are on the Element-ABC path (Section \S\ref{sec:hubdisplay}).  The
 
 \texttt{SplitPaneElement} (\modpath{wire/model/elements/split_pane.py}) is a
 \texttt{GroupElement} refinement whose JSON codec emits \texttt{kind="group"}
-with a \texttt{split\_ratio}; it is not an additional wire kind.
+with a \texttt{split\_ratio}; it is not an additional wire kind.  Its panes are
+stacked (\field{rows}) or side by side (\field{columns}), and the Display saves
+where the person leaves the divider in \path{display.toml} (DES-161).
+
+Files, the repository file browser, is an applet in its own distribution,
+\path{packages/punt-lux-files/}.  Its service holds one connection to the Hub,
+with one menu entry and one frame for each enabled checkout.  It reads the disk;
+the Hub and the Display do not.  Its design is in
+\path{docs/architecture/repo-files.md}.
 
 Every kind has one wire form: the plain JSON dict its per-kind codec writes.
 An agent sends it to the Hub, and the Hub sends the same form to the Display
@@ -891,7 +899,7 @@ which the group decoder turns back into a split pane.
 \endhead
 \texttt{basics}    & \elem{text}              & Content plus style
               (heading, caption, success, error, code); optional
-              \field{color} hex string.  ABC. \\
+              \field{color} hex string and \field{elide}.  ABC. \\
             & \elem{markdown}          & CommonMark via imgui\_bundle.rich\_md; optional \texttt{dialect}, \texttt{document}, \texttt{fold}, \texttt{sources}, \texttt{fenced} and click events \texttt{link\_clicked}, \texttt{wikilink\_clicked}, \texttt{heading\_clicked} (DES-126).  ABC. \\
             & \elem{image}             & File path or base64 data.  ABC. \\
             & \elem{separator}         & Visual divider.  ABC. \\
@@ -925,7 +933,7 @@ which the group decoder turns back into a split pane.
             & \elem{window}            & Movable, resizable floating panel.
               ABC container. \\
             & \elem{tree}              & Recursive node hierarchy;
-              \field{flat} flag.  ABC. \\
+              \field{flat} flag; \field{filter} adds a search box.  ABC. \\
             & \elem{modal}             & Modal popup; emits \texttt{"closed"}.
               ABC container. \\
 \midrule

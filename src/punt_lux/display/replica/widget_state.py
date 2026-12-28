@@ -79,6 +79,10 @@ class WidgetState:
     # A picture viewer's zoom and pan (``PictureView``). A Display-local object,
     # kept across a re-push and never observable.
     PICTURE_VIEW_SUFFIX: ClassVar[str] = ":picture_view"
+    # A tree's pending scroll to its selection (``TreeFollow``) and its filter box
+    # (``TreeFilter``). Display-local objects, kept across a re-push.
+    TREE_FOLLOW_SUFFIX: ClassVar[str] = ":tree_follow"
+    TREE_FILTER_SUFFIX: ClassVar[str] = ":tree_filter"
     # Whether this scene is stacked with others in its frame; never observable.
     STACKED_SUFFIX: ClassVar[str] = ":stacked"
 
@@ -96,6 +100,8 @@ class WidgetState:
         FOCUS_REFOCUS_SUFFIX,  # one-frame transient, armed by the enter-commit
         LOG_VIEW_CACHE_SUFFIX,  # derived Python objects, not a wire scalar
         PICTURE_VIEW_SUFFIX,  # view state, never on the wire (DES-046)
+        TREE_FOLLOW_SUFFIX,  # view state, never on the wire
+        TREE_FILTER_SUFFIX,  # view state, never on the wire
         STACKED_SUFFIX,  # frame composition, not the user's doing
     )
     # The commit queue's bookkeeping (pending carriers, expected Hub value, idle

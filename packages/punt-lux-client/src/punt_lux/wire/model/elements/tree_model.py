@@ -23,8 +23,9 @@ class TreeModel:
 
     ``content`` is the nodes and the selection over them; the rest is how the tree
     presents itself. Each method named for a patch field (``labelled``, ``flattened``,
-    ``tipped``, ``anchored``) coerces the value the patch carries, so the element
-    holds no coercion of its own; ``with_content`` takes a typed value already made.
+    ``filtered``, ``tipped``, ``anchored``) coerces the value the patch carries, so
+    the element holds no coercion of its own; ``with_content`` takes a typed value
+    already made.
 
     PY-TS-14 OK: only ``tooltip`` is ``str | None``; absence is its documented
     contract.
@@ -34,6 +35,7 @@ class TreeModel:
     content: TreeNodesState
     label: str = ""
     flat: bool = False
+    filter: bool = False
     tooltip: str | None = None
 
     @property
@@ -58,6 +60,10 @@ class TreeModel:
         """Return the model with the flatness a patch carries."""
         return replace(self, flat=PatchField("flat").as_bool(value))
 
+    def filtered(self, value: object) -> Self:
+        """Return the model with the filter box a patch turns on or off."""
+        return replace(self, filter=PatchField("filter").as_bool(value))
+
     def tipped(self, value: object) -> Self:
         """Return the model with the tooltip a patch carries."""
         return replace(self, tooltip=PatchField("tooltip").as_optional_str(value))
@@ -67,6 +73,7 @@ class TreeModel:
         return {
             "label": self.label,
             "flat": self.flat,
+            "filter": self.filter,
             "tooltip": self.tooltip,
             **self.content.resolved_props(),
         }

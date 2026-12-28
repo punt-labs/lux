@@ -55,6 +55,7 @@ class TreeElement(Element):
         label: str = "",
         nodes: tuple[TreeNode, ...] = (),
         flat: bool = False,
+        filter: bool = False,
         tooltip: str | None = None,
         selection_mode: SelectionMode = "none",
         selected_node_ids: frozenset[str] = frozenset(),
@@ -69,6 +70,7 @@ class TreeElement(Element):
             content=TreeNodesState(nodes=nodes, selection=sel),
             label=label,
             flat=flat,
+            filter=filter,
             tooltip=tooltip,
         )
         return self
@@ -104,6 +106,11 @@ class TreeElement(Element):
         return self._model.flat
 
     @property
+    def filter(self) -> bool:
+        """Report whether the tree has a box that filters its leaves."""
+        return self._model.filter
+
+    @property
     def tooltip(self) -> str | None:
         """Return hover text, or None when no tooltip is configured."""
         return self._model.tooltip
@@ -135,6 +142,9 @@ class TreeElement(Element):
 
     def _set_flat(self, value: object) -> None:
         self._model = self._model.flattened(value)
+
+    def _set_filter(self, value: object) -> None:
+        self._model = self._model.filtered(value)
 
     def _set_tooltip(self, value: object) -> None:
         self._model = self._model.tipped(value)

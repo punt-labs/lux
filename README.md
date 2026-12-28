@@ -84,6 +84,7 @@ lux ping
 - **Live graphics beside them** --- ask for a chart, a table, or a form and it appears next to the terminal, updating as the agent works
 - **You can answer back** --- buttons, checkboxes, sliders, text fields, and table rows you select all reach the agent
 - **Tables you can explore** --- search, filter, and open the details of a row without asking the agent again
+- **Your repository, readable** --- browse a project's files in Lux, with formatted documents, links that work, pictures and a box that finds a file
 - **Apps from other tools** --- voice controls, music players, and tutorials can share the window
 - **Agents can read the screen** --- an agent can check exactly what Lux is showing, element by element, without a screenshot
 - **A tidy desktop** --- each result opens in its own frame; frames can be moved, tiled, minimized to the bottom bar, and closed, and new ones never steal focus
@@ -125,6 +126,7 @@ under **Services**, a new terminal under **Services**, your computer,
 | `lux ping` | Checks whether the Display responds |
 | `lux enable`, `lux disable` | Turns Lux on or off for this project |
 | `lux terminal install` | Adds **New terminal** to the menu on this computer |
+| `lux-files uninstall`, `lux-files install` | Turns the file browser off for good, or back on |
 
 The [command and tool reference](docs/reference.md) lists every command and
 everything an agent can ask Lux to do.
@@ -232,6 +234,13 @@ The Display never connects directly to the terminal daemon. The Hub forwards the
 stream to the separate `luxd-pty` daemon, which owns the shell processes.
 If the Hub restarts, the terminal shows as disconnected and
 drops keystrokes until it reconnects to the same shell and recovers its history.
+
+## Files
+
+Choose **Services**, your computer, **Files** and a project to read it in Lux.
+It lists the repositories where Lux is turned on, and it needs no agent. If one
+is missing, run `lux enable` in it once. The
+[user guide](docs/user-guide.md#browsing-a-repository) has the details.
 
 ## Keyboard Shortcuts
 

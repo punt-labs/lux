@@ -23,6 +23,8 @@ from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements import TreeElement
 from punt_lux.wire.model.elements.tree_node import TreeNode
 from punt_lux.wire.model.identity import HubId, HubScopedKey
+from punt_lux.wire.model.node_selection_interaction import NodeSelected
+from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 
 _WINDOW = imgui.ImVec2(500, 400)
 _FILES = 5000
@@ -215,3 +217,55 @@ def test_a_5000_file_frame_fits_the_frame_budget(
     frames.settle()
     worst = max(frames.frame() for _ in range(30))
     assert worst < 0.05
+
+
+def _click(frames: _Frames, x: float, y: float) -> list[str]:
+    """Press and release at ``(x, y)``; return the ids of the nodes selected."""
+    fired: list[str] = []
+    frames.tree.add_handler(NodeSelected, lambda event: fired.append(event.node_id))
+    io = imgui.get_io()
+    io.add_mouse_pos_event(x, y)
+    frames.frame()
+    for down in (True, False):
+        io.add_mouse_button_event(0, down)
+        frames.frame()
+    return fired
+
+
+@pytest.mark.parametrize("branch", [False, True], ids=["leaf", "branch"])
+def test_a_click_far_right_of_a_name_selects_the_row(
+    imgui_context: None, monkeypatch: pytest.MonkeyPatch, *, branch: bool
+) -> None:
+    children = (TreeNode(label="b.py", id="a/b.py"),) if branch else ()
+    tree = TreeElement(
+        id="t",
+        selection_mode="single",
+        nodes=(TreeNode(label="a", id="a", children=children),),
+    )
+    frames = _Frames(tree, monkeypatch)
+    frames.settle()
+    assert _click(frames, _WINDOW.x - 20, _first_row_y()) == ["a"]
+
+
+def test_a_click_on_the_arrow_still_only_opens(
+    imgui_context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tree = TreeElement(
+        id="t",
+        selection_mode="single",
+        nodes=(TreeNode(label="a", id="a", children=(TreeNode(label="b", id="b"),)),),
+    )
+    frames = _Frames(tree, monkeypatch)
+    toggled: list[bool] = []
+    tree.add_handler(NodeToggled, lambda event: toggled.append(event.open))
+    frames.settle()
+    arrow_x = imgui.get_style().window_padding.x + 6
+    assert _click(frames, arrow_x, _first_row_y()) == []
+    assert toggled == [True]
+
+
+def _first_row_y() -> float:
+    """Return the middle of the first row, under the window's title bar."""
+    style = imgui.get_style()
+    title = imgui.get_font_size() + style.frame_padding.y * 2
+    return title + style.window_padding.y + imgui.get_font_size() / 2

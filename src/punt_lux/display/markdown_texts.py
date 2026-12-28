@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, ClassVar, Final, Self, final
 
 from punt_lux.display.element_cache import ElementCache
+from punt_lux.display.embed_limit import EmbedLimit
+from punt_lux.display.markdown_cell_ends import CellEnds
 from punt_lux.display.markdown_files import MarkdownFiles
 
 if TYPE_CHECKING:
@@ -15,13 +18,16 @@ if TYPE_CHECKING:
 
 __all__ = ["MarkdownTexts"]
 
+# The "![[" that opens an embed alone on its line.
+_EMBED_OPENING: Final = re.compile(r"^([^\S\n]*)!\[\[", re.MULTILINE)
+
 
 @final
 class MarkdownTexts:
     """Give each block its paintable text, reading embed files once per content.
 
-    The key is the element, its source and its files root, so a changed source
-    or root reads again and an unchanged block never touches the disk while it
+    The key is the element, its content and its sources, so a change to either
+    reads again and an unchanged block never touches the disk while it
     paints. The table is bounded; the oldest entry goes first.
     """
 
@@ -39,10 +45,11 @@ class MarkdownTexts:
 
     def of(self, elem: MarkdownElement) -> str:
         """Return the text ``elem`` paints."""
-        root = elem.features.sources.files_root
-        key = (elem.id, elem.content, root)
+        key = (elem.id, elem.content, *elem.features.sources.read_key)
         if key not in self._made:
-            self._made.put(key, self._resolved(self._reports, elem, root))
+            cells = CellEnds(math=elem.features.dialect.latex)
+            text = self._resolved(self._reports, elem)
+            self._made.put(key, cells.marked(text))
         return self._made[key]
 
     def forget(self, elem_ids: frozenset[str]) -> None:
@@ -50,21 +57,32 @@ class MarkdownTexts:
         self._made.forget(elem_ids)
 
     @staticmethod
-    def _resolved(reports: MarkdownReports, elem: MarkdownElement, root: str) -> str:
+    def _resolved(reports: MarkdownReports, elem: MarkdownElement) -> str:
         """Return the source with its common indent removed and its embeds resolved."""
         import imgui_bundle  # optional extra, absent on stripped builds
 
         text = textwrap.dedent(elem.content)
-        if not root:
+        sources = elem.features.sources
+        if not (root := sources.files_root):
             return text
-        files = MarkdownFiles(root, reports, elem.id)
+        files = MarkdownFiles(sources, reports, elem.id)
+        resolve = imgui_bundle.rich_md.resolve_transclusions
         # An embed must name a file beside or below a document, so the text is
         # given a (never read) name inside the root.
-        return reports.attempt(
-            elem.id,
-            "resolving embeds",
-            lambda: imgui_bundle.rich_md.resolve_transclusions(
-                text, files.text, str(Path(root) / "document.md"), root
-            ),
-            text,
-        )
+        document = str(Path(root, sources.base, "document.md"))
+
+        def embedded() -> str:
+            limit = EmbedLimit(
+                files.text, resolve, root, most_text=MarkdownFiles.MAX_BYTES
+            )
+            if limit.is_exceeded_by(text, document):
+                reports.warn_once(
+                    "embeds",
+                    "markdown embeds not shown: too many or too large embedded files",
+                    elem.id,
+                )
+                # Escaped, so no later render can expand them either.
+                return _EMBED_OPENING.sub(r"\1\\![[", text)
+            return resolve(text, files.text, document, root)
+
+        return reports.attempt(elem.id, "resolving embeds", embedded, text)

@@ -12,6 +12,7 @@ from punt_lux.display.markdown_font import MarkdownFont
 from punt_lux.display.markdown_images import MarkdownImages
 from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.markdown_reports import MarkdownReports
+from punt_lux.display.markdown_source_view import MarkdownSourceView
 from punt_lux.display.markdown_texts import MarkdownTexts
 
 if TYPE_CHECKING:
@@ -37,8 +38,17 @@ class MarkdownHost:
     _contexts: MarkdownContexts
     _texts: MarkdownTexts
     _folds: HeadingFolds
+    _sources: MarkdownSourceView
     _reports: MarkdownReports
-    __slots__ = ("_contexts", "_folds", "_images", "_links", "_reports", "_texts")
+    __slots__ = (
+        "_contexts",
+        "_folds",
+        "_images",
+        "_links",
+        "_reports",
+        "_sources",
+        "_texts",
+    )
 
     def __new__(cls, links: MarkdownLinks, reports: MarkdownReports) -> Self:
         self = super().__new__(cls)
@@ -48,6 +58,7 @@ class MarkdownHost:
         self._contexts = MarkdownContexts(links, self._images, MarkdownFont(), reports)
         self._texts = MarkdownTexts(reports)
         self._folds = HeadingFolds()
+        self._sources = MarkdownSourceView()
         return self
 
     @classmethod
@@ -67,7 +78,9 @@ class MarkdownHost:
             self._links.painting(elem, scene),
             self._contexts.using(elem.features, elem.id),
         ):
-            MarkdownBody(elem, self._texts, self._folds).paint()
+            body = MarkdownBody(elem, self._texts, self._folds)
+            if not body.fill(self._sources, scene):
+                body.paint()
 
     def forget(self, elem_ids: frozenset[str]) -> None:
         """Drop what was learned about ``elem_ids``: a scene for them just arrived."""

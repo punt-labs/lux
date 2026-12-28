@@ -18,7 +18,7 @@ from punt_lux.wire.model.elements.split_pane import SplitPaneElement
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
-    from punt_lux.wire.model.elements.group import GroupElement
+    from punt_lux.wire.model.elements.group import GroupElement, Layout
 
 __all__ = ["JsonSplitPaneGroupDecoder", "JsonSplitPaneGroupEncoder"]
 
@@ -27,11 +27,16 @@ class JsonSplitPaneGroupDecoder(JsonGroupDecoder):
     """Decode a group, rebuilding a validated split as a ``SplitPaneElement``."""
 
     def _build_split(
-        self, group_id: str, top: Element, bottom: Element, ratio: float
+        self,
+        group_id: str,
+        children: tuple[Element, ...],
+        ratio: float,
+        layout: Layout,
     ) -> GroupElement:
         """Build the split pane the base decoder validated."""
+        first, second = children
         return SplitPaneElement(
-            id=group_id, top=top, bottom=bottom, default_ratio=ratio
+            id=group_id, top=first, bottom=second, default_ratio=ratio, layout=layout
         )
 
 

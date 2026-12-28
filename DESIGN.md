@@ -10140,7 +10140,9 @@ went in #692 and the applet still shipped.
    console script, the `lux beads` CLI verb, the board-ordering specs
    (`docs/board_ordering*.tex` and their coverage notes), and their tests.
 2. The session-start hook no longer launches an applet. It deploys the `/lux`
-   command and cleans up older command copies, and nothing else. The
+   command and cleans up older command copies, and lists the checkout it starts
+   in for the file browser when Lux is enabled there
+   (`docs/architecture/repo-files.md`). The
    repo-enabled check no longer accepts `lux-beads` as proof that Lux is
    installed.
 3. The launch diagnostics that existed only for the applet go too: the hidden
@@ -10330,7 +10332,9 @@ owes a frame. Vox's model of its own window found fifteen of them.
    handshake completes; one it refuses retryably stays buffered, is retried on
    the next reconnect, and the handshake completes. The application writes no
    code for this.
-7. A Hub restart restores no owned frame.
+7. A Hub restart restores no owned frame. An owner may show its frame again
+   when it reconnects if the person left the frame open; the file browser does
+   (`docs/architecture/repo-files.md`).
 
 **Alternatives rejected.** An application-held generation counter (vox's
 `voxdGen`): it needs the Hub's number to continue and cannot see owed ends. A
@@ -10444,7 +10448,10 @@ agent can use; the element looks like the library's tour.
    .hpp .glsl .vert .frag .js .mjs`) and a 2 MB cap; symlinks out of the root,
    `..` and absolute paths are refused. Agents are trusted with the choice of root (the image element already
    reads any path an agent gives); markdown text alone can neither set nor widen
-   it, and `/` and the home directory themselves are refused as a root. With no
+   it, and `/` and the home directory themselves are refused as a root.
+   `sources.hidden` set to false also refuses any name under the root that starts
+   with `.`; it is on by default, so agents still embed pictures from `.tmp/`.
+   `sources.base` is a folder below the root that names resolve from. With no
    `files_root`, `![[file]]` stays literal text: `rich_md` reads nothing from the
    Display's working directory (checked on the demo stack, in a list item too). `sources.image_urls` turns on image
    downloads: `http` and `https` only, public addresses only, 8 MB, 10 s. The
@@ -11769,7 +11776,7 @@ until that person changes it.
    crosses the wire and the protocol does not change. The Display takes its
    settings from the file once, at start.
 2. *What is saved.* Theme, Tile Frames, Frame Names, Always on Top, Borderless,
-   opacity and font size. Frame positions, docked frames, which frames float,
+   opacity, font size and where a split's divider was left (DES-161). Frame positions, docked frames, which frames float,
    full screen and whether the Keys panel is open are layout, not settings, and
    are not saved.
 3. *Only choices are written.* A setting nobody touched is absent, so it follows
@@ -12653,3 +12660,57 @@ enlarged text shrank after an upgrade.
 **Decision.** With a `font_scale` and no `interface_size` in the file, the interface
 size is the default times that scale, inside the menu's range. A size chosen later
 wins. The file is not rewritten. Terminals keep their own size (ADR-0012).
+
+## DES-161: Panes Side by Side, and a Tree That Finds
+
+**Status:** ACCEPTED (operator approval of the file browser design 2026-12-27,
+PL-2378)
+
+**Date:** 2026-12-27
+
+**Builds on:** DES-111 (what crosses the wire), DES-122 (applets are separate
+programs), DES-126 (markdown), DES-141 (settings file).
+
+**Context.** The file browser needs a tree beside a document. A `columns` group
+has no divider and its tree cannot scroll. Filtering in the applet would cost a
+round trip and a whole-frame resend for each key. The browser is an applet, so
+whatever it needs from the Display has to be there for every program.
+
+**Decision.**
+
+1. *Side-by-side split.* A `group` with `split_ratio` accepts
+   `layout="columns"`. Each side scrolls by itself. The left side keeps at least
+   220 pixels and the right 260; where both do not fit, they share the room in
+   that proportion.
+2. *The divider is the person's.* Where they leave it is saved in `display.toml`
+   under the scene id and element id the program chose, not under the program's
+   connection, which can change at a restart. It beats the ratio the program
+   sends. It is written when the divider is let go, not while it moves.
+3. *A tree can filter itself.* `filter` puts a box above the tree. Typed words
+   replace the tree with a flat list of the leaves whose path holds every word;
+   the name comes first and the folder is dimmed. Enter selects the first one.
+   Escape empties the box, from the box or from the rows. With none found it says
+   "No matches." The typed text survives a new version of the scene. Where a
+   frame sizes itself to its content, the rows ask for at most 20 lines.
+4. *A tree follows its selection.* A newly selected row that is out of view is
+   scrolled to, up or down only. A row the person clicked is not, because it is
+   under their pointer. A row that cannot be shown within 6 frames, because its
+   folder is shut, is given up, so opening that folder later does not jump.
+5. *Tree rows touch.* A click anywhere on a row's height selects it.
+6. *Long text can keep its end.* `elide` shortens one line from its start and
+   shows the whole text on hover.
+7. *Markdown fills and stays inside.* `fill` gives a single code listing the
+   height left. `sources.hidden` set to false refuses pictures and embeds from
+   names that start with a dot. `sources.base` is the folder names resolve from.
+8. *Embeds are bounded.* One block expands at most 256 embeds and 2,000,000
+   characters of them, counted before any is expanded. Past either, all stay as
+   written. Embeds are expanded in the painting thread, so a few small files that
+   embed each other could otherwise freeze the window for minutes.
+
+**Alternatives.** *Two tiled frames*: always half and half. *A file browser
+element in the Display*: the Display may be on another machine than the files.
+*Saving the divider by connection*: it would be lost at every restart.
+
+**Consequences.** Hub and Display protocol 0.14. A 0.13 Display refuses fields it
+does not know, so the handshake refuses mixed versions. The design of the file
+browser itself is in `docs/architecture/repo-files.md`.

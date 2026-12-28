@@ -11,6 +11,7 @@ from punt_lux.display.images.picture_header import PictureHeader
 from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.wire.model.elements.image import ImageElement
 from punt_lux.wire.model.elements.markdown import MarkdownElement
+from punt_lux.wire.model.elements.split_pane import SplitPaneElement
 from punt_lux.wire.model.elements.terminal import TerminalElement
 
 if TYPE_CHECKING:
@@ -24,7 +25,7 @@ __all__ = ["FrameContents"]
 
 @dataclass(frozen=True, slots=True)
 class _SceneContents:
-    """Whether one scene shows a terminal, markdown, a document or one picture.
+    """What one scene shows that decides how its frame opens and scrolls.
 
     The Display receives each scene whole and never edits it, so the answers
     belong to the scene object: the tree is walked the first time the scene is
@@ -34,6 +35,7 @@ class _SceneContents:
     terminal: bool
     markdown: bool
     document: bool
+    split: bool
     lone_picture: bool
     viewed: Extent  # the size of a lone picture that opens in the viewer
 
@@ -70,6 +72,7 @@ class _SceneContents:
             terminal=walk.contains(scene.elements, TerminalElement),
             markdown=walk.contains(scene.elements, MarkdownElement),
             document=walk.any_where(scene.elements, cls._is_document),
+            split=walk.contains(scene.elements, SplitPaneElement),
         )
 
     @staticmethod
@@ -108,6 +111,11 @@ class FrameContents:
     def holds_terminal(self) -> bool:
         """Whether any scene shows a terminal."""
         return any(scene.terminal for scene in self._scenes)
+
+    @property
+    def holds_split(self) -> bool:
+        """Whether any scene shows two panes with a divider between them."""
+        return any(scene.split for scene in self._scenes)
 
     @property
     def holds_markdown(self) -> bool:

@@ -317,6 +317,33 @@ If a picture cannot be shown, its frame holds the description the agent gave, or
 says that it could not be shown. The usual reasons are a damaged file and one
 over 5 MB.
 
+## Browsing a Repository
+
+Choose **Services ▸ your computer ▸ Files** and the name of a repository. Its frame
+has the files on the left and the open document on the right. The menu lists the
+repositories where Lux is [turned on](#turning-lux-on-for-a-repository). If one is
+missing, run `lux enable` in it once. No agent takes part.
+
+| To | Do this |
+|----|---------|
+| Open a file | Click its row |
+| Find a file | Type part of its path in the box above the files. Every word must match. Enter opens the first match and Escape empties the box |
+| Follow a link | Click it. A link to a file opens that file, a link to a folder opens it on the left, and a web link opens in your browser |
+| Go back or forward | Press **Back** or **Forward**. You return to the place you left |
+| Make the list wider | Drag the line between the two sides. Lux remembers it |
+
+Markdown is shown formatted, other text as numbered source, and a picture in the
+picture viewer. The list holds what git would show: files git ignores and names that
+start with `.` are left out. Files never reads outside the repository. When it
+cannot open something, a line above the document says why and you stay where you
+were.
+
+Closing the frame keeps it closed until you choose the entry again, which opens the
+same file. A frame you leave open comes back after a restart.
+
+Lux installs Files as a login service. `lux-files uninstall` turns it off and keeps
+it off when Lux is upgraded; `lux-files install` turns it back on.
+
 ## The Performance Panel
 
 **Help ▸ Performance** opens a small panel that shows how smoothly the Lux

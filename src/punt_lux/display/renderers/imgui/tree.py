@@ -13,35 +13,41 @@ A selected node is highlighted from the Hub's selection; a node with its own
 ``#`` in it cannot reach the label. ``flat`` toggles branches inline
 (``NoTreePushOnOpen``) and renders leaves as selectable items.
 
+Every tree scrolls once to a newly selected row that is out of view, unless the
+person selected it by clicking it (``TreeFollow``). A tree with ``filter`` has
+a box above rows that scroll on their own, and while it holds text a flat list
+of matching leaves replaces the tree (``TreeFilter``).
+
 A folder the agent has not listed yet (``children_state == "unloaded"``) draws as
 a branch with no rows under it; opened, it shows a dim "loading" hint until the
 agent's answer replaces it with a loaded folder. The Display never reads a file.
 
 A long run of siblings is clipped: only the rows in view are submitted
 (``ListClipper``, or ``CellRows`` inside a table cell such as a column), so a
-5,000-entry folder costs the visible rows a frame. A
+5,000-entry folder costs the visible rows a frame. An
 open folder is taller than its siblings, so it ends a run and is painted whole;
 a closed or unloaded folder is one row and stays inside the run.
 """
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from typing import TYPE_CHECKING, ClassVar, final
 
-from imgui_bundle import ImVec4, imgui
+from imgui_bundle import imgui
 
-from punt_lux.display.renderers._color import parse_hex_color
 from punt_lux.display.renderers.imgui.cell_rows import CellRows
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.renderers.imgui.node_open_arbiter import NodeOpenArbiter
+from punt_lux.display.renderers.imgui.tree_filter import TreeFilter
+from punt_lux.display.renderers.imgui.tree_follow import TreeFollow
+from punt_lux.display.renderers.imgui.tree_rows import RowLook
 from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Sequence
+    from collections.abc import Sequence
 
     from punt_lux.wire.model.elements.tree_node import TreeNode
 
@@ -57,6 +63,11 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
     _ONCE: ClassVar[int] = imgui.Cond_.once.value
     _ALWAYS: ClassVar[int] = imgui.Cond_.always.value
     _SELECTED: ClassVar[int] = imgui.TreeNodeFlags_.selected.value
+    # The highlight covers the whole row, so the click target has to as well.
+    _ROW: ClassVar[int] = (
+        imgui.TreeNodeFlags_.span_avail_width.value
+        | imgui.TreeNodeFlags_.frame_padding.value
+    )
     _BRANCH: ClassVar[int] = (
         imgui.TreeNodeFlags_.open_on_arrow.value
         | imgui.TreeNodeFlags_.open_on_double_click.value
@@ -80,9 +91,30 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
             if elem.label:
                 imgui.text(elem.label)
             arbiter.drop_gone(elem.tree_nodes)
-            self._paint_siblings(elem.nodes, "", arbiter)
+            follow = TreeFollow.of(self._factory.widget_state, elem.id)
+            follow.observe(elem.selected_node_ids)
+            if elem.filter:
+                self._paint_filtered(arbiter, follow)
+            else:
+                self._paint_siblings(elem.nodes, "", arbiter)
         finally:
             imgui.pop_id()
+
+    def _paint_filtered(self, arbiter: NodeOpenArbiter, follow: TreeFollow) -> None:
+        """Paint the filter box, then the matches or the tree scrolling under it."""
+        box = TreeFilter.of(self._factory.widget_state, self._elem.id)
+        box.paint_box(self._elem, self._select)
+        box.begin_rows(fills=self._factory.arrival.log_room.fills(self._elem))
+        if box.filtering:
+            # The tree comes back with the selection in view.
+            follow.rearm()
+            box.paint_matches(self._elem.selected_node_ids, self._select)
+        else:
+            self._paint_siblings(self._elem.nodes, "", arbiter)
+        box.end_rows()
+
+    def _follow(self) -> TreeFollow:
+        return TreeFollow.of(self._factory.widget_state, self._elem.id)
 
     def _paint_siblings(
         self, nodes: Sequence[TreeNode], parent: str, arbiter: NodeOpenArbiter
@@ -123,12 +155,16 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         start, stop = span
         if start >= stop:
             return
+        unseen = self._follow().unseen(nodes, span)
+        # A columns group is a table, and the list clipper asserts inside a cell.
         if imgui.table_get_column_count() > 0:
-            for first, last in CellRows.spans(stop - start):
+            for first, last in CellRows.spans(stop - start, unseen):
                 self._paint_range(nodes, (start + first, start + last), parent, arbiter)
             return
         clipper = imgui.ListClipper()
         clipper.begin(stop - start)
+        for offset in unseen:
+            clipper.include_item_by_index(offset)
         while clipper.step():
             span = (start + clipper.display_start, start + clipper.display_end)
             self._paint_range(nodes, span, parent, arbiter)
@@ -163,6 +199,7 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         else:
             opened, clicked = self._tree_node(node, label, arbiter)
         if clicked:
+            self._follow().clicked(node.id)
             self._select(node)
         if opened:
             self._paint_siblings(node.children, path, arbiter)
@@ -177,14 +214,20 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         A click on the arrow toggles the branch and is not a selection.
         """
         asked = self._ask_open(node, arbiter)
-        with self._coloured(node):
-            opened = imgui.tree_node_ex(label, self._node_flags(node))
-        if asked is not None and opened != asked:
-            arbiter.note_pending(node.id, is_open=opened)
-            self._toggled(node, is_open=opened)
-        if opened and node.children_state == "unloaded":
-            self._loading_hint()
-        clicked = imgui.is_item_clicked() and not imgui.is_item_toggled_open()
+        lit = RowLook.lit(selected=self._is_selected(node))
+        # The hint shares the row, so it is painted before the row is closed.
+        with RowLook.touching():
+            with RowLook.coloured(node), lit:
+                opened = imgui.tree_node_ex(label, self._node_flags(node))
+            self._follow().reveal(node)
+            RowLook.tell_if_cut(node, imgui.get_tree_node_to_label_spacing())
+            if asked is not None and opened != asked:
+                arbiter.note_pending(node.id, is_open=opened)
+                self._toggled(node, is_open=opened)
+            # Asked of the row before the hint beside it becomes the last item.
+            clicked = imgui.is_item_clicked() and not imgui.is_item_toggled_open()
+            if opened and node.children_state == "unloaded":
+                self._loading_hint()
         # A leaf or an unloaded folder pushes no ImGui tree scope, so there is
         # nothing to descend into or pop even though ImGui reports it "open".
         return opened and bool(node.children), clicked
@@ -212,29 +255,18 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         imgui.same_line()
         imgui.text_disabled("loading...")
 
-    @staticmethod
-    @contextmanager
-    def _coloured(node: TreeNode) -> Generator[None]:
-        """Paint the enclosed label in the node's own colour, if it has one."""
-        color = parse_hex_color(node.color) if node.color else None
-        if color is None:
-            yield
-            return
-        imgui.push_style_color(imgui.Col_.text.value, ImVec4(*color))
-        try:
-            yield
-        finally:
-            imgui.pop_style_color()
-
     def _flat_leaf(self, node: TreeNode, label: str) -> bool:
         """Draw a leaf of a flat tree as a selectable row; return whether clicked."""
-        with self._coloured(node):
-            clicked, _ = imgui.selectable(label, self._is_selected(node))
+        selected = self._is_selected(node)
+        with RowLook.coloured(node), RowLook.lit(selected=selected):
+            clicked, _ = imgui.selectable(label, selected)
+        self._follow().reveal(node)
+        RowLook.tell_if_cut(node, 0.0)
         return clicked
 
     def _node_flags(self, node: TreeNode) -> int:
         """Return the ImGui flags for ``node``: its shape plus its selection."""
-        flags = self._SELECTED if self._is_selected(node) else 0
+        flags = self._ROW | (self._SELECTED if self._is_selected(node) else 0)
         if not node.has_arrow():
             return flags | self._LEAF | self._NO_PUSH
         if self._elem.flat or node.children_state == "unloaded":
