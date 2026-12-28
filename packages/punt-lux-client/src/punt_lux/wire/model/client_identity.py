@@ -207,6 +207,15 @@ class ClientIdentity(BaseModel):
             friendly=_TERMINAL_DAEMON_FRIENDLY,
         )
 
+    @property
+    def is_terminal_daemon(self) -> bool:
+        """Whether this is the terminal service's declared menu identity."""
+        return (
+            self.kind == "app"
+            and self.name == _TERMINAL_DAEMON_NAME
+            and self.checkout is None
+        )
+
     def listed_as(self, fallback: str) -> str:
         """Return the name Services lists this client under.
 

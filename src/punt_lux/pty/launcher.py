@@ -30,7 +30,10 @@ class Launcher:
     command: str = ""
     cwd: str = ""  # empty is the user's home
     hosts: tuple[str, ...] = ()  # empty is every host
-    KEYS: ClassVar[frozenset[str]] = frozenset({"name", "command", "cwd", "hosts"})
+    folder: str = ""
+    KEYS: ClassVar[frozenset[str]] = frozenset(
+        {"name", "command", "cwd", "hosts", "folder"}
+    )
     MAX_NAME: ClassVar[int] = 59  # so ``name (16)`` fits a 64-character label
     RESERVED: ClassVar[str] = "New terminal"
     SHELL: ClassVar[Launcher]
@@ -51,11 +54,17 @@ class Launcher:
             raise LauncherEntryError(msg)
         if unknown := sorted(set(fields) - cls.KEYS):
             key = PeerText(unknown[0]).logged()
-            msg = f"unknown key {key}; use name, command, cwd or hosts"
+            msg = f"unknown key {key}; use name, command, cwd, hosts or folder"
             raise LauncherEntryError(msg)
         name, command, cwd = (cls._text(fields, k) for k in ("name", "command", "cwd"))
         cls._check_name(name)
-        return cls(name, command, cwd, cls._hosts(fields))
+        folder = cls._text(fields, "folder")
+        if "folder" in fields:
+            try:
+                MenuName.folder(folder)
+            except ControlError as error:
+                raise LauncherEntryError(str(error)) from error
+        return cls(name, command, cwd, cls._hosts(fields), folder)
 
     def offered_on(self, host: str) -> bool:
         """Whether a machine named ``host`` lists this launcher.
@@ -74,7 +83,12 @@ class Launcher:
 
     def to_toml(self) -> str:
         """Return the ``[[launcher]]`` table that reads back as this launcher."""
-        fields = (("name", self.name), ("command", self.command), ("cwd", self.cwd))
+        fields = (
+            ("name", self.name),
+            ("command", self.command),
+            ("cwd", self.cwd),
+            ("folder", self.folder),
+        )
         lines = [f"{key} = {self._quoted(value)}" for key, value in fields if value]
         if self.hosts:
             hosts = ", ".join(map(self._quoted, self.hosts))

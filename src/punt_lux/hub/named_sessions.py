@@ -22,6 +22,7 @@ from punt_lux.hub.project_key import ProjectKey
 from punt_lux.hub.roster_name import RosterName
 from punt_lux.kernel.local_host import LocalHost
 from punt_lux.wire.model.top_menu import TopMenu
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -41,7 +42,9 @@ class NamedSession:
     _connection_id: ConnectionId
     _name: RosterName
     _session: ClientSession
-    __slots__ = ("_connection_id", "_name", "_session")
+    _folder: str
+    _callbacks: tuple[SessionCallback, ...]
+    __slots__ = ("_callbacks", "_connection_id", "_folder", "_name", "_session")
 
     def __new__(
         cls,
@@ -53,7 +56,25 @@ class NamedSession:
         self._connection_id = connection_id
         self._name = name
         self._session = session
+        self._folder = ""
+        self._callbacks = session.callbacks
         return self
+
+    def menu_parts(self) -> Iterator[NamedSession]:
+        """Split launcher placement without changing the connection that owns clicks."""
+        identity = self._session.identity
+        if identity is None or not identity.is_terminal_daemon or not self.callbacks:
+            yield self
+            return
+        parts: dict[str, list[SessionCallback]] = {}
+        for callback in self.callbacks:
+            folder = callback.folder if LauncherCallback.is_named(callback.id) else ""
+            parts.setdefault(folder or self.project, []).append(callback)
+        for folder, callbacks in parts.items():
+            part = NamedSession(self._connection_id, self._name, self._session)
+            part._folder = folder if folder != self.project else ""
+            part._callbacks = tuple(callbacks)
+            yield part
 
     @property
     def connection_id(self) -> ConnectionId:
@@ -100,7 +121,7 @@ class NamedSession:
         if identity is None:
             return self._name.base
         if identity.checkout is None:
-            return identity.listed_as(self._name.base)
+            return self._folder or identity.listed_as(self._name.base)
         return identity.project_name
 
     @property
@@ -109,6 +130,10 @@ class NamedSession:
         identity = self._session.identity
         if identity is None:
             return ProjectKey(("anonymous", str(self._connection_id)))
+        if self._folder:
+            return ProjectKey(
+                ("session", "folder", str(self._connection_id), self._folder)
+            )
         return ProjectKey.of(self._connection_id, identity)
 
     @property
@@ -129,7 +154,7 @@ class NamedSession:
     @property
     def callbacks(self) -> tuple[SessionCallback, ...]:
         """The commands this client registered, in registration order."""
-        return self._session.callbacks
+        return self._callbacks
 
     @property
     def session(self) -> ClientSession:
@@ -213,7 +238,8 @@ class NamedSessions:
         """
         groups: dict[ProjectKey, list[NamedSession]] = {}
         for named in self.commanding():
-            groups.setdefault(named.project_key, []).append(named)
+            for part in named.menu_parts():
+                groups.setdefault(part.project_key, []).append(part)
         for members in groups.values():
             yield NamedGroup(tuple(members))
 

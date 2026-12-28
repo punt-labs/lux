@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ from punt_lux.pty.launcher import Launcher
 from punt_lux.pty.launcher_catalogue import LauncherCatalogue
 from punt_lux.pty.launcher_file import FileReading, LauncherFile
 from punt_lux.pty.session_refusal import SessionNotFoundError
+from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.launcher_requests import LauncherListing
 from punt_lux.wire.stream.reply_envelope import ReplyEnvelope
 
@@ -128,6 +130,12 @@ def test_a_deleted_file_empties_the_list(tmp_path: Path) -> None:
         'name = "bad"\nhosts = "pembroke"',
         'name = "bad"\nhosts = []',
         'name = "bad"\nhosts = [1]',
+        'name = "bad"\nfolder = 1',
+        'name = "bad"\nfolder = ""',
+        'name = "bad"\nfolder = "  "',
+        'name = "bad"\nfolder = "a/b"',
+        'name = "bad"\nfolder = "a\\u001fb"',
+        f'name = "bad"\nfolder = "{"n" * 65}"',
     ],
 )
 def test_one_bad_entry_is_skipped_alone(
@@ -136,6 +144,27 @@ def test_one_bad_entry_is_skipped_alone(
     listed = Listed(tmp_path, f"{GOOD}[[launcher]]\n{entry}\n{HTOP}")
     assert listed.names() == ["claude", "htop"]
     assert "launcher 2" in caplog.text
+
+
+def test_folders_follow_host_filtering_and_survive_round_trip(tmp_path: Path) -> None:
+    text = GOOD + HTOP + 'folder="System"\nhosts=["atlas"]\n'
+    path = Listed(tmp_path, text).path
+    atlas = LauncherCatalogue(LauncherFile(path), host="atlas")
+    entry = atlas.resolve("htop")
+    assert Launcher.from_table(tomllib.loads(entry.to_toml())["launcher"][0]) == entry
+    result = atlas.report().to_result()
+    assert result["folders"] == ["", "System"]
+    assert LauncherListing.from_result(result).folders == ("", "System")
+    other = LauncherCatalogue(LauncherFile(path), host="other")
+    assert "folders" not in other.report().to_result()
+
+
+@pytest.mark.parametrize("folders", ["Tools", None, [1], ["A/B"], ["Tools", "Extra"]])
+def test_folder_replies_must_match_file_launchers(folders: object) -> None:
+    result = LauncherListing(("Editor", "Runtime"), added_count=1).to_result()
+    result["folders"] = folders
+    with pytest.raises(ControlError, match="folder"):
+        LauncherListing.from_result(result)
 
 
 def test_the_gate_key_is_not_a_problem(

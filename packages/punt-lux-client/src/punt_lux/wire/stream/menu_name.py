@@ -25,6 +25,14 @@ class MenuName:
     field: str
     MAX_LENGTH: ClassVar[int] = 64
 
+    @classmethod
+    def folder(cls, text: str) -> str:
+        """Validate one menu component; an absent override uses the service name."""
+        cls(text, "folder")
+        if not text or text != text.strip() or "/" in text or "\\" in text:
+            raise ControlError("folder must be one name without surrounding spaces")
+        return text
+
     def __post_init__(self) -> None:
         if len(self.text) > self.MAX_LENGTH:
             raise ControlError(f"{self.field} is longer than {self.MAX_LENGTH}")

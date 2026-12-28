@@ -52,13 +52,14 @@ class LauncherListing:
     added_count: int = 0  # how many of the last names were added at runtime
     elsewhere_count: int = 0  # file entries that ``hosts`` leaves out here
     host: str = ""  # the machine listing; sent only when entries are left out
+    folders: tuple[str, ...] = ()  # parallel to names, trailing defaults omitted
     MAX_NAME_BYTES: ClassVar[int] = MAX_CONTROL_BYTES - 256
     MAX_LINE: ClassVar[int] = 200
     MAX_PATH: ClassVar[int] = 256
 
     def to_result(self) -> dict[str, object]:
         # What the names leave, after the reply's own keys.
-        room = MAX_CONTROL_BYTES - 192 - self.encoded_size(self.names)
+        room = MAX_CONTROL_BYTES - 192 - self.listed_size
         lines: list[str] = []
         elsewhere: dict[str, object] = {}
         if self.elsewhere_count:
@@ -79,12 +80,19 @@ class LauncherListing:
             lines.append(line)
         return {
             "launchers": list(self.names),
+            **({"folders": list(self.folders)} if self.folders else {}),
             "path": path,
             "problem_count": self.problem_count,
             "problems": lines,
             "added_count": self.added_count,
             **elsewhere,
         }
+
+    @property
+    def listed_size(self) -> int:
+        """Budget the optional folders together with their names."""
+        extra = 16 + self.encoded_size(self.folders) if self.folders else 0
+        return self.encoded_size(self.names) + extra
 
     @property
     def added(self) -> tuple[str, ...]:
@@ -106,9 +114,7 @@ class LauncherListing:
         names = cls._texts(result, "launchers")
         for name in names:
             MenuName(name, "launcher")
-        path, count = result.get("path"), result.get("problem_count")
-        if not isinstance(path, str) or type(count) is not int or count < 0:
-            raise ControlError("launcher problems must have a path and a count")
+        path, count = cls._diagnostics(result)
         added = result.get("added_count")
         if type(added) is not int or not 0 <= added <= len(names):
             raise ControlError("added_count must count some of the launchers")
@@ -116,7 +122,27 @@ class LauncherListing:
         if type(elsewhere) is not int or elsewhere < 0 or not isinstance(host, str):
             raise ControlError("launchers elsewhere must have a count and a host")
         problems = cls._texts(result, "problems")
-        return cls(names, path, count, problems, added, elsewhere, host)
+        folders = cls._folders(result, len(names) - added)
+        return cls(names, path, count, problems, added, elsewhere, host, folders)
+
+    @staticmethod
+    def _diagnostics(result: Mapping[str, object]) -> tuple[str, int]:
+        path, count = result.get("path"), result.get("problem_count")
+        if not isinstance(path, str) or type(count) is not int or count < 0:
+            raise ControlError("launcher problems must have a path and a count")
+        return path, count
+
+    @staticmethod
+    def _folders(result: Mapping[str, object], count: int) -> tuple[str, ...]:
+        raw = result.get("folders", [])
+        if not isinstance(raw, list) or len(cast("list[object]", raw)) > count:
+            raise ControlError("folders must correspond to file launchers")
+        folders: list[str] = []
+        for item in cast("list[object]", raw):
+            if not isinstance(item, str):
+                raise ControlError("folder must be text")
+            folders.append(MenuName.folder(item) if item else "")
+        return tuple(folders)
 
     @staticmethod
     def _texts(result: Mapping[str, object], key: str) -> tuple[str, ...]:

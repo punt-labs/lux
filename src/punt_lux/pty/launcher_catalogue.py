@@ -106,19 +106,20 @@ class LauncherCatalogue:
 
     def report(self) -> LauncherListing:
         """Return the names and the problems as the file stands now."""
-        names = tuple(entry.name for entry in self.listing())
+        menu = self._file.menu(self.listing())
         added = len(self._runtime) if self._reading.is_usable else 0
         elsewhere = sum(
             not entry.offered_on(self._host) for entry in self._reading.entries
         )
         return LauncherListing(
-            names,
+            menu.names,
             self._file.shown_path,
             len(self.problems),
             self.problems,
             added,
             elsewhere,
             self._host,
+            menu.folders,
         )
 
     def add(self, name: str, command: str, cwd: str = "") -> Launcher:
@@ -143,8 +144,8 @@ class LauncherCatalogue:
                 f"{name!r} is already added with a different command or directory; "
                 "remove it first"
             )
-        listed = (*(e.name for e in self._reading.entries), *self._runtime, name)
-        if LauncherListing.encoded_size(listed) > LauncherListing.MAX_NAME_BYTES:
+        listed = (*self._reading.entries, *self._runtime.values(), launcher)
+        if self._file.menu(listed).listed_size > LauncherListing.MAX_NAME_BYTES:
             raise SessionRejectedError("the list is full; remove a launcher first")
         self._runtime[name] = launcher
         return launcher
