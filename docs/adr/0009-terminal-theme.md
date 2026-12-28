@@ -29,7 +29,7 @@ scheme changes, but it never sends the notice. The daemon has to.
 | A program starts | A program that asks its terminal for colours gets those of Light or Dark |
 | Light or Dark is chosen while it runs | A program that set mode 2031 is told and can redraw; OpenCode does. One that only asked at start keeps what it drew until restarted; the default and 16 named colours repaint anyway |
 | The Display restarts | Sessions repaint; no notice unless the theme differs |
-| The terminal daemon restarts | Sessions end. A terminal opened before the Display has redialled, about a second, or with no Display, starts Dark. When the Display declares, it takes that theme and programs that set mode 2031 are told |
+| The terminal daemon restarts | Sessions end. A terminal opened before the Display has redialled (about a second with a terminal open, up to 30 with none), or with no Display, starts Dark. When the Display declares, it takes that theme and programs that set mode 2031 are told |
 | No Display attached | The session keeps its last theme |
 | Inside tmux | Right at attach. After a change, a program that asks afterwards gets the new colours (section 7). Programs already running are not told |
 
@@ -225,9 +225,11 @@ redial.
 
 - The Display holds one socket to the daemon even with no terminal open. A
   machine with no daemon costs one `stat` a second and a dial every 30 s.
+  Since PL-2663 that socket goes to the Hub's terminal relay. A new daemon socket
+  no longer ends the 30 s wait, because the Display watches the relay's socket.
 - A daemon run with `--no-menu` does not exit for idleness while a Display runs.
-- A terminal opened in the second or so between a daemon restart and the
-  Display's redial starts Dark. A program there that only asks at start stays
+- A terminal opened between a daemon restart and the Display's redial starts
+  Dark. A program there that only asks at start stays
   Dark.
 - With two Displays of different themes, typing in each in turn sends a notice
   each time, as typing already resizes the grid.

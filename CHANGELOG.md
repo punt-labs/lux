@@ -57,7 +57,9 @@
 
 - The Display routes terminal input, resize events, output, and snapshots through
   the local Hub's terminal relay. The separate terminal daemon still owns the
-  shell processes.
+  shell processes. Terminals now need the Hub running on the window's machine,
+  and restarting it disconnects them until the window reconnects; their shells
+  keep running.
 
 - A program started from a launcher closes its frame when it succeeds, however
   quickly it ends. A program that fails keeps its frame and output, as before.
