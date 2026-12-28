@@ -105,6 +105,7 @@ distribution, `packages/punt-service/src/punt_service/`.
 | `kernel/` | Shared implementation primitives: timing, tracing, bounded I/O, process/connection identity, credentials and code runtime |
 | `kernel/display_defaults.py` | Shared display round-trip timeout, independent of Hub implementation |
 | `hub/luxd.py`, `hub/mcp_*.py`, `hub/ws_*.py`, `hub/hub_{composition,lifespan}.py` | Hub gateway, transports, sessions and lifetime composition |
+| `hub/terminal_relay.py` | `TerminalRelay` — local byte-pipe relay between the Display and `luxd-pty` on `terminal-relay.sock` |
 | `display/luxd_display.py`, `display/__main__.py` | Display renderer entry point and module executable; `service/display_foreground.py` owns foreground launch without a CLI-to-Display import |
 | `cli/hook_cli.py` | Log-sink setup for the hidden `lux hook` commands |
 | `service/terminal_service.py`, `service/terminal_enablement.py` | Terminal supervisor registration and opt-in lifecycle, independent of PTY execution |
