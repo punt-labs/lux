@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, ClassVar, Final, Self, final
 
 from punt_lux.display.element_cache import ElementCache
+from punt_lux.display.embed_limit import EmbedLimit
 from punt_lux.display.markdown_files import MarkdownFiles
 
 if TYPE_CHECKING:
@@ -14,6 +16,9 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 __all__ = ["MarkdownTexts"]
+
+# The "![[" that opens an embed alone on its line.
+_EMBED_OPENING: Final = re.compile(r"^([^\S\n]*)!\[\[", re.MULTILINE)
 
 
 @final
@@ -58,13 +63,20 @@ class MarkdownTexts:
         if not (root := sources.files_root):
             return text
         files = MarkdownFiles(sources, reports, elem.id)
+        resolve = imgui_bundle.rich_md.resolve_transclusions
         # An embed must name a file beside or below a document, so the text is
         # given a (never read) name inside the root.
-        return reports.attempt(
-            elem.id,
-            "resolving embeds",
-            lambda: imgui_bundle.rich_md.resolve_transclusions(
-                text, files.text, str(Path(root, sources.base, "document.md")), root
-            ),
-            text,
-        )
+        document = str(Path(root, sources.base, "document.md"))
+
+        def embedded() -> str:
+            if EmbedLimit(files.text, resolve, root).is_exceeded_by(text, document):
+                reports.warn_once(
+                    "embeds",
+                    "markdown embeds not shown: too many embedded files",
+                    elem.id,
+                )
+                # Escaped, so no later render can expand them either.
+                return _EMBED_OPENING.sub(r"\1\\![[", text)
+            return resolve(text, files.text, document, root)
+
+        return reports.attempt(elem.id, "resolving embeds", embedded, text)
