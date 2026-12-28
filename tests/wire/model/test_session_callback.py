@@ -19,6 +19,18 @@ from punt_lux.wire.model.session_callback import (
 )
 
 
+def test_folder_round_trip_preserves_callback_identity() -> None:
+    callback = SessionCallback(id="launcher:Pi", label="Pi", folder="Agents")
+    assert callback.model_dump(mode="json")["folder"] == "Agents"
+    assert SessionCallback.model_validate_json(callback.model_dump_json()) == callback
+    assert (
+        SessionCallback.model_validate_json('{"id":"terminal","label":"Shell"}').folder
+        == ""
+    )
+    with pytest.raises(ValidationError):
+        SessionCallback(id="launcher:Pi", label="Pi", folder="Agents/Pi")
+
+
 def test_a_callback_carries_a_non_empty_id_and_label() -> None:
     callback = SessionCallback(id="notes", label="Notes")
     assert (callback.id, callback.label) == ("notes", "Notes")

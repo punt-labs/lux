@@ -24,6 +24,13 @@ class LauncherCallback:
         return f"{self._PREFIX}{self.launcher}" if self.launcher else self._SHELL_ID
 
     @classmethod
+    def is_named(cls, callback_id: str) -> bool:
+        """Only a named launcher can move out of the shell's menu."""
+        return callback_id.startswith(cls._PREFIX) and len(callback_id) > len(
+            cls._PREFIX
+        )
+
+    @classmethod
     def owns(cls, callback_id: str) -> bool:
         """Return whether ``callback_id`` is an entry that starts a terminal."""
         return callback_id == cls._SHELL_ID or callback_id.startswith(cls._PREFIX)

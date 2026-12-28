@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.id_separator import ID_SEPARATOR, NONBLANK_FRAME_ID
+from punt_lux.wire.stream.menu_name import MenuName
 
 __all__ = ["CallbackInvocation", "MenuLeaf", "MenuLeafKind", "SessionCallback"]
 
@@ -107,6 +108,12 @@ class SessionCallback(BaseModel):
     shortcut: str = ""
     # Listed before every command that is not leading, whatever its label.
     leading: bool = False
+    folder: str = ""
+
+    @field_validator("folder")
+    @classmethod
+    def _folder(cls, value: str) -> str:
+        return MenuName.folder(value) if value else ""
 
     @property
     def menu_shortcut(self) -> str | None:  # PY-TS-14 OK: a menu item may have none

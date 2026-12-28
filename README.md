@@ -222,6 +222,10 @@ Services, your computer, Terminals opens a shell in its own Lux frame. Shells ke
 window restarts. The [user guide](docs/user-guide.md#terminals) has the
 details.
 
+To put a program under **Services → your computer → Development**, add
+`folder = "Development"` to its `[[launcher]]` in `~/.punt-labs/lux/terminals.toml`.
+Programs without a folder stay under **Terminals**.
+
 The Display sends terminal input and resize events and receives terminal output
 and snapshots through the local Hub's `~/.punt-labs/lux/terminal-relay.sock`.
 The Hub forwards the stream to the separate `luxd-pty` daemon, which owns the

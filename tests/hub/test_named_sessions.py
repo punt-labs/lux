@@ -47,6 +47,25 @@ def _over(*sessions: tuple[str, ClientSession]) -> NamedSessions:
     return NamedSessions.over(live, ClientRoster())
 
 
+def test_only_named_terminal_programs_can_override_their_service_folder() -> None:
+    launch = SessionCallback(id="launcher:Git", label="Git", folder="Tools")
+    shell = SessionCallback(id="terminal", label="New terminal", folder="Tools")
+    plain = SessionCallback(id="launcher:Top", label="Top", folder="Terminals")
+    daemon = (
+        ClientSession(0.0)
+        .with_identity(ClientIdentity.terminal_daemon(lease_ttl=30))
+        .attached(_SilentLeg())
+        .with_callback(shell)
+        .with_callback(launch)
+        .with_callback(plain)
+    )
+    named = _over(("daemon", daemon), ("project", _session("/tmp/lux", launch)))
+    groups = {
+        group.project: group.members[0].callbacks for group in named.commanding_groups()
+    }
+    assert groups == {"Terminals": (shell, plain), "Tools": (launch,), "lux": (launch,)}
+
+
 class TestNaming:
     """Which sessions are named, and what they are called."""
 
