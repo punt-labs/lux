@@ -231,8 +231,9 @@ separate `luxd-pty` daemon. The Display's default connection is unchanged.
 ## Files
 
 Choose **Services**, your computer, **Files** and a project to read it in Lux.
-There is one entry for each repository where Lux is turned on, and it needs no
-agent. The [user guide](docs/user-guide.md#browsing-a-repository) has the details.
+It lists the repositories where Lux is turned on, and it needs no agent. If one
+is missing, run `lux enable` in it once. The
+[user guide](docs/user-guide.md#browsing-a-repository) has the details.
 
 ## Keyboard Shortcuts
 

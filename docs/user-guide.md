@@ -320,9 +320,9 @@ over 5 MB.
 ## Browsing a Repository
 
 Choose **Services ▸ your computer ▸ Files** and the name of a repository. Its frame
-has the files on the left and the open document on the right. There is one entry
-for each repository where Lux is [turned on](#turning-lux-on-for-a-repository). No
-agent takes part.
+has the files on the left and the open document on the right. The menu lists the
+repositories where Lux is [turned on](#turning-lux-on-for-a-repository). If one is
+missing, run `lux enable` in it once. No agent takes part.
 
 | To | Do this |
 |----|---------|

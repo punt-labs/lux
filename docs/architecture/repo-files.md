@@ -116,6 +116,7 @@ work:
 | Cause | Words in the tree |
 |---|---|
 | `.git` was removed after `lux enable` | `Cannot list files: not a git repository.` |
+| The folder cannot be read | `Cannot list files: the folder cannot be read.` |
 | git is missing | `Cannot list files: git is not installed.` |
 | git refuses a folder another user owns | `Cannot list files: git does not trust this folder's owner.` |
 | git needs more than 10 seconds | `Cannot list files: git took too long.` |
@@ -147,7 +148,7 @@ says why.
 | Leaves the repository | `Not opened: ../x is outside this repository.` |
 | Symlink that points out | `Not opened: x points outside this repository.` |
 | Hidden segment | `Not opened: .env is hidden.` |
-| Missing | `Not opened: docs/x.md does not exist.` |
+| Missing, or a link to a line such as `x.md:12` | `Not opened: docs/x.md does not exist.` |
 | Cannot be read | `Not opened: permission denied.` |
 | Neither a regular file nor a folder | `Not opened: x is not a file.` |
 | `mailto:` and other links that are not files or web pages | `Not opened: Files does not open that kind of link.` |
