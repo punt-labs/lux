@@ -204,5 +204,9 @@ class PresenceWrites:
             updated = session.registering(callback, now)
             if updated is None:
                 return Registration.refused("declined")
+            if callback.project and not (
+                session.identity and session.identity.is_terminal_daemon
+            ):
+                return Registration.refused("invalid_project")
             self._sessions[connection_id] = updated
             return Registration.took(SessionWrite(session, updated, now), callback)

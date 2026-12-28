@@ -310,6 +310,22 @@ def test_the_longest_list_a_file_can_hold_fits_one_reply(
     assert ReplyEnvelope.encode({"id": 2, "ok": True, "result": report.to_result()})
 
 
+def test_other_hosts_project_paths_do_not_use_the_local_reply_budget(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "terminals.toml"
+    long_path = "/" + "\\" * 9000
+    path.write_text(
+        GOOD + f"[[launcher]]\nname='Git'\nproject='{long_path}'\nhosts=['remote']\n"
+    )
+    local = LauncherCatalogue(LauncherFile(path), host="local").report()
+    assert local.names == ("claude",)
+    assert local.elsewhere_count == 1
+    assert (
+        LauncherCatalogue(LauncherFile(path), host="remote").report().problem_count == 1
+    )
+
+
 def test_names_too_long_to_list_together_are_a_file_problem(tmp_path: Path) -> None:
     # A backslash is one byte in the file and two in the reply.
     listed = Listed(tmp_path, _inline([f"{n:04d}" + "\\" * 55 for n in range(3000)]))

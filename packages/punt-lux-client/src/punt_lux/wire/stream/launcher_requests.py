@@ -142,11 +142,23 @@ class LauncherListing:
         if type(elsewhere) is not int or elsewhere < 0 or not isinstance(host, str):
             raise ControlError("launchers elsewhere must have a count and a host")
         problems = cls._texts(result, "problems")
-        folders = cls._locations_for(result, "folders", len(names) - added)
-        projects = cls._locations_for(result, "projects", len(names) - added)
+        folders, projects = cls._placements(result, len(names) - added)
         return cls(
             names, path, count, problems, added, elsewhere, host, folders, projects
         )
+
+    @classmethod
+    def _placements(
+        cls, result: Mapping[str, object], count: int
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        folders = cls._locations_for(result, "folders", count)
+        projects = cls._locations_for(result, "projects", count)
+        if any(
+            folder and project
+            for folder, project in zip(folders, projects, strict=False)
+        ):
+            raise ControlError("a launcher cannot have both a folder and a project")
+        return folders, projects
 
     @staticmethod
     def _diagnostics(result: Mapping[str, object]) -> tuple[str, int]:

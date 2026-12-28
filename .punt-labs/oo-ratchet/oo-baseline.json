@@ -3582,9 +3582,9 @@
   "packages/punt-lux-client/src/punt_lux/wire/model/session_callback.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 0.55,
-    "max_complexity": 4.0,
+    "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 89.0,
+    "module_size": 92.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -4471,10 +4471,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/stream/launcher_requests.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.81,
+    "avg_params": 0.88,
     "max_complexity": 7.0,
     "complexity_excess": 5.0,
-    "module_size": 138.0,
+    "module_size": 149.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -12094,7 +12094,7 @@
     "avg_params": 0.67,
     "max_complexity": 3.0,
     "complexity_excess": 0.0,
-    "module_size": 60.0,
+    "module_size": 62.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -12522,9 +12522,9 @@
   "src/punt_lux/hub/presence_writes.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 2.33,
-    "max_complexity": 6.0,
-    "complexity_excess": 1.0,
-    "module_size": 130.0,
+    "max_complexity": 7.0,
+    "complexity_excess": 3.0,
+    "module_size": 134.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -12654,7 +12654,7 @@
     "avg_params": 0.0,
     "max_complexity": 0.0,
     "complexity_excess": 0.0,
-    "module_size": 8.0,
+    "module_size": 10.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13192,9 +13192,9 @@
   "src/punt_lux/operations/callbacks.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.5,
-    "max_complexity": 3.0,
+    "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 71.0,
+    "module_size": 76.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13981,10 +13981,10 @@
   },
   "src/punt_lux/pty/launcher_file.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.14,
-    "max_complexity": 8.0,
-    "complexity_excess": 3.0,
-    "module_size": 149.0,
+    "avg_params": 1.44,
+    "max_complexity": 5.0,
+    "complexity_excess": 0.0,
+    "module_size": 156.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

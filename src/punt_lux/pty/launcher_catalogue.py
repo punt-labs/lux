@@ -149,7 +149,7 @@ class LauncherCatalogue:
                 f"{name!r} is already added with a different command or directory; "
                 "remove it first"
             )
-        listed = (*self._reading.entries, *self._runtime.values(), launcher)
+        listed = (*self.entries, launcher)
         if self._file.menu(listed).listed_size > LauncherListing.MAX_NAME_BYTES:
             raise SessionRejectedError("the list is full; remove a launcher first")
         self._runtime[name] = launcher
@@ -216,7 +216,7 @@ class LauncherCatalogue:
 
     def _look(self) -> None:
         self._looked_at = self._clock()
-        reading = self._file.read(self._reading)
+        reading = self._file.read(self._reading, host=self._host)
         if reading is self._reading:
             return
         self._reading = reading

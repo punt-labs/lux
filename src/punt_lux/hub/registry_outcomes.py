@@ -28,7 +28,9 @@ ListenerAttachment = Literal["attached", "attached_over_callbacks"]
 # one nothing could ever deliver a click to. ``declined`` is the session refusing —
 # it is anonymous, or its lease has lapsed — and declaring an identity answers both,
 # since identifying is itself a renewal.
-CallbackRegistration = Literal["registered", "superseded", "declined"]
+CallbackRegistration = Literal[
+    "registered", "superseded", "declined", "invalid_project"
+]
 
 # What a teardown found the connection's slot to be. Exactly one outcome is a
 # keep, and the distinction that matters is what the bar is showing afterwards.

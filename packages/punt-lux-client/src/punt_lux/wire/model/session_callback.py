@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.id_separator import ID_SEPARATOR, NONBLANK_FRAME_ID
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 from punt_lux.wire.stream.menu_name import MenuName
 
 __all__ = ["CallbackInvocation", "MenuLeaf", "MenuLeafKind", "SessionCallback"]
@@ -114,6 +115,8 @@ class SessionCallback(BaseModel):
     @model_validator(mode="after")
     def _location(self) -> Self:
         if self.project:
+            if not LauncherCallback.is_named(self.id):
+                raise ValueError("project requires a named terminal launcher")
             if self.folder:
                 raise ValueError("choose either a folder or a project")
             if MenuName.project(self.project) != self.project:
