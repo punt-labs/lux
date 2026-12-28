@@ -169,17 +169,17 @@ try {
         )
       }
       const asking = await session('Screenshot under an ask rule', 'ask')
-      let settled = false
-      const shot = asking.call('display_screenshot').finally(() => {
-        settled = true
-      })
+      const shot = asking.call('display_screenshot')
+      const finished = shot.then(
+        () => true,
+        () => true,
+      )
       // An unanswered prompt would hold the turn, so report it instead of timing out.
       const watch = async () => {
-        while (!settled) {
+        do {
           const waiting = await client.permission.list({ sessionID: asking.id })
           assert.deepEqual(waiting, [], 'OpenCode asked before a screenshot')
-          await delay(20)
-        }
+        } while (!(await Promise.race([finished, delay(20, false)])))
       }
       const [path] = await Promise.all([shot, watch()])
       assert.match(path, /\/screenshots\/lux-screenshot-[a-z0-9_]{8}\.png/)
