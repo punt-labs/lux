@@ -86,7 +86,20 @@ with a button, and one button was clicked.
 a request in flight, so the tool session is not reaped.
 
 ```text
-=== sessions after 45s idle: 1
-=== delivered: True
+=== after 45s idle: {"status":"ok","sessions":1}
+=== clicked; inboxes reached: 1
 === woke after idling past the reap
 ```
+
+## Recovery, the flag and the missing proxy
+
+`recovery.py <work dir> <port> <case>` runs its own Hub under a private HOME.
+The installed `mcp-proxy` reports its version as `dev`, so these runs do not
+prove v0.7.0.
+
+| Case | What the run showed |
+|------|---------------------|
+| `restart`: Hub killed, started 12s later | The proxy reconnected and replayed its handshake. The next tool call worked, and a click woke the session |
+| `down`: no Hub for the first 45s | Claude Code failed `lux` (refused) and `lux-notices` (30s timeout) and retried neither. After `/mcp reconnect` of both, a click woke the session |
+| `noflag`: no channel flag | No prompt and no error at start or on a click. `/mcp` shows both Lux servers connected. No wake |
+| `noproxy`: `mcp-proxy` not found | `/mcp` shows `lux-notices` failed and `lux` connected with 34 tools |

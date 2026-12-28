@@ -63,6 +63,7 @@ class Pane:
         *extra: str,
         plugin: str = "claude-wake",
         allowed: str = TOOL,
+        channel: bool = True,
     ) -> None:
         self.rig, self.name = rig, name
         claude = (
@@ -72,7 +73,11 @@ class Pane:
             "--setting-sources=project,local",
             f"--plugin-dir={rig.work / 'plugin'}",
             f"--allowedTools={allowed}",
-            f"--dangerously-load-development-channels=plugin:{plugin}@inline",
+            *(
+                [f"--dangerously-load-development-channels=plugin:{plugin}@inline"]
+                if channel
+                else []
+            ),
             *extra,
         )
         size = ("-x", "200", "-y", "50", "-c", str(rig.work / "checkout"))

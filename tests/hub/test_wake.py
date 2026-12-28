@@ -220,6 +220,24 @@ def test_a_click_after_the_session_left_with_one_unread_still_wakes() -> None:
         assert anyio.run(_drive, port) == (_NOTICE, _NOTICE)
 
 
+def test_a_notice_socket_that_reconnects_first_still_wakes() -> None:
+    # After a Hub restart the proxy reconnects and replays its handshake before
+    # the session makes any tool call, so the watch precedes the inbox.
+    process = "claude-lux.107.a"
+
+    async def _drive(port: int) -> str | None:
+        async with (
+            _notices(port, process) as socket,
+            _tools(port, process) as session,
+        ):
+            await session.call_tool("topic_subscribe", {"topic": "t"})
+            assert _click(process)
+            return await _next(socket)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == _NOTICE
+
+
 @pytest.mark.parametrize("process", ["", "claude-lux.1", "claude-lux.1.a\n", "x.1.a"])
 def test_a_malformed_process_value_is_refused(process: str) -> None:
     client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
