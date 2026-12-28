@@ -2393,3 +2393,5 @@
 {"ts":"2026-12-28T00:35:33Z","commit":"319e80f6","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T01:09:16Z","commit":"6ef2aae1","source":null,"files_scored":1542,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T01:09:18Z","commit":"6ef2aae1","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T01:38:31Z","commit":"b6539f7d","source":null,"files_scored":1538,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/settings/store.py":{"efferent_coupling":[2.0,3.0]}},"backfilled":["src/punt_lux/display/settings/earlier_font_scale.py"]}
+{"ts":"2026-12-28T01:38:45Z","commit":"b6539f7d","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
