@@ -43,6 +43,48 @@ test('a thin bright frame on the dark Lux canvas remains visible in a thumbnail'
   assert.notEqual(row[3], row[0])
 })
 
+test('every PNG row filter gives the same thumbnail', async () => {
+  const width = 16
+  const height = 12
+  const stride = width * 4
+  const pixel = (x: number, y: number) =>
+    x < 0 || y < 0 ? 0 : (x * 37 + y * 91 + ((x * y) % 23) * 11) % 256
+  const predict = [
+    () => 0,
+    (left: number) => left,
+    (_left: number, up: number) => up,
+    (left: number, up: number) => Math.floor((left + up) / 2),
+    (left: number, up: number, diagonal: number) => {
+      const estimate = left + up - diagonal
+      return [left, up, diagonal].reduce((best, value) =>
+        Math.abs(estimate - value) < Math.abs(estimate - best) ? value : best,
+      )
+    },
+  ]
+  const thumbnails = await Promise.all(
+    predict.map((filter, type) => {
+      const body = Buffer.alloc((stride + 1) * height)
+      for (let y = 0; y < height; y++) {
+        body[y * (stride + 1)] = type
+        for (let x = 0; x < stride; x++) {
+          const guess = filter(pixel(x - 4, y), pixel(x, y - 1), pixel(x - 4, y - 1))
+          body[y * (stride + 1) + 1 + x] = pixel(x, y) - guess
+        }
+      }
+      const header = Buffer.from('000000100000000c0806000000', 'hex')
+      const data = Buffer.concat([
+        Buffer.from('89504e470d0a1a0a', 'hex'),
+        chunk('IHDR', header),
+        chunk('IDAT', deflateSync(body)),
+        chunk('IEND', Buffer.alloc(0)),
+      ])
+      return preview(data.toString('base64'), 16, 6)
+    }),
+  )
+  assert.ok(new Set(thumbnails[0]!.split('\n').slice(1).join('')).size > 2)
+  assert.deepEqual(thumbnails, Array(5).fill(thumbnails[0]))
+})
+
 const capture = (data: string) =>
   formatResult('display_screenshot', {
     content: [
