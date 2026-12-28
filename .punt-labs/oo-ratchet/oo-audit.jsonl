@@ -4266,3 +4266,5 @@
 {"ts":"2026-12-27T22:30:22Z","commit":"8a64c69e","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-27T22:46:52Z","commit":"7fabf272","source":null,"files_scored":1537,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-27T22:46:53Z","commit":"7fabf272","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-27T23:47:47Z","commit":"624ccd5a","source":null,"files_scored":1537,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/connection/terminal_link.py":{"avg_params":[0.81,0.75],"module_size":[141.0,132.0]}},"removed":[]}
+{"ts":"2026-12-27T23:47:48Z","commit":"624ccd5a","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

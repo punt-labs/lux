@@ -40,7 +40,8 @@ pytestmark = pytest.mark.integration
 
 
 @contextmanager
-def _hub(upstream: Path) -> Generator[tuple[HubPaths, subprocess.Popen[bytes]]]:
+def running_hub(upstream: Path) -> Generator[tuple[HubPaths, subprocess.Popen[bytes]]]:
+    """Run an isolated Hub with the given terminal daemon socket as its upstream."""
     with tempfile.TemporaryDirectory(prefix="lux-hub-", dir="/tmp") as directory:
         home = Path(directory)
         paths = HubPaths(home / ".punt-labs" / "lux")
@@ -163,7 +164,7 @@ def test_terminal_protocol_is_ordered_and_not_duplicated(daemon: Path) -> None:
         "while byte := os.read(0, 1):\n"
         "    print(byte.hex(), flush=True)\n",
     )
-    with _hub(daemon) as (paths, _):
+    with running_hub(daemon) as (paths, _):
         viewer = _Viewer(paths.terminal_relay_socket)
         try:
             viewer.hello()
@@ -201,7 +202,7 @@ def test_each_leg_closes_and_reclaims_resources() -> None:
     with tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp") as directory:
         root = Path(directory)
         upstream = root / "private" / "pty.sock"
-        with _hub(upstream) as (paths, hub):
+        with running_hub(upstream) as (paths, hub):
             baseline = _fd_count(hub.pid) if sys.platform == "linux" else 0
             viewers: list[_Viewer] = []
             try:
@@ -269,7 +270,7 @@ def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
         "while True:\n"
         "    os.write(1, line)\n",
     )
-    with _hub(daemon) as (paths, _):
+    with running_hub(daemon) as (paths, _):
         relay = _Viewer(paths.terminal_relay_socket)
         try:
             relay.hello()

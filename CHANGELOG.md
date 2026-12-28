@@ -55,6 +55,10 @@
 
 ### Changed
 
+- The Display routes terminal input, resize events, output, and snapshots through
+  the local Hub's terminal relay. The separate terminal daemon still owns the
+  shell processes.
+
 - A program started from a launcher closes its frame when it succeeds, however
   quickly it ends. A program that fails keeps its frame and output, as before.
   End a command that only prints with a pager, such as `df -h | less -+F`.
