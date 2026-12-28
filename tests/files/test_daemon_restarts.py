@@ -51,6 +51,17 @@ def _files_scenes(port: int) -> int:
     return sum(scene["local_id"].startswith("files-") for scene in scenes)
 
 
+def _until_shown(home: Path, port: int) -> None:
+    """Wait for the frame; if it never comes, fail with what was logged."""
+    try:
+        until(lambda: _files_scenes(port) == 1)
+    except AssertionError as error:
+        shared = home / ".punt-labs/lux/logs/lux.log"
+        logs = (shared, home / "hub.log", home / "daemon.log")
+        said = "\n".join(log.read_text(errors="replace") for log in logs)
+        raise AssertionError(f"no Files frame on the Hub:\n{said}") from error
+
+
 def test_an_open_frame_returns_after_a_hub_restart() -> None:
     with tempfile.TemporaryDirectory(prefix="lxf-", dir="/tmp") as directory:
         home = Path(directory)
@@ -62,7 +73,7 @@ def test_an_open_frame_returns_after_a_hub_restart() -> None:
         hub = _hub(home)
         try:
             port = _port(home)
-            until(lambda: _files_scenes(port) == 1)
+            _until_shown(home, port)
 
             hub.terminate()
             hub.wait(timeout=20)
@@ -70,7 +81,7 @@ def test_an_open_frame_returns_after_a_hub_restart() -> None:
             hub = _hub(home)
             port = _port(home)
 
-            until(lambda: _files_scenes(port) == 1)
+            _until_shown(home, port)
             assert '"docs/user-guide.md"' in rig.saved()
         finally:
             rig.stop()

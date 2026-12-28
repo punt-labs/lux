@@ -116,7 +116,7 @@ def test_the_repository_cannot_make_git_run_a_program(
 
 
 def test_labels_drop_line_breaks_and_direction_marks(repo: Path, write: Write) -> None:
-    write("a‮b\nc.txt", "x")
+    write("a\u202eb\nc.txt", "x")
     (node,) = FolderTree.of(repo).nodes()
     assert node.label == "abc.txt"
 

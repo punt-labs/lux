@@ -407,5 +407,4 @@ def test_5000_files_filter_in_under_2_ms_a_keystroke() -> None:
             rows.matching(typed[:end])
             best = min(best, time.perf_counter() - started)
         worst = max(worst, best)
-    print(f"worst keystroke {worst * 1000:.2f} ms")
-    assert worst < 0.002
+    assert worst < 0.002, f"worst keystroke {worst * 1000:.2f} ms"
