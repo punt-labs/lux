@@ -133,6 +133,11 @@ class _Game:
         shown = self._scenes.render(request, scope=self._scope)
         assert isinstance(shown, SceneShown), shown
 
+    def close(self) -> None:
+        """Take the board off the process Hub, which later tests share."""
+        cleared = self._scenes.clear(scope=self._scope)
+        assert not isinstance(cleared, OpError), cleared
+
     def update(self, call: dict[str, object]) -> None:
         """Send the call through the ``scene_update`` tool, as this session."""
         patches = cast("list[dict[str, Any]]", call["patches"])
@@ -198,6 +203,7 @@ def game(skill: str) -> Iterator[_Game]:
     playing = _Game(Scope.in_process(connection))
     playing.open(_block(skill, "Open the board"))
     yield playing
+    playing.close()
     hub.on_disconnect(connection)
     drop_session(connection)
 

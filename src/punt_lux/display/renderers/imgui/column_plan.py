@@ -32,8 +32,8 @@ class Column:
         """Return the column's weight when its own width is not being honoured."""
         return self.sizing.min_ems if self.sizing is ColumnSizing.OWN else self.need
 
-    def declare(self, weight: float) -> None:
-        """Declare the column on the open table, stretching by ``weight``."""
+    def set_up(self, weight: float) -> None:
+        """Set up the column on the open table, stretching by ``weight``."""
         if self.sizing is ColumnSizing.FIT:
             fit = int(imgui.TableColumnFlags_.width_fixed.value)
             imgui.table_setup_column("", fit, 0.0)
@@ -41,8 +41,8 @@ class Column:
             stretch = int(imgui.TableColumnFlags_.width_stretch.value)
             imgui.table_setup_column("", stretch, weight)
 
-    def declare_own_width(self) -> None:
-        """Declare the column exactly as wide as its child needs."""
+    def set_up_own_width(self) -> None:
+        """Set up the column exactly as wide as its child needs."""
         fixed = int(imgui.TableColumnFlags_.width_fixed.value)
         width = math.ceil(self.need * imgui.get_text_line_height() - _ROUNDING)
         imgui.table_setup_column("", fixed, width)
@@ -69,38 +69,38 @@ class ColumnRow:
         """Return the width, in text lines, the row's columns need between them."""
         return sum(column.need for column in self.columns)
 
-    def declare(self, room: float) -> None:
-        """Declare the columns on the open table.
+    def set_up(self, room: float) -> None:
+        """Set up the columns on the open table.
 
         ``room`` is the width the table fills, or 0.0 when it was opened at the
         width its columns need.
         """
         sizings = {column.sizing for column in self.columns}
         if not room or ColumnSizing.OWN not in sizings:
-            self._declare_by_need()
+            self._set_up_by_need()
         elif room < self._least_width():
-            self._declare_by_share()
+            self._set_up_by_share()
         elif sizings & {ColumnSizing.STRETCH, ColumnSizing.FILL}:
-            self._declare_own_widths()
+            self._set_up_own_widths()
         elif self._equal_shares_hold(room):
-            self._declare_by_share()
+            self._set_up_by_share()
         else:
-            self._declare_by_need()
+            self._set_up_by_need()
 
-    def _declare_by_need(self) -> None:
+    def _set_up_by_need(self) -> None:
         for column in self.columns:
-            column.declare(column.need)
+            column.set_up(column.need)
 
-    def _declare_by_share(self) -> None:
+    def _set_up_by_share(self) -> None:
         for column in self.columns:
-            column.declare(column.share)
+            column.set_up(column.share)
 
-    def _declare_own_widths(self) -> None:
+    def _set_up_own_widths(self) -> None:
         for column in self.columns:
             if column.sizing is ColumnSizing.OWN:
-                column.declare_own_width()
+                column.set_up_own_width()
             else:
-                column.declare(column.need)
+                column.set_up(column.need)
 
     def _least_width(self) -> float:
         """Return the narrowest table that gives every column its need."""
@@ -268,7 +268,7 @@ class ColumnCursor:
             imgui.ImVec2(outer, 0.0),
         )
         if self._is_open:
-            self._plan.rows[row].declare(room)
+            self._plan.rows[row].set_up(room)
 
     def min_width_ems(self) -> float:
         """Return the width, in text lines, a content-fit window gives the group."""

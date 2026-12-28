@@ -32,12 +32,18 @@ unit_file = Path.home() / ".config/systemd/user" / (unit + ".service")
 def pid():
     return int(pid_file.read_text()) if pid_file.exists() else 0
 
+def is_alive(old):
+    # The process can end between any two looks at it.
+    try:
+        return Path(f"/proc/{{old}}/stat").read_text().split(") ")[1][0] != "Z"
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+
 def stop():
     if old := pid():
-        os.kill(old, signal.SIGTERM)
-        while Path(f"/proc/{{old}}/stat").exists():
-            if Path(f"/proc/{{old}}/stat").read_text().split(") ")[1][0] == "Z":
-                break
+        if is_alive(old):
+            os.kill(old, signal.SIGTERM)
+        while is_alive(old):
             time.sleep(0.02)
         pid_file.unlink()
 
