@@ -11,6 +11,9 @@
   that way. It needs `mcp-proxy`, which installing Lux for Claude Code now adds
   if you do not have it; `lux doctor` says what is wrong. Lux's tools keep their
   direct connection and are no slower.
+- A drawing can be centred in the space it has: set `"align": "center"` on the
+  `draw` element. It stays centred when the frame is resized or the text size
+  changes, and its clickable regions move with it.
 - Named terminal programs can appear in **Projects**. Set `project` in
   `terminals.toml` to choose the checkout and starting directory. Reuse a
   name across checkouts or service folders. The picker distinguishes them.
@@ -26,7 +29,7 @@
   the same time. Each Hub carries its own terminals' bytes on a second
   connection to the Display, separate from the scenes, so a terminal is only ever
   asked of the Hub that owns it, and each reconnects to the same shell. Update
-  the Display and every Hub together for protocol 0.15; `luxd-pty` needs no
+  the Display and every Hub together for protocol 0.16; `luxd-pty` needs no
   restart. A remote Hub still reaches the Display through the SSH-forwarded
   Display socket: this adds no network transport. A terminal's name can still be
   changed only for the Display's own machine.
@@ -99,6 +102,11 @@
 
 ### Changed
 
+- A screenshot now reaches the agent as a picture, wherever the Display runs. An
+  agent on another machine used to get a path it could not open. A screen too large
+  to send is shrunk, and the reply says so. `lux display screenshot` saves the PNG
+  on the machine where you run it and prints that path. Update the Hub and Display
+  together for protocol 0.15.
 - The Display routes terminal input, resize events, output, and snapshots through
   the local Hub's terminal relay. The separate terminal daemon still owns the
   shell processes. Terminals now need the Hub running on the window's machine,

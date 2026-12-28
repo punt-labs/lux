@@ -105,10 +105,11 @@ class DisplayRoutes:
         return self._errors.respond(self._ops.list_frames())
 
     def screenshot(self, identity: WritingIdentity) -> Screenshot:
-        """Capture the next painted frame; the path is on the display host.
+        """Capture the next painted frame and return the picture itself.
 
-        A capture writes a file there, so the caller is resolved as a writer:
-        an identity-less request is challenged before the display is asked.
+        The picture shows everything on the screen, so the caller is resolved as
+        a writer: an identity-less request is challenged before the display is
+        asked.
         """
         ctx: CommandCtx[ScreenshotOps] = CommandCtx(ops=self._ops, identity=identity)
         result = asyncio.run(display_screenshot_command.execute(ctx))

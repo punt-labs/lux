@@ -64,7 +64,7 @@ test('a screenshot refusal that names a restart command reaches the user', async
     assert.equal(result.history, 'display screenshot failed')
   }
   const other = await formatResult('display_screenshot', reply('error: /private/x is full'))
-  assert.match(other.text, /Check the Display/)
+  assert.match(other.text, /Run \/lux\/error-ls to see why\.$/)
   assert.doesNotMatch(other.text, /private/)
 })
 

@@ -4,14 +4,28 @@
 
 from __future__ import annotations
 
-from typing import final
+from typing import Self, final
 
 import OpenGL.GL as GL
 from imgui_bundle import imgui
+from OpenGL.error import GLError
 
 from punt_lux.display.connection.raw_frame import RawFrame
+from punt_lux.kernel.programmer_error import ProgrammerError
 
-__all__ = ["FramebufferCapture"]
+__all__ = ["FramebufferCapture", "ScreenReadError"]
+
+
+class ScreenReadError(Exception):
+    """The back buffer could not be read; the message never holds the pixels."""
+
+    @classmethod
+    def from_cause(cls, cause: Exception) -> Self:
+        """Name the cause's type and GL code, never its text, which can hold pixels."""
+        kind = type(cause).__name__
+        if isinstance(cause, GLError):
+            kind = f"{kind} {cause.err}"
+        return cls(f"the screen could not be read ({kind})")
 
 
 @final
@@ -34,9 +48,18 @@ class FramebufferCapture:
         """Read the whole back buffer at the live framebuffer scale, bottom row first.
 
         Raises:
-            Exception: whatever the GL binding raises; the caller turns it into
-                the query's error reply.
+            ScreenReadError: the read failed, whatever the GL binding raised.
         """
+        try:
+            return FramebufferCapture._read_back_buffer()
+        except ProgrammerError:
+            raise
+        except Exception as exc:
+            # Log the new message only: a traceback would print the cause's text.
+            raise ScreenReadError.from_cause(exc) from exc
+
+    @staticmethod
+    def _read_back_buffer() -> RawFrame:
         io = imgui.get_io()
         scale_x, scale_y = (
             io.display_framebuffer_scale.x,

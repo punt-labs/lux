@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from fastmcp.exceptions import ToolError
+from mcp.types import ImageContent, TextContent
 
 from punt_lux.hub import hub
 from punt_lux.hub.callback_hold import CallbackRouter
@@ -82,6 +83,7 @@ from punt_lux.wire.operations import (
     SceneInspection,
     SceneList,
 )
+from tests.picture_double import picture, picture_payload
 from tests.stub_session_inbox import StubSessionInbox
 
 
@@ -1907,17 +1909,21 @@ class TestListScenesTool:
 class TestScreenshotTool:
     @patch.object(peripherals.require(DISPLAY), "asks")
     @patch.object(DisplayPaths, "is_running", return_value=True)
-    def test_screenshot_returns_the_path_the_display_painted(
+    def test_screenshot_returns_the_picture_the_display_painted(
         self, mock_running: MagicMock, mock_get: MagicMock
     ) -> None:
         client = _mock_client()
         client.asks().connection_id = "d1"  # the dial the reply is attributed to
         client.asks().query.return_value = QueryResponse(
-            method="screenshot", result={"path": "/tmp/lux-screenshots/a.png"}
+            method="screenshot", result=picture_payload()
         )
         mock_get.return_value = client.asks()
 
-        assert screenshot() == "/tmp/lux-screenshots/a.png"
+        image, line = screenshot().content
+        assert isinstance(image, ImageContent)
+        assert image.data == picture().png
+        assert isinstance(line, TextContent)
+        assert line.text == "Lux, 4 x 2"
         client.asks().query.assert_called_once()
         assert client.asks().query.call_args.args[0] == "screenshot"
 
@@ -1934,6 +1940,26 @@ class TestScreenshotTool:
         mock_get.return_value = client.asks()
 
         with pytest.raises(ToolError, match="already waiting"):
+            screenshot()
+
+    @patch.object(DisplayPaths, "is_running", return_value=False)
+    def test_a_stopped_display_is_named_with_how_to_start_it(
+        self, mock_running: MagicMock
+    ) -> None:
+        with pytest.raises(ToolError, match="Run `lux display start` on its machine"):
+            screenshot()
+
+    @patch.object(peripherals.require(DISPLAY), "asks")
+    @patch.object(DisplayPaths, "is_running", return_value=True)
+    def test_a_late_reply_says_to_try_again(
+        self, mock_running: MagicMock, mock_get: MagicMock
+    ) -> None:
+        client = _mock_client()
+        client.asks().connection_id = "d1"
+        client.asks().query.return_value = None  # no reply within the wait
+        mock_get.return_value = client.asks()
+
+        with pytest.raises(ToolError, match=r"took too long\. Try again"):
             screenshot()
 
 

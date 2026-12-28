@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.inbox import Inbox
     from punt_lux.display.connection.outbox import Outbox
-    from punt_lux.display.connection.screenshot_writer import ScreenshotWriter
+    from punt_lux.display.connection.screenshot_encoder import ScreenshotEncoder
     from punt_lux.display.connection.terminal_links import TerminalLinks
     from punt_lux.wire.model import Message
 
@@ -30,8 +30,8 @@ class OutboxApplier:
     """Carries out each outbox value.
 
     A value is a reply, an interaction offer, a stop, a captured screenshot, or a
-    terminal-link request. A captured screenshot is written by the screenshot
-    writer's own worker, which posts the reply when the PNG is done.
+    terminal-link request. A captured screenshot is encoded by the screenshot
+    encoder's own worker, which posts the reply when the PNG is done.
 
     A ``Reply`` goes to its generation; a value for a client that has gone is
     dropped by ``send``. An ``Interaction`` is offered to whichever client declared
@@ -47,7 +47,7 @@ class OutboxApplier:
     _send: Callable[[ClientGeneration, Message, float], None]
     _offer: Callable[[Interaction, float], tuple[InteractionOutcome, ...]]
     _terminal: TerminalLinks
-    _screenshots: ScreenshotWriter
+    _screenshots: ScreenshotEncoder
     __slots__ = ("_inbox", "_offer", "_outbox", "_screenshots", "_send", "_terminal")
 
     def __new__(
@@ -58,7 +58,7 @@ class OutboxApplier:
         send: Callable[[ClientGeneration, Message, float], None],
         offer: Callable[[Interaction, float], tuple[InteractionOutcome, ...]],
         terminal: TerminalLinks,
-        screenshots: ScreenshotWriter,
+        screenshots: ScreenshotEncoder,
     ) -> Self:
         self = super().__new__(cls)
         self._outbox = outbox

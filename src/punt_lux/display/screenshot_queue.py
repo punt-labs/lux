@@ -1,7 +1,7 @@
 """ScreenshotQueue -- one capture per frame, read before the swap, written elsewhere.
 
 The drawn frame is in the back buffer only until the swap, so the pixels are
-read in ``before_swap`` and handed to the connection side unencoded: it writes
+read in ``before_swap`` and handed to the connection side unencoded: it encodes
 the PNG and replies to the requester's generation, so the render thread never
 encodes. A read that fails is answered at once. One request waits at a time; a
 request that arrives while another waits is answered at once with an error, never
@@ -14,13 +14,10 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.framebuffer_capture import FramebufferCapture
-from punt_lux.kernel.programmer_error import ProgrammerError
+from punt_lux.display.framebuffer_capture import FramebufferCapture, ScreenReadError
 from punt_lux.wire.model import QueryResponse
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.display.handoff import Handoff
@@ -38,17 +35,13 @@ class ScreenshotQueue:
 
     _handoff: Handoff
     _record_error: ErrorRecorder
-    _directory: Path
     _waiting: ClientGeneration | None  # None = no screenshot waits for the next frame
-    __slots__ = ("_directory", "_handoff", "_record_error", "_waiting")
+    __slots__ = ("_handoff", "_record_error", "_waiting")
 
-    def __new__(
-        cls, record_error: ErrorRecorder, handoff: Handoff, directory: Path
-    ) -> Self:
+    def __new__(cls, record_error: ErrorRecorder, handoff: Handoff) -> Self:
         self = super().__new__(cls)
         self._handoff = handoff
         self._record_error = record_error
-        self._directory = directory
         self._waiting = None
         return self
 
@@ -66,7 +59,7 @@ class ScreenshotQueue:
     def before_swap(self) -> None:
         """Read the frame just drawn for the waiting requester, while GL_BACK holds it.
 
-        The pixels go to the connection side to be written; a read that fails is
+        The pixels go to the connection side to be encoded; a read that fails is
         answered now with its error.
         """
         generation = self._waiting
@@ -75,15 +68,13 @@ class ScreenshotQueue:
         self._waiting = None
         try:
             frame = FramebufferCapture.read_frame()
-        except ProgrammerError:
-            raise
-        except Exception as exc:  # the reply carries the failure
-            logger.exception("Screenshot read failed")
-            self._handoff.reply(generation, self._failed_screenshot(exc))
+        except ScreenReadError as exc:
+            logger.error("Screenshot failed: %s", exc)
+            self._handoff.reply(generation, self._failed_screenshot(str(exc)))
             return
-        self._handoff.post_screenshot(generation, frame, self._directory)
+        self._handoff.post_screenshot(generation, frame)
 
-    def _failed_screenshot(self, exc: Exception) -> QueryResponse:
+    def _failed_screenshot(self, reason: str) -> QueryResponse:
         """Record the failure in the display's log; the reply that carries it."""
-        self._record_error("error", str(exc), _METHOD)
-        return QueryResponse(method=_METHOD, error=str(exc))
+        self._record_error("error", reason, _METHOD)
+        return QueryResponse(method=_METHOD, error=reason)

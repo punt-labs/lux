@@ -216,7 +216,7 @@ Terminals:
 - `terminal_relay_lifecycle` — the retired terminal byte relay: pairing and
   closing the two legs of each connection.
 - `terminal_tunnel_lifecycle` — the stream each Hub opens to the Display for its
-  terminals: dial, adoption, replacement and teardown (DES-163).
+  terminals: dial, adoption, replacement and teardown (DES-164).
 - `pty_attach`, `pty_child`, `pty_credit`, `pty_daemon`, `pty_peer`,
   `pty_restart` — the terminal daemon: attach, child reaping, viewer credit,
   lifetime, peers and restart.

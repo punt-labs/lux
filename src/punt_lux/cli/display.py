@@ -26,12 +26,10 @@ from punt_lux.commands import (
     Ctx,
     DisplayInfoOps,
     DisplayModeOps,
-    ScreenshotOps,
     ThemeOps,
     WindowOps,
     display_get_theme,
     display_info,
-    display_screenshot,
     display_window_get,
 )
 from punt_lux.commands.display_perf import display_perf
@@ -131,19 +129,6 @@ def window(
     flags = OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet)
     ctx: Ctx[WindowOps] = _ambient_ctx()
     run(display_window_get(ctx), flags)
-
-
-@display_app.command("screenshot")
-def screenshot(
-    *,
-    json_out: JsonFlag = False,
-    verbose: VerboseFlag = False,
-    quiet: QuietFlag = False,
-) -> None:
-    """Capture the next painted frame to a PNG on the display host."""
-    flags = OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet)
-    ctx: Ctx[ScreenshotOps] = _ambient_ctx()
-    run(display_screenshot(ctx), flags)
 
 
 @display_app.command("serve")

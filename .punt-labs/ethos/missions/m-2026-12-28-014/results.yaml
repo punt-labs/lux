@@ -1,0 +1,171 @@
+results:
+    - mission: m-2026-12-28-014
+      round: 1
+      created_at: "2026-12-28T12:28:34Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_display.py
+          added: 11
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/client/display.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/display_probe.py
+          added: 47
+          removed: 5
+        - path: plugins/opencode/README.md
+          added: 2
+          removed: 2
+        - path: plugins/opencode/src/presentation.ts
+          added: 3
+          removed: 3
+        - path: plugins/opencode/src/preview.ts
+          added: 12
+          removed: 80
+        - path: plugins/opencode/src/results.ts
+          added: 20
+          removed: 22
+        - path: plugins/opencode/test/boundaries.test.ts
+          added: 6
+          removed: 4
+        - path: plugins/opencode/test/preview.test.ts
+          added: 39
+          removed: 124
+        - path: plugins/opencode/test/results.test.ts
+          added: 1
+          removed: 1
+        - path: src/punt_lux/cli/display.py
+          added: 0
+          removed: 15
+        - path: src/punt_lux/cli/display_screenshot.py
+          added: 58
+          removed: 0
+        - path: src/punt_lux/cli/screenshot_folder.py
+          added: 59
+          removed: 0
+        - path: src/punt_lux/cli/services.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/commands/display_screenshot.py
+          added: 22
+          removed: 13
+        - path: src/punt_lux/display/client_queries.py
+          added: 1
+          removed: 6
+        - path: src/punt_lux/display/connection/connection_loop.py
+          added: 11
+          removed: 8
+        - path: src/punt_lux/display/connection/outbox_applier.py
+          added: 5
+          removed: 5
+        - path: src/punt_lux/display/connection/raw_frame.py
+          added: 42
+          removed: 8
+        - path: src/punt_lux/display/connection/screenshot_captured.py
+          added: 2
+          removed: 5
+        - path: src/punt_lux/display/handoff.py
+          added: 3
+          removed: 7
+        - path: src/punt_lux/display/render_loop.py
+          added: 0
+          removed: 1
+        - path: src/punt_lux/display/screenshot_queue.py
+          added: 5
+          removed: 11
+        - path: src/punt_lux/operations/display_control.py
+          added: 10
+          removed: 7
+        - path: src/punt_lux/rest/display.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/tools/read_tools.py
+          added: 18
+          removed: 9
+      evidence:
+        - name: 'tests/test_screenshot_reaches_the_caller.py failed before the fix (ValueError: not enough values to unpack), passes after'
+          status: pass
+        - name: 'touched Python tests, .tmp/pytest-final.xml: 16088 run, 1 failed (guard test on the attribute name capture), fixed; tests/wire, tests/cli, whole-path and import tests then passed'
+          status: pass
+        - name: make type, ruff, check-oo, check-coupling, check-suppressions, check-layers, check-docstrings, check-comments
+          status: pass
+        - name: 'OpenCode plugin: npm run check; npm test 200 of 200 (.tmp/opencode-test.txt)'
+          status: pass
+        - name: 'demo stack, 20 captures: round trip median 104.9 ms on main, 83.4 ms here; frame p95 50.0 to 43.2 ms; p99 60.2 to 47.5 ms; slow frames 25 to 2 (one run each)'
+          status: pass
+      open_questions:
+        - DES-104 in DESIGN.md still says the Display writes the PNG and returns a path; it needs an amendment.
+      prose: |
+        Commits: d1f4e154 (Display, Hub, MCP, command line, shrinking, in one commit
+        because the first could not pass the gates sooner), b5ac131a (OpenCode), 52a331a7 (two error texts and the method rename).
+        First commit landed about 28 minutes after the contract was created.
+
+        Outside the write set: tests/test_tools.py, tests/test_protocol.py,
+        tests/picture_double.py, and the ratchet baselines and audit logs. The
+        baselines were written only by make update-oo and make update-coupling; the
+        commit hook refuses a commit without them. To satisfy must-improve, two
+        identical arrival loops in connection_loop.py became one method
+        (complexity excess 6 to 5). The screenshot command has its own CLI module
+        because cli/display.py would otherwise exceed the import cap.
+
+        OpenCode: the base64 picture travels from the plugin server to the terminal
+        over plugin RPC so the thumbnail fits the terminal. Not tried in a real
+        OpenCode, which the contract forbids.
+
+        Not done: nothing shrunk was measured on a real large screen; shrinking is
+        covered by unit test only.
+    - mission: m-2026-12-28-014
+      round: 2
+      created_at: "2026-12-28T13:04:27Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: src/punt_lux/display/connection/raw_frame.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/display/framebuffer_capture.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/display/screenshot_queue.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/cli/screenshot_folder.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/commands/_faults.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/tools/read_tools.py
+          added: 0
+          removed: 0
+        - path: plugins/opencode/src/results.ts
+          added: 0
+          removed: 0
+      evidence:
+        - name: new tests failed before the fixes and pass after (16 Python and 3 plugin, then 4 Python and 1 plugin for the two added points)
+          status: pass
+        - name: 'long run .tmp/pytest-round2.xml: 16102 run, 1 failed (framebuffer test expected the old exception type); fixed, then tools, folder, framebuffer, queue, whole-path, characterization and capture-name guard tests passed'
+          status: pass
+        - name: OpenCode npm run check passes; npm test 201 of 201 (.tmp/opencode-test.txt)
+          status: pass
+        - name: mypy, pyright, ruff, check-oo, check-coupling, check-suppressions, check-layers
+          status: pass
+        - name: '4K photo screen encode: 7.26 s before, 1.92 s after (one run each, shrunk to fit)'
+          status: pass
+        - name: 'installed.mjs and permission.mjs: node --check only, not run because they start OpenCode'
+          status: skip
+        - name: '6016x3384 encode time: not measured, the command used env and was denied'
+          status: skip
+      open_questions:
+        - '6016x3384 is unmeasured: run uv run --frozen --extra display python .tmp/encode_times.py. If it nears 5 s the capture still times out there.'
+      prose: |
+        Commit 0ea9a9d9. The failed GL read is now caught inside FramebufferCapture,
+        which raises ScreenReadError naming only the type and GL code, because the
+        linter rejects a broad except that logs no traceback. Ratchet baselines were
+        written by make update-oo and make update-coupling. The slow test allows 3.5 s.

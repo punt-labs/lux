@@ -180,7 +180,6 @@ class RenderLoop:
             scenes=self._scenes,
             geometry=self._imgui_renderer_factory.geometry.recorder,
             settings=self._settings,
-            screenshot_dir=self._socket_path.parent / "screenshots",
         )
         self._painter = FramePainter(
             addressing=self._addressing,

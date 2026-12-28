@@ -15,7 +15,10 @@ around to move a frame.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Self, final
+
+from pydantic import ValidationError
 
 from punt_lux.operations.display_reply import DisplayReplied
 from punt_lux.wire.operations.common import OpError
@@ -35,6 +38,8 @@ if TYPE_CHECKING:
     from punt_lux.operations.display_port import DisplayPort
 
 __all__ = ["DisplayControlOperations"]
+
+logger = logging.getLogger(__name__)
 
 
 @final
@@ -76,19 +81,22 @@ class DisplayControlOperations:
         return data if isinstance(data, OpError) else WindowSettings.from_payload(data)
 
     def screenshot(self) -> Screenshot | OpError:
-        """Capture the display's next painted frame to a PNG on the display host.
+        """Capture the display's next painted frame as a PNG.
 
         The display answers this query one frame late, after the swap that paints
-        it, so a bounded reply is the frame as presented. The path is on the
-        display's host; a caller on another machine cannot open it.
+        it, so a bounded reply is the frame as presented. The picture itself comes
+        back, so a caller on another machine can see it.
         """
         payload = self._port.query("screenshot", {}).resolve()
         if isinstance(payload, OpError):
             return payload
-        path = payload.get("path")
-        if not isinstance(path, str) or not path:
-            return OpError(code="fault", reason="screenshot reply carried no path")
-        return Screenshot(path=path)
+        try:
+            return Screenshot.model_validate(payload)
+        except ValidationError as exc:
+            # The model hides its input, so this names the checks and no picture.
+            logger.warning("Screenshot reply refused: %s", exc)
+            reason = "screenshot reply carried no valid picture"
+            return OpError(code="fault", reason=reason)
 
     def ping(self, wait: float | None = None) -> Pong | OpError:
         """Round-trip a ping bounded by ``wait`` seconds; return the elapsed time.
