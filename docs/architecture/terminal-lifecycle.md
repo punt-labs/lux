@@ -36,11 +36,14 @@ removal of its window.
 
 The helper is a *client* of its daemon, over the daemon's local socket,
 authenticated by same-user peer credentials. The Display does not dial that
-socket. It dials the local Hub's `~/.punt-labs/lux/terminal-relay.sock`, and the
-Hub opens one connection to the daemon for each connection it accepts. The relay
-copies bytes both ways without reading them, so the stream protocol runs between
-the Display and the daemon. Both legs check same-user peer credentials, and the
-Hub closes one leg when the other ends.
+socket. Each Hub dials the Display a second time, with a `terminal` connect,
+and pipes that stream to one connection to its own daemon
+(`hub/terminal_tunnel.py`). The tunnel copies bytes both ways without reading
+them, so the stream protocol runs between the Display and the daemon. The Display
+asks for a session only on its owning Hub's stream. The Display admits the dial
+through the same identity gates as a Hub's content connection, the daemon leg
+checks same-user peer credentials, and the Hub closes one leg when the other
+ends.
 
 ## 2. Identity
 

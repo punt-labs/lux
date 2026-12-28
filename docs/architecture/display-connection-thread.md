@@ -46,8 +46,8 @@ is the only thread that reads or writes a socket. It owns:
   Invariant 1);
 - `FrameAcceptance` (`connection/frame_acceptance.py`): the expected sequence
   number per socket, and the accepts and rejections (section 6);
-- `TerminalLink` (`connection/terminal_link.py`): the terminal relay socket
-  and its buffers (section 8).
+- `TerminalLinks` (`connection/terminal_links.py`): one `TerminalLink` per Hub,
+  each holding the terminal stream that Hub opened and its buffers (section 8).
 
 No module under `display/connection/` imports `imgui_bundle`, `OpenGL`,
 `display.replica` or `display.renderers`.
@@ -232,12 +232,14 @@ scenes among the dial's unaccepted frames (`AcceptLedger.scene_ids()`,
 
 ## 8. Terminal daemon connection
 
-The Display reaches the terminal daemon through the local Hub's relay,
-`~/.punt-labs/lux/terminal-relay.sock` (`hub/terminal_relay.py`); it does not
-dial the daemon's socket. The link is split across the threads.
+The Display reaches each terminal daemon through that daemon's own Hub. The Hub
+opens a second connection with a `terminal` connect (`hub/terminal_tunnel.py`);
+once it passes the identity gates, `ConnectionLoop` stops reading it as a client
+and hands the socket to that Hub's `TerminalLink`. The Display dials nothing. The
+link is split across the threads.
 
-- `TerminalLink` (connection thread): dials the relay on demand, reads the
-  daemon's frames, writes input, and redials.
+- `TerminalLink` (connection thread): takes the offered stream on demand, reads
+  the daemon's frames, writes input, and reports a missing or lost stream by Hub.
 - `PoolLink` (`display/terminal/pool_link.py`, render thread): tracks whether
   the link is wanted and up, and posts the render thread's requests.
 
@@ -280,7 +282,7 @@ startup deadline and runs the render loop. So:
 
 **Stop.** `ConnectionThread.stop()` sets its stopped flag, posts `Stop`, wakes
 the loop and joins for `STOP_JOIN_SECONDS` (3 s). On its way out the thread
-closes its clients, the cross-host listener and the terminal link. The socket
+closes its clients, the cross-host listener and the terminal links. The socket
 path is then unlinked and the pid file removed. The connection thread is a
 daemon thread, so a wedged one never keeps the process alive.
 

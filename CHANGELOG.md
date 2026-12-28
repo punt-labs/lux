@@ -12,8 +12,14 @@
   interactive without a separate row of buttons. A drawing with regions needs
   a click handler and is refused without one. Update the Hub and Display
   together for protocol 0.13. The terminal protocol has not changed.
-- The Hub exposes a private Unix socket for relaying terminal traffic to the
-  separate terminal daemon without sharing the scene transport.
+- One window shows live terminals from the local Hub and from remote Hubs at
+  the same time. Each Hub carries its own terminals' bytes on a second
+  connection to the Display, separate from the scenes, so a terminal is only ever
+  asked of the Hub that owns it, and each reconnects to the same shell. Update
+  the Display and every Hub together for protocol 0.15; `luxd-pty` needs no
+  restart. A remote Hub still reaches the Display through the SSH-forwarded
+  Display socket: this adds no network transport. A terminal's name can still be
+  changed only for the Display's own machine.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
   file lists such as `eza --icons` use. The icons come with Lux, so no font needs
   installing. Pomicons and Weather Icons are left out: they draw as boxes, or on
@@ -133,6 +139,9 @@
 
 ### Fixed
 
+- A terminal opened under a remote Hub no longer fails with "unknown session".
+  Terminal errors now name the Hub, including when it has no terminal
+  connection to the Display.
 - The terminal daemon and its menu helper show as `luxd-pty` and `luxd-pty-menu`
   in `ps` and `pgrep`. On macOS the installer now finds a running terminal daemon
   and updates it, or says that it was not restarted.

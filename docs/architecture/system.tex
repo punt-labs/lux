@@ -94,8 +94,8 @@ service) and \path{packages/punt-lux-client/src/punt_lux/} (\texttt{kernel/},
 \texttt{wire/}, \texttt{client/}, \texttt{applets/}).
 
 The Display does not dial \tool{luxd-pty}. Terminal input, resize events, output
-and snapshots cross the local Hub's terminal relay
-(\S\ref{sec:terminal-relay}); \tool{luxd-pty} owns the shells.
+and snapshots cross a connection the owning Hub opens to the Display
+(\S\ref{sec:terminal-tunnel}); \tool{luxd-pty} owns the shells.
 
 \texttt{lux terminal restart} keeps the sessions (ADR-0011). It signals the
 daemon, which writes its state to a private, unlinked file and runs the
@@ -173,7 +173,7 @@ luxd-display: SceneReplica -> ImGui -> wrapped handler
 luxd-hub: HubInteractionDispatch -> real handler
                       -> mark dirty -> replicate scene
 
-luxd-display <- terminal-relay.sock -> luxd-hub: TerminalRelay
+luxd-display <- display.sock (kind=terminal) - luxd-hub: TerminalTunnel
                                            <- luxd-pty.sock -> luxd-pty
 \end{lstlisting}
 
@@ -1308,28 +1308,25 @@ Screenshots, menus, UI introspection, menu-before-scene replication and the
 Display PID/dial restart proof are Display-only. The registry defines no audio
 endpoint; Vox plays audio itself.
 
-\subsection{The Terminal Relay}\label{sec:terminal-relay}
+\subsection{The Terminal Tunnel}\label{sec:terminal-tunnel}
 
-While it runs, luxd listens on \path{~/.punt-labs/lux/terminal-relay.sock}, mode
-\texttt{0600} (\modpath{hub/terminal\_relay.py}, started by
-\modpath{hub/hub\_lifespan.py}). For each connection it accepts, it dials
-\tool{luxd-pty}'s socket, \path{~/.punt-labs/lux/pty/luxd-pty.sock} unless
+Each luxd dials its Display a second time with a \msg{ConnectMessage} of kind
+\texttt{terminal} (\modpath{hub/terminal\_tunnel.py}, started by
+\modpath{hub/hub\_lifespan.py}). The Display applies the same identity gates as
+to a content connection, then hands the socket to that Hub's
+\texttt{TerminalLink}. When the Display sends its first bytes, luxd dials its own
+machine's \tool{luxd-pty}, \path{~/.punt-labs/lux/pty/luxd-pty.sock} unless
 \texttt{LUX\_PTY\_SOCKET} in the Hub's environment names another, and copies
-bytes both ways without reading them. Both legs check same-user peer
-credentials, and the end of either leg closes both. The Display's
-\texttt{TerminalLink} dials only the Hub relay, so the hello, frames, flow
-control and snapshots pass between the Display and the daemon unchanged.
-The Display never reads \texttt{LUX\_PTY\_SOCKET} and does not fall back to
-the daemon when the relay is down. The Hub and local terminal CLI and menu
-helper still use the daemon socket.
+bytes both ways without reading them. The hello, frames, flow control and
+snapshots pass between the Display and the daemon unchanged. The Display asks
+for a session only on its owning Hub's stream and never dials a daemon.
 
-A Hub restart closes both relay legs, and the terminal daemon removes the old
-viewer. The Display shows a disconnected banner and drops input until it
-automatically redials the new Hub. It reattaches to the same session in
-\tool{luxd-pty} and restores scrollback and output from a full checkpoint before
-live I/O resumes. The relay is local only; it does not support cross-host
-terminal routing over TCP with mutual TLS. The pairing and closing of the legs
-are modelled in \path{docs/specs/terminal_relay_lifecycle.tex}.
+A Hub restart closes both legs, and the terminal daemon removes the old viewer.
+The Display names the Hub in a disconnected banner and drops input until the new
+Hub dials, then reattaches to the same session and restores scrollback and output
+from a full checkpoint. A remote Hub reaches the Display as its content does,
+through the SSH-forwarded \path{display.sock}; luxd does not dial the mutual TLS
+listener.
 
 \subsection{The Display's Connection Thread}
 
@@ -1338,8 +1335,8 @@ Inside the Display, one \texttt{ConnectionThread}
 client socket (DES-123). It starts at process start, before the window
 exists. It accepts dials, sends \msg{ReadyMessage}, identifies peers, reads
 and decodes frames, and answers pings and the queries that need no render
-state. It also owns the cross-host listener and the terminal relay
-connection. It never imports the replica, ImGui or GL.
+state. It also owns the cross-host listener and the terminal
+streams. It never imports the replica, ImGui or GL.
 
 The render thread paints and applies what the connection thread delivers; it
 never touches a socket. Two typed queues, an inbox and an outbox, carry
@@ -1584,9 +1581,8 @@ is its only client, filesystem permissions protect the socket directory
 (user-only, mode \texttt{0700}), and an oversize or malformed frame
 disconnects the peer rather than crashing the Display.
 
-The terminal relay socket (\S\ref{sec:terminal-relay}) is a further local
-endpoint. It has mode \texttt{0600}, and the relay requires the same user on both
-of its legs.
+A terminal stream (\S\ref{sec:terminal-tunnel}) arrives on the Display socket and
+passes the same gates as any connection; the daemon leg requires the same user.
 
 An opt-in, mutually authenticated TLS listener is implemented as a
 transport component in \modpath{display/cross_host_listener.py}, but is
@@ -1651,7 +1647,7 @@ that historical execution path is not part of the current rendering API.
 
 The following four foundational Z specifications are checked with Spivey's
 \texttt{fuzz} and ProB. Additional lifecycle, visibility, namespacing,
-listen, cross-host and terminal-relay models and their coverage audits are
+listen, cross-host and retired terminal-relay models and their coverage audits are
 indexed in
 \texttt{docs/README.md}. Refinement tests hold the Display's
 \texttt{RenderLoop} to the display-server model.

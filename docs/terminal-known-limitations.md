@@ -5,8 +5,9 @@ with libghostty-vt (see [the ADRs](adr/README.md) and
 [the user guide](user-guide.md#terminals)). This list covers what a polished
 terminal still needs and does not have.
 
-The Display connects to the local Hub's terminal relay, which forwards the
-stream to `luxd-pty`. The Hub stores the scenes that name the sessions and
+Each Hub opens a terminal connection to the Display and forwards it to its own
+`luxd-pty`. A remote Hub depends on the SSH-forwarded Display socket, and its
+terminals cannot be renamed from the Display. The Hub stores the scenes that name the sessions and
 copies terminal bytes without reading them.
 
 **Priority:** P0 blocks wider use; P1 is expected by users of any good

@@ -5,8 +5,8 @@ in the Display, fed by a separate `luxd-pty` service that owns the shells.
 Lux's other settled decisions live in [`DESIGN.md`](../../DESIGN.md) as
 `DES-NNN` entries; DES-106 governs the daemon's sessions.
 
-The Display connects to the local Hub's terminal relay, which forwards terminal
-bytes and input to and from `luxd-pty`'s local Unix socket without reading them.
+Each Hub opens a terminal connection to the Display and forwards terminal bytes
+and input to and from its own `luxd-pty` without reading them.
 The Hub also stores and replicates the scenes that name the sessions.
 
 The code is in `src/punt_lux/display/terminal/` (the Display's replicas and

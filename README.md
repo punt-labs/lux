@@ -229,9 +229,11 @@ To put a program under **Services → your computer → Development**, add
 Programs without a folder stay under **Terminals**.
 
 The Display sends terminal input and resize events and receives terminal output
-and snapshots through the local Hub's `~/.punt-labs/lux/terminal-relay.sock`.
-The Display never connects directly to the terminal daemon. The Hub forwards the
-stream to the separate `luxd-pty` daemon, which owns the shell processes.
+and snapshots over a second connection that the terminal's own Hub opens to the
+Display. The Display never connects directly to the terminal daemon. That Hub
+forwards the stream to its machine's `luxd-pty` daemon, which owns the shell
+processes. A remote Hub reaches the Display as described in
+[the remote display guide](docs/guide-remote-display.md).
 If the Hub restarts, the terminal shows as disconnected and
 drops keystrokes until it reconnects to the same shell and recovers its history.
 

@@ -70,16 +70,17 @@ a private directory. Clients must have the same OS user and negotiate matching
 wire and snapshot versions. Sessions survive client disconnects; stopping the
 service ends them.
 
-The Display does not dial that socket. It connects to the Hub's relay,
-`~/.punt-labs/lux/terminal-relay.sock`, and `luxd-hub` forwards each connection
-to the service. The relay listens for as long as the Hub runs, so terminals
-need both services. If the terminal service is not running, a terminal frame
-shows that it is disconnected, and neither the Display nor the Hub starts it.
-Set `LUX_PTY_SOCKET` in the Hub's environment to relay to a different socket;
+The Display does not dial that socket. `luxd-hub` opens a connection to the
+Display's socket for terminal bytes and, when the Display uses it, a connection
+to the service, and copies between them. It keeps one spare open for as long as
+it runs, so terminals need both services. If either leg is missing, a terminal
+frame names the Hub and says it is disconnected; neither the Display nor the Hub
+starts the service.
+Set `LUX_PTY_SOCKET` in the Hub's environment to forward to a different socket;
 setting it on the Display has no effect. Closing the Display releases its views
 and connection, not the service or its shells.
 
-A Hub restart closes the relayed connections without stopping the shells.
+A Hub restart closes the forwarded connections without stopping the shells.
 The Display shows a disconnected banner and drops keystrokes during the outage.
 It automatically redials the replacement Hub, reattaches to the same session,
 and restores scrollback and output from a full checkpoint before live I/O
