@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Self, final
 
 from starlette.requests import Request
 
 from punt_lux.hub.session_key import SessionKey
+from punt_lux.kernel.claude_process import ClaudeProcess
 from punt_lux.kernel.client_host import ClientHost
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.tools.server import bind_session, unbind_session
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
@@ -17,6 +20,8 @@ if TYPE_CHECKING:
     from punt_lux.hub.mcp_session_manager import LuxSessionManager
 
 __all__ = ["McpAsgiApp"]
+
+logger = logging.getLogger(__name__)
 
 
 @final
@@ -40,9 +45,8 @@ class McpAsgiApp:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Serve the MCP request under its session context."""
         request = Request(scope)
-        session = SessionKey.from_request(request.query_params.get("session_key", ""))
         binding = bind_session(
-            session.value,
+            self._session_key(request),
             ClientHost.of_connection(request),
             TerminalOrigin.from_headers(request.headers),
         )
@@ -50,3 +54,23 @@ class McpAsgiApp:
             await self._manager.handle_request(scope, receive, send)
         finally:
             unbind_session(binding)
+
+    @staticmethod
+    def _session_key(request: Request) -> str:
+        """Return the connection id the request claims.
+
+        A declared Claude Code process wins, so the plugin notice connection can
+        name the same one; else ?session_key=, else a generated handle.
+        """
+        if declared := request.headers.get(ClaudeProcess.HEADER):
+            try:
+                return ClaudeProcess(declared).connection_id
+            except ValueError:
+                logger.warning(
+                    "ignoring a malformed %s header: %s",
+                    ClaudeProcess.HEADER,
+                    PeerText(declared).logged(),
+                )
+        return SessionKey.from_request(
+            request.query_params.get("session_key", "")
+        ).value

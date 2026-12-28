@@ -24,6 +24,7 @@ from starlette.middleware.cors import CORSMiddleware
 from punt_lux.hub.loopback_guard import LoopbackGuard
 from punt_lux.hub.mcp_transport import McpHttpTransport
 from punt_lux.hub.transport_policy import LoopbackTransportPolicy
+from punt_lux.hub.wake_transport import WakeTransport
 from punt_lux.hub.ws_transport import HubListenTransport
 from punt_lux.kernel.hub_defaults import DEFAULT_HUB_PORT
 from punt_lux.kernel.logging_config import process_diagnostics
@@ -44,10 +45,11 @@ def build_app(
     """Build the FastAPI application luxd serves.
 
     A factory so tests can construct the app without uvicorn. The
-    streamable-HTTP MCP leg, the typed REST surface, and the persistent
-    WebSocket listen leg (``/ws``) all mount beside each other on one app.
-    The caller's lifespan is the outer scope, so a session's cleanup
-    cascade still reaches the display through the still-live replicator.
+    streamable-HTTP MCP leg, the typed REST surface, and the
+    WebSocket legs (``/ws`` to listen, ``/wake`` for notices) all mount
+    beside each other on one app. The caller's lifespan is the outer scope,
+    so a session's cleanup cascade still reaches the display through the
+    still-live replicator.
     """
     transport = McpHttpTransport()
 
@@ -77,6 +79,7 @@ def build_app(
     transport.mount(app)
     RestSurface.for_hub().mount(app)
     HubListenTransport.for_hub().mount(app)
+    WakeTransport.for_hub(transport.serves).mount(app)
     return app
 
 
