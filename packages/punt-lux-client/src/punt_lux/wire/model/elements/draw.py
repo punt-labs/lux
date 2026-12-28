@@ -216,10 +216,6 @@ class DrawElement(Element):
             "height": self.height,
             "bg_color": self._bg_color,
             "commands": [cmd.to_dict() for cmd in self._commands],
-            **(
-                {"regions": [region.to_dict() for region in self.regions]}
-                if self.regions
-                else {}
-            ),
+            "regions": [region.to_dict() for region in self.regions],
             "tooltip": self._tooltip,
         }

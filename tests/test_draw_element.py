@@ -312,6 +312,7 @@ class TestLevel5Introspection:
             "height": 300,
             "bg_color": None,
             "commands": [],
+            "regions": [],
             "tooltip": None,
         }
 
