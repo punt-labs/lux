@@ -808,12 +808,22 @@ class TestEncoderFactoryGuard:
         }
 
 
+@pytest.fixture
+def tree_imgui(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """Stand in for ImGui, and for the row spacing worked out from its style."""
+    module = "punt_lux.display.renderers.imgui.tree"
+    fake = MagicMock()
+    monkeypatch.setattr(f"{module}.imgui", fake)
+    monkeypatch.setattr(f"{module}.RowLook", MagicMock())
+    return fake
+
+
 # -- painted geometry: the leaf records a rect through the measuring group ---
 
 
+@pytest.mark.usefixtures("tree_imgui")
 def test_tree_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(geometry_capture, "imgui", FakeGeomImgui())
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.tree.imgui", MagicMock())
     factory = GeomFactory()
     factory.geometry.enter_scene("s1")
 
@@ -830,24 +840,20 @@ def test_tree_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_anonymous_tree_scopes_paint_under_object_identity(
-    monkeypatch: pytest.MonkeyPatch,
+    tree_imgui: MagicMock,
 ) -> None:
-    mock_imgui = MagicMock()
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.tree.imgui", mock_imgui)
     tree = TreeElement(id="", nodes=(TreeNode(label="a"),))
 
     renderer = ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", MagicMock()))
     renderer._paint_widget()
 
-    assert mock_imgui.push_id.call_args_list[0].args[0] == f"anon-{id(tree)}"
-    assert mock_imgui.pop_id.call_count == mock_imgui.push_id.call_count
+    assert tree_imgui.push_id.call_args_list[0].args[0] == f"anon-{id(tree)}"
+    assert tree_imgui.pop_id.call_count == tree_imgui.push_id.call_count
 
 
 def test_two_anonymous_trees_get_distinct_scopes(
-    monkeypatch: pytest.MonkeyPatch,
+    tree_imgui: MagicMock,
 ) -> None:
-    mock_imgui = MagicMock()
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.tree.imgui", mock_imgui)
     factory = cast("ImGuiRendererFactory", MagicMock())
     first = TreeElement(id="", nodes=(TreeNode(label="a"),))
     second = TreeElement(id="", nodes=(TreeNode(label="a"),))
@@ -855,7 +861,7 @@ def test_two_anonymous_trees_get_distinct_scopes(
     ImGuiTreeRenderer(first, factory)._paint_widget()
     ImGuiTreeRenderer(second, factory)._paint_widget()
 
-    scopes = [call.args[0] for call in mock_imgui.push_id.call_args_list]
+    scopes = [call.args[0] for call in tree_imgui.push_id.call_args_list]
     assert scopes[0] != scopes[1]
 
 
