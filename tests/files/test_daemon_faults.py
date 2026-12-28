@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import tempfile
 import time
 from collections.abc import Generator
@@ -164,3 +165,27 @@ def test_a_failing_save_is_logged_once_until_it_has_worked(
 
     assert (first, _said(caplog, "not saved")) == (1, 2)
     assert _said(caplog, "not read") <= 1
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads every folder")
+def test_a_checkout_that_cannot_be_read_keeps_its_entry_and_frame(
+    rig: FilesRig, caplog: pytest.LogCaptureFixture
+) -> None:
+    markers = rig.repo / ".punt-labs"
+    with daemon_in_this_process():
+        rig.choose_entry()
+        until(lambda: rig.shows("page:README.md"))
+        markers.chmod(0)
+        try:
+            time.sleep(1)  # ten polls
+            kept = (rig.has_entry(), rig.shows("page:README.md"))
+        finally:
+            markers.chmod(0o700)
+        rig.disable()
+        until(lambda: not rig.has_entry() and rig.scene() is None)
+
+    warned = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    about = [line for line in warned if "PermissionError" in line]
+    assert kept == (True, True)
+    assert len(about) == 1, warned
+    assert "demo-repo" not in "".join(warned)

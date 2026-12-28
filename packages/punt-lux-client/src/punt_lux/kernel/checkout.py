@@ -88,6 +88,11 @@ class Checkout:
         )
 
     def state(self) -> ActivationState:
+        """Return what the markers say.
+
+        Raises:
+            OSError: a marker cannot be looked for, so nothing can be said.
+        """
         for zone, file, enabled in (
             (SHARED, "opt-out", False),
             (PERSONAL, "disabled", False),
@@ -95,11 +100,20 @@ class Checkout:
             (PERSONAL, "enabled", True),
         ):
             candidate = self.root / zone / file
-            if candidate.exists():
+            if self._is_present(candidate):
                 return ActivationState(enabled, candidate)
         return ActivationState(
             enabled=False, deciding_file=self.root / SHARED / "enabled"
         )
+
+    @staticmethod
+    def _is_present(marker: Path) -> bool:
+        # Path.exists() reads "permission denied" as "no" from Python 3.14.
+        try:
+            marker.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        return True
 
     @property
     def is_linked_worktree(self) -> bool:

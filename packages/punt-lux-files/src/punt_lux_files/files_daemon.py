@@ -9,6 +9,7 @@ from functools import partial
 from typing import Self, final
 
 from punt_lux.client.end_server import EndServer
+from punt_lux.kernel.checkout_roll import CheckoutRoll
 from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.kernel.programmer_error import ProgrammerError
@@ -141,21 +142,27 @@ class FilesDaemon:
 
     async def _sync(self) -> None:
         """Make the Hub's entries and frames match the enabled checkouts."""
-        entries = await asyncio.to_thread(self._listed)
-        wanted = {RepositoryBrowser.scene_id_for(e.root): e for e in entries}
+        roll = await asyncio.to_thread(self._checkouts.current)
+        wanted = self._entries(roll)
+        # What cannot be read is left exactly as it is until it can be told.
+        unreadable = {
+            RepositoryBrowser.scene_id_for(found.checkout.root): found.error
+            for found in roll.unreadable
+        }
         live = await self._hub.scenes()
         held = self._browsers.keys() | self._registered.keys() | live
         for gone in held - set(wanted):
             await self._alone(gone, partial(self._drop, gone))
         for scene_id, entry in wanted.items():
+            if (error := unreadable.get(scene_id)) is not None:
+                self._trouble(scene_id).failed(error)
+                continue
             job = partial(self._serve, scene_id, entry, is_live=scene_id in live)
             await self._alone(scene_id, job)
 
     async def _alone(self, scene_id: str, job: Callable[[], Awaitable[None]]) -> None:
         """Run one checkout's part, so its failure stops no other's."""
-        trouble = self._failing.setdefault(
-            scene_id, TroubleLog(logger, "A checkout is not up to date")
-        )
+        trouble = self._trouble(scene_id)
         try:
             await job()
         except ProgrammerError:
@@ -165,6 +172,11 @@ class FilesDaemon:
             logger.debug("A checkout is not up to date", exc_info=True)
         else:
             trouble.worked()
+
+    def _trouble(self, scene_id: str) -> TroubleLog:
+        return self._failing.setdefault(
+            scene_id, TroubleLog(logger, "A checkout is not up to date")
+        )
 
     async def _drop(self, scene_id: str) -> None:
         await self._hub.forget(scene_id)
@@ -194,8 +206,13 @@ class FilesDaemon:
             await self._show(browser)
         self._registered[scene_id] = entry.label
 
-    def _listed(self) -> tuple[CheckoutEntry, ...]:
-        return CheckoutEntry.naming(self._checkouts.current())
+    @staticmethod
+    def _entries(roll: CheckoutRoll) -> dict[str, CheckoutEntry]:
+        """Name each checkout that is, or may be, enabled, by its scene id."""
+        return {
+            RepositoryBrowser.scene_id_for(entry.root): entry
+            for entry in CheckoutEntry.naming(roll.known)
+        }
 
     def _browser(self, scene_id: str, entry: CheckoutEntry) -> RepositoryBrowser:
         if scene_id not in self._browsers:
@@ -216,9 +233,9 @@ class FilesDaemon:
         """Remember the close, then take the frame down: the Hub leaves that to us."""
         if frame_id not in self._browsers:
             # A close owed from before a restart can arrive ahead of the first sync.
-            for entry in await asyncio.to_thread(self._listed):
-                if RepositoryBrowser.scene_id_for(entry.root) == frame_id:
-                    self._browser(frame_id, entry)
+            roll = await asyncio.to_thread(self._checkouts.current)
+            if (entry := self._entries(roll).get(frame_id)) is not None:
+                self._browser(frame_id, entry)
         if (browser := self._browsers.get(frame_id)) is not None:
             await asyncio.to_thread(browser.close)
         await self._hub.forget(frame_id)

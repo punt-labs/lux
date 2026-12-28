@@ -138,7 +138,7 @@ class FilesService(ServiceManager):
     def _withdraw(self) -> str:
         """Ask the Hub to drop what Files put there; say what happened."""
         try:
-            checkouts = EnabledCheckouts(self._home).current()
+            checkouts = EnabledCheckouts(self._home).current().known
             known = {RepositoryBrowser.scene_id_for(one.root) for one in checkouts}
             asyncio.run(FilesHub(EndServer(self._ignore_end)).withdraw(known))
         except (OSError, ValueError, RuntimeError):

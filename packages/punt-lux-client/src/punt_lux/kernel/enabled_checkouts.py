@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Self, cast, final
 
 from punt_lux.kernel.checkout import Checkout
+from punt_lux.kernel.checkout_roll import CheckoutRoll, UnreadableCheckout
 from punt_lux.kernel.home_paths import LuxHome
 
 __all__ = ["EnabledCheckouts"]
@@ -47,18 +48,23 @@ class EnabledCheckouts:
         """Return the file holding the list."""
         return self._home.root / "checkouts.json"
 
-    def current(self) -> tuple[Checkout, ...]:
-        """Return the listed checkouts that are still enabled.
+    def current(self) -> CheckoutRoll:
+        """Return the listed checkouts that are, or may still be, enabled.
 
         Raises:
             OSError: The list cannot be read.
             ValueError: The list is not a JSON array of paths.
         """
-        return tuple(
-            checkout
-            for folder in self._stored()
-            if self._reportable(checkout := Checkout(Path(folder)))
-        )
+        enabled: list[Checkout] = []
+        unreadable: list[UnreadableCheckout] = []
+        for folder in self._stored():
+            checkout = Checkout(Path(folder))
+            try:
+                if checkout.belongs_on_list:
+                    enabled.append(checkout)
+            except OSError as error:
+                unreadable.append(UnreadableCheckout(checkout, error))
+        return CheckoutRoll(tuple(enabled), tuple(unreadable))
 
     @classmethod
     def sync(cls, checkout: Checkout) -> str:
@@ -85,14 +91,6 @@ class EnabledCheckouts:
         with self._locked():
             others = [entry for entry in self._stored() if entry != folder]
             self._replace([*others, folder] if belongs else others)
-
-    @staticmethod
-    def _reportable(checkout: Checkout) -> bool:
-        try:
-            return checkout.belongs_on_list
-        except OSError as error:
-            logger.warning("Cannot read markers in %s: %s", checkout.root, error)
-            return False
 
     def _stored(self) -> list[str]:
         try:

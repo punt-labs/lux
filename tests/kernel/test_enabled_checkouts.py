@@ -14,6 +14,7 @@ import pytest
 
 from punt_lux.kernel import enabled_checkouts
 from punt_lux.kernel.checkout import Checkout
+from punt_lux.kernel.checkout_roll import CheckoutRoll
 from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
 from punt_lux.kernel.home_paths import LuxHome
 
@@ -48,7 +49,7 @@ def enabled(root: Path) -> Checkout:
 
 
 def test_no_list_reports_nothing(listing: EnabledCheckouts) -> None:
-    assert listing.current() == ()
+    assert listing.current().known == ()
     assert not listing.path.exists()
 
 
@@ -60,7 +61,7 @@ def test_an_entry_without_its_marker_or_folder_is_not_reported(
         assert EnabledCheckouts.sync(checkout) == ""
     (unmarked.root / MARKER).unlink()
     shutil.rmtree(gone.root)
-    assert listing.current() == (kept,)
+    assert listing.current() == CheckoutRoll(enabled=(kept,))
 
 
 def test_a_checkout_that_stops_qualifying_is_removed(
