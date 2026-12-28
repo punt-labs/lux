@@ -6,12 +6,12 @@ from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from punt_lux.display.theme.name_field import NameField
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.stream.rename_request import Renamed, RenameRequest
 
 if TYPE_CHECKING:
     from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
     from punt_lux.display.tiling.frame_port import FramePort
-    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
 __all__ = ["TerminalEdit", "TerminalNaming"]
@@ -146,7 +146,9 @@ class TerminalNaming:
     def _send(self, edit: TerminalEdit) -> None:
         edit.sent()
         answer = partial(self._answered, edit)
-        self._port.rename(edit.terminal.session, edit.field.text, answer)
+        self._port.rename(
+            HubScopedKey(edit.frame.hub, edit.terminal.session), edit.field.text, answer
+        )
 
     def _answered(self, edit: TerminalEdit, reply: RenameAnswer) -> None:
         """Take the daemon's word; the name it took shows even if the field left."""

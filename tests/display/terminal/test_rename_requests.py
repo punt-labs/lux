@@ -16,6 +16,7 @@ from punt_lux.display.terminal.rename_requests import RenameRequests
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.rename_request import RenameRefused
 from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
+from tests.display.connection.connection_harness import HUB
 
 if TYPE_CHECKING:
     from punt_lux.wire.stream.frames import Frame
@@ -38,7 +39,7 @@ def test_a_lost_daemon_answers_each_rename_still_waiting_once() -> None:
 def test_a_rename_with_no_daemon_is_refused_and_not_sent() -> None:
     heard: list[RenameAnswer] = []
     handoff = Handoff.detached()
-    pool = RemotePool(handoff)
+    pool = RemotePool(handoff, HUB)
 
     with patch.object(RenameRequests, "send") as send:
         pool.rename("s1", "Deploys", heard.append)
@@ -54,7 +55,7 @@ def test_a_connection_that_drops_after_return_refuses_the_rename_as_lost() -> No
     with patch.object(
         AttachmentRequests, "ready", new_callable=PropertyMock, return_value=True
     ):
-        pool = RemotePool(Handoff.detached())
+        pool = RemotePool(Handoff.detached(), HUB)
         pool.wear("dark")
         pool.rename("s1", "Deploys", heard.append)
 
@@ -68,7 +69,7 @@ def test_a_connection_that_drops_after_return_refuses_the_rename_as_lost() -> No
 
 
 def test_a_terminal_waiting_to_connect_names_the_service_in_plain_words() -> None:
-    session = RemoteSession("s1", lambda _frame: None)
+    session = RemoteSession("s1", lambda _frame: None, host="okinos")
 
     assert session.status.endswith(": connecting to the terminal service")
 

@@ -23,6 +23,7 @@ from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.wire.stream.frames import Frame, FrameKind
+from tests.display.connection.connection_harness import HUB, terminal_requests
 
 
 @pytest.fixture
@@ -34,9 +35,9 @@ def pool_and_peers() -> Iterator[tuple[RemotePool, MagicMock, Handoff]]:
         requests.ready = False
         requests.due.return_value = ()
         handoff = Handoff.detached()
-        pool = RemotePool(handoff)
+        pool = RemotePool(handoff, HUB)
         pool.wear("dark")
-        handoff.outbox.drain()
+        terminal_requests(handoff)
         try:
             yield pool, requests, handoff
         finally:
@@ -72,7 +73,7 @@ class TestRemotePoolReplies:
 
         requests.receive.side_effect = ready_reply
         pool.apply(TerminalFrames(1, (Frame(0, FrameKind.DATA, b"hello"),)))
-        assert TerminalEstablished() in handoff.outbox.drain()
+        assert TerminalEstablished() in terminal_requests(handoff)
 
     @pytest.mark.parametrize("ready", [False, True])
     def test_reply_without_session_does_not_register_a_channel(
@@ -94,7 +95,7 @@ class TestRemotePoolReplies:
         requests.receive.assert_called_once_with(b"reply")
         requests.attach.assert_not_called()
         assert TerminalDropped(2, "unexpected terminal channel", False) in (
-            handoff.outbox.drain()
+            terminal_requests(handoff)
         )
 
     def test_attach_reply_registers_the_session_channel(
@@ -152,7 +153,7 @@ class TestRemotePoolReplies:
         existing_receive.assert_called_once_with(output)
         pending_receive.assert_not_called()
         assert TerminalDropped(2, "duplicate terminal channel", False) in (
-            handoff.outbox.drain()
+            terminal_requests(handoff)
         )
 
     def test_invalid_reply_asks_the_connection_thread_to_redial(
@@ -162,7 +163,7 @@ class TestRemotePoolReplies:
         pool.get("shell")
         requests.receive.side_effect = ValueError("invalid")
         pool.apply(TerminalFrames(1, (Frame(0, FrameKind.DATA, b"invalid"),)))
-        assert TerminalDropped(2, "invalid", False) in handoff.outbox.drain()
+        assert TerminalDropped(2, "invalid", False) in terminal_requests(handoff)
 
     def test_the_link_going_down_disconnects_every_session(
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
@@ -190,7 +191,7 @@ class TestLinkRequests:
         pool, _requests, handoff = pool_and_peers
         pool.get("one")
         pool.get("two")
-        assert handoff.outbox.drain() == (TerminalWanted(1),)
+        assert terminal_requests(handoff) == (TerminalWanted(1),)
 
     def test_a_new_connection_says_hello(
         self, pool_and_peers: tuple[RemotePool, MagicMock, Handoff]
@@ -227,7 +228,7 @@ class TestHelloRefusal:
         self, refusing_pool: tuple[RemotePool, RemoteSession, Handoff]
     ) -> None:
         _pool, _session, handoff = refusing_pool
-        assert TerminalDropped(2, _REASON, True) in handoff.outbox.drain()
+        assert TerminalDropped(2, _REASON, True) in terminal_requests(handoff)
 
     def test_the_failure_notice_keeps_the_refused_sessions_failed(
         self, refusing_pool: tuple[RemotePool, RemoteSession, Handoff]

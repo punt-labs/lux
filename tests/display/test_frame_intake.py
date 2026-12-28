@@ -5,8 +5,13 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 from punt_lux.display.connection.arrivals import ConnectionsFailed
-from punt_lux.display.connection.link_arrivals import TerminalFrames, TerminalUp
+from punt_lux.display.connection.link_arrivals import (
+    HubTerminalArrival,
+    TerminalFrames,
+    TerminalUp,
+)
 from punt_lux.display.frame_intake import FrameIntake
+from tests.display.connection.connection_harness import HUB
 
 
 def _intake() -> tuple[FrameIntake, MagicMock, MagicMock]:
@@ -22,7 +27,8 @@ def _intake() -> tuple[FrameIntake, MagicMock, MagicMock]:
 
 def test_terminal_arrivals_go_to_the_terminal_pool() -> None:
     intake, arrivals, terminals = _intake()
-    up, frames = TerminalUp(1), TerminalFrames(1, ())
+    up = HubTerminalArrival(HUB, TerminalUp(1))
+    frames = HubTerminalArrival(HUB, TerminalFrames(1, ()))
     intake.apply(up)
     intake.apply(frames)
     assert [c.args[0] for c in terminals.apply.call_args_list] == [up, frames]

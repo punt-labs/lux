@@ -287,21 +287,17 @@ def test_competing_hub_does_not_remove_live_hub_metadata(
         async with first.run(app):
             port = 8430
             pid = first.record_listening(port)
-            assert paths.terminal_relay_socket.is_socket()
 
             competitor = HubLifespan(HubPaths(paths.dir))
-            with pytest.raises(OSError, match="terminal relay is live"):
-                async with competitor.run(app):
-                    pytest.fail("competing Hub started")
+            async with competitor.run(app):
+                pass  # it stops without ever having listened
 
             assert paths.read_port() == port
             assert paths.pid_file.recorded_pid() == pid
             assert paths.is_running()
-            assert paths.terminal_relay_socket.is_socket()
 
         assert not paths.port_path.exists()
         assert not paths.pid_path.exists()
-        assert not paths.terminal_relay_socket.exists()
         for thread in threading.enumerate():
             if thread.name == "hub-machine-name":
                 await asyncio.to_thread(thread.join, 5.0)

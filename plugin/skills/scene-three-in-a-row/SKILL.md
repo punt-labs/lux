@@ -152,8 +152,9 @@ square gets `"regions": []`. Here the user took 4 and you took 0:
 ### When the game ends
 
 If the user's move ends the game (a win, or the ninth square), make no reply:
-patch only their square and the ending. Either way, the ending goes in that same
-`scene_update`:
+patch only their square and the ending. If your reply wins, patch both squares
+and the ending, and do not say it is the user's turn. Either way, the ending goes
+in that same `scene_update`:
 
 - Set `status` to `You win!`, `<name> wins` or `Draw`.
 - After a win, light the three winning squares:

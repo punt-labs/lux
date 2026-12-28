@@ -20,6 +20,7 @@ from punt_lux.terminal.snapshot import tracked_terminal
 from punt_lux.terminal.snapshot_encoding import SnapshotEncoding
 from punt_lux.wire.model import ThemeMessage
 from punt_lux.wire.model.identity import HubId
+from tests.display.connection.connection_harness import HUB
 
 
 def test_an_open_terminal_turns_white_with_light(
@@ -73,7 +74,7 @@ def test_a_colour_the_program_set_itself_survives_a_theme_change() -> None:
 
 
 def test_a_terminal_opened_after_the_change_wears_it() -> None:
-    pool = RemotePool(Handoff.detached())
+    pool = RemotePool(Handoff.detached(), HUB)
     white = LuxTheme.light().terminal
     pool.wear("light")
 

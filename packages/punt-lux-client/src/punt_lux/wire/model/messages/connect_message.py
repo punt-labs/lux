@@ -45,7 +45,7 @@ class ConnectMessage:
     """
 
     name: str
-    kind: Literal["hub", "test"]
+    kind: Literal["hub", "test", "terminal"]
     hub_id: str
     protocol: str = PROTOCOL_VERSION
     type: Literal["connect"] = "connect"
@@ -87,10 +87,12 @@ class ConnectMessage:
         return value
 
     @staticmethod
-    def _require_kind(d: dict[str, Any]) -> Literal["hub", "test"]:
+    def _require_kind(d: dict[str, Any]) -> Literal["hub", "test", "terminal"]:
         kind = d.get("kind")
         if kind == "hub":
             return "hub"
+        if kind == "terminal":
+            return "terminal"
         if kind == "test":
             return "test"
         err = f"ConnectMessage missing or invalid 'kind' field: {kind!r}"
