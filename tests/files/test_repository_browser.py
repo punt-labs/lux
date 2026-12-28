@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from collections.abc import Callable, Iterator
 from operator import methodcaller
 from pathlib import Path
@@ -26,7 +27,14 @@ from punt_lux_files.repository_browser import RepositoryBrowser
 
 
 def _git(*args: str, cwd: Path) -> None:
-    subprocess.run(("/usr/bin/env", "git", *args), cwd=cwd, check=True)
+    identity = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+    command = ("/usr/bin/env", "git", *identity, *args)
+    subprocess.run(command, cwd=cwd, check=True)
+
+
+_needs_any_name = pytest.mark.skipif(
+    sys.platform == "darwin", reason="macOS refuses a name that is not UTF-8"
+)
 
 
 @pytest.fixture
@@ -340,6 +348,7 @@ def test_a_colon_link_to_nothing_visible_reveals_nothing(
     )
 
 
+@_needs_any_name
 def test_a_link_to_a_name_that_cannot_be_sent_is_refused(
     browser: RepositoryBrowser, repo: Path
 ) -> None:
@@ -351,6 +360,7 @@ def test_a_link_to_a_name_that_cannot_be_sent_is_refused(
     )
 
 
+@_needs_any_name
 def test_a_refused_unsendable_name_leaves_no_history(
     browser: RepositoryBrowser, repo: Path
 ) -> None:

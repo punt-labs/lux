@@ -54,7 +54,8 @@ class FilesRig:
     def __new__(cls, home: Path, port: int = 0) -> Self:
         self = super().__new__(cls)
         self._port, self._home = port, home
-        self._repo = home / "demo-repo"
+        # Lux knows a checkout by its real path, and macOS links /tmp.
+        self._repo = home.resolve() / "demo-repo"
         self._daemon = None
         self._write_repo()
         (home / ".punt-labs/lux").mkdir(parents=True, mode=0o700)
