@@ -14,6 +14,7 @@ from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.launcher_menu import LauncherMenu
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.session_watch import SessionWatch
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 from punt_lux.wire.stream.launcher_changes import (
     LauncherAddRequest,
     LauncherRemoveRequest,
@@ -96,8 +97,9 @@ def test_the_menu_follows_an_add_and_a_remove(
 
     exchange.ask(LauncherAddRequest(2, "naps", "sleep 30"))
     asyncio.run(menu.publish())
-    callbacks.register.assert_any_await("launcher:naps", "naps (added)")
+    entry = "launcher:" + LauncherCallback.key("naps", "", "")
+    callbacks.register.assert_any_await(entry, "naps (added)")
     exchange.ask(LauncherRemoveRequest(3, "naps"))
     asyncio.run(menu.publish())
 
-    callbacks.unregister.assert_awaited_once_with("launcher:naps")
+    callbacks.unregister.assert_awaited_once_with(entry)

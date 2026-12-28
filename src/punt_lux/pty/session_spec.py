@@ -36,7 +36,7 @@ class SessionSpec:
             "name": self.name,
             "request": self.request.to_dict(),
             "command": self.launcher.command,
-            "cwd": self.launcher.cwd,
+            "cwd": self.launcher.project or self.launcher.cwd,
             "hosts": list(self.launcher.hosts),
         }
 

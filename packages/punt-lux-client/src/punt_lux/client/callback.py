@@ -35,6 +35,7 @@ class CallbackAccessor:
         *,
         leading: bool = False,
         folder: str = "",
+        project: str = "",
     ) -> Ok | OpError:
         """Register a menu callback for this session.
 
@@ -45,6 +46,7 @@ class CallbackAccessor:
                 (``Mod+Return``); empty for none.
             leading: List this command above the session's others.
             folder: Host menu folder for a named terminal program.
+            project: Absolute checkout path for a project launcher.
         """
         return await asyncio.to_thread(
             self._rest.register_callback,
@@ -54,6 +56,7 @@ class CallbackAccessor:
             shortcut,
             leading=leading,
             folder=folder,
+            project=project,
         )
 
     async def unregister(self, callback_id: str) -> Ok | OpError:

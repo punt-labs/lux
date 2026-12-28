@@ -65,13 +65,57 @@ def _exercise_folders(port: int, state: Path) -> None:
     until(lambda: len(_local_ids(port)) == 3, timeout=8)
     running = set(_local_ids(port))
     path.write_text(entries.replace("Tools", "Development"))
-    until(lambda: "Tools" not in _folders(port), timeout=8)
+    until(lambda: _folders(port).get("Development") == ["Editor", "Files"], timeout=8)
+    assert "Tools" not in _folders(port)
     assert _folders(port)["Development"] == ["Editor", "Files"]
-    assert leaf_id(port, "Files") == leaf
+    # The old destination must no longer dispatch a queued click.
+    assert leaf_id(port, "Files") != leaf
+    assert hub_callback_router.route(CallbackInvocation.from_menu_id(leaf)) != "routed"
     path.write_text(entries.replace('folder="Tools"\n', ""))
-    until(lambda: "Development" not in _folders(port), timeout=8)
+    until(lambda: "Files" in _folders(port).get("Terminals", []), timeout=8)
     assert _folders(port) == {"Terminals": ["New terminal", "Editor", "Files", "Plain"]}
     assert set(_local_ids(port)) == running
+
+
+def _exercise_projects(port: int, state: Path) -> None:
+    roots = (state / "lux", state / "biff")
+    for root in roots:
+        root.mkdir()
+    (state / "terminals.toml").write_text(
+        "".join(
+            f'[[launcher]]\nname="Git"\nproject="{root}"\ncommand="pwd > launched"\n'
+            for root in roots
+        )
+    )
+    until(
+        lambda: (
+            "Projects" in http_get(port, "/menus")
+            or "problem" in http_get(port, "/menus")
+        ),
+        timeout=8,
+    )
+    until(lambda: http_get(port, "/menus").count('"Git"') == 2, timeout=8)
+    menus = json.loads(http_get(port, "/menus"))["menus"]
+    leaves = {
+        project["label"]: leaf["id"]
+        for menu in menus
+        if menu["label"] == "Projects"
+        for project in menu["items"]
+        for leaf in project["items"]
+        if leaf["label"] == "Git"
+    }
+    assert set(leaves) == {"lux", "biff"}
+    assert _folders(port) == {"Terminals": ["New terminal"]}
+    for root in roots:
+        leaf = CallbackInvocation.from_menu_id(leaves[root.name])
+        assert hub_callback_router.route(leaf) == "routed"
+        _check_directory(root)
+
+
+def _check_directory(root: Path) -> None:
+    marker = root / "launched"
+    until(lambda: marker.exists() and bool(marker.read_text()), timeout=8)
+    assert Path(marker.read_text().strip()).samefile(root)
 
 
 def test_daemon_registers_menu_before_any_terminal_and_services_click() -> None:
@@ -116,6 +160,7 @@ def test_daemon_registers_menu_before_any_terminal_and_services_click() -> None:
             )
             until(lambda: len(set(_local_ids(port))) == 2, timeout=8)
             _exercise_folders(port, state)
+            _exercise_projects(port, state)
             assert process.poll() is None
         finally:
             if process.poll() is None:

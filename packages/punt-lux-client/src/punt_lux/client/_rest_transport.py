@@ -247,6 +247,7 @@ class _RestTransport:
         *,
         leading: bool = False,
         folder: str = "",
+        project: str = "",
     ) -> Ok | OpError:
         """Register a menu callback through ``POST /menus/callbacks``.
 
@@ -256,7 +257,13 @@ class _RestTransport:
         """
         request = RegisterCallbackRequest.parse(
             CallbackFields(
-                callback_id, label, frame_id, shortcut, leading=leading, folder=folder
+                callback_id,
+                label,
+                frame_id,
+                shortcut,
+                leading=leading,
+                folder=folder,
+                project=project,
             )
         )
         if isinstance(request, OpError):

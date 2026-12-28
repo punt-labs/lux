@@ -21,6 +21,7 @@ from punt_lux.pty.menu_entry import MenuEntryPoint
 from punt_lux.pty.menu_listener import TerminalMenu
 from punt_lux.pty.menu_process import MenuProcess
 from punt_lux.wire.operations import OpError
+from punt_lux.wire.stream.launcher_callback import LauncherCallback
 from tests.pty.fake_daemon import FakeDaemon
 
 REAL_SLEEP = asyncio.sleep  # a patched sleep replaces asyncio.sleep itself
@@ -61,8 +62,8 @@ def test_the_menu_lists_new_terminal_then_each_launcher() -> None:
     asyncio.run(entries.publish())
     assert client.callback.register.await_args_list == [
         call("terminal", "New terminal", shortcut="Mod+Return", leading=True),
-        call("launcher:htop", "htop"),
-        call("launcher:lazygit", "lazygit"),
+        call("launcher:" + LauncherCallback.key("htop", "", ""), "htop"),
+        call("launcher:" + LauncherCallback.key("lazygit", "", ""), "lazygit"),
     ]
     assert daemon.started == []
 

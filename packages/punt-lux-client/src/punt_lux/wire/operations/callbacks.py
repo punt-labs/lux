@@ -42,6 +42,7 @@ class RegisterCallbackRequest(BaseModel):
                 shortcut=raw.shortcut,
                 leading=raw.leading,
                 folder=raw.folder,
+                project=raw.project,
             )
         except ValidationError as exc:
             return OpError.from_validation(exc)

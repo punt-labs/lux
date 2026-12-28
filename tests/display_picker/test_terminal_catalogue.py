@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from punt_lux.display.picker.picker_selection import PickerSelection
 from punt_lux.display.picker.terminal_catalogue import TerminalCatalogue
 from punt_lux.display.replica.projects_tree import ProjectsTree
 from punt_lux.wire.stream.launcher_callback import LauncherCallback
@@ -53,6 +54,43 @@ def test_folder_keeps_named_program_in_picker_with_its_own_shell() -> None:
     atlas, pembroke = _read(payloads).hosts
     assert [x.label for x in atlas.launchers] == ["Shell", "Pi"]
     assert [x.label for x in pembroke.launchers] == ["Shell"]
+
+
+def test_same_name_in_two_projects_keeps_its_key_when_one_disappears() -> None:
+    def read(*projects: str) -> TerminalCatalogue:
+        payloads = services(atlas=())
+        payloads.append(
+            {
+                "label": "Projects",
+                "items": [
+                    {
+                        "host": "atlas",
+                        "label": project,
+                        "items": [
+                            {
+                                "id": item_id("atlas", f"launcher:{project}"),
+                                "label": "Git",
+                            }
+                        ],
+                    }
+                    for project in projects
+                ],
+            }
+        )
+        return _read(payloads)
+
+    both = read("biff", "lux")
+    selection = PickerSelection()
+    selection.begin(both, "atlas")
+    selection.pick_launcher(1)
+    selection.refresh(read("lux"))
+    with pytest.raises(LookupError):
+        _ = selection.chosen
+    assert {app.label for app in both.hosts[0].launchers} == {
+        "Shell",
+        "Git · biff",
+        "Git · lux",
+    }
 
 
 def test_the_problems_entry_is_no_launcher() -> None:

@@ -54,7 +54,9 @@ class Registration:
         return cls("registered", write)
 
     @classmethod
-    def refused(cls, outcome: Literal["superseded", "declined"]) -> Self:
+    def refused(
+        cls, outcome: Literal["superseded", "declined", "invalid_project"]
+    ) -> Self:
         """Represent a rejected registration and its reason."""
         return cls(outcome, None)
 
