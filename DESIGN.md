@@ -12800,3 +12800,31 @@ cannot reach that machine's disk, and Claude Code keeps the original itself.
 5120 x 2880; one full of photos takes about 2 s at that size. The Hub and
 Display must be updated together. A picture costs the agent more context than a
 path did.
+
+## DES-164: Each Hub Opens Its Own Terminal Stream to the Display
+
+**Status:** PROPOSED (PL-2728)
+
+**Problem.** The Display reached terminals only through the local Hub's relay, so
+a session owned by another Hub was asked of the wrong daemon and failed as
+"unknown session".
+
+**Decision.** Every Hub, local or remote, dials the Display a second time with a
+`terminal` connect through the same socket and identity gates as its content, and
+pipes that stream to its own `luxd-pty`. The Display keeps one link and one
+replica pool per Hub. There is no other terminal path and no fallback.
+`terminal-relay.sock` is removed. Terminal bytes stay off the scene connection,
+and `/ws` viewers never see a stream. Protocol 0.16. A Hub's link and pool are
+dropped once it holds no connection and no scene shows its terminals.
+
+**Alternatives.** *Forward each Hub's relay socket over SSH*: a second forward per
+host and a second path to choose between. *A direct Display-to-`luxd-pty`
+connection*: bypasses the Hub. *Wire the mutual-TLS dialer first*: separate work;
+this path uses whatever carries the Hub's content.
+
+**Consequences.** A remote Hub still depends on the SSH-forwarded Display socket.
+A same-user client that claims a Hub's identity can replace that Hub's terminal
+stream, the trust a content connection already has. Renaming stays limited to the
+Display's own machine. `docs/specs/terminal_tunnel_lifecycle.tex` models the
+tunnel's lifecycle and `terminal_hub_retirement.tex` the dropping of a departed
+Hub's state; `terminal_relay_lifecycle` describes the retired relay.

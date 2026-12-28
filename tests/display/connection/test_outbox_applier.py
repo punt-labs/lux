@@ -17,7 +17,10 @@ from punt_lux.display.connection.delivery_report import (
     InteractionOutcome,
 )
 from punt_lux.display.connection.inbox import Inbox
-from punt_lux.display.connection.link_requests import TerminalWanted
+from punt_lux.display.connection.link_requests import (
+    HubTerminalRequest,
+    TerminalWanted,
+)
 from punt_lux.display.connection.outbound import Interaction, Reply, Stop
 from punt_lux.display.connection.outbox import Outbox
 from punt_lux.display.connection.outbox_applier import OutboxApplier
@@ -169,7 +172,7 @@ def test_a_failing_offer_propagates(setup: _Setup) -> None:
 
 
 def test_a_terminal_request_goes_to_the_terminal_link(setup: _Setup) -> None:
-    request = TerminalWanted(4)
+    request = HubTerminalRequest(HUB, TerminalWanted(4))
     setup.outbox.post(request)
     setup.applier.apply(0.0)
     setup.terminal.apply.assert_called_once_with(request)

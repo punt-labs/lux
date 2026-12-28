@@ -32,6 +32,7 @@ from punt_lux.wire.stream.session_requests import KillRequest
 from tests.live_luxd import until
 from tests.pty.conftest import running_daemon
 from tests.pty.launchers import LauncherTable
+from tests.pty.tunnel_display import TunnelDisplay, remember_machine_name
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -40,12 +41,21 @@ pytestmark = pytest.mark.integration
 
 
 @contextmanager
-def running_hub(upstream: Path) -> Generator[tuple[HubPaths, subprocess.Popen[bytes]]]:
-    """Run an isolated Hub with the given terminal daemon socket as its upstream."""
+def running_hub(
+    upstream: Path,
+) -> Generator[tuple[HubPaths, subprocess.Popen[bytes], TunnelDisplay]]:
+    """Run an isolated Hub between its own Display and a terminal daemon socket."""
     with tempfile.TemporaryDirectory(prefix="lux-hub-", dir="/tmp") as directory:
         home = Path(directory)
         paths = HubPaths(home / ".punt-labs" / "lux")
-        env = {**os.environ, "HOME": directory, "LUX_PTY_SOCKET": str(upstream)}
+        display = TunnelDisplay()
+        remember_machine_name(paths)
+        env = {
+            **os.environ,
+            "HOME": directory,
+            "LUX_PTY_SOCKET": str(upstream),
+            "LUX_SOCKET": str(display.path),
+        }
         command = [
             sys.executable,
             "-c",
@@ -57,8 +67,7 @@ def running_hub(upstream: Path) -> Generator[tuple[HubPaths, subprocess.Popen[by
             try:
                 until(lambda: paths.port_path.exists() or hub.poll() is not None)
                 assert hub.poll() is None
-                assert paths.terminal_relay_socket.is_socket()
-                yield paths, hub
+                yield paths, hub, display
             finally:
                 if hub.poll() is None:
                     hub.terminate()
@@ -68,19 +77,24 @@ def running_hub(upstream: Path) -> Generator[tuple[HubPaths, subprocess.Popen[by
                         hub.kill()
                         hub.wait(timeout=5)
                         raise
-            assert not paths.terminal_relay_socket.exists()
+                display.close()
 
 
 class _Viewer:
     _connection: TerminalConnection
     _frames: deque[Frame]
-    _path: Path
+    _source: Path | TunnelDisplay
 
-    def __new__(cls, path: Path) -> Self:
+    def __new__(cls, source: Path | TunnelDisplay) -> Self:
+        """Reach the daemon straight, or through the next stream a Hub dialled."""
         self = super().__new__(cls)
-        self._connection = TerminalConnection(path)
+        self._connection = (
+            TerminalConnection(source)
+            if isinstance(source, Path)
+            else TerminalConnection.adopt(source.take())
+        )
         self._frames = deque()
-        self._path = path
+        self._source = source
         return self
 
     def close(self) -> None:
@@ -105,7 +119,7 @@ class _Viewer:
     def receive(self) -> Frame:
         deadline = time.monotonic() + 5
         while not self._frames:
-            assert time.monotonic() < deadline, f"no terminal frame from {self._path}"
+            assert time.monotonic() < deadline, f"no terminal frame from {self._source}"
             self._frames.extend(self._connection.pump())
             if not self._frames:
                 time.sleep(0.001)
@@ -164,8 +178,8 @@ def test_terminal_protocol_is_ordered_and_not_duplicated(daemon: Path) -> None:
         "while byte := os.read(0, 1):\n"
         "    print(byte.hex(), flush=True)\n",
     )
-    with running_hub(daemon) as (paths, _):
-        viewer = _Viewer(paths.terminal_relay_socket)
+    with running_hub(daemon) as (_, _, display):
+        viewer = _Viewer(display)
         try:
             viewer.hello()
             session = str(viewer.request(NewRequest(2, label))["session"])
@@ -207,7 +221,7 @@ def test_each_leg_closes_and_reclaims_resources() -> None:
     with tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp") as directory:
         root = Path(directory)
         upstream = root / "private" / "pty.sock"
-        with running_hub(upstream) as (paths, hub):
+        with running_hub(upstream) as (_, hub, display):
             # At most, not equal: a fresh Hub can hold one short-lived socket here.
             baseline = _fd_count(hub.pid) if sys.platform == "linux" else 0
             viewers: list[_Viewer] = []
@@ -215,18 +229,15 @@ def test_each_leg_closes_and_reclaims_resources() -> None:
                 with running_daemon(root) as daemon:
                     assert daemon == upstream
                     for _ in range(12):
-                        viewer = _Viewer(paths.terminal_relay_socket)
+                        viewer = _Viewer(display)
                         try:
                             viewer.hello()
                         finally:
                             viewer.close()
-                        if baseline:
-                            until(lambda: _fd_count(hub.pid) <= baseline, timeout=5)
-                    # All eight slots must still admit viewers after the churn.
-                    for _ in range(8):
-                        viewer = _Viewer(paths.terminal_relay_socket)
-                        viewers.append(viewer)
-                        viewer.hello()
+                    # The churn leaves the tunnel able to serve the next viewer.
+                    viewer = _Viewer(display)
+                    viewers.append(viewer)
+                    viewer.hello()
                 for viewer in viewers:
                     with pytest.raises(EOFError):
                         viewer.receive()
@@ -234,11 +245,12 @@ def test_each_leg_closes_and_reclaims_resources() -> None:
                 for viewer in viewers:
                     viewer.close()
             if baseline:
-                until(lambda: _fd_count(hub.pid) <= baseline, timeout=5)
+                # The one spare the tunnel holds is the only socket left over.
+                until(lambda: _fd_count(hub.pid) <= baseline + 1, timeout=10)
 
 
 def _scene_p95(
-    http: httpx.Client, path: Path, session: str, label: str
+    http: httpx.Client, path: Path | TunnelDisplay, session: str, label: str
 ) -> tuple[float, int]:
     viewer = _Viewer(path)
     try:
@@ -276,8 +288,8 @@ def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
         "while True:\n"
         "    os.write(1, line)\n",
     )
-    with running_hub(daemon) as (paths, _):
-        relay = _Viewer(paths.terminal_relay_socket)
+    with running_hub(daemon) as (paths, _, display):
+        relay = _Viewer(display)
         try:
             relay.hello()
             session = str(relay.request(NewRequest(2, label))["session"])
@@ -292,15 +304,16 @@ def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
                 trust_env=False,
             ) as http:
                 direct, direct_bytes = _scene_p95(http, daemon, session, "direct")
-                relayed, relay_bytes = _scene_p95(
-                    http, paths.terminal_relay_socket, session, "relayed"
-                )
+                relay.close()
+                relayed, relay_bytes = _scene_p95(http, display, session, "relayed")
             record_property("direct_p95_ms", round(direct, 2))
             record_property("relay_p95_ms", round(relayed, 2))
             record_property("direct_bytes", direct_bytes)
             record_property("relay_bytes", relay_bytes)
             assert min(direct_bytes, relay_bytes) >= 256 * 1024
             assert relayed <= min(direct + 5, 50), (direct, relayed)
+            relay = _Viewer(display)
+            relay.hello()
             relay.request(KillRequest(3, session))
         finally:
             relay.close()

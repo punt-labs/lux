@@ -366,6 +366,7 @@ class RenderLoop:
         """Render a scene's elements inside a frame."""
         ws = self._scenes.widget_state_for(scene_id, frame.hub)
         self._imgui_renderer_factory.enter_scene(frame.hub, scene_id, ws)
+        TerminalActivity.painting(frame.hub)
         # The outbox stamps the Hub and scene onto any interaction naming neither;
         # without naming this scene, clicks would carry a prior frame's.
         self._outbox.painting(self._scenes.scene_key(frame.hub, scene_id))

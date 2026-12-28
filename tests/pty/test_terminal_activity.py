@@ -15,6 +15,7 @@ from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
+from tests.display.connection.connection_harness import HUB
 
 LONG_QUIET_S = 5.0
 
@@ -23,7 +24,7 @@ def _idling_after_pump(
     phase: RemotePhase | None, *, busy: bool, quiet_for: float
 ) -> bool:
     now = 100.0 + quiet_for
-    pool = RemotePool(Handoff.detached())
+    pool = RemotePool(Handoff.detached(), HUB)
     if phase is not None:
         session = pool.get("t1")
         session._phase = phase
@@ -33,7 +34,7 @@ def _idling_after_pump(
         pool._link.note_output()
     params = SimpleNamespace(fps_idling=SimpleNamespace(enable_idling=True))
     with (
-        patch.object(RemoteSessions, "_pool", pool),
+        patch.object(RemoteSessions, "_pools", pool),
         patch.object(pool, "_last_output_at", 100.0),
         patch(
             "punt_lux.display.terminal.remote_pool.time.monotonic",
@@ -88,7 +89,7 @@ def test_hidden_session_stops_pinning_full_frame_rate() -> None:
     removed; without the shown-recency gate a shell sitting at a prompt would
     hold the display at full frame rate forever.
     """
-    session = RemoteSession("t1", lambda _frame: None)
+    session = RemoteSession("t1", lambda _frame: None, host="okinos")
     session._phase = RemotePhase.READY
     with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=100.0):
         session.mark_shown()  # painted at t=100
@@ -99,14 +100,16 @@ def test_hidden_session_stops_pinning_full_frame_rate() -> None:
 
 def test_recently_shown_but_not_yet_live_session_does_not_pin() -> None:
     """A CONNECTING session on screen must not pin: no output can arrive yet."""
-    session = RemoteSession("t1", lambda _frame: None)  # phase CONNECTING
+    session = RemoteSession(
+        "t1", lambda _frame: None, host="okinos"
+    )  # phase CONNECTING
     with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=100.0):
         session.mark_shown()
     assert not session.pins_frame_rate(100.1)
 
 
 def test_hidden_session_lets_the_pool_idle() -> None:
-    pool = RemotePool(Handoff.detached())
+    pool = RemotePool(Handoff.detached(), HUB)
     session = pool.get("t1")
     session._phase = RemotePhase.READY
     with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=100.0):

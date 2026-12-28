@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.wire.model import Message
+    from punt_lux.wire.model.hub_id import HubId
 
 __all__ = ["FrameDecision", "FrameHandler"]
 
@@ -23,13 +24,15 @@ class FrameDecision:
     (a stale Hub a new one preempts). ``replies`` go back to the sender at once,
     in order. ``arrivals`` go to the render thread, in order. ``keep_open`` is
     false when the peer must be dropped (a refusal the protocol ends the
-    connection on).
+    connection on). ``terminal_of`` names the Hub whose terminal bytes the
+    sender's socket carries from now on: the loop stops reading it as a client.
     """
 
     ends: tuple[ClientGeneration, ...] = ()
     replies: tuple[Message, ...] = ()
     arrivals: tuple[Arrival, ...] = ()
     keep_open: bool = True
+    terminal_of: tuple[HubId, ...] = ()
 
 
 class FrameHandler(Protocol):

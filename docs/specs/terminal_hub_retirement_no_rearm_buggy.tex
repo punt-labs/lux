@@ -1,0 +1,195 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Departed Hub Retirement: no rearm control}
+\date{}
+\maketitle
+
+A control of \texttt{terminal\_hub\_retirement.tex}: a departure is told once, so R1 must be reachable.
+
+\begin{zed}
+  BIT ::= yes | no \\
+  LINK ::= none | closed | idle | replicas \\
+  POOL ::= absent | present \\
+  REQUEST ::= wantIdle | wantReplicas | release \\
+  NOTE ::= offered | departed
+\end{zed}
+
+\section{State}
+
+The schema states the types only: the invariants are goals that must be
+unreachable.
+
+\begin{schema}{Retirement}
+  content, spare, conn, told, scene : BIT \\
+  link : LINK \\
+  pool : POOL \\
+  reqs : \seq REQUEST \\
+  notes : \seq NOTE
+\end{schema}
+
+\begin{schema}{Init}
+  Retirement
+\where
+  content = no \land spare = no \land conn = no \\
+  told = no \land scene = no \\
+  link = none \land pool = absent \\
+  reqs = \langle\rangle \land notes = \langle\rangle
+\end{schema}
+
+\section{The Hub}
+
+\begin{schema}{ContentConnects}
+  \Delta Retirement
+\where
+  content = no \land content' = yes \\
+  spare' = spare \land conn' = conn \land told' = told \land scene' = scene \\
+  link' = link \land pool' = pool \land reqs' = reqs \land notes' = notes
+\end{schema}
+
+The Hub stopped, or the Display ended its scene connection.
+
+\begin{schema}{ContentEnds}
+  \Delta Retirement
+\where
+  content = yes \land content' = no \\
+  spare' = spare \land conn' = conn \land told' = told \land scene' = scene \\
+  link' = link \land pool' = pool \land reqs' = reqs \land notes' = notes
+\end{schema}
+
+The Hub offers a stream when it holds no other.
+
+\begin{schema}{HubOffers}
+  \Delta Retirement
+\where
+  content = yes \land spare = no \land conn = no \land \# notes < 3 \\
+  spare' = yes \land told' = no \\
+  link' = \IF link = none \THEN closed \ELSE link \\
+  notes' = notes \cat \langle offered \rangle \\
+  content' = content \land conn' = conn \land scene' = scene \\
+  pool' = pool \land reqs' = reqs
+\end{schema}
+
+\begin{schema}{StreamEnds}
+  \Delta Retirement
+\where
+  spare = yes \lor conn = yes \\
+  spare' = no \land conn' = no \\
+  content' = content \land told' = told \land scene' = scene \\
+  link' = link \land pool' = pool \land reqs' = reqs \land notes' = notes
+\end{schema}
+
+\section{The connection thread}
+
+\begin{schema}{ApplyWant}
+  \Delta Retirement
+\where
+  reqs \neq \langle\rangle \land head~reqs \neq release \\
+  link' = \IF head~reqs = wantIdle \THEN idle \ELSE replicas \\
+  told' = told \land reqs' = tail~reqs \\
+  content' = content \land spare' = spare \land conn' = conn \\
+  scene' = scene \land pool' = pool \land notes' = notes
+\end{schema}
+
+A release closes the stream in use and keeps a spare.
+
+\begin{schema}{ApplyRelease}
+  \Delta Retirement
+\where
+  reqs \neq \langle\rangle \land head~reqs = release \\
+  link' = closed \land conn' = no \land told' = told \land reqs' = tail~reqs \\
+  content' = content \land spare' = spare \\
+  scene' = scene \land pool' = pool \land notes' = notes
+\end{schema}
+
+\begin{schema}{Adopt}
+  \Delta Retirement
+\where
+  link \in \{idle, replicas\} \land spare = yes \\
+  spare' = no \land conn' = yes \\
+  content' = content \land told' = told \land scene' = scene \\
+  link' = link \land pool' = pool \land reqs' = reqs \land notes' = notes
+\end{schema}
+
+\begin{schema}{TellDeparture}
+  \Delta Retirement
+\where
+  link \neq none \land content = no \land spare = no \land conn = no \\
+  told = no \land \# notes < 3 \\
+  told' = yes \land notes' = notes \cat \langle departed \rangle \\
+  content' = content \land spare' = spare \land conn' = conn \\
+  scene' = scene \land link' = link \land pool' = pool \land reqs' = reqs
+\end{schema}
+
+\begin{schema}{DropLink}
+  \Delta Retirement
+\where
+  link = closed \land content = no \land spare = no \land conn = no \\
+  told = yes \\
+  link' = none \land told' = no \\
+  content' = content \land spare' = spare \land conn' = conn \\
+  scene' = scene \land pool' = pool \land reqs' = reqs \land notes' = notes
+\end{schema}
+
+\section{The render thread}
+
+A scene of the Hub, connected or not, shows a terminal; a missing pool is made
+first.
+
+\begin{schema}{SceneShows}
+  \Delta Retirement
+\where
+  scene = no \land \# reqs < 3 \\
+  scene' = yes \land pool' = present \\
+  reqs' = \IF pool = absent
+    \THEN reqs \cat \langle wantIdle, wantReplicas \rangle
+    \ELSE reqs \cat \langle wantReplicas \rangle \\
+  content' = content \land spare' = spare \land conn' = conn \\
+  told' = told \land link' = link \land notes' = notes
+\end{schema}
+
+The last terminal element left: the pool releases and asks for an idle link.
+
+\begin{schema}{SceneGoes}
+  \Delta Retirement
+\where
+  scene = yes \land \# reqs < 3 \\
+  scene' = no \land reqs' = reqs \cat \langle release, wantIdle \rangle \\
+  content' = content \land spare' = spare \land conn' = conn \\
+  told' = told \land link' = link \land pool' = pool \land notes' = notes
+\end{schema}
+
+\begin{schema}{TakeOffered}
+  \Delta Retirement
+\where
+  notes \neq \langle\rangle \land head~notes = offered \land \# reqs < 4 \\
+  pool' = present \land notes' = tail~notes \\
+  reqs' = \IF pool = absent \THEN reqs \cat \langle wantIdle \rangle \ELSE reqs \\
+  content' = content \land spare' = spare \land conn' = conn \\
+  told' = told \land scene' = scene \land link' = link
+\end{schema}
+
+\begin{schema}{RetirePool}
+  \Delta Retirement
+\where
+  notes \neq \langle\rangle \land head~notes = departed \\
+  pool = present \land scene = no \land \# reqs < 4 \\
+  pool' = absent \land reqs' = reqs \cat \langle release \rangle \\
+  notes' = tail~notes \\
+  content' = content \land spare' = spare \land conn' = conn \\
+  told' = told \land scene' = scene \land link' = link
+\end{schema}
+
+\begin{schema}{KeepPool}
+  \Delta Retirement
+\where
+  notes \neq \langle\rangle \land head~notes = departed \\
+  pool = absent \lor scene = yes \\
+  notes' = tail~notes \\
+  content' = content \land spare' = spare \land conn' = conn \\
+  told' = told \land scene' = scene \land link' = link \\
+  pool' = pool \land reqs' = reqs
+\end{schema}
+
+\end{document}

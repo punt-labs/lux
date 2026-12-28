@@ -29,7 +29,7 @@ def _refused(reason: str, code: FailureCode = "rejected") -> str:
 
 
 def test_an_older_daemons_refusal_leads_with_the_restart_command() -> None:
-    session = RemoteSession("build-1", lambda _frame: None)
+    session = RemoteSession("build-1", lambda _frame: None, host="okinos")
     session.fail(_refused(_OLD_DAEMON))
     assert len(_OLD_DAEMON) <= STATUS_LIMIT
     assert session.status.startswith("failed: Run `lux terminal restart` on ")
@@ -52,7 +52,7 @@ def test_a_daemon_fault_is_not_blamed_on_its_version() -> None:
 
 
 def test_the_status_line_wraps_inside_a_narrow_terminal_frame() -> None:
-    session = RemoteSession("build-1", lambda _frame: None)
+    session = RemoteSession("build-1", lambda _frame: None, host="okinos")
     session.fail(_refused(_OLD_DAEMON))
     imgui.create_context()
     try:

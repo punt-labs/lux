@@ -4,17 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.connection.link_arrivals import (
-    TerminalDown,
-    TerminalFrames,
-    TerminalUp,
-)
+from punt_lux.display.connection.link_arrivals import HubTerminalArrival
 
 if TYPE_CHECKING:
     from punt_lux.display.arrival_applier import ArrivalApplier
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.handoff import Handoff
-    from punt_lux.display.terminal.remote_pool import RemotePool
+    from punt_lux.display.terminal.remote_pools import RemotePools
     from punt_lux.display.window_lifecycle import WindowLifecycle
 
 __all__ = ["FrameIntake"]
@@ -24,7 +20,7 @@ __all__ = ["FrameIntake"]
 class FrameIntake:
     """Drains the handoff's inbox, once at the top of each frame.
 
-    Terminal link arrivals go to the terminal pool that owns that link; every
+    Terminal link arrivals go to the pool of the Hub that owns that link; every
     other arrival goes to the applier.
 
     It also forwards the window's opening and closing to the process lifecycle.
@@ -34,7 +30,7 @@ class FrameIntake:
 
     _handoff: Handoff
     _arrivals: ArrivalApplier
-    _terminals: RemotePool
+    _terminals: RemotePools
     _lifecycle: WindowLifecycle
     _is_first_frame: bool
     __slots__ = (
@@ -50,7 +46,7 @@ class FrameIntake:
         *,
         handoff: Handoff,
         arrivals: ArrivalApplier,
-        terminals: RemotePool,
+        terminals: RemotePools,
         lifecycle: WindowLifecycle,
     ) -> Self:
         self = super().__new__(cls)
@@ -76,7 +72,7 @@ class FrameIntake:
 
     def apply(self, arrival: Arrival) -> None:
         """Apply one arrival the connection thread handed over."""
-        if isinstance(arrival, TerminalUp | TerminalFrames | TerminalDown):
+        if isinstance(arrival, HubTerminalArrival):
             self._terminals.apply(arrival)
         else:
             self._arrivals.apply(arrival)

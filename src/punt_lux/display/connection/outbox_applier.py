@@ -8,13 +8,7 @@ from punt_lux.display.connection.delivery_report import (
     DeliveryReport,
     InteractionOutcome,
 )
-from punt_lux.display.connection.link_requests import (
-    TerminalDropped,
-    TerminalEstablished,
-    TerminalReleased,
-    TerminalSend,
-    TerminalWanted,
-)
+from punt_lux.display.connection.link_requests import HubTerminalRequest
 from punt_lux.display.connection.outbound import Interaction, Reply, Stop
 from punt_lux.display.connection.screenshot_captured import ScreenshotCaptured
 
@@ -25,7 +19,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.inbox import Inbox
     from punt_lux.display.connection.outbox import Outbox
     from punt_lux.display.connection.screenshot_encoder import ScreenshotEncoder
-    from punt_lux.display.connection.terminal_link import TerminalLink
+    from punt_lux.display.connection.terminal_links import TerminalLinks
     from punt_lux.wire.model import Message
 
 __all__ = ["OutboxApplier"]
@@ -52,7 +46,7 @@ class OutboxApplier:
     _inbox: Inbox
     _send: Callable[[ClientGeneration, Message, float], None]
     _offer: Callable[[Interaction, float], tuple[InteractionOutcome, ...]]
-    _terminal: TerminalLink
+    _terminal: TerminalLinks
     _screenshots: ScreenshotEncoder
     __slots__ = ("_inbox", "_offer", "_outbox", "_screenshots", "_send", "_terminal")
 
@@ -63,7 +57,7 @@ class OutboxApplier:
         inbox: Inbox,
         send: Callable[[ClientGeneration, Message, float], None],
         offer: Callable[[Interaction, float], tuple[InteractionOutcome, ...]],
-        terminal: TerminalLink,
+        terminal: TerminalLinks,
         screenshots: ScreenshotEncoder,
     ) -> Self:
         self = super().__new__(cls)
@@ -80,14 +74,7 @@ class OutboxApplier:
         is_stopping = False
         outcomes: list[InteractionOutcome] = []
         for item in self._outbox.drain():
-            if isinstance(
-                item,
-                TerminalWanted
-                | TerminalReleased
-                | TerminalSend
-                | TerminalDropped
-                | TerminalEstablished,
-            ):
+            if isinstance(item, HubTerminalRequest):
                 self._terminal.apply(item)
             elif isinstance(item, ScreenshotCaptured):
                 self._screenshots.submit(item)

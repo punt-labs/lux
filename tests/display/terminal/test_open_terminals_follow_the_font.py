@@ -8,6 +8,7 @@ import pytest
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
+from punt_lux.wire.model.identity import HubId
 from tests.display.real_imgui_popups import RealImguiPopups
 from tests.display.terminal.live_font import kept_font
 
@@ -22,6 +23,9 @@ type _Grid = tuple[int, int]
 type _Rectangle = tuple[float, float, float, float]
 
 _OPEN = ("build", "notes")
+
+
+_SHOWN_BY = HubId("hub.example.com", 4242)  # the Hub RealImguiPopups shows from
 
 
 @final
@@ -43,6 +47,7 @@ class _Desk:
                 name, {"kind": "terminal", "id": name, "session": name}, title=name
             )
             # As if the terminal daemon had answered: only then is a grid painted.
+            RemoteSessions.enter_scene(_SHOWN_BY)
             RemoteSessions.get(name)._phase = RemotePhase.READY
         self.paint()
         return self
@@ -74,7 +79,7 @@ class _Desk:
 def desk(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, kept_font: None
 ) -> Iterator[_Desk]:
-    monkeypatch.setattr(RemoteSessions, "_pool", RemoteSessions._pool)
+    monkeypatch.setattr(RemoteSessions, "_pools", RemoteSessions._pools)
     display = RealImguiPopups(monkeypatch)
     yield _Desk(display, tiled=request.param)
     display.destroy()
