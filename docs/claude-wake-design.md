@@ -5,22 +5,23 @@ that session showed wakes it when idle, and it calls `topic_recv`.
 
 ## Pairing: by Claude Code process
 
-The plugin has two MCP connections to the Hub: the existing direct HTTP one for
-tools, and a new notice connection. Both are labelled with the Claude Code
-process that started them, written `<pid>.<start time>`.
+The plugin has two MCP connections to the Hub: the direct HTTP one for tools,
+and a notice connection. Both are labelled with the Claude Code process that
+started them, written `claude-<plugin>.<pid>.<start time>`.
 
 - **Tools:** a `headersHelper` script sends `X-Lux-Claude-Process`. It runs when
   the connection opens, not per call.
-- **Notices:** a launch script puts the same value in the proxy's URL.
+- **Notices:** a launch script puts the same value in the `mcp-proxy` URL as
+  `?process=`. `mcp-proxy` drops `session_key` from a URL, so the name differs.
 
-The Hub uses `claude-<pid>.<start time>` as the tool session's connection id.
-The notice connection names that id, so the Hub needs no pairing table. The
-start time stops a reused pid from inheriting an old inbox.
+The value is the tool session's connection id. The notice connection names it,
+so the Hub needs no pairing table. The plugin name keeps `lux` and `lux-dev` in
+one process apart. The start time stops a reused pid from inheriting an inbox.
 
-**Evidence** ([spike](../spikes/claude-wake/README.md), Claude Code 2.1.358).
-Every case was woken by a click named for one process: idle, a second session
-in the same checkout, after `/clear`, after the HTTP server forgot its sessions,
-and after `--resume`.
+The Hub checks the value's shape. A malformed header is logged and ignored, and
+a malformed `?process=` closes the socket.
+
+**Why the process** ([spike](../spikes/claude-wake/README.md)):
 
 | Alternative | What the run showed |
 |-------------|---------------------|
@@ -29,41 +30,36 @@ and after `--resume`.
 | `headersHelper` environment | no session id and no process id; the parent processes give it |
 | PostToolUse hook | correct ids, but adds a request per tool call |
 
-The spike recorded only the pid. The start time, macOS and `mcp-proxy` are not
-yet proven.
-
 | Case | What happens |
 |------|--------------|
 | `/clear` | Same process, so same inbox and subscriptions. A click on an older window wakes the cleared conversation |
 | `--resume`, `--continue` | New process and empty inbox. It shows its window again |
 | Two sessions, one checkout | Two processes, two inboxes |
-| Hub restart | Both connections come back under the same id: notices at once, tools on the next call |
 
 ## Who owns what
 
 | Part | Responsibility |
 |------|----------------|
-| `plugin/hooks/claude-process.sh` | Print the first non-shell parent as `<pid>.<start>` |
-| `plugin/hooks/lux-headers.sh`, `lux-notices.sh` | Put that value in a header, or in the `mcp-proxy` URL |
-| `ClaudeProcess` (kernel, new) | Validate the value and give its connection id |
-| `McpAsgiApp` (changed) | Take the connection id from the header when present |
-| `WakeAsgiApp` (new, `/wake`) | Accept the notice WebSocket |
-| `WakeChannel` (new) | Speak MCP as a channel server with no tools; send notices |
-| `NoticeSchedule` (new) | Say when to send or repeat; takes a clock |
-| `InboxRegistry`, `InboxNotice` (unchanged) | Report "this inbox has unread input", one signal per burst |
+| `plugin/hooks/claude-process.sh` | Print the value for the first non-shell parent. Needs `sh` and `ps` |
+| `plugin/hooks/lux-headers.sh` | Print the header, or `{}` when there is no value |
+| `plugin/hooks/lux-notices.sh` | Run `mcp-proxy` with the value, or exit with one line saying why not |
+| `ClaudeProcess` (kernel) | Validate the value and give its connection id |
+| `McpAsgiApp` | Take the connection id from the header when present |
+| `WakeTransport` | Serve `/wake`; close the socket if it fails |
+| `WakeLease` | Renew the session's lease while the socket is open |
+| `WakeChannel` | Speak MCP as a channel server with no tools; send notices |
+| `NoticeSchedule` | Say when an unread notice is sent again |
+| `InboxRegistry` | Keep a socket's watch across the inboxes of one connection |
 
-**Hub.** The `/wake` route and the header. Nothing else: publish, menu clicks
-and `topic_recv` already feed and drain the inbox.
+Publish, menu clicks and `topic_recv` feed and drain the inbox.
 
-**Plugin.** `headersHelper` on the `lux` server, a second `lux-notices` server,
-and three scripts.
-
-**Installer.** `lux install` makes sure `mcp-proxy` is present. `lux doctor`
-reports a missing proxy and how many notice connections the Hub holds.
+A session makes no tool calls while idle, so its lease would lapse and take the
+inbox with it. `WakeLease` renews it every 15 s. The MCP library's 30-minute
+idle reap does not end the tool session: Claude Code holds its event stream
+open, which the library counts as a request in flight.
 
 **Cost.** Tool calls stay direct. Painting is untouched. The Hub reads one more
-header per request. Each session gains one small proxy process. Time tool calls
-before and after; a measurable slowdown blocks the merge.
+header per request. Each session gains one small proxy process.
 
 ## Notices
 
@@ -76,17 +72,28 @@ it returns none." It carries no content.
 - While unread, repeat after 60 s, doubling to 10 minutes, with no give-up.
 - A `topic_recv` call already waiting takes the click, so no notice is sent.
 
-**On and off.** Claude Code drops notices unless the channel is named at launch.
-The Hub cannot see which, so the install text must say so plainly. The proxy
-retries forever, with its delay capped at 5 s.
+## When something is missing
+
+| Case | What happens |
+|------|--------------|
+| No channel flag | Claude Code drops notices silently. The user sees no prompt or error, and `/mcp` shows both servers connected |
+| No `mcp-proxy` | `/mcp` shows `lux-notices` failed. The Lux tools work |
+| `headersHelper` fails, hangs or is missing | The Lux tools work. A hang delays them about 9 s. No wake |
+| Hub restarted | `mcp-proxy` reconnects and replays its handshake. The tools and wake work again |
+| Hub down at session start | Claude Code fails both Lux connections and does not retry them. `/mcp reconnect` of each restores wake |
 
 **Hub restart with a click waiting.** The inbox is in memory, so the click is
-lost, along with the scene and the subscription. No wake is sent. The next
-`topic_recv` reports that the session never subscribed.
+lost, along with the scene and the subscription. No wake is sent.
+
+The Hub cannot see whether the channel flag was used. `lux doctor` prints the
+flag, reports a missing `mcp-proxy` and says to reconnect with `/mcp`.
+
+**Not proven:** macOS, a run with `mcp-proxy` v0.7.0 (the installed build
+reports `dev`), and the `/clear` and `--resume` cases with the shipped scripts.
 
 ## Decisions
 
-- **Amends DES-063 (1):** the plugin gains a per-session process, for notices
+- **Amends DES-063 (1):** the plugin has a per-session process, for notices
   only. The tool path stays direct HTTP.
 - **Keeps DES-109:** a notice connection is not a listen connection and does not
   permit `lifetime: owned`.
@@ -94,29 +101,12 @@ lost, along with the scene and the subscription. No wake is sent. The next
 - **Keeps DES-057, DES-094:** one trusted local user. Any local process can
   already name a connection id.
 
-## Tests
+## Open
 
-- `ClaudeProcess`: valid, malformed and reused-pid values.
-- `NoticeSchedule` with a fake clock: burst, repeat, cap, settled on read.
-- `WakeChannel`: notice before and after the tool session subscribes; reconnect.
-- Two processes: a click reaches only its own notice connection.
-- Scripts on Linux and macOS, run through `sh -c` and directly.
-- Real Claude Code: the spike's five cases against a demo stack.
-- Still to prove there: `mcp-proxy` starting while the Hub is down, and notices
-  after it reconnects without a new `initialize`.
-
-## Commits
-
-1. **A button click wakes a real idle session:** header, `/wake`, both scripts,
-   plugin entry, one notice. Proven on a demo stack with its own port.
-2. Repeat and settle (`NoticeSchedule`).
-3. Hub restart and proxy-down recovery.
-4. Installer, `lux doctor`, user documentation and the ADR.
-
-## For the operator
-
-**How does a user turn it on?** `--channels` accepts only approved plugins. A
-plugin that is not approved needs `--dangerously-load-development-channels` and
-a confirmation at every start, as the spike did. **Recommendation:** get Lux
-onto the organisation's allowed channel plugins, and document the development
-flag until then. Whether the allow list covers this plugin is unverified.
+- **Installer, user documentation and ADR.** `lux install` does not yet make
+  sure `mcp-proxy` is present.
+- **How a user turns it on.** `--channels` accepts only approved plugins. Any
+  other needs `--dangerously-load-development-channels` and a confirmation at
+  every start. **Recommendation:** get Lux onto the organisation's allowed
+  channel plugins, and document the development flag until then. Whether the
+  allow list covers this plugin is unverified.
