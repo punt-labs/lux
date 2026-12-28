@@ -66,6 +66,17 @@ def test_only_named_terminal_programs_can_override_their_service_folder() -> Non
     assert groups == {"Terminals": (shell, plain), "Tools": (launch,), "lux": (launch,)}
 
 
+def test_anonymous_and_idle_terminal_sessions_keep_their_original_menu_entry() -> None:
+    idle = ClientSession(0.0).with_identity(
+        ClientIdentity.terminal_daemon(lease_ttl=30)
+    )
+    named = _over(("bare", ClientSession(0.0)), ("idle", idle))
+    for key in ("bare", "idle"):
+        member = named.named(ConnectionId(key), "client")
+        assert member is not None
+        assert tuple(member.menu_parts()) == (member,)
+
+
 class TestNaming:
     """Which sessions are named, and what they are called."""
 
