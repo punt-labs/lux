@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 
 from fastmcp.exceptions import ToolError
+from fastmcp.tools import ToolResult
+from mcp.types import ImageContent, TextContent
 
 from punt_lux.commands import (
     Ctx as CommandCtx,
@@ -27,8 +29,8 @@ from punt_lux.commands import (
     scene_inspect as scene_inspect_command,
     session_ls as session_ls_command,
 )
+from punt_lux.commands._faults import render_screenshot_fault
 from punt_lux.tools import tools as _core
-from punt_lux.tools._signal import signal
 from punt_lux.tools.display_parts import (
     DisplayPart,
     DisplayPartReader,
@@ -120,18 +122,25 @@ def list_frames() -> FrameStates | OpError:
 
 
 @mcp.tool(name="display_screenshot")
-def screenshot() -> str:
-    """Capture the display's next painted frame to a PNG and return its path on the
-    display's host. Use it to see rendered pixels, not just installed content
-    (scene_inspect shows that); the image is a frame as presented, after the next
-    buffer swap. Raises a tool error if the display is not running, does not answer
-    in time, cannot read its framebuffer, or another capture is already waiting.
+def screenshot() -> ToolResult:
+    """Capture the display's next painted frame and return the picture as a PNG image,
+    with one line naming its size. Use it to see rendered pixels, not just installed
+    content (scene_inspect shows that). A screen too large to send is shrunk, and
+    the line says so. Raises a tool error if the display is not running, does not
+    answer in time, cannot read its framebuffer, or another capture is waiting.
     """
     ctx: CommandCtx[ScreenshotOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
     )
-    result = asyncio.run(display_screenshot_command(ctx))
-    return signal(result)
+    shot = asyncio.run(display_screenshot_command.execute(ctx))
+    if isinstance(shot, OpError):
+        raise ToolError(render_screenshot_fault(shot).text)
+    return ToolResult(
+        content=[
+            ImageContent(type="image", data=shot.png, mime_type="image/png"),
+            TextContent(type="text", text=shot.caption),
+        ]
+    )
 
 
 @mcp.tool(name="display_info")

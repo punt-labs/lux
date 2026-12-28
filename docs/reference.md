@@ -55,7 +55,7 @@ command.
 |---|---|---|
 | `/lux:scene-ls` | `lux scene ls` | Lists the scenes and frames the background service holds. |
 | `/lux:scene-inspect <scene>` | `lux scene inspect <scene> [--geometry]` | Shows the element tree of a scene; with `--geometry` (or `want_geometry=true`), also where each element was painted. |
-| `/lux:display-screenshot` | `lux display screenshot` | Captures the window's next frame to a PNG and prints its path on the window's machine. |
+| `/lux:display-screenshot` | `lux display screenshot` | Captures the window's next frame. An agent gets the picture itself; the command saves a PNG on the machine where you run it and prints its path. |
 | `/lux:event-ls [count]` | `lux event ls [--count <n>]` | Lists recent clicks and value changes (default 50). |
 | `/lux:error-ls [count]` | `lux error ls [--count <n>]` | Lists recent errors and warnings (default 20). |
 | `/lux:menu-ls` | `lux menu ls` | Lists the menu bar and its items. |

@@ -347,7 +347,7 @@ A page may expand at most 256 embeds and 2,000,000 characters of them. Past
 either, its embeds stay as written and `lux error ls` says so. Without a limit a
 few small files that embed each other would freeze the window.
 
-The protocol version is 0.14 (DES-161). The side-by-side split,
+These need protocol version 0.14 or later (DES-161). The side-by-side split,
 `sources.hidden`, `sources.base`, the tree's `filter` and markdown's `fill` are
 all covered, because an older Display refuses options it does not know.
 

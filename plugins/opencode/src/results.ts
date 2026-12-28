@@ -2,11 +2,11 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Plugin } from '@opencode/plugin'
 import { stripVTControlCharacters } from 'node:util'
-import { preview, PreviewTooLarge, remoteCapture } from './preview.ts'
+import { preview, PreviewTooLarge } from './preview.ts'
 import { catalog } from './commands.generated.ts'
 
 /**
- * `text` and the optional local preview path are for the terminal. Only
+ * `text` and the optional `preview`, a base64 PNG, are for the terminal. Only
  * `summary` and `history` belong in the synthetic conversation record.
  */
 export interface FormattedResult {
@@ -84,8 +84,8 @@ function details(result: CallToolResult) {
 
 /**
  * Normalize structured and text replies, stripping terminal controls. Malformed
- * replies produce a failure result. Remote, missing or oversized captures can
- * still report success without exposing a path for local preview.
+ * replies produce a failure result. A capture too large to preview still
+ * reports success.
  */
 export async function formatResult(name: string, result: CallToolResult): Promise<FormattedResult> {
   const label = operations.has(name) ? name.replaceAll('_', ' ') : 'Lux request'
@@ -111,37 +111,37 @@ export async function formatResult(name: string, result: CallToolResult): Promis
       if (/already waiting|busy/i.test(text)) {
         return failure('Display busy: a capture is already waiting for a frame.')
       }
-      if (/timeout|timed out/i.test(text)) {
-        return failure('Capture timed out. The PNG may still arrive. Check before retrying.')
+      if (/timeout|timed out|took too long/i.test(text)) {
+        return failure('The screenshot took too long. Try again.')
       }
       if (/not running/i.test(text)) {
-        return failure('The Display is not running.')
+        return failure('The Lux Display is not running. Run `lux display start` on its machine.')
       }
-      return failure('Screenshot failed. Check the Display and its screenshot directory.')
+      return failure('Screenshot failed. Run /lux/error-ls to see why.')
     }
-    const block = result.content[0]
-    if (result.content.length !== 1 || block?.type !== 'text' || block.text !== text) {
-      return failure('Invalid capture reply.')
-    }
-    const unavailable = 'Captured the next painted frame. Local preview unavailable.'
-    if (remoteCapture(text)) {
-      return { text: unavailable, error: false, summary: unavailable, history: unavailable }
-    }
-    try {
-      await preview(text)
-    } catch (cause) {
-      if (cause instanceof PreviewTooLarge) {
-        const message = 'Captured the next painted frame. PNG exceeds the local preview size limit.'
-        return { text: message, error: false, summary: message, history: unavailable }
-      }
-      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
-        const message = 'Captured the next painted frame. PNG missing on this host.'
-        return { text: message, error: false, summary: message, history: unavailable }
-      }
-      return failure('Cannot preview locally. The PNG may be unsafe or unsupported.')
+    const [picture, line] = result.content
+    if (
+      result.content.length !== 2 ||
+      picture?.type !== 'image' ||
+      picture.mimeType !== 'image/png' ||
+      typeof picture.data !== 'string' ||
+      line?.type !== 'text'
+    ) {
+      return failure(
+        'Invalid capture reply. The Hub may be an older version; run `lux hub restart`.',
+      )
     }
     const summary = 'Captured the next painted frame.'
-    return { text: summary, summary, history: summary, error: false, preview: text }
+    try {
+      await preview(picture.data)
+    } catch (cause) {
+      if (cause instanceof PreviewTooLarge) {
+        const message = `${summary} PNG exceeds the local preview size limit.`
+        return { text: message, error: false, summary: message, history: summary }
+      }
+      return failure('Cannot preview the capture. The PNG may be damaged or unsupported.')
+    }
+    return { text: summary, summary, history: summary, error: false, preview: picture.data }
   }
   if (!text) {
     return failure('No readable result from Lux.')

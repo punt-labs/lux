@@ -1,22 +1,25 @@
-"""``display screenshot`` -- capture the display's next painted frame to a PNG."""
+"""``display screenshot`` -- capture the display's next painted frame as a PNG."""
 
 from __future__ import annotations
 
 import asyncio
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.commands._faults import render_fault
+from punt_lux.commands._faults import render_error, render_screenshot_fault
 from punt_lux.commands._result import CommandResult
 from punt_lux.wire.operations import OpError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
     from punt_lux.wire.operations.display_probe import Screenshot
     from punt_lux.wire.ops import Ctx, ScreenshotOps
 
 
 @final
 class DisplayScreenshotCommand:
-    """Capture the next painted frame; the result names the PNG on the display host."""
+    """Capture the next painted frame; the result carries the picture itself."""
 
     __slots__ = ()
 
@@ -27,18 +30,24 @@ class DisplayScreenshotCommand:
         """Return the typed screenshot, or the error the display answered with."""
         return await asyncio.to_thread(ctx.ops.screenshot)
 
-    async def __call__(self, ctx: Ctx[ScreenshotOps]) -> CommandResult:
-        """Run :meth:`execute` and render its outcome into the shared envelope.
+    async def __call__(
+        self, ctx: Ctx[ScreenshotOps], keep: Callable[[Screenshot], Path]
+    ) -> CommandResult:
+        """Capture, have ``keep`` save the picture, and name where it put it.
 
-        A failure renders through :func:`render_fault` as ``"error: <reason>"``;
-        a capture renders as its path, which is on the display's host.
+        A refused capture renders through :func:`render_screenshot_fault`; a
+        picture that cannot be saved renders as ``"error: <reason>"``.
         """
-        result = await self.execute(ctx)
-        if isinstance(result, OpError):
-            return render_fault(result)
-        return CommandResult(
-            text=str(result.path), json_data={"path": str(result.path)}
-        )
+        shot = await self.execute(ctx)
+        if isinstance(shot, OpError):
+            return render_screenshot_fault(shot)
+        try:
+            path = keep(shot)
+        except OSError as exc:
+            reason = f"cannot save the screenshot: {exc}"
+            return render_error(OpError(code="fault", reason=reason))
+        size = shot.model_dump(exclude={"kind", "png"})
+        return CommandResult(text=str(path), json_data={"path": str(path), **size})
 
 
 display_screenshot: DisplayScreenshotCommand = DisplayScreenshotCommand()

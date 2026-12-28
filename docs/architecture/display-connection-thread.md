@@ -58,9 +58,9 @@ factory, the texture cache and its GL upload, window settings, theme, the
 screenshot pixel read, and window placement. It never touches a socket, a file
 descriptor or the client registry.
 
-**Workers.** `ScreenshotWriter` (`connection/screenshot_writer.py`) encodes
-and writes each captured frame as a PNG on its own worker thread, then posts
-the reply. Image decoding stays on the render thread (PL-2242).
+**Workers.** `ScreenshotEncoder` (`connection/screenshot_encoder.py`) encodes
+each captured frame as a PNG on its own worker thread, then posts the reply
+that carries it. Image decoding stays on the render thread (PL-2242).
 
 ## 3. The handoff: two queues of typed values
 
@@ -149,7 +149,7 @@ Waits for the render thread:
   arrive, through the outbox (`connection/render_questions.py`). A
   screen-state query to a Display whose swap is blocked can outlast the Hub's
   query timeout, and a timed-out query retires its dial (DES-102).
-- **Screenshots.** The pixels are read before the swap; `ScreenshotWriter`
+- **Screenshots.** The pixels are read before the swap; `ScreenshotEncoder`
   encodes and replies.
 
 **Interaction delivery.** The render thread keeps every pending interaction
@@ -173,7 +173,7 @@ redial under the existing expiry.
 
 ## 6. Every Hub message is accepted, once, by sequence number
 
-Wire version 0.14 (`PROTOCOL_VERSION`,
+Wire version 0.15 (`PROTOCOL_VERSION`,
 `wire/model/messages/lifecycle.py`). The rule covers every message the Hub
 sends the Display: scenes, menus, callback menus, theme, the manifest,
 `ConnectMessage`, pings and queries.
@@ -208,14 +208,15 @@ sends the Display: scenes, menus, callback menus, theme, the manifest,
 A hidden window that idles at 1 fps accepts within one pass of the connection
 loop, so the stuck rule does not depend on frame rate.
 
-**An old peer.** A 0.14 Hub refuses a 0.13 Display at `ReadyHandshake`
-(`hub/ready_handshake.py`), and a 0.13 Hub refuses a 0.14 Display the same way.
+**An old peer.** A 0.15 Hub refuses a 0.14 Display at `ReadyHandshake`
+(`hub/ready_handshake.py`), and a 0.14 Hub refuses a 0.15 Display the same way.
 Version 0.13 adds the `region_selected` handler bucket and checks the canvas
 showing and region revision before dispatch. A 0.12 Display cannot install
 that bucket. Version 0.14 adds the side-by-side split, a tree's `filter`, a
 text's `elide`, and markdown's `fill`, `sources.hidden` and `sources.base`, which
-a 0.13 Display refuses (DES-161). Nothing is negotiated; update both peers and restart the older
-one as directed by the handshake diagnostic. The terminal protocol is unchanged.
+a 0.13 Display refuses (DES-161). In version 0.15 the reply to `screenshot`
+carries the picture instead of a path (DES-163). Nothing is negotiated; update
+both peers and restart the older one as directed by the handshake diagnostic. The terminal protocol is unchanged.
 
 ## 7. A scene the Display cannot install
 
@@ -327,8 +328,8 @@ sequenceDiagram
     Note over RT: window hidden, idling near 1 fps
     HEL->>HLT: start replicator and keepalive
     HLT->>CT: dial the Unix socket
-    CT->>HLT: Ready, protocol 0.14
-    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.14
+    CT->>HLT: Ready, protocol 0.15
+    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.15
     CT->>HLT: Accepted seq 1
     CT->>CT: identify the peer, check identity gates
     CT->>RT: inbox ClientIdentified, wake the loop

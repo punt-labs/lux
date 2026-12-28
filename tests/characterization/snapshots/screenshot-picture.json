@@ -1,0 +1,20 @@
+{
+  "inputs": [],
+  "response": "Lux, 4 x 2",
+  "setup": {
+    "client": {
+      "query": {
+        "method": "screenshot",
+        "result": {
+          "captured_height": 2,
+          "captured_width": 4,
+          "height": 2,
+          "png": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAE0lEQVR4nGP8z8DwnwEJMDGgAQA/JwIC6pw8sQAAAABJRU5ErkJggg==",
+          "width": 4
+        }
+      }
+    },
+    "display_running": true
+  },
+  "tool": "screenshot"
+}

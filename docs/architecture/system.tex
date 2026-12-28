@@ -585,7 +585,7 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.14}
+The Hub-to-Display protocol version is \texttt{0.15}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
@@ -1444,8 +1444,11 @@ Scene introspection reads Hub-authoritative state; optional visibility,
 geometry, and widget facts are proxied from the Display. Display-fact
 operations proxy reads over the Hub's connection. Menus are Hub-owned
 submitted interface state, pushed by the replicator. The screenshot
-operation asks the Display for its next painted frame and returns the path of
-the PNG on the Display's host (DES-104). It captures the whole window.
+operation asks the Display for its next painted frame and returns the picture
+itself as a PNG, so a caller on another machine can see it (DES-104, DES-163).
+The base64 text is at most 5~MiB; a larger screen is shrunk whole and the reply
+carries both sizes. The Display writes no file. It captures the whole window.
+\texttt{lux display screenshot} saves the PNG on the machine where it runs.
 
 \subsection{REST Routes}
 
@@ -1481,8 +1484,8 @@ the OpenAPI schema from the model, so there is no second schema to maintain.
 \end{tabular}
 \end{center}
 
-The \texttt{GET /display/screenshot} route writes a file on the Display's
-host, so it needs a caller identity like a write route (DES-104). A second
+The \texttt{GET /display/screenshot} route returns everything on the screen,
+so it needs a caller identity like a write route (DES-104, DES-163). A second
 capture while one waits is refused.
 
 REST writes resolve caller identity and scope per request through

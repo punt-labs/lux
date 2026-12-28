@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Self
 from unittest.mock import MagicMock
 
@@ -176,10 +175,8 @@ def test_a_terminal_request_goes_to_the_terminal_link(setup: _Setup) -> None:
     setup.terminal.apply.assert_called_once_with(request)
 
 
-def test_a_captured_screenshot_goes_to_the_screenshot_writer(setup: _Setup) -> None:
-    captured = ScreenshotCaptured(
-        ClientGeneration(1), RawFrame(1, 1, bytes(4)), Path("shots")
-    )
+def test_a_captured_screenshot_goes_to_the_screenshot_encoder(setup: _Setup) -> None:
+    captured = ScreenshotCaptured(ClientGeneration(1), RawFrame(1, 1, bytes(4)))
     setup.outbox.post(captured)
     setup.applier.apply(0.0)
     setup.screenshots.submit.assert_called_once_with(captured)
