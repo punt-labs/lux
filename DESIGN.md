@@ -12693,6 +12693,10 @@ whatever it needs from the Display has to be there for every program.
 7. *Markdown fills and stays inside.* `fill` gives a single code listing the
    height left. `sources.hidden` set to false refuses pictures and embeds from
    names that start with a dot. `sources.base` is the folder names resolve from.
+8. *Embeds are bounded.* One block expands at most 256 embeds and 2,000,000
+   characters of them, counted before any is expanded. Past either, all stay as
+   written. Embeds are expanded in the painting thread, so a few small files that
+   embed each other could otherwise freeze the window for minutes.
 
 **Alternatives.** *Two tiled frames*: always half and half. *A file browser
 element in the Display*: the Display may be on another machine than the files.

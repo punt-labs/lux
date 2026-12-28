@@ -128,6 +128,15 @@
 
 ### Fixed
 
+- A wrapped cell in a markdown table no longer has an empty line between its
+  lines.
+- Markdown files that embed each other many times no longer freeze the window.
+  A page that would expand more than 256 embeds, or 2,000,000 characters of
+  them, is shown with its embeds as written, and `lux error ls` says why.
+- `lux status`, `lux doctor` and the MCP `status` tool say when a repository's
+  Lux folder cannot be read, instead of failing with a traceback.
+- Opening a web link from a markdown page no longer writes the page's name to
+  the log.
 - Drawings now grow with the interface text size and the desktop scale, as the
   text around them does.
 - Showing or updating a drawing now rejects an invalid `bg_color` instead of

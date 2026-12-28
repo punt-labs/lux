@@ -86,7 +86,7 @@ from the folder of the document that holds it.
 
 - Typing in the filter box replaces the tree with a flat list of matches. Each
   row shows the file name, then its folder dimmed, so the name is not what gets
-  cut.
+  cut. A file below the sixteenth folder shows its path from there as the name.
 - Every word typed must appear in the path. Case is ignored. `split test` finds
   `tests/test_split_pane.py`.
 - Clicking a row opens the file. Enter opens the first row.
@@ -105,6 +105,9 @@ git -c core.fsmonitor=false ls-files -z --cached --others --exclude-standard
 So `__pycache__`, `node_modules`, build output and everything else git ignores
 do not appear. Names starting with `.` are dropped too. `core.fsmonitor` is off
 because a repository's own git config could otherwise start a program.
+
+Folders nest at most 16 deep, because the Hub refuses a deeper element. The
+sixteenth lists everything below it flat, each file by its path from there.
 
 A submodule or nested repository shows as a folder with nothing under it. A file
 deleted but still tracked says "does not exist" when clicked. The list is read
@@ -150,6 +153,7 @@ says why.
 | Hidden segment | `Not opened: .env is hidden.` |
 | Missing, or a link to a line such as `x.md:12` | `Not opened: docs/x.md does not exist.` |
 | Cannot be read | `Not opened: permission denied.` |
+| Leads to a name that is not UTF-8 | `Not opened: its name is not UTF-8.` |
 | Neither a regular file nor a folder | `Not opened: x is not a file.` |
 | `mailto:` and other links that are not files or web pages | `Not opened: Files does not open that kind of link.` |
 | git could not read a folder | `Some folders could not be listed.` |
@@ -334,6 +338,10 @@ A refusal is one exception type that carries the words shown on screen.
      embed pictures from `.tmp/`.
    - `sources.base`, a folder below the root that names resolve from, so a
      picture beside `docs/guide.md` loads.
+
+A page may expand at most 256 embeds and 2,000,000 characters of them. Past
+either, its embeds stay as written and `lux error ls` says so. Without a limit a
+few small files that embed each other would freeze the window.
 
 The protocol version is 0.14 (DES-160). The side-by-side split,
 `sources.hidden`, `sources.base`, the tree's `filter` and markdown's `fill` are
