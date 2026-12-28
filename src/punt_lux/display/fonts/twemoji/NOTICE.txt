@@ -15,3 +15,4 @@ the Apache License, Version 2.0, in the file Apache-2.0.txt.
 Lux changed the font: it keeps only the characters a terminal draws two cells
 wide, drops the hinting and the rules that join characters, and draws in grey the
 emoji that were only near-black or dark brown, so that they show on a dark background.
+Characters that only change the emoji before them have an empty glyph.

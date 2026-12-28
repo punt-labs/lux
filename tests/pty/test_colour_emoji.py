@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from imgui_bundle import imgui
 
-from punt_lux.display.terminal.fallback_fonts import FallbackFonts
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.terminal.model import Run
 from punt_lux.display.terminal.painter import CellGrid
@@ -129,7 +129,7 @@ def test_no_emoji_is_too_dark_for_a_dark_terminal() -> None:
 
 
 def test_the_emoji_face_carries_its_licences() -> None:
-    folder = FallbackFonts.EMOJI.parent
+    folder = FontLoader.EMOJI.parent
     notice = (folder / "NOTICE.txt").read_text(encoding="utf-8")
     art = (folder / "CC-BY-4.0.txt").read_text(encoding="utf-8")
     code = (folder / "Apache-2.0.txt").read_text(encoding="utf-8")
