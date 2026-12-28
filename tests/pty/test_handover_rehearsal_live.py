@@ -111,10 +111,19 @@ def _wait(is_done: Callable[[], bool]) -> None:
 
 
 def _settled(rig: HandoverRig) -> list[dict[str, object]]:
-    """List the sessions once the one shell has printed its prompt."""
+    """List the sessions once the one shell has finished printing its prompt.
+
+    A shell on a busy machine prints its prompt in pieces with pauses between
+    them, so only output that has stopped for a while is the whole prompt.
+    """
     _wait(lambda: rig.listed()[0]["position"] != 0)
-    time.sleep(0.3)
-    return rig.listed()
+    before = rig.listed()
+    quiet_since = time.monotonic()
+    while time.monotonic() - quiet_since < 2:
+        time.sleep(0.1)
+        if (now := rig.listed()) != before:
+            before, quiet_since = now, time.monotonic()
+    return before
 
 
 def test_a_build_that_cannot_read_a_process_is_refused(rig: HandoverRig) -> None:
