@@ -1,6 +1,6 @@
 # lost_terminal.tex coverage audit
 
-Model: `docs/specs/lost_terminal.tex` (DES-163). Each partition of its
+Model: `docs/specs/lost_terminal.tex` (DES-164). Each partition of its
 operations and the test that drives the real code through it.
 
 | Operation / partition | Test |

@@ -12760,7 +12760,7 @@ input, because the inbox is in memory. If the Hub is down when Claude Code start
 the user reconnects with `/mcp`. Biff, Lux and Vox are to merge; the notice text
 names its product so that one channel can carry all three.
 
-## DES-163: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
+## DES-164: A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys
 
 **Status:** ACCEPTED
 
