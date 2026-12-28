@@ -60,7 +60,7 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xdotool imagemagick tmux
-          uv sync --locked --extra display
+          uv sync --locked --no-build --extra display
           npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts @opencode/cli@2.6.4
           platform=$(node -p 'process.platform + "-" + process.arch')
           install -d -m 700 "$RUNNER_TEMP/lux-bin"
