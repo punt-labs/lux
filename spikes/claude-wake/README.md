@@ -32,6 +32,25 @@ which then called the tool.
 | A after the HTTP server forgot it | 4060167 | 4060167 (helper ran again) | a409acaf | b2063d62 |
 | C, `--resume a409acaf` | 4070769 | 4070769 | a409acaf | a409acaf |
 
+## When the header script goes wrong
+
+```bash
+uv run --frozen python spikes/claude-wake/helper_failures.py <empty dir> <free port>
+```
+
+The helper is written as `sh "${CLAUDE_PLUGIN_ROOT}/hooks/helper.sh"`.
+
+| Helper | Tool call | Tools listed after | Helper header sent |
+|--------|-----------|--------------------|--------------------|
+| prints JSON | succeeded | 7 s | yes (so the variable expands) |
+| exits 1 | succeeded | 7 s | no |
+| sleeps 120 s | succeeded | 16 s | no |
+| script missing | succeeded | 7 s | no |
+| prints nothing | succeeded | 7 s | no |
+| prints non-JSON | succeeded | 7 s | no |
+
+A broken helper never costs the tools. A hung one delays them by about 9 s.
+
 ## Conclusion
 
 Pair on the Claude Code process, not the session id. A session id is wrong
