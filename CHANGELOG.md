@@ -134,8 +134,8 @@
 ### Fixed
 
 - The terminal daemon and its menu helper show as `luxd-pty` and `luxd-pty-menu`
-  in `ps`, `top` and Activity Monitor. On macOS the installer now finds a running
-  terminal daemon and updates it too.
+  in `ps` and `pgrep`. On macOS the installer now finds a running terminal daemon
+  and updates it, or says that it was not restarted.
 - An open terminal reports a disconnected stream during a Hub restart instead
   of asking you to enable the still-running terminal daemon.
 - A wrapped cell in a markdown table no longer has an empty line between its

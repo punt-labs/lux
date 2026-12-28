@@ -233,9 +233,11 @@ class HandoverRig:
 
     @property
     def handed_over(self) -> bool:
-        """Whether the daemon has gone over to a new build since it started."""
+        """Whether a new build has started in the daemon's own process."""
         log = self.state / "logs" / "lux.log"
-        return " terminals to new code" in log.read_text()
+        # A rehearsal has a pid of its own; only ``exec`` starts this one again.
+        started = f"terminal daemon started (pid={self.pid},"
+        return log.read_text().count(started) > 1
 
     def wait_logged(self, text: str) -> None:
         log = self.state / "logs" / "lux.log"

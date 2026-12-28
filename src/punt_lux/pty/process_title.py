@@ -1,4 +1,4 @@
-"""Name a process that forks in ``ps``, ``top`` and ``pgrep``."""
+"""Name a process that forks in ``ps`` and ``pgrep``."""
 
 from __future__ import annotations
 
