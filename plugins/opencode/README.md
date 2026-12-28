@@ -55,7 +55,7 @@ to the `plugins` list in `~/.config/opencode/opencode.json` or the project's
 }
 ```
 
-The package includes all 12 skills. Remove any separate Lux skills path and
+The package includes all 13 skills. Remove any separate Lux skills path and
 manual `lux` entry from `mcp.servers` before loading the plugin.
 The plugin discovers tools from the Hub, then routes each call using the
 conversation ID OpenCode supplies. A bare HTTP entry can share an inbox
