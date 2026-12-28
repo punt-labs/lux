@@ -75,7 +75,9 @@
   return to where you were, and typing in the box above the tree finds a file.
   It lists what git would show and never reads outside the repository. Lux
   installs it as a login service; `lux-files uninstall` turns it off for good.
-  If a repository is missing from the menu, run `lux enable` in it once. Update
+  The menu also picks up, within half a minute, an enabled repository where an
+  OpenCode session is connected to Lux or a tool's panel is running, and
+  `lux-files status` says how many it knows. If one is missing, run `lux enable` in it once. Update
   the Hub and Display together for protocol 0.14.
 - Side-by-side panes with a divider you can drag: a `columns` group with a
   `split_ratio`. Lux remembers where you leave a divider, in tables with a detail

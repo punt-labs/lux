@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 from collections import deque
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
@@ -195,7 +195,12 @@ def test_terminal_protocol_is_ordered_and_not_duplicated(daemon: Path) -> None:
 
 
 def _fd_count(pid: int) -> int:
-    return len(list(Path(f"/proc/{pid}/fd").iterdir()))
+    """Count what ``pid`` holds open, except the lock each log line takes briefly."""
+    held = 0
+    for entry in Path(f"/proc/{pid}/fd").iterdir():
+        with suppress(FileNotFoundError):  # closed since it was listed
+            held += not entry.readlink().name.endswith(".rotate.lock")
+    return held
 
 
 def test_each_leg_closes_and_reclaims_resources() -> None:
