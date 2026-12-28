@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import logging
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from starlette.routing import WebSocketRoute
+from starlette.websockets import WebSocketDisconnect
 
 from punt_lux.hub import hub_lifecycle
 from punt_lux.hub.inbox_registry import registry
@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 WAKE_PATH = "/wake"
 
 _POLICY_VIOLATION = 1008
+_INTERNAL_ERROR = 1011
 # The subprotocol an MCP WebSocket client offers, mcp-proxy among them.
 _SUBPROTOCOL = "mcp"
 
@@ -87,12 +88,14 @@ class WakeTransport:
             subprotocol=_SUBPROTOCOL if _SUBPROTOCOL in offered else None
         )
         scope = Scope.observed(connection, ClientHost.of_connection(websocket))
-        lease = asyncio.create_task(
-            WakeLease(self._lifecycle, scope, self._renew_every).run()
-        )
+        channel = WakeChannel(websocket, connection, self._inboxes)
         try:
-            await WakeChannel(websocket, connection, self._inboxes).run()
-        finally:
-            lease.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await lease
+            await WakeLease(self._lifecycle, scope, self._renew_every).hold(
+                channel.run()
+            )
+        except Exception:
+            # The proxy dials again when the socket closes, which starts a
+            # fresh renewal; left open, the session would lapse unnoticed.
+            logger.exception("wake connection failed; closing it")
+            with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+                await websocket.close(code=_INTERNAL_ERROR)

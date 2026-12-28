@@ -154,6 +154,26 @@ def test_a_session_that_left_and_came_back_still_wakes() -> None:
         assert anyio.run(_drive, port) == _NOTICE
 
 
+def test_a_failed_lease_renewal_ends_the_socket_and_says_so(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def _refuse(*_: object) -> None:
+        msg = "renewal broke"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(type(hub_lifecycle), "contact", _refuse)
+
+    async def _drive(port: int) -> int | None:
+        async with _notices(port, "claude-lux.104.a") as socket:
+            with anyio.move_on_after(3):
+                await socket.wait_closed()
+            return socket.close_code
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == 1011
+    assert "wake connection failed" in caplog.text
+
+
 @pytest.mark.parametrize("process", ["", "claude-lux.1", "claude-lux.1.a\n", "x.1.a"])
 def test_a_malformed_process_value_is_refused(process: str) -> None:
     client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
