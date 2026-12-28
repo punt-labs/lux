@@ -82,9 +82,11 @@ class InboxRegistry:
             notice.sample()
             return None
 
-    def has_unread(self, key: ConnectionId) -> bool:
-        """Return whether this owner has input it has not read."""
+    def has_unread(self, key: ConnectionId, notice: InboxNotice) -> bool:
+        """Return whether ``notice`` still watches an owner with unread input."""
         with self._lock:
+            if self._watches.get(key) is not notice:
+                return False
             inbox = self.lookup(key)
             return inbox is not None and inbox.depth() > 0
 

@@ -135,8 +135,9 @@ class WakeChannel:
                 async with asyncio.timeout(wait):
                     await self._outbound.get()
             except TimeoutError:
-                # A session that left takes its inbox with it, so ask the inbox.
-                if self._inboxes.has_unread(self._connection):
+                # A session that left takes its inbox with it, and a newer socket
+                # takes over the watch; either one ends the repeats here.
+                if self._inboxes.has_unread(self._connection, self._notice):
                     await self._notify()
                     self._schedule.repeated()
                 else:

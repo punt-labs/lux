@@ -331,6 +331,49 @@ def test_a_tool_session_that_connects_later_is_not_warned_about(
     assert _unpaired_warnings(caplog) == []
 
 
+def test_a_replaced_notice_socket_stops_repeating(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process = "claude-lux.112.a"
+    monkeypatch.setattr(NoticeSchedule, "FIRST_SECONDS", 0.2)
+    monkeypatch.setattr(NoticeSchedule, "CAP_SECONDS", 0.2)
+
+    async def _drive(port: int) -> tuple[str | None, str | None]:
+        async with (
+            _tools(port, process) as session,
+            _notices(port, process) as old,
+        ):
+            await _subscribed(session)
+            assert _click(process)
+            assert await _next(old) == _NOTICE
+            async with _notices(port, process) as new:
+                taken = await _next(new)
+                # One repeat may already be on the wire at the takeover.
+                with anyio.move_on_after(0.5):
+                    await old.recv()
+                return taken, await _next(old, 1)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == (_NOTICE, None)
+
+
+def test_a_malformed_process_header_leaves_the_tools_working(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    declared = "claude-lux.1"
+
+    async def _drive(port: int) -> bool:
+        async with _tools(port, declared) as session:
+            result = await session.call_tool("topic_subscribe", {"topic": "t"})
+            # The inbox is under an id the Hub generated, not the declared one.
+            assert not _click(declared)
+            return bool(result.is_error)
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) is False
+    assert "ignoring a malformed X-Lux-Claude-Process header" in caplog.text
+
+
 @pytest.mark.parametrize("process", ["", "claude-lux.1", "claude-lux.1.a\n", "x.1.a"])
 def test_a_malformed_process_value_is_refused(process: str) -> None:
     client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
