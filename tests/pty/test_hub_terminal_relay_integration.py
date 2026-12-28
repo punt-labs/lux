@@ -208,6 +208,7 @@ def test_each_leg_closes_and_reclaims_resources() -> None:
         root = Path(directory)
         upstream = root / "private" / "pty.sock"
         with running_hub(upstream) as (paths, hub):
+            # At most, not equal: a fresh Hub can hold one short-lived socket here.
             baseline = _fd_count(hub.pid) if sys.platform == "linux" else 0
             viewers: list[_Viewer] = []
             try:
@@ -220,7 +221,7 @@ def test_each_leg_closes_and_reclaims_resources() -> None:
                         finally:
                             viewer.close()
                         if baseline:
-                            until(lambda: _fd_count(hub.pid) == baseline, timeout=5)
+                            until(lambda: _fd_count(hub.pid) <= baseline, timeout=5)
                     # All eight slots must still admit viewers after the churn.
                     for _ in range(8):
                         viewer = _Viewer(paths.terminal_relay_socket)
@@ -233,7 +234,7 @@ def test_each_leg_closes_and_reclaims_resources() -> None:
                 for viewer in viewers:
                     viewer.close()
             if baseline:
-                until(lambda: _fd_count(hub.pid) == baseline, timeout=5)
+                until(lambda: _fd_count(hub.pid) <= baseline, timeout=5)
 
 
 def _scene_p95(

@@ -8,6 +8,7 @@ from zipfile import BadZipFile
 
 import typer
 
+from punt_lux.installation.host_selection import HostSelection
 from punt_lux.installation.transaction import Transaction
 
 __all__ = ["_PLUGIN_ID", "install", "uninstall"]
@@ -23,9 +24,10 @@ def _change(
     plugins: _Plugins, *, removing: bool, dry_run: bool, no_plugin: bool = False
 ) -> None:
     try:
-        transaction = Transaction.requested(
+        selection = HostSelection.requested(
             plugins, removing=removing, no_plugin=no_plugin
         )
+        transaction = Transaction(selection)
         result = transaction.execute(dry_run=dry_run)
     except (
         OSError,
