@@ -146,7 +146,7 @@ restarts after a crash.
 | `lux-files install` | Starts the file browser now and at login, and turns it back on after an uninstall. |
 | `lux-files uninstall` | Stops it, removes its menu entries and frames, and keeps it off when Lux is upgraded. |
 | `lux-files restart` | Moves a running Files to the installed version. Never starts a stopped one. |
-| `lux-files status` | Says whether Files is running, stopped or uninstalled. |
+| `lux-files status` | Says whether Files is running, stopped or uninstalled, and how many repositories it knows. |
 
 </details>
 

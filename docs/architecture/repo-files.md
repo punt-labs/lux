@@ -271,8 +271,8 @@ the core:
   qualifies. This covers committed markers and checkouts enabled before the list
   existed.
 - Files asks the Hub every 30 seconds, and on joining one, where its clients work,
-  and adds each folder that qualifies. OpenCode sessions and tool panels report
-  their folder. A Claude Code session does not; the hook covers it. **Pi and Devin
+  and adds each folder that qualifies. OpenCode sessions connected to Lux and
+  tool panels report their folder. A Claude Code session does not; the hook covers it. **Pi and Devin
   have no session-start hook**; their checkouts are added by `lux enable`.
 
 Files re-reads the list on change (a 2 second check) and drops any entry whose
@@ -285,8 +285,9 @@ The entries are one flat list, with no submenu. A listed worktree is named after
 its repository: `lux · repo-files`. Two unrelated folders of one name are
 `parent/name`.
 
-Limit: a checkout enabled by a committed marker has no entry until Claude Code or
-OpenCode opens it, a tool's panel works in it, or `lux enable` names it.
+Limit: a checkout enabled by a committed marker has no entry until Claude Code opens
+it, an OpenCode session there connects to Lux, a tool's panel works in it, or
+`lux enable` names it.
 
 ### Staying inside the root
 
