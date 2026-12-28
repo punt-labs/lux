@@ -119,7 +119,7 @@ Recorded as DES-162.
 
 ## Open
 
-- `install.sh` does not install `mcp-proxy` yet (PL-2401).
+- `install.sh` does not install `mcp-proxy` yet (PL-2743).
 - Whether an organization's list of allowed channel plugins accepts Lux has not
   been tried. Until it does, each start needs the development flag and a
   confirmation.
