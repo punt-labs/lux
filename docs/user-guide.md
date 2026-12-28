@@ -242,7 +242,7 @@ effect after `lux display restart`. Saving a choice rewrites the file: it is rea
 again first, so your edits are kept and only choices not yet saved are laid over
 them. Keys Lux does not know are kept, comments are not.
 A `font_scale` from an earlier version, a multiple of the default size, sets the
-interface size until you choose one.
+interface size until you choose one. It does not change the terminal size.
 
 `lux error ls` reports a value Lux cannot use (that setting takes its default),
 a key that is not a setting (it has no effect),

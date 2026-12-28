@@ -12624,6 +12624,12 @@ force through an upgrade.
    still holds only what somebody chose.
 4. A `font_scale` outside 0.5 to 3.0, which no version could have saved, is a key
    that is no setting, as before.
+5. The terminal size is not converted. Up to 0.41.0 the scale enlarged terminals
+   too, but ADR-0012 has since separated the terminal's size from the interface's.
+
+**Cost.** Somebody who had enlarged 0.41.0 finds terminal text back at its default
+after the upgrade, and chooses its size once in the Fonts menu. A scale that comes
+to more than 24 points is held at 24, the largest size the menu offers.
 
 **Alternatives rejected.** *Rewrite the file at the first start:* it adds a write
 nobody asked for, and a failed one would need its own handling.
