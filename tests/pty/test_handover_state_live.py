@@ -94,7 +94,7 @@ time.sleep(60)
 def _restart(rig: HandoverRig) -> str:
     restarted = rig.command("restart")
     assert restarted.returncode == 0, restarted.stderr
-    assert "--adopt" in rig.arguments()
+    assert rig.handed_over
     return restarted.stdout.strip()
 
 
@@ -231,7 +231,7 @@ def test_a_process_still_being_ended_is_collected(rig: HandoverRig) -> None:
     rig.ask(KillRequest(rig.request_id(), session))
     release.touch()
 
-    _wait(lambda: "--adopt" in rig.arguments())
+    _wait(lambda: rig.handed_over)
     _wait(lambda: _gone(pid))
     assert rig.listed() == []
 
@@ -246,7 +246,7 @@ def test_a_screen_that_cannot_be_cut_refuses_after_waiting(rig: HandoverRig) -> 
     assert time.monotonic() - started >= 5
     assert refused.returncode == 1
     assert "stuck is in the middle of a very long escape sequence" in refused.stderr
-    assert "--adopt" not in rig.arguments()
+    assert not rig.handed_over
     assert _entry(rig, session)["state"] == "running"
 
 

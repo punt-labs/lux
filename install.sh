@@ -255,14 +255,20 @@ fi
 # only when the installed package says it can do that: an older daemon, or an
 # older package, would end the programs.
 
-terminal_handed=0
+# The daemon is found by its socket: on macOS pgrep leaves out the processes it
+# runs under, so in a Lux terminal it does not list the daemon.
+
 terminal_refusal=''
-if pgrep -x luxd-pty >/dev/null 2>&1 && "$TOOL_PYTHON" -I -c '
+terminal_state=$("$TOOL_PYTHON" -I -c '
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.service.running_daemon import RunningDaemon
-raise SystemExit(not RunningDaemon(LuxHome.resolve().pty_socket).takes_signal)
-' </dev/null >/dev/null 2>&1; then
-  terminal_handed=1
+daemon = RunningDaemon(LuxHome.resolve().pty_socket)
+print("updatable" if daemon.takes_signal else "running" if daemon.pid else "none")
+' </dev/null 2>/dev/null) || terminal_state=unknown
+if [ "$terminal_state" = unknown ] && pgrep -x luxd-pty >/dev/null 2>&1; then
+  terminal_state=running
+fi
+if [ "$terminal_state" = updatable ]; then
   info "Updating the terminal daemon..."
   # Without the override, the command acts on the daemon asked about above.
   if said=$(unset LUX_PTY_SOCKET; "$BINARY" terminal restart </dev/null 2>&1); then
@@ -372,7 +378,7 @@ fi
 # A daemon that cannot hand over is left alone: its restart ends programs.
 if [ -n "${terminal_refusal:-}" ]; then
   warn "$terminal_refusal"
-elif [ "${terminal_handed:-0}" = 0 ] && pgrep -x luxd-pty >/dev/null 2>&1; then
+elif [ "${terminal_state:-none}" = running ]; then
   # shellcheck disable=SC2016
   warn 'The terminal daemon was not restarted. Run `lux terminal restart` to update it. This ends the programs in your open terminals.'
 fi

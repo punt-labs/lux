@@ -17,6 +17,10 @@ import pytest
 pytestmark = pytest.mark.integration
 
 
+# The helper's command line, before and after it names itself.
+_SHOWN = ("punt_lux.pty.menu_entry", "luxd-pty-menu")
+
+
 def test_menu_helper_exits_if_owner_dies_before_or_after_helper_start() -> None:
     with tempfile.TemporaryDirectory(prefix="lxparent-", dir="/tmp") as directory:
         env = {
@@ -63,7 +67,7 @@ def test_menu_helper_exits_if_owner_dies_before_or_after_helper_start() -> None:
                     timeout=2,
                     check=False,
                 )
-                if "punt_lux.pty.menu_entry" not in result.stdout:
+                if not any(name in result.stdout for name in _SHOWN):
                     break
                 time.sleep(0.05)
             else:
@@ -84,7 +88,7 @@ def test_menu_helper_exits_if_owner_dies_before_or_after_helper_start() -> None:
                     timeout=2,
                     check=False,
                 )
-                if f"punt_lux.pty.menu_entry {owner.pid}" in result.stdout:
+                if any(name in result.stdout for name in _SHOWN):
                     os.kill(helper, signal.SIGKILL)
             if owner.stdout is not None:
                 owner.stdout.close()

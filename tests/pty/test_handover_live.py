@@ -83,7 +83,7 @@ def test_adoption_with_nowhere_to_write_keeps_serving(rig: HandoverRig) -> None:
     rig.hand_over_signal()
 
     deadline = time.monotonic() + 20
-    while "--adopt" not in rig.arguments():
+    while not rig.handed_over:
         assert rig.running and time.monotonic() < deadline
         time.sleep(0.05)
     _assert_still_serving(rig, session, before["pid"])
