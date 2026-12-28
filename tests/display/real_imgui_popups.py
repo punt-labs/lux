@@ -19,6 +19,7 @@ from imgui_bundle import imgui
 from punt_lux.display import RenderLoop
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.settings import INTERFACE_SIZE
+from punt_lux.display.setup import DisplaySetup
 from punt_lux.wire.model import Element, SceneMessage, TextElement
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.container_interaction import ModalClosed
@@ -66,7 +67,7 @@ class RealImguiPopups:
         io = imgui.get_io()
         io.set_ini_filename(None)
         io.display_size = imgui.ImVec2(*_DISPLAY)
-        io.config_flags |= imgui.ConfigFlags_.docking_enable.value
+        DisplaySetup.configure_imgui()
         # On macOS ImGui swaps Cmd and Ctrl; the tests inject Ctrl chords.
         io.config_mac_osx_behaviors = False
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value

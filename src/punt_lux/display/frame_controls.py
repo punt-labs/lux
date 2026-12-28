@@ -68,7 +68,7 @@ class FrameControls:
     def _on_title(self, slots: TitleBarSlots) -> bool:
         """Whether the pointer is on this window's title bar, clear of its buttons."""
         imgui = self._imgui
-        if not slots.has_dock or imgui.is_window_docked():
+        if not slots.has_dock:
             return False
         # A covering window or popup takes the hover, so its clicks are not ours.
         if not imgui.is_window_hovered():

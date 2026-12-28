@@ -176,7 +176,6 @@ class TerminalNameBox:
             | flags.no_move.value
             | flags.no_saved_settings.value
             | flags.no_focus_on_appearing.value
-            | flags.no_docking.value
             | flags.no_background.value,
         )
 

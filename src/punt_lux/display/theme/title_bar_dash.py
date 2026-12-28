@@ -34,12 +34,9 @@ class TitleBarDash:
         return self
 
     def paint(self, slots: TitleBarSlots) -> bool:
-        """Draw the dash in the current window's title bar; return True if pressed.
-
-        A window ImGui has docked into a tab bar has no title bar, so no dash.
-        """
+        """Draw the dash in the current window's title bar; return True if pressed."""
         imgui = self._imgui
-        if not slots.has_dock or imgui.is_window_docked():
+        if not slots.has_dock:
             return False
         origin = imgui.get_window_pos()
         width = imgui.get_window_width()

@@ -2,7 +2,7 @@
 
 The frame's geometry must be captured AFTER its contents lay out, so an
 auto-resized frame records this frame's final rect rather than the previous or
-partial size; and a docked-but-collapsed frame — which still paints its tab —
+partial size; and a collapsed frame — which still paints its title bar —
 must record too, or a visibly present frame reads as "did not paint".
 
 These assert the call order GL-free: ``imgui`` is a parameter, so a fake stands
@@ -67,7 +67,7 @@ def _frame(end_action: EndAction = "hub_remove") -> Frame:
 
 
 class _FakeImgui(FloatBorderCalls):
-    """A minimal ImGui stand-in scripting ``begin`` and the docked state."""
+    """A minimal ImGui stand-in scripting ``begin``."""
 
     Col_ = SimpleNamespace(border=SimpleNamespace(value=5))
     WindowFlags_ = SimpleNamespace(no_collapse=SimpleNamespace(value=32))
@@ -78,11 +78,10 @@ class _FakeImgui(FloatBorderCalls):
         item_spacing=SimpleNamespace(value=4),
     )
     _expanded: bool
-    _docked: bool
     _order: list[str]
     _pressed_close: bool
     offered_close: bool | None  # None: no close button was offered
-    __slots__ = ("_docked", "_expanded", "_order", "_pressed_close", "offered_close")
+    __slots__ = ("_expanded", "_order", "_pressed_close", "offered_close")
 
     Cond_ = SimpleNamespace(
         always=SimpleNamespace(value=0), first_use_ever=SimpleNamespace(value=0)
@@ -98,13 +97,11 @@ class _FakeImgui(FloatBorderCalls):
         cls,
         *,
         expanded: bool,
-        docked: bool,
         order: list[str],
         pressed_close: bool = False,
     ) -> Self:
         self = super().__new__(cls)
         self._expanded = expanded
-        self._docked = docked
         self._order = order
         self._pressed_close = pressed_close
         self.offered_close = None
@@ -159,9 +156,6 @@ class _FakeImgui(FloatBorderCalls):
     def is_window_hovered(self, _flags: int) -> bool:
         return False
 
-    def is_window_docked(self) -> bool:
-        return self._docked
-
     def end(self) -> None:
         self._order.append("end")
 
@@ -197,7 +191,7 @@ def test_expanded_frame_records_after_contents_before_end(
     server = _make_server()
     order: list[str] = []
     _spy(monkeypatch, server, order)
-    fake = _FakeImgui(expanded=True, docked=False, order=order)
+    fake = _FakeImgui(expanded=True, order=order)
 
     result, _hovered = server._painter.paint(_frame(), fake, _PLACEMENT)
 
@@ -207,18 +201,18 @@ def test_expanded_frame_records_after_contents_before_end(
     assert order == ["contents", "record", "end"]
 
 
-def test_docked_collapsed_frame_records_before_end(
+def test_collapsed_frame_records_before_end(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     server = _make_server()
     order: list[str] = []
     _spy(monkeypatch, server, order)
-    fake = _FakeImgui(expanded=False, docked=True, order=order)
+    fake = _FakeImgui(expanded=False, order=order)
 
     result, _hovered = server._painter.paint(_frame(), fake, _PLACEMENT)
 
     assert result == "none"
-    # A docked-but-collapsed frame paints no contents but still records its tab
+    # A collapsed frame paints no contents but still records its title bar's
     # rect before closing.
     assert order == ["record", "end"]
 
@@ -229,7 +223,7 @@ def test_an_endable_frame_is_drawn_with_a_close_button(
     server = _make_server()
     order: list[str] = []
     _spy(monkeypatch, server, order)
-    fake = _FakeImgui(expanded=True, docked=False, order=order)
+    fake = _FakeImgui(expanded=True, order=order)
 
     server._painter.paint(_frame(), fake, _PLACEMENT)
 
@@ -242,7 +236,7 @@ def test_a_none_frame_is_drawn_without_a_close_button(
     server = _make_server()
     order: list[str] = []
     _spy(monkeypatch, server, order)
-    fake = _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True)
+    fake = _FakeImgui(expanded=True, order=order, pressed_close=True)
 
     result, _hovered = server._painter.paint(_frame("none"), fake, _PLACEMENT)
 
@@ -256,7 +250,7 @@ def test_pressing_close_reports_ended_and_paints_nothing(
     server = _make_server()
     order: list[str] = []
     _spy(monkeypatch, server, order)
-    fake = _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True)
+    fake = _FakeImgui(expanded=True, order=order, pressed_close=True)
 
     result, _hovered = server._painter.paint(_frame(), fake, _PLACEMENT)
 
@@ -270,7 +264,7 @@ def test_an_unexpanded_window_is_not_docked(
     server = _make_server()
     order: list[str] = []
     _spy(monkeypatch, server, order)
-    fake = _FakeImgui(expanded=False, docked=False, order=order)
+    fake = _FakeImgui(expanded=False, order=order)
 
     result, _hovered = server._painter.paint(_frame(), fake, _PLACEMENT)
 
@@ -290,7 +284,7 @@ def test_a_dock_gesture_is_reported_after_the_contents_painted_once(
         return "minimized"
 
     monkeypatch.setattr(FrameControls, "paint", dock)
-    fake = _FakeImgui(expanded=True, docked=False, order=order)
+    fake = _FakeImgui(expanded=True, order=order)
 
     result, _hovered = server._painter.paint(_frame(), fake, _PLACEMENT)
 
@@ -314,14 +308,12 @@ def test_a_close_pressed_after_a_replacement_arrived_names_the_drawn_generation(
     drawn = FrameGeneration(boot="b", serial=1)
     replacement = FrameGeneration(boot="b", serial=2)
     frame.end_button.adopt("hub_remove", drawn)
-    server._painter.paint(
-        frame, _FakeImgui(expanded=True, docked=False, order=order), _PLACEMENT
-    )
+    server._painter.paint(frame, _FakeImgui(expanded=True, order=order), _PLACEMENT)
     frame.end_button.adopt("hub_remove", replacement)
 
     result, _hovered = server._painter.paint(
         frame,
-        _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True),
+        _FakeImgui(expanded=True, order=order, pressed_close=True),
         _PLACEMENT,
     )
 
@@ -349,7 +341,7 @@ def test_a_close_pressed_on_a_frame_never_drawn_names_never_shown(
 
     result, _hovered = server._painter.paint(
         frame,
-        _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True),
+        _FakeImgui(expanded=True, order=order, pressed_close=True),
         _PLACEMENT,
     )
 

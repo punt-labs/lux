@@ -42,7 +42,6 @@ class WindowPlacement:
     max_size: tuple[float, float]
     fits: ContentFits
     frames: Sequence[Frame]
-    is_tiling: bool = False
     shows_names: bool = True
     # The tile whose rename field stands where its name would be.
     renaming: HubScopedKey | None = None  # PY-TS-14 OK: None is no field open
@@ -62,7 +61,6 @@ class WindowPlacement:
         placements: Mapping[HubScopedKey, Placement],
         frames: Sequence[Frame],
         fits: ContentFits,
-        is_tiling: bool = False,
         shows_names: bool = True,
         renaming: HubScopedKey | None = None,  # PY-TS-14 OK: no field open
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
@@ -81,7 +79,6 @@ class WindowPlacement:
             max_size=FreeWindow.size_cap(region),
             fits=fits,
             frames=frames,
-            is_tiling=is_tiling,
             shows_names=shows_names,
             renaming=renaming,
             focus_target=focus_target,
@@ -181,9 +178,7 @@ class WindowPlacement:
         """
         placement, window = self.of(frame), self._free_window()
         if placement.mode in (Mode.FREE, Mode.FREE_AGAIN):
-            window.place(
-                frame, imgui, title, is_again=placement.mode is Mode.FREE_AGAIN
-            )
+            window.place(frame, imgui, title, placement)
         else:
             cond, rect = self._cond(placement.mode, imgui), placement.rect
             imgui.set_next_window_pos((rect.x, rect.y), cond)
@@ -203,27 +198,15 @@ class WindowPlacement:
         return int(cond.value)
 
     def window_flags(self, frame: Frame, imgui: Any) -> int:
-        """Return the flags the layout adds: a tile has no title bar, move or size.
-
-        While tiling is on no frame window docks or takes a dock: the layout alone
-        places frames, so ImGui's snap targets must not offer another way.
-        """
-        docking = self._docking_flags(imgui)
+        """Return the flags the layout adds: a tile has no title bar, move or size."""
         if self._is_tile(frame):
             flags = imgui.WindowFlags_
             return int(
-                flags.no_move.value
-                | flags.no_resize.value
-                | flags.no_title_bar.value
-                | docking
+                flags.no_move.value | flags.no_resize.value | flags.no_title_bar.value
             )
         # A float docks by its dash, so ImGui's collapse arrow is withheld.
         no_collapse = int(imgui.WindowFlags_.no_collapse.value)
-        return self._owner_flags(frame, imgui) | docking | no_collapse
-
-    def _docking_flags(self, imgui: Any) -> int:
-        """Return ImGui's no-docking flag while tiling is on, else nothing."""
-        return int(imgui.WindowFlags_.no_docking.value) if self.is_tiling else 0
+        return self._owner_flags(frame, imgui) | no_collapse
 
     def _owner_flags(self, frame: Frame, imgui: Any) -> int:
         """Return the flag that keeps a float from rising when focus is only for keys.
@@ -246,7 +229,7 @@ class WindowPlacement:
 
         Call after all frames have begun. Focusing a tile raises it above the
         floats, and ImGui's own no-raise flag would send a new tile behind the
-        docking host, so the floats are lifted instead, in the order they already
+        desktop, so the floats are lifted instead, in the order they already
         have: only a click or an arrival reorders them. They are lifted only when a
         tile covers one, which leaves a popup that sits above its float alone.
         """
