@@ -4,6 +4,9 @@
 
 ### Added
 
+- Play three in a row against your agent. Say "let's play tic-tac-toe" and a
+  board opens in Lux; click a square and the agent answers with its own move. No
+  program plays for it. With wake on, you never type between moves.
 - A click in a Lux window can wake an idle Claude Code session. Start Claude
   Code with the Lux channel (see **Claude Code** in the README) and click
   anything the session listens to; Claude wakes, reads it and acts. Only the
@@ -156,6 +159,9 @@
 - The Lux window no longer closes and restarts when a program shows a table again
   with sorting switched off and different columns or widths after you sorted it.
   Your sort comes back when the table can be sorted again.
+- Drawings side by side in a window that sizes itself sit next to each other,
+  whatever the text size, instead of far apart. A drawing beside a table takes
+  its own width and leaves the rest to the table.
 - Buttons, text, tables, drawings and markdown code draw Nerd Font icons and
   almost all emoji instead of `?`, in every interface font and size. Most emoji
   are in colour; signs such as `⚠️` and `⚙️` have the colour of the text.

@@ -23,12 +23,15 @@ class ColumnSizing(Enum):
     columns left over share the remaining width equally. ``FILL`` is ``STRETCH``
     for a widget that would otherwise take only part of its column: ImGui draws a
     combo at 65% of its column unless its width is set, so a combo with no label
-    beside it is ``FILL`` and spans the column.
+    beside it is ``FILL`` and spans the column. ``OWN`` is for a widget painted
+    at a width its sender chose (a drawing): beside a widget that stretches, and
+    with room to spare, its column is that width and no more.
     """
 
     FIT = "fit"
     STRETCH = "stretch"
     FILL = "fill"
+    OWN = "own"
 
     @classmethod
     def of(cls, renderer: object) -> ColumnSizing:
@@ -75,6 +78,7 @@ _MIN_EMS = {
     ColumnSizing.FIT: 0.0,
     ColumnSizing.STRETCH: _STRETCH_EMS,
     ColumnSizing.FILL: _STRETCH_EMS,
+    ColumnSizing.OWN: _STRETCH_EMS,
 }
 
 

@@ -10,12 +10,13 @@ the existing ``DrawElementRenderer``, composed here rather than reimplemented.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.canvas_view import CanvasView
 from punt_lux.display.renderers.draw_element_renderer import DrawElementRenderer
+from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.wire.model.elements.draw import DrawElement
 
@@ -29,6 +30,7 @@ __all__ = ["ImGuiDrawRenderer"]
 class ImGuiDrawRenderer(LeafRenderer[DrawElement]):
     """Paint a DrawElement's canvas via the command-replay engine + tooltip pass."""
 
+    _COLUMN_SIZING: ClassVar[ColumnSizing] = ColumnSizing.OWN
     _painter: DrawElementRenderer
     __slots__ = ("_painter",)
 
@@ -36,6 +38,11 @@ class ImGuiDrawRenderer(LeafRenderer[DrawElement]):
         self = super().__new__(cls, elem, factory)
         self._painter = DrawElementRenderer()
         return self
+
+    def min_width_ems(self) -> float:
+        """Return the width, in text lines, of the drawing as it is painted."""
+        view = CanvasView(imgui.get_cursor_screen_pos())
+        return view.length(self._elem.width) / imgui.get_text_line_height()
 
     def begin(self) -> bool:
         """Put the cursor where the canvas goes, then proceed to paint."""
