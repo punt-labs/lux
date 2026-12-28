@@ -92,15 +92,18 @@ a request in flight, so the tool session is not reaped.
 ```
 
 `lux_wake.py <work dir> --partial-read`, on 2026-12-28. Claude Code was paused
-while the button was clicked twice, then told to read once per notice. It read
+while the button was clicked twice, then told to read once per notice. tmux is
+paused too, because it resumes a stopped pane at once. Claude Code read
 one, stayed stopped for 10 s with one unread, and the third click woke it.
 
 ```text
-=== the third click woke it, 8s after
+=== the third click woke it, 2s after
 ```
 
 Start the demo stack fresh for each run: an earlier run's tool session makes
-the script send its prompt before Claude Code is ready.
+the script send its prompt before Claude Code is ready. Put the work dir in a
+folder Claude Code already trusts, with Lux enabled: the trust question defaults
+to exit.
 
 ## Recovery, the flag and the missing proxy
 

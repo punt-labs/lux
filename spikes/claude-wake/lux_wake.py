@@ -103,7 +103,10 @@ def partial_read(rig: Rig, state: StackState) -> None:
     pane = start(rig, state.hub_port, "a", 1, ASK_ONE)
     time.sleep(5)
     # Claude is paused so both clicks are waiting before it can read either.
-    group = os.getpgid(int(rig.tmux("list-panes", "-a", "-F", "#{pane_pid}")))
+    # tmux resumes a stopped pane at once, so tmux is stopped first.
+    group = os.getpgid(int(pane.pid()))
+    server = int(rig.tmux("display-message", "-p", "#{pid}"))
+    os.kill(server, signal.SIGSTOP)
     os.killpg(group, signal.SIGSTOP)
     try:
         for _ in range(2):
@@ -111,6 +114,7 @@ def partial_read(rig: Rig, state: StackState) -> None:
             time.sleep(1)
     finally:
         os.killpg(group, signal.SIGCONT)
+        os.kill(server, signal.SIGCONT)
     pane.wait(lambda: "WOKE event:wake.a" in pane.screen(), "first woken reply")
     time.sleep(10)
     if pane.screen().count("WOKE event") != 1:
