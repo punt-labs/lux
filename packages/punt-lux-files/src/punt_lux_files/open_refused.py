@@ -21,9 +21,9 @@ class OpenRefusedError(Exception):
         return str(self.args[0])
 
     @property
-    def reason(self) -> ReadReason | Literal["unsupported_link"]:
+    def reason(self) -> ReadReason | Literal["unsupported_link", "unsendable"]:
         """Return which rule refused."""
-        reason: ReadReason | Literal["unsupported_link"] = self.args[1]
+        reason: ReadReason | Literal["unsupported_link", "unsendable"] = self.args[1]
         return reason
 
     @classmethod
@@ -36,3 +36,8 @@ class OpenRefusedError(Exception):
         """Refuse an address that names no file, such as ``mailto:``."""
         words = "Not opened: Files does not open that kind of link."
         return cls(words, "unsupported_link")
+
+    @classmethod
+    def unsendable_name(cls) -> Self:
+        """Refuse a name the Display cannot be sent."""
+        return cls("Not opened: its name is not UTF-8.", "unsendable")

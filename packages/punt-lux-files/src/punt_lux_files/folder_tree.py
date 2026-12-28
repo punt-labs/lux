@@ -43,7 +43,10 @@ class FolderTree:
         for listed in listing.paths:
             path = listed.rstrip("/")
             parts = path.split("/")
-            if any(part.startswith(".") for part in parts) or not cls._sendable(path):
+            if (
+                any(part.startswith(".") for part in parts)
+                or not ScreenText(path).is_sendable
+            ):
                 continue
             for depth, name in enumerate(parts[:-1]):
                 folders.setdefault("/".join(parts[:depth]), {})[name] = True
@@ -141,10 +144,6 @@ class FolderTree:
     @staticmethod
     def _joined(folder: str, name: str) -> str:
         return f"{folder}/{name}" if folder else name
-
-    @staticmethod
-    def _sendable(path: str) -> bool:
-        return not any("\ud800" <= char <= "\udfff" for char in path)
 
     @staticmethod
     def _is_folder(root: Path, path: str) -> bool:

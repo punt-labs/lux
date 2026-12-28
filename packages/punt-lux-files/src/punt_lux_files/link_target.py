@@ -13,6 +13,7 @@ from punt_lux.kernel.read_refusal import ReadRefusalError
 from punt_lux.kernel.rooted_files import RootedFile, RootedFiles
 
 from .open_refused import OpenRefusedError
+from .screen_text import ScreenText
 
 __all__ = ["LinkTarget"]
 
@@ -88,4 +89,7 @@ class LinkTarget:
             worded = ReadRefusalError.from_os(error, name)
             raise OpenRefusedError.from_read(worded) from error
         path = found.path.relative_to(root.resolve()).as_posix()
+        # A link with a plain name may lead to one that is not.
+        if not ScreenText(path).is_sendable:
+            raise OpenRefusedError.unsendable_name()
         return cls("" if path == "." else path, is_folder)

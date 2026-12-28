@@ -338,3 +338,23 @@ def test_a_colon_link_to_nothing_visible_reveals_nothing(
     assert _elements(browser)["refusal"]["content"] == (
         "Not opened: Files does not open that kind of link."
     )
+
+
+def test_a_link_to_a_name_that_cannot_be_sent_is_refused(
+    browser: RepositoryBrowser, repo: Path
+) -> None:
+    (repo / os.fsdecode(b"bad\xff.md")).write_text("x")
+    (repo / "ok.md").symlink_to(os.fsdecode(b"bad\xff.md"))
+    browser.follow("", "ok.md")
+    assert _elements(browser)["refusal"]["content"] == (
+        "Not opened: its name is not UTF-8."
+    )
+
+
+def test_a_refused_unsendable_name_leaves_no_history(
+    browser: RepositoryBrowser, repo: Path
+) -> None:
+    (repo / os.fsdecode(b"bad\xff.md")).write_text("x")
+    (repo / "ok.md").symlink_to(os.fsdecode(b"bad\xff.md"))
+    browser.follow("", "ok.md")
+    assert browser.place().history.paths == ()

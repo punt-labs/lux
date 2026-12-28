@@ -19,6 +19,11 @@ class ScreenText:
 
     raw: str
 
+    @property
+    def is_sendable(self) -> bool:
+        """Report whether the words can be sent: a name that is not UTF-8 cannot."""
+        return not any("\ud800" <= char <= "\udfff" for char in self.raw)
+
     def __str__(self) -> str:
         """Return the words without the characters that split or hide text."""
         return "".join(char for char in self.raw if not Visibility.hides(char))
