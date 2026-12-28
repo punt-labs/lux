@@ -176,6 +176,7 @@ class SceneReplica:
         if not msg.elements:
             self._departure.of_empty_push(key, msg)
             return
+        self._departure.sweep.supersede(msg.frame_id, hub)
         frame = self._book.ensure(msg, owner_fd, hub)
         self._owner_facts.adopt(
             HubScopedKey(frame.hub, frame.frame_id), msg.frame_owner_facts
@@ -183,6 +184,7 @@ class SceneReplica:
         is_new = msg.id not in frame.scenes
         old_scene = frame.scenes.get(msg.id)
         frame.scenes[msg.id] = msg
+        self._departure.lost.recover(hub, msg.id)
         self._settling += 1
         try:
             self._departure.from_other_frame(frame, key)

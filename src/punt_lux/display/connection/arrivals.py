@@ -94,10 +94,11 @@ class ManifestArrived:
 @final
 @dataclass(frozen=True, slots=True)
 class ClientIdentified:
-    """A peer passed the identity gates as ``hub``."""
+    """A peer passed the identity gates as ``hub``, declaring ``seat``."""
 
     generation: ClientGeneration
     hub: HubId
+    seat: str = ""
 
 
 @final
