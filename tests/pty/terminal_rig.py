@@ -18,6 +18,7 @@ from punt_lux.display.handoff import Handoff
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.wire.stream.frames import Frame
+from tests.display.connection.connection_harness import terminal_link_at
 
 
 class TerminalRig:
@@ -40,7 +41,7 @@ class TerminalRig:
         if path is None:
             self._link = TerminalLink(self._handoff.inbox)
         else:
-            self._link = TerminalLink(self._handoff.inbox, lambda: path)
+            self._link = terminal_link_at(self._handoff.inbox, path)
         self._applier = OutboxApplier(
             outbox=self._handoff.outbox,
             inbox=self._handoff.inbox,
