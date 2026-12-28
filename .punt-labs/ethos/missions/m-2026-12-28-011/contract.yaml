@@ -1,0 +1,136 @@
+mission_id: m-2026-12-28-011
+status: closed
+type: implement
+created_at: "2026-12-28T09:54:43Z"
+updated_at: "2026-12-28T10:20:44Z"
+closed_at: "2026-12-28T10:20:44Z"
+leader: claude
+worker: adb
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-28T09:54:43Z"
+    hash: 62d7f7bf222fa5a677102c719879617d6c43309f4b453ca5a6c28959673ec3b2
+inputs:
+    ticket: PL-2743
+write_set:
+    - src/punt_lux/installation/
+    - src/punt_lux/service/doctor_checks.py
+    - src/punt_lux/cli/
+    - install.sh
+    - tests/
+success_criteria:
+    - With Claude Code selected and no mcp-proxy on PATH, lux install puts a working one there; the test fails before the change
+    - An mcp-proxy that is already on PATH is never replaced, moved or upgraded
+    - A download whose checksum does not match is discarded and never run
+    - When mcp-proxy cannot be installed, Lux still installs, exits 0, and says wake is off and the command that fixes it
+    - Without Claude Code selected, and in a dry run, nothing about mcp-proxy is installed
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: d16fdfe7db0c81ff25f8ba4edca9c300
+          round: 1
+          created_at: "2026-12-28T10:05:10Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2743: install mcp-proxy with Lux, so wake works in Claude Code on a new machine.
+
+    What the user sees today: a click in a Lux window can wake an idle Claude Code session, but only
+    when the program mcp-proxy is on PATH. Lux's installer does not add it, so on a new machine /mcp
+    shows lux-notices as failed and lux doctor says mcp-proxy is missing.
+
+    DESIGN (settled by the leader; it is what Biff's installer does).
+    - The work belongs to `lux install`, when claude is among the selected and eligible hosts, so both
+      install.sh and a plain `lux install` get it. install.sh only repeats the warning at its end, like
+      its Files warning, if the CLI's own message would be buried.
+    - mcp-proxy already on PATH: use it. Never replace, move or upgrade it: other tools share it. If it
+      reports a release older than 0.7.0, leave it and say so. "mcp-proxy dev" is acceptable.
+    - Otherwise, with Homebrew on PATH: brew install punt-labs/tap/mcp-proxy, bounded in time, with
+      HOMEBREW_NO_INSTALL_UPGRADE=1.
+    - Otherwise, on Linux and macOS, amd64 and arm64: download the pinned 0.7.0 release over https into
+      a private temporary folder beside the target, check its SHA-256 against digests pinned in the
+      source BEFORE it is ever run, check --version, then publish it to ~/.local/bin/mcp-proxy without
+      overwriting anything. Download in Python with what Lux already depends on, not with curl; bound
+      the time and the size.
+    - ~/.local/bin not on PATH: install.sh already handles PATH for uv's folder; read how. If the
+      program would not be found, say which folder to add. Do not edit shell files from Python.
+    - Any failure is one plain warning: a click will not wake Claude Code, why, and the one command to
+      run. It never fails or undoes the rest of the install, and a later `lux install` tries again.
+    - Removing Lux never removes mcp-proxy.
+    - lux doctor's line for a missing mcp-proxy names the command that adds it.
+    - No confirmation prompts.
+
+    PRIOR ART, read first: ~/Coding/punt-labs/biff/packages/punt-biff-cli/src/biff/cli/
+    proxy_install.py (the digests and release address; read only, copy the ideas not the bulk: Lux has
+    no profiles, so nothing about --config, profiles or Devin) and
+    ~/Coding/punt-labs/punt-kit/standards/install-cli-only.md (INST-8, INST-9).
+    START HERE: src/punt_lux/installation/{host,transaction,bundle}.py, the `install` command under
+    src/punt_lux/cli/, src/punt_lux/service/doctor_checks.py (wake), install.sh from "Step 6" on, and
+    the existing tests of those files under tests/.
+
+    Tests run against a temporary HOME and a PATH holding only stub programs and a local HTTP server or
+    a fake transport. No test may reach the network, Homebrew, the real ~/.local/bin or real Claude Code.
+    The digests are pinned as data; a test proves a wrong one is refused before execution. The leader does
+    one real download into a temporary home afterwards.
+
+    Worktree: .claude/worktrees/install-mcp-proxy, branch feat/install-mcp-proxy.
+
+    SAFETY. The operator's real Lux, Claude Code, Biff and mcp-proxy run on this machine. Never run
+    lux install, install.sh, brew, claude or uv tool for real, and never touch ~/.punt-labs, ~/.claude or
+    ~/.local. Never print the environment: it holds secrets; a test helper that dumps os.environ on
+    failure once leaked a key, so compare named variables only. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time: the machine is busy.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and the ratchet baselines are the leader's. A
+      small ratchet regression from new behaviour: report the file and numbers and keep working.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. OO rules: PY-CC-1 (__new__), PY-EN-1 (no public
+      attributes), PY-OO-5 and PY-OO-7 (behaviour lives on the class that owns the data), PY-EH-8 (raise,
+      do not return None), PY-TS-14 (justify every Optional). BEFORE: def install_proxy(path, digest)
+      beside a class. AFTER: a method on the class that owns the release and its digest.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full
+    gate, which takes 30 minutes, so do not run make check yourself: run the touched tests, ruff,
+    mypy, pyright on touched files, make check-oo and make check-coupling.

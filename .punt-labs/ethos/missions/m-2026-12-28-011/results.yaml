@@ -1,0 +1,130 @@
+results:
+    - mission: m-2026-12-28-011
+      round: 1
+      created_at: "2026-12-28T10:00:58Z"
+      author: adb
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: install.sh
+          added: 12
+          removed: 3
+        - path: src/punt_lux/installation/host.py
+          added: 3
+          removed: 11
+        - path: src/punt_lux/installation/mcp_proxy.py
+          added: 91
+          removed: 0
+        - path: src/punt_lux/installation/program.py
+          added: 33
+          removed: 0
+        - path: src/punt_lux/installation/proxy_release.py
+          added: 151
+          removed: 0
+        - path: src/punt_lux/installation/transaction.py
+          added: 9
+          removed: 1
+        - path: src/punt_lux/service/doctor_checks.py
+          added: 2
+          removed: 1
+        - path: tests/installation/__init__.py
+          added: 0
+          removed: 0
+        - path: tests/installation/test_mcp_proxy_install.py
+          added: 364
+          removed: 0
+        - path: tests/service/test_doctor_checks.py
+          added: 2
+          removed: 1
+        - path: tests/test_install_sh_verify.py
+          added: 66
+          removed: 0
+      evidence:
+        - name: 287 touched-area tests, .tmp/mcp-proxy-tests.xml
+          status: pass
+        - name: ruff, mypy and pyright on touched files; comments, docstrings, suppressions, layers
+          status: pass
+        - name: make check-coupling
+          status: pass
+        - name: make check-oo needs a baseline update
+          status: fail
+      open_questions:
+        - 'Work is staged, not committed: the commit hook runs make check-oo, which needs make update-oo, and baselines are the leader''s.'
+    - mission: m-2026-12-28-011
+      round: 2
+      created_at: "2026-12-28T10:15:04Z"
+      author: adb
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: install.sh
+          added: 12
+          removed: 3
+        - path: src/punt_lux/cli/plugin.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/installation/host.py
+          added: 3
+          removed: 11
+        - path: src/punt_lux/installation/host_selection.py
+          added: 89
+          removed: 0
+        - path: src/punt_lux/installation/mcp_proxy.py
+          added: 80
+          removed: 0
+        - path: src/punt_lux/installation/program.py
+          added: 33
+          removed: 0
+        - path: src/punt_lux/installation/proxy_release.py
+          added: 181
+          removed: 0
+        - path: src/punt_lux/installation/proxy_state.py
+          added: 112
+          removed: 0
+        - path: src/punt_lux/installation/proxy_version.py
+          added: 50
+          removed: 0
+        - path: src/punt_lux/installation/transaction.py
+          added: 38
+          removed: 74
+        - path: src/punt_lux/installation/wake_off.py
+          added: 34
+          removed: 0
+        - path: src/punt_lux/service/doctor_checks.py
+          added: 4
+          removed: 7
+        - path: tests/installation/conftest.py
+          added: 16
+          removed: 0
+        - path: tests/installation/machine.py
+          added: 160
+          removed: 0
+        - path: tests/installation/test_host_selection.py
+          added: 84
+          removed: 0
+        - path: tests/installation/test_mcp_proxy_install.py
+          added: 245
+          removed: 0
+        - path: tests/installation/test_mcp_proxy_lines.py
+          added: 250
+          removed: 0
+        - path: tests/service/test_doctor_checks.py
+          added: 15
+          removed: 11
+        - path: tests/test_install_sh_verify.py
+          added: 66
+          removed: 0
+      evidence:
+        - name: 'failing first: .tmp/round2-failing.xml, .tmp/round2-failing-off-path.xml'
+          status: pass
+        - name: 'installer, doctor, install.sh, import and layer tests: .tmp/round2-passing.xml'
+          status: pass
+        - name: ruff, mypy, pyright on touched files
+          status: pass
+        - name: check-layers, check-comments, check-docstrings, check-suppressions
+          status: pass
+        - name: make update-oo update-coupling and commit hook (3dd14b15, 3a4532a6)
+          status: pass
+      open_questions:
+        - No real download, brew or claude run by the worker; a click waking Claude Code is unproven.
+        - One python -c file rewrite was denied by the permission check; the same test edits were then made with the Write tool.

@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import subprocess
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 from typing import cast
 
 from punt_lux.installation.bundle import Bundle
+from punt_lux.installation.program import Program
 
 __all__ = ["Host"]
 
@@ -25,15 +24,8 @@ class Host:
 
     def run(self, *args: str) -> str:
         """Run a bounded user-scope command outside all projects."""
-        result = subprocess.run(  # noqa: S603
-            [self.executable, *args],
-            cwd=Path.home(),
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=90,
-            check=False,
-            env={**os.environ, "NO_COLOR": "1", "GIT_TERMINAL_PROMPT": "0"},
+        result = Program(self.executable).run(
+            args, 90, {"NO_COLOR": "1", "GIT_TERMINAL_PROMPT": "0"}
         )
         if result.returncode:
             raise RuntimeError(

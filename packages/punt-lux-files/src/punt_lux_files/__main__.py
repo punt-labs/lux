@@ -25,7 +25,7 @@ _VERBS = {
     "install": "start now and at login, and turn Files back on",
     "uninstall": "stop, remove the menu entries and frames, and stay off",
     "restart": "take the installed build if Files is running",
-    "status": "say whether Files is running",
+    "status": "say whether Files is running and how many repositories it knows",
 }
 
 

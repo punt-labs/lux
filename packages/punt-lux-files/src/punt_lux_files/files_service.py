@@ -121,7 +121,10 @@ class FilesService(ServiceManager):
         return super().restart()
 
     def status(self) -> str:
-        """Say whether Files runs, and if not why."""
+        """Say whether Files runs, if not why, and what it has to show."""
+        return f"{self._running()}\n{self._repositories()}"
+
+    def _running(self) -> str:
         if self.is_active:
             return "lux-files is running."
         if FilesChoice(self._home).is_off:
@@ -129,6 +132,20 @@ class FilesService(ServiceManager):
         if self._backend.config_path().exists():
             return "lux-files is installed but not running. Run `lux-files install`."
         return f"lux-files is not installed. {_TURN_ON}"
+
+    def _repositories(self) -> str:
+        try:
+            count = len(EnabledCheckouts(self._home).current().known)
+        except OSError as error:
+            return f"Its list of repositories cannot be read: {error}"
+        if count == 0:
+            return (
+                "It knows no repositories yet. One is added when a Claude Code "
+                "session starts in a repository where Lux is enabled, when an "
+                "OpenCode session there connects to Lux, when a tool's panel runs "
+                "there, or when you run `lux enable` there."
+            )
+        return f"It knows {count} {'repository' if count == 1 else 'repositories'}."
 
     def _register(self) -> str:
         was_running = self.is_active

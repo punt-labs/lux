@@ -269,8 +269,11 @@ the core:
 - `lux enable` adds that folder. `lux disable` removes that folder and no other.
 - The Claude Code SessionStart hook adds the folder it starts in, if it
   qualifies. This covers committed markers and checkouts enabled before the list
-  existed. **OpenCode, Pi and Devin have no session-start hook**; their
-  checkouts are added by `lux enable`.
+  existed.
+- Files asks the Hub every 30 seconds, and on joining one, where its clients work,
+  and adds each folder that qualifies. OpenCode sessions connected to Lux and
+  tool panels report their folder. A Claude Code session does not; the hook covers it. **Pi and Devin
+  have no session-start hook**; their checkouts are added by `lux enable`.
 
 Files re-reads the list on change (a 2 second check) and drops any entry whose
 marker no longer enables it, or whose folder is gone. A checkout that cannot be
@@ -282,8 +285,9 @@ The entries are one flat list, with no submenu. A listed worktree is named after
 its repository: `lux · repo-files`. Two unrelated folders of one name are
 `parent/name`.
 
-Limit: a checkout enabled by a committed marker, and never opened by Claude Code
-or named to `lux enable`, has no entry.
+Limit: a checkout enabled by a committed marker has no entry until Claude Code opens
+it, an OpenCode session there connects to Lux, a tool's panel works in it, or
+`lux enable` names it.
 
 ### Staying inside the root
 
@@ -379,7 +383,7 @@ those two only. It never imports the Hub or the Display (DES-122).
 | `lux-files install` | Starts Files now and at login. |
 | `lux-files uninstall` | Stops it, removes its menu entries and frames, and keeps it off through upgrades until `install`. |
 | `lux-files restart` | Takes a newly installed build. It never starts a stopped Files. |
-| `lux-files status` | Says whether Files is running, stopped or uninstalled. |
+| `lux-files status` | Says whether Files is running, stopped or uninstalled, and how many repositories it knows. |
 
 `install.sh` runs `lux-files upgrade --within 60`, which is `install` unless the
 person uninstalled Files. Files failing to start never fails the Lux install. A

@@ -22,6 +22,7 @@ from .files_hub import FilesHub, HubRefusedError
 from .press import Press
 from .remembered_view import RememberedView
 from .repository_browser import RepositoryBrowser
+from .repository_discovery import RepositoryDiscovery
 from .trouble_log import TroubleLog
 
 __all__ = ["FilesDaemon"]
@@ -42,6 +43,7 @@ class FilesDaemon:
     _checkouts: EnabledCheckouts
     _state: BrowserState
     _hub: FilesHub
+    _discovery: RepositoryDiscovery
     _queue: ClickQueue
     _browsers: dict[str, RepositoryBrowser]  # by scene id
     _registered: dict[str, str]  # scene id -> the label the Hub was given
@@ -51,6 +53,7 @@ class FilesDaemon:
     __slots__ = (
         "_browsers",
         "_checkouts",
+        "_discovery",
         "_failing",
         "_hub",
         "_listening",
@@ -66,6 +69,7 @@ class FilesDaemon:
         self._checkouts = EnabledCheckouts(home)
         self._state = BrowserState(home)
         self._hub = FilesHub(EndServer(self._ended))
+        self._discovery = RepositoryDiscovery(self._hub, self._checkouts)
         self._queue = ClickQueue()
         self._browsers, self._registered = {}, {}
         self._listening = TroubleLog(logger, "Listening failed")
@@ -126,6 +130,7 @@ class FilesDaemon:
     async def _rejoin(self) -> None:
         """Register again: a Hub just joined may hold no entry and no frame."""
         self._registered.clear()
+        self._discovery.look_again()
         await self._poll()
 
     async def _poll(self) -> None:
@@ -142,6 +147,7 @@ class FilesDaemon:
 
     async def _sync(self) -> None:
         """Make the Hub's entries and frames match the enabled checkouts."""
+        await self._discovery.look()
         roll = await asyncio.to_thread(self._checkouts.current)
         wanted = self._entries(roll)
         # What cannot be read is left exactly as it is until it can be told.

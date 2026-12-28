@@ -314,13 +314,19 @@ if [ $_i -eq 10 ]; then
 fi
 
 # Older published wheels only know the Claude marketplace command.
+wake_warning=''
 case "$help" in
   *--plugins*)
+    # Kept to be said again at the end. Errors still go straight to stderr.
+    hosts_ok=1
     if [ "$automatic" = 1 ]; then
-      "$BINARY" install --non-interactive </dev/null
+      said=$("$BINARY" install --non-interactive </dev/null) || hosts_ok=0
     else
-      "$BINARY" install --plugins "$selection" --non-interactive </dev/null
-    fi ;;
+      said=$("$BINARY" install --plugins "$selection" --non-interactive </dev/null) || hosts_ok=0
+    fi
+    printf '%s\n' "$said"
+    [ "$hosts_ok" = 1 ] || exit 1
+    wake_warning=$(printf '%s\n' "$said" | grep '^Wake is off' || true) ;;
   *) if [ "$selection" = claude ]; then
        if ! claude plugin marketplace list </dev/null | grep -q 'punt-labs'; then
          claude plugin marketplace add "$MARKETPLACE_REPO" </dev/null
@@ -374,6 +380,9 @@ fi
 # Said again here: the lines since are long enough to bury it.
 if [ -n "${files_warning:-}" ]; then
   warn "$files_warning"
+fi
+if [ -n "${wake_warning:-}" ]; then
+  warn "$wake_warning"
 fi
 # A daemon that cannot hand over is left alone: its restart ends programs.
 if [ -n "${terminal_refusal:-}" ]; then
