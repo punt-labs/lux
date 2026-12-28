@@ -128,7 +128,7 @@ class TestDisplayCompatibility:
             assert client.fileno() == -1
             display.settimeout(1)
             assert display.recv(1) == b""
-        assert "the Hub speaks 0.14" in caplog.text
+        assert "the Hub speaks 0.15" in caplog.text
         assert ("lux hub restart" if version == "9.0" else "lux display restart") in (
             caplog.text
         )
@@ -139,7 +139,7 @@ class TestDisplayCompatibility:
         with client, display:
             send_message(display, ReadyMessage())
             result = connector.complete_handshake(client, "new-display", 1)
-            assert result.ready.version == "0.14"
+            assert result.ready.version == "0.15"
             assert result.sock is client
             assert isinstance(
                 recv_message(display, CLIENT_VOCABULARY, timeout=1), ConnectMessage

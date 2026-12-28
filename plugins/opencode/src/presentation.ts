@@ -33,8 +33,8 @@ function wrap(text: string, width: number) {
 
 /**
  * Show short confirmations as toasts and page longer replies until dismissed
- * or the conversation changes. Reopen captures locally and show a fallback
- * message if a validated file has since become unavailable.
+ * or the conversation changes. Draw a capture to fit the terminal, or say that
+ * it cannot be previewed.
  */
 export async function present(
   ctx: Plugin.Context,
@@ -52,7 +52,7 @@ export async function present(
     try {
       message = await preview(result.preview, width, Math.max(1, rows - 1))
     } catch {
-      message = 'The capture is no longer available for local preview.'
+      message = 'The capture cannot be previewed.'
     }
     if (current(ctx, sessionID)) {
       await dialog.alert({ title: 'Lux · Painted frame', message })

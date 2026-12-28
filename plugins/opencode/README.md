@@ -164,8 +164,9 @@ use `/lux/refresh` and `/lux/topic-recv` to check for remaining input.
   the conversation. Escape cancels a pending `/lux/topic-recv 60`.
 - Try `/lux/scene-show report [{"kind":"text","id":"msg","content":"Build ready"}]`,
   then `/lux/scene-inspect report` and `/lux/scene-clear report`.
-  `/lux/display-screenshot` previews the whole Display as grayscale text
-  when the terminal can read the private PNG on the same machine.
+  `/lux/display-screenshot` previews the whole Display as grayscale text,
+  wherever the Display runs. The typed command records only a short text
+  result; the model receives the picture when it calls the tool itself.
 - Skills such as `/lux/scene-dashboard` and `/lux/scene-form` start a model
   turn with the skill instructions and your request. Claude Code keeps its
   `/lux:` names. Regenerate the package from `plugin/commands` and

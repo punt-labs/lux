@@ -96,6 +96,11 @@
 
 ### Changed
 
+- A screenshot now reaches the agent as a picture, wherever the Display runs. An
+  agent on another machine used to get a path it could not open. A screen too large
+  to send is shrunk, and the reply says so. `lux display screenshot` saves the PNG
+  on the machine where you run it and prints that path. Update the Hub and Display
+  together for protocol 0.15.
 - The Display routes terminal input, resize events, output, and snapshots through
   the local Hub's terminal relay. The separate terminal daemon still owns the
   shell processes. Terminals now need the Hub running on the window's machine,

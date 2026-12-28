@@ -63,7 +63,7 @@ structural interface, the `Element` class from `wire.model.element`.
 `ConnectionId` and `ProgrammerError` live in kernel; protocol-aware display
 socket/process lifecycle belongs to `service.display_paths`. No alias module
 re-exports a symbol under a second path.
-Protocol version `0.14` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
+Protocol version `0.15` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
 requires scene elements as per-kind JSON with the `remote_handlers` table (no
 pickles, DES-111; a tree declares `node_toggled`, an interactive canvas
 `region_selected`, and a markdown block `link_clicked`, `wikilink_clicked`

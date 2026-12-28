@@ -200,9 +200,9 @@ async function inspect(s, owner, state = 'ready') {
 }
 
 /** Check ownership with two plugin sessions and an independent MCP control.
- * @param {OpenCodeHost} host @param {string} url @param {Mode} mode @param {string} root
+ * @param {OpenCodeHost} host @param {string} url @param {Mode} mode
  */
-async function native({ session, markers, cwd, version }, url, mode, root) {
+async function native({ session, markers, cwd, version }, url, mode) {
   const control = process.argv.includes('--claude') ? withClaude : withControl
   await control(url, cwd, async (c) => {
     const [a, b] = await Promise.all([session('Alpha'), session('Beta')])
@@ -243,14 +243,8 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     }
     arrange(trees)
     const alpha = await inspect(a, 'Alpha')
-    const path = await a.call('display_screenshot')
-    assert.ok(
-      path.startsWith(join(root, 'run/screenshots/lux-screenshot-')),
-      'Expected private Display capture',
-    )
-    const png = readFileSync(path)
-    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
-    writeFileSync(join(artifacts, `${mode}.png`), png)
+    assert.match(await a.call('display_screenshot'), /Lux, \d+ x \d+/)
+    demo('screenshot', join(artifacts, `${mode}.png`))
     click(alpha, 'approved')
     click(alpha)
     // A competing reader polls first, just as in the negative control.
@@ -363,7 +357,7 @@ async function exercise(mode, plugin) {
             await readiness(host, demo, artifacts)
           }
         : plugin
-          ? (host) => native(host, url, mode, root)
+          ? (host) => native(host, url, mode)
           : raw,
     )
   } finally {

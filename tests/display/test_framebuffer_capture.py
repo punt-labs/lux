@@ -8,7 +8,7 @@ from unittest.mock import patch
 import OpenGL.GL as GL
 import pytest
 
-from punt_lux.display.framebuffer_capture import FramebufferCapture
+from punt_lux.display.framebuffer_capture import FramebufferCapture, ScreenReadError
 
 _W, _H, _SCALE = 48, 32, 2.0  # 48x32 points on a 2x display: 96x64 pixels
 
@@ -58,6 +58,6 @@ def test_a_failed_read_raises_for_the_caller_to_answer() -> None:
             "punt_lux.display.framebuffer_capture.GL.glReadBuffer",
             side_effect=RuntimeError("no GL context"),
         ),
-        pytest.raises(RuntimeError, match="no GL context"),
+        pytest.raises(ScreenReadError, match=r"read \(RuntimeError\)$"),
     ):
         FramebufferCapture.read_frame()

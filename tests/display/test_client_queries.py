@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -36,7 +35,6 @@ def _queries(
         scenes=MagicMock(),
         geometry=MagicMock(),
         settings=WindowSettings(),
-        screenshot_dir=Path("/nonexistent/never-written"),
     )
     return queries, handoff, router
 

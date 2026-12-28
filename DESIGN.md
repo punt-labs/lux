@@ -120,7 +120,7 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-101 | The Client Door Is a Lifecycle Callers Hold, Not a Store They Ask | ACCEPTED |
 | DES-102 | A Display Dial Is a Generation | PARTLY SUPERSEDED by DES-123 (receipt rules) |
 | DES-103 | Three Navigation Views Over One Menu Model, Minimize and End Instead of Close | ACCEPTED |
-| DES-104 | In-Process Screenshot Works | SHIPPED |
+| DES-104 | In-Process Screenshot Works | SHIPPED; amended by DES-163 |
 | DES-105 | Typed Hub Peripheral Registry, Display Semantics Stay Local | ACCEPTED |
 | DES-106 | A Terminal Daemon Holds Many Sessions, Created by `new` and Resumed by `attach` | ACCEPTED |
 | DES-107 | The Hub Relays a Typed Request to a Provider Client and Returns Its Reply | SHIPPED |
@@ -8529,7 +8529,8 @@ Two further problems surfaced in the same discussion.
 
 ## DES-104: In-Process Screenshot Works — DES-028 Mis-Diagnosed a Scale Bug as Render-Loop Timing
 
-**Status:** SHIPPED
+**Status:** SHIPPED. DES-163 amends points 2, 3 and 4 and the scope: the
+reply carries the picture, and the Display writes no file.
 **Date:** 2026-11-22
 **Topic:** Why `lux display screenshot` never produced an image, and the one-line
 cause; the `screenshot` query answered a frame late instead of a dedicated
@@ -12759,3 +12760,43 @@ hook*: a request added to every call.
 input, because the inbox is in memory. If the Hub is down when Claude Code starts,
 the user reconnects with `/mcp`. Biff, Lux and Vox are to merge; the notice text
 names its product so that one channel can carry all three.
+
+## DES-163: A Screenshot Is the Picture, Not a Path
+
+**Status:** ACCEPTED (operator request, PL-2700)
+
+**Date:** 2026-12-28
+
+**Amends:** DES-104, points 2, 3 and 4 and its scope. **Builds on:** DES-102 (one query in flight),
+DES-111 (JSON on the wire).
+
+**Context.** A screenshot was written on the Display's machine and the caller got
+its path. An agent on another machine could not open that file, so it could not
+see Lux.
+
+**Decision.**
+
+1. *The reply carries the picture.* The `screenshot` query answers with the PNG as
+   base64, its size and the screen's size. The protocol version is 0.15.
+2. *The Display writes no file.* It still reads the pixels before the swap and
+   encodes them on a separate worker, so painting never waits. It uses the
+   fastest PNG compression: the default took over 7 s for a 5120 x 2880 screen
+   full of photos, and the Hub waits 5 s.
+3. *At most 5 MiB of base64*, which is what model providers accept for one picture.
+   A larger screen is scaled down whole, never cropped, and the caller is told both
+   sizes.
+4. *Each client uses it in its own way.* The MCP tool returns an image and one line
+   of text. REST returns the JSON. `lux display screenshot` saves the PNG where the
+   command runs, in a private folder that is refused if another user owns it.
+5. *The caller must still say who it is*, because the picture shows everything on
+   screen.
+
+**Alternatives.** *Keep the path and add a second call to fetch the file*: two
+calls, and files nobody removes. *Save a copy on the agent's machine*: the Hub
+cannot reach that machine's disk, and Claude Code keeps the original itself.
+
+**Consequences.** One capture took 83 ms where the file took 105 ms (demo stack,
+20 captures). Encoding an ordinary screen takes 0.1 s at 1920 x 1080 and 0.5 s at
+5120 x 2880; one full of photos takes about 2 s at that size. The Hub and
+Display must be updated together. A picture costs the agent more context than a
+path did.

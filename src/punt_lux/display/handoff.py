@@ -19,8 +19,6 @@ from punt_lux.display.connection.wake_gate import WakeGate
 from punt_lux.display.display_log import DisplayLog
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.raw_frame import RawFrame
@@ -89,11 +87,9 @@ class Handoff:
         """Offer one interaction to the Hub that ``hub_token`` names."""
         self._outbox.post(Interaction(key, hub_token, event))
 
-    def post_screenshot(
-        self, generation: ClientGeneration, frame: RawFrame, directory: Path
-    ) -> None:
-        """Hand a frame read for ``generation`` over to be written in ``directory``."""
-        self._outbox.post(ScreenshotCaptured(generation, frame, directory))
+    def post_screenshot(self, generation: ClientGeneration, frame: RawFrame) -> None:
+        """Hand a frame read for ``generation`` over to be encoded and sent."""
+        self._outbox.post(ScreenshotCaptured(generation, frame))
 
     def want_terminal(self, link_id: int, *, has_replicas: bool) -> None:
         """Ask the connection thread to dial the terminal daemon as ``link_id``."""

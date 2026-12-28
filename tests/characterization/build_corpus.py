@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from tests.picture_double import picture_payload
+
 from .exerciser import ToolExerciser
 from .snapshot import Snapshot
 
@@ -338,7 +340,7 @@ INTROSPECTION_SCENARIOS: tuple[Scenario, ...] = (
         },
     ),
     Scenario(
-        name="screenshot-path",
+        name="screenshot-picture",
         tool="screenshot",
         inputs={},
         setup={
@@ -346,7 +348,7 @@ INTROSPECTION_SCENARIOS: tuple[Scenario, ...] = (
             "client": {
                 "query": {
                     "method": "screenshot",
-                    "result": {"path": "/tmp/lux-screenshots/a.png"},
+                    "result": picture_payload(),
                 }
             },
         },

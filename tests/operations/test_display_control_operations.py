@@ -10,7 +10,7 @@ against the model the output schema is derived from.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.operations.display_control import DisplayControlOperations
 from punt_lux.operations.display_reply import (
@@ -22,11 +22,15 @@ from punt_lux.operations.display_reply import (
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.display_frames import FrameStates
 from punt_lux.wire.operations.display_info import DisplayInfo
-from punt_lux.wire.operations.display_probe import Pong, Screenshot
+from punt_lux.wire.operations.display_probe import Pong
 from punt_lux.wire.operations.display_write import FrameStatePatch
 from punt_lux.wire.operations.menu_results import Ok
 from punt_lux.wire.operations.theme import ThemeState
 from punt_lux.wire.operations.window import WindowSettings
+from tests.picture_double import picture, picture_payload
+
+if TYPE_CHECKING:
+    import pytest
 
 # The exact payload the display's ``_query_get_display_info`` returns today.
 _LIVE_DISPLAY_INFO: dict[str, object] = {
@@ -157,14 +161,13 @@ def test_get_window_settings_reads_all_four_fields() -> None:
     assert result.fps_idle == 30.0
 
 
-def test_screenshot_asks_the_display_and_returns_the_path_it_painted() -> None:
-    port = _FakePort(query=DisplayReplied({"path": "/tmp/lux-screenshots/a.png"}))
+def test_screenshot_asks_the_display_and_returns_its_picture() -> None:
+    port = _FakePort(query=DisplayReplied(picture_payload()))
 
     result = _ops(port).screenshot()
 
     assert port.last_method == "screenshot"
-    assert isinstance(result, Screenshot)
-    assert result.path == "/tmp/lux-screenshots/a.png"
+    assert result == picture()
 
 
 def test_screenshot_relays_the_displays_error() -> None:
@@ -179,7 +182,7 @@ def test_screenshot_relays_the_displays_error() -> None:
     assert "already waiting" in result.reason
 
 
-def test_screenshot_without_a_path_in_the_reply_is_a_fault() -> None:
+def test_screenshot_without_a_picture_in_the_reply_is_a_fault() -> None:
     port = _FakePort(query=DisplayReplied({}))
 
     result = _ops(port).screenshot()
@@ -304,3 +307,14 @@ def test_set_frame_state_faults_on_a_reply_acknowledging_a_different_frame() -> 
     assert isinstance(result, OpError)
     assert result.code == "fault"
     assert "f1" in result.reason
+
+
+def test_a_refused_screenshot_reply_logs_the_check_and_not_the_picture(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    reply = DisplayReplied({"png": "SECRETPICTURE", "width": 4})
+
+    _ops(_FakePort(query=reply)).screenshot()
+
+    assert "height" in caplog.text
+    assert "SECRETPICTURE" not in caplog.text
