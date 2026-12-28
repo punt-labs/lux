@@ -4491,3 +4491,6 @@
 {"ts":"2026-12-28T07:01:13Z","commit":"c15e64c3","source":null,"files_scored":1559,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"packages/punt-lux-client/src/punt_lux/wire/stream/launcher_requests.py":{"avg_params":[0.81,0.88],"module_size":[138.0,149.0]}},"removed":[]}
 {"ts":"2026-12-28T07:01:16Z","commit":"c15e64c3","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-28T07:01:20Z","commit":"c15e64c3","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T07:58:07Z","commit":"a63d3894","source":null,"files_scored":1559,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/terminal/fallback_fonts.py":{"module_size":[100.0,98.0]},"src/punt_lux/display/terminal/run_pieces.py":{"avg_params":[1.33,1.25],"module_size":[42.0,55.0]}},"removed":[]}
+{"ts":"2026-12-28T07:58:10Z","commit":"a63d3894","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-28T07:58:13Z","commit":"a63d3894","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

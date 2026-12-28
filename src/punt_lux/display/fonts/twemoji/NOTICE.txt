@@ -1,0 +1,17 @@
+Twemoji Mozilla, as bundled with Lux
+====================================
+
+Twemoji.Mozilla.ttf is version 0.7.0 of the font Mozilla builds from Twemoji
+(https://github.com/mozilla/twemoji-colr).
+
+The drawings are Twemoji (https://github.com/twitter/twemoji),
+Copyright 2019 Twitter, Inc and other contributors,
+under the Creative Commons Attribution 4.0 International licence in the file
+CC-BY-4.0.txt (https://creativecommons.org/licenses/by/4.0/).
+
+The code that builds the font is Copyright 2016-2018, Mozilla Foundation, under
+the Apache License, Version 2.0, in the file Apache-2.0.txt.
+
+Lux changed the font: it keeps only the characters a terminal draws two cells
+wide, drops the hinting and the rules that join characters, and draws in grey the
+emoji that were only near-black or dark brown, so that they show on a dark background.

@@ -139,6 +139,9 @@
 - The terminal daemon and its menu helper show as `luxd-pty` and `luxd-pty-menu`
   in `ps` and `pgrep`. On macOS the installer now finds a running terminal daemon
   and updates it, or says that it was not restarted.
+- Terminals draw most emoji in colour, on macOS and Linux, where many drew blank.
+  Lux now ships the Twemoji font for them. On Linux, `❤️` and `⚠️` no longer have a
+  `�` after them.
 - Terminals on Linux draw the symbols Claude Code uses (`⧉`, `⎿`, `⏵`, `⏺`), and
   most other arrows, shapes and maths symbols, instead of `�`. Lux now ships the
   Noto Sans Symbols and Noto Sans Math fonts for them.
