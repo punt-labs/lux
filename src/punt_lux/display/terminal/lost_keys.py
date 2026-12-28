@@ -1,7 +1,8 @@
 """Notice keys that no terminal could take.
 
 Keys are lost when a frame reads some, a terminal on screen cannot take input,
-and no terminal that can has the keyboard.
+and no terminal that can has the keyboard. Keys the Display took for itself,
+such as the chord that opens a terminal, are no terminal's to lose.
 """
 
 from __future__ import annotations
@@ -59,9 +60,10 @@ class LostKeys:
     @staticmethod
     def _is_typing() -> bool:
         """Return whether this frame holds typing meant for a program."""
-        io = imgui.get_io()
-        if io.want_text_input or KeyClaims.shared().any_claimed:
+        io, claims = imgui.get_io(), KeyClaims.shared()
+        if io.want_text_input or claims.any_claimed or claims.is_panel_read:
             return False
-        return bool(list(io.input_queue_characters)) or any(
-            imgui.is_key_down(imgui.Key(key)) for key in KEYMAP
-        )
+        if any(imgui.is_key_down(imgui.Key(k)) for k, _ in claims.unwithheld(KEYMAP)):
+            return True
+        # Characters alone, while a key is withheld, are that key's repeats.
+        return not claims.is_withholding and bool(list(io.input_queue_characters))

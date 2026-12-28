@@ -186,6 +186,23 @@ def test_a_return_leaves_a_deliberate_choice_alone(shells: _Shells) -> None:
     assert shells.typed("here") == b""
 
 
+@pytest.mark.parametrize("key", [imgui.Key.enter, imgui.Key.backspace])
+def test_a_key_held_and_repeating_across_a_return_reaches_no_shell(
+    shells: _Shells, key: imgui.Key
+) -> None:
+    shells.lose_here()
+    imgui.get_io().add_key_event(key, True)
+    shells.display.frames(30)
+
+    shells.show("here", _RESTARTED)
+    shells.display.frames(30)
+    imgui.get_io().add_key_event(key, False)
+    shells.display.frames(4)
+    shells.type()
+
+    assert (shells.typed("here"), shells.typed("there")) == (b"", b"")
+
+
 def test_the_same_hub_reconnecting_brings_the_terminal_back(shells: _Shells) -> None:
     shells.lose_here()
 

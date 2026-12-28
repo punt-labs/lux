@@ -25,12 +25,14 @@ class TerminalQuiet:
     _claims: KeyClaims
     _drain: KeyDrain
     _naming: Naming
+    _panel: DrainedPanel
     _was_naming: bool
-    __slots__ = ("_claims", "_drain", "_naming", "_was_naming")
+    __slots__ = ("_claims", "_drain", "_naming", "_panel", "_was_naming")
 
     def __new__(cls, panel: DrainedPanel, naming: Naming) -> Self:
         self = super().__new__(cls)
         self._claims = KeyClaims.shared()
+        self._panel = panel
         self._drain = KeyDrain(panel, self._claims)
         self._naming = naming
         self._was_naming = False
@@ -41,6 +43,8 @@ class TerminalQuiet:
         if self._claims.any_claimed:  # a chord acted: its repeats are not typing
             self._drain.take()
         is_naming = self._naming.is_naming
+        if self._panel.has_focus:
+            self._claims.leave_to_panel()
         if is_naming:
             self._claims.hold_all()
         elif self._was_naming:

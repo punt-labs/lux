@@ -148,6 +148,9 @@
 
 ### Fixed
 
+- Opening a terminal with the keyboard no longer pauses typing in every
+  terminal. Keys used by a Display shortcut, or in the terminal picker, are not
+  counted as typing that was lost.
 - Typing across a terminal reconnect no longer sends the rest of a command,
   or Enter, to a shell. If a key is discarded because a terminal is unavailable,
   every terminal pauses and says so. Press Ctrl+Shift+Space in a terminal to
