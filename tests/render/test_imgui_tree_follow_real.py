@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from typing import cast
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from imgui_bundle import imgui
@@ -16,6 +16,7 @@ from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements import TreeElement
 from punt_lux.wire.model.elements.tree_node import TreeNode
 from punt_lux.wire.model.identity import HubId, HubScopedKey
+from punt_lux.wire.model.node_selection_interaction import NodeSelected
 
 _LONG = "a_rather_long_file_name_that_will_not_fit_" * 3
 
@@ -26,6 +27,18 @@ class _Window:
     def __init__(self) -> None:
         self._state = WidgetState(TableStates())
         self.scroll = (0.0, 0.0)
+        self.view_bottom = 0.0
+        self.clicked: list[str] = []
+
+    def click_the_cut_row(self, selected: str) -> str:
+        """Press the mouse on the row the bottom edge cuts; return its id."""
+        io = imgui.get_io()
+        io.add_mouse_pos_event(60, self.view_bottom - 2)
+        self.frame(selected)
+        for down in (True, False):
+            io.add_mouse_button_event(0, down)
+            self.frame(selected)
+        return self.clicked[-1]
 
     def frame(
         self, selected: str, *, to_top: bool = False, scroll_x: float | None = None
@@ -55,10 +68,18 @@ class _Window:
         factory = MagicMock()
         factory.widget_state = self._state
         factory.popups.scene = HubScopedKey(HubId.stub(), "files")
-        ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", factory))._paint_widget()
+        with patch.object(TreeElement, "fire", self._hear):
+            renderer = ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", factory))
+            renderer._paint_widget()
+        view = imgui.internal.get_current_window().inner_clip_rect
+        self.view_bottom = view.max.y
         self.scroll = (imgui.get_scroll_x(), imgui.get_scroll_y())
         imgui.end()
         imgui.render()
+
+    def _hear(self, event: object) -> None:
+        if isinstance(event, NodeSelected):
+            self.clicked.append(event.node_id)
 
     def settle(self, selected: str) -> None:
         for _ in range(5):
@@ -107,3 +128,24 @@ def test_the_person_is_not_pulled_back(window: _Window) -> None:
     window.frame("f300", to_top=True)
     window.settle("f300")
     assert window.scroll == (0, 0)
+
+
+def test_a_cut_off_row_the_person_clicks_stays_where_it_is(window: _Window) -> None:
+    before = window.scroll
+
+    row = window.click_the_cut_row("")
+    window.settle(row)
+
+    assert window.scroll == before
+
+
+def test_a_clicked_row_the_program_selects_again_is_scrolled_to(
+    window: _Window,
+) -> None:
+    row = window.click_the_cut_row("")
+    window.settle(row)
+    window.settle("f300")
+
+    window.settle(row)
+
+    assert window.scroll[1] < 1000

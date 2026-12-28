@@ -2489,3 +2489,9 @@
 {"ts":"2026-12-28T00:48:14Z","commit":"856125a4","source":null,"files_scored":1550,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T00:48:16Z","commit":"856125a4","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-28T00:48:18Z","commit":"856125a4","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T00:53:05Z","commit":"f96fddce","source":null,"files_scored":1550,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/renderers/imgui/tree_follow.py":{"max_lcom":[0.2,0.267],"avg_lcom":[0.2,0.267]}}}
+{"ts":"2026-12-28T00:53:06Z","commit":"f96fddce","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T00:53:09Z","commit":"f96fddce","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T00:57:09Z","commit":"f3f4b67d","source":null,"files_scored":1550,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T00:57:14Z","commit":"f3f4b67d","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-28T00:57:18Z","commit":"f3f4b67d","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

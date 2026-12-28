@@ -13,10 +13,10 @@ A selected node is highlighted from the Hub's selection; a node with its own
 ``#`` in it cannot reach the label. ``flat`` toggles branches inline
 (``NoTreePushOnOpen``) and renders leaves as selectable items.
 
-Every tree scrolls once to a newly selected row that is out of view
-(``TreeFollow``). A tree with ``filter`` has a box above rows that scroll on their
-own, and while it holds text a flat list of matching leaves replaces the tree
-(``TreeFilter``).
+Every tree scrolls once to a newly selected row that is out of view, unless the
+person selected it by clicking it (``TreeFollow``). A tree with ``filter`` has
+a box above rows that scroll on their own, and while it holds text a flat list
+of matching leaves replaces the tree (``TreeFilter``).
 
 A folder the agent has not listed yet (``children_state == "unloaded"``) draws as
 a branch with no rows under it; opened, it shows a dim "loading" hint until the
@@ -199,6 +199,7 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         else:
             opened, clicked = self._tree_node(node, label, arbiter)
         if clicked:
+            self._follow().clicked(node.id)
             self._select(node)
         if opened:
             self._paint_siblings(node.children, path, arbiter)

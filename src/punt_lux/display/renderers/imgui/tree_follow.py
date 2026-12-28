@@ -21,7 +21,8 @@ class TreeFollow:
     """Which row of one tree still has to be scrolled to.
 
     Only a change of selection asks for a scroll, so a person who scrolls away
-    from the selected row is left where they are.
+    from the selected row is left where they are. A row the person clicked is
+    under their pointer already, so its selection coming back asks for none.
     """
 
     # A selection inside a folder that stays shut is never painted. It is given
@@ -31,13 +32,15 @@ class TreeFollow:
     _seen: frozenset[str]
     _wanted: frozenset[str]
     _frames: int
-    __slots__ = ("_frames", "_seen", "_wanted")
+    _clicked: frozenset[str]  # rows clicked whose selection is still to come back
+    __slots__ = ("_clicked", "_frames", "_seen", "_wanted")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._seen = frozenset()
         self._wanted = frozenset()
         self._frames = 0
+        self._clicked = frozenset()
         return self
 
     @classmethod
@@ -52,14 +55,21 @@ class TreeFollow:
         return made
 
     def observe(self, selected: frozenset[str]) -> None:
-        """Start a frame: ask for any row that was not selected last frame."""
+        """Start a frame: ask for any row newly selected, unless it was clicked."""
         if new := selected - self._seen:
-            self._wanted, self._frames = new, 0
+            self._wanted, self._frames = new - self._clicked, 0
+            # A selection nobody clicked means the program has moved on.
+            self._clicked = frozenset() if self._wanted else self._clicked - new
         self._seen = selected
         if self._wanted:
             self._frames += 1
             if self._frames > self._PATIENCE:
                 self._wanted = frozenset()
+
+    def clicked(self, node_id: str) -> None:
+        """Note a click on a row, whose selection is the program's to send back."""
+        if node_id not in self._seen:
+            self._clicked |= {node_id}
 
     def rearm(self) -> None:
         """Treat the selection as new: the rows it was in are coming back."""
