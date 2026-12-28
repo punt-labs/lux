@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import time
+from itertools import count
+
 import pytest
 
 from punt_lux.display.markdown_cell_ends import CellEnds
@@ -9,6 +12,16 @@ from punt_lux.display.markdown_cell_ends import CellEnds
 _M = "<lux-cell-end></lux-cell-end>"
 _HEAD = "| h |\n|---|\n"
 _MARKED_HEAD = f"| h{_M} |\n|---|\n"
+
+
+def _runs_row(mark: str, length: int) -> str:
+    """Return a row of ``length`` whose runs of ``mark`` never repeat a size."""
+    row = "| "
+    for size in count(1):
+        if len(row) >= length:
+            break
+        row += mark * size + " "
+    return row[: length - 1] + "|"
 
 
 @pytest.mark.parametrize(
@@ -19,6 +32,7 @@ _MARKED_HEAD = f"| h{_M} |\n|---|\n"
         ("| `x|y` | b |", f"| `x|y`{_M} | b{_M} |"),
         (r"| x\|y |", rf"| x\|y{_M} |"),
         ("| [[page|name]] |", f"| [[page|name]]{_M} |"),
+        ("| [[a|b]] | c |", f"| [[a|b]]{_M} | c{_M} |"),
     ],
 )
 def test_each_cell_of_a_row_is_closed(source: str, expected: str) -> None:
@@ -57,3 +71,21 @@ def test_a_table_in_a_quote_or_list_is_marked(quoted: str) -> None:
 )
 def test_text_that_is_not_a_table_is_left_as_written(source: str) -> None:
     assert CellEnds(math=False).marked(source) == source
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        "| " + "[[a " * 20_000 + "|\n",
+        (_runs_row("`", 9_900) + "\n") * 200,
+        (_runs_row("$", 9_900) + "\n") * 200,
+        ("|" * 9_900 + "\n") * 200,
+    ],
+    ids=["unclosed-links", "backtick-runs", "dollar-runs", "pipes"],
+)
+def test_a_crafted_table_does_not_stall_the_painting_thread(rows: str) -> None:
+    start = time.perf_counter()
+
+    CellEnds(math=True).marked(_HEAD + rows)
+
+    assert time.perf_counter() - start < 2.0

@@ -26,12 +26,19 @@ class CellEnds:
     # Quote and list markers ahead of a row.
     _PREFIX: ClassVar[re.Pattern[str]] = re.compile(r"[\s>]*(?:(?:[-*+]|\d+[.)])\s+)?")
     # What holds a pipe that does not end a cell. Math is here only when the
-    # block reads it, or a price would swallow the next cell.
-    _OPAQUE: ClassVar[str] = r"\\.|(`+)(?:(?!\1).)+\1(?!`)|\[\[.*?\]\]|<[^<>]*>"
-    _PLAIN: ClassVar[re.Pattern[str]] = re.compile(_OPAQUE + r"|(\|)")
-    _WITH_MATH: ClassVar[re.Pattern[str]] = re.compile(
-        _OPAQUE + r"|(\$+)(?:(?!\2).)+\2|(\|)"
+    # block reads it, or a price would swallow the next cell. A run of ticks or
+    # dollars opens only whole, and nothing backtracks into what it has passed.
+    _OPAQUE: ClassVar[str] = (
+        r"\\.|(?<!(?<!\\)`)(`++)(?:[^`]++|(?!\1(?!`))`++)*+\1(?!`)"
+        r"|\[\[[^\[\]]*\]\]|<[^<>]*>"
     )
+    _PLAIN: ClassVar[re.Pattern[str]] = re.compile(_OPAQUE + r"|\|")
+    _WITH_MATH: ClassVar[re.Pattern[str]] = re.compile(
+        _OPAQUE + r"|(?<!(?<!\\)\$)(\$++)(?:[^$]++|(?!\2)\$++)*+\2|\|"
+    )
+    # A page is marked on the painting thread, and each unclosed run is searched
+    # to the end of its row, so a long enough crafted row would freeze the window.
+    _LONGEST_ROW: ClassVar[int] = 10_000
 
     _pipes: re.Pattern[str]
     __slots__ = ("_pipes",)
@@ -47,7 +54,9 @@ class CellEnds:
         if "|" not in text:
             return text
         # A parser, so that a table quoted in a code block is left as written.
-        tokens = MarkdownIt("commonmark").enable("table").parse(text)
+        # Only its blocks are read, and its inline pass is slow on crafted cells.
+        parser = MarkdownIt("commonmark").enable("table").disable("inline")
+        tokens = parser.parse(text)
         rows = {t.map[0] for t in tokens if t.type == "tr_open" and t.map}
         lines = text.split("\n")
         for row in rows:
@@ -66,6 +75,8 @@ class CellEnds:
 
     def _row(self, line: str) -> str:
         """Return one row's source with the tag after the text of each of its cells."""
+        if len(line) > self._LONGEST_ROW:
+            return line
         prefix = self._PREFIX.match(line)
         start = prefix.end() if prefix else 0
         ends = [
@@ -75,7 +86,13 @@ class CellEnds:
         ]
         if not line.rstrip().endswith("|"):
             ends.append(len(line.rstrip()))
-        for end in reversed(ends):
-            at = len(line[:end].rstrip())
-            line = line[:at] + self._MARK + line[at:]
-        return line
+        # Joined once: rebuilding the line at each end costs the square of its cells.
+        pieces: list[str] = []
+        done = 0
+        for end in ends:
+            cell = line[done:end]
+            text = cell.rstrip()
+            pieces += (text, self._MARK, cell[len(text) :])
+            done = end
+        pieces.append(line[done:])
+        return "".join(pieces)
