@@ -38,6 +38,7 @@ class _Display:
         self._born: dict[str, float] = {}
         self._sent: dict[str, list[Frame]] = {}
         self._sessions: dict[str, RemoteSession] = {}
+        self._hub = _HERE
         self.restart()
 
     def restart(self) -> None:
@@ -49,6 +50,21 @@ class _Display:
         self._pools = RemotePools(Handoff.detached(), self._pauses)
         self._patch.setattr(RemoteSessions, "_pools", self._pools)
         self._patch.setattr(RemoteSessions, "get", self.session)
+        self._pools.identified(self._hub, "here-id")
+
+    def restart_hub(self, instance_id: str = "here-id") -> None:
+        """Replace the owning Hub's process; its daemon and terminals live on."""
+        self.close()
+        self._sessions = {}
+        self._hub = HubId(self._hub.hostname, self._hub.pid + 1)
+        self._pools.identified(self._hub, instance_id)
+
+    def discard(self, name: str) -> None:
+        """Type at ``name`` while its screen cannot take keys."""
+        self.session(name).disconnected("gone")
+        self.imgui.frames(2)
+        self.type()
+        self.imgui.frames(2)
 
     def session(self, name: str) -> RemoteSession:
         if name not in self._sessions:
@@ -57,7 +73,7 @@ class _Display:
                 name,
                 sent.append,
                 host=name,
-                pauses=self._pauses.for_hub(_HERE),
+                pauses=self._pauses.for_hub(self._hub),
             )
         return self._sessions[name]
 
@@ -208,3 +224,53 @@ def test_a_screen_sent_again_after_resuming_does_not_pause(desk: _Display) -> No
     desk.type()
 
     assert desk.typed("old") == b"ab\r"
+
+
+def test_an_idle_hub_restart_does_not_pause_a_resumed_terminal(desk: _Display) -> None:
+    desk.resume()
+
+    desk.restart_hub()
+    desk.attach("old")
+    desk.click("old")
+    desk.type()
+
+    assert desk.typed("old") == b"ab\r"
+
+
+def test_a_hub_restart_does_not_lift_a_pause(desk: _Display) -> None:
+    desk.restart_hub()
+    desk.attach("old")
+    desk.click("old")
+    desk.type()
+
+    assert desk.typed("old") == b""
+
+
+def test_keys_lost_to_a_new_terminal_keep_it_paused_across_a_hub_restart(
+    desk: _Display,
+) -> None:
+    desk.show("new")
+    desk.attach("new")
+    desk.click("new")
+    desk.discard("new")
+
+    desk.restart_hub()
+    desk.attach("new")
+    desk.click("new")
+    desk.enter()
+
+    assert desk.typed("new") == b""
+
+
+@pytest.mark.parametrize("instance_id", ["another-id", ""])
+def test_another_hub_instance_on_the_host_inherits_no_resume(
+    desk: _Display, instance_id: str
+) -> None:
+    desk.resume()
+
+    desk.restart_hub(instance_id)
+    desk.attach("old")
+    desk.click("old")
+    desk.type()
+
+    assert desk.typed("old") == b""

@@ -12873,8 +12873,10 @@ even know whether keys were typed while it was not running.
    in the attach reply. The Display compares it with how long it had run when
    it sent the request; an age at least that long, or no age, pauses. Only ages
    cross machines, never clock readings. Later attaches judge nothing.
-3. A terminal is its owning Hub's: the same session id under another Hub is
-   judged and paused separately.
+3. A terminal is its owning Hub's, told by host and persistent instance ID
+   (DES-164). A restarted Hub keeps each terminal's pause or resume and is not
+   judged again. The same session id under another instance is judged and paused
+   separately, and a Hub that declares no ID matches no other process.
 4. A newly ready screen takes no keys for its first two frames.
 5. Each pause is one terminal's. Only Ctrl+Shift+Space resumes it, while it has
    the keyboard and is ready, and only once every key is up. It never resumes
@@ -12890,7 +12892,9 @@ terminal that lost the key:* typing can move to another shell mid-command.
 looked at; a two-pane lab run delivered Enter to the second shell that way.
 *A resume button:* Space or Enter on a focused button would resume by accident.
 *Pause after a restart only if a key is seen:* keys pressed while no window
-exists are never seen. *A record on the Display of the terminals it showed:* a
+exists are never seen. *Key pauses by Hub process:* a Hub restart re-judges every terminal older than
+the Display, pausing idle shells, and forgets the pause on one opened after the
+Display. *A record on the Display of the terminals it showed:* a
 new machine, a new profile, the first start after an upgrade or an unreadable or
 full record admits input. *Ask whether a session ever had a viewer:* a second
 Display would pause a new terminal, and one never viewed would not pause.

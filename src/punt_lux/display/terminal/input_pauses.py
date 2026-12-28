@@ -6,6 +6,10 @@ started is paused: it may hold part of a line whose rest was lost. Only the
 daemon that owns a terminal knows its age, so no record on this machine is
 needed, and one that cannot tell the age is taken to be old.
 
+A Hub that restarts is still the same Hub, by the persistent instance ID it
+declares (DES-164), so its terminals keep the pauses they had: a resumed one
+stays resumed and a paused one stays paused.
+
 Keys lost later pause every terminal, since focus may have moved to another
 shell. Each terminal is resumed on its own, so that none runs a line its user
 has not looked at.
@@ -26,13 +30,17 @@ if TYPE_CHECKING:
 
 __all__ = ["HubInputPauses", "InputPauses"]
 
+# A Hub's host, its instance ID (its process ID if it declared none), a session.
+type _Terminal = tuple[str, str | int, str]
+
 
 @final
 class InputPauses:
     """One pause for each terminal; the render thread alone uses it.
 
-    A terminal is its owning Hub's: the same session id under another Hub is
-    judged and resumed on its own.
+    A terminal is its owning Hub's: the same session id under another Hub
+    instance is judged and resumed on its own. An undeclared instance ID matches
+    no other process.
     """
 
     RESTARTED = (
@@ -51,15 +59,16 @@ class InputPauses:
     _clock: Callable[[], float]
     _started: float
     _keys: LostKeys
-    _holds: dict[HubScopedKey, InputHold]
-    _judged: set[HubScopedKey]  # only the first attach counts
-    __slots__ = ("_clock", "_holds", "_judged", "_keys", "_started")
+    _instances: dict[HubId, str]  # the persistent ID each Hub process declared
+    _holds: dict[_Terminal, InputHold]
+    _judged: set[_Terminal]  # only the first attach counts
+    __slots__ = ("_clock", "_holds", "_instances", "_judged", "_keys", "_started")
 
     def __new__(cls, clock: Callable[[], float] = BootClock.seconds) -> Self:
         self = super().__new__(cls)
         self._clock, self._started = clock, clock()
         self._keys = LostKeys(self.lose_all)
-        self._holds, self._judged = {}, set()
+        self._instances, self._holds, self._judged = {}, {}, set()
         return self
 
     @property
@@ -76,10 +85,18 @@ class InputPauses:
         """Return the pauses of the terminals ``hub`` owns."""
         return HubInputPauses(self, hub)
 
+    def identified(self, hub: HubId, instance_id: str) -> None:
+        """Note the instance ID ``hub`` declared; ``""`` declares none.
+
+        Call before any of ``hub``'s terminals is looked up.
+        """
+        self._instances[hub] = instance_id
+
     def hold_for(self, terminal: HubScopedKey) -> InputHold:
         """Return ``terminal``'s pause."""
-        if (hold := self._holds.get(terminal)) is None:
-            hold = self._holds[terminal] = InputHold()
+        key = self._key(terminal)
+        if (hold := self._holds.get(key)) is None:
+            hold = self._holds[key] = InputHold()
         return hold
 
     def lose_all(self) -> None:
@@ -95,11 +112,15 @@ class InputPauses:
         ``age_s`` is the daemon's answer to an attach asked when this Display
         had run ``asked_s``; None when the daemon cannot tell.
         """
-        if terminal in self._judged:
+        if (key := self._key(terminal)) in self._judged:
             return
-        self._judged.add(terminal)
+        self._judged.add(key)
         if age_s is None or age_s >= asked_s:
-            self.hold_for(terminal).lose()
+            self.hold_for(terminal).restart()
+
+    def _key(self, terminal: HubScopedKey) -> _Terminal:
+        hub = terminal.hub
+        return hub.hostname, self._instances.get(hub) or hub.pid, terminal.local
 
 
 @final

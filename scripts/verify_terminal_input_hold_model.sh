@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the terminal input hold model and its four fidelity mutants.
+# Verify the terminal input hold model and its five fidelity mutants.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,8 +27,10 @@ NO_HOLD="$ROOT/docs/specs/terminal_input_hold_no_hold_buggy.tex"
 RESEND_DROPS="$ROOT/docs/specs/terminal_input_hold_resend_drops_buggy.tex"
 FORGETS="$ROOT/docs/specs/terminal_input_hold_forget_restart_buggy.tex"
 RESUME_ALL="$ROOT/docs/specs/terminal_input_hold_resume_all_buggy.tex"
+HUB_REJUDGE="$ROOT/docs/specs/terminal_input_hold_hub_rejudge_buggy.tex"
 
-for model in "$MODEL" "$NO_HOLD" "$RESEND_DROPS" "$FORGETS" "$RESUME_ALL"; do
+for model in "$MODEL" "$NO_HOLD" "$RESEND_DROPS" "$FORGETS" "$RESUME_ALL" \
+  "$HUB_REJUDGE"; do
   label="$(basename "$model" .tex)"
   log="$LOG_DIR/$label-fuzz.log"
   (cd "${model%/*}" && "$FUZZ" -t "./${model##*/}") >"$log" 2>&1 || fail "$label fuzz" "$log"
@@ -41,6 +43,7 @@ check_model 3 "$NO_HOLD" no-hold-fidelity found 'leaked=ztrue'
 check_model 3 "$RESEND_DROPS" resend-drops-fidelity found 'leaked=ztrue'
 check_model 3 "$FORGETS" forget-restart-fidelity found 'leaked=ztrue'
 check_model 3 "$RESUME_ALL" resume-all-fidelity found 'leaked=ztrue'
+check_model 3 "$HUB_REJUDGE" hub-rejudge-fidelity found 'leaked=ztrue'
 check_model 3 "$MODEL" input-hold-safety 'not found' 'leaked=ztrue'
 check_model 3 "$MODEL" input-hold-deadlock 'not found'
 # Every terminal's pause can always be lifted.

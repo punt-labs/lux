@@ -22,6 +22,7 @@ from punt_lux.display.connection.peer_handler import PeerHandler
 from punt_lux.display.cross_host_listener import CrossHostListener
 from punt_lux.display.display_log import DisplayLog
 from punt_lux.display.handoff import Handoff
+from punt_lux.display.terminal.input_pauses import InputPauses
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.remote_pools import RemotePools
 from punt_lux.kernel.hub_paths import HubPaths
@@ -34,6 +35,8 @@ from tests.display.connection.connection_harness import ServedDisplay
 from tests.live_luxd import until
 from tests.pty.conftest import running_daemon
 from tests.pty.launchers import Launch, LauncherTable
+from tests.pty.resume_chord import ResumeChord
+from tests.pty.running_display import RunningDisplay
 
 pytestmark = pytest.mark.integration
 
@@ -46,10 +49,15 @@ class _Display:
     pools: RemotePools
     scenes: set[tuple[HubId, str]]
 
-    def __new__(cls, server: ServedDisplay[PeerHandler], log: DisplayLog) -> Self:
+    def __new__(
+        cls,
+        server: ServedDisplay[PeerHandler],
+        log: DisplayLog,
+        pauses: InputPauses,
+    ) -> Self:
         self = super().__new__(cls)
         self._handoff = Handoff(server.thread.inbox, server.thread.outbox, log)
-        self.pools = RemotePools(self._handoff)
+        self.pools = RemotePools(self._handoff, pauses)
         self.pools.wear("dark")
         self.scenes = set()
         return self
@@ -72,13 +80,15 @@ class _Display:
 
 
 @contextmanager
-def _display(path: Path, listener: CrossHostListener, port: int) -> Generator[_Display]:
+def _display(
+    path: Path, listener: CrossHostListener, port: int, pauses: InputPauses
+) -> Generator[_Display]:
     listener.setup("127.0.0.1", port)
     log = DisplayLog()
     try:
         with ServedDisplay(PeerHandler.standard(log), cross_host=listener) as server:
             path.symlink_to(server.path)
-            display = _Display(server, log)
+            display = _Display(server, log, pauses)
             try:
                 yield display
             finally:
@@ -177,7 +187,9 @@ def _tls(directory: Path, port: int) -> tuple[CrossHostListener, tuple[str, ...]
     )
 
 
-def test_direct_mtls_two_hub_shells_keep_routing_and_recover(tmp_path: Path) -> None:
+def test_direct_mtls_two_hub_shells_keep_routing_and_recover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -193,7 +205,9 @@ def test_direct_mtls_two_hub_shells_keep_routing_and_recover(tmp_path: Path) -> 
         with _hub(local_daemon, path, _LOCAL) as (local, local_http):
             local_key = HubScopedKey(local, local_session)
             with ExitStack() as displays:
-                first = displays.enter_context(_display(path, listener, port))
+                first = displays.enter_context(
+                    _display(path, listener, port, RunningDisplay.pauses())
+                )
                 here = first.pools.get(local_key)
                 with _hub(remote_daemon, path, _REMOTE, *tls_args) as (remote, http):
                     there = first.pools.get(HubScopedKey(remote, remote_session))
@@ -245,19 +259,24 @@ def test_direct_mtls_two_hub_shells_keep_routing_and_recover(tmp_path: Path) -> 
                     _publish(http, "hub-back")
                     first.pump_until(lambda: (restarted, "hub-back") in first.scenes)
                     displays.close()
-                    with _display(path, listener, port) as second:
-                        _assert_restarted_display(second, local_key, remote_key)
+                    with _display(path, listener, port, InputPauses()) as second:
+                        _assert_restarted_display(
+                            second, local_key, remote_key, monkeypatch
+                        )
 
 
 def _assert_restarted_display(
     display: _Display,
     local: HubScopedKey,
     remote: HubScopedKey,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     here, there = display.pools.get(local), display.pools.get(remote)
     display.pump_until(lambda: here.phase is there.phase is RemotePhase.READY)
     assert "hub-down-local" in here.view.term.text()
     assert "hub-back-remote" in there.view.term.text()
+    ResumeChord.press(monkeypatch, there)
+    ResumeChord.press(monkeypatch, here)
     there.write(b"exit\r")
     display.pump_until(lambda: there.phase is RemotePhase.EXITED)
     here.write(b"echo after-exit-$mark\r")

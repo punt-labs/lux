@@ -153,7 +153,9 @@
   every terminal pauses and says so. Press Ctrl+Shift+Space in a terminal to
   resume that one. Nothing is replayed. A reconnect you did not type across
   needs no action. Keys typed while a resize makes the service send the screen
-  again are now delivered instead of dropped. When the Display starts, every
+  again are now delivered instead of dropped. A Hub restart keeps each
+  terminal as it was: a resumed one stays resumed and a paused one stays paused.
+  When the Display starts, every
   terminal already running is paused the same way, on any machine or profile,
   because keys pressed before then are lost; terminals opened afterwards are not.
   Restart the terminal service (`lux terminal restart`) with this release: an

@@ -89,7 +89,7 @@ def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
     finally:
         first.close()
     time.sleep(0.05)
-    second = TerminalRig(hub_relay)
+    second = TerminalRig(hub_relay, restarted=True)
     try:
         session = second.get(name)
         PoolWait.until(second, lambda: session.phase is RemotePhase.READY)
@@ -119,7 +119,7 @@ def test_exited_program_is_removed_and_a_new_replica_is_refused(
         assert "finished" in session.view.term.text()
     finally:
         first.close()
-    second = TerminalRig(hub_relay)
+    second = TerminalRig(hub_relay, restarted=True)
     try:
         replica = second.get(name)
         PoolWait.until(second, lambda: replica.phase is RemotePhase.FAILED)
@@ -163,7 +163,7 @@ def test_shell_resize_and_final_input_survive_release_and_reattach(
     finally:
         first.close()
 
-    second = TerminalRig(hub_relay)
+    second = TerminalRig(hub_relay, restarted=True)
     try:
         session = second.get(name)
         PoolWait.until(

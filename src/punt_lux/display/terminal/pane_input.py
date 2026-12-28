@@ -24,11 +24,9 @@ class PaneInput:
     _ready_frame: int  # first frame that painted the screen ready; -1 before it
     _is_gated: bool  # the ready screen is not yet in front of the user
     _is_unanswered: bool  # input sent that no output has followed
-    _is_restarted: bool  # paused for having run before the Display did
     __slots__ = (
         "_asked_s",
         "_is_gated",
-        "_is_restarted",
         "_is_unanswered",
         "_pause",
         "_pauses",
@@ -44,7 +42,7 @@ class PaneInput:
         self._pause = pauses.hold_for(session)
         self._asked_s = 0.0
         self._ready_frame = -1
-        self._is_gated = self._is_unanswered = self._is_restarted = False
+        self._is_gated = self._is_unanswered = False
         return self
 
     def admit(self) -> bool:
@@ -67,9 +65,7 @@ class PaneInput:
         age = None
         if isinstance(age_s, int | float) and not isinstance(age_s, bool):
             age = float(age_s) if age_s >= 0 else None
-        was_held = self._pause.is_held
         self._pauses.judge(self._session, age, self._asked_s)
-        self._is_restarted = self._is_restarted or self._pause.is_held > was_held
 
     def screen_replaced(self) -> None:
         """Note a new screen, which the user has yet to see."""
@@ -111,9 +107,9 @@ class PaneInput:
     def _paint_notice(self) -> None:
         """Say above the screen why input is paused and how to resume."""
         if not self._pause.is_held:
-            self._is_restarted = False
             return
-        cause = InputPauses.RESTARTED if self._is_restarted else InputPauses.DISCARDED
+        restarted = self._pause.is_restarted
+        cause = InputPauses.RESTARTED if restarted else InputPauses.DISCARDED
         imgui.push_text_wrap_pos(0.0)
         imgui.text_colored(
             ImVec4(*self._NOTICE_COLOUR), f"{cause} {InputPauses.RESUME}"

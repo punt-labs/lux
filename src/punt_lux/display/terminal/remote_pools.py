@@ -56,6 +56,10 @@ class RemotePools:
                 pool.wear(theme)
         return pool
 
+    def identified(self, hub: HubId, instance_id: str) -> None:
+        """Note the instance ID ``hub`` declared; its terminals' pauses follow it."""
+        self._pauses.identified(hub, instance_id)
+
     @property
     def lost_keys(self) -> LostKeys:
         """Return the watch for keys that no terminal could take."""
