@@ -32,6 +32,7 @@ class EnabledCheckouts:
 
     The list only remembers folders. Each folder's markers decide whether it is
     reported, so an entry that outlives its marker or folder is never believed.
+    A list that cannot be understood is set aside and logged, and starts empty.
     """
 
     __slots__ = ("_home",)
@@ -52,8 +53,7 @@ class EnabledCheckouts:
         """Return the listed checkouts that are, or may still be, enabled.
 
         Raises:
-            OSError: The list cannot be read.
-            ValueError: The list is not a JSON array of paths.
+            OSError: The list cannot be read, or damage cannot be set aside.
         """
         enabled: list[Checkout] = []
         unreadable: list[UnreadableCheckout] = []
@@ -79,7 +79,8 @@ class EnabledCheckouts:
             listing._record(Checkout(checkout.root.resolve()))
         except (OSError, ValueError, RuntimeError) as error:
             line = f"Lux checkout list not updated for {checkout.root}: {error}"
-            logger.warning("%s", line)
+            logger.warning("Lux checkout list not updated: %s", type(error).__name__)
+            logger.debug("%s", line)
             return line
         return ""
 
@@ -89,26 +90,38 @@ class EnabledCheckouts:
         if (folder in self._stored()) == belongs:
             return
         with self._locked():
-            others = [entry for entry in self._stored() if entry != folder]
+            others = [entry for entry in self._recovered() if entry != folder]
             self._replace([*others, folder] if belongs else others)
 
     def _stored(self) -> list[str]:
         try:
+            return self._parsed()
+        except (ValueError, RecursionError):
+            # Look again under the lock: a writer may have replaced it since.
+            with self._locked():
+                return self._recovered()
+
+    def _recovered(self) -> list[str]:
+        """Return the list, setting a damaged one aside; the lock must be held."""
+        try:
+            return self._parsed()
+        except (ValueError, RecursionError) as error:
+            aside = self.path.with_name(f"{self.path.name}.damaged-{time.time_ns()}")
+            self.path.replace(aside)
+            logger.warning("Cannot read the list of checkouts, kept as %s", aside)
+            logger.debug("Why it was not read: %s", error)
+            return []
+
+    def _parsed(self) -> list[str]:
+        try:
             text = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return []
-        try:
-            entries: object = json.loads(text)
-        except ValueError as error:
-            msg = f"{self.path} is not JSON: {error}"
-            raise ValueError(msg) from error
-        if not isinstance(entries, list):
-            msg = f"{self.path} is not a list of paths"
-            raise ValueError(msg)
-        items = cast("list[object]", entries)
+        entries: object = json.loads(text)
+        items = cast("list[object]", entries if isinstance(entries, list) else [None])
         folders = [entry for entry in items if isinstance(entry, str)]
         if len(folders) != len(items):
-            msg = f"{self.path} is not a list of paths"
+            msg = "not a list of paths"
             raise ValueError(msg)
         return folders
 

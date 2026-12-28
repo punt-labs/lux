@@ -122,11 +122,11 @@ def test_a_list_that_cannot_be_read_is_reported_and_left_alone(
 ) -> None:
     path = home / ".punt-labs/lux/checkouts.json"
     path.parent.mkdir(parents=True, mode=0o700)
-    path.write_text("not json")
+    path.mkdir()  # reading a directory fails as any I/O error would
     output = lux(main, monkeypatch, command)
     assert "not updated" in output
     assert str(path) in output
-    assert path.read_text() == "not json"
+    assert path.is_dir()
     assert (main / LOCAL_MARKER).exists() == (command == "enable")
 
 

@@ -200,3 +200,32 @@ def test_files_waits_for_a_hub_that_is_not_up_yet(
         assert supervisor.is_running
         files.join(port)
         until(files.has_entry)
+
+
+@pytest.mark.parametrize("damage", ["not json", None])
+def test_uninstall_with_a_bad_checkout_list_still_reaches_the_hub(
+    home: Path, damage: str | None
+) -> None:
+    with running_luxd() as port:
+        files = FilesRig(home, port)
+        files.enable()
+        supervisor = SupervisorRig(home)
+        try:
+            assert supervisor.run("install").returncode == 0
+            files.choose_entry()
+            until(lambda: files.scene() is not None)
+            listed = home / ".punt-labs/lux/checkouts.json"
+            listed.unlink()
+            if damage is None:
+                listed.mkdir()  # reading a directory fails as any I/O error would
+            else:
+                listed.write_text(damage)
+
+            said = supervisor.run("uninstall")
+
+            assert said.returncode == 0, said.stderr
+            assert "Could not reach Lux" not in said.stdout
+            assert "Removed its menu entries and frames." in said.stdout
+            assert files.scene() is None
+        finally:
+            supervisor.stop()

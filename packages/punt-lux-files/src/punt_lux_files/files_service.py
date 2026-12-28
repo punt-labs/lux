@@ -26,6 +26,12 @@ __all__ = ["FilesService"]
 logger = logging.getLogger(__name__)
 
 _TURN_ON = "Run `lux-files install` to turn it on."
+# A running Hub drops an owned frame 300 s after its owner's connection closes.
+_LEFT_SHOWING = (
+    "so Files frames may still be showing. A running Lux removes them about "
+    "5 minutes after Files stops. Or, once Lux is up, run `lux-files uninstall` "
+    "again."
+)
 
 
 @final
@@ -138,18 +144,19 @@ class FilesService(ServiceManager):
     def _withdraw(self) -> str:
         """Ask the Hub to drop what Files put there; say what happened."""
         try:
-            checkouts = EnabledCheckouts(self._home).current().known
-            known = {RepositoryBrowser.scene_id_for(one.root) for one in checkouts}
+            listed = EnabledCheckouts(self._home).current().known
+        except OSError:  # the Hub's own list of frames still says what to remove
+            logger.debug("Checkout list not read", exc_info=True)
+            listed = ()
+        known = {RepositoryBrowser.scene_id_for(one.root) for one in listed}
+        try:
             asyncio.run(FilesHub(EndServer(self._ignore_end)).withdraw(known))
-        except (OSError, ValueError, RuntimeError):
+        except OSError:
+            logger.debug("Lux not reached", exc_info=True)
+            return f"Could not reach Lux, {_LEFT_SHOWING}"
+        except (ValueError, RuntimeError):
             logger.debug("Files entries and frames not removed", exc_info=True)
-            # A running Hub drops an owned frame 300 s after its owner's
-            # connection closes.
-            return (
-                "Could not reach Lux, so Files frames may still be showing. A "
-                "running Lux removes them about 5 minutes after Files stops. "
-                "Or, once Lux is up, run `lux-files uninstall` again."
-            )
+            return f"Lux would not remove them, {_LEFT_SHOWING}"
         return "Removed its menu entries and frames."
 
     @staticmethod
