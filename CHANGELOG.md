@@ -97,6 +97,8 @@
 
 ### Fixed
 
+- An open terminal reports a disconnected stream during a Hub restart instead
+  of asking you to enable the still-running terminal daemon.
 - OpenCode stops sending cancellation notices for finished Lux operations
   when the conversation closes. Interrupting a pending receive still cancels it.
 - A tree beside other content no longer closes the Lux window when a folder with
