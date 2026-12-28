@@ -90,12 +90,12 @@ class OperatorFiles:
 
 @pytest.fixture
 def x_tools() -> None:
-    """Require Xvfb, xdotool and ImageMagick; fail in CI, skip elsewhere."""
+    """Require Xvfb, xdotool and ImageMagick; fail in Linux CI, skip elsewhere."""
     missing = [t for t in X_TOOLS if shutil.which(t) is None]
     if not missing:
         return
     reason = f"demo stack needs {', '.join(missing)} on PATH"
-    if os.environ.get("CI"):
+    if os.environ.get("CI") and sys.platform == "linux":
         pytest.fail(f"{reason}; the CI integration job must install them")
     pytest.skip(reason)
 
