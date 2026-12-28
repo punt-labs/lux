@@ -6,6 +6,7 @@ import time
 from typing import TYPE_CHECKING, Protocol, Self, final
 
 from punt_lux.display.settings.choice import Choice
+from punt_lux.display.settings.earlier_font_scale import EarlierFontScale
 from punt_lux.display.settings.saved_settings import SavedSettings
 
 if TYPE_CHECKING:
@@ -66,7 +67,7 @@ class SettingsStore:
 
     def report_unknown(self) -> None:
         """Warn of each key in the file that is no setting, so has no effect."""
-        for key in self._saved.held().keys() - self._choices.keys():
+        for key in self._held().keys() - self._choices.keys():
             if not key.startswith(self._families):
                 self._saved.report(
                     f"{key} is not a setting of this Display; ignoring it"
@@ -80,8 +81,12 @@ class SettingsStore:
         """Try a save that failed once more now: there is no later to wait for."""
         self._saved.save_owed()
 
+    def _held(self) -> dict[str, object]:
+        """Return what was saved, a key an earlier version used put as today's."""
+        return EarlierFontScale.as_size(self._saved.held())
+
     def _restore(self, key: str) -> None:
-        held = self._saved.held()
+        held = self._held()
         if key not in held:
             return
         try:

@@ -214,7 +214,7 @@ Version 0.13 adds the `region_selected` handler bucket and checks the canvas
 showing and region revision before dispatch. A 0.12 Display cannot install
 that bucket. Version 0.14 adds the side-by-side split, a tree's `filter`, a
 text's `elide`, and markdown's `fill`, `sources.hidden` and `sources.base`, which
-a 0.13 Display refuses (DES-160). Nothing is negotiated; update both peers and restart the older
+a 0.13 Display refuses (DES-161). Nothing is negotiated; update both peers and restart the older
 one as directed by the handshake diagnostic. The terminal protocol is unchanged.
 
 ## 7. A scene the Display cannot install

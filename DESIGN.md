@@ -11776,7 +11776,7 @@ until that person changes it.
    crosses the wire and the protocol does not change. The Display takes its
    settings from the file once, at start.
 2. *What is saved.* Theme, Tile Frames, Frame Names, Always on Top, Borderless,
-   opacity, font size and where a split's divider was left (DES-160). Frame positions, docked frames, which frames float,
+   opacity, font size and where a split's divider was left (DES-161). Frame positions, docked frames, which frames float,
    full screen and whether the Keys panel is open are layout, not settings, and
    are not saved.
 3. *Only choices are written.* A setting nobody touched is absent, so it follows
@@ -12652,7 +12652,16 @@ input must never receive a queued selection. The shared event log omits the
 value. The application handler still receives `value_changed`. Version 0.12
 cannot install the new handler bucket, so the handshake refuses mixed peers.
 
-## DES-160: Panes Side by Side, and a Tree That Finds
+## DES-160: An Earlier `font_scale` Sets the Interface Size
+
+**Amends** DES-152, point 10, which left a saved `font_scale` unconverted, so
+enlarged text shrank after an upgrade.
+
+**Decision.** With a `font_scale` and no `interface_size` in the file, the interface
+size is the default times that scale, inside the menu's range. A size chosen later
+wins. The file is not rewritten. Terminals keep their own size (ADR-0012).
+
+## DES-161: Panes Side by Side, and a Tree That Finds
 
 **Status:** ACCEPTED (operator approval of the file browser design 2026-12-27,
 PL-2378)
