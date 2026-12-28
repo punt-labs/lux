@@ -1,0 +1,68 @@
+mission_id: m-2026-12-28-016
+status: closed
+type: implement
+created_at: "2026-12-28T15:33:49Z"
+updated_at: "2026-12-28T16:29:56Z"
+closed_at: "2026-12-28T16:29:56Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-28T15:33:49Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2747
+write_set:
+    - plugin/skills/three-in-a-row/
+    - plugin/skills/scene-three-in-a-row/
+    - tests/plugin/test_three_in_a_row_skill.py
+    - tests/plugin/test_scene_three_in_a_row_skill.py
+    - plugins/opencode/src/skills.generated.ts
+    - plugins/opencode/test/server.test.ts
+    - plugins/opencode/test/skills.test.ts
+success_criteria:
+    - The skill is named scene-three-in-a-row and tests/plugin passes in full
+    - A turn's scene_update names only the squares that change and the status, and its JSON is under 900 characters; a test measures the skill's own example
+    - The board still looks clean in Dark and Light when open, mid-game, won by each side and drawn
+    - After its move the agent waits at most 60 seconds, then ends its turn, and the user is told once what to do if a click gets no answer
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 45
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: dd2915671598a7e4fec322a2b5c75485
+          round: 1
+          created_at: "2026-12-28T15:57:24Z"
+          author: claude
+          recommendation: continue
+context: |
+    Follows mission m-2026-12-28-015; every rule in that contract still applies (read it with
+    ethos mission show m-2026-12-28-015), except where this one differs.
+
+    WHAT A REAL GAME SHOWED. A real Claude Code session played your skill correctly to a win, with the
+    user only clicking. But a reply took 8.1, 12.0, 12.2 and 14.7 seconds, growing each turn, and the
+    user's own X is invisible until then. Nearly all of it is the agent writing the whole board again.
+    Every character the agent writes per turn is time the user waits.
+
+    CHANGES.
+    1. Rename to scene-three-in-a-row (DES-120): git mv the folder, update the heading, and rename the test.
+    2. Make each square its own draw element with its own region, so a turn patches two squares and the
+       status only. You decide how the board looks: lines drawn by the squares, or nine tiles with even
+       gaps. It must read as one tidy board, stay aligned, and keep its shape when the frame is resized.
+       A win is shown by changing the three winning squares, for example their colour or background.
+    3. Shorten the drawings: an X in as few commands as looks good, coordinates local to the square and so
+       the same for every square. The agent copies them without arithmetic.
+    4. A region id is "<game>:<square>". The game number goes up only on New game. A taken square loses its
+       region. A click on a square that is empty when read is a move, even if the user clicked it early;
+       any other click is ignored.
+    5. Waiting: an agent in Claude Code cannot tell whether wake is on. So for every program: after the
+       move call topic_recv(timeout_seconds=60) once; on none, end the turn. When the board opens, tell the
+       user once: "If I don't answer a click, say your move." A wake notice leads to topic_recv as before.
+    6. No "thinking" state for now. The leader times a real game again and decides.
+
+    Remove the old folder through git mv, not rm. Regenerate the OpenCode skills file with
+    node plugins/opencode/scripts/skills.mjs.
+    First commit within 20 minutes. Budget 45 minutes.

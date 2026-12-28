@@ -1,0 +1,122 @@
+mission_id: m-2026-12-28-015
+status: escalated
+type: implement
+created_at: "2026-12-28T15:16:40Z"
+updated_at: "2026-12-28T15:33:39Z"
+closed_at: "2026-12-28T15:33:39Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-28T15:16:40Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2747
+write_set:
+    - plugin/skills/three-in-a-row/
+    - tests/plugin/test_three_in_a_row_skill.py
+    - plugins/opencode/src/skills.generated.ts
+    - plugins/opencode/test/server.test.ts
+    - plugins/opencode/test/skills.test.ts
+success_criteria:
+    - A skill named three-in-a-row tells the agent how to play the user on a Lux board, one click per turn, with the agent choosing every one of its own moves
+    - A test takes the board JSON out of the skill, sends it through the real Hub validation, clicks a region and reads the event an agent would get; it fails before the skill exists
+    - A click from an earlier turn or on a taken square changes nothing, and the skill says how the agent tells
+    - Screenshots of an opening board, a mid-game board, a win for each side and a draw look clean in Dark and in Light
+    - Closing the board ends the game and the agent never shows it again unless asked
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2747: the user plays three in a row against the agent itself, on a Lux board.
+
+    What the user gets: they ask for a game, a floating board opens, they click a square, the agent
+    wakes, picks its own move and updates the board. They type nothing between moves.
+
+    DESIGN (settled by the leader; read DES-155 and DES-162 in DESIGN.md and
+    docs/architecture/claude-wake.md first).
+    - It is a skill: plugin/skills/three-in-a-row/SKILL.md. No program, no new tool, no opponent code.
+      The agent holds the game and decides its own moves by thinking. Never add a move finder.
+    - The look is the existing native board in examples/three-in-a-row/native_board.py: same grid,
+      marks, spacing and win line. Reuse its geometry. Show YOU and the agent's name instead of CPU,
+      whose turn it is, the result, the score, and a New game button.
+    - Subscribe first, to one topic with a random suffix made for this game. Then show the board with
+      frame flag floating.
+    - Region ids are "<turn>:<square>", squares 0 to 8 from top left. The turn number goes up on every
+      change of the board, so a late click names an older turn and is ignored. Taken squares have no
+      region. While the agent is thinking the board has no regions, and says so.
+    - Keep each turn to few tool calls, because every call is time the user waits: read the click,
+      then send one update carrying both the user's mark and the agent's reply. Prefer scene_update
+      over a full show if it can carry commands and regions together; check, do not assume.
+    - After its move the agent ends its turn. Where wake is on, the next click wakes it. Where wake is
+      off, the skill says to wait with topic_recv(timeout_seconds=60) for a while and then tell the
+      user to say "your move". The skill must read correctly for Claude Code, OpenCode and Pi.
+    - Drawing commands are long. Give compact exact recipes for an X, an O and the win line so the
+      agent need not work out geometry. The skill should stay short enough to read quickly.
+    - Follow plugin/skills/scene-form/SKILL.md for shape, allowed-tools and the not_found and
+      ended-session cases.
+
+    After editing the skill run: node plugins/opencode/scripts/skills.mjs. That regenerates
+    plugins/opencode/src/skills.generated.ts; never edit it by hand. Update the two OpenCode tests
+    only where they list skill names or counts.
+
+    Worktree: .claude/worktrees/play-claude, branch feat/play-claude. One demo stack at a time, with
+    --state .tmp/game.json; stop it when done. Demo scene files need {"elements": [...]} outside,
+    and frame options go in "frame": {"flags": {"floating": true}}. Read the pictures you take.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude;
+    the leader plays the real game. Any script outside pytest that starts a Hub must first set LUX_SOCKET
+    and XDG_RUNTIME_DIR to a private /tmp folder. Never print the environment: it holds secrets.
+    No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and the ratchet baselines are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history.
+    - First commit within 30 minutes. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full
+    gate, so do not run make check yourself: run the touched tests, ruff and mypy on the new test,
+    and the OpenCode skill tests.

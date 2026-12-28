@@ -1,0 +1,49 @@
+results:
+    - mission: m-2026-12-28-024
+      round: 1
+      created_at: "2026-12-28T17:46:37Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/column_plan.py
+          added: 126
+          removed: 31
+        - path: src/punt_lux/display/renderers/imgui/column_sizing.py
+          added: 5
+          removed: 1
+        - path: src/punt_lux/display/renderers/imgui/draw.py
+          added: 3
+          removed: 1
+        - path: tests/display/renderers/imgui/test_column_sizing.py
+          added: 120
+          removed: 1
+        - path: tests/plugin/test_scene_three_in_a_row_skill.py
+          added: 61
+          removed: 1
+        - path: plugin/skills/scene-three-in-a-row/SKILL.md
+          added: 6
+          removed: 6
+        - path: plugins/opencode/src/skills.generated.ts
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'column tests fail then pass: [redacted-secret], .tmp/col-pass.txt'
+          status: pass
+        - name: 'tile test fails then passes: .tmp/tile-fail.txt, .tmp/tile-pass.txt'
+          status: pass
+        - name: 'header centring fails then passes: .tmp/centre-fail.txt, .tmp/centre-pass.txt'
+          status: pass
+        - name: 'display, render, plugin, group tests: .tmp/all-pass.txt'
+          status: pass
+        - name: ruff, mypy, pyright on touched files, check-oo, check-coupling
+          status: pass
+        - name: paint time 1.696 ms with own width, 1.670 ms without
+          status: pass
+      open_questions:
+        - 'A table beside a drawing in a floating self-sizing frame clips its last column: the table declares no width need (table renderer is outside the write set).'
+        - A frame taller than the screen, removed and shown again, paints a doubled title bar at 14 points; cause not investigated.
+      prose: |
+        Builds on DES-132. DESIGN.md has no ADR on columns groups.
+        A tiled frame flagged auto_resize now divides the tile's width instead of
+        asking for its minimum.
