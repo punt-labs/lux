@@ -13061,10 +13061,11 @@ does stop it. In a test, launchd recorded error 78 and showed nothing. The small
 leftover plist does no harm, but putting the app back starts it again.
 
 **An existing user's first upgrade.** The window closes and reopens once. When a
-Display is running, `install.sh` calls only `display restart`, which loads the new
-plist and the new code together. If that fails, it runs `display install` and then
-`display restart`, which also covers a Display running without a plist. With no
-Display running it calls `display install`, as today. An old "python" icon kept
+Display is running on macOS, `install.sh` calls only `display restart`, which loads
+the new plist and the new code together. If that fails, it runs `display install`
+and then `display restart`, which also covers a Display running without a plist.
+Linux always runs both, because only `display install` rewrites the systemd unit.
+With no Display running it calls `display install`, as today. An old "python" icon kept
 in the Dock must be removed by hand. Whether macOS shows a "background items
 added" notice is not known. The Homebrew formula gets the app once
 `lux display install` works there, which is a separate issue.
@@ -13109,8 +13110,8 @@ environment. *Compiling at install:* fails without Apple's command line tools.
 Hub's plist is byte for byte today's. (2) Uninstall deletes the plist before
 unloading. (3) `LuxApp`: first copy, unchanged, changed, bad copy, foreign app,
 unwritable folder; the last three give today's plist. (4) `restart` loads a changed
-plist once with no kickstart, and restores a missing app. (5) `install.sh` starts a
-running Display once. (6) The committed launcher: source hash, signature,
+plist once with no kickstart, and restores a missing app. (5) On macOS `install.sh`
+restarts a running Display once. (6) The committed launcher: source hash, signature,
 architectures, versions, and executable bit in the wheel. (7) The launcher run
 directly: finds the environment, leaks no `PYTHON*` variable, falls back.
 

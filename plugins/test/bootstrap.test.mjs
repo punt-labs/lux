@@ -118,3 +118,33 @@ await test('bootstrap forwards selection to the wheel and leaves CLI-only hosts 
     assert.equal(calls.includes('display install'), host !== 'none')
   }
 })
+
+await test('an upgrade restarts the window once on a Mac and always refreshes the service', (t) => {
+  /** @param {string} system @param {string} lux */
+  const displayCalls = (system, lux = '') => {
+    const { dir, stub, invoke } = bootstrap(t)
+    stub('lux', `echo "$@" >> "$HOME/calls"\necho --plugins\n${lux}`)
+    stub('uname', `echo ${system}`)
+    for (const cmd of ['pgrep', 'curl', 'opencode']) {
+      stub(cmd, 'exit 0')
+    }
+    const result = invoke('--plugins', 'opencode')
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.doesNotMatch(result.stdout + result.stderr, /Display was not restarted/)
+    const calls = readFileSync(join(dir, 'calls'), 'utf8').split('\n')
+    return calls.filter((call) => call.startsWith('display '))
+  }
+  // On macOS restart refreshes the service itself; elsewhere only install does.
+  assert.deepEqual(displayCalls('Darwin'), ['display restart'])
+  assert.deepEqual(displayCalls('Linux'), ['display install', 'display restart'])
+  // A Display that was never registered cannot be restarted until it is.
+  const unregistered = `case "$*" in
+    'display install') : > "$HOME/registered" ;;
+    'display restart') [ -f "$HOME/registered" ] || exit 1 ;;
+  esac`
+  assert.deepEqual(displayCalls('Darwin', unregistered), [
+    'display restart',
+    'display install',
+    'display restart',
+  ])
+})

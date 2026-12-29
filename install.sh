@@ -242,19 +242,17 @@ fi
 # --- Step 5b: Register the display service ---
 
 if [ "$selection" != none ] && [ "$local_display" = 1 ]; then
-  if [ "$display_was_running" = "1" ]; then
-    # 'display restart' also registers what changed, so the window closes once.
-    # It fails when a Display runs that was never registered: register it then.
-    info "Restarting the display..."
-    if ! "$BINARY" display restart; then
-      info "Registering display service..."
-      "$BINARY" display install || fail "Failed to register display service -- the window will not appear until it runs"
-      "$BINARY" display restart || fail "Failed to restart the display -- the running window still holds the previous bytecode"
-    fi
+  # On macOS 'display restart' also registers what changed, so the window closes
+  # once. It fails when a Display runs that was never registered: register it then.
+  if [ "$display_was_running" = "1" ] && [ "$(uname -s 2>/dev/null)" = Darwin ] && "$BINARY" display restart; then
     display_restarted=1
   else
     info "Registering display service..."
     "$BINARY" display install || fail "Failed to register display service -- the window will not appear until it runs"
+    if [ "$display_was_running" = "1" ]; then
+      "$BINARY" display restart || fail "Failed to restart the display -- the running window still holds the previous bytecode"
+      display_restarted=1
+    fi
   fi
 fi
 
