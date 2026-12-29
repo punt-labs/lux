@@ -136,6 +136,7 @@ def test_a_failed_handshake_leaves_the_other_links_waiting(
         raw = socket.create_connection(listener.getsockname())
         other, _ = listener.accept()
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
     context.check_hostname = False
     with context.wrap_socket(raw, do_handshake_on_connect=False) as dialling:
         if failure is BrokenPipeError:
