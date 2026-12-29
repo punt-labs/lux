@@ -132,7 +132,9 @@ def test_bytes_cross_both_ways_and_the_tunnel_redials(first_close: str) -> None:
     _run(exercise)
 
 
-def test_an_unreachable_daemon_closes_the_display_stream() -> None:
+def test_an_unreachable_daemon_closes_the_display_stream(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     async def exercise(
         displays: asyncio.Queue[_Stream],
         _daemons: asyncio.Queue[_Stream],
@@ -143,6 +145,12 @@ def test_an_unreachable_daemon_closes_the_display_stream() -> None:
         assert await reader.read() == b""
 
     _run(exercise, daemon=False)
+
+    (warning,) = _warnings(caplog)
+    assert warning.startswith(
+        "terminal tunnel: cannot reach this machine's terminal daemon (luxd-pty) at /"
+    )
+    assert "/pty: [Errno 2] " in warning
 
 
 def test_a_refused_stream_never_reaches_the_daemon() -> None:

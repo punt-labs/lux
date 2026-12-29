@@ -167,7 +167,10 @@ class TerminalTunnel:
             try:
                 daemon = await self._open_daemon()
             except OSError as error:
-                message = str(error)
+                message = (
+                    "cannot reach this machine's terminal daemon (luxd-pty)"
+                    f" at {self._upstream_path}: {error}"
+                )
                 self._daemon_failures.report(message, "terminal tunnel: %s", message)
                 return "failed"
             streams.append(daemon)
