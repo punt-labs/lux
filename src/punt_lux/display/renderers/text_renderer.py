@@ -118,7 +118,7 @@ class TextRenderer:
             # A window sizing itself to its content has no visible edge yet.
             and window.auto_fit_frames_x <= 0
             # A table cell has its own edge, and may itself be out of view.
-            and imgui.internal.get_current_table() is None
+            and imgui.table_get_column_count() == 0
             and window.work_rect.max.x > edge > imgui.get_cursor_screen_pos().x
         )
         if not past_the_edge:

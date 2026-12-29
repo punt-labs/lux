@@ -191,6 +191,8 @@
 
 ### Fixed
 
+- A message in a narrow pane wraps at the edge you can see. It could run off the
+  side, as "Cannot list files" did in Files.
 - Double-clicking a terminal's name renames it again on a Mac whose network
   gives it no name of its own. Lux took the backwards address macOS reports
   (`1.0.0.127.in-addr.arpa`) for the Mac's name, and treated its terminals as
