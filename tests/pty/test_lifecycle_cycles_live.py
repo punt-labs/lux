@@ -19,6 +19,7 @@ from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
 from tests.pty.launchers import Launch
+from tests.pty.resume_chord import ResumeChord
 from tests.pty.terminal_rig import TerminalRig
 from tests.pty.test_remote_live import PoolWait
 from tests.pty.wire_client import WireClient
@@ -53,7 +54,11 @@ class LifecycleCycle:
 
     @staticmethod
     def run(
-        path: Path, index: int, client: WireClient, launch: Launch
+        path: Path,
+        index: int,
+        client: WireClient,
+        launch: Launch,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> dict[str, object]:
         name = launch.session(COMMAND)
         first = TerminalRig(path)
@@ -75,7 +80,7 @@ class LifecycleCycle:
                 PoolWait.until(first, lambda: session.phase is RemotePhase.EXITED)
         finally:
             first.close()
-        second = TerminalRig(path)
+        second = TerminalRig(path, restarted=True)
         try:
             replica = second.get(name)
             if exited:
@@ -85,6 +90,7 @@ class LifecycleCycle:
                 PoolWait.until(second, lambda: replica.phase is RemotePhase.READY)
                 assert PoolWait.pid(path) == pid
                 assert "ECHO:round" in replica.view.term.text()
+                ResumeChord.press(monkeypatch, replica)
                 replica.write(b"again\n")
                 PoolWait.until(second, lambda: "ECHO:again" in replica.view.term.text())
         finally:
@@ -104,7 +110,7 @@ class LifecycleCycle:
 
 
 def test_repeated_create_detach_reattach_exit_and_kill(
-    daemon: Path, launch: Launch
+    daemon: Path, launch: Launch, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = WireClient(daemon)
     try:
@@ -113,6 +119,6 @@ def test_repeated_create_detach_reattach_exit_and_kill(
             SuccessReply,
         )
         for index in range(5):
-            LifecycleCycle.run(daemon, index, client, launch)
+            LifecycleCycle.run(daemon, index, client, launch, monkeypatch)
     finally:
         client.close()

@@ -187,6 +187,10 @@ class TerminalSession:
         """Return the fields that name this session in a listing."""
         return {**self._spec.identity(), "label": self._watch.naming.label}
 
+    def lifetime(self) -> dict[str, object]:
+        """Return how long the session has run, for a viewer attaching to it."""
+        return self._spec.lifetime()
+
     def describe(self) -> dict[str, object]:
         return {
             **self.identity(),

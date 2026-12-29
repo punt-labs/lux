@@ -25,6 +25,11 @@ class DrainedPanel(Protocol):
         ...
 
     @property
+    def has_focus(self) -> bool:
+        """Return whether the panel reads the keyboard."""
+        ...
+
+    @property
     def is_awaiting_release(self) -> bool:
         """Return whether the panel has acted and waits for the key to come up."""
         ...

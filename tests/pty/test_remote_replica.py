@@ -122,3 +122,29 @@ def test_unexpected_daemon_stream_direction_is_rejected(kind: FrameKind) -> None
         assert not sent
     finally:
         session.close()
+
+
+def test_input_and_resizes_are_sent_while_an_attached_screen_is_sent_again() -> None:
+    data = encode_binary(tracked_terminal(20, 4))
+    sent: list[Frame] = []
+    session = RemoteSession("shell", sent.append, host="okinos")
+    try:
+        begin(session, data)
+        session.write(b"not yet")
+        assert sent == []
+        session.receive(Frame(1, FrameKind.SNAPSHOT, data))
+        begin(session, data)  # a resize or a lag: same stream, screen resent
+        sent.clear()
+        session.write(b"rm -rf x\r")
+        session.resize(30, 5)
+        assert [frame.kind for frame in sent] == [FrameKind.DATA, FrameKind.RESIZE]
+        assert sent[0].payload == b"rm -rf x\r"
+
+        session.disconnected("gone")
+        sent.clear()
+        session.write(b"lost")
+        begin(session, data)  # a reattach is not a resend
+        session.write(b"still lost")
+        assert sent == []
+    finally:
+        session.close()

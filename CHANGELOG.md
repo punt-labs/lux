@@ -5,7 +5,7 @@
 ### Added
 
 - `~/.punt-labs/lux/logs/lux.log` now tells each terminal's story: which Hub
-  owns it, why its screen went away, when input was dropped, how long attaching
+  owns it, why its input paused, was dropped or resumed, how long attaching
   took, and once a minute while busy its input, output and reply times. It
   never records what you type or what the terminal shows. The same timings and
   counts, without names, go to the local `telemetry.db`;
@@ -203,6 +203,22 @@
   (`1.0.0.127.in-addr.arpa`) for the Mac's name, and treated its terminals as
   another machine's. On such a Mac, windows forget their saved places once, at
   the first start after this update.
+- Typing across a terminal reconnect no longer sends the rest of a command,
+  or Enter, to a shell. If a key is discarded because a terminal is unavailable,
+  or typed or pasted at one whose program has exited, every terminal pauses and says so. Keys used by a Display shortcut, in the
+  terminal picker, or to close the Keys or performance panel with Escape do not
+  count. Press Ctrl+Shift+Space in a terminal to
+  resume that one. On Linux and Windows a shortcut can no longer be `Mod+Space`,
+  which is that chord. Nothing is replayed. A reconnect you did not type across
+  needs no action. Keys typed while a resize makes the service send the screen
+  again are now delivered instead of dropped. A Hub restart keeps each
+  terminal as it was: a resumed one stays resumed and a paused one stays paused.
+  When the Display starts, every
+  terminal already running is paused the same way, on any machine or profile,
+  because keys pressed before then are lost; terminals opened afterwards are not.
+  Restart the terminal service (`lux terminal restart`) with this release: an
+  older one cannot say how old a terminal is, so all of its terminals start
+  paused.
 - A terminal opened under a remote Hub no longer fails with "unknown session".
   Terminal errors now name the Hub, including when it has no terminal
   connection to the Display.

@@ -17,11 +17,18 @@ from punt_lux.kernel.usage import TERMINAL_USAGE
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.kernel.usage import InputDropReason
+
 __all__ = ["TerminalJournal"]
 
 logger = logging.getLogger(__name__)
 
 _SUMMARY_EVERY_S = 60.0
+_DROP_CAUSES: dict[InputDropReason, str] = {
+    "paused": "input is paused",
+    "screen_not_shown": "the screen was not yet in front of the user",
+    "not_attached": "no screen is attached",
+}
 
 
 @final
@@ -62,7 +69,7 @@ class TerminalJournal:
     _name: str  # the terminal and its Hub, as every line names them
     _clock: Callable[[], float]
     _traffic: _Traffic
-    _dropped: int  # input writes discarded since one last got through
+    _dropped: dict[InputDropReason, int]  # since input last got through
     _asked_at: float | None
     _sent_at: float | None  # oldest input no output has followed
     _state: str  # the last state reported, so a repeat says nothing
@@ -80,7 +87,7 @@ class TerminalJournal:
         self = super().__new__(cls)
         self._name, self._clock = name, clock
         self._traffic = _Traffic(clock())
-        self._dropped = 0
+        self._dropped = {}
         self._asked_at = self._sent_at = None
         self._state = ""
         logger.info("%s: shown by this Display", name)
@@ -108,13 +115,13 @@ class TerminalJournal:
             return
         self._state = report
         self.summarize()
-        self._report_drops()
+        self._report_drops("not_attached", "screen_not_shown")
         logger.info("%s: %s", self._name, report)
 
     def sent(self) -> None:
         """Count one write of input that went to the program."""
         self._summarize_if_due()
-        self._report_drops()
+        self._report_drops("not_attached", "screen_not_shown")
         self._traffic.writes += 1
         if self._sent_at is None:
             self._sent_at = self._clock()
@@ -130,12 +137,26 @@ class TerminalJournal:
         self._traffic.replies.append(elapsed_ms)
         TERMINAL_USAGE.replied(elapsed_ms)
 
-    def dropped(self) -> None:
-        """Count input that was discarded; say so the first time."""
-        TERMINAL_USAGE.dropped()
-        if not self._dropped:
-            logger.info("%s: dropping input because no program is attached", self._name)
-        self._dropped += 1
+    def dropped(self, reason: InputDropReason) -> None:
+        """Count input that was discarded; say so the first time for each reason."""
+        TERMINAL_USAGE.dropped(reason)
+        count = self._dropped.get(reason, 0)
+        self._dropped[reason] = count + 1
+        if not count:
+            logger.info(
+                "%s: dropping input because %s", self._name, _DROP_CAUSES[reason]
+            )
+
+    def resumed(self, paused_s: float) -> None:
+        """Report the resume chord ending a pause of ``paused_s`` seconds."""
+        TERMINAL_USAGE.resumed(paused_s * 1000)
+        logger.info(
+            "%s: input resumed by Ctrl+Shift+Space after %.1f s; "
+            "%d input writes were dropped",
+            self._name,
+            paused_s,
+            self._dropped.pop("paused", 0),
+        )
 
     def summarize(self) -> None:
         """Report the traffic since the last report, if there was any."""
@@ -148,7 +169,12 @@ class TerminalJournal:
         if self._clock() - self._traffic.since >= _SUMMARY_EVERY_S:
             self.summarize()
 
-    def _report_drops(self) -> None:
-        count, self._dropped = self._dropped, 0
-        if count:
-            logger.info("%s: dropped %d input writes", self._name, count)
+    def _report_drops(self, *reasons: InputDropReason) -> None:
+        for reason in reasons:
+            if count := self._dropped.pop(reason, 0):
+                logger.info(
+                    "%s: dropped %d input writes while %s",
+                    self._name,
+                    count,
+                    _DROP_CAUSES[reason],
+                )

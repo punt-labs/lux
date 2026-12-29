@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.connection.arrivals import ClientIdentified
 from punt_lux.display.connection.link_arrivals import HubTerminalArrival
 
 if TYPE_CHECKING:
@@ -21,7 +22,8 @@ class FrameIntake:
     """Drains the handoff's inbox, once at the top of each frame.
 
     Terminal link arrivals go to the pool of the Hub that owns that link; every
-    other arrival goes to the applier.
+    other arrival goes to the applier. The terminals also learn which instance
+    each identified Hub is.
 
     It also forwards the window's opening and closing to the process lifecycle.
     The first frame it begins is the first the window paints: that tells the
@@ -74,8 +76,10 @@ class FrameIntake:
         """Apply one arrival the connection thread handed over."""
         if isinstance(arrival, HubTerminalArrival):
             self._terminals.apply(arrival)
-        else:
-            self._arrivals.apply(arrival)
+            return
+        if isinstance(arrival, ClientIdentified):
+            self._terminals.identified(arrival.hub, arrival.hub_instance_id)
+        self._arrivals.apply(arrival)
 
     def begin_frame(self) -> None:
         """Apply everything the connection thread posted since the last frame."""

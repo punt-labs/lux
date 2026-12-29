@@ -12,6 +12,7 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from punt_lux.display.terminal.idling_decision import IdlingDecision
+    from punt_lux.display.terminal.lost_keys import LostKeys
     from punt_lux.display.terminal.remote import RemoteSession
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
@@ -39,6 +40,10 @@ class RemoteSessions:
     @classmethod
     def get(cls, name: str) -> RemoteSession:
         return cls._pools.get(HubScopedKey(cls._painting, name))
+
+    @classmethod
+    def lost_keys(cls) -> LostKeys:
+        return cls._pools.lost_keys
 
     @classmethod
     def rename(
