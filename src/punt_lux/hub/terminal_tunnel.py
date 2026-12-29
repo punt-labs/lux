@@ -55,15 +55,23 @@ class TerminalTunnel:
 
     _dialer: DisplayDialer
     _upstream_path: Path
-    _first: FirstReport
-    __slots__ = ("_dialer", "_first", "_upstream_path")
+    # Apart, so that reaching the Display clears its failures and no others.
+    _link_failures: FirstReport
+    _daemon_failures: FirstReport
+    __slots__ = (
+        "_daemon_failures",
+        "_dialer",
+        "_link_failures",
+        "_upstream_path",
+    )
 
     def __new__(cls, dialer: DisplayDialer, upstream_path: Path) -> Self:
         """Set how the Display is dialled and where the terminal daemon listens."""
         self = super().__new__(cls)
         self._dialer = dialer
         self._upstream_path = upstream_path
-        self._first = FirstReport(logger)
+        self._link_failures = FirstReport(logger)
+        self._daemon_failures = FirstReport(logger)
         return self
 
     @classmethod
@@ -95,8 +103,9 @@ class TerminalTunnel:
                 served = await self._serve_one()
             except (OSError, EOFError, ValueError, RuntimeError) as error:
                 # DisplayNotConnectedError is an OSError or RuntimeError subclass.
-                message = str(error)
-                self._first.report(message, "terminal tunnel: %s", message)
+                # asyncio's TimeoutError carries no text of its own.
+                message = str(error) or "the Display did not answer"
+                self._link_failures.report(message, "terminal tunnel: %s", message)
                 served = False
             delay = _FIRST_RETRY_S if served else min(delay * 2, _RETRY_LIMIT_S)
             await asyncio.sleep(0 if served else delay)
@@ -104,22 +113,36 @@ class TerminalTunnel:
     async def _serve_one(self) -> bool:
         """Offer one connection and pipe it; whether the Display used it."""
         display = await self._offer()
+        self._link_failures.forget()
         streams = [display]
         try:
             if not (first := await display.read(_CHUNK_SIZE)):
                 return False
-            reader, writer = await asyncio.open_unix_connection(
-                self._upstream_path, limit=_CHUNK_SIZE
-            )
-            daemon = UnixTerminalStream(reader, writer)
+            try:
+                daemon = await self._open_daemon()
+            except OSError as error:
+                message = str(error)
+                self._daemon_failures.report(message, "terminal tunnel: %s", message)
+                return False
             streams.append(daemon)
-            self._authenticate(writer)
-            self._first.forget()
-            writer.write(first)
+            self._daemon_failures.forget()
+            await daemon.send(first)
             await self._exchange(display, daemon)
             return True
         finally:
             await asyncio.gather(*(stream.close() for stream in streams))
+
+    async def _open_daemon(self) -> UnixTerminalStream:
+        """Connect to this user's terminal daemon."""
+        reader, writer = await asyncio.open_unix_connection(
+            self._upstream_path, limit=_CHUNK_SIZE
+        )
+        try:
+            self._authenticate(writer)
+        except BaseException:
+            writer.close()
+            raise
+        return UnixTerminalStream(reader, writer)
 
     async def _offer(self) -> TerminalStream:
         """Dial the Display and read its acceptance of this terminal connection."""

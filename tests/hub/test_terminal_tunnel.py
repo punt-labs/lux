@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import socket
 import struct
 import tempfile
@@ -298,3 +299,61 @@ def test_stopping_an_unused_tunnel_closes_its_display_stream() -> None:
         writer.close()
 
     asyncio.run(asyncio.wait_for(main(), 15))
+
+
+class _Outages:
+    """Fail, accept one connection and drop it, then fail the same way again."""
+
+    def __init__(self) -> None:
+        self.dials = 0
+        self.kept: list[socket.socket] = []
+
+    def dial(self, connect_timeout: float) -> HandshakeResult:
+        self.dials += 1
+        if self.dials != 2:
+            raise OSError("no Display")
+        near, far = socket.socketpair()
+        reply = json.dumps({"type": "accepted"}).encode()
+        far.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply)
+        far.shutdown(socket.SHUT_WR)
+        self.kept.append(far)
+        return HandshakeResult(near, "test", ReadyMessage())
+
+
+def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def test_a_second_outage_with_the_same_cause_is_reported_again(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(terminal_tunnel, "_FIRST_RETRY_S", 0.01)
+    monkeypatch.setattr(terminal_tunnel, "_RETRY_LIMIT_S", 0.02)
+    dialer = _Outages()
+
+    async def main() -> None:
+        async with TerminalTunnel(dialer, Path("unused")).running():
+            while dialer.dials < 6:
+                await asyncio.sleep(0.01)
+
+    try:
+        asyncio.run(asyncio.wait_for(main(), 15))
+    finally:
+        for far in dialer.kept:
+            far.close()
+    assert _warnings(caplog).count("terminal tunnel: no Display") == 2
+
+
+def test_a_silent_display_is_reported_as_not_answering(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(terminal_tunnel, "_DIAL_TIMEOUT", 0.2)
+    near, far = socket.socketpair()
+
+    async def main() -> None:
+        async with TerminalTunnel(_Dialer(near), Path("unused")).running():
+            await asyncio.sleep(0.5)
+
+    with far:
+        asyncio.run(asyncio.wait_for(main(), 15))
+    assert "terminal tunnel: the Display did not answer" in _warnings(caplog)
