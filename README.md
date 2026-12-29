@@ -369,6 +369,7 @@ agents.
 [OpenCode](plugins/opencode/README.md) |
 [OpenCode Diagnostics](docs/opencode-doctor.md) |
 [Command and Tool Reference](docs/reference.md) |
+[Design System](docs/design-system.md) |
 [Python Library Guide](docs/library.md) |
 [Docs Guide](docs/README.md) |
 [Target Architecture](docs/architecture/target/target.md) |
