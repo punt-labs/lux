@@ -102,7 +102,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, help="write a complete app here instead")
     app: Path | None = parser.parse_args().app  # None: the option was not given
-    if sys.platform != "darwin":
+    # read as a str so mypy checks both branches on every host
+    running_on: str = sys.platform
+    if running_on != "darwin":
         print("build_macos_app: needs macOS and Apple's tools", file=sys.stderr)
         return 1
     build = AppBuild(Path(__file__).resolve().parents[1])
