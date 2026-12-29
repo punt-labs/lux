@@ -151,8 +151,8 @@ name.
 
 ### Rules for an applet
 
-- Every action has a way to do it from the keyboard: a menu entry with a
-  shortcut, a text field, or a slash command.
+- Every control can be used from the keyboard. Give the menu entry a shortcut, so
+  that the frame opens from the keyboard too.
 - An applet can bind one kind of key: a menu entry's `shortcut`. Write it with
   `Mod`, as `"Mod+Y"`. Never write `Ctrl` or `Cmd`.
 - The person's own keys win, then Lux's, then the first applet to ask. An applet
@@ -271,11 +271,12 @@ need it, because the applet answers them itself.
 | Opens from | Always there | `Projects ▸ <repo> ▸ Vox` | `Services ▸ <computer> ▸ Vox Player ▸ Music` |
 | Notify | `Notify on`, press to change | `Off`, `On`, `Continuous` | |
 | Voice | `Voice on` with `/vox:mute` | `Off`, `On` | |
-| Voice engine | `adam` and `ElevenLabs v3`, to read | Provider, model and voice, to change | |
+| Speaker and engine | `adam` and `ElevenLabs v3`, to read | Provider, model and speaker, to change | |
 | Music | `Music on` with `/vox:music` | | Albums, tracks, pause, next, previous |
 | Wake | None. Vox never starts an idle agent | None | None |
 
 Each setting comes from Vox and has the same name and values wherever it appears.
+`Voice off` still plays chimes. `Notify off` is silent.
 
 ## A complete applet
 
@@ -352,7 +353,7 @@ their topics with `LuxClient`, as the [library guide](library.md) shows.
 
 - [ ] It reads well on Dark and on Light.
 - [ ] It works tiled in half the screen, and floating.
-- [ ] Every action can be done from the keyboard.
+- [ ] Every control can be used from the keyboard.
 - [ ] A click answers within 100 ms.
 - [ ] Updates do not open a frame, move the content or lose the scroll position.
 - [ ] Stopping the service shows a message, and starting it clears the message.
