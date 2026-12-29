@@ -11,12 +11,16 @@ import socket
 from typing import TYPE_CHECKING, Self, cast
 
 from punt_lux.operations.display_link import DisplayLinkOperations
+from punt_lux.wire.model.identity import HubId
+from punt_lux.wire.model.machine_name import MachineName
 from punt_lux.wire.operations.display_link import (
     ConnectedLinkState,
     DisconnectedLinkState,
 )
 
 if TYPE_CHECKING:
+    import pytest
+
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.operations.display_link import ReplicatorLink
     from punt_lux.operations.display_port import DisplayPort
@@ -118,7 +122,7 @@ def test_connected_carries_live_scene_count_and_host_identity() -> None:
     result = _link(connected=True, scene_count=3).get_link()
     assert isinstance(result, ConnectedLinkState)
     assert result.live_scene_count == 3
-    assert result.hub_host == socket.gethostname()
+    assert result.hub_host == HubId.current().hostname
     assert result.hub_pid == os.getpid()
 
 
@@ -126,5 +130,20 @@ def test_disconnected_carries_live_scene_count_and_host_identity() -> None:
     result = _link(connected=False, scene_count=5, delay=4.0).get_link()
     assert isinstance(result, DisconnectedLinkState)
     assert result.live_scene_count == 5
-    assert result.hub_host == socket.gethostname()
+    assert result.hub_host == HubId.current().hostname
     assert result.hub_pid == os.getpid()
+
+
+def test_hub_host_is_the_name_the_hub_declares_to_the_display(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A Display's certificate check compares the declared name, so a machine
+    # whose short and full names differ must be told the full one.
+    monkeypatch.setattr(socket, "gethostname", lambda: "box")
+    monkeypatch.setattr(socket, "getfqdn", lambda: "box.example.com")
+    MachineName.forget()
+    try:
+        result = _link(connected=True, scene_count=0).get_link()
+    finally:
+        MachineName.forget()
+    assert result.hub_host == "box.example.com"
