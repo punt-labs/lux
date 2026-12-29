@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Self, final
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
+from punt_lux.display.renderers.imgui.column_sizing import ColumnSized, ColumnSizing
 from punt_lux.wire.model.renderer import Renderer
 
 if TYPE_CHECKING:
@@ -71,8 +72,23 @@ class _ChildrenOnlyBody:
 
 
 @final
-class ImGuiRowsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
+class ImGuiRowsGroupRenderer(ColumnSized, _ChildrenOnlyBody, ImGuiGroupRenderer):
     """A vertical stack; the default recursion paints each child below the last."""
+
+    def min_width_ems(self) -> float:
+        """Return the width, in text lines, its widest child needs in a column."""
+        return ColumnSizing.content_ems(self._widest_child_ems)
+
+    def column_widths(self) -> tuple[float, float]:
+        """Return the need, and the readable column a stack can be cut to."""
+        return self.min_width_ems(), ColumnSizing.STRETCH.min_ems
+
+    def _widest_child_ems(self) -> float:
+        needs = (
+            ColumnSizing.min_ems_of(self._factory(child))
+            for child in self._elem.children
+        )
+        return max(needs, default=0.0)
 
     def begin(self) -> bool:
         """Open the vertical stack; always visible."""
@@ -87,7 +103,7 @@ class ImGuiRowsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
 
 
 @final
-class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
+class ImGuiColumnsGroupRenderer(ColumnSized, _ChildrenOnlyBody, ImGuiGroupRenderer):
     """One table row per ``GroupElement.COLUMN_LIMIT`` children, one column each."""
 
     _cursor: ColumnCursor
@@ -102,6 +118,10 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
     def min_width_ems(self) -> float:
         """Return the width, in text lines, a content-fit window gives this group."""
         return self._cursor.min_width_ems()
+
+    def column_widths(self) -> tuple[float, float]:
+        """Return the group's need and the width, in text lines, it can be cut to."""
+        return self.min_width_ems(), self._cursor.floor_width_ems()
 
     def begin(self) -> bool:
         """Open a bounding group and, inside it, the first row's table.

@@ -1,0 +1,151 @@
+mission_id: m-2026-12-29-025
+status: closed
+type: implement
+created_at: "2026-12-29T17:06:59Z"
+updated_at: "2026-12-29T18:03:52Z"
+closed_at: "2026-12-29T18:03:52Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T17:06:59Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2759
+write_set:
+    - src/punt_lux/display/renderers/imgui/column_plan.py
+    - src/punt_lux/display/renderers/imgui/column_sizing.py
+    - src/punt_lux/display/renderers/imgui/group.py
+    - src/punt_lux/display/renderers/imgui/table.py
+    - src/punt_lux/display/renderers/imgui/table_fit_width.py
+    - src/punt_lux/display/renderers/imgui/table_column_weights.py
+    - src/punt_lux/display/cascade_slot.py
+    - src/punt_lux/display/free_window.py
+    - src/punt_lux/display/next_size.py
+    - src/punt_lux/display/theme/style_writer.py
+    - src/punt_lux/display/live_context.py
+    - tests/display/test_group_columns_real_imgui.py
+    - tests/display/test_wide_table_row_real_imgui.py
+    - tests/render/test_table_beside_drawing_real_imgui.py
+    - tests/display_dock/test_tall_float_real_imgui.py
+    - tests/render/test_float_fits_work_area.py
+    - tests/render/test_table_fit_width.py
+    - tests/render/test_table_column_weights.py
+success_criteria:
+    - In an auto_resize window a wide table never pushes a neighbour past the window's edge, in either order
+    - When a row's room holds every floor, no column is narrower than its floor, with or without a drawing
+    - A row whose needs all fit is painted as at the branch head, and so is every tiled row
+    - A table beside a drawing with room for it cuts no cell in the Inter face, capital letters included
+    - Making such a window 10 px narrower cuts a row by about 10 px in all, not by a jump
+    - Clicking a floating window's title bar or resize corner without dragging moves and sizes nothing, wherever Lux placed it
+    - The window settles - its size does not change from the third pass on
+    - Each behaviour has a test that fails without it
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2759, a follow-on to m-2026-12-29-022. Worktree:
+    <repo>/.claude/worktrees/table-fit, branch fix/table-fit-2.
+    cd there first; you start elsewhere.
+
+    SEEN ON SCREEN. A row of a wide table (two columns of about 90 characters) and a group of heading, text and
+    an Approve button, in a floating frame with auto_resize, at 1280x800. On origin/main both are there and the
+    table clips. On this branch the table takes about 1100 px, the window stops at the work area, and the group
+    and its button are gone with no scrollbar and no way to resize. The dashboard skill sends such frames.
+    CAUSE. ColumnPlan.outer_width opens a row at the sum of its columns' needs whenever the window fits its
+    content, and a table's need is now its whole width. Nothing asks how wide the window may become.
+
+    ALSO SEEN. A drawing, that table and that group in a floating frame. The group gets about 100 px, half its
+    floor of 16 lines, though the room holds every floor: ColumnRow._set_up_own_widths divides what is left by
+    need alone.
+
+    WANTED. One rule for a row short of room: each column first gets its floor, a drawing its own width, and what
+    is left goes to the columns still short of their need. Below the floors, shares as today. A fitting window
+    opens a row at its need, or at the most the window can give it when that is less, and then divides that
+    as room. A table that clips there scrolls or clips as it does on main. Think about a columns group nested
+    in a column, a second row of a group with more than COLUMN_LIMIT children, and a window whose width limit
+    is the work area. If a simpler rule meets every criterion, take it and say why.
+
+    FROM REVIEW, .tmp/review-fit-code.md, read it. (a) Its finding 2 is the same rule without a drawing: any room below
+    the full need falls to equal shares at once. (b) Finding 1: a column is measured by the cell with the most
+    characters, so DEGRADED or MOHAMMED OWEN is cut. Measure painted width, and run the test in Inter. (c) Finding
+    3: rows after the 200th are not measured. Read them if a content change on a 5,000-row table stays as quick as
+    now, timed; otherwise keep the limit and make the docstrings say so. (d) Finding 4: correct that comment in
+    cascade_slot.py.
+
+    A CLICK MOVES A WINDOW, new on this branch. A board 672 px tall opens with its top at 48; one click on its title
+    bar, no drag, puts the top at 62 for good and its bottom behind the Room bar. An ordinary window in the
+    first slot drops from 60 to 62. WindowHold._is_left_to_imgui stops saying the window's place the moment it
+    is pressed, so ImGui clamps it by display_window_padding below the menu bar, and _is_taken then counts that
+    as the user's move. A press that has not dragged must change nothing. A real drag still hands the window
+    over, does not jump as it starts, and still cannot lose the title bar under a bar or off the screen.
+    Pictures: click-both.png in the scratchpad folder below. Do this one first.
+
+    LOOK. Scenes: <repo>/.tmp/claude-1000/s/331950258990/scratchpad/wide/
+    auto.json, three.json, tile.json, and auto-old.png, auto-new.png, three-old.png, three-new.png beside them.
+    Take the same pictures after your change at interface sizes 11.5 and 14, and
+    also show the plugin's dashboard example. Stop your demo stack.
+
+    HOW. Write the failing tests first and save their output. The painting path may not get slower: time a
+    60-button row and a 30-row table before and after. First commit within 30 minutes. Write your report to
+    .tmp/report-wide.md as your last act.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

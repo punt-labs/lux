@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import socket
+import ssl
+import time
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +16,7 @@ from punt_lux.display.connection.client_writer import (
     STUCK_AFTER_SECONDS,
     ClientWriter,
 )
+from tests.kernel.test_tls_residue import TlsLinks
 
 
 @pytest.fixture
@@ -179,3 +183,22 @@ class TestPartialSends:
                 while chunk := receiver.recv(65536):
                     received.extend(chunk)
         assert bytes(received) == b"a" * 200_000 + b"END"
+
+
+def test_a_dead_tls_client_leaves_the_others_waiting(tmp_path: Path) -> None:
+    links = TlsLinks(tmp_path)
+    healthy, _ = links.pair()
+    dead, dead_peer = links.pair()
+    dead_peer.close()
+    time.sleep(0.05)
+    writer = ClientWriter()
+
+    with pytest.raises(BrokenPipeError):
+        for _ in range(100):
+            writer.append(b"y" * 100, 0.0)
+            writer.flush(dead, 0.0)
+            time.sleep(0.01)
+
+    with pytest.raises(ssl.SSLWantReadError):
+        healthy.recv(1)
+    links.close()

@@ -1,0 +1,23 @@
+results:
+    - mission: m-2026-12-29-019
+      round: 1
+      created_at: "2026-12-29T15:51:39Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: 'pytest tests/display/test_group_columns_real_imgui.py -k painted_whole: ButtonElement fails, {''b'': 84.0} past the cell edge'
+          status: fail
+        - name: 'same run: CheckboxElement fails, {''a'': 25.0, ''b'': 145.0} past the cell edge'
+          status: fail
+        - name: 'same run: DrawElement passes'
+          status: pass
+      open_questions:
+        - 'Request write_set expansion: src/punt_lux/display/renderers/imgui/checkbox.py declares no width and its child is cut off'
+      prose: |
+        Stopped at the write-set boundary. Buttons and checkboxes declare no width,
+        so a fitting window opens the columns table too narrow. No source change and
+        no commit. The failing test is left uncommitted in
+        tests/display/test_group_columns_real_imgui.py. Details and the proposed
+        change are in .tmp/report-footer.md.

@@ -21,6 +21,7 @@ from punt_lux.display.connection.link_requests import (
     TerminalWanted,
 )
 from punt_lux.display.connection.redial_policy import RedialPolicy
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.terminal.connection import TerminalConnection
 
 if TYPE_CHECKING:
@@ -235,11 +236,14 @@ class TerminalLink:
         if self._spare is None:
             return
         try:
-            self._spare.recv(1)
+            with TLS_CALL:
+                self._spare.recv(1)
         except (BlockingIOError, ssl.SSLWantReadError):
             return
-        except OSError:
-            pass
+        except OSError as error:
+            self._redial.spare_lost(
+                f"the Hub on {self._host}: unused connection failed: {error}"
+            )
         self._discard_spare()
 
     def _fail(self, reason: str, *, is_refusal: bool) -> None:

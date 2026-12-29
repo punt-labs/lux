@@ -10,7 +10,7 @@ from punt_lux.display.idle_screen import render_idle
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.display_keys import DisplayKeys
 from punt_lux.display.keys.keymap_file import KeymapFile
-from punt_lux.display.macos import set_regular_activation_policy
+from punt_lux.display.macos import start_as_mac_app
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.settings import (
     ALWAYS_ON_TOP,
@@ -153,7 +153,7 @@ class DisplaySetup:
 
     @staticmethod
     def post_init() -> None:
-        set_regular_activation_policy()
+        start_as_mac_app()
 
     @staticmethod
     def background(imgui: Any) -> None:

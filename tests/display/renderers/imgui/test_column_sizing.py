@@ -10,6 +10,7 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.render_loop import RenderLoop
+from punt_lux.display.renderers.imgui.button import ImGuiButtonRenderer
 from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.display.theme.scale import Scale
 from punt_lux.wire.model.elements import (
@@ -62,6 +63,31 @@ def display(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealImguiPopups]:
     popups.untile()
     yield popups
     popups.destroy()
+
+
+class TestOneQuestionAFrame:
+    """A columns group measures each child once in each frame it paints."""
+
+    def test_a_buttons_width_is_asked_for_once(
+        self, display: RealImguiPopups, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        asked: list[float] = []
+        measure = ImGuiButtonRenderer.min_width_ems
+
+        def count(renderer: ImGuiButtonRenderer) -> float:
+            asked.append(measure(renderer))
+            return asked[-1]
+
+        monkeypatch.setattr(ImGuiButtonRenderer, "min_width_ems", count)
+        button = {"kind": "button", "id": "b", "label": "Run"}
+        row = {"kind": "group", "id": "g", "layout": "columns", "children": [button]}
+        display.show_wire("f", row)
+        display.frames(6)
+        asked.clear()
+
+        display.frames(1)
+
+        assert len(asked) == 1
 
 
 class TestDrawingColumns:

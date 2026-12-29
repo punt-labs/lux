@@ -26,11 +26,12 @@ class Column:
 
     sizing: ColumnSizing
     need: float  # in text lines
+    floor: float  # in text lines, the least the child takes when room is short
 
     @property
     def share(self) -> float:
         """Return the column's weight when its own width is not being honoured."""
-        return self.sizing.min_ems if self.sizing is ColumnSizing.OWN else self.need
+        return self.sizing.min_ems if self.sizing is ColumnSizing.OWN else self.floor
 
     def set_up(self, weight: float) -> None:
         """Set up the column on the open table, stretching by ``weight``."""
@@ -54,9 +55,11 @@ class ColumnRow:
 
     A table given the width its columns need is divided by those needs. A table
     given a room to fill is divided according to what the room holds: less than
-    every need, each column takes its share, so one wide drawing cannot squeeze
-    its neighbours to nothing; more, a drawing beside a widget that stretches
-    keeps its own width and the rest goes to the others.
+    every floor, each column takes its share, so one wide drawing or table cannot
+    squeeze its neighbours to nothing; less than every need, each column takes
+    its floor and what is left goes to those short of their need, in proportion;
+    more, a drawing beside a widget that stretches keeps its own width and the
+    rest goes to the others.
     """
 
     columns: tuple[Column, ...]
@@ -69,6 +72,11 @@ class ColumnRow:
         """Return the width, in text lines, the row's columns need between them."""
         return sum(column.need for column in self.columns)
 
+    @property
+    def floor_ems(self) -> float:
+        """Return the width, in text lines, the row's columns cannot do without."""
+        return sum(column.floor for column in self.columns)
+
     def set_up(self, room: float) -> None:
         """Set up the columns on the open table.
 
@@ -76,16 +84,36 @@ class ColumnRow:
         width its columns need.
         """
         sizings = {column.sizing for column in self.columns}
-        if not room or ColumnSizing.OWN not in sizings:
+        has_own = ColumnSizing.OWN in sizings
+        # A row no column of which can be cut has nothing to give way.
+        if not room or (not has_own and self.floor_ems >= self.need_ems):
             self._set_up_by_need()
-        elif room < self._least_width():
+        elif room < self._width_of(self.floor_ems):
             self._set_up_by_share()
+        elif room < self._width_of(self.need_ems):
+            self._set_up_above_floors(room)
+        elif not has_own:
+            self._set_up_by_need()
         elif sizings & {ColumnSizing.STRETCH, ColumnSizing.FILL}:
             self._set_up_own_widths()
         elif self._equal_shares_hold(room):
             self._set_up_by_share()
         else:
             self._set_up_by_need()
+
+    def _set_up_above_floors(self, room: float) -> None:
+        """Give each column its floor, and what is left to those short of need.
+
+        A column that cannot be cut, as a drawing's, has its floor for its need.
+        """
+        between = 2.0 * imgui.get_style().cell_padding.x * (len(self) - 1)
+        spare = (room - between) / imgui.get_text_line_height() - self.floor_ems
+        part = max(0.0, spare) / (self.need_ems - self.floor_ems)
+        for column in self.columns:
+            if column.sizing is ColumnSizing.OWN:
+                column.set_up_own_width()
+            else:
+                column.set_up(column.floor + part * (column.need - column.floor))
 
     def _set_up_by_need(self) -> None:
         for column in self.columns:
@@ -102,10 +130,10 @@ class ColumnRow:
             else:
                 column.set_up(column.need)
 
-    def _least_width(self) -> float:
-        """Return the narrowest table that gives every column its need."""
+    def _width_of(self, ems: float) -> float:
+        """Return the narrowest table whose columns hold ems between them."""
         between = 2.0 * imgui.get_style().cell_padding.x * (len(self) - 1)
-        return self.need_ems * imgui.get_text_line_height() + between - _ROUNDING
+        return ems * imgui.get_text_line_height() + between - _ROUNDING
 
     def _equal_shares_hold(self, room: float) -> bool:
         """Report whether dividing ``room`` by share leaves every need met."""
@@ -136,14 +164,16 @@ class ColumnPlan:
         sizings: Sequence[ColumnSizing],
         limit: int,
         min_ems: Sequence[float] = (),
+        floor_ems: Sequence[float] = (),
     ) -> Self:
         """Split the children's column sizings into rows of at most ``limit``.
 
         ``min_ems`` is each child's width need in text lines. Without it each
-        column needs its sizing's default.
+        column needs its sizing's default. ``floor_ems`` is what each child can
+        be cut to, its whole need unless given.
         """
         needs = min_ems or [sizing.min_ems for sizing in sizings]
-        columns = tuple(map(Column, sizings, needs))
+        columns = tuple(map(Column, sizings, needs, floor_ems or needs))
         return cls(
             tuple(
                 ColumnRow(columns[start : start + limit])
@@ -154,33 +184,46 @@ class ColumnPlan:
     @classmethod
     def for_renderers(cls, renderers: Sequence[object], limit: int) -> Self:
         """Plan the rows for the children's ``renderers``, sized as each declares."""
+        answers = [ColumnSizing.answers(renderer) for renderer in renderers]
         return cls.of(
-            [ColumnSizing.of(renderer) for renderer in renderers],
+            [sizing for sizing, _, _ in answers],
             limit,
-            [ColumnSizing.min_ems_of(renderer) for renderer in renderers],
+            [need for _, need, _ in answers],
+            [floor for _, _, floor in answers],
         )
 
-    def outer_width(self, row: int) -> float:
-        """Return the width to open ``row``'s table at: the room it has, or its need.
+    def widths(self, row: int) -> tuple[float, float]:
+        """Return the width to open ``row``'s table at, and the room to divide.
 
         A window sizing itself to its content offers no width to share out, so
         its columns would take a share of whatever it had last frame and never
-        settle. While the window fits, the table asks for what its columns need;
-        afterwards, and in any window of fixed size, it takes the room given
-        (a zero width), and the row divides it. A tile's room comes from the
-        layout, so there is always room to divide, whatever the frame's flags.
+        settle. While the window fits, the table asks for what its columns need,
+        and there is no room to divide (zero). It asks for no more than the window
+        can give, and then that is the room. Elsewhere, and in any window of fixed
+        size, the table fills the room given (a zero width). A tile's room comes
+        from the layout, so there is always room to divide, whatever the frame's
+        flags.
         """
         context = LiveContext()
         if context.is_in_tile or not context.is_fitting_content:
-            return 0.0
+            return 0.0, imgui.get_content_region_avail().x
         line = imgui.get_text_line_height()
         padding = 2.0 * imgui.get_style().cell_padding.x * len(self.rows[row])
-        return self.rows[row].need_ems * line + padding
+        need = self.rows[row].need_ems * line + padding
+        # Never zero, which would fill the window instead.
+        most = max(1.0, context.room_to_grow)
+        # A cell's width is whole pixels, so it may fall short by under one.
+        return (need, 0.0) if need <= most + 2 * _ROUNDING else (most, most)
 
     @property
     def total_ems(self) -> float:
         """Return the widest row's width need, in text lines."""
         return max((row.need_ems for row in self.rows), default=0.0)
+
+    @property
+    def floor_ems(self) -> float:
+        """Return the widest row's floor, in text lines."""
+        return max((row.floor_ems for row in self.rows), default=0.0)
 
     @property
     def is_empty(self) -> bool:
@@ -258,9 +301,8 @@ class ColumnCursor:
     def _open_row(self, row: int) -> None:
         # The table counts as open the moment ImGui begins it, so a column setup
         # that raises still leaves a table ``close`` can end.
-        outer = self._plan.outer_width(row)
         # Read before the table opens: inside it, the room is one cell's.
-        room = 0.0 if outer else imgui.get_content_region_avail().x
+        outer, room = self._plan.widths(row)
         self._is_open = imgui.begin_table(
             f"{self._table_id}_{row}",
             len(self._plan.rows[row]),
@@ -273,3 +315,7 @@ class ColumnCursor:
     def min_width_ems(self) -> float:
         """Return the width, in text lines, a content-fit window gives the group."""
         return self._plan.total_ems
+
+    def floor_width_ems(self) -> float:
+        """Return the width, in text lines, the group can be cut to."""
+        return self._plan.floor_ems

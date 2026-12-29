@@ -193,9 +193,7 @@ def test_docking_is_off_in_the_running_app(
     monkeypatch.chdir(tmp_path)
     keeper = "punt_lux.display.setup.WindowGeometryKeeper"
     monkeypatch.setattr(keeper, MagicMock())  # it asks the window system
-    monkeypatch.setattr(
-        "punt_lux.display.setup.set_regular_activation_policy", lambda: None
-    )
+    monkeypatch.setattr("punt_lux.display.setup.start_as_mac_app", lambda: None)
     hello_imgui = import_module("imgui_bundle.hello_imgui")
     params = DisplaySetup.parameters()
     params.platform_backend_type = hello_imgui.PlatformBackendType.null

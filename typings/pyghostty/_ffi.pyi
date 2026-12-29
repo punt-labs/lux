@@ -241,6 +241,7 @@ class Library:
     GHOSTTY_COLOR_SCHEME_LIGHT: int
     GHOSTTY_FORMATTER_FORMAT_PLAIN: int
     GHOSTTY_FORMATTER_FORMAT_VT: int
+    GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT: int
     GHOSTTY_KEY_A: int
     GHOSTTY_KEY_ACTION_PRESS: int
     GHOSTTY_KEY_ACTION_RELEASE: int
@@ -332,6 +333,9 @@ class Library:
         arg0: GhosttyAllocatorPointer | Null,
         arg1: Pointer[Pointer[GhosttyKeyEncoderImpl]] | Null,
     ) -> int: ...
+    def ghostty_key_encoder_setopt(
+        self, arg0: Pointer[GhosttyKeyEncoderImpl] | Null, arg1: int, arg2: CData
+    ) -> None: ...
     def ghostty_key_encoder_setopt_from_terminal(
         self,
         arg0: Pointer[GhosttyKeyEncoderImpl] | Null,

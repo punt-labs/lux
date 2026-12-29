@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import logging
 import socket
+import ssl
 import struct
 import tempfile
 import threading
@@ -19,11 +21,17 @@ import pytest
 from punt_lux.hub import terminal_tunnel
 from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.handshake_outcome import HandshakeResult
+from punt_lux.hub.terminal_stream import UnixTerminalStream
 from punt_lux.hub.terminal_tunnel import TerminalTunnel
+from punt_lux.hub.tls_terminal_stream import TlsTerminalStream
+from punt_lux.kernel import first_report
 from punt_lux.kernel.credentials import PeerCredentials
+from punt_lux.terminal.connection import TerminalConnection
 from punt_lux.wire.model import ReadyMessage
 from punt_lux.wire.model.frame_header import HEADER_FORMAT, HEADER_SIZE
 from punt_lux.wire.model.framing import encode_message
+from punt_lux.wire.stream.frames import Frame, FrameKind
+from tests.kernel.test_tls_residue import TlsLinks
 
 type _Stream = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 type _Exercise = Callable[
@@ -105,7 +113,9 @@ def _run(
 
 
 @pytest.mark.parametrize("first_close", ["display", "daemon"])
-def test_bytes_cross_both_ways_and_the_tunnel_redials(first_close: str) -> None:
+def test_bytes_cross_both_ways_and_the_tunnel_redials(
+    first_close: str, caplog: pytest.LogCaptureFixture
+) -> None:
     async def exercise(
         displays: asyncio.Queue[_Stream],
         daemons: asyncio.Queue[_Stream],
@@ -130,6 +140,7 @@ def test_bytes_cross_both_ways_and_the_tunnel_redials(first_close: str) -> None:
         await displays.get()
 
     _run(exercise)
+    assert _warnings(caplog) == []  # a terminal that ends normally is not news
 
 
 def test_an_unreachable_daemon_closes_the_display_stream(
@@ -329,13 +340,26 @@ class _Outages:
         return HandshakeResult(near, "test", ReadyMessage())
 
 
+def _endings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.INFO and r.name == terminal_tunnel.__name__
+    ]
+
+
 def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
 
 
-def test_a_second_outage_with_the_same_cause_is_reported_again(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(("lasting", "reports"), [(60.0, 1), (0.0, 2)])
+def test_an_outage_is_reported_again_only_after_a_link_that_lasted(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    lasting: float,
+    reports: int,
 ) -> None:
+    monkeypatch.setattr(first_report, "LASTED_S", lasting, raising=False)
     monkeypatch.setattr(terminal_tunnel, "_FIRST_RETRY_S", 0.01)
     monkeypatch.setattr(terminal_tunnel, "_RETRY_LIMIT_S", 0.02)
     dialer = _Outages()
@@ -350,7 +374,7 @@ def test_a_second_outage_with_the_same_cause_is_reported_again(
     finally:
         for far in dialer.kept:
             far.close()
-    assert _warnings(caplog).count("terminal tunnel: no Display") == 2
+    assert _warnings(caplog).count("terminal tunnel: no Display") == reports
 
 
 def test_a_silent_display_is_reported_as_not_answering(
@@ -365,7 +389,7 @@ def test_a_silent_display_is_reported_as_not_answering(
 
     with far:
         asyncio.run(asyncio.wait_for(main(), 15))
-    assert "terminal tunnel: the Display did not answer" in _warnings(caplog)
+    assert "terminal tunnel: the Display at test did not answer" in _warnings(caplog)
 
 
 class _Scripted:
@@ -444,3 +468,265 @@ def test_a_failure_or_a_lasting_link_ends_the_slow_redials(
 
     assert gaps[5] >= 0.6  # the run had slowed down
     assert gaps[7] < 0.3
+
+
+def test_a_dead_display_does_not_break_the_next_terminal_link(tmp_path: Path) -> None:
+    links = TlsLinks(tmp_path)
+
+    async def main() -> None:
+        dead_sock, dead_peer = links.pair()
+        healthy_sock, healthy_peer = links.pair()
+        dead = TlsTerminalStream(dead_sock)
+        healthy = TlsTerminalStream(healthy_sock)
+        dead_peer.close()
+        with pytest.raises(OSError, match=r"Broken pipe|reset"):
+            for _ in range(100):
+                await dead.send(b"y" * 100)
+                await asyncio.sleep(0.01)
+        reading = asyncio.create_task(healthy.read(1))
+        await asyncio.sleep(0.05)
+        assert not reading.done(), f"the idle link ended: {reading.exception()!r}"
+        healthy_peer.sendall(b"z")
+        assert await reading == b"z"
+
+    try:
+        asyncio.run(asyncio.wait_for(main(), 15))
+    finally:
+        links.close()
+
+
+class _TlsDialer:
+    """Hand out TLS connections that already carry the Display's acceptance."""
+
+    def __init__(self, links: TlsLinks) -> None:
+        self.peers: list[ssl.SSLSocket] = []
+        self._links = links
+
+    def dial(self, connect_timeout: float) -> HandshakeResult:
+        sock, peer = self._links.pair()
+        reply = json.dumps({"type": "accepted"}).encode()
+        peer.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply)
+        self.peers.append(peer)
+        return HandshakeResult(sock, "test", ReadyMessage())
+
+
+def test_a_broken_tls_link_is_closed_and_redialled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(terminal_tunnel, "_FIRST_RETRY_S", 0.01)
+    links = TlsLinks(tmp_path)
+    dialer = _TlsDialer(links)
+
+    async def main() -> None:
+        async with TerminalTunnel(dialer, Path("unused")).running():
+            while not dialer.peers:
+                await asyncio.sleep(0.01)
+            dialer.peers[0].close()
+            while len(dialer.peers) < 2:
+                await asyncio.sleep(0.01)
+
+    try:
+        asyncio.run(asyncio.wait_for(main(), 15))
+    finally:
+        links.close()
+
+
+def test_the_display_side_of_a_terminal_survives_a_dead_link(tmp_path: Path) -> None:
+    links = TlsLinks(tmp_path)
+    try:
+        dead_sock, dead_peer = links.pair()
+        healthy_sock, _ = links.pair()
+        dead = TerminalConnection.adopt(dead_sock)
+        healthy = TerminalConnection.adopt(healthy_sock)
+        dead_peer.close()
+
+        for _ in range(20):  # the write fails once the peer's reset arrives
+            dead.queue(Frame(1, FrameKind.DATA, b"y" * 100))
+            dead.drain(0.1)
+            time.sleep(0.01)
+
+        assert healthy.pump() == []
+    finally:
+        links.close()
+
+
+@pytest.mark.usefixtures("quick_redials")
+def test_repeated_unused_closes_are_reported_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _Scripted(0.0).gaps_over(4)
+
+    (warning,) = _warnings(caplog)
+    assert warning.startswith(
+        "terminal tunnel: the Display at test closed a terminal connection unused"
+    )
+
+
+def test_a_link_in_use_that_fails_says_which_side_and_why(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    links = TlsLinks(tmp_path)
+    dialer = _TlsDialer(links)
+
+    async def main() -> None:
+        root = Path(tempfile.mkdtemp(prefix="lux-"))
+        daemons: asyncio.Queue[_Stream] = asyncio.Queue()
+
+        def accept(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            daemons.put_nowait((reader, writer))
+
+        server = await asyncio.start_unix_server(accept, root / "pty")
+        async with TerminalTunnel(dialer, root / "pty").running():
+            while not dialer.peers:
+                await asyncio.sleep(0.01)
+            dialer.peers[0].sendall(b"hello")
+            reader, writer = await daemons.get()
+            assert await reader.readexactly(5) == b"hello"
+            linger = struct.pack("ii", 1, 0)
+            dialer.peers[0].setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+            dialer.peers[0].close()
+            assert await reader.read() == b""
+        writer.close()
+        server.close()
+
+    try:
+        asyncio.run(asyncio.wait_for(main(), 15))
+    finally:
+        links.close()
+    (ending,) = _endings(caplog)
+    assert ending.startswith("terminal link to the Display at test ended: ")
+    assert "reset" in ending
+    assert _warnings(caplog) == []
+
+
+def test_a_failed_terminal_read_leaves_the_other_links_waiting(tmp_path: Path) -> None:
+    links = TlsLinks(tmp_path)
+    try:
+        dead_sock, _ = links.pair()
+        healthy, _ = links.pair()
+        dead = TerminalConnection.adopt(dead_sock)
+        socket.socket.shutdown(dead_sock, socket.SHUT_RDWR)
+
+        with pytest.raises(BrokenPipeError):
+            dead.pump()
+
+        with pytest.raises(ssl.SSLWantReadError):
+            healthy.recv(1)
+    finally:
+        links.close()
+
+
+class _FloodedDisplay:
+    """One Display that never reads what it is sent; the next dial fails."""
+
+    def __init__(self, links: TlsLinks | None = None) -> None:
+        self.far: list[socket.socket] = []
+        self.release = threading.Event()
+        self.failure = ""
+        self._links = links  # None: a Display on this machine, over a Unix socket
+
+    def dial(self, connect_timeout: float) -> HandshakeResult:
+        if self.far:
+            assert self.release.wait(connect_timeout)
+            failure, self.failure = self.failure, "no Display"
+            raise OSError(failure)
+        near, far = self._links.pair() if self._links else socket.socketpair()
+        reply = json.dumps({"type": "accepted"}).encode()
+        far.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply + b"go")
+        self.far.append(far)
+        return HandshakeResult(near, "test", ReadyMessage())
+
+
+async def _flood(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    """Print without end once the terminal is used, as a busy program does."""
+    await reader.readexactly(2)
+    with suppress(OSError):
+        while True:
+            writer.write(b"y" * 65536)
+            await writer.drain()
+
+
+@pytest.mark.parametrize("over_tls", [False, True])
+def test_closing_a_printing_terminal_is_one_plain_line_and_no_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, over_tls: bool
+) -> None:
+    caplog.set_level(logging.INFO)
+    links = TlsLinks(tmp_path)
+    display = _FloodedDisplay(links if over_tls else None)
+    prefix = "terminal link to the Display at test ended: "
+
+    async def main() -> None:
+        root = Path(tempfile.mkdtemp(prefix="lux-"))
+        server = await asyncio.start_unix_server(_flood, root / "pty")
+        async with TerminalTunnel(display, root / "pty").running():
+            while not display.far:
+                await asyncio.sleep(0.01)
+            await asyncio.sleep(0.3)  # the Display's buffer fills
+            display.far[0].close()  # with output unread, as a closed window does
+            while not _endings(caplog):
+                await asyncio.sleep(0.01)
+            assert _warnings(caplog) == []
+            display.failure = _endings(caplog)[0].removeprefix(prefix)
+            cause = display.failure
+            display.release.set()
+            while f"terminal tunnel: {cause}" not in _warnings(caplog):
+                await asyncio.sleep(0.01)
+        server.close()
+
+    try:
+        asyncio.run(asyncio.wait_for(main(), 15))
+    finally:
+        links.close()
+    (ending,) = _endings(caplog)
+    assert ending.startswith(prefix)
+
+
+def test_stopping_the_tunnel_under_a_flood_says_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    display = _FloodedDisplay()
+
+    async def main() -> None:
+        root = Path(tempfile.mkdtemp(prefix="lux-"))
+        server = await asyncio.start_unix_server(_flood, root / "pty")
+        async with TerminalTunnel(display, root / "pty").running():
+            while not display.far:
+                await asyncio.sleep(0.01)
+            await asyncio.sleep(0.3)
+        server.close()
+
+    asyncio.run(asyncio.wait_for(main(), 15))
+    gc.collect()  # a pump whose error nobody took is reported when it is collected
+    display.far[0].close()
+    assert _endings(caplog) == []
+    assert [r.getMessage() for r in caplog.records if r.levelno > logging.INFO] == []
+
+
+def test_an_error_that_is_no_link_failure_is_a_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    display = _FloodedDisplay()
+    send = UnixTerminalStream.send
+
+    async def main() -> None:
+        async def broken(stream: UnixTerminalStream, data: bytes) -> None:
+            if data != b"go":
+                raise TypeError("a mistake in the Hub")
+            await send(stream, data)
+
+        monkeypatch.setattr(UnixTerminalStream, "send", broken)
+        root = Path(tempfile.mkdtemp(prefix="lux-"))
+        server = await asyncio.start_unix_server(_flood, root / "pty")
+        async with TerminalTunnel(display, root / "pty").running():
+            while not _warnings(caplog):
+                await asyncio.sleep(0.01)
+        server.close()
+
+    asyncio.run(asyncio.wait_for(main(), 15))
+    display.far[0].close()
+    assert _warnings(caplog) == ["terminal tunnel: a mistake in the Hub"]
+    assert _endings(caplog) == []
+    display.release.set()  # let the waiting dial go

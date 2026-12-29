@@ -13,6 +13,7 @@ from typing import Self
 
 from punt_lux.kernel.credentials import PeerCredentials
 from punt_lux.kernel.socket_writer import SocketWriter
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.wire.stream.frames import MAX_READ_BYTES, Frame, FrameDecoder
 
 
@@ -120,12 +121,14 @@ class TerminalConnection:
 
     def _flush(self) -> None:
         try:
-            self._writer.flush(self._socket)
+            with TLS_CALL:
+                self._writer.flush(self._socket)
         except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
             return  # TLS needs another event first; a later pass retries
 
     def _receive(self) -> bytes:
-        data = self._socket.recv(MAX_READ_BYTES)
+        with TLS_CALL:
+            data = self._socket.recv(MAX_READ_BYTES)
         if not data:
             self._decoder.finish()
             raise EOFError("terminal stream disconnected")

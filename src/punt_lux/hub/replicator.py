@@ -297,13 +297,8 @@ class HubReplicator:
         since_gen = self._clients.reconnects.reconnect_generation
         try:
             emptied = self._sender.push(batch)
-        except DisplayNotConnectedError:
-            self._recovery.restore(batch)
-            if not batch.shutting:
-                self._disconnected_retry.wait(
-                    self._clients.reconnects, since_gen=since_gen
-                )
-            return _CycleOutcome(outcome="disconnected")
+        except DisplayNotConnectedError as cause:
+            return self._held(batch, cause, since_gen)
         except BatchSendError as exc:
             return self._recovered(batch, exc, since_gen)
         return _CycleOutcome(outcome="clean", emptied=emptied)
@@ -319,14 +314,20 @@ class HubReplicator:
         """
         try:
             self._recovery.recover(batch, failure)
-        except DisplayNotConnectedError:
-            self._recovery.restore(batch)
-            if not batch.shutting:
-                self._disconnected_retry.wait(
-                    self._clients.reconnects, since_gen=since_gen
-                )
-            return _CycleOutcome(outcome="disconnected")
+        except DisplayNotConnectedError as cause:
+            return self._held(batch, cause, since_gen)
         return _CycleOutcome(outcome="recovered")
+
+    def _held(
+        self, batch: DrainedBatch, cause: DisplayNotConnectedError, since_gen: int
+    ) -> _CycleOutcome:
+        """Keep the batch for the display's return, and wait before trying again."""
+        self._recovery.restore(batch)
+        if not batch.shutting:
+            self._disconnected_retry.wait(
+                self._clients.reconnects, since_gen=since_gen, cause=cause
+            )
+        return _CycleOutcome(outcome="disconnected")
 
     def _back_off(self) -> None:
         """Sleep the current retry delay, then grow it toward the cap."""

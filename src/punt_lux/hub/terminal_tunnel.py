@@ -90,6 +90,69 @@ class _RedialPace:
                 return self._failed
 
 
+class _LegLostError(OSError):
+    """A leg of a piped terminal failed; the text says which side and why."""
+
+    _ending: str
+
+    @classmethod
+    def of(cls, side: str, cause: Exception) -> Self:
+        """Say that the link to ``side`` failed with ``cause``."""
+        error = cls(f"the link to {side} failed: {cause}")
+        error._ending = f"terminal link to {side} ended: {cause}"
+        return error
+
+    @property
+    def ending(self) -> str:
+        """Return the same as a plain fact, for a link that was in use."""
+        return self._ending
+
+
+@final
+class _Leg:
+    """One side of a terminal connection, whose failures name that side."""
+
+    _side: str
+    _stream: TerminalStream
+    __slots__ = ("_side", "_stream")
+
+    def __new__(cls, side: str, stream: TerminalStream) -> Self:
+        self = super().__new__(cls)
+        self._side = side
+        self._stream = stream
+        return self
+
+    @property
+    def side(self) -> str:
+        """Return who is at the far end."""
+        return self._side
+
+    async def read(self, size: int) -> bytes:
+        """Return up to ``size`` bytes; empty once the side has ended normally."""
+        try:
+            return await self._stream.read(size)
+        except (OSError, EOFError, ValueError, RuntimeError) as error:
+            raise self._lost(error) from error
+
+    async def send(self, data: bytes) -> None:
+        """Send all of ``data`` to this side."""
+        try:
+            await self._stream.send(data)
+        except (OSError, EOFError, ValueError, RuntimeError) as error:
+            raise self._lost(error) from error
+
+    async def pipe_to(self, sink: _Leg) -> None:
+        """Copy this side to ``sink`` until this side ends."""
+        while chunk := await self.read(_CHUNK_SIZE):
+            await sink.send(chunk)
+
+    async def close(self) -> None:
+        await self._stream.close()
+
+    def _lost(self, error: Exception) -> _LegLostError:
+        return _LegLostError.of(self._side, error)
+
+
 @final
 class TerminalTunnel:
     """Keep one terminal connection to the Display, piped to the local daemon.
@@ -103,9 +166,14 @@ class TerminalTunnel:
     # Apart, so that reaching the Display clears its failures and no others.
     _link_failures: FirstReport
     _daemon_failures: FirstReport
+    # Also apart: an ordinary close can end a link so, and must not silence a fault.
+    _endings: FirstReport
+    _display_name: str
     __slots__ = (
         "_daemon_failures",
         "_dialer",
+        "_display_name",
+        "_endings",
         "_link_failures",
         "_upstream_path",
     )
@@ -117,6 +185,8 @@ class TerminalTunnel:
         self._upstream_path = upstream_path
         self._link_failures = FirstReport(logger)
         self._daemon_failures = FirstReport(logger)
+        self._endings = FirstReport(logger, level=logging.INFO)
+        self._display_name = "the Display"  # the dial adds where it is
         return self
 
     @classmethod
@@ -149,7 +219,7 @@ class TerminalTunnel:
             except (OSError, EOFError, ValueError, RuntimeError) as error:
                 # DisplayNotConnectedError is an OSError or RuntimeError subclass.
                 # asyncio's TimeoutError carries no text of its own.
-                message = str(error) or "the Display did not answer"
+                message = str(error) or f"{self._display_name} did not answer"
                 self._link_failures.report(message, "terminal tunnel: %s", message)
                 ending = "failed"
             await asyncio.sleep(pace.after(ending))
@@ -159,13 +229,25 @@ class TerminalTunnel:
         display = await self._offer()
         clock = asyncio.get_running_loop().time
         offered = clock()
-        self._link_failures.forget()
-        streams = [display]
+        self._link_failures.recovered()
+        self._endings.recovered()
+        legs = [display]
         try:
             if not (first := await display.read(_CHUNK_SIZE)):
-                return _RedialPace.unused(clock() - offered)
+                lasted = clock() - offered
+                if (ending := _RedialPace.unused(lasted)) == "dropped":
+                    self._link_failures.report(
+                        ending,
+                        "terminal tunnel: %s closed a terminal connection"
+                        " unused after %.1fs",
+                        display.side,
+                        lasted,
+                    )
+                return ending
             try:
-                daemon = await self._open_daemon()
+                daemon = _Leg(
+                    "this machine's terminal daemon", await self._open_daemon()
+                )
             except OSError as error:
                 message = (
                     "cannot reach this machine's terminal daemon (luxd-pty)"
@@ -173,13 +255,13 @@ class TerminalTunnel:
                 )
                 self._daemon_failures.report(message, "terminal tunnel: %s", message)
                 return "failed"
-            streams.append(daemon)
-            self._daemon_failures.forget()
+            legs.append(daemon)
+            self._daemon_failures.recovered()
             await daemon.send(first)
             await self._exchange(display, daemon)
             return "used"
         finally:
-            await asyncio.gather(*(stream.close() for stream in streams))
+            await asyncio.gather(*(leg.close() for leg in legs))
 
     async def _open_daemon(self) -> UnixTerminalStream:
         """Connect to this user's terminal daemon."""
@@ -193,19 +275,20 @@ class TerminalTunnel:
             raise
         return UnixTerminalStream(reader, writer)
 
-    async def _offer(self) -> TerminalStream:
+    async def _offer(self) -> _Leg:
         """Dial the Display and read its acceptance of this terminal connection."""
         sock = await self._dial()
-        stream = await self._display_stream(sock)
+        stream = _Leg(self._display_name, await self._display_stream(sock))
         try:
             async with asyncio.timeout(_DIAL_TIMEOUT):
                 header = await self._read_exactly(stream, HEADER_SIZE)
                 (length,) = struct.unpack(HEADER_FORMAT, header)
                 if length > _ACCEPT_LIMIT:
-                    raise ValueError("the Display did not accept the terminal stream")
+                    msg = f"{stream.side} did not accept the terminal stream"
+                    raise ValueError(msg)
                 reply = await self._read_exactly(stream, length)
             if json.loads(reply).get("type") != "accepted":
-                raise ValueError("the Display refused the terminal stream")
+                raise ValueError(f"{stream.side} refused the terminal stream")
         except BaseException:
             await stream.close()
             raise
@@ -231,12 +314,13 @@ class TerminalTunnel:
         return UnixTerminalStream(reader, writer)
 
     @staticmethod
-    async def _read_exactly(stream: TerminalStream, size: int) -> bytes:
+    async def _read_exactly(stream: _Leg, size: int) -> bytes:
         data = bytearray()
         while len(data) < size:
             chunk = await stream.read(size - len(data))
             if not chunk:
-                raise EOFError("Display closed before accepting the terminal stream")
+                msg = f"{stream.side} closed before accepting the terminal stream"
+                raise EOFError(msg)
             data.extend(chunk)
         return bytes(data)
 
@@ -261,7 +345,9 @@ class TerminalTunnel:
         dialled: asyncio.Future[socket.socket],
     ) -> None:
         try:
-            sock = self._dialer.dial(_DIAL_TIMEOUT).sock
+            result = self._dialer.dial(_DIAL_TIMEOUT)
+            self._display_name = f"the Display at {result.endpoint}"
+            sock = result.sock
         except (OSError, ValueError, RuntimeError) as error:
             with suppress(RuntimeError):  # the loop has closed
                 loop.call_soon_threadsafe(self._settle, dialled, None, error)
@@ -291,22 +377,31 @@ class TerminalTunnel:
         peer = cast("socket.socket", writer.get_extra_info("socket"))
         PeerCredentials.require_same_user(peer)
 
-    @classmethod
-    async def _exchange(cls, display: TerminalStream, daemon: TerminalStream) -> None:
+    async def _exchange(self, display: _Leg, daemon: _Leg) -> None:
+        """Pipe both ways until one side ends, reporting the first that failed."""
         pumps = (
-            asyncio.create_task(cls._pipe(display, daemon)),
-            asyncio.create_task(cls._pipe(daemon, display)),
+            asyncio.create_task(display.pipe_to(daemon)),
+            asyncio.create_task(daemon.pipe_to(display)),
         )
+        ended: list[asyncio.Task[None]] = []  # in the order they ended
+        for pump in pumps:
+            pump.add_done_callback(ended.append)
         try:
             await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
         finally:
             for pump in pumps:
                 pump.cancel()
-            for result in await asyncio.gather(*pumps, return_exceptions=True):
-                if isinstance(result, Exception):
-                    logger.debug("terminal tunnel leg ended: %s", result)
+            await asyncio.gather(*pumps, return_exceptions=True)
+            # What the other leg says as a result of the first is the same event.
+            failures = (pump.exception() for pump in ended if not pump.cancelled())
+            self._report_ending(next(filter(None, failures), None))
 
-    @staticmethod
-    async def _pipe(reader: TerminalStream, writer: TerminalStream) -> None:
-        while chunk := await reader.read(_CHUNK_SIZE):
-            await writer.send(chunk)
+    def _report_ending(self, failure: BaseException | None) -> None:  # None: normal
+        match failure:
+            case None:
+                return
+            case _LegLostError():
+                self._endings.report(failure.ending, "%s", failure.ending)
+            case _:
+                message = str(failure)
+                self._link_failures.report(message, "terminal tunnel: %s", message)

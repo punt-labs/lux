@@ -41,7 +41,7 @@ class RedialPolicy:
         return max(0.0, self._retry_at - time.monotonic())
 
     def failed(self, message: str, *, is_refusal: bool, is_idle: bool) -> None:
-        """Log ``message`` once per distinct text and set the retry time."""
+        """Report ``message`` and set the retry time."""
         shown = PeerText(message).line(LOG_LIMIT)
         if is_refusal:
             self._first.report(shown, "terminal daemon refused the hello: %s", shown)
@@ -53,11 +53,16 @@ class RedialPolicy:
             self._idle_delay = min(IDLE_LIMIT_S, self._idle_delay * 2)
         self._retry_at = time.monotonic() + delay
 
+    def spare_lost(self, message: str) -> None:
+        """Report why an unused stream ended; the next one is used without delay."""
+        shown = PeerText(message).line(LOG_LIMIT)
+        self._first.report(shown, "terminal connection: %s", shown)
+
     def hurry(self) -> None:
         """Retry at once and forget the backoff, because a terminal is waiting."""
         self._retry_at, self._idle_delay = 0.0, RECONNECT_S
 
     def connected(self) -> None:
-        """Forget past failures so the next one is reported and retried afresh."""
-        self._first.forget()
+        """Retry afresh; failures are news again once this connection has lasted."""
+        self._first.recovered()
         self._idle_delay = RECONNECT_S

@@ -19,6 +19,7 @@ from imgui_bundle import imgui
 from punt_lux.display import RenderLoop
 from punt_lux.display.connection.arrivals import ClientDeparted
 from punt_lux.display.connection.client_generation import ClientGeneration
+from punt_lux.display.keys.typing_target import TypingReach, TypingTarget
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.settings import INTERFACE_SIZE
 from punt_lux.display.setup import DisplaySetup
@@ -164,7 +165,8 @@ class RealImguiPopups:
         self._on_desktop = True
 
     def destroy(self) -> None:
-        """Tear the ImGui context down."""
+        """Tear the ImGui context down, and forget which frame typing reached."""
+        TypingTarget.shared().begun(TypingReach(), self.key(""))
         imgui.destroy_context()
 
     # -- the Hub's side ------------------------------------------------------
