@@ -95,18 +95,24 @@ class TestHostnameCanonicalization:
             HubId("faß.example", 1)
 
 
-@pytest.mark.parametrize(
-    "reverse_name", ["1.0.0.127.in-addr.arpa", "127.0.0.1", "okinos.lan"]
-)
-def test_the_declared_identity_is_the_fqdn_whatever_it_looks_like(
-    monkeypatch: pytest.MonkeyPatch, reverse_name: str
+@pytest.mark.parametrize("fqdn", ["127.0.0.1", "okinos.lan"])
+def test_the_declared_identity_is_the_fqdn_not_the_plain_name(
+    monkeypatch: pytest.MonkeyPatch, fqdn: str
 ) -> None:
-    # An enrolled certificate names the FQDN the Hub always declared; a reverse
-    # name is not swapped for the plain machine name.
-    monkeypatch.setattr(socket, "getfqdn", lambda: reverse_name)
+    # An enrolled certificate names the FQDN, so it is not swapped for the plain name.
+    monkeypatch.setattr(socket, "getfqdn", lambda: fqdn)
     monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
 
-    assert HubId.current().hostname == reverse_name
+    assert HubId.current().hostname == fqdn
+
+
+def test_an_address_written_backwards_is_not_declared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda: "1.0.0.127.in-addr.arpa")
+    monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+
+    assert HubId.current().hostname == "okinos"
 
 
 def test_the_menu_host_is_the_plain_machine_name_when_the_fqdn_is_reverse_dns(

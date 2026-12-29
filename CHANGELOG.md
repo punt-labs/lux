@@ -169,6 +169,11 @@
 
 ### Fixed
 
+- Double-clicking a terminal's name renames it again on a Mac whose network
+  gives it no name of its own. Lux took the backwards address macOS reports
+  (`1.0.0.127.in-addr.arpa`) for the Mac's name, and treated its terminals as
+  another machine's. On such a Mac, windows forget their saved places once, at
+  the first start after this update.
 - A terminal opened under a remote Hub no longer fails with "unknown session".
   Terminal errors now name the Hub, including when it has no terminal
   connection to the Display.
