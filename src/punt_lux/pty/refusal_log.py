@@ -1,4 +1,4 @@
-"""Report a refused terminal client once per version pair, naming its process."""
+"""Report a refused terminal client by version pair, naming its process."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 class RefusalLog:
-    """Warn on the first refusal of a version pair; log repeats at debug."""
+    """Warn about a refused version pair without a line for each retry."""
 
     _first: FirstReport
 

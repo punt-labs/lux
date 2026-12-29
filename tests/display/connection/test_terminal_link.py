@@ -6,6 +6,7 @@ import logging
 import selectors
 import shutil
 import socket
+import ssl
 import tempfile
 import time
 from collections.abc import Iterator
@@ -38,6 +39,7 @@ from tests.display.connection.connection_harness import (
     offer_daemon,
     wait_for,
 )
+from tests.kernel.test_tls_residue import TlsLinks
 
 _REASON = "client speaks A, daemon speaks B"
 _FRAME = Frame(0, FrameKind.DATA, b"hello")
@@ -394,3 +396,49 @@ def test_the_connection_thread_uses_the_offered_stream(daemon: _Daemon) -> None:
             )
         ]
         links.close()
+
+
+def test_a_dead_tls_spare_leaves_the_other_links_waiting(tmp_path: Path) -> None:
+    links = TlsLinks(tmp_path)
+    healthy, _ = links.pair()
+    dead, _ = links.pair()
+    link, _arrivals = _link()
+    link.offer(dead)
+    socket.socket.shutdown(dead, socket.SHUT_RDWR)
+
+    link.serve()
+
+    assert dead.fileno() == -1
+    with pytest.raises(ssl.SSLWantReadError):
+        healthy.recv(1)
+    links.close()
+
+
+def test_a_spare_that_fails_says_why_and_delays_nothing(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    links = TlsLinks(tmp_path)
+    dead, _ = links.pair()
+    link, _arrivals = _link()
+    link.offer(dead)
+    socket.socket.shutdown(dead, socket.SHUT_RDWR)
+
+    link.serve()
+
+    (record,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert "the Hub on okinos: unused connection failed:" in record.getMessage()
+    assert link.seconds_until_service() == float("inf")
+    assert link._redial.seconds_until_due() == 0.0
+    links.close()
+
+
+def test_a_spare_its_hub_closed_says_nothing(
+    daemon: _Daemon, caplog: pytest.LogCaptureFixture
+) -> None:
+    link, _arrivals = _link(daemon.path)
+    daemon.accept().close()
+
+    link.serve()
+
+    assert not link.holds_stream
+    assert caplog.records == []

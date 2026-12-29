@@ -1,0 +1,143 @@
+mission_id: m-2026-12-29-026
+status: escalated
+type: implement
+created_at: "2026-12-29T17:16:01Z"
+updated_at: "2026-12-29T17:58:25Z"
+closed_at: "2026-12-29T17:58:25Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T17:16:01Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2795
+write_set:
+    - src/punt_lux/hub/dial_socket.py
+    - src/punt_lux/hub/terminal_tunnel.py
+    - src/punt_lux/hub/disconnected_retry.py
+    - src/punt_lux/hub/replicator.py
+    - src/punt_lux/hub/cross_host_connector.py
+    - src/punt_lux/display/cross_host_listener.py
+    - src/punt_lux/pty/refusal_log.py
+    - src/punt_lux/display/connection/terminal_link.py
+    - src/punt_lux/display/connection/redial_policy.py
+    - packages/punt-lux-client/src/punt_lux/kernel/first_report.py
+    - packages/punt-lux-client/src/punt_lux/kernel/tls_residue.py
+    - tests/hub/test_dial_socket_close.py
+    - tests/hub/test_terminal_tunnel.py
+    - tests/wire/model/test_disconnected_retry.py
+    - tests/wire/model/test_cross_host_connector.py
+    - tests/display/test_cross_host_listener.py
+    - tests/display/connection/test_terminal_link.py
+    - tests/display/connection/test_redial_policy.py
+    - tests/kernel/test_first_report.py
+    - tests/kernel/test_tls_residue.py
+    - tests/integration/test_dead_tls_peer.py
+success_criteria:
+    - Closing a TLS link while another thread sends puts no unencrypted byte on the wire
+    - Whenever a terminal link between two machines ends by a fault, the log at the default level on that machine names the other side and the cause
+    - A link that connects and fails over and over writes a bounded number of lines, and a lasting fault is named again every ten minutes
+    - A scene link that stays down says at the default level where it dialled and why it failed
+    - Each fix has a test that fails without it, and sending, receiving and painting are not measurably slower
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: b472da1aed28385f356febedfdc5cacc
+          round: 1
+          created_at: "2026-12-29T17:49:50Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2795, what the reviews of missions 016 and 021 found. Worktree:
+    <repo>/.claude/worktrees/stale-tls, branch fix/stale-tls-error.
+    cd there first; you start elsewhere. Read .tmp/review-tls-silent.md and .tmp/review-tls-security.md: they give
+    for each the sequence, the evidence and a proposed fix. Choose the better design where you see one.
+
+    1. dial_socket.py close(): SSLSocket.shutdown drops the TLS object before it shuts TCP down, so a send on
+       another thread in between goes out in clear. Shut the raw socket down without touching the TLS object.
+       Check that a blocked reader and writer still wake and that close still never raises. Do this one first.
+    2. terminal_link.py _check_spare: report the error that ends a spare connection. Do not delay the next one. An
+       ordinary close by the Hub stays quiet.
+    3. terminal_tunnel.py: say at the default level why a link in use ended by a fault and which side it was, and
+       say that the Display keeps closing connections unused. A normal end of a terminal stays quiet.
+    4. FirstReport is forgotten as soon as a link connects, so one that connects and then fails warns every time.
+       Forget only once a link has lasted. The test that a second outage is reported again must state the new rule.
+    5. FirstReport: once 64 conditions are remembered a new lasting one is never named. Let go of any not reported
+       for REMIND_AFTER_S.
+    6. The scene link's failed dial is logged with no host and no reason, once. Report the cause through a
+       FirstReport. dial_generation.py belongs to another open mission: leave it, and leave the review's failed-write
+       point with it.
+    7. tls_residue.py: if the clearing handshake itself fails, the caller's own error must still be the one raised.
+    8. tests/integration/test_dead_tls_peer.py fails pyright: _run_named_hub at line 183 is not accessed, and the
+       context manager at 317 must be annotated Generator. Run npx pyright on every file you touch.
+
+    9. From .tmp/review-tls-code.md, read it. (a) TerminalConnection._receive has a guard no test covers: add the test it
+       gives. (b) Put the two handshakes under TLS_CALL as well, cross_host_listener.py line 110 and
+       cross_host_connector.py line 243, so every TLS call on a shared thread is covered without relying on what this
+       OpenSSL version happens to do. (c) Correct the docstrings it lists that still promise one warning.
+       (d) cross_host_listener.py line 413 forgets every refused peer when any Hub connects: same rule as point 4.
+
+    Log text from another machine goes through PeerText, as redial_policy.py does. Never log content or keys.
+    Keep each change small. First commit within 30 minutes. Write your report to .tmp/report-tls-3.md as well as
+    in your last message.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

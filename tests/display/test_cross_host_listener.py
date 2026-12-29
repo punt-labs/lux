@@ -18,18 +18,22 @@ import os
 import select
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, final
+from unittest.mock import MagicMock
 
 import pytest
 
+from punt_lux.display import cross_host_listener
 from punt_lux.display.cross_host_listener import CrossHostListener
 from punt_lux.trust import CertificateAuthority
-from tests.display._mtls_harness import MtlsMaterial
+from tests.display._mtls_harness import LoopbackListener, MtlsMaterial
+from tests.kernel.test_tls_residue import TlsLinks
 
 if TYPE_CHECKING:
     from punt_lux.trust import KeyPair, LeafCertificate
@@ -504,6 +508,35 @@ class TestRefusalReport:
         assert "127.0.0.1" in warnings[0].getMessage()
         assert "certificate verify failed" in warnings[0].getMessage()
 
+    def test_a_hub_that_connects_does_not_renew_another_peers_warning(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        other_ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        refused = _client_context(
+            ca, tmp_path, other_ca.issue_leaf("attacker.example.com")
+        )
+        welcome = _client_context(ca, tmp_path, ca.issue_leaf("hub1.example.com"))
+        try:
+            port = _free_port()
+            listener.setup("127.0.0.1", port)
+            for context in (refused, welcome, refused):
+                thread, result = _connect_in_background(context, port)
+                _accept_one(listener)
+                for _ in range(400):
+                    listener.pump_ready()
+                    if not listener.pending_count:
+                        break
+                    time.sleep(0.005)
+                thread.join(timeout=5.0)
+                if result and isinstance(result[0], ssl.SSLSocket):
+                    result[0].close()
+        finally:
+            listener.shutdown()
+        warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+        assert len(warnings) == 1
+
 
 class TestBoundedDeadline:
     def test_a_stalled_peer_is_dropped_at_its_deadline_not_blocked(
@@ -614,3 +647,67 @@ class TestShutdown:
 
         assert listener.server_sock is None
         assert listener.pending_count == 0
+
+
+def _client_hello() -> bytes:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    incoming, outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
+    with pytest.raises(ssl.SSLWantReadError):
+        context.wrap_bio(incoming, outgoing).do_handshake()
+    return outgoing.read()
+
+
+@pytest.mark.parametrize("failure", ["reset", "broken-pipe", "garbage", "eof"])
+def test_a_failed_server_handshake_leaves_the_other_links_waiting(
+    tmp_path: Path, failure: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    links = TlsLinks(tmp_path)
+    healthy, _ = links.pair()
+    listener = LoopbackListener.serving(MtlsMaterial(tmp_path).server_context())
+    peer = socket.create_connection(("127.0.0.1", listener.port))
+    listener.accept_until_pending()
+
+    if failure == "garbage":
+        peer.sendall(b"GET / HTTP/1.1\r\n\r\n" * 4)
+    elif failure == "eof":
+        peer.shutdown(socket.SHUT_WR)
+    else:
+        peer.sendall(_client_hello())
+    if failure == "reset":
+        linger = struct.pack("ii", 1, 0)
+        peer.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+        peer.close()
+    if failure == "broken-pipe":
+        (pending,) = listener._listener._pending.values()
+        socket.socket.shutdown(pending.sock, socket.SHUT_WR)
+    time.sleep(0.05)
+    outcome = listener.pump_until_settled()
+
+    assert (outcome.ready, listener.pending_count) == ([], 0)
+    assert "handshake with 127.0.0.1 failed" in caplog.text
+    with pytest.raises(ssl.SSLWantReadError):
+        healthy.recv(1)
+    peer.close()
+    listener.shutdown()
+    links.close()
+
+
+def test_a_handshake_step_runs_under_the_residue_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guard = MagicMock()
+    guard.__exit__.return_value = None
+    monkeypatch.setattr(cross_host_listener, "TLS_CALL", guard, raising=False)
+    listener = LoopbackListener.serving(MtlsMaterial(tmp_path).server_context())
+    peer = socket.create_connection(("127.0.0.1", listener.port))
+    listener.accept_until_pending()
+    peer.sendall(b"GET / HTTP/1.1\r\n\r\n")
+    time.sleep(0.05)
+
+    listener.pump_until_settled()
+
+    kinds = [c.args[0] for c in guard.__exit__.call_args_list]
+    assert any(kind and issubclass(kind, ssl.SSLError) for kind in kinds)
+    peer.close()
+    listener.shutdown()

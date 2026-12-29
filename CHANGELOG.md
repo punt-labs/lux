@@ -206,6 +206,13 @@
   sends them only the accented letter, not an Alt+E before it.
 - A message in a narrow pane wraps at the edge you can see. It could run off the
   side, as "Cannot list files" did in Files.
+- Terminals from another machine keep working after one of its connections breaks.
+  One broken direct (TLS) connection used to cut off every other one, and new
+  terminals there said "no terminal connection" until its Hub was restarted.
+- The log says which side of a link between two machines failed and why, and says
+  so again every ten minutes while it lasts.
+- Closing a direct (TLS) connection can no longer let a last message leave
+  unencrypted.
 - Double-clicking a terminal's name renames it again on a Mac whose network
   gives it no name of its own. Lux took the backwards address macOS reports
   (`1.0.0.127.in-addr.arpa`) for the Mac's name, and treated its terminals as

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import socket
 import ssl
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from punt_lux.display.connection.record_reader import RecordReader
 from punt_lux.display.connection.stream_ended_error import StreamEndedError
 from punt_lux.wire.model import FrameReader
+from tests.kernel.test_tls_residue import TlsLinks
 
 
 def test_what_the_socket_holds_reaches_the_reader() -> None:
@@ -66,3 +68,16 @@ def test_records_openssl_buffered_are_drained_in_the_same_pass() -> None:
     reader = FrameReader()
     RecordReader(sock, reader).read()
     assert reader.buffer_size == 4
+
+
+def test_a_failed_tls_read_leaves_the_other_clients_reading(tmp_path: Path) -> None:
+    links = TlsLinks(tmp_path)
+    healthy, _ = links.pair()
+    dead, _ = links.pair()
+    socket.socket.shutdown(dead, socket.SHUT_RDWR)
+
+    with pytest.raises(StreamEndedError):
+        RecordReader(dead, FrameReader()).read()
+
+    RecordReader(healthy, FrameReader()).read()
+    links.close()
