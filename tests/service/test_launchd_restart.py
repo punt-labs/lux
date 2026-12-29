@@ -113,16 +113,17 @@ def test_missing_plist_still_fails_before_supervisor_call(
 
 
 @pytest.mark.parametrize(
-    "restart,spec,module",
+    "restart,spec,first",
     [
-        (DisplayRestart, DISPLAY_SPEC, "display_restart"),
-        (HubRestart, HUB_SPEC, "hub_restart"),
+        # The Display asks first whether its job is loaded with the current plist.
+        (DisplayRestart, DISPLAY_SPEC, "list"),
+        (HubRestart, HUB_SPEC, "kickstart"),
     ],
 )
 def test_recovered_restart_waits_for_readiness(
     restart: type[DisplayRestart] | type[HubRestart],
     spec: ServiceSpec,
-    module: str,
+    first: str,
     tmp_path: Path,
 ) -> None:
     paths = MagicMock()
@@ -150,12 +151,12 @@ def test_recovered_restart_waits_for_readiness(
         path = tmp_path / "Library/LaunchAgents" / f"{spec.launchd_label}.plist"
         path.parent.mkdir(parents=True)
         path.write_text("existing plist")
+        binary = tmp_path / ".local/bin" / spec.binary_name
+        binary.parent.mkdir(parents=True)
+        binary.touch()
         run.side_effect = [
             subprocess.CompletedProcess([], 113, stdout="", stderr="not found"),
             subprocess.CompletedProcess([], 0, stdout="", stderr=""),
         ]
         assert "pid 102" in restart(paths=paths).run()
-    assert [call.args[0][1] for call in run.call_args_list] == [
-        "kickstart",
-        "bootstrap",
-    ]
+    assert [call.args[0][1] for call in run.call_args_list] == [first, "bootstrap"]

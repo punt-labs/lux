@@ -24,6 +24,7 @@ from punt_lux.wire.operations.display_link import (
     DisconnectedLinkState,
     DisplayLinkState,
 )
+from punt_service import ServiceMigrationError
 
 runner = CliRunner()
 
@@ -270,6 +271,26 @@ class TestDisplayAdminVerbs:
         assert result.exit_code == 0
         assert "luxd-display installed." in result.output
         mock_cls.assert_called_once()
+
+    @pytest.mark.parametrize("verb", ["install", "start", "restart"])
+    @pytest.mark.parametrize(
+        "error", [ServiceMigrationError, RuntimeError, PermissionError]
+    )
+    def test_a_service_error_is_one_line_and_exit_1(
+        self, verb: str, error: type[RuntimeError | OSError]
+    ) -> None:
+        with (
+            patch(
+                "punt_lux.service.display_paths.DisplayPaths.is_running",
+                return_value=False,
+            ),
+            patch.object(
+                DisplayServiceManager, verb, side_effect=error("launchd said no")
+            ),
+        ):
+            result = runner.invoke(app, ["display", verb])
+        assert result.exit_code == 1
+        assert result.output == "launchd said no\n"
 
     def test_start_reports_not_installed(self) -> None:
         from punt_service import ServiceNotInstalledError

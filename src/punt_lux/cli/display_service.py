@@ -10,10 +10,7 @@ from punt_lux.cli.display import display_app
 from punt_lux.service import DisplayServiceManager
 from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.service.display_restart import DisplayRestart, DisplayRestartError
-from punt_service import (
-    ServiceActionFailedError,
-    ServiceNotInstalledError,
-)
+from punt_service import ServiceActionFailedError
 
 __all__ = ["display_app"]
 
@@ -21,7 +18,11 @@ __all__ = ["display_app"]
 @display_app.command("install")
 def install() -> None:
     """Register the display window as a system service (launchd/systemd)."""
-    typer.echo(DisplayServiceManager().install())
+    try:
+        typer.echo(DisplayServiceManager().install())
+    except (RuntimeError, OSError) as exc:  # service errors; unwritable files
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
 
 
 @display_app.command("uninstall")
@@ -38,7 +39,7 @@ def start() -> None:
         return
     try:
         typer.echo(DisplayServiceManager().start())
-    except (ServiceNotInstalledError, ServiceActionFailedError) as exc:
+    except (RuntimeError, OSError) as exc:  # service errors; unwritable files
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from None
 
