@@ -1,0 +1,106 @@
+schema_version: 1
+branch_head: d7a2ce8a2f455655a3980f3a31c667464b137ab8
+base: da95a8ead72674700dc59daf87b5e1dc95376d66
+missions:
+    - m-2026-12-29-001
+    - m-2026-12-29-002
+    - m-2026-12-29-003
+    - m-2026-12-29-004
+    - m-2026-12-29-005
+    - m-2026-12-29-006
+    - m-2026-12-29-007
+associations:
+    - mission: m-2026-12-29-002
+      delegation: d-2026-12-29-005
+    - mission: m-2026-12-29-006
+      delegation: d-2026-12-29-007
+    - mission: m-2026-12-29-007
+      delegation: d-2026-12-29-008
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-29-001/contract.yaml
+      sha256: 5d94f17f012cbecf71ef7e7409bc55bab1ca8ca4c57f7b987214454c03744559
+    - path: .punt-labs/ethos/missions/m-2026-12-29-001/corrections.yaml
+      sha256: cd642d3a875f28abee799efe7541847608a29ea74dbfe75292e6a377e749aa5b
+    - path: .punt-labs/ethos/missions/m-2026-12-29-001/results.yaml
+      sha256: 43f190f679bccd0482704ef289231264ed8d82b809cdc375f1ef00bc92a2f361
+    - path: .punt-labs/ethos/missions/m-2026-12-29-002/contract.yaml
+      sha256: a50d183f999bab2441e4e5f002c1f0de6d2411fba408c8a5853c7053411fdb3c
+    - path: .punt-labs/ethos/missions/m-2026-12-29-002/corrections.yaml
+      sha256: ecabe4788b3d74a1ae38b11b404bb74a359788be3086cdf1dd1895adfc0be248
+    - path: .punt-labs/ethos/missions/m-2026-12-29-002/delegations/d-2026-12-29-005/record.yaml
+      sha256: a437930a2d763cc559654eb36d78c638996a5c81e995d36421101bba51f05ec6
+    - path: .punt-labs/ethos/missions/m-2026-12-29-002/results.yaml
+      sha256: 715f5097d0d590362f0e8c6c066ab34604cc7162d83ce79b71a20a2801c894e0
+    - path: .punt-labs/ethos/missions/m-2026-12-29-003/contract.yaml
+      sha256: 5920a055cc75c3f86725c1a16e744bb423a612f8fcd0ba41841a46261d2945c7
+    - path: .punt-labs/ethos/missions/m-2026-12-29-003/corrections.yaml
+      sha256: 50675c62df4a360e326479a3876d3c96ac564f58fbb861508add20efe233203f
+    - path: .punt-labs/ethos/missions/m-2026-12-29-003/results.yaml
+      sha256: 579b46adac5a4b78f923eb34d46f55341f42892f17b1bb5fef0e80ecb86b8558
+    - path: .punt-labs/ethos/missions/m-2026-12-29-004/contract.yaml
+      sha256: baf1029c83b361cc5668c996edaede07eb8b9085a1fdf88057bd574856d45a42
+    - path: .punt-labs/ethos/missions/m-2026-12-29-004/corrections.yaml
+      sha256: 6cda8732bcd052d888a6714b99d17578355b0148a7d119732e3c0457c43e33f5
+    - path: .punt-labs/ethos/missions/m-2026-12-29-005/contract.yaml
+      sha256: ffab41346007392083441d792a5d5b083183d636180baac5ace3dcf581486167
+    - path: .punt-labs/ethos/missions/m-2026-12-29-005/corrections.yaml
+      sha256: 2b2925ef94891655d84eb3d0637bad8efcd7dfe609bd84b7fae0343fa1534bfe
+    - path: .punt-labs/ethos/missions/m-2026-12-29-006/contract.yaml
+      sha256: 1ab6292efd16e9cb05bee99be6865a28a7454ef5a84901a2002808cc78245f1d
+    - path: .punt-labs/ethos/missions/m-2026-12-29-006/corrections.yaml
+      sha256: 11c6b72e3b05dfa3a5f56ba4b1c67c13780df3659e2d7b6cdb85104760bb2f33
+    - path: .punt-labs/ethos/missions/m-2026-12-29-006/delegations/d-2026-12-29-007/record.yaml
+      sha256: 10a048d9e12561afd99eba33ad7cce1811768cd7265784b50ec39870f0c0746b
+    - path: .punt-labs/ethos/missions/m-2026-12-29-006/results.yaml
+      sha256: fc8603a1262c906f8c430234f05cdb459b365e7c6ddab8406a2aac967ac4513e
+    - path: .punt-labs/ethos/missions/m-2026-12-29-007/contract.yaml
+      sha256: 07e4f24aad8411de2fedca5ffe0dd704d0da8fde5af3dddf5bebfb5a824b5f63
+    - path: .punt-labs/ethos/missions/m-2026-12-29-007/corrections.yaml
+      sha256: a670ecc026b7ae77354514aecce32233e4a5aa4bbc84ec37088150938147d0b3
+    - path: .punt-labs/ethos/missions/m-2026-12-29-007/delegations/d-2026-12-29-008/record.yaml
+      sha256: d1fbbfb4d5112dc6d49cef4a911dd154129afec75fd6f57dae0b8c2364514a54
+    - path: .punt-labs/ethos/missions/m-2026-12-29-007/results.yaml
+      sha256: 8147f2f0f4b50f26a73b00064e6df79dbae8b25e733cade4c580af3d5ff88d62
+summaries:
+    - mission: m-2026-12-29-001
+      sha256: e43f58b3f34571d64e598fed4cf189a2076412963fe1b3ca4b9dc4dd8006c3fa
+    - mission: m-2026-12-29-002
+      sha256: 8619b683cea5836c23bbfcffdb21bdb02453a07fdaac79895d76124dbc9a61f7
+    - mission: m-2026-12-29-003
+      sha256: 663c9c3c67089f23eb27b46a58ed611767d16208a5a60724676128e003aaeff6
+    - mission: m-2026-12-29-004
+      sha256: 64bff88dfe313676a26f785080eb1dee1dd90017a32ceec2c6168e4e69c450e6
+    - mission: m-2026-12-29-005
+      sha256: e62d2b961f63922cad793e611c528ef0af14a0ef11381d3acbd8ad4dd4028cf9
+    - mission: m-2026-12-29-006
+      sha256: 400092e11178c721e69e91468104db50d1c8ec7eb8593950411b1fe02a68fd8f
+    - mission: m-2026-12-29-007
+      sha256: 8a9ec852f1d74bb76d578b1753b4cbc079276fb3d9169e8a9d1dca5cf2bfd997
+sources:
+    - path: tools/build_macos_app.py
+      blob: f5d76b026a18b400e7a54eeb3f1c7a7b118c3033
+      ranges:
+        - start: 105
+          end: 105
+          candidates: []
+          evidence:
+            commit: d7a2ce8a2f455655a3980f3a31c667464b137ab8
+            path: tools/build_macos_app.py
+            line: 105
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 106
+          end: 106
+          candidates: []
+          evidence:
+            commit: d7a2ce8a2f455655a3980f3a31c667464b137ab8
+            path: tools/build_macos_app.py
+            line: 106
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 107
+          end: 107
+          candidates: []
+          evidence:
+            commit: d7a2ce8a2f455655a3980f3a31c667464b137ab8
+            path: tools/build_macos_app.py
+            line: 107
+          unknown: branch trailers do not establish one selected mission/delegation tuple
