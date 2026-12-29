@@ -4,6 +4,8 @@
 
 ### Added
 
+- A design system for applets: the look, both themes, frames, keys, elements,
+  patterns, and a complete applet to copy.
 - `~/.punt-labs/lux/logs/lux.log` now tells each terminal's story: which Hub
   owns it, why its input paused, was dropped or resumed, how long attaching
   took, and once a minute while busy its input, output and reply times. It
