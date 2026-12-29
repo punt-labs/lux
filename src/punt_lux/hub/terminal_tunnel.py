@@ -17,7 +17,7 @@ import struct
 import threading
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import TYPE_CHECKING, Self, cast, final
+from typing import TYPE_CHECKING, Literal, Self, cast, final
 
 from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.terminal_stream import UnixTerminalStream
@@ -43,6 +43,51 @@ _ACCEPT_LIMIT = 4096
 _DIAL_TIMEOUT = 5.0
 _FIRST_RETRY_S = 0.5
 _RETRY_LIMIT_S = 5.0
+# A Display that takes the connection and drops it unused within this long is
+# refusing the Hub; redialling it quickly only fills both logs.
+_BRIEF_LINK_S = 5.0
+_BRIEF_RETRY_LIMIT_S = 30.0
+
+# How one offered connection ended.
+type _Ending = Literal["used", "closed", "dropped", "failed"]
+
+
+@final
+class _RedialPace:
+    """How long to wait before the next dial, given how the last one ended.
+
+    Failures and drops slow down separately, so a Display restart is met with
+    the short delays even after a long run of drops.
+    """
+
+    _failed: float
+    _dropped: float
+    __slots__ = ("_dropped", "_failed")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._failed = self._dropped = _FIRST_RETRY_S
+        return self
+
+    @staticmethod
+    def unused(lasted: float) -> _Ending:
+        """Name the end of a connection the Display closed without using."""
+        return "dropped" if lasted < _BRIEF_LINK_S else "closed"
+
+    def after(self, ending: _Ending) -> float:
+        """Return the seconds to wait after a connection that ended this way."""
+        match ending:
+            case "used" | "closed":
+                self._failed = self._dropped = _FIRST_RETRY_S
+                return 0.0 if ending == "used" else _FIRST_RETRY_S
+            case "dropped":
+                self._failed = _FIRST_RETRY_S
+                self._dropped = min(self._dropped * 2, _BRIEF_RETRY_LIMIT_S)
+                return self._dropped
+            case "failed":
+                self._dropped = _FIRST_RETRY_S
+                self._failed = min(self._failed * 2, _RETRY_LIMIT_S)
+                return self._failed
 
 
 @final
@@ -97,38 +142,39 @@ class TerminalTunnel:
                 await serving
 
     async def _serve(self) -> None:
-        delay = _FIRST_RETRY_S
+        pace = _RedialPace()
         while True:
             try:
-                served = await self._serve_one()
+                ending = await self._serve_one()
             except (OSError, EOFError, ValueError, RuntimeError) as error:
                 # DisplayNotConnectedError is an OSError or RuntimeError subclass.
                 # asyncio's TimeoutError carries no text of its own.
                 message = str(error) or "the Display did not answer"
                 self._link_failures.report(message, "terminal tunnel: %s", message)
-                served = False
-            delay = _FIRST_RETRY_S if served else min(delay * 2, _RETRY_LIMIT_S)
-            await asyncio.sleep(0 if served else delay)
+                ending = "failed"
+            await asyncio.sleep(pace.after(ending))
 
-    async def _serve_one(self) -> bool:
-        """Offer one connection and pipe it; whether the Display used it."""
+    async def _serve_one(self) -> _Ending:
+        """Offer one connection, pipe it if used, and say how it ended."""
         display = await self._offer()
+        clock = asyncio.get_running_loop().time
+        offered = clock()
         self._link_failures.forget()
         streams = [display]
         try:
             if not (first := await display.read(_CHUNK_SIZE)):
-                return False
+                return _RedialPace.unused(clock() - offered)
             try:
                 daemon = await self._open_daemon()
             except OSError as error:
                 message = str(error)
                 self._daemon_failures.report(message, "terminal tunnel: %s", message)
-                return False
+                return "failed"
             streams.append(daemon)
             self._daemon_failures.forget()
             await daemon.send(first)
             await self._exchange(display, daemon)
-            return True
+            return "used"
         finally:
             await asyncio.gather(*(stream.close() for stream in streams))
 
