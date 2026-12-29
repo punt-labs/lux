@@ -1,0 +1,75 @@
+name: spike
+description: "Research and prove an uncertain mechanism with throwaway code before designing it"
+stages:
+  - name: research
+    archetype: investigate
+    description: "Find out how it works and how others solved it"
+    write_set:
+      - ".tmp/spike/{feature}/research.md"
+    context: >-
+      Research {feature}. Search quarry and DESIGN.md first, then primary sources:
+      vendor documentation, and the source of projects that solved the same
+      problem. List every way to do it, what each one breaks, and every
+      question that only running code can answer. Write no product code.
+    success_criteria:
+      - "every claim carries its source, or is marked as unproven"
+      - "at least three approaches compared, each with its known failures"
+      - "a numbered list of questions for the spike, the riskiest first"
+  - name: spike
+    archetype: investigate
+    description: "Answer the open questions with throwaway code"
+    inputs_from: research
+    write_set:
+      - ".tmp/spike/{feature}/"
+    context: >-
+      Answer each question from the research for {feature} by running the
+      smallest throwaway program that can prove it false. Use your own HOME,
+      socket and port under /tmp. Never install over, restart, click or type
+      into the operator's Lux, or change the operator's system settings. None
+      of this code ships.
+    success_criteria:
+      - "each question has a verdict with the command and its output"
+      - "at least one attempt to break the leading approach is recorded"
+      - "every process and registration the spike made is removed"
+  - name: design
+    archetype: design
+    description: "Choose the approach the evidence supports"
+    inputs_from: spike
+    write_set:
+      - "DESIGN.md"
+    context: >-
+      Append one design record for {feature}. Cite the spike's output for each
+      choice, name the records it builds on or replaces, and list the files to
+      change. The operator ratifies it before any implementation starts.
+    success_criteria:
+      - "each choice cites spike evidence, and rejected approaches say what failed"
+      - "install, upgrade, uninstall and failure behaviour are all stated"
+      - "the files to create or change are listed for the implement stage"
+  - name: implement
+    archetype: implement
+    description: "Build the ratified design, test first"
+    inputs_from: design
+    write_set:
+      - "{target}"
+      - "tests/"
+    context: >-
+      Implement the ratified design for {feature} in {target}. Each behaviour
+      starts from a failing test. Look at the result on screen after every
+      visible change, and run the gates once it looks right.
+    success_criteria:
+      - "each behaviour has a test that failed before the change and passes after"
+      - "make check passes"
+      - "first commit within 30 minutes"
+  - name: inspect
+    archetype: report
+    description: "Check the result independently, as a user would"
+    inputs_from: implement
+    write_set:
+      - ".tmp/spike/{feature}/inspection.md"
+    context: >-
+      Install this branch into your own HOME under /tmp and check {feature} as
+      a user would: first install, upgrade, restart, uninstall. Do not rely on
+      the implementer's evidence, and do not touch the operator's Lux.
+    success_criteria:
+      - "a pass or fail verdict for every behaviour in the design, with evidence"
+      - "every defect a user would see is reported"
