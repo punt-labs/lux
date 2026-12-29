@@ -6,6 +6,8 @@ from typing import Final, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.terminal.keymap import ALT, CTRL, SUPER
+
 __all__ = ["OptionKey"]
 
 # Ghostty's own default (``detectOptionAsAlt``): people who type on these two
@@ -47,10 +49,25 @@ class OptionKey:
         """
         self._layout = layout
 
-    @property
-    def is_alt(self) -> bool:
-        """Return whether Option is Alt, rather than a way to type characters."""
-        return self._layout in _ALT_LAYOUTS
+    def is_alt_chord(self, mods: int) -> bool:
+        """Return whether the layout makes Option Alt in a chord held with ``mods``."""
+        return self._is_bare(mods) and self._layout in _ALT_LAYOUTS
+
+    def spent_typing(self, mods: int) -> int:
+        """Return the part of ``mods`` that went into typing a chord's character.
+
+        That is Option where a known layout types with it, and nothing otherwise.
+        """
+        types = self._layout and self._layout not in _ALT_LAYOUTS
+        return ALT if types and self._is_bare(mods) else 0
+
+    @staticmethod
+    def _is_bare(mods: int) -> bool:
+        """Return whether Option is held without Ctrl or Cmd.
+
+        With either, it types nothing on any layout, so the layout has no say.
+        """
+        return mods & (ALT | CTRL | SUPER) == ALT
 
     def read_by_terminal(self) -> None:
         """Record that a terminal reads the keyboard in this frame."""
@@ -59,7 +76,8 @@ class OptionKey:
     @property
     def is_alt_in_terminal(self) -> bool:
         """Return whether Option is Alt for a key going down before the next frame."""
-        return self.is_alt and self._read_in == imgui.get_frame_count()
+        is_read = self._read_in == imgui.get_frame_count()
+        return is_read and self._layout in _ALT_LAYOUTS
 
 
 _SHARED = OptionKey()

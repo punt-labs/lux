@@ -228,13 +228,50 @@ def test_option_with_its_plain_character_is_one_alt_chord(
     keyboard.close()
 
 
-@MAC_ONLY
-def test_option_types_characters_on_other_layouts(plain: _Keyboard) -> None:
+@pytest.mark.skipif(sys.platform == "darwin", reason="a Mac always names its layout")
+@pytest.mark.parametrize("flags,expected", [(0, b"\x1ba"), (1, b"\x1b[97;3u")])
+def test_alt_with_text_is_a_chord_where_there_is_no_layout(
+    flags: int, expected: bytes
+) -> None:
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.a)
+    keyboard.chars("a")
+    keyboard.frame(3)
+    assert keyboard.sent == expected
+    keyboard.close()
+
+
+@pytest.mark.parametrize(
+    "flags,expected",
+    [(0, b"@"), (1, b"@"), (5, b"@"), (7, b"@\x1b[64::108;1:3u")],
+)
+@pytest.mark.parametrize("option_first", [True, False])
+def test_a_character_typed_with_option_is_no_alt_chord(
+    flags: int, expected: bytes, option_first: bool
+) -> None:
     OptionKey.shared().strike(GERMAN)
-    plain.down(imgui.Key.mod_alt, imgui.Key.l)
-    plain.chars("@")
-    plain.frame(3)
-    assert plain.sent == b"@"
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.l)
+    keyboard.chars("@")
+    keyboard.frame()
+    lifted = [imgui.Key.mod_alt, imgui.Key.l]
+    for key in lifted if option_first else reversed(lifted):
+        keyboard.up(key)
+        keyboard.frame(2)
+    assert keyboard.sent == expected
+    keyboard.close()
+
+
+def test_option_pressed_after_a_letter_shows_in_its_release(kitty: _Keyboard) -> None:
+    OptionKey.shared().strike(GERMAN)
+    kitty.down(imgui.Key.l)
+    kitty.chars("l")
+    kitty.frame()
+    kitty.down(imgui.Key.mod_alt)
+    kitty.frame()
+    kitty.up(imgui.Key.l)
+    kitty.frame()
+    assert kitty.sent == b"l\x1b[108;3:3u"
 
 
 @pytest.mark.parametrize("layout", [*ALT_LAYOUTS, GERMAN])

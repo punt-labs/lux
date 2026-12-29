@@ -9,14 +9,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.keys.option_key import OptionKey
-from punt_lux.display.terminal.keymap import (
-    ALT,
-    CTRL,
-    KEYMAP,
-    SHIFT,
-    SUPER,
-    terminal_mods,
-)
+from punt_lux.display.terminal.keymap import KEYMAP, SHIFT, terminal_mods
 from punt_lux.display.terminal.typed_keys import TypedKeys
 from punt_lux.display.terminal.unshifted_codepoint import UnshiftedCodepoint
 from punt_lux.terminal.ffi import Terminal, ffi, handle, init_sized, lib as lib
@@ -107,18 +100,18 @@ class KeyboardEvents:
 
 
 class KeyEncoding:
-    _text: dict[int, str]
+    _typed: dict[int, tuple[str, int]]
     _encoder: Pointer[Pointer[GhosttyKeyEncoderImpl]]
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._text = {}
+        self._typed = {}
         self._encoder = ffi.new("GhosttyKeyEncoder*")
         lib.ghostty_key_encoder_new(ffi.NULL, self._encoder)
         return self
 
     def close(self) -> None:
-        self._text.clear()
+        self._typed.clear()
         lib.ghostty_key_encoder_free(self._encoder[0])
 
     def encode(
@@ -129,7 +122,7 @@ class KeyEncoding:
         out_len: Pointer[int],
     ) -> int:
         key, mods, text, action = stroke
-        unshifted = self._name(stroke)
+        unshifted, mods = self._name(stroke)
         if action == lib.GHOSTTY_KEY_ACTION_RELEASE:
             text = None
         event = ffi.new("GhosttyKeyEvent*")
@@ -149,7 +142,8 @@ class KeyEncoding:
                 lib.ghostty_key_event_set_unshifted_codepoint(ev, codepoint)
             lib.ghostty_key_encoder_setopt_from_terminal(self._encoder[0], handle(term))
             # Set last: reading the terminal's modes puts this one back to false.
-            option = ffi.new("int*", int(self._is_option_alt(mods)))
+            is_alt = OptionKey.shared().is_alt_chord(mods)
+            option = ffi.new("int*", int(is_alt))
             lib.ghostty_key_encoder_setopt(
                 self._encoder[0],
                 lib.GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT,
@@ -161,27 +155,23 @@ class KeyEncoding:
         finally:
             lib.ghostty_key_event_free(event[0])
 
-    def _name(self, stroke: tuple[int, int, str | None, int]) -> str:
-        """Return the character that names the key, or "" to go by the key alone.
+    def _name(self, stroke: tuple[int, int, str | None, int]) -> tuple[str, int]:
+        """Return the character that names the key, and the modifiers still held.
 
-        A release carries no text, so it is named by what its press typed.
+        The character is "" when the key alone names it. A release carries no
+        text, so it is named by what its press typed, and an Option that went
+        into typing it is no part of the chord then either.
         """
         key, mods, text, action = stroke
         if action == lib.GHOSTTY_KEY_ACTION_RELEASE:
-            return self._text.pop(key, "")
-        if not text or self._is_option_alt(mods):  # Alt+Shift+/ is not Alt+?
-            return ""
-        self._text[key] = text
-        return text
-
-    @staticmethod
-    def _is_option_alt(mods: int) -> bool:
-        """Return whether a chord is Alt because of the layout.
-
-        With Ctrl or Cmd held, Option types nothing on any layout, so the layout
-        has no say and the chord is the same on all of them.
-        """
-        return mods & (ALT | CTRL | SUPER) == ALT and OptionKey.shared().is_alt
+            typed, spent = self._typed.pop(key, ("", 0))
+            return typed, mods & ~spent
+        option = OptionKey.shared()
+        if not text or option.is_alt_chord(mods):  # Alt+Shift+/ is not Alt+?
+            return "", mods
+        spent = option.spent_typing(mods)
+        self._typed[key] = (text, spent)
+        return text, mods & ~spent
 
 
 class MouseEvents:

@@ -24,7 +24,7 @@ class _Desk:
     def close(self) -> None:
         self._terminal.close()
 
-    def frame(self, *, focus_terminal: bool = False) -> None:
+    def frame(self, *, focus_terminal: bool = False, focus_field: bool = False) -> None:
         imgui.get_io().delta_time = 1 / 60
         imgui.new_frame()
         imgui.set_next_window_pos(ImVec2(0, 0))
@@ -38,6 +38,9 @@ class _Desk:
         imgui.set_next_window_size(ImVec2(200, 100))
         imgui.begin("field", None, imgui.WindowFlags_.no_title_bar)
         imgui.set_cursor_pos(ImVec2(10, 20))
+        if focus_field:
+            imgui.set_window_focus()
+            imgui.set_keyboard_focus_here()
         _, self.typed = imgui.input_text("##name", self.typed)
         imgui.end()
         imgui.end_frame()
@@ -77,4 +80,17 @@ def test_the_first_key_after_a_click_in_a_field_types_a_character(desk: _Desk) -
     desk.frame()
     io.add_input_character(ord("∫"))
     desk.frame()
+    assert desk.typed == "∫"
+
+
+def test_the_first_key_after_code_moves_focus_types_a_character(desk: _Desk) -> None:
+    desk.frame(focus_field=True)
+    desk.frame()  # ImGui opens a field for typing one frame after it is focused
+    assert not OptionKey.shared().is_alt_in_terminal
+    io = imgui.get_io()
+    io.add_key_event(imgui.Key.mod_alt, True)
+    io.add_key_event(imgui.Key.b, True)
+    io.add_input_character(ord("∫"))
+    for _ in range(3):  # ImGui takes a key and its character in separate frames
+        desk.frame()
     assert desk.typed == "∫"
