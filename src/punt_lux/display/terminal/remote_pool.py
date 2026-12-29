@@ -37,7 +37,7 @@ _DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
 
 class RemotePool:
-    _host: str
+    _hub: HubId
     _link: PoolLink
     _sessions: dict[str, RemoteSession]
     _channels: dict[int, RemoteSession]
@@ -58,7 +58,7 @@ class RemotePool:
         link_ids: count[int] | None = None,  # PY-TS-14 OK: a lone pool counts its own
     ) -> Self:
         self = super().__new__(cls)
-        self._host = hub.hostname
+        self._hub = hub
         self._link = PoolLink(handoff, hub, count(1) if link_ids is None else link_ids)
         self._sessions, self._channels = {}, {}
         self._released = set()
@@ -95,7 +95,13 @@ class RemotePool:
     def get(self, name: str) -> RemoteSession:
         if (existing := self._sessions.get(name)) is not None:
             return existing
-        session = RemoteSession(name, self._link.send, self._colours, host=self._host)
+        session = RemoteSession(
+            name,
+            self._link.send,
+            self._colours,
+            host=self._hub.hostname,
+            hub_pid=self._hub.pid,
+        )
         self._sessions[name] = session
         if self._is_dressed:
             self._link.want(has_replicas=True)
@@ -177,6 +183,7 @@ class RemotePool:
 
     def _down(self, message: str) -> None:
         """Mark every session disconnected: the link is gone."""
+        self._link.report_down(message, len(self._sessions))
         self._forget_connection()
         self._requests.disconnect(tuple(self._sessions.values()), message)
 
@@ -245,7 +252,7 @@ class RemotePool:
 
     def _greeted(self) -> None:
         """Attach every replica now that the daemon accepted the hello."""
-        self._link.establish()
+        self._link.establish(len(self._sessions))
         self._declare()
         for session in self._sessions.values():
             self._attach(session)
