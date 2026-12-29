@@ -2745,3 +2745,12 @@
 {"ts":"2026-12-29T07:10:16Z","commit":"0b4e7c1f9","source":null,"files_scored":1596,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-29T07:10:17Z","commit":"0b4e7c1f9","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-29T07:10:18Z","commit":"0b4e7c1f9","source":null,"files_scored":29,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-29T04:40:46Z","commit":"d6b35bb78","source":null,"files_scored":1584,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-29T04:40:51Z","commit":"d6b35bb78","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-29T04:40:54Z","commit":"d6b35bb78","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-29T05:48:08Z","commit":"d6b35bb78","source":null,"files_scored":1585,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/service/__init__.py":{"efferent_coupling":[5.0,6.0],"max_lcom":[0.0,0.333],"avg_lcom":[0.0,0.333]}},"backfilled":["src/punt_lux/service/lux_app.py"]}
+{"ts":"2026-12-29T05:48:12Z","commit":"d6b35bb78","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"packages/punt-service/src/punt_service/__init__.py":{"max_lcom":[0.218,0.242],"avg_lcom":[0.218,0.242]}}}
+{"ts":"2026-12-29T05:48:15Z","commit":"d6b35bb78","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-29T06:12:09Z","commit":"d6b35bb78","source":null,"files_scored":1585,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/service/__init__.py":{"max_lcom":[0.333,0.25],"avg_lcom":[0.333,0.25]}}}
+{"ts":"2026-12-29T06:12:11Z","commit":"d6b35bb78","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-29T06:12:14Z","commit":"d6b35bb78","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

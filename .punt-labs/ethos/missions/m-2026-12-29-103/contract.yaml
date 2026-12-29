@@ -1,0 +1,40 @@
+mission_id: m-2026-12-29-103
+status: closed
+type: design
+created_at: "2026-12-29T02:23:18Z"
+updated_at: "2026-12-29T04:28:19Z"
+closed_at: "2026-12-29T04:28:19Z"
+leader: claude
+worker: adb
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T02:23:18Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-647
+write_set:
+    - DESIGN.md
+success_criteria:
+    - each choice cites spike evidence, and rejected approaches say what failed
+    - install, upgrade, uninstall and failure behaviour are all stated
+    - the files to create or change are listed for the implement stage
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 4848248d2e81e053122cb040be627b7e
+          round: 1
+          created_at: "2026-12-29T04:11:50Z"
+          author: claude
+          recommendation: continue
+context: |-
+    Append one design record for lux-app-identity. Cite the spike's output for each choice, name the records it builds on or replaces, and list the files to change. The operator ratifies it before any implementation starts.
+
+    Work in <repo>/.tmp/worktrees/lux-app (branch feat/lux-app-identity). PL-647: on macOS the Dock and Cmd-Tab must show the Display as "Lux" with a Lux icon; the operator rates this as a polish problem that matters. DES-066 is obsolete (2026-12-20): no menu bar app, the Display stays a normal Dock app. Proven on 2026-12-28 on macOS 26 with uv Python 3.14: a shell script in Lux.app that execs the venv python is still called "python"; a symlink to, or a copy of, the interpreter at Lux.app/Contents/MacOS/Lux is called "Lux" with the bundle's identifier. PL-1692/PL-1907: name changes at run time caused notification storms that froze the Display, so never rename the app at run time. Must keep: launchd supervision (KeepAlive on failure), ps showing luxd-display, install through uv tool and Homebrew, lux display install/restart/uninstall, a working Display when the bundle cannot be made. Linux is PL-1990, not this run. Commit locally only; never push. Never touch the operator's Lux, Dock preferences or LaunchAgents.
+pipeline: lux-app-identity
+depends_on:
+    - m-2026-12-29-102

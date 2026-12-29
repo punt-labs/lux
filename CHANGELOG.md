@@ -10,6 +10,11 @@
   never records what you type or what the terminal shows. The same timings and
   counts, without names, go to the local `telemetry.db`;
   `LUX_TELEMETRY=off` turns that off.
+- On a Mac, Lux is now an app called Lux, with its own name and icon in the Dock
+  and Cmd-Tab instead of "python". Lux keeps it in the `Applications` folder of
+  your home folder and updates it for you. Upgrading closes the window and opens
+  it again once. If you kept the old "python" icon in the Dock, remove it by hand.
+  `lux display uninstall` removes the app.
 - A Hub on another machine can connect straight to your Lux window, with no SSH
   tunnel to keep open. Both ends prove who they are with certificates you sign, the
   link comes back by itself, and a machine that vanishes is noticed in about 30

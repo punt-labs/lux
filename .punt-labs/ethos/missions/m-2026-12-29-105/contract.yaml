@@ -1,0 +1,34 @@
+mission_id: m-2026-12-29-105
+status: abandoned
+type: report
+created_at: "2026-12-29T02:23:18Z"
+updated_at: "2026-12-29T06:24:47Z"
+closed_at: "2026-12-29T06:24:47Z"
+leader: claude
+worker: gstack-qa
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-29T02:23:18Z"
+    hash: 51323029e214666e5ba905051564343ee3efa0f05d3f32b5eb87440422da2ca2
+inputs:
+    ticket: PL-647
+write_set:
+    - .tmp/spike/lux-app-identity/inspection.md
+success_criteria:
+    - a pass or fail verdict for every behaviour in the design, with evidence
+    - every defect a user would see is reported
+budget:
+    rounds: 1
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Install this branch into your own HOME under /tmp and check lux-app-identity as a user would: first install, upgrade, restart, uninstall. Do not rely on the implementer's evidence, and do not touch the operator's Lux.
+
+    Work in <repo>/.tmp/worktrees/lux-app (branch feat/lux-app-identity). PL-647: on macOS the Dock and Cmd-Tab must show the Display as "Lux" with a Lux icon; the operator rates this as a polish problem that matters. DES-066 is obsolete (2026-12-20): no menu bar app, the Display stays a normal Dock app. Proven on 2026-12-28 on macOS 26 with uv Python 3.14: a shell script in Lux.app that execs the venv python is still called "python"; a symlink to, or a copy of, the interpreter at Lux.app/Contents/MacOS/Lux is called "Lux" with the bundle's identifier. PL-1692/PL-1907: name changes at run time caused notification storms that froze the Display, so never rename the app at run time. Must keep: launchd supervision (KeepAlive on failure), ps showing luxd-display, install through uv tool and Homebrew, lux display install/restart/uninstall, a working Display when the bundle cannot be made. Linux is PL-1990, not this run. Commit locally only; never push. Never touch the operator's Lux, Dock preferences or LaunchAgents.
+pipeline: lux-app-identity
+depends_on:
+    - m-2026-12-29-104

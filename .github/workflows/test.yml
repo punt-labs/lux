@@ -164,6 +164,13 @@ jobs:
       # A unit test that drives tmux skips itself when it is missing.
       - name: Install tmux
         run: brew install tmux
+      # Fails when launcher.c no longer compiles on Apple's current tools, or when
+      # the committed app is unsigned, for one processor only, records another
+      # macOS or SDK version, or was not rebuilt after its sources changed. Its own
+      # step, so that failure is easy to find; the unit tests run it again.
+      - name: Lux.app launcher (compile the source and check the committed app)
+        if: matrix.part == 'everything-else'
+        run: uv run --extra display pytest tests/test_macos_launcher.py -k "app"
       - name: Unit tests (excludes the characterization corpus)
         run: uv run --extra display pytest --durations=25 --ignore=tests/characterization ${{ matrix.select }}
       - name: Snapshot parity (characterization corpus must replay byte-for-byte)

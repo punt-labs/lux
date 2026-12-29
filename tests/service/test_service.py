@@ -399,8 +399,8 @@ class TestDisplayRequestsAreRecorded:
     ) -> DisplayServiceManager:
         config = tmp_path / "com.punt-labs.luxd-display.plist"
         config.touch()
-        with patch("punt_service.detect_platform", return_value="macos"):
-            manager = DisplayServiceManager()
+        monkeypatch.setattr("punt_service.detect_platform", lambda: "linux")
+        manager = DisplayServiceManager()
         monkeypatch.setattr(manager._backend, "config_path", lambda: config)
         return manager
 
@@ -491,8 +491,8 @@ class TestLegacyPlistCleanup:
         ):
             mgr = DisplayServiceManager()
             with (
-                patch.object(mgr._backend, "install"),
-                patch.object(mgr._backend, "is_active", return_value=True),
+                patch.object(LaunchdBackend, "install"),
+                patch.object(LaunchdBackend, "is_active", return_value=True),
             ):
                 report = mgr.install()
 

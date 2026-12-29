@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Lux</string>
+	<key>CFBundleExecutable</key>
+	<string>Lux</string>
+	<key>CFBundleIconFile</key>
+	<string>Lux</string>
+	<!-- The launchd label of the Display. A click asks launchd to run this job. -->
+	<key>CFBundleIdentifier</key>
+	<string>com.punt-labs.luxd-display</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Lux</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<!-- Not the Lux version: a release that carried it would replace every
+	     installed app. -->
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>

@@ -1,0 +1,60 @@
+results:
+    - mission: m-2026-12-29-102
+      round: 1
+      created_at: "2026-12-29T03:31:12Z"
+      author: adb
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: .tmp/spike/lux-app-identity/findings.md
+          added: 0
+          removed: 0
+      evidence:
+        - name: 'A, B: 3 variants on uv 3.14, uv 3.13, Homebrew 3.14 under launchd (evidence/A-314.txt, B-matrix.txt)'
+          status: pass
+        - name: 'C: open while running and stopped (evidence/C-dock-click.txt)'
+          status: pass
+        - name: 'D: codesign --verify --strict rejects the symlink bundle (evidence/A-314.txt)'
+          status: fail
+        - name: 'E, F, G: Python changes, bundle swap, icon tile (evidence/E-python-changes.txt, F-swap.txt, icons-sheet.png)'
+          status: pass
+        - name: 'Attempts to break the stub: argv0 replacement broke the ps title; stale launch.conf silently runs the old venv'
+          status: pass
+        - name: 'Cleanup: no jobs, processes or registrations left (evidence/cleanup.txt)'
+          status: pass
+      open_questions:
+        - 'H is open: the background-item notice needs a real LaunchAgents install, and the permission search was inconclusive'
+        - The real Dock, Cmd-Tab and a real Dock click were not looked at
+        - macOS 14 and 15, Intel, and how the stub ships in a wheel or formula are untested
+      prose: |
+        The evidence favours the compiled stub. The files are untracked, so the line counts are recorded as 0.
+        The run finished about 10 minutes over its 60 minute box.
+    - mission: m-2026-12-29-102
+      round: 2
+      created_at: "2026-12-29T03:43:23Z"
+      author: adb
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .tmp/spike/lux-app-identity/findings.md
+          added: 0
+          removed: 0
+      evidence:
+        - name: '1 icon: both versions keep the frame and flame; macOS replaces the rim in both (round2/icon-sheet.png, icon-diff.txt)'
+          status: pass
+        - name: '2 delivery: wheel stays py3-none-any, executable bit survives, installed stub runs under launchd (round2/2-wheel.txt, 2-run.txt)'
+          status: pass
+        - name: '3 no config file: follows simulated patch and minor upgrades unchanged, exits 72 when Python is gone (round2/3-lookup.txt, 5-not-loaded.txt)'
+          status: pass
+        - name: '4 real Display: one name over 90 samples in 187 s, paints, UI thread 14.6 percent of a core (round2/4-display.txt)'
+          status: pass
+        - name: '5 job not loaded: bootstraps when the plist exists, otherwise shows an alert (round2/5-not-loaded.txt)'
+          status: pass
+        - name: 'Cleanup: nothing left, both temporary directories deleted (round2/cleanup.txt)'
+          status: pass
+      open_questions:
+        - 'Which macOS SDK the stub should record: the default was 27.3, uv Python has 15.0'
+        - Homebrew formula delivery, macOS 14 and 15, Intel, a real Dock click and the background-items notice are untested
+        - 'What the bundle costs in CPU: there was no run of the same Display without it'
+      prose: |
+        The stub still leads. The files are untracked, so the line counts are recorded as 0.
