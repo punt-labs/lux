@@ -205,8 +205,9 @@
   the first start after this update.
 - Typing across a terminal reconnect no longer sends the rest of a command,
   or Enter, to a shell. If a key is discarded because a terminal is unavailable,
-  every terminal pauses and says so. Keys used by a Display shortcut, or in the
-  terminal picker, do not count. Press Ctrl+Shift+Space in a terminal to
+  every terminal pauses and says so. Keys used by a Display shortcut, in the
+  terminal picker, or to close the Keys or performance panel with Escape do not
+  count. Press Ctrl+Shift+Space in a terminal to
   resume that one. On Linux and Windows a shortcut can no longer be `Mod+Space`,
   which is that chord. Nothing is replayed. A reconnect you did not type across
   needs no action. Keys typed while a resize makes the service send the screen

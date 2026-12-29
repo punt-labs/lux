@@ -13263,8 +13263,9 @@ even know whether keys were typed while it was not running.
 
 1. A key discarded because a terminal on screen cannot take it pauses input to
    every terminal of the Display. So does a lost connection with input that no
-   output followed. A key the Display takes for its own chord, or the terminal
-   picker reads, is not discarded typing, its repeats and release included.
+   output followed. A key the Display takes for its own chord, the terminal
+   picker reads, or that is the Escape shutting another focused panel, is not
+   discarded typing, its repeats and release included.
 2. A terminal that was already running when the Display process started is
    paused at its first attach. The owning terminal daemon stamps each session
    with its start on a clock that counts sleep, and reports the session's age

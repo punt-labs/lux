@@ -509,3 +509,18 @@ def test_answered_input_needs_no_recovery_after_a_disconnect(shells: _Shells) ->
     shells.type()
 
     assert shells.typed("here") == b"ab\r"
+
+
+def test_escaping_the_keys_panel_beside_a_lost_terminal_pauses_nothing(
+    shells: _Shells,
+) -> None:
+    shells.session("there").disconnected("gone")
+    shells.display.frames(4)
+    press(shells.display, imgui.Key.k, chord=True)
+    shells.display.frames(6)
+
+    press(shells.display, imgui.Key.escape)
+
+    shells.display.click_in("here", dx=60, dy=60)
+    shells.type()
+    assert shells.typed("here") == b"ab\r"
