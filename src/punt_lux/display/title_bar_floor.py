@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.theme.elided_name import ElidedName
 from punt_lux.display.theme.float_border import FloatBorder
+from punt_lux.display.theme.look_dot import LookDot
+from punt_lux.display.theme.scale import Scale
 from punt_lux.display.title_bar_slots import TitleBarSlots
 
 if TYPE_CHECKING:
@@ -30,6 +32,7 @@ class TitleBarFloor:
     # Right-aligned text always reaches the disc, so the alignment is capped
     # short of 1, where the width needed would grow without bound.
     _MAX_TITLE_ALIGN: ClassVar[float] = 0.9
+    _DOT_GAP: ClassVar[float] = 6.0  # from the dot to the name after it
 
     _imgui: Any  # ImGui has no type stubs
     __slots__ = ("_imgui",)
@@ -52,8 +55,10 @@ class TitleBarFloor:
         """
         if frame.hints.flags.get("no_title_bar", False):
             return 0.0
+        # Room for the dot is kept from the start, so a later dot cuts no name.
+        named = self._dot_room() + title.partition("##")[0]
         with FontLoader.header_face():
-            text = ElidedName.whole_width(self._imgui, title.partition("##")[0])
+            text = ElidedName.whole_width(self._imgui, named)
         left, right, reserved = self._bounds(frame)
         # The title's text ends at ``left + align * (width - left - right - text)
         # + text``; solve for the width that puts that end before the buttons.
@@ -62,27 +67,39 @@ class TitleBarFloor:
         # ImGui truncates a constrained size to whole pixels, so round up.
         return min(float(math.ceil(needed)), cap)
 
-    def fitted_label(self, frame: Frame, label: str) -> str:
+    def fitted_label(self, frame: Frame, label: str, *, dotted: bool = False) -> str:
         """Return ``label`` with its title cut to end before the buttons.
 
         The title is cut as a tile's name is: the host and owner give way first.
         The window is measured as it was last painted, so a label whose window
-        does not exist yet is returned whole, as is one with no ``###`` ID.
+        does not exist yet is returned whole, as is one with no ``###`` ID. A
+        ``dotted`` title starts further right, which leaves the dot its place.
         """
+        lead = ""
+        if dotted and not frame.hints.flags.get("no_title_bar", False):
+            lead = self._dot_room()
         title, mark, identity = label.partition("###")
         if not mark:
-            return label
+            return lead + label
         imgui = self._imgui
         window = imgui.internal.find_window_by_name(label)
         if window is None:
-            return label
+            return lead + label
         left, right, reserved = self._bounds(frame)
         align = self._align()
         width = window.size_full.x
         room = width - reserved - left - align * (width - left - right)
         with FontLoader.header_face():
+            room -= imgui.calc_text_size(lead).x if lead else 0.0
             name = ElidedName(imgui, title, room / (1.0 - align))
-        return f"{name.lead}{name.last}{mark}{identity}"
+        return f"{lead}{name.lead}{name.last}{mark}{identity}"
+
+    def _dot_room(self) -> str:
+        """Return the blanks that make room for the dot before a title."""
+        with FontLoader.header_face():
+            blank = float(self._imgui.calc_text_size(" ").x)
+        room = 2.0 * LookDot.radius() + Scale.px(self._DOT_GAP)
+        return " " * math.ceil(room / blank)
 
     def _align(self) -> float:
         align = self._imgui.get_style().window_title_align.x

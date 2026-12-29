@@ -754,8 +754,8 @@ def test_a_frame_as_wide_as_its_title_shows_all_of_it_on_a_dense_screen(
     drawn: list[str] = []
     fitted_label = TitleBarFloor.fitted_label
 
-    def spy(floor: TitleBarFloor, frame: Frame, label: str) -> str:
-        drawn.append(fitted_label(floor, frame, label))
+    def spy(floor: TitleBarFloor, frame: Frame, label: str, *, dotted: bool) -> str:
+        drawn.append(fitted_label(floor, frame, label, dotted=dotted))
         return drawn[-1]
 
     monkeypatch.setattr(TitleBarFloor, "fitted_label", spy)

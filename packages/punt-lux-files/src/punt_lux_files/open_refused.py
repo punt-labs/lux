@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Literal, Self, final
 
 from punt_lux.kernel.read_refusal import ReadReason, ReadRefusalError
@@ -32,6 +34,37 @@ class OpenRefusedError(Exception):
         return cls(str(ScreenText(str(refusal))), refusal.reason)
 
     @classmethod
+    def below(cls, root: Path, refusal: ReadRefusalError) -> Self:
+        """Word a read refused below ``root``, which need not be a repository."""
+        words = str(ScreenText(str(refusal)))
+        leaves = refusal.reason in ("outside", "link_out")
+        if leaves and not os.path.lexists(root / ".git"):
+            words = words.removesuffix("repository.") + "folder."
+        return cls(words, refusal.reason)
+
+    @classmethod
+    def home_folder(cls) -> Self:
+        """Refuse the home folder, and a file directly in it."""
+        words = "Not opened: Files does not open your home folder or a file in it."
+        return cls(words, "home")
+
+    @classmethod
+    def root_moved(cls) -> Self:
+        """Refuse to read through a folder that was replaced by a link."""
+        words = "Not opened: this folder is now a link to another place."
+        return cls(words, "link_out")
+
+    @classmethod
+    def no_readme(cls) -> Self:
+        """Say a linked folder has nothing to show."""
+        return cls("Not opened: that folder has no README.", "missing")
+
+    @classmethod
+    def unshown(cls) -> Self:
+        """Say the Hub would not take the page."""
+        return cls("Not opened: the file could not be shown.", "unreadable")
+
+    @classmethod
     def unsupported_link(cls) -> Self:
         """Refuse an address that names no file, such as ``mailto:``."""
         words = "Not opened: Files does not open that kind of link."
@@ -39,5 +72,6 @@ class OpenRefusedError(Exception):
 
     @classmethod
     def unsendable_name(cls) -> Self:
-        """Refuse a name the Display cannot be sent."""
-        return cls("Not opened: its name is not UTF-8.", "unsendable")
+        """Refuse a name that cannot be sent, or would rewrite what prints it."""
+        words = "Not opened: its name is not UTF-8 or holds control characters."
+        return cls(words, "unsendable")

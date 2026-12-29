@@ -79,7 +79,10 @@ def show(
     verbose: VerboseFlag = False,
     quiet: QuietFlag = False,
 ) -> None:
-    """Install or replace a scene. Body is a RenderRequest JSON object."""
+    """Install or replace a scene. Body is a RenderRequest JSON object.
+
+    Set ``worth_a_look`` to true in it to dot the frame for the person.
+    """
     flags = OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet)
     identity = identity_from_flags(
         as_=as_, kind=kind, name=name, repo=repo, agent=agent

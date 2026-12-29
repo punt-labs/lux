@@ -74,6 +74,9 @@ class MarkdownFeatures:
             msg = f"markdown 'features' must be an object, got {type(value).__name__}"
             raise ElementWireContext.refusal(msg)
         raw = cast("Mapping[str, object]", value)
+        if "start_at" in raw:
+            msg = "markdown 'start_at' needs a document: put it in 'document'"
+            raise ElementWireContext.refusal(msg)
         return cls(
             dialect=MarkdownDialect.from_wire(raw.get("dialect", {})),
             document=cls._document(raw.get("document")),

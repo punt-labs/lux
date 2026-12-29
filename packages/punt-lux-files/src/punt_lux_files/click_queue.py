@@ -10,6 +10,8 @@ from typing import Self, final
 from punt_lux.kernel.logging_config import failure_details
 from punt_lux.kernel.programmer_error import ProgrammerError
 
+from .open_refused import OpenRefusedError
+
 __all__ = ["ClickQueue"]
 
 logger = logging.getLogger(__name__)
@@ -52,6 +54,10 @@ class ClickQueue:
                 await job()
             except ProgrammerError:
                 raise
+            except OpenRefusedError as refusal:  # the asker's answer, no fault
+                if not done.done():
+                    done.set_exception(refusal)
+                    done.exception()
             except Exception as error:  # the daemon outlives any one click
                 # The message may name a file in a repository.
                 logger.warning("A click was not handled: %s", failure_details(error))

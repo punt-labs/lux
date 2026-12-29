@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.theme.drop_shadow import DropShadow
+from punt_lux.display.theme.look_dot import LookDot
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.scale import Scale
 
@@ -30,6 +31,8 @@ class FloatBorder:
     _CONTENT_PAD: ClassVar[tuple[float, float]] = (13.0, 13.0)
     _TITLE_HEIGHT: ClassVar[float] = 24.0
     _TITLE_PAD: ClassVar[float] = 10.0  # from the frame's left edge to the title
+    # Clip the dot to the title bar, not to the window's inner clip.
+    _KEEP_ONLY_THIS_CLIP: ClassVar[bool] = False
 
     _imgui: Any  # imgui_bundle ships no type stubs
     _palette: Palette
@@ -64,6 +67,20 @@ class FloatBorder:
     def title_pad(cls) -> float:
         """Return the room at each end of a floating frame's title bar."""
         return Scale.px(cls._TITLE_PAD)
+
+    def paint_dot(self) -> None:
+        """Dot the title bar where the name would start. Call inside the window."""
+        imgui = self._imgui
+        origin = imgui.get_window_pos()
+        x = origin.x + self.title_pad() + LookDot.radius()
+        y = origin.y + self.title_band() / 2.0
+        corner = imgui.ImVec2(
+            origin.x + imgui.get_window_width(), origin.y + self.title_band()
+        )
+        draw = imgui.get_window_draw_list()
+        draw.push_clip_rect(origin, corner, self._KEEP_ONLY_THIS_CLIP)
+        LookDot(imgui).paint(draw, x, y)
+        draw.pop_clip_rect()
 
     @classmethod
     def content_pad(cls) -> tuple[float, float]:

@@ -591,6 +591,15 @@ SERVICE_SCENARIOS: tuple[Scenario, ...] = (
             "identified": True,
         },
     ),
+    Scenario(
+        name="files-open-unidentified",
+        tool="files_open",
+        inputs={"path": "/srv/project/notes.md"},
+        setup={
+            "display_running": False,
+            "session_key": "corpus-files-open-unidentified",
+        },
+    ),
 )
 
 

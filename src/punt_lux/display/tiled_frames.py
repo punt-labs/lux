@@ -81,7 +81,7 @@ class TiledFrames:
         self._floats = FloatGeometry()
         self._kept = KeptLayout(self._layout, self._floats, fits)
         self._tile_pending = False
-        self._dock = DockBar(scenes)
+        self._dock = DockBar(scenes, self._layout.unlooked)
         return self
 
     def keep(
@@ -159,6 +159,10 @@ class TiledFrames:
         if self._scenes.raise_frame(frame_id, hub):
             self._layout.visit(HubScopedKey(hub, frame_id))
 
+    def is_unlooked(self, frame: HubScopedKey) -> bool:
+        """Return whether ``frame`` carries a dot."""
+        return frame in self._layout.unlooked
+
     @property
     def current_room(self) -> int:
         """Return the number of the Room on screen."""
@@ -166,7 +170,7 @@ class TiledFrames:
 
     def room_entries(self) -> tuple[RoomEntry, ...]:
         """Return the Rooms the dock bar lists."""
-        return self._layout.rooms.entries()
+        return self._layout.room_entries()
 
     def room_of(self, frame: HubScopedKey) -> int:
         """Return the Room of a frame on screen.
@@ -205,6 +209,8 @@ class TiledFrames:
         self._fits.note_font(bounds.y)
         successions = self._scenes.departure.sweep.take_successions()
         self._layout.sync(keys, bounds, docked, closed, successions)
+        for asked in self._scenes.take_asked():
+            self._layout.ask_for_a_look(asked)
         for gone in closed:
             self._floats.forget(gone)
             self._fits.forget(gone)
@@ -231,6 +237,7 @@ class TiledFrames:
             selected=self._layout.selected,
             typing=self._driver.typing_reach(imgui, panel_held=panel_held),
             revealed=quiet | self._layout.take_revealed(),
+            unlooked=frozenset(self._layout.unlooked),
             work_area=bounds,
         )
 

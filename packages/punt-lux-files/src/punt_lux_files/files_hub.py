@@ -9,8 +9,11 @@ from typing import Self, final
 from punt_lux.client.end_server import EndServer
 from punt_lux.client.facade import LuxClient
 from punt_lux.client.hub_client import LuxHubClient
+from punt_lux.client.request_server import RequestHandler
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations import OpError
+from punt_lux.wire.operations.files_requests import OpenFilesRequest
 from punt_lux.wire.operations.render import RenderRequest
 
 from .topics import Topic
@@ -53,12 +56,14 @@ class FilesHub:
         on_callback: Callable[[str], None],
         on_event: Callable[[str, object], None],
         on_connect: Callable[[], None],
+        on_request: RequestHandler,
     ) -> LuxHubClient:
         """Return the listen connection, subscribed to every click in a frame."""
         listener = self._client().listener(
             on_callback=on_callback,
             on_event=on_event,
             on_connect=on_connect,
+            on_request=on_request,
             ends=self._ends,
         )
         listener.subscribe(*(topic.value for topic in Topic))
@@ -69,9 +74,16 @@ class FilesHub:
         entry = self._client().callback.register(scene_id, label, frame_id=scene_id)
         self._require(await entry)
 
-    async def show(self, request: RenderRequest) -> None:
-        """Install the frame."""
-        self._require(await self._client().scene.show(request))
+    async def serve_open(self) -> None:
+        """Register as the one that opens paths on this machine."""
+        client = self._client()
+        self._require(await client.service.register(OpenFilesRequest.SERVICE))
+
+    async def show(
+        self, request: RenderRequest, origin: TerminalOrigin | None = None
+    ) -> None:
+        """Install the frame; ``origin`` chooses the Room of a new one."""
+        self._require(await self._client(origin).scene.show(request))
 
     async def scenes(self) -> frozenset[str]:
         """Return the ids of the scenes the Hub holds for Files."""
@@ -113,8 +125,11 @@ class FilesHub:
             await self.forget(scene_id)
             await self.unregister(scene_id)
 
-    def _client(self) -> LuxClient:
-        return LuxClient.for_identity(self._identity, timeout=10.0, ends=self._ends)
+    # None: asked from no terminal, so a new frame opens where the person is.
+    def _client(self, origin: TerminalOrigin | None = None) -> LuxClient:
+        return LuxClient.for_identity(
+            self._identity, timeout=10.0, ends=self._ends, origin=origin
+        )
 
     @staticmethod
     def _require(result: object) -> None:

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
+from punt_lux.display.theme.look_dot import LookDot
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.theme.tile_name import TileName
 
@@ -35,6 +36,8 @@ class TileBorder:
     # Clip the mark to the whole window, not to the window's inner clip.
     _KEEP_ONLY_THIS_CLIP: ClassVar[bool] = False
     _INTERSECT_WINDOW_CLIP: ClassVar[bool] = True
+    # In the border's run before the name, so it covers none of it.
+    _DOT_AT: ClassVar[float] = 9.0
 
     _imgui: Any  # imgui_bundle ships no type stubs
     _theme: LuxTheme
@@ -110,6 +113,22 @@ class TileBorder:
             is_selected=self._is_selected,
             is_marked=self._is_marked,
         ).paint(title)
+
+    def paint_dot(self) -> None:
+        """Break the border before the name and dot it. Call inside the tile."""
+        imgui = self._imgui
+        origin = imgui.get_window_pos()
+        x = origin.x + Scale.px(self._DOT_AT)
+        y = origin.y + Scale.px(self._theme.TILE_BORDER) / 2.0
+        reach = LookDot.radius() + Scale.px(2.0)
+        low = imgui.ImVec2(x - reach, y - reach)
+        high = imgui.ImVec2(x + reach, y + reach)
+        draw = imgui.get_window_draw_list()
+        draw.push_clip_rect(low, high, self._KEEP_ONLY_THIS_CLIP)
+        ground = self._theme.palette.frame.as_tuple()
+        draw.add_rect_filled(low, high, imgui.get_color_u32(ground))
+        LookDot(imgui).paint(draw, x, y)
+        draw.pop_clip_rect()
 
     def paint_mark(self) -> None:
         """Rule the input owner's mark just inside its border.

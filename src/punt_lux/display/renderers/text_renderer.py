@@ -103,17 +103,43 @@ class TextRenderer:
             imgui.text(elem.content)
             imgui.unindent(10.0)
             return
-        imgui.text_wrapped(elem.content)
+        self._wrapped(elem.content)
+
+    def _wrapped(self, content: str) -> None:
+        """Draw ``content`` wrapped where the reader can see it end.
+
+        In a window that scrolls sideways, ImGui wraps at the width of the
+        widest thing in it, which may be far past the visible edge.
+        """
+        window = imgui.internal.get_current_window()
+        edge = window.inner_rect.max.x - window.window_padding.x
+        past_the_edge = (
+            bool(window.flags & imgui.WindowFlags_.horizontal_scrollbar.value)
+            # A window sizing itself to its content has no visible edge yet.
+            and window.auto_fit_frames_x <= 0
+            # A table cell has its own edge, and may itself be out of view.
+            and imgui.internal.get_current_table() is None
+            and window.work_rect.max.x > edge > imgui.get_cursor_screen_pos().x
+        )
+        if not past_the_edge:
+            imgui.text_wrapped(content)
+            return
+        # The wrap position is window-local: ImGui takes the scroll off it.
+        imgui.push_text_wrap_pos(edge - window.pos.x + window.scroll.x)
+        try:
+            imgui.text_wrapped(content)
+        finally:
+            imgui.pop_text_wrap_pos()
 
     def _emit_style_colored(
         self, content: str, style: str | None, color: _Rgba | None
     ) -> None:
         if color is not None or style is None:
-            imgui.text_wrapped(content)
+            self._wrapped(content)
             return
         rgba = getattr(WornPalette.current(), self._STYLE_ROLES[style]).as_tuple()
         imgui.push_style_color(imgui.Col_.text.value, ImVec4(*rgba))
         try:
-            imgui.text_wrapped(content)
+            self._wrapped(content)
         finally:
             imgui.pop_style_color()

@@ -58,6 +58,10 @@ class FakePort:
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         return ()
 
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        """These tests' frames are terminals: each takes the keys as it arrives."""
+        return True
+
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return False
 
@@ -71,10 +75,97 @@ def layout_of(*frames: HubScopedKey, port: FakePort | None = None) -> TileLayout
     return layout
 
 
+class QuietPort(FakePort):
+    """Frames that show no terminal, except those named in ``terminals``."""
+
+    def __init__(
+        self,
+        takes_keys: set[HubScopedKey] | None = None,
+        terminals: set[HubScopedKey] | None = None,
+        floaters: set[HubScopedKey] | None = None,
+    ) -> None:
+        super().__init__(takes_keys)
+        self.terminals = terminals or set()
+        self.floaters = floaters or set()
+
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        return frame in self.terminals
+
+    def floats_by_default(self, frame: HubScopedKey) -> bool:
+        return frame in self.floaters
+
+
 def test_new_frame_takes_focus() -> None:
-    layout = layout_of(A, B)
-    assert layout.selected == B
-    assert layout.take_focus_request() == B
+    """Only a terminal, or a frame opening in an empty Room, takes it."""
+    layout = layout_of(A, port=QuietPort())
+    assert (layout.selected, layout.take_focus_request()) == (A, A)
+    layout.sync([A, B], REGION)
+    assert (layout.selected, layout.take_focus_request()) == (A, None)
+    assert B in layout.unlooked
+    assert layout.rects[B] == Rect(500, 0, 500, 600)
+
+
+def test_a_new_terminal_takes_focus() -> None:
+    layout = layout_of(A, B, port=QuietPort(terminals={B}))
+    assert (layout.selected, layout.take_focus_request()) == (B, B)
+    assert B not in layout.unlooked
+
+
+def test_keys_do_not_fall_to_a_window_nobody_chose() -> None:
+    layout = layout_of(A, B, port=QuietPort({B}))
+    assert layout.input_owner is None
+    layout.select(B)
+    assert layout.input_owner == B
+
+
+def test_a_quiet_window_is_revealed_without_focus() -> None:
+    layout = layout_of(A, port=QuietPort())
+    layout.take_revealed()
+    layout.sync([A, B], REGION)
+    assert layout.take_revealed() == {B}
+
+
+def test_a_quiet_window_leaves_full_screen_alone() -> None:
+    layout = layout_of(A, port=QuietPort())
+    layout.apply(TileAction.TOGGLE_FULLSCREEN)
+    layout.sync([A, B], REGION)
+    assert layout.is_full_screen
+    assert layout.selected == A
+    assert B in layout.unlooked
+
+
+def test_a_quiet_floating_window_floats_above_without_the_keys() -> None:
+    layout = layout_of(A, port=QuietPort(floaters={B}))
+    layout.sync([A, B], REGION)
+    assert layout.placement(B).mode is Mode.FREE
+    assert layout.selected == A
+
+
+def test_a_still_pointer_claims_a_window_only_as_it_lands() -> None:
+    layout = layout_of(A, port=QuietPort())
+    layout.sync([A, B], REGION)
+    for _ in range(3):
+        layout.sync([A, B], REGION)
+    layout.pointer_over(B, moved=False, button_held=False, popup_open=False)
+    assert layout.selected == A
+    layout.sync([A, B, C], REGION)
+    layout.sync([A, B, C], REGION)
+    layout.pointer_over(C, moved=False, button_held=False, popup_open=False)
+    assert layout.selected == C
+    assert C not in layout.unlooked
+
+
+def test_a_frame_the_person_undocked_takes_focus() -> None:
+    layout = layout_of(A, B, port=QuietPort())
+    layout.sync([B], REGION, docked=[A])
+    layout.sync([B, A], REGION)
+    assert layout.selected == A
+
+
+def test_the_successor_of_the_selected_frame_takes_its_place() -> None:
+    layout = layout_of(A, B, port=QuietPort())
+    layout.sync([B, C], REGION, closed=[A], successions=[(A, C)])
+    assert layout.selected == C
 
 
 def test_the_first_frame_fills_the_region() -> None:

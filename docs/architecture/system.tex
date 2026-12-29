@@ -363,7 +363,10 @@ Display       & \modpath{display/}               & The ImGui render loop
                 the current Room is painted, DES-144; a new frame joins the
                 Room of the terminal it was sent from, else the current one
                 (DES-147); there it
-                splits the selected tile, a closed tile gives its space to its
+                splits the selected tile and takes the keyboard only if it
+                holds a terminal, the Room was empty or it lands under the
+                pointer, and otherwise is dotted (DES-168); a closed tile
+                gives its space to its
                 sibling, and typed keys go to the most recently selected frame
                 that reads them, per \texttt{KeyboardAcceptance}; the
                 layout is kept in \texttt{rooms.json}, where a lost frame
@@ -591,7 +594,7 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.17}
+The Hub-to-Display protocol version is \texttt{0.18}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
@@ -880,7 +883,11 @@ where the person leaves the divider in \path{display.toml} (DES-161).
 Files, the repository file browser, is an applet in its own distribution,
 \path{packages/punt-lux-files/}.  Its service holds one connection to the Hub,
 with one menu entry and one frame for each enabled checkout.  It reads the disk;
-the Hub and the Display do not.  Its design is in
+the Hub and the Display do not.  \texttt{lux-files open} and the MCP tool
+\tool{files\_open} ask it, over the Hub's relay (DES-107), to open any path on its
+machine; the Hub adds the asking terminal to every relayed request, so the frame
+lands in that terminal's Room (DES-168).  A frame already open is dotted, not
+raised.  Its design is in
 \path{docs/architecture/repo-files.md}.
 
 Every kind has one wire form: the plain JSON dict its per-kind codec writes.
@@ -1459,6 +1466,7 @@ adapter function names) are:
     \tool{error\_ls}.
   \item \textbf{Services and repository:} \tool{service\_register},
     \tool{service\_ls}, \tool{status}, \tool{enablement}.
+  \item \textbf{Files:} \tool{files\_open}, in \modpath{tools/files\_tools.py}.
   \item \textbf{Session pub-sub:} \tool{topic\_subscribe},
     \tool{topic\_unsubscribe}, \tool{topic\_publish}, \tool{topic\_recv}.
 \end{itemize}

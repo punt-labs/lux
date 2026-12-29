@@ -3,9 +3,9 @@ name: scene-markdown
 description: >
   Show formatted documents in the Lux window: headings, bold and italic text,
   lists, code blocks and links, and learn which link the user clicked. Use when
-  the user asks to "show a document", "render this markdown", "display the
-  README", "show the plan as a page", or wants formatted text with clickable
-  links rather than a table.
+  the user asks to "render this markdown", "show the plan as a page", or wants
+  formatted text you hold rather than a table. For a document that is a file on
+  disk, such as the README, use files-open instead.
 allowed-tools:
   - mcp__plugin_lux_lux__scene_show
   - mcp__plugin_lux-dev_lux__scene_show
@@ -27,7 +27,8 @@ allowed-tools:
 # /lux:scene-markdown — Markdown Documents
 
 Show markdown with a `markdown` element in `scene_show`. The Display renders it;
-you describe it.
+you describe it. If the document is a file on disk, use `/lux:files-open`
+instead: its links, Back and file tree work without you.
 
 ## Phase 1: Show the Document
 
@@ -158,7 +159,7 @@ alone in a `scene_update`; it replaces that group and leaves the others.
 | Turn LaTeX, autolinks or `==highlight==` off | `dialect.latex`, `dialect.autolinks`, `dialect.highlight` |
 | `[[wikilinks]]` that send you the target | `dialect.wikilinks` + a `wikilink_clicked` handler |
 | Headings the user can fold, or that open folded | `dialect.headings`: `"plain"`, `"foldable"`, `"folded"` (and `foldable_min_level`) |
-| A long document with a contents panel and Ctrl+F search | `document` (`toc`, `toc_min_headings`, `toc_max_level`, `narrow_width`, `search`, `scroll_animation`, `scroll_animation_seconds`, `scroll_anchoring`, `lines`) |
+| A long document with a contents panel and Ctrl+F search | `document` (`toc`, `toc_min_headings`, `toc_max_level`, `narrow_width`, `search`, `scroll_animation`, `scroll_animation_seconds`, `scroll_anchoring`, `lines`, `start_at`) |
 | Only the first paragraph, with a "More..." control | `fold` (`start_folded`, `fold_on_click_elsewhere`, `animation_seconds`) |
 | Bigger or smaller text | `sizes` (`regular_size` in pixels, default the interface size: Inter at 14 px on Linux, 13 on macOS; `header_size_factors`, `code_size_factor`, `code_block_size_factor`) |
 | Know which heading was clicked | a `heading_clicked` handler |
@@ -212,6 +213,10 @@ base to the document's folder, so `![](chart.png)` finds `docs/chart.png`:
  "sizes": {"regular_size": 19, "header_size_factors": [1.8, 1.5, 1.3, 1.2, 1.1, 1.0],
            "code_size_factor": 0.9, "code_block_size_factor": -1}}
 ```
+
+`document.start_at` opens the document at a heading. Give the heading's slug as
+GitHub writes it: `"open-questions"`, and `-1`, `-2` for a repeated title. One that
+matches nothing opens the top.
 
 `document` and `fold` together are refused. `dialect.headings` is the one switch
 for folding headings, in a document or not; `"folded"` opens with every heading

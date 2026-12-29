@@ -1201,6 +1201,7 @@ def test_a_relayed_request_reaches_the_client_and_its_reply_resolves_the_call() 
             "service": "terminal",
             "operation": "ls",
             "payload": {"x": 1},
+            "origin": "",
         }
         ws.send_text(
             ReplyFrame(

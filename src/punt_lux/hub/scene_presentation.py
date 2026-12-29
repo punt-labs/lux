@@ -32,11 +32,14 @@ class ScenePresentationRegistry:
     """
 
     _presentations: dict[SceneId, scene_presentation.ScenePresentation]
-    __slots__ = ("_presentations",)
+    # Shows that asked for a look and have not reached the Display yet.
+    _asking: dict[SceneId, scene_presentation.ScenePresentation]
+    __slots__ = ("_asking", "_presentations")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._presentations = {}
+        self._asking = {}
         return self
 
     def record(
@@ -48,7 +51,13 @@ class ScenePresentationRegistry:
         ``Frame.scene_order`` follows too: a scene moved into a frame joins its
         end, a re-show in place keeps its seat. Overwriting a key keeps its slot,
         so a move drops the old entry first.
+
+        An ask for a look is held apart until delivered, so a later repaint of
+        this scene does not repeat it.
         """
+        if presentation.worth_a_look or scene_id in self._asking:
+            self._asking[scene_id] = replace(presentation, worth_a_look=True)
+            presentation = replace(presentation, worth_a_look=False)
         held = self._presentations.get(scene_id, presentation)
         if held.frame_id != presentation.frame_id:
             del self._presentations[scene_id]
@@ -78,13 +87,25 @@ class ScenePresentationRegistry:
     def forget(self, scene_id: SceneId) -> None:
         """Drop a scene's presentation; a no-op if it was never recorded."""
         self._presentations.pop(scene_id, None)
+        self._asking.pop(scene_id, None)
+
+    def delivered(
+        self, scene_id: SceneId, sent: scene_presentation.ScenePresentation
+    ) -> None:
+        """Note that ``sent`` reached the Display; its ask is not made again.
+
+        A show that asked again since ``sent`` was read keeps its ask.
+        """
+        if self._asking.get(scene_id) is sent:
+            del self._asking[scene_id]
 
     def presentation_for(
         self, scene_id: SceneId
     ) -> scene_presentation.ScenePresentation:
         """Return the scene's recorded presentation, or a self-framed default."""
         default = scene_presentation.ScenePresentation(frame_id=str(scene_id))
-        return self._presentations.get(scene_id, default)
+        asking = self._asking.get(scene_id)
+        return asking or self._presentations.get(scene_id, default)
 
     def scenes_in_frame(self, frame_id: str) -> list[SceneId]:
         """Return every recorded scene shown in ``frame_id``, oldest entrant first."""

@@ -15,3 +15,4 @@ class Topic(StrEnum):
     LINK = "files.link"
     BACK = "files.back"
     FORWARD = "files.forward"
+    REMOVE = "files.remove"

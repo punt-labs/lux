@@ -371,6 +371,11 @@ All elements with an id support an optional `"tooltip"`, shown on hover.
   expires.
 - `frame_id` and `frame_title` name the target frame and its title. `frame_id`
   defaults to the scene id.
+- `worth_a_look`: `true` puts a dot on the frame, on its name in the dock and on
+  its Room's number until the user looks. Nothing moves or comes forward. Set it
+  when you change a frame the user already has open and want them to notice; leave
+  it off for routine updates. A new frame that does not take the keyboard is
+  dotted without it.
 
 ### Frame ending
 

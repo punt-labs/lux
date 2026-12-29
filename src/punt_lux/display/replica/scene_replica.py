@@ -128,6 +128,10 @@ class SceneReplica:
         """Return the frames closed since last asked, then forget them."""
         return self._book.take_closed()
 
+    def take_asked(self) -> tuple[HubScopedKey, ...]:
+        """Return the frames a show asked about since last time."""
+        return self._book.take_asked()
+
     def on_screen_frames(self) -> list[Frame]:
         """Return the frames the renderer paints."""
         return self._book.on_screen()
@@ -195,6 +199,8 @@ class SceneReplica:
         else:
             self._replace_scene_state(key, msg, old_scene)
         self._book.record_owner(key, owner_fd)
+        if msg.worth_a_look:
+            self._ask_for_a_look(frame, key)
         self._settle_terminals()
 
     def _admit_new_scene(self, frame: Frame, key: HubScopedKey) -> None:
@@ -205,6 +211,12 @@ class SceneReplica:
         if frame.active_tab is None:
             frame.active_tab = scene_id
         self._book.set_frame(key, frame.frame_id)
+
+    def _ask_for_a_look(self, frame: Frame, key: HubScopedKey) -> None:
+        """Note the ask, and have the scene's documents open at their heading."""
+        self._book.note_asked(HubScopedKey(frame.hub, frame.frame_id))
+        if (state := self._widget_state.get(key)) is not None:
+            state.forget_arrivals()
 
     def resolve_scene(self, scene_id: str) -> SceneMessage | None:
         """Find a scene in its frame, or None when no frame holds it."""

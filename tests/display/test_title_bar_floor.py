@@ -19,6 +19,8 @@ _CAP = 600.0
 # Info, dash and close reach 60.5 px in from the right at a 24 px band, plus a
 # margin of two inner spacings.
 _RESERVED = 60.5 + 8.0
+# Two blanks hold the 6 px dot and the gap after it.
+_DOT_ROOM = 2 * _CHAR
 
 
 class _Imgui:
@@ -78,7 +80,7 @@ def _width(
 
 
 def test_a_left_aligned_title_needs_its_text_and_the_buttons() -> None:
-    assert _width("Save") == math.ceil(_PAD + _CHAR * 4 + _RESERVED)
+    assert _width("Save") == math.ceil(_PAD + _DOT_ROOM + _CHAR * 4 + _RESERVED)
 
 
 def test_a_frame_with_no_title_bar_needs_no_width() -> None:
@@ -93,8 +95,8 @@ def test_a_frame_without_a_close_button_needs_less_width() -> None:
     with_close = _width("Save", align=0.5, frame=_frame(closable=True))
     without_close = _width("Save", align=0.5, frame=_frame(closable=False))
 
-    assert with_close == 151.0
-    assert without_close == 133.0
+    assert with_close == 167.0
+    assert without_close == 149.0
 
 
 def test_text_after_double_hash_is_not_measured() -> None:

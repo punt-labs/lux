@@ -11,6 +11,7 @@ from typing import Self, final
 import pytest
 
 from punt_lux.client.end_server import EndServer
+from punt_lux.client.request_server import RequestHandler
 from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -44,6 +45,7 @@ class _Hub:
             _clicked: Callable[[str], None],
             _published: Callable[[str, object], None],
             connected: Callable[[], None],
+            _requested: RequestHandler,
         ) -> SimpleNamespace:
             async def listen() -> None:
                 self._connect.append(connected)
@@ -52,6 +54,10 @@ class _Hub:
 
             return SimpleNamespace(listen=listen)
 
+        async def serve_open(_: FilesHub) -> None:
+            return None
+
+        monkeypatch.setattr(FilesHub, "serve_open", serve_open)
         monkeypatch.setattr(FilesHub, "repositories", repositories)
         monkeypatch.setattr(FilesHub, "scenes", scenes)
         monkeypatch.setattr(FilesHub, "listener", listener)

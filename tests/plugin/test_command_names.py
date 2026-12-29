@@ -81,6 +81,7 @@ _NOUNS = (
     "event",
     "error",
     "hub",
+    "files",
 )
 _EXEMPT_SKILLS = frozenset({"elements"})
 SKILLS = sorted(p.name for p in (ROOT / "plugin" / "skills").iterdir() if p.is_dir())

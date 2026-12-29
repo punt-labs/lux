@@ -61,8 +61,8 @@ To configure a session by hand and check the connection, see
   on screen is a frame; "tiled" and "floating" are states a frame is in. Showing
   a scene with a new ID adds a tab; showing one with the same ID replaces that
   tab's content.
-- New content opens its frame if needed, without taking focus or moving,
-  docking, or reopening other frames.
+- New content opens its frame if needed. It does not take the keyboard while you
+  type elsewhere, and it does not move, dock or reopen other frames.
 - The dash button (**–**) **docks** a frame. A floating frame shows it in its
   title bar, between the info button (**i**) and **×**; a tiled frame shows the
   same three buttons when you point at its top edge. A floating frame flagged
@@ -344,6 +344,37 @@ same file. A frame you leave open comes back after a restart.
 
 Lux installs Files as a login service. `lux-files uninstall` turns it off and keeps
 it off when Lux is upgraded; `lux-files install` turns it back on.
+
+### Opening Something by Its Path
+
+Ask an agent to open a file or folder, or do it yourself in a terminal:
+
+```bash
+lux-files open docs/user-guide.md
+lux-files open docs/user-guide.md#the-performance-panel
+lux-files open ~/Downloads/report
+```
+
+A path in a git checkout opens that checkout's frame with the file selected. Any
+other folder gets a frame of its own, bound to that folder. It lists up to 5,000
+files and leaves out hidden ones. End a markdown path with `#heading` to start
+there. Files does not open your home folder itself, or a file directly in it.
+
+A folder opened this way stays in the **Files** menu. **Remove from menu** in its
+frame takes it off; closing the frame does not.
+
+If the frame is already open, its page changes and a dot appears on it. Nothing
+moves or comes forward.
+
+### What the Dot Means
+
+A dot says something wants a look. It is on a Room's number, on a name in the dock
+or on a frame's name. Go to the Room, bring the frame back, or click or type in it,
+and the dot goes.
+
+A new frame gets one too when it leaves the keyboard where you were typing. It takes
+the keyboard only if it holds a terminal, the Room was empty, or it opens under your
+pointer.
 
 ## The Performance Panel
 

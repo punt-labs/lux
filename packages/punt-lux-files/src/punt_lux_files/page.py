@@ -5,8 +5,9 @@ from __future__ import annotations
 import base64
 import posixpath
 import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Self, final
+from typing import TYPE_CHECKING, Final, Self, final
 
 from punt_lux.kernel.read_refusal import ReadRefusalError
 from punt_lux.kernel.rooted_files import RootedFile, RootedFiles
@@ -22,7 +23,10 @@ from punt_lux.wire.model.elements.text import TextElement
 from .open_refused import OpenRefusedError
 from .screen_text import ScreenText
 
-__all__ = ["Page", "PageElement"]
+if TYPE_CHECKING:
+    from .checkout_view import CheckoutView
+
+__all__ = ["Page", "PageElement", "Place"]
 
 type PageElement = MarkdownElement | ImageElement | TextElement
 
@@ -61,39 +65,51 @@ class Page:
 
     _path: str
     _element: PageElement
-    __slots__ = ("_element", "_path")
+    _withheld: str
+    __slots__ = ("_element", "_path", "_withheld")
 
-    def __new__(cls, path: str, element: PageElement) -> Self:
-        """Pair a path from the root with the element that shows it."""
+    def __new__(cls, path: str, element: PageElement, withheld: str = "") -> Self:
+        """Pair a path from the root with the element that shows it.
+
+        ``withheld`` says why ``element`` is a notice in place of the file.
+        """
         self = super().__new__(cls)
         self._path = path
         self._element = element
+        self._withheld = withheld
         return self
 
     @classmethod
-    def read(cls, root: Path, path: str) -> Self:
-        """Read ``path``, a file below ``root``.
+    def read(cls, root: Path, path: str, *, hidden: bool = False) -> Self:
+        """Read ``path``, a file below ``root``; ``hidden`` lets its name be hidden.
 
         Raises:
             OpenRefusedError: the file may not be read.
         """
+        if root.resolve() != root:  # the window stays bound to its folder
+            raise OpenRefusedError.root_moved()
         suffix = posixpath.splitext(path)[1].lower()
         try:
-            found = RootedFiles(root, hidden=False).named(path)
+            found = RootedFiles(root, hidden=hidden).named(path)
             if suffix in _PICTURES:
                 return cls(path, cls._picture(found, path, _PICTURES[suffix]))
             if suffix in _MARKDOWN:
-                return cls(path, cls._markdown(found, root, path))
-            return cls(path, cls._source(found, path))
+                return cls._markdown(found, root, path)
+            return cls._source(found, path)
         except ReadRefusalError as refusal:
             if refusal.reason == "too_large":
-                return cls(path, cls._notice(path, str(refusal)))
-            raise OpenRefusedError.from_read(refusal) from refusal
+                return cls._notice(path, str(refusal))
+            raise OpenRefusedError.below(root, refusal) from refusal
 
     @property
     def path(self) -> str:
         """Return the path from the root."""
         return self._path
+
+    @property
+    def withheld(self) -> str:
+        """Return why the file is not shown; empty when it is."""
+        return self._withheld
 
     @property
     def element(self) -> PageElement:
@@ -110,7 +126,7 @@ class Page:
         )
 
     @classmethod
-    def _markdown(cls, found: RootedFile, root: Path, path: str) -> PageElement:
+    def _markdown(cls, found: RootedFile, root: Path, path: str) -> Self:
         data = found.read(_MARKDOWN_LIMIT)
         if cls._is_binary(data):
             return cls._binary(path, len(data))
@@ -120,12 +136,12 @@ class Page:
                 files_root=str(root), hidden=False, base=posixpath.dirname(path)
             ),
         )
-        return MarkdownElement(
-            id=cls._id(path), content=data.decode("utf-8-sig"), features=features
-        )
+        content = data.decode("utf-8-sig")
+        element = MarkdownElement(id=cls._id(path), content=content, features=features)
+        return cls(path, element)
 
     @classmethod
-    def _source(cls, found: RootedFile, path: str) -> PageElement:
+    def _source(cls, found: RootedFile, path: str) -> Self:
         data = found.read(_LOOK_LIMIT)
         if cls._is_binary(data):
             return cls._binary(path, len(data))
@@ -139,14 +155,15 @@ class Page:
         # A suffix is the repository's text; only a plain word may follow a fence.
         language = _LANGUAGES.get(suffix, suffix if suffix.isalnum() else "")
         newline = "" if not text or text.endswith("\n") else "\n"
-        return MarkdownElement(
+        element = MarkdownElement(
             id=cls._id(path),
             content=f"{fence}{language}\n{text}{newline}{fence}",
             features=MarkdownFeatures(fill=True),
         )
+        return cls(path, element)
 
     @classmethod
-    def _binary(cls, path: str, size: int) -> TextElement:
+    def _binary(cls, path: str, size: int) -> Self:
         if size < 1_000:
             shown = f"{size} bytes"
         elif size < 999_500:  # above this, kB would round to 1000
@@ -156,9 +173,9 @@ class Page:
         return cls._notice(path, f"Binary file, {shown}.")
 
     @classmethod
-    def _notice(cls, path: str, words: str) -> TextElement:
+    def _notice(cls, path: str, words: str) -> Self:
         # The path already stands above the page, so it is not said again.
-        return TextElement(id=cls._id(path), content=words)
+        return cls(path, TextElement(id=cls._id(path), content=words), words)
 
     @staticmethod
     def _id(path: str) -> str:
@@ -173,3 +190,13 @@ class Page:
         except UnicodeDecodeError:
             return True
         return False
+
+
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Where a person was, to return to when what came next cannot be shown."""
+
+    page: Page
+    selected: str
+    view: CheckoutView
+    is_loaded: bool  # False: nothing had been read, so ``page`` shows nothing

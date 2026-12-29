@@ -16,13 +16,24 @@
   seconds. It is off until you set it up:
   [the remote display guide](docs/guide-remote-display.md) has the steps. The
   tunnel still works.
+- Open any file or folder in Files by its path. Ask an agent to show you a
+  document, or run `lux-files open <path>`; add `#heading` to start at that
+  heading. Files outside a repository work too. Agents use the new `files_open`
+  tool and `/lux:files-open`, so you get the page itself, not a path to it. Your
+  home folder itself, and files directly in it, are not opened.
+- A dot marks a window that wants a look: on its Room's number, on its name in the
+  dock, or on its title. Opening something that is already open changes its page
+  and adds the dot; the window does not move. An agent sets it with
+  `worth_a_look` on `scene_show`.
+- A markdown document can start at a heading: set `start_at` to the heading's
+  slug. Update the Hub and Display together for protocol 0.18.
 - Play three in a row against your agent. Say "let's play tic-tac-toe" and a
   board opens in Lux; click a square and your X appears at once, then the agent
   answers with its own move. No program plays for it. With wake on, you never
   type between moves. Closing the board ends the game, and the agent knows.
 - A drawing can show what the user clicked without waiting for the agent: give it
   `marks` and a `pick_mark`. Update the Hub and Display together for protocol
-  0.17.
+  0.18.
 - An agent can learn that you closed its window. A window shown with
   `frame_lifetime: owned` and `frame_end_action: owner` closes at once and sends
   the agent a `lux.frame` event. Other windows still close without telling it.

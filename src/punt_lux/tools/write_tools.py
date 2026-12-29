@@ -96,14 +96,16 @@ def show(
     frame_ttl_seconds: float | None = None,
     frame_lifetime: Literal["detached", "owned"] = "detached",
     frame_end_action: Literal["hub_remove", "owner", "none"] = "hub_remove",
+    *,
+    worth_a_look: bool = False,
 ) -> str:
     """Show or replace your scene scene_id in the Lux window. elements is a list of
-    dicts; every element, children included, needs a kind and usually an id; the
-    lux:elements skill lists every kind, container, and frame option. title names
-    the scene; layout is single, rows, columns, or grid; the frame_* arguments
-    place it in a frame, one declaration per frame. Returns "shown:<scene_id>" once
-    the Hub accepts the scene, before it is drawn; an invalid scene or frame raises
-    a tool error.
+    dicts, each with a kind and usually an id; the lux:elements skill lists every
+    kind, container and frame option. title names the scene; layout is single,
+    rows, columns or grid; frame_* arguments place it in a frame, one declaration
+    per frame; worth_a_look dots the frame until looked at. Returns
+    "shown:<scene_id>" once the Hub accepts it, before it is drawn; an invalid
+    scene or frame raises a tool error.
     """
     request = RenderRequest.parse(
         {
@@ -111,6 +113,7 @@ def show(
             "elements": elements,
             "title": title,
             "layout": layout,
+            "worth_a_look": worth_a_look,
             "frame": {
                 "frame_id": frame_id,
                 "frame_title": frame_title,
