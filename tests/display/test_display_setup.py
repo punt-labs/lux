@@ -10,9 +10,8 @@ if TYPE_CHECKING:
 
     import pytest
 
-from imgui_bundle import hello_imgui
-
 from punt_lux.display import setup
+from punt_lux.display.keys.display_keys import DisplayKeys
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.monitor_work_area import MonitorWorkArea
 from punt_lux.display.setup import DisplaySetup
@@ -81,26 +80,17 @@ def test_background_fills_the_desktop_then_draws_idle(
 
 
 def test_post_init_watches_the_windows_keys(monkeypatch: pytest.MonkeyPatch) -> None:
-    watched: list[int] = []
+    watched: list[bool] = []
 
-    class FakeWindow:
-        def __init__(self, address: int) -> None:
-            self._address = address
-
-        def observe_keys(self, _observe: object) -> object:
-            watched.append(self._address)
-            return object()
-
-    def address() -> int:
-        return 7
+    def watch() -> None:
+        watched.append(True)
 
     def activate() -> None:
         pass
 
-    monkeypatch.setattr(hello_imgui, "get_glfw_window_address", address, raising=False)
+    monkeypatch.setattr(DisplayKeys, "watch_window", watch)
     monkeypatch.setattr(setup, "set_regular_activation_policy", activate)
-    monkeypatch.setattr(setup, "GlfwWindow", FakeWindow)
 
     DisplaySetup.post_init()
 
-    assert watched == [7]
+    assert watched == [True]

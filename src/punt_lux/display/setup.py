@@ -6,11 +6,9 @@ import logging
 from importlib import import_module
 from typing import TYPE_CHECKING, Any, Self
 
-from punt_lux.display.glfw_window import GlfwWindow
 from punt_lux.display.idle_screen import render_idle
 from punt_lux.display.keys.chord import Platform
 from punt_lux.display.keys.display_keys import DisplayKeys
-from punt_lux.display.keys.key_order import KeyOrder
 from punt_lux.display.keys.keymap_file import KeymapFile
 from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_host import MarkdownHost
@@ -36,9 +34,6 @@ if TYPE_CHECKING:
     from punt_lux.display.window_chrome import WindowChromeCommands
 
 logger = logging.getLogger(__name__)
-
-# GLFW holds only a callback's address, so each lives as long as the process.
-_KEY_CALLBACKS: list[object] = []
 
 
 class DisplaySetup:
@@ -159,16 +154,7 @@ class DisplaySetup:
     @staticmethod
     def post_init() -> None:
         set_regular_activation_policy()
-        DisplaySetup._order_keys()
-
-    @staticmethod
-    def _order_keys() -> None:
-        """Watch the window's keys ahead of the backend, installed by now."""
-        hello_imgui = import_module("imgui_bundle.hello_imgui")
-        # The imgui_bundle stub omits get_glfw_window_address.
-        runner: Any = hello_imgui
-        window = GlfwWindow(runner.get_glfw_window_address())
-        _KEY_CALLBACKS.append(window.observe_keys(KeyOrder().observe))
+        DisplayKeys.watch_window()
 
     @staticmethod
     def background(imgui: Any) -> None:

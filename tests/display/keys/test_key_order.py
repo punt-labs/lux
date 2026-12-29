@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from imgui_bundle import imgui
+from imgui_bundle import hello_imgui, imgui
 
 from punt_lux.display.keys import key_order
 
@@ -49,3 +49,31 @@ def test_modifiers_around_no_press_are_left_alone(queued: list[bool]) -> None:
     order.observe(_CTRL, _RELEASE)
 
     assert queued == []
+
+
+def test_watching_hooks_the_runners_window_and_keeps_the_callback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hooked: list[int] = []
+    callback = object()
+
+    class FakeWindow:
+        def __init__(self, address: int) -> None:
+            self._address = address
+
+        def observe_keys(self, _observe: object) -> object:
+            hooked.append(self._address)
+            return callback
+
+    def address() -> int:
+        return 7
+
+    kept: list[object] = []
+    monkeypatch.setattr(hello_imgui, "get_glfw_window_address", address, raising=False)
+    monkeypatch.setattr(key_order, "GlfwWindow", FakeWindow)
+    monkeypatch.setattr(key_order.KeyOrder, "_callbacks", kept)
+
+    key_order.KeyOrder.watch_window()
+
+    assert hooked == [7]
+    assert kept == [callback]

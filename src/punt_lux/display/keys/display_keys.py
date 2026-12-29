@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, final
 from punt_lux.display.keys.display_command import DisplayCommand
 from punt_lux.display.keys.display_commands import DisplayCommands
 from punt_lux.display.keys.key_dispatch import KeyDispatch, TileSink
+from punt_lux.display.keys.key_order import KeyOrder
 from punt_lux.display.keys.keys_panel import KeysPanel
 from punt_lux.display.keys.keys_table import KeysTable
 from punt_lux.display.keys.panel_tiles import ClosingPanel, PanelTiles
@@ -100,6 +101,11 @@ class DisplayKeys:
         self._performance = performance
         self._panel = KeysPanel(KeysTable(layout.listing()))
         return self
+
+    @staticmethod
+    def watch_window() -> None:
+        """Keep each key press with its modifiers. Call it once the window is up."""
+        KeyOrder.watch_window()
 
     def open_panel(self) -> None:
         """Show the Keys panel, in front of everything else."""

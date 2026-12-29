@@ -9,9 +9,12 @@ ImGui split there, so each press is read with the modifiers it was struck with.
 
 from __future__ import annotations
 
-from typing import Self, final
+from importlib import import_module
+from typing import Any, ClassVar, Self, final
 
 from imgui_bundle import imgui
+
+from punt_lux.display.glfw_window import GlfwWindow
 
 __all__ = ["KeyOrder"]
 
@@ -24,6 +27,9 @@ _SPLIT = imgui.Key.app_back
 class KeyOrder:
     """Watch GLFW's key events, in order, ahead of ImGui's backend."""
 
+    # GLFW holds only a callback's address, so each lives as long as the process.
+    _callbacks: ClassVar[list[object]] = []
+
     _is_press_unsplit: bool
     __slots__ = ("_is_press_unsplit",)
 
@@ -31,6 +37,14 @@ class KeyOrder:
         self = super().__new__(cls)
         self._is_press_unsplit = False
         return self
+
+    @classmethod
+    def watch_window(cls) -> None:
+        """Watch the window's keys ahead of the backend, installed by now."""
+        # The imgui_bundle stub omits get_glfw_window_address.
+        runner: Any = import_module("imgui_bundle.hello_imgui")
+        window = GlfwWindow(runner.get_glfw_window_address())
+        cls._callbacks.append(window.observe_keys(cls().observe))
 
     def observe(self, key: int, action: int) -> None:
         """Note one GLFW key event before the backend queues it for ImGui."""
