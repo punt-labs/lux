@@ -265,6 +265,10 @@
 - A program that builds a new Lux client for each update no longer loses the
   update it made while Lux was restarting, and a client that stays open
   follows Lux to a new port.
+- Terminal mouse clicks now reach the row and column you see, including
+  controls at the bottom of Textual applications and cells drawn at fractional
+  font sizes. Programs that request pixel tracking also receive motion inside
+  a cell.
 - Typing keeps going to your terminal after you click a document, table, picture
   or button. Before, the click swallowed it until you clicked the terminal again.
   Ctrl+C reaches the terminal too, unless the frame you clicked shows selected

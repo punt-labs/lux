@@ -157,7 +157,7 @@ class KeyEncoding:
 class MouseEvents:
     _encoder: Pointer[Pointer[GhosttyMouseEncoderImpl]]
     _buttons_down: int
-    _last_cell: tuple[int, int] | None
+    _last_cell: tuple[bool, int, int] | None
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -183,12 +183,11 @@ class MouseEvents:
         emit: Callable[[int], bool],
     ) -> None:
         self._buttons(frame, term, out, out_len, emit)
-        cell = (int(frame.x // frame.cell_w), int(frame.y // frame.cell_h))
+        pixels = term.mode(1016)
+        cell = (pixels, *frame.program_position(pixels=pixels))
         if cell != self._last_cell:
             self._last_cell = cell
-            held = next(
-                (b for _, b in _MOUSE_BUTTONS if self._buttons_down & (1 << b)), 0
-            )
+            held = self._held_button()
             emit(
                 self._encode(
                     lib.GHOSTTY_MOUSE_ACTION_MOTION, held, frame, term, out, out_len
@@ -211,6 +210,9 @@ class MouseEvents:
                         out_len,
                     )
                 )
+
+    def _held_button(self) -> int:
+        return next((b for _, b in _MOUSE_BUTTONS if self._buttons_down & (1 << b)), 0)
 
     def _buttons(
         self,
@@ -266,14 +268,15 @@ class MouseEvents:
                 lib.ghostty_mouse_event_set_button(ev, button)
             lib.ghostty_mouse_event_set_mods(ev, KeyboardEvents.modifiers())
             pos = ffi.new("GhosttyMousePosition*")
-            pos.x, pos.y = frame.x, frame.y
+            width, height = Terminal.CELL_PIXELS
+            pos.x, pos.y = frame.program_position(pixels=term.mode(1016))
             lib.ghostty_mouse_event_set_position(ev, pos[0])
             encoder = self._encoder[0]
             lib.ghostty_mouse_encoder_setopt_from_terminal(encoder, handle(term))
             size = init_sized("GhosttyMouseEncoderSize")
-            size.screen_width = int(frame.cols * frame.cell_w)
-            size.screen_height = int(frame.rows * frame.cell_h)
-            size.cell_width, size.cell_height = int(frame.cell_w), int(frame.cell_h)
+            size.screen_width = frame.cols * width
+            size.screen_height = frame.rows * height
+            size.cell_width, size.cell_height = width, height
             lib.ghostty_mouse_encoder_setopt(
                 encoder, lib.GHOSTTY_MOUSE_ENCODER_OPT_SIZE, size
             )
