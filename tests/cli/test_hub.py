@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from typer.testing import CliRunner
 
 from punt_lux.cli.__main__ import app
+from punt_lux.service import HubServiceManager
+from punt_service._port_guard import PortGuard
+from tests.service._fake_launchd import FakeLaunchd
 
 runner = CliRunner()
 
@@ -128,3 +133,28 @@ class TestHubInstall:
             result = runner.invoke(app, ["hub", "install"])
         assert result.exit_code == 0
         assert "luxd running on port 8430." in result.output
+
+    def test_a_missing_program_is_one_line_on_stderr_and_exit_1(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("PATH", str(tmp_path))
+        with FakeLaunchd().patched(tmp_path), patch.object(PortGuard, "guard"):
+            result = runner.invoke(app, ["hub", "install"])
+        assert result.exit_code == 1
+        assert result.stderr == (
+            f"Cannot find luxd-hub binary in {tmp_path / '.local/bin'} or on your "
+            "PATH. If it is installed, add its folder to PATH and try again. "
+            "If not, install it first.\n"
+        )
+        assert result.stdout == ""
+        assert isinstance(result.exception, SystemExit)
+
+    @pytest.mark.parametrize("verb", ["install", "uninstall"])
+    def test_a_file_that_cannot_be_changed_is_one_line_on_stderr_and_exit_1(
+        self, verb: str
+    ) -> None:
+        denied = PermissionError("the plist is read-only")
+        with patch.object(HubServiceManager, verb, side_effect=denied):
+            result = runner.invoke(app, ["hub", verb])
+        assert result.exit_code == 1
+        assert result.stderr == "the plist is read-only\n"

@@ -33,13 +33,21 @@ __all__ = ["hub_app"]
 @hub_app.command("install")
 def install() -> None:
     """Register luxd as a system service (launchd on macOS, systemd on Linux)."""
-    typer.echo(HubServiceManager().install())
+    try:
+        typer.echo(HubServiceManager().install())
+    except (RuntimeError, OSError) as exc:  # service errors; unwritable files
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
 
 
 @hub_app.command("uninstall")
 def uninstall() -> None:
     """Remove the luxd system service registration."""
-    typer.echo(HubServiceManager().uninstall())
+    try:
+        typer.echo(HubServiceManager().uninstall())
+    except OSError as exc:  # the plist or unit file cannot be deleted
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
 
 
 @hub_app.command("start")

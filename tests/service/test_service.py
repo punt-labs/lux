@@ -47,9 +47,12 @@ class TestDetectPlatform:
 
 
 class TestHubSpecExecArgs:
-    def test_raises_when_binary_missing(self, tmp_path: Path):
+    def test_raises_when_binary_missing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
         fake_home = tmp_path / "home"
         fake_home.mkdir()
+        monkeypatch.setenv("PATH", str(tmp_path))
         with (
             patch("punt_service.service_spec.Path.home", return_value=fake_home),
             pytest.raises(RuntimeError, match="Cannot find luxd-hub binary"),
