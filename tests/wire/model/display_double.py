@@ -26,7 +26,7 @@ from punt_lux.wire.model import (
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Buffer, Callable, Generator
 
     from punt_lux.wire.model import Message
 
@@ -124,10 +124,9 @@ class Peer:
 
 
 @final
-class FlakySocket:
+class FlakySocket(socket.socket):
     """A socket that fails or times out its next ``send`` when told to."""
 
-    _sock: socket.socket
     _active: int
     _guard: threading.Lock
     fail_next_send: bool
@@ -136,9 +135,12 @@ class FlakySocket:
     reader_overlaps: int
     _reading: int
 
-    def __new__(cls, sock: socket.socket) -> Self:
-        self = super().__new__(cls)
-        self._sock = sock
+    @classmethod
+    def over(cls, sock: socket.socket) -> Self:
+        """Take over ``sock``'s connection; ``sock`` itself is then closed."""
+        timeout = sock.gettimeout()
+        self = cls(sock.family, sock.type, sock.proto, fileno=sock.detach())
+        self.settimeout(timeout)
         self._active = 0
         self._guard = threading.Lock()
         self.fail_next_send = False
@@ -148,7 +150,7 @@ class FlakySocket:
         self._reading = 0
         return self
 
-    def send(self, data: bytes | memoryview) -> int:
+    def send(self, data: Buffer, flags: int = 0, /) -> int:
         """Raise once, if told to, before writing anything; else send what fits."""
         if (
             self.time_out_next_send
@@ -160,9 +162,9 @@ class FlakySocket:
             msg = "the socket fell over"
             raise OSError(msg)
         with self._exclusive():
-            return self._sock.send(data)
+            return super().send(data, flags)
 
-    def recv(self, size: int) -> bytes:
+    def recv(self, size: int, flags: int = 0, /) -> bytes:
         """Read, counting a read that overlaps a write (a TLS socket forbids it)."""
         with self._guard:
             self._reading += 1
@@ -170,7 +172,7 @@ class FlakySocket:
                 self.reader_overlaps += 1
         try:
             with self._exclusive():
-                return self._sock.recv(size)
+                return super().recv(size, flags)
         finally:
             with self._guard:
                 self._reading -= 1
@@ -187,9 +189,6 @@ class FlakySocket:
         finally:
             with self._guard:
                 self._active -= 1
-
-    def __getattr__(self, name: str) -> object:
-        return getattr(self._sock, name)
 
 
 @final
@@ -211,11 +210,11 @@ class Display:
         """Hand the Hub one end of a new pair."""
         ours, theirs = socket.socketpair()
         self.dials += 1
-        flaky = FlakySocket(ours)
+        flaky = FlakySocket.over(ours)
         self.sockets.append(flaky)
         self.peers.append(Peer(theirs))
         return HandshakeResult(
-            sock=flaky,  # type: ignore[arg-type]  # a socket for every use the link makes
+            sock=flaky,
             endpoint=f"pair-{self.dials}",
             ready=ReadyMessage(),
         )

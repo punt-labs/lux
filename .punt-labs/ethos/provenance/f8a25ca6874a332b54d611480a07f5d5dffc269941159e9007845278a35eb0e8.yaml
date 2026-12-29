@@ -1,0 +1,47 @@
+schema_version: 1
+branch_head: 5dcea17c08b1a7bf8617aa5931342316c1b18c11
+base: 5dcea17c08b1a7bf8617aa5931342316c1b18c11
+missions:
+    - m-2026-12-29-016
+    - m-2026-12-29-021
+    - m-2026-12-29-026
+associations:
+    - mission: m-2026-12-29-016
+      delegation: d-2026-12-29-048
+    - mission: m-2026-12-29-021
+      delegation: d-2026-12-29-054
+    - mission: m-2026-12-29-026
+      delegation: d-2026-12-29-070
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-29-016/contract.yaml
+      sha256: 51eaee5ea0dc53f07c7b95b07783b2bb8feeab314e5ef3382cb85d50958b498a
+    - path: .punt-labs/ethos/missions/m-2026-12-29-016/corrections.yaml
+      sha256: b709926dda6989c05c903ad6138bf4b94a85b88bfddac3ce3edc65cfaa77d047
+    - path: .punt-labs/ethos/missions/m-2026-12-29-016/delegations/d-2026-12-29-048/record.yaml
+      sha256: b9879e0fc00e4802ef119c64431648d3f9f93c011bf61dac09aa8f537ba3a119
+    - path: .punt-labs/ethos/missions/m-2026-12-29-016/results.yaml
+      sha256: 7376fa18306db9fe56e60464a8b886ab1c2450f780dd69c885d6a863d70bfd56
+    - path: .punt-labs/ethos/missions/m-2026-12-29-021/contract.yaml
+      sha256: f31e9e7a5b2b162558c45b811854458c1f4012adde91bb5ecd696cd5ba02312f
+    - path: .punt-labs/ethos/missions/m-2026-12-29-021/corrections.yaml
+      sha256: 7f556f19a2548b764df82528e6c0e529fe7899a2a12b97aa766701acdc85d7c8
+    - path: .punt-labs/ethos/missions/m-2026-12-29-021/delegations/d-2026-12-29-054/record.yaml
+      sha256: 57db5c83e3585e85e50df3efc567e4683d7a281afe7712b77f7954ac011286c6
+    - path: .punt-labs/ethos/missions/m-2026-12-29-021/results.yaml
+      sha256: 9bef758c28a0732024c06c5aed51c0661ee459956d44886984e7db8571146c10
+    - path: .punt-labs/ethos/missions/m-2026-12-29-026/contract.yaml
+      sha256: a2b6407740080cca81eb17ed54f67f95fba127eb680b804227f86b1f4e463022
+    - path: .punt-labs/ethos/missions/m-2026-12-29-026/corrections.yaml
+      sha256: 4c7ffbab73e0ebbda5ee22ee52344b3676711bf35ffe5d3cd89790e18d449f84
+    - path: .punt-labs/ethos/missions/m-2026-12-29-026/delegations/d-2026-12-29-070/record.yaml
+      sha256: 110cb196dffc5403f28b4804e8f5265303d68c419010300850bbe0a80b8d6409
+    - path: .punt-labs/ethos/missions/m-2026-12-29-026/results.yaml
+      sha256: 339a867480956387cf9d03db27ca539a83e276b05e43b39906883c8179ddc60e
+summaries:
+    - mission: m-2026-12-29-016
+      sha256: 15f932cdd364fc47517d6c32dada1b9d76b0f27a2dbf00302efdea25177445b6
+    - mission: m-2026-12-29-021
+      sha256: f9e4dfe9ed348c7f8797a37b147eb36948eb876c6d1102f8b70805dc9481f738
+    - mission: m-2026-12-29-026
+      sha256: a7f6299a7d33b764f9d9365e907019fdc463af0264308b1111a692d2d7fb26a3
+sources: []

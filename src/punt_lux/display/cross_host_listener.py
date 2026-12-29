@@ -29,6 +29,7 @@ from typing import Literal, Self, final
 
 from punt_lux.display.nonblocking import Nonblocking
 from punt_lux.kernel.first_report import FirstReport
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.trust.tcp_liveness import TcpLiveness
 
 logger = logging.getLogger(__name__)
@@ -107,7 +108,8 @@ class _PendingHandshake:
         closed the same as an expired deadline.
         """
         try:
-            self._sock.do_handshake()
+            with TLS_CALL:  # the connection thread serves every other link
+                self._sock.do_handshake()
         except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
             return "pending"
         except (ssl.SSLError, OSError) as exc:
@@ -410,7 +412,7 @@ class CrossHostListener:
                 continue
             del self._pending[fd]
             if outcome == "ready":
-                self._refusals.forget()  # a later failure is news again
+                self._refusals.recovered()
                 ready.append(pending.sock)
             else:
                 self._report(pending.peer, pending.failure)
@@ -419,7 +421,7 @@ class CrossHostListener:
         return ready
 
     def _report(self, peer: str, reason: str) -> None:
-        """Log a refused peer once, however often it retries the same way."""
+        """Report a refused peer, without a line for each retry."""
         self._refusals.report(
             (peer, reason), "cross-host handshake with %s failed: %s", peer, reason
         )

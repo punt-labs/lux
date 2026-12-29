@@ -980,8 +980,8 @@ class TestTheWriter:
 
         def jam(this: FlakySocket, _data: bytes) -> int:
             stuck.set()
-            this._sock.setblocking(True)  # a kernel send the deadline cannot cut
-            this._sock.sendall(b"x" * (64 << 20))  # the peer never reads it
+            this.setblocking(True)  # a kernel send the deadline cannot cut
+            this.sendall(b"x" * (64 << 20))  # the peer never reads it
             return 0
 
         monkeypatch.setattr(FlakySocket, "send", jam)
@@ -1018,7 +1018,7 @@ class TestTheWriter:
             "long", [TextElement(id="t", content="x" * (512 << 10))]
         )
 
-        with SteadyDrain(display.peer.raw, display.sockets[-1]._sock):
+        with SteadyDrain(display.peer.raw, display.sockets[-1]):
             writing = Call(lambda: generation.send(big))
             time.sleep(0.2)  # the writer holds the lock and is moving bytes
             display.peer.send(AcceptedMessage(seq=1))  # readable: the drain waits
@@ -1205,7 +1205,7 @@ class TestTheWriter:
         with pytest.raises(RuntimeError, match="suspect book"):
             link._connection._capture(generation, "hub")  # test seam: the one door
 
-        assert display.sockets[-1]._sock.fileno() == -1  # the socket was released
+        assert display.sockets[-1].fileno() == -1  # the socket was released
 
 
 # Scheduling slack on top of a deadline: the deadline is a ceiling, not an alarm clock.
@@ -1227,7 +1227,7 @@ class TestABoundedWrite:
             "steady", [TextElement(id="t", content="x" * (192 << 10))]
         )
 
-        with SteadyDrain(display.peer.raw, display.sockets[-1]._sock):
+        with SteadyDrain(display.peer.raw, display.sockets[-1]):
             began = time.monotonic()
             writing = Call(lambda: generation.send(scene))
             assert writing.wait(30.0), "the steady write did not end"
@@ -1250,7 +1250,7 @@ class TestABoundedWrite:
             "long", [TextElement(id="t", content="x" * (512 << 10))]
         )
 
-        with SteadyDrain(display.peer.raw, display.sockets[-1]._sock):
+        with SteadyDrain(display.peer.raw, display.sockets[-1]):
             writing = Call(lambda: generation.send(big))
             time.sleep(0.1)
             began = time.monotonic()
@@ -1297,7 +1297,7 @@ class TestABoundedWrite:
             "long", [TextElement(id="t", content="x" * (512 << 10))]
         )
 
-        with SteadyDrain(display.peer.raw, display.sockets[-1]._sock):
+        with SteadyDrain(display.peer.raw, display.sockets[-1]):
             writing = Call(lambda: generation.send(big))
             time.sleep(window + 0.1)  # past D from the start, nothing incoming
             assert not writing.done, "the premise: the write is still going"

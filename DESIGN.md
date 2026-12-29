@@ -13305,3 +13305,43 @@ from before this change reports no age, so all its terminals start paused, new
 ones included, until it is restarted on new code; sessions it carries over stay
 of unknown age. A terminal opened within one network round trip of the Display
 starting may be taken for an older one.
+
+## DES-172: A Failed TLS Call Clears Its Error Before the Thread Serves Another Link
+
+**Status:** ACCEPTED (PL-2795, 2026-12-29). Builds on DES-090 and DES-169. Code:
+`kernel/tls_residue.py`.
+
+**Problem.** OpenSSL keeps errors in one queue per thread. When a TLS write fails
+because the peer has gone, CPython raises the error but leaves it in the queue.
+Every other TLS socket on that thread that is only waiting for data then raises the
+old error instead of asking to wait. On 2026-12-28 one broken link between two
+machines ended every later terminal link, each 5 to 7 seconds after it opened, until
+the Hub was restarted. The Hub dials on another thread, so nothing on its event loop
+ever emptied the queue.
+
+**Decision.** Every handshake, read and write of a TLS socket on a thread that
+serves other links runs inside `with TLS_CALL:`. When the call raises a real error,
+the guard starts a handshake over memory buffers, which empties the queue, and lets
+the error go on unchanged. Asking to wait is not an error. New code that touches a
+TLS socket on such a thread must use the guard too.
+
+**Cost.** About 120 ns for a call that succeeds and 0.1 ms for one that fails, on
+connection threads and never on the paint path.
+
+**In the log.** `FirstReport` says a condition when it is new and again every ten
+minutes, so a link that has failed for hours still shows. Failures are news again only
+once a link has lasted 60 seconds; one that connects just to fail would otherwise warn
+at every attempt. A condition not seen for ten minutes gives up its place to a new one.
+A link that will not open is a warning. The end of a terminal link in use is one line
+of information that names the side and the cause: closing a window while its program
+prints resets the link, and the Hub cannot tell that from a fault. A Display that is
+not connected is information too, since it may be switched off on purpose.
+
+**Closing.** The Hub shuts down the plain socket under a TLS link, not the TLS one.
+Python's `SSLSocket.shutdown` drops the encryption before the connection ends, so a
+send on another thread in between would leave unencrypted.
+
+**Rejected.** *Restarting the link's thread:* it drops the healthy links as well. *A
+thread per link:* more threads, and the next shared use brings the fault back.
+*Calling OpenSSL's own clear function:* Python does not expose it, and loading the
+right library by hand differs by platform.

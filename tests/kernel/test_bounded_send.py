@@ -6,12 +6,16 @@ import errno
 import socket
 import ssl
 import time
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from punt_lux.kernel.bounded_send import BoundedSend, TornStreamError
 from punt_lux.kernel.progress_clock import ProgressClock
+from tests.kernel.test_tls_residue import TlsLinks
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _FakeSocket:
@@ -349,3 +353,23 @@ class TestSendWhileProgressing:
                 clock,
                 0.01,
             )
+
+
+def test_a_send_to_a_dead_tls_peer_leaves_the_other_links_waiting(
+    tmp_path: Path,
+) -> None:
+    links = TlsLinks(tmp_path)
+    try:
+        healthy, _ = links.pair()
+        dead, dead_peer = links.pair()
+        dead_peer.close()
+
+        with pytest.raises(BrokenPipeError):
+            for _ in range(100):
+                BoundedSend().send(dead, b"y" * 100, time.monotonic() + 1.0)
+                time.sleep(0.01)
+
+        with pytest.raises(ssl.SSLWantReadError):
+            healthy.recv(1)
+    finally:
+        links.close()

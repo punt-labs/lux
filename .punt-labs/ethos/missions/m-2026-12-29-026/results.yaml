@@ -1,0 +1,128 @@
+results:
+    - mission: m-2026-12-29-026
+      round: 1
+      created_at: "2026-12-29T17:44:45Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/kernel/first_report.py
+          added: 39
+          removed: 9
+        - path: packages/punt-lux-client/src/punt_lux/kernel/tls_residue.py
+          added: 9
+          removed: 2
+        - path: src/punt_lux/display/connection/redial_policy.py
+          added: 8
+          removed: 3
+        - path: src/punt_lux/display/connection/terminal_link.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/display/cross_host_listener.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/hub/cross_host_connector.py
+          added: 5
+          removed: 3
+        - path: src/punt_lux/hub/dial_socket.py
+          added: 5
+          removed: 4
+        - path: src/punt_lux/hub/disconnected_retry.py
+          added: 18
+          removed: 17
+        - path: src/punt_lux/hub/replicator.py
+          added: 15
+          removed: 14
+        - path: src/punt_lux/hub/terminal_tunnel.py
+          added: 88
+          removed: 25
+        - path: src/punt_lux/pty/refusal_log.py
+          added: 2
+          removed: 2
+        - path: tests/display/connection/test_redial_policy.py
+          added: 23
+          removed: 0
+        - path: tests/display/connection/test_terminal_link.py
+          added: 30
+          removed: 0
+        - path: tests/display/test_cross_host_listener.py
+          added: 51
+          removed: 0
+        - path: tests/hub/test_dial_socket_close.py
+          added: 92
+          removed: 0
+        - path: tests/hub/test_terminal_tunnel.py
+          added: 81
+          removed: 5
+        - path: tests/integration/test_dead_tls_peer.py
+          added: 4
+          removed: 4
+        - path: tests/kernel/test_first_report.py
+          added: 53
+          removed: 14
+        - path: tests/kernel/test_tls_residue.py
+          added: 12
+          removed: 0
+        - path: tests/wire/model/test_cross_host_connector.py
+          added: 70
+          removed: 0
+        - path: tests/wire/model/test_disconnected_retry.py
+          added: 16
+          removed: 13
+      evidence:
+        - name: 'touched test files on HEAD: 126 passed (.tmp/tls3-pass.xml)'
+          status: pass
+        - name: 'new tests on old sources: 18 failed (.tmp/tls3-fail-on-old-code.xml)'
+          status: pass
+        - name: 'point 1 before the fix: assert b''SCENE-TEXT'' not in b''SCENE-TEXT'''
+          status: pass
+        - name: ruff, mypy, npx pyright on touched files
+          status: pass
+        - name: 'timing of send, receive and paint: not measured'
+          status: skip
+      prose: |
+        Full account in .tmp/report-tls-3.md, including failing lines per point,
+        the ratchet rises to accept, and one forbidden git restore --staged.
+        Commits cf9cd2f2b, 1b511abb3, 96af493c3, 7d4bfda97, ce16d440d.
+    - mission: m-2026-12-29-026
+      round: 2
+      created_at: "2026-12-29T17:54:56Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/kernel/first_report.py
+          added: 13
+          removed: 6
+        - path: packages/punt-lux-client/src/punt_lux/kernel/tls_residue.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/hub/disconnected_retry.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/hub/terminal_tunnel.py
+          added: 40
+          removed: 8
+        - path: tests/hub/test_terminal_tunnel.py
+          added: 76
+          removed: 7
+        - path: tests/kernel/test_first_report.py
+          added: 13
+          removed: 0
+        - path: tests/wire/model/test_disconnected_retry.py
+          added: 2
+          removed: 2
+      evidence:
+        - name: new tests failed before the change (.tmp/tls4-fail.xml)
+          status: pass
+        - name: 45 of 45 in touched test files (.tmp/tls4-pass.xml)
+          status: pass
+        - name: ruff, mypy, npx pyright on touched files
+          status: pass
+        - name: 'terminal_tunnel.py module size within the 300 cap: 313'
+          status: fail
+      open_questions:
+        - terminal_tunnel.py is 313 against a cap of 300. Split _Leg and _LegLostError into a new module (outside the write set)?
+      prose: |
+        All four fixes done; see .tmp/report-tls-4.md.
+        Commits 8f19d31ee, eafc8c64a, 785b470f4.

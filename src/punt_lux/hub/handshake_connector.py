@@ -27,6 +27,7 @@ from punt_lux.hub.hub_instance import HubInstance
 from punt_lux.hub.ready_handshake import ReadyHandshake
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.kernel.send_timeout import set_send_timeout
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.wire.model import ConnectMessage, send_message
 from punt_lux.wire.model.hub_id import HubId
@@ -128,7 +129,8 @@ class HandshakeConnector:
         if not self._name:
             return False
         try:
-            send_message(sock, self._connect_message(self._name), seq=1)
+            with TLS_CALL:
+                send_message(sock, self._connect_message(self._name), seq=1)
         except (OSError, ValueError) as exc:
             sock.close()
             err = f"ConnectMessage failed after handshake: {exc}"

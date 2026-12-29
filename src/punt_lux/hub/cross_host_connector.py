@@ -30,6 +30,7 @@ from punt_lux.hub.handshake_outcome import (
 )
 from punt_lux.kernel.first_report import FirstReport
 from punt_lux.kernel.send_timeout import set_send_timeout
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.trust.tcp_liveness import TcpLiveness
 from punt_lux.wire.model.hub_id import HubId
 
@@ -197,12 +198,12 @@ class CrossHostConnector:
         except OSError as exc:
             msg = f"lost the display at {endpoint} during the handshake: {exc}"
             raise DisplayNotConnectedError(msg) from exc
-        self._refusals.forget()
+        self._refusals.recovered()
         self._closes.connected()
         return result
 
     def _refused(self, msg: str) -> DisplayNotConnectedError:
-        """Report a certificate refusal once, and return the error to raise."""
+        """Report a certificate refusal, and return the error to raise."""
         # Nothing above logs a failure to connect, so the cause is said here.
         self._refusals.report(msg, "%s", msg)
         return DisplayNotConnectedError(msg)
@@ -240,7 +241,8 @@ class CrossHostConnector:
                 last_exc = exc
                 continue
             try:
-                tls.connect(sockaddr)
+                with TLS_CALL:  # the handshake, on a thread other links share
+                    tls.connect(sockaddr)
             except (OSError, ssl.SSLError) as exc:
                 tls.close()  # tls owns raw now -- one close frees the fd
                 last_exc = exc

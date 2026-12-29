@@ -25,6 +25,7 @@ from punt_lux.hub.dial_writer import DialWriter
 from punt_lux.hub.drain_result import CutShort, Drained, DrainIncompleteError
 from punt_lux.hub.socket_line import SocketLine
 from punt_lux.kernel.send_timeout import SEND_TIMEOUT_CEILING_SECONDS
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.wire.model import FrameReader
 from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 
@@ -191,7 +192,8 @@ class DialSocket:
         sock = self._dial.sock
         sock.settimeout(0.0)
         try:
-            chunk = sock.recv(_READ_CHUNK) + self._decrypted_backlog()
+            with TLS_CALL:
+                chunk = sock.recv(_READ_CHUNK) + self._decrypted_backlog()
             if chunk:
                 self._line.moved()
             return Drained.holding(chunk) if chunk else Drained.end()
@@ -221,12 +223,13 @@ class DialSocket:
         """Wake whoever is blocked on the socket, then release it; never raises.
 
         ``shutdown`` first, so a reader blocked in ``recv`` and a writer blocked in a
-        send are both woken; then ``close``. On a TLS socket ``shutdown`` is the
-        raw socket's, never ``unwrap``, which blocks on a peer that has stopped
-        reading.
+        send are both woken; then ``close``. The shutdown is the plain socket's even
+        on a TLS socket: ``SSLSocket.shutdown`` drops the TLS state before TCP goes
+        down, so a send on another thread in between would leave in the clear, and
+        ``unwrap`` blocks on a peer that has stopped reading.
         """
         with contextlib.suppress(OSError):
-            self._dial.sock.shutdown(socket.SHUT_RDWR)
+            socket.socket.shutdown(self._dial.sock, socket.SHUT_RDWR)
         with contextlib.suppress(OSError):
             self._dial.sock.close()
 

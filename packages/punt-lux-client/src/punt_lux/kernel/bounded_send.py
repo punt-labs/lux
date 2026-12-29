@@ -25,6 +25,8 @@ import ssl
 import time
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.kernel.tls_residue import TLS_CALL
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -97,7 +99,8 @@ class BoundedSend:
         offset = 0
         while offset < len(view):
             try:
-                sent = sock.send(view[offset:])
+                with TLS_CALL:
+                    sent = sock.send(view[offset:])
             except _RETRY_ERRORS as exc:
                 wants_read = isinstance(exc, ssl.SSLWantReadError)
                 if self._wait_ready(sock, due(), for_read=wants_read):

@@ -1,0 +1,121 @@
+results:
+    - mission: m-2026-12-29-021
+      round: 1
+      created_at: "2026-12-29T16:46:06Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/connection/client_writer.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/connection/record_reader.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/connection/terminal_link.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/hub/handshake_connector.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/hub/ready_handshake.py
+          added: 3
+          removed: 1
+        - path: tests/display/connection/test_client_writer.py
+          added: 23
+          removed: 0
+        - path: tests/display/connection/test_record_reader.py
+          added: 15
+          removed: 0
+        - path: tests/display/connection/test_terminal_link.py
+          added: 18
+          removed: 0
+        - path: tests/display/test_cross_host_listener.py
+          added: 47
+          removed: 1
+        - path: tests/integration/test_dead_tls_peer.py
+          added: 500
+          removed: 0
+      evidence:
+        - name: five dead-peer tests failed with BrokenPipeError before the fix, pass after
+          status: pass
+        - name: two-Hub real TLS test fails with guard disabled, passes enabled in under 10 s
+          status: pass
+        - name: ruff, format, mypy, OO and coupling ratchets
+          status: pass
+        - name: 'tests/hub: one order-dependent name test failed in the full folder, passes alone'
+          status: fail
+      open_questions:
+        - test_hub_lifespan remembered-name test failed once in the full tests/hub run; not diagnosed
+      prose: |
+        # PL-2795: Display half of the stale TLS error
+
+        Result: one dead TLS connection no longer drops the Display's other links. Commits
+        `b07dafb90`, `cd10fe34e`, `c25321bf5` on `fix/stale-tls-error`, not pushed.
+
+        ## Change
+
+        `with TLS_CALL:` added at five places:
+
+        - Display: `client_writer.py` send, `record_reader.py` read, `terminal_link.py` spare check.
+        - Hub dialling thread: `handshake_connector.py` Connect send, `ready_handshake.py` Ready read.
+          Both left an error that broke the thread's other links when the call failed.
+
+        A failed server-side handshake leaves nothing behind: reset, broken pipe, garbage and early
+        EOF were each run. `cross_host_listener.py` is unchanged.
+
+        ## Failing, then passing
+
+        Before the fix, all five failed with `BrokenPipeError: [Errno 32] Broken pipe` on the healthy
+        link or the next read:
+
+        - `test_a_dead_tls_client_leaves_the_others_waiting`
+        - `test_a_failed_tls_read_leaves_the_other_clients_reading`
+        - `test_a_dead_tls_spare_leaves_the_other_links_waiting`
+        - `test_a_failed_identity_send_leaves_the_other_links_waiting`
+        - `test_a_failed_ready_read_leaves_the_other_links_waiting`
+
+        After the fix all five pass. The four `test_a_failed_server_handshake_...` cases pass with no
+        source change.
+
+        ## Whole system
+
+        `tests/integration/test_dead_tls_peer.py::test_cutting_one_hub_leaves_the_other_connected_and_it_returns`:
+        a real Display connection loop and TLS listener, two Hub processes (scene link and terminal
+        tunnel each), a TCP forwarder that resets one Hub's connections three times with writes
+        queued. The terminal daemon is an echo server.
+
+        - Guard disabled (`-p no_tls_call`, Display process only): FAILED,
+          `assert lost == []`, `Left contains 3 more items`, each the kept Hub's `TerminalDown`
+          (`[Errno 104] Connection reset by peer`).
+        - Guard enabled: passed in 6.9, 7.0 and 9.8 s on the last three runs.
+
+        The test fixes the Hubs' machine name, so no DNS answer decides the certificate check.
+
+        ## Checks
+
+        - `tests/display/connection`, `test_cross_host_listener.py`, `test_tls_residue.py`: pass.
+        - `tests/hub` + `test_cross_host_connector.py`: one failure,
+          `test_a_restarted_hub_declares_the_remembered_name_without_waiting`
+          (`'pembroke' == 'okinos.example'`). `test_hub_lifespan.py` alone passes (18). It touches no
+          code changed here; it looks order-dependent. I did not diagnose it or run it on the base.
+        - ruff, format, mypy (`src` and touched tests): pass. OO and coupling updates: verdict pass.
+        - A wider run of `tests/display tests/hub` together was killed by the system for low memory
+          at about 75%. `tests/display` outside the files above was not completed.
+
+        ## Timings
+
+        Guard on a call that succeeds: 139 ns against 18 ns for an empty call (about 120 ns added).
+        It runs on connection threads, not the paint path.
+
+        ## Ratchet, within caps, for the leader
+
+        `terminal_link.py` max and average LCOM 0.076 to 0.237, efferent coupling 4 to 5, module size
+        191 to 193. Small size and coupling rises in the other four source files. No bless was run.
+
+        ## Not tested
+
+        - No running Hub daemon or Display window, no second machine, no real network outage.
+        - macOS and other OpenSSL versions; `make check`, the full integration and e2e tiers.
+        - pyright; paint and tool-call timing end to end.
+        - The thread `display/pinned_fetch.py` HTTPS calls run on.
