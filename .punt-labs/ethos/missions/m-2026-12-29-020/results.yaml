@@ -1,0 +1,36 @@
+results:
+    - mission: m-2026-12-29-020
+      round: 1
+      created_at: "2026-12-29T16:08:27Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/renderers/imgui/button.py
+          added: 18
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/checkbox.py
+          added: 10
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/column_sizing.py
+          added: 7
+          removed: 0
+        - path: tests/display/test_group_columns_real_imgui.py
+          added: 64
+          removed: 0
+      evidence:
+        - name: 'before the fix: painted_whole failed, assert {''b'': 84.0} == {} (button), assert {''a'': 25.0, ''b'': 145.0} == {} (checkbox)'
+          status: pass
+        - name: 'after the fix: painted_whole 14 passed; tests/display all passed; ruff and mypy src tests clean'
+          status: pass
+        - name: 'demo stack at 11.5 and 14: floating rows whole, tiled rows show no visible difference from main'
+          status: pass
+        - name: three-in-a-row skill board looks as on main
+          status: fail
+        - name: 'paint medians ms, main vs branch: table fitting 1.577 vs 1.249, board fitting 1.159 vs 0.991'
+          status: pass
+      prose: |
+        The skill board's floating window is wider (about 66 px at 11.5) because its
+        button is now counted beside a 136 px spacer that main painted cut short.
+        Recommendation: the leader changes the gap width in SKILL.md from 136 to 70.
+        Full report: .tmp/report-footer-2.md. Commit dbbc1d05e, not pushed.
