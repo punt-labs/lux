@@ -377,11 +377,18 @@ class _Scripted:
 
     def __init__(self, *steps: float | None) -> None:
         self.dialled: list[float] = []
+        self._answered = 0
         self._steps = list(steps)
         self._timers: list[threading.Timer] = []
 
     def dial(self, connect_timeout: float) -> HandshakeResult:
         self.dialled.append(time.monotonic())
+        try:
+            return self._answer()
+        finally:
+            self._answered += 1
+
+    def _answer(self) -> HandshakeResult:
         held = self._steps.pop(0) if len(self._steps) > 1 else self._steps[0]
         if held is None:
             raise OSError("no Display")
@@ -398,7 +405,7 @@ class _Scripted:
 
         async def main() -> None:
             async with TerminalTunnel(self, Path("unused")).running():
-                while len(self.dialled) < dials:
+                while self._answered < dials:  # a dial begun is not yet a timer to join
                     await asyncio.sleep(0.005)
 
         try:
