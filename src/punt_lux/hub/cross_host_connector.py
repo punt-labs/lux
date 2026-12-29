@@ -26,6 +26,7 @@ from punt_lux.hub.handshake_outcome import (
     DisplayNotConnectedError,
     HandshakeResult,
 )
+from punt_lux.kernel.first_report import FirstReport
 from punt_lux.kernel.send_timeout import set_send_timeout
 from punt_lux.trust.tcp_liveness import TcpLiveness
 
@@ -42,7 +43,8 @@ class CrossHostConnector:
     _port: int
     _ssl_context: ssl.SSLContext
     _handshake: HandshakeConnector
-    __slots__ = ("_handshake", "_host", "_port", "_ssl_context")
+    _refusals: FirstReport
+    __slots__ = ("_handshake", "_host", "_port", "_refusals", "_ssl_context")
 
     def __new__(
         cls,
@@ -59,6 +61,7 @@ class CrossHostConnector:
         self._port = port
         self._ssl_context = ssl_context
         self._handshake = HandshakeConnector(name=name, kind=kind)
+        self._refusals = FirstReport(logger)
         return self
 
     @staticmethod
@@ -93,7 +96,24 @@ class CrossHostConnector:
         endpoint = f"{self._host}:{self._port}"
         self._handshake.resolve_identity()
         sock = self._open_tls(connect_timeout, endpoint)
-        return self._handshake.complete_handshake(sock, endpoint, connect_timeout)
+        try:
+            result = self._handshake.complete_handshake(sock, endpoint, connect_timeout)
+        except ssl.SSLError as exc:
+            # TLS 1.3 delivers the Display's verdict on this Hub's certificate
+            # with the first read, after connect() has succeeded.
+            msg = f"the display at {endpoint} refused this Hub's connection: {exc}"
+            raise self._refused(msg) from exc
+        except OSError as exc:
+            msg = f"lost the display at {endpoint} during the handshake: {exc}"
+            raise DisplayNotConnectedError(msg) from exc
+        self._refusals.forget()
+        return result
+
+    def _refused(self, msg: str) -> DisplayNotConnectedError:
+        """Report a certificate refusal once, and return the error to raise."""
+        # Nothing above logs a failure to connect, so the cause is said here.
+        self._refusals.report(msg, "%s", msg)
+        return DisplayNotConnectedError(msg)
 
     def _open_tls(self, connect_timeout: float, endpoint: str) -> ssl.SSLSocket:
         """Return a connected, TLS-verified socket over the first usable address.
@@ -137,4 +157,6 @@ class CrossHostConnector:
             tls.settimeout(None)  # hand off a blocking socket, as the local leg does
             return tls
         msg = f"Cannot connect to remote display at {endpoint}: {last_exc}"
+        if isinstance(last_exc, ssl.SSLError):
+            raise self._refused(msg) from last_exc
         raise DisplayNotConnectedError(msg) from last_exc

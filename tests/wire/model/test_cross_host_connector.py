@@ -361,6 +361,38 @@ class TestCrossHostFailure:
         finally:
             server.close()
 
+    def test_a_refusal_read_after_connect_is_a_refused_connection(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        # TLS 1.3 reports a refused client certificate on the first read, after
+        # connect() has already succeeded.
+        ca = CertificateAuthority.create()
+        listener = LoopbackListener(CrossHostListener(_display_context(ca, tmp_path)))
+        hub = _hub_context(CertificateAuthority.create(), tmp_path)
+        hub.load_verify_locations(cadata=ca.trust_anchor().bundle_pem().decode())
+        connector = CrossHostConnector(
+            host="localhost", port=listener.port, ssl_context=hub, name="lux-mcp"
+        )
+        display = threading.Thread(
+            target=lambda: [listener.pump_until_settled() for _ in range(2)]
+        )
+        display.start()
+        try:
+            for _ in range(2):
+                with pytest.raises(DisplayNotConnectedError) as refusal:
+                    connector.dial(connect_timeout=5.0)
+                assert f"localhost:{listener.port}" in str(refusal.value)
+                assert "refused" in str(refusal.value)
+                assert "alert" in str(refusal.value)
+        finally:
+            display.join(10)
+            listener.shutdown()
+        warnings = [
+            r for r in caplog.records if r.name.endswith("cross_host_connector")
+        ]
+        assert [r.levelname for r in warnings if r.levelno >= 30] == ["WARNING"]
+        assert all(r.exc_info is None for r in warnings)
+
     def test_an_unreachable_endpoint_fails_loud(self, tmp_path: Path) -> None:
         ca = CertificateAuthority.create()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
