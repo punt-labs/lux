@@ -35,7 +35,7 @@ class InstallerTrustAssets:
         """Prepare a version probe and its checksum for each fixture asset."""
         data = (
             '#!/bin/sh\n[ "$#" = 1 ] && [ "$1" = version ] || exit 2\n'
-            f"printf '%s\\n' '{self.version}'\n"
+            f"printf '%s\\n' 'lux-trust {self.version}'\n"
         ).encode()
         digest = hashlib.sha256(data).hexdigest()
         for name in names:

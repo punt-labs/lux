@@ -81,7 +81,7 @@ jobs:
           printf '%s\n' "$line" | shasum -a 256 -c -
           install -m 0755 "$ASSET" "$RUNNER_TEMP/lux-trust"
           actual=$("$RUNNER_TEMP/lux-trust" version)
-          if [[ "$actual" != "$VERSION" ]]; then
-            printf 'Expected version %s, got %s\n' "$VERSION" "$actual" >&2
+          if [[ "$actual" != "lux-trust $VERSION" ]]; then
+            printf 'Expected lux-trust %s, got %s\n' "$VERSION" "$actual" >&2
             exit 1
           fi

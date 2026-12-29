@@ -248,10 +248,10 @@ install_lux_trust() (
   [ "$expected" = "${actual%% *}" ] || fail "SHA-256 mismatch for $asset"
   chmod 0755 "$stage/lux-trust" || fail "Cannot make $asset executable"
   actual_version=$("$stage/lux-trust" version </dev/null) || fail 'lux-trust version could not run'
-  [ "$actual_version" = "$VERSION" ] || fail "lux-trust version does not match $VERSION"
+  [ "$actual_version" = "lux-trust $VERSION" ] || fail "lux-trust version does not match $VERSION"
   [ ! -d "$bin_dir/lux-trust" ] || fail "$bin_dir/lux-trust is a directory"
   mv -f "$stage/lux-trust" "$bin_dir/lux-trust" || fail 'Could not install lux-trust'
-  ok "$bin_dir/lux-trust ($actual_version)"
+  ok "$bin_dir/lux-trust ($VERSION)"
 )
 
 install_lux_trust
