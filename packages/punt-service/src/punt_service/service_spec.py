@@ -43,6 +43,10 @@ class ServiceSpec:
     restart_after_signals: tuple[signal.Signals, ...] = ()
     cli_name: str = "service"
     log_path: str | None = None
+    # A program launchd starts in place of the binary: it loads the binary's own
+    # Python into its process, so macOS shows its app's name and icon. None: launchd
+    # runs the binary itself.
+    launcher: Path | None = None
 
     def failure_message(self, action: str) -> str:
         """Describe a failed supervisor action with optional product diagnostics."""
@@ -54,10 +58,16 @@ class ServiceSpec:
         )
 
     def resolve_exec_args(self) -> list[str]:
-        """Return the command line, resolving the stable uv-tool-install symlink."""
+        """Return the command line, resolving the stable uv-tool-install symlink.
+
+        With a launcher, the binary's Python comes first.
+        """
         local_bin = self._installed_binary()
         logger.info("%s binary: %s (uv tool)", self.display_name, local_bin)
-        return [str(local_bin), *self.extra_args]
+        command = [str(local_bin), *self.extra_args]
+        if self.launcher is None:
+            return command
+        return [str(self._python_beside(local_bin)), *command]
 
     def _installed_binary(self) -> Path:
         """Find the executable at its stable installation path."""
@@ -69,6 +79,15 @@ class ServiceSpec:
             )
             raise RuntimeError(msg)
         return local_bin
+
+    @staticmethod
+    def _python_beside(binary: Path) -> Path:
+        """Return the Python of the environment ``binary`` is installed in."""
+        python = binary.resolve().parent / "python"
+        if not python.exists():
+            msg = f"no Python beside {binary.resolve()}"
+            raise RuntimeError(msg)
+        return python
 
     @property
     def _binary_path(self) -> Path:

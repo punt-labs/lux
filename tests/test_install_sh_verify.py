@@ -36,6 +36,7 @@ def _run_install_tail(
     options: str = "",
     state: str = "",
     daemon: HandoverRig | None = None,  # None: no real daemon to talk to.
+    failed_restarts: int = 0,
 ) -> subprocess.CompletedProcess[str]:
     """Run the shipped shell options, helpers and verify-to-done steps.
 
@@ -45,6 +46,7 @@ def _run_install_tail(
     parser does, and then the service steps run too, before the verify step.
     ``daemon`` answers ``lux terminal`` and the installed interpreter's question
     about it; without one the interpreter answers ``state``, or fails.
+    The first ``failed_restarts`` calls of ``lux display restart`` fail.
     """
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     for marker in (_SETTINGS_END, _SERVICES, _HEALTH, _VERIFY):
@@ -73,7 +75,10 @@ def _run_install_tail(
     binary = tmp_path / "lux"
     binary.write_text(
         f'#!/bin/sh\n[ "$1" = terminal ] && {{ {terminal}; }}\necho "ran: $*"\n'
-        f'[ "$1" = doctor ] && exit {doctor_exit}\nexit 0\n',
+        f'[ "$1" = doctor ] && exit {doctor_exit}\n'
+        f'[ "$1 $2" = "display restart" ] || exit 0\n'
+        f'echo run >> "{tmp_path}/restarts"\n'
+        f'[ "$(wc -l < "{tmp_path}/restarts")" -gt {failed_restarts} ]\n',
         encoding="utf-8",
     )
     binary.chmod(0o755)
@@ -302,6 +307,49 @@ def test_a_display_the_installer_restarted_gets_no_warning(tmp_path: Path) -> No
     assert result.returncode == 0, result.stderr
     assert "ran: display restart" in result.stdout
     assert _DISPLAY_WARNING not in result.stdout
+
+
+def _display_commands(result: subprocess.CompletedProcess[str]) -> list[str]:
+    prefix = "ran: display "
+    lines = result.stdout.splitlines()
+    return [line.removeprefix(prefix) for line in lines if line.startswith(prefix)]
+
+
+@pytest.mark.parametrize(
+    ("running", "failed_restarts", "commands"),
+    [
+        ("", 0, ["install"]),
+        ("luxd-display", 0, ["restart"]),
+        ("luxd-display", 1, ["restart", "install", "restart"]),
+    ],
+    ids=["not-running", "running", "running-without-a-plist"],
+)
+def test_the_display_is_started_once(
+    tmp_path: Path, running: str, failed_restarts: int, commands: list[str]
+) -> None:
+    result = _run_install_tail(
+        tmp_path,
+        doctor_exit=0,
+        running=running,
+        options="selection=claude; local_display=1",
+        failed_restarts=failed_restarts,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _display_commands(result) == commands
+    assert _DISPLAY_WARNING not in result.stdout
+
+
+def test_a_display_that_will_not_restart_stops_the_install(tmp_path: Path) -> None:
+    result = _run_install_tail(
+        tmp_path,
+        doctor_exit=0,
+        running="luxd-display",
+        options="selection=claude; local_display=1",
+        failed_restarts=2,
+    )
+    assert result.returncode == 1
+    assert "Failed to restart the display" in result.stdout
+    assert "is ready!" not in result.stdout
 
 
 @pytest.mark.parametrize("selection", ["none", "claude"])

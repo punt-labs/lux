@@ -10,6 +10,11 @@
   never records what you type or what the terminal shows. The same timings and
   counts, without names, go to the local `telemetry.db`;
   `LUX_TELEMETRY=off` turns that off.
+- On a Mac, Lux is now an app called Lux, with its own name and icon in the Dock
+  and Cmd-Tab instead of "python". Lux keeps it in the `Applications` folder of
+  your home folder and updates it for you. Upgrading closes the window and opens
+  it again once. If you kept the old "python" icon in the Dock, remove it by hand.
+  `lux display uninstall` removes the app.
 - Play three in a row against your agent. Say "let's play tic-tac-toe" and a
   board opens in Lux; click a square and your X appears at once, then the agent
   answers with its own move. No program plays for it. With wake on, you never

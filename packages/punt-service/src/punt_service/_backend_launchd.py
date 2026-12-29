@@ -77,14 +77,18 @@ class LaunchdBackend(ServiceBackend):  # pylint: disable=too-few-public-methods
         return launchctl.run(["launchctl", "enable", self._plist.target], verb="enable")
 
     def uninstall(self) -> None:
-        """Boot the job out of launchd (if loaded) and remove the plist."""
-        if not self._plist.path.exists():
+        """Remove the plist, then boot the job out of launchd (if loaded).
+
+        The plist goes first so that nothing can load the job from it again while
+        the job is being unloaded.
+        """
+        if not self._plist.path.exists() and not self.is_active():
             logger.info("No plist at %s; nothing to uninstall", self._plist.path)
             return
+        self._plist.path.unlink(missing_ok=True)
+        logger.info("Removed %s", self._plist.path)
         target = self._plist.target
         launchctl.run(["launchctl", "bootout", target], verb="bootout")
-        self._plist.path.unlink()
-        logger.info("Removed %s", self._plist.path)
 
     def stop(self) -> bool:
         """Boot out registration (plist stays); missing config is a no-op.
@@ -137,7 +141,7 @@ class LaunchdBackend(ServiceBackend):  # pylint: disable=too-few-public-methods
             <plist version="1.0">
             <dict>
                 <key>Label</key>
-                <string>{self._plist.spec.launchd_label}</string>
+                <string>{self._plist.spec.launchd_label}</string>{self._program()}
                 <key>ProgramArguments</key>
                 <array>
             {program_args}
@@ -148,6 +152,15 @@ class LaunchdBackend(ServiceBackend):  # pylint: disable=too-few-public-methods
             </dict>
             </plist>
         """).lstrip()
+
+    def _program(self) -> str:
+        """Return the ``Program`` entry on lines of its own, or nothing."""
+        launcher = self._plist.spec.launcher
+        if launcher is None:
+            return ""
+        indent = "\n" + " " * 16
+        path = _xml_escape(str(launcher))
+        return f"{indent}<key>Program</key>{indent}<string>{path}</string>"
 
     def _keep_alive_block(self) -> str:
         """Return the ``KeepAlive`` stanza: bare, or crash-only per the spec.
