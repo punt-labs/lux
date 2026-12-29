@@ -55,6 +55,7 @@ class TerminalView:
     _colours: TerminalColours
     _render_ms: float
     _closed: bool
+    _has_typed: bool
 
     def __new__(
         cls,
@@ -75,7 +76,7 @@ class TerminalView:
         self._sizing = ViewSizing((cols, rows), fixed=fixed_size)
         self._painter = Painter(self._colours)
         self._render_ms = 0.0  # Python time of the last render(), for diagnostics
-        self._closed = False
+        self._closed = self._has_typed = False
         return self
 
     def close(self) -> None:
@@ -85,9 +86,14 @@ class TerminalView:
         self._closed = True
         self._buffer.close()
 
-    def adopt(self, term: Terminal) -> None:
-        """Install a daemon snapshot; replicas never answer program queries."""
+    def adopt(self, term: Terminal, *, is_resent: bool = False) -> None:
+        """Install a daemon snapshot; replicas never answer program queries.
+
+        A screen only sent again keeps the keys still waiting to leave.
+        """
         replacement = TerminalBuffer(term, self._send, self._colours)
+        if is_resent:
+            replacement.input.inherit_keyboard(self._buffer.input)
         self._buffer.close()
         self._buffer = replacement
         self._sizing.adopt(replacement.size)
@@ -101,6 +107,16 @@ class TerminalView:
         self._colours = colours
         colours.install(self._buffer.term)
         self._painter = Painter(colours)
+
+    @property
+    def has_unsent_keys(self) -> bool:
+        """Return whether a key read still waits to be sent."""
+        return self._buffer.input.has_unsent_keys
+
+    @property
+    def has_typed(self) -> bool:
+        """Return whether the last paint made bytes from keys or a paste."""
+        return self._has_typed
 
     # -- data ----------------------------------------------------------------
     def feed(self, data: bytes) -> None:
@@ -131,41 +147,39 @@ class TerminalView:
     # -- frame ---------------------------------------------------------------
     def render_in_child(
         self, str_id: str = "terminal", size: ImVec2 | None = None
-    ) -> None:
-        """Render inside a child window (the recommended embedding)."""
+    ) -> bool:
+        """Render inside a child window (the recommended embedding).
+
+        Return whether the keyboard was read for the program.
+        """
         # no_nav_inputs: ImGui's built-in Tab focus-cycling runs even without
         # NavEnableKeyboard, and would take Tab (shell completion) away from
         # the program and move focus out of the terminal.
+        self._has_typed = False
         flags = (
             imgui.WindowFlags_.no_scrollbar
             | imgui.WindowFlags_.no_scroll_with_mouse
             | imgui.WindowFlags_.no_nav_inputs
         )
         if imgui.begin_child(str_id, size or ImVec2(0, 0), 0, flags):
-            self.render()
+            has_keys = self.render()
         else:
+            has_keys = False
             self._buffer.input.leave_keyboard()
         imgui.end_child()
+        return has_keys
 
-    def render(self) -> None:
-        """Fit, handle input, update and paint, in the current window."""
+    def render(self) -> bool:
+        """Fit, handle input, update and paint; return whether keys were read."""
         started = time.perf_counter()
         grid = CellGrid.for_current_font(imgui.get_cursor_screen_pos())
         avail = imgui.get_content_region_avail()
         self._fit(int(avail.x / grid.cell_w), int(avail.y / grid.cell_h))
         hovered = imgui.is_window_hovered()
-        if hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left):
-            imgui.set_window_focus()
-        # A frame the layout focused for its terminal's sake gives focus to the
-        # window as a whole: the terminal takes it from there, on the next frame.
-        if LiveContext().focus_is_on_root_of_current:
-            imgui.set_window_focus()
+        self._claim_focus(hovered=hovered)
         focused = imgui.is_window_focused()
         self._buffer.screen.end_missed_drag()  # before any key or wheel can scroll
-        if focused and (hovered or not imgui.is_mouse_clicked(imgui.MouseButton_.left)):
-            self._handle_keys()
-        else:
-            self._buffer.input.leave_keyboard()
+        has_keys = self._read_keyboard(focused=focused, hovered=hovered)
         captured = self._buffer.input.mouse_captured
         if any((hovered, self._buffer.screen.dragging, captured)):
             self._handle_mouse(grid, hovered=hovered)
@@ -185,6 +199,7 @@ class TerminalView:
             )
         )
         self._render_ms = (time.perf_counter() - started) * 1e3
+        return has_keys
 
     def _fit(self, cols: int, rows: int) -> None:
         cols = min(MAX_COLS, max(MIN_COLS, cols))
@@ -196,13 +211,36 @@ class TerminalView:
             self._on_resize(cols, rows)
 
     # -- keyboard ------------------------------------------------------------
+    @staticmethod
+    def _claim_focus(*, hovered: bool) -> None:
+        if hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left):
+            imgui.set_window_focus()
+        # A frame the layout focused for its terminal's sake gives focus to the
+        # window as a whole: the terminal takes it from there, on the next frame.
+        if LiveContext().focus_is_on_root_of_current:
+            imgui.set_window_focus()
+
+    def _read_keyboard(self, *, focused: bool, hovered: bool) -> bool:
+        """Read keys unless unfocused or a click is leaving; return whether read."""
+        has_keys = focused and (
+            hovered or not imgui.is_mouse_clicked(imgui.MouseButton_.left)
+        )
+        if has_keys:
+            self._handle_keys()
+        else:
+            self._buffer.input.leave_keyboard()
+        return has_keys
+
     def _handle_keys(self) -> None:
         """Chords the Display claimed stay with it; then ours, then the program's."""
         claimed = KeyClaims.shared().any_claimed
+        pastes = self._buffer.input.pastes
         if claimed or self._buffer.screen.take_chord(self.rows):
             self._buffer.input.leave_keyboard()
+            self._has_typed = self._buffer.input.pastes != pastes
             return
         if self._buffer.input.poll_keyboard():
+            self._has_typed = True
             self._buffer.screen.typed()
 
     # -- mouse ---------------------------------------------------------------

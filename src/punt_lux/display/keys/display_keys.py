@@ -127,7 +127,9 @@ class DisplayKeys:
     def bind(self, tiles: DisplayTiles, menus: DisplayMenus) -> None:
         """Wire the key dispatch to the tiles and the Hub menus it acts on."""
         self._picker = TerminalPicker(menus, tiles)
-        self._quiet = TerminalQuiet(self._picker, tiles.editing)
+        self._quiet = TerminalQuiet(
+            self._picker, tiles.editing, (self._panel, self._performance)
+        )
         behind = PanelTiles(self._performance, tiles)
         self._dispatch = KeyDispatch.standard(
             keys=self._layout.keymap(),

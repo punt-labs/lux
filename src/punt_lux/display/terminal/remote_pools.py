@@ -10,6 +10,7 @@ from punt_lux.display.connection.link_arrivals import (
     TerminalOffered,
 )
 from punt_lux.display.terminal.idling_decision import IdlingDecision
+from punt_lux.display.terminal.input_pauses import InputPauses
 from punt_lux.display.terminal.remote_pool import RemotePool
 
 if TYPE_CHECKING:
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.connection.link_arrivals import HubTerminalArrival
     from punt_lux.display.handoff import Handoff
+    from punt_lux.display.terminal.lost_keys import LostKeys
     from punt_lux.display.terminal.remote import RemoteSession
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -34,24 +36,41 @@ class RemotePools:
     _link_ids: count[int]  # shared, so a retired pool's arrivals match no successor
     _pools: dict[HubId, RemotePool]
     _themes: tuple[ThemeName, ...]  # empty until the Display is dressed
-    __slots__ = ("_handoff", "_link_ids", "_pools", "_themes")
+    _pauses: InputPauses  # one for all: typing can move between Hubs
+    __slots__ = ("_handoff", "_link_ids", "_pauses", "_pools", "_themes")
 
-    def __new__(cls, handoff: Handoff) -> Self:
+    def __new__(
+        cls,
+        handoff: Handoff,
+        pauses: InputPauses | None = None,  # PY-TS-14 OK: None is its own
+    ) -> Self:
         self = super().__new__(cls)
         self._handoff = handoff
         self._link_ids = count(1)
         self._pools = {}
         self._themes = ()
+        self._pauses = pauses or InputPauses()
         return self
 
     def of(self, hub: HubId) -> RemotePool:
         """Return ``hub``'s pool, making and dressing it on first use."""
         if (pool := self._pools.get(hub)) is None:
-            pool = RemotePool(self._handoff, hub, self._link_ids)
+            pool = RemotePool(
+                self._handoff, hub, self._pauses.for_hub(hub), link_ids=self._link_ids
+            )
             self._pools[hub] = pool
             for theme in self._themes:
                 pool.wear(theme)
         return pool
+
+    def identified(self, hub: HubId, instance_id: str) -> None:
+        """Note the instance ID ``hub`` declared; its terminals' pauses follow it."""
+        self._pauses.identified(hub, instance_id)
+
+    @property
+    def lost_keys(self) -> LostKeys:
+        """Return the watch for keys that no terminal could take."""
+        return self._pauses.keys
 
     def get(self, terminal: HubScopedKey) -> RemoteSession:
         return self.of(terminal.hub).get(terminal.local)

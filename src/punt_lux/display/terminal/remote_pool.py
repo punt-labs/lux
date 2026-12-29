@@ -29,6 +29,7 @@ from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
     from punt_lux.display.handoff import Handoff
+    from punt_lux.display.terminal.input_pauses import HubInputPauses
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.messages.menu import ThemeName
     from punt_lux.wire.stream.rename_request import RenameAnswer
@@ -37,7 +38,7 @@ _DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
 
 class RemotePool:
-    _hub: HubId
+    _host: str
     _link: PoolLink
     _sessions: dict[str, RemoteSession]
     _channels: dict[int, RemoteSession]
@@ -50,15 +51,18 @@ class RemotePool:
     _theme: ThemeName
     _is_dressed: bool  # ``_theme`` is the Display's own, not the default
     _colours: TerminalColours
+    _pauses: HubInputPauses | None  # this Hub's among the Display's
 
     def __new__(
         cls,
         handoff: Handoff,
         hub: HubId,
+        pauses: HubInputPauses | None = None,  # PY-TS-14 OK: None is each its own
+        *,
         link_ids: count[int] | None = None,  # PY-TS-14 OK: a lone pool counts its own
     ) -> Self:
         self = super().__new__(cls)
-        self._hub = hub
+        self._host = hub.hostname
         self._link = PoolLink(handoff, hub, count(1) if link_ids is None else link_ids)
         self._sessions, self._channels = {}, {}
         self._released = set()
@@ -69,6 +73,7 @@ class RemotePool:
         self._last_output_at = 0
         self._theme, self._is_dressed = "dark", False
         self._colours = TerminalColours.named(self._theme)
+        self._pauses = pauses
         return self
 
     def pump_frame(self) -> IdlingDecision:
@@ -99,8 +104,8 @@ class RemotePool:
             name,
             self._link.send,
             self._colours,
-            host=self._hub.hostname,
-            hub_pid=self._hub.pid,
+            host=self._host,
+            pauses=self._pauses,
         )
         self._sessions[name] = session
         if self._is_dressed:

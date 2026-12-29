@@ -54,7 +54,7 @@ class KeyMap:
 
     The Display owns the tile and Display-command bindings. A Hub menu item that
     declares a shortcut adds one more, unless its chord is already taken or is
-    the terminal's copy or paste, which no binding may use.
+    one the terminal keeps: copy, paste, and off macOS the chord that resumes it.
     """
 
     LUX_MODIFIER: ClassVar[Modifier] = Modifier.LUX
@@ -149,6 +149,8 @@ class KeyMap:
             )
         if chord.key in cls.RESERVED_KEYS:
             return f"{spelling} is the terminal's copy or paste"
+        if off_mac and chord == Chord.lux("Space"):
+            return f"{spelling} resumes a paused terminal"
         if clash := platform.absorbed_by_lux & chord.modifiers:
             names = " and ".join(sorted(m.name.title() for m in clash))
             return (

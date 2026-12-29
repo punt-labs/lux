@@ -14,6 +14,7 @@ from punt_lux.pty.session_name import SessionName
 from punt_lux.pty.session_refusal import SessionNotFoundError
 from punt_lux.pty.session_revival import SessionRevival
 from punt_lux.pty.session_spec import SessionSpec
+from punt_lux.terminal.boot_clock import BootClock
 from punt_lux.terminal.snapshot import ContinuationExhaustedError
 
 if TYPE_CHECKING:
@@ -105,7 +106,8 @@ class LiveSessions:
         # The retry ledger keeps the original key. A running session and its
         # hand-over record keep the resolved name, independent of menu edits.
         resolved = replace(request, launcher=launcher.name)
-        return SessionSpec(self._ids.next(), resolved, launcher), naming
+        spec = SessionSpec(self._ids.next(), resolved, launcher, BootClock.seconds())
+        return spec, naming
 
     def add(self, session: TerminalSession) -> None:
         """Hold ``session`` and reserve its label."""

@@ -97,6 +97,11 @@ class TypedKeys:
         """Drop what is waiting: its characters can no longer be matched to it."""
         self._queue.clear()
 
+    @property
+    def has_unsent(self) -> bool:
+        """Return whether some stroke has yet to leave."""
+        return bool(self._queue)
+
     def flush(self, emit: Callable[[int, int, str | None, int], bool]) -> bool:
         """Send what awaits no character now and drop the rest.
 

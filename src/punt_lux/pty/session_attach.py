@@ -46,7 +46,10 @@ class SessionAttach:
         snapshot = self._cut(session)
         binding = self._bindings.add(peer, session.name, *size)
         StreamPublisher.attach(
-            binding, request.request_id, snapshot, session.describe()
+            binding,
+            request.request_id,
+            snapshot,
+            session.describe() | session.lifetime(),
         )
         logger.info(
             "terminal %s: viewer attached at %dx%d, snapshot sent in %.0f ms",

@@ -13244,3 +13244,64 @@ windows"; a day's use with no name change.
 `punt_lux`; `install.sh`, `.github/workflows/test.yml`, `README.md`,
 `CHANGELOG.md`; and the tests `test_service_spec.py`, `test_backend_launchd.py`,
 `test_display_restart.py` and `tests/e2e/test_install_sh.py`.
+
+## DES-171: A Terminal That May Hold Part of a Line Pauses Until the User Resumes It
+
+**Status:** PROPOSED
+
+**Tracker:** PL-2745
+
+**Builds on:** DES-164, DES-166 (decision 2, input to a lost terminal is
+discarded).
+
+**Context.** Keys typed while a terminal was reattaching were dropped, and the
+rest of the same typing reached the shell once it was ready: a command without
+its beginning, followed by Enter. A Display process that starts again cannot
+even know whether keys were typed while it was not running.
+
+**Decision.**
+
+1. A key discarded because a terminal on screen cannot take it pauses input to
+   every terminal of the Display. So does a lost connection with input that no
+   output followed. A key the Display takes for its own chord, the terminal
+   picker reads, or that is the Escape shutting another focused panel, is not
+   discarded typing, its repeats and release included.
+2. A terminal that was already running when the Display process started is
+   paused at its first attach. The owning terminal daemon stamps each session
+   with its start on a clock that counts sleep, and reports the session's age
+   in the attach reply. The Display compares it with how long it had run when
+   it sent the request; an age at least that long, or no age, pauses. Only ages
+   cross machines, never clock readings. Later attaches judge nothing.
+3. A terminal is its owning Hub's, told by host and persistent instance ID
+   (DES-166). A restarted Hub keeps each terminal's pause or resume and is not
+   judged again. The same session id under another instance is judged and paused
+   separately, and a Hub that declares no ID matches no other process.
+4. A newly ready screen takes no keys for its first two frames.
+5. Each pause is one terminal's. Only Ctrl+Shift+Space resumes it, while it has
+   the keyboard and is ready, and only once every key is up. It never resumes
+   another terminal. Nothing is buffered or replayed.
+6. A screen being sent again on the same stream stays up and takes input.
+
+The model is `docs/specs/terminal_input_hold.tex`.
+
+**Alternatives rejected.** *A timed quiet period:* a pause in typing is not a new
+command. *Resume on Enter:* Enter is what must not get through. *Pause only the
+terminal that lost the key:* typing can move to another shell mid-command.
+*One chord for every paused terminal:* it releases a line the user has not
+looked at; a two-pane lab run delivered Enter to the second shell that way.
+*A resume button:* Space or Enter on a focused button would resume by accident.
+*Pause after a restart only if a key is seen:* keys pressed while no window
+exists are never seen. *Key pauses by Hub process:* a Hub restart re-judges every terminal older than
+the Display, pausing idle shells, and forgets the pause on one opened after the
+Display. *A record on the Display of the terminals it showed:* a
+new machine, a new profile, the first start after an upgrade or an unreadable or
+full record admits input. *Ask whether a session ever had a viewer:* a second
+Display would pause a new terminal, and one never viewed would not pause.
+
+**Consequences.** A new terminal typed into before it is ready also pauses.
+Unrelated output can hide an in-flight loss. Every Display restart costs one
+chord for each existing terminal, even when nothing was typed. A terminal daemon
+from before this change reports no age, so all its terminals start paused, new
+ones included, until it is restarted on new code; sessions it carries over stay
+of unknown age. A terminal opened within one network round trip of the Display
+starting may be taken for an older one.
