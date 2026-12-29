@@ -166,4 +166,3 @@ def test_escape_without_a_focused_panel_is_the_terminals(screen: _Screen) -> Non
     screen.frame(down=(imgui.Key.escape,))
 
     assert not screen.withheld(imgui.Key.escape)
-
