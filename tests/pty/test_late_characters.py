@@ -9,8 +9,18 @@ from typing import Self
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.keys.option_key import OptionKey
 from punt_lux.display.terminal.input import Input
 from punt_lux.terminal.ffi import Terminal
+
+US = "com.apple.keylayout.US"
+US_INTERNATIONAL = "com.apple.keylayout.USInternational"
+ABC = "com.apple.keylayout.ABC"
+GERMAN = "com.apple.keylayout.German"
+ALT_LAYOUTS = [US, US_INTERNATIONAL]
+MAC_ONLY = pytest.mark.skipif(
+    sys.platform != "darwin", reason="Alt is always Alt where there is no Option key"
+)
 
 
 class _Keyboard:
@@ -69,6 +79,7 @@ def context() -> Iterator[None]:
     created = imgui.create_context()
     yield
     imgui.destroy_context(created)
+    OptionKey.shared().strike("")
 
 
 @pytest.fixture
@@ -170,12 +181,191 @@ def test_a_control_chord_goes_at_once(plain: _Keyboard) -> None:
     assert plain.sent == b"\x03"
 
 
-def test_alt_with_a_letter_and_no_character_goes_at_once(plain: _Keyboard) -> None:
+@pytest.mark.parametrize("layout", ALT_LAYOUTS)
+def test_alt_with_a_letter_and_no_character_goes_at_once(
+    plain: _Keyboard, layout: str
+) -> None:
+    OptionKey.shared().strike(layout)
     plain.down(imgui.Key.mod_alt, imgui.Key.b)
     plain.frame()
-    # On a Mac, Option types characters and is not Meta: Option+E alone sends
-    # nothing, because the accented letter that follows is the input.
-    assert plain.sent == (b"" if sys.platform == "darwin" else b"\x1bb")
+    assert plain.sent == b"\x1bb"
+
+
+@MAC_ONLY
+@pytest.mark.parametrize("layout", [ABC, GERMAN])
+@pytest.mark.parametrize("flags", [0, 1, 7])
+def test_option_with_no_character_sends_nothing_on_other_layouts(
+    layout: str, flags: int
+) -> None:
+    OptionKey.shared().strike(layout)
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.u)  # starts an umlaut
+    keyboard.frame(60)  # held until ImGui repeats it
+    keyboard.up(imgui.Key.u)
+    keyboard.frame(3)
+    assert keyboard.sent == b""
+    keyboard.close()
+
+
+@pytest.mark.parametrize("layout", [ABC, GERMAN])
+@pytest.mark.parametrize(
+    "flags,expected",
+    [(0, "é"), (1, "é"), (7, "é\x1b[233::101;1:3u")],
+)
+def test_an_accent_key_and_its_letter_send_the_accented_letter(
+    layout: str, flags: int, expected: str
+) -> None:
+    OptionKey.shared().strike(layout)
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.e)
+    keyboard.frame(3)
+    keyboard.up(imgui.Key.e, imgui.Key.mod_alt)
+    keyboard.frame(3)
+    keyboard.down(imgui.Key.e)
+    keyboard.chars("é")
+    keyboard.frame(3)
+    keyboard.up(imgui.Key.e)
+    keyboard.frame(3)
+    assert keyboard.sent.decode() == expected
+    keyboard.close()
+
+
+@pytest.mark.parametrize("late", [1, 3])
+@pytest.mark.parametrize("flags", [0, 1, 7])
+def test_a_late_option_character_arrives_once(late: int, flags: int) -> None:
+    OptionKey.shared().strike(GERMAN)
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.l)
+    keyboard.frame(late)
+    keyboard.chars("@")
+    keyboard.frame()
+    keyboard.up(imgui.Key.mod_alt, imgui.Key.l)
+    keyboard.frame(3)
+    assert keyboard.sent == b"@"
+    keyboard.close()
+
+
+@pytest.mark.parametrize("layout", ALT_LAYOUTS)
+@pytest.mark.parametrize(
+    "keys,char,flags,expected",
+    [
+        ((imgui.Key.b,), "b", 0, b"\x1bb"),
+        ((imgui.Key.b,), "b", 1, b"\x1b[98;3u"),
+        ((imgui.Key.mod_shift, imgui.Key.b), "B", 0, b"\x1bB"),
+        ((imgui.Key.mod_shift, imgui.Key.b), "B", 1, b"\x1b[98;4u"),
+        ((imgui.Key.mod_shift, imgui.Key.slash), "?", 0, b"\x1b?"),
+        ((imgui.Key.mod_shift, imgui.Key.slash), "?", 1, b"\x1b[47;4u"),
+        ((imgui.Key.grave_accent,), "`", 0, b"\x1b`"),
+        ((imgui.Key.grave_accent,), "`", 1, b"\x1b[96;3u"),
+        ((imgui.Key.b,), "b", 7, b"\x1b[98;3u\x1b[98;1:3u"),
+        ((imgui.Key.space,), " ", 0, b"\x1b "),
+        ((imgui.Key.space,), " ", 1, b"\x1b[32;3u"),
+        ((imgui.Key.space,), " ", 7, b"\x1b[32;3u\x1b[32;1:3u"),
+        ((imgui.Key.keypad5,), "5", 0, b"\x1b5"),
+        ((imgui.Key.keypad5,), "5", 1, b"\x1b[53;3u"),
+        ((imgui.Key.keypad5,), "5", 7, b"\x1b[53;3u"),
+    ],
+)
+def test_option_with_its_plain_character_is_one_alt_chord(
+    layout: str, keys: tuple[imgui.Key, ...], char: str, flags: int, expected: bytes
+) -> None:
+    OptionKey.shared().strike(layout)
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, *keys)
+    keyboard.chars(char)
+    keyboard.frame()
+    keyboard.up(imgui.Key.mod_alt, *keys)
+    keyboard.frame(3)
+    assert keyboard.sent == expected
+    keyboard.close()
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="a Mac always names its layout")
+@pytest.mark.parametrize("flags,expected", [(0, b"\x1ba"), (1, b"\x1b[97;3u")])
+def test_alt_with_text_is_a_chord_where_there_is_no_layout(
+    flags: int, expected: bytes
+) -> None:
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.a)
+    keyboard.chars("a")
+    keyboard.frame(3)
+    assert keyboard.sent == expected
+    keyboard.close()
+
+
+@pytest.mark.parametrize(
+    "flags,expected",
+    [(0, b"@"), (1, b"@"), (5, b"@"), (7, b"@\x1b[64::108;1:3u")],
+)
+@pytest.mark.parametrize("option_first", [True, False])
+def test_a_character_typed_with_option_is_no_alt_chord(
+    flags: int, expected: bytes, option_first: bool
+) -> None:
+    OptionKey.shared().strike(GERMAN)
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.l)
+    keyboard.chars("@")
+    keyboard.frame()
+    lifted = [imgui.Key.mod_alt, imgui.Key.l]
+    for key in lifted if option_first else reversed(lifted):
+        keyboard.up(key)
+        keyboard.frame(2)
+    assert keyboard.sent == expected
+    keyboard.close()
+
+
+def test_option_pressed_after_a_letter_shows_in_its_release(kitty: _Keyboard) -> None:
+    OptionKey.shared().strike(GERMAN)
+    kitty.down(imgui.Key.l)
+    kitty.chars("l")
+    kitty.frame()
+    kitty.down(imgui.Key.mod_alt)
+    kitty.frame()
+    kitty.up(imgui.Key.l)
+    kitty.frame()
+    assert kitty.sent == b"l\x1b[108;3:3u"
+
+
+@pytest.mark.parametrize("layout", [*ALT_LAYOUTS, GERMAN])
+@pytest.mark.parametrize(
+    "flags,keys,expected",
+    [
+        (0, (imgui.Key.left_arrow,), b"\x1b[1;3D"),
+        (0, (imgui.Key.backspace,), b"\x1b\x7f"),
+        (0, (imgui.Key.mod_ctrl, imgui.Key.a), b"\x1b\x01"),
+        (0, (imgui.Key.mod_ctrl, imgui.Key.left_bracket), b""),
+        (0, (imgui.Key.mod_ctrl, imgui.Key.mod_shift, imgui.Key.a), b""),
+        (0, (imgui.Key.mod_super, imgui.Key.t), b""),
+        (1, (imgui.Key.left_arrow,), b"\x1b[1;3D"),
+        (1, (imgui.Key.backspace,), b"\x1b[127;3u"),
+        (1, (imgui.Key.mod_ctrl, imgui.Key.a), b"\x1b[97;7u"),
+    ],
+)
+@MAC_ONLY
+def test_other_option_chords_are_the_same_on_every_layout(
+    layout: str, flags: int, keys: tuple[imgui.Key, ...], expected: bytes
+) -> None:
+    OptionKey.shared().strike(layout)
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, *keys)
+    keyboard.frame(3)
+    assert keyboard.sent == expected
+    keyboard.close()
+
+
+@pytest.mark.parametrize("layout", ALT_LAYOUTS)
+def test_option_released_before_its_letter_leaves_no_key_down(
+    kitty: _Keyboard, layout: str
+) -> None:
+    OptionKey.shared().strike(layout)
+    kitty.down(imgui.Key.mod_alt, imgui.Key.b)
+    kitty.chars("b")
+    kitty.frame()
+    kitty.up(imgui.Key.mod_alt)
+    kitty.frame(2)
+    kitty.up(imgui.Key.b)
+    kitty.frame(60)
+    assert kitty.sent == b"\x1b[98;3u\x1b[98;1:3u"
 
 
 def test_alt_with_a_character_sends_it_once(kitty: _Keyboard) -> None:
@@ -200,20 +390,13 @@ def test_a_held_key_sends_no_lone_repeat(kitty: _Keyboard) -> None:
     "modifier,key,once",
     [
         (imgui.Key.mod_ctrl, imgui.Key.a, b"\x01"),
-        pytest.param(
-            imgui.Key.mod_alt,
-            imgui.Key.b,
-            b"\x1bb",
-            marks=pytest.mark.skipif(
-                sys.platform == "darwin",
-                reason="Option types characters on macOS, so it makes no chord",
-            ),
-        ),
+        (imgui.Key.mod_alt, imgui.Key.b, b"\x1bb"),
     ],
 )
 def test_a_held_chord_still_repeats(
     plain: _Keyboard, modifier: imgui.Key, key: imgui.Key, once: bytes
 ) -> None:
+    OptionKey.shared().strike(US)
     plain.down(modifier, key)
     plain.frame(40)
     assert plain.sent.startswith(once * 2)
