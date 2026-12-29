@@ -12958,7 +12958,11 @@ even know whether keys were typed while it was not running.
 4. A newly ready screen takes no keys for its first two frames.
 5. Each pause is one terminal's. Only Ctrl+Shift+Space resumes it, while it has
    the keyboard and is ready, and only once every key is up. It never resumes
-   another terminal. Nothing is buffered or replayed.
+   another terminal. Nothing is buffered or replayed. A chord shorter than a
+   frame still counts: ImGui can hand one frame both the Space press and the
+   release of Ctrl and Shift, so modifiers let go in that frame are read as
+   part of it, unless the frame also carries a space character, which says Ctrl
+   was already up when Space went down.
 6. A screen being sent again on the same stream stays up and takes input.
 
 The model is `docs/specs/terminal_input_hold.tex`.

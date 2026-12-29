@@ -17,6 +17,7 @@ __all__ = [
     "KEYMAP",
     "SHIFT",
     "SUPER",
+    "released_mods",
     "terminal_mods",
 ]
 
@@ -52,28 +53,39 @@ KEYMAP: dict[int, int] = {
 class TerminalModifiers:
     """Translate physical keyboard modifiers into terminal protocol flags."""
 
+    @classmethod
+    def terminal_mods(cls) -> int:
+        """Return the Ghostty modifier bits of the modifiers held."""
+        io = imgui.get_io()
+        return cls._bits(
+            shift=io.key_shift, ctrl=io.key_ctrl, alt=io.key_alt, cmd=io.key_super
+        )
+
+    @classmethod
+    def released_mods(cls) -> int:
+        """Return the Ghostty modifier bits of the modifiers let go this frame."""
+        released = imgui.is_key_released
+        return cls._bits(
+            shift=released(imgui.Key.mod_shift),
+            ctrl=released(imgui.Key.mod_ctrl),
+            alt=released(imgui.Key.mod_alt),
+            cmd=released(imgui.Key.mod_super),
+        )
+
     @staticmethod
-    def terminal_mods() -> int:
-        """Map held physical modifier keys to Ghostty modifier bits.
+    def _bits(*, shift: bool, ctrl: bool, alt: bool, cmd: bool) -> int:
+        """Map physical modifier keys, as ImGui names them, to Ghostty bits.
 
         With ``io.config_mac_osx_behaviors`` (Lux's default on macOS) ImGui swaps
-        Cmd and Ctrl: physical Ctrl arrives as ``key_super`` and Cmd as
-        ``key_ctrl``. A terminal must see physical Ctrl as CTRL (Ctrl-C is
-        SIGINT), so undo the swap here.
+        Cmd and Ctrl: physical Ctrl arrives as ``super`` and Cmd as ``ctrl``. A
+        terminal must see physical Ctrl as CTRL (Ctrl-C is SIGINT), so undo the
+        swap here.
         """
-        io = imgui.get_io()
-        mac = io.config_mac_osx_behaviors
-        ctrl, cmd = (io.key_super, io.key_ctrl) if mac else (io.key_ctrl, io.key_super)
-        return sum(
-            flag
-            for held, flag in (
-                (io.key_shift, SHIFT),
-                (ctrl, CTRL),
-                (io.key_alt, ALT),
-                (cmd, SUPER),
-            )
-            if held
-        )
+        if imgui.get_io().config_mac_osx_behaviors:
+            ctrl, cmd = cmd, ctrl
+        held = ((shift, SHIFT), (ctrl, CTRL), (alt, ALT), (cmd, SUPER))
+        return sum(flag for is_held, flag in held if is_held)
 
 
 terminal_mods = TerminalModifiers.terminal_mods
+released_mods = TerminalModifiers.released_mods

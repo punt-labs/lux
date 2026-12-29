@@ -125,6 +125,33 @@ class _Display:
             io.add_key_event(imgui.Key.space, down)
             self.imgui.frames(4)
 
+    def short_resume(self) -> None:
+        """Send a chord over before the frame that shows Space: modifiers up first."""
+        io = imgui.get_io()
+        for key in (imgui.Key.mod_ctrl, imgui.Key.mod_shift):
+            io.add_key_event(key, True)
+        self.imgui.frames(1)
+        io.add_key_event(imgui.Key.space, True)
+        for key in (imgui.Key.mod_ctrl, imgui.Key.mod_shift):
+            io.add_key_event(key, False)
+        io.add_key_event(imgui.Key.space, False)
+        self.imgui.frames(4)
+
+    def space_after(self, *lifted: imgui.Key) -> None:
+        """Lift ``lifted`` and type a space, all within one frame."""
+        io = imgui.get_io()
+        for key in (imgui.Key.mod_ctrl, imgui.Key.mod_shift):
+            io.add_key_event(key, True)
+        self.imgui.frames(1)
+        for key in lifted:
+            io.add_key_event(key, False)
+        io.add_key_event(imgui.Key.space, True)
+        io.add_input_character(ord(" "))
+        self.imgui.frames(1)
+        for key in (imgui.Key.mod_ctrl, imgui.Key.mod_shift, imgui.Key.space):
+            io.add_key_event(key, False)
+        self.imgui.frames(4)
+
     def typed(self, name: str) -> bytes:
         sent = self._sent.setdefault(name, [])
         data = b"".join(f.payload for f in sent if f.kind is FrameKind.DATA)
@@ -173,6 +200,52 @@ def test_the_chord_brings_input_back_and_sends_nothing_itself(desk: _Display) ->
     desk.type()
 
     assert desk.typed("old") == b"ab\r"
+
+
+def test_a_chord_shorter_than_a_frame_resumes_and_sends_nothing(
+    desk: _Display,
+) -> None:
+    desk.enter()  # dropped while paused, never replayed
+
+    desk.short_resume()
+
+    assert desk.typed("old") == b""
+    desk.type()
+    assert desk.typed("old") == b"ab\r"
+
+
+@pytest.mark.parametrize(
+    "lifted",
+    [(imgui.Key.mod_ctrl, imgui.Key.mod_shift), (imgui.Key.mod_ctrl,)],
+    ids=["both", "ctrl-only"],
+)
+def test_a_space_typed_as_the_modifiers_lift_does_not_resume(
+    desk: _Display, lifted: tuple[imgui.Key, ...]
+) -> None:
+    desk.space_after(*lifted)
+
+    desk.type()
+
+    assert desk.typed("old") == b""
+
+
+def test_a_short_chord_resumes_only_the_terminal_it_is_typed_at(
+    desk: _Display,
+) -> None:
+    desk.show("peer", OTHER_HUB)
+    desk.attach("peer")
+    desk.restart()
+    desk.attach("old")
+    desk.attach("peer")
+    desk.click("old")
+
+    desk.short_resume()
+    desk.type()
+    assert desk.typed("old") == b"ab\r"
+
+    desk.click("peer")
+    desk.type()
+    assert desk.typed("peer") == b""
 
 
 def test_a_new_terminal_is_not_paused(desk: _Display) -> None:
