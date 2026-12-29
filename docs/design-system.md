@@ -24,9 +24,21 @@ Lux is **minimal**, **inspired by Hyprland** and **efficient from the keyboard**
    frame by itself. A dot says "worth a look".
 6. **Once is enough.** A click takes effect. Nothing asks "are you sure?".
 
-![Two tiles on the Dark theme. The selected one has a white border](assets/design-system-dark.png)
+The pictures in this guide are of real applets. Under each one is what to copy and
+what to change.
 
-![The same two tiles on the Light theme. The selected one has a black border](assets/design-system-light.png)
+![Files on the Dark theme: a filter and a file tree on the left, a source file on the right](assets/files-dark.png)
+
+![The same view of Files on the Light theme](assets/files-light.png)
+
+Files, on Dark and on Light.
+
+- **Copy:** choose on the left, read on the right. The tree is plain text with
+  thin lines, and the code colors follow the theme.
+- **Change:** Back and Forward are boxed words with typed `<` and `>`. Use plain
+  arrow icons with no box. The selected file is blue, and should be grey. The code
+  is smaller than text in a terminal. On Light its grey box looks disabled, and
+  should have the frame's own color.
 
 ## Words
 
@@ -135,11 +147,20 @@ Lux decides where an entry goes:
 
 Name the entry and the frame after the thing, in one or two words: `Vox`,
 `Files`, `Music`. No ids and no "applet". The entry and its frame have the same
-name.
+name, except where the frame shows one of many things.
 
 Lux shows the full name as `computer :: owner :: label`. The applet sets only the
 label. The owner is the product or the repository, and the computer is left out
-while only one is connected.
+while only one is connected. A frame that shows one of many things is named after
+the thing: `Files :: lux` shows the `lux` repository.
+
+![Part of a frame's name on Light, enlarged. The desktop's grey ends halfway up the letters](assets/frame-name-light.png)
+
+A tile's name on Light, enlarged.
+
+- **Copy:** the name sits in the border and takes no row of its own.
+- **Change:** the desktop's grey meets the frame's white halfway up the letters. One
+  color belongs behind the whole name.
 
 ## Keyboard
 
@@ -221,6 +242,18 @@ to open the first match. Example: Files.
 
 What is going on now, the controls, then the list to choose from. Buttons that do
 not apply stay in place, disabled. Example: Vox's Music.
+
+![Music on the Dark theme: cover, track name, progress, three controls, then the tracks of the album](assets/music-dark.png)
+
+![The same view of Music on the Light theme](assets/music-light.png)
+
+Vox's Music, on Dark and on Light, with its Playing tab open.
+
+- **Copy:** the cover has the only color. The controls are plain icons, and the one
+  used most is filled with ink. The selected row is grey. Lengths line up on the
+  right.
+- **Change:** the two tabs look almost the same, so it is hard to see which one is
+  open. `1.0x` stands alone, with nothing to say that it is the speed.
 
 ### Dashboard
 
