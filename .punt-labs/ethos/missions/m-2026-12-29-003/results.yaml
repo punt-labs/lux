@@ -1,0 +1,40 @@
+results:
+    - mission: m-2026-12-29-003
+      round: 1
+      created_at: "2026-12-29T04:08:44Z"
+      author: adb
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: DESIGN.md
+          added: 192
+          removed: 0
+      evidence:
+        - name: DES-168 appended to DESIGN.md; markdownlint reports 0 issues
+          status: pass
+        - name: 'New throwaway checks: SDK 15.0 pin, signed bundle through a wheel, fallback when libpython is missing, exit 0 stops launchd retries (.tmp/spike/lux-app-identity/design/check.txt)'
+          status: pass
+      open_questions:
+        - The Homebrew formula's display install appears to fail today; found by reading ServiceSpec, not by running it
+        - Whether macOS shows a background-items notice on the first upgrade is unknown
+      prose: |
+        Status is PROPOSED. Nothing is built until the operator approves the record.
+    - mission: m-2026-12-29-003
+      round: 2
+      created_at: "2026-12-29T04:16:33Z"
+      author: adb
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: DESIGN.md
+          added: 133
+          removed: 0
+      evidence:
+        - name: DES-168 cut from 191 to 132 lines; markdownlint reports 0 issues
+          status: pass
+        - name: 'Trashing the app stops the alert: launchd records error 78 and stays silent; putting it back starts it (.tmp/spike/lux-app-identity/design/trash.txt)'
+          status: pass
+        - name: A job unloads by label after its plist is deleted, rc=0 (trash.txt); uv Python 3.13 and 3.14 both record SDK 15.0 (sdk.txt)
+          status: pass
+      open_questions:
+        - Whether macOS shows a background-items notice on the first upgrade is unknown

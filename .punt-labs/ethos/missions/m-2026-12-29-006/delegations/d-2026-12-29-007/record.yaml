@@ -1,0 +1,10 @@
+id: d-2026-12-29-007
+tier: B
+mission: m-2026-12-29-006
+parent_session: 31563142-27b9-4f9c-a8d1-945311f521e0
+agent_type: adb
+created_at: "2026-12-29T04:30:00Z"
+closed_at: "2026-12-29T05:43:45Z"
+verdict: pass
+prompt_hash: ba8921e0149c7c333ab80b95fa8d4b64eeb50a572a6f0158c4bde3ea2b7d47d3
+bound_via: active_mission_sidecar_dispatch

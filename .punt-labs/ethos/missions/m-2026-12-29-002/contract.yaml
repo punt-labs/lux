@@ -1,0 +1,40 @@
+mission_id: m-2026-12-29-002
+status: closed
+type: investigate
+created_at: "2026-12-29T02:23:18Z"
+updated_at: "2026-12-29T03:43:48Z"
+closed_at: "2026-12-29T03:43:48Z"
+leader: claude
+worker: adb
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T02:23:18Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-647
+write_set:
+    - .tmp/spike/lux-app-identity/
+success_criteria:
+    - each question has a verdict with the command and its output
+    - at least one attempt to break the leading approach is recorded
+    - every process and registration the spike made is removed
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 7ae3d949577c3424b3e455884b270d44
+          round: 1
+          created_at: "2026-12-29T03:31:47Z"
+          author: claude
+          recommendation: continue
+context: |-
+    Answer each question from the research for lux-app-identity by running the smallest throwaway program that can prove it false. Use your own HOME, socket and port under /tmp. Never install over, restart, click or type into the operator's Lux, or change the operator's system settings. None of this code ships.
+
+    Work in <repo>/.tmp/worktrees/lux-app (branch feat/lux-app-identity). PL-647: on macOS the Dock and Cmd-Tab must show the Display as "Lux" with a Lux icon; the operator rates this as a polish problem that matters. DES-066 is obsolete (2026-12-20): no menu bar app, the Display stays a normal Dock app. Proven on 2026-12-28 on macOS 26 with uv Python 3.14: a shell script in Lux.app that execs the venv python is still called "python"; a symlink to, or a copy of, the interpreter at Lux.app/Contents/MacOS/Lux is called "Lux" with the bundle's identifier. PL-1692/PL-1907: name changes at run time caused notification storms that froze the Display, so never rename the app at run time. Must keep: launchd supervision (KeepAlive on failure), ps showing luxd-display, install through uv tool and Homebrew, lux display install/restart/uninstall, a working Display when the bundle cannot be made. Linux is PL-1990, not this run. Commit locally only; never push. Never touch the operator's Lux, Dock preferences or LaunchAgents.
+pipeline: lux-app-identity
+depends_on:
+    - m-2026-12-29-001

@@ -1,0 +1,33 @@
+mission_id: m-2026-12-29-001
+status: closed
+type: investigate
+created_at: "2026-12-29T02:23:18Z"
+updated_at: "2026-12-29T02:28:27Z"
+closed_at: "2026-12-29T02:28:27Z"
+leader: claude
+worker: claude
+evaluator:
+    handle: adb
+    pinned_at: "2026-12-29T02:23:18Z"
+    hash: b04aaba4a6eca42b9837d82965aaa21173054a64035701dfd4151fcbf5d8a9ba
+inputs:
+    ticket: PL-647
+write_set:
+    - .tmp/spike/lux-app-identity/research.md
+success_criteria:
+    - every claim carries its source, or is marked as unproven
+    - at least three approaches compared, each with its known failures
+    - a numbered list of questions for the spike, the riskiest first
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Research lux-app-identity. Search quarry and DESIGN.md first, then primary sources: vendor documentation, and the source of projects that solved the same problem. List every way to do it, what each one breaks, and every question that only running code can answer. Write no product code.
+
+    Work in <repo>/.tmp/worktrees/lux-app (branch feat/lux-app-identity). PL-647: on macOS the Dock and Cmd-Tab must show the Display as "Lux" with a Lux icon; the operator rates this as a polish problem that matters. DES-066 is obsolete (2026-12-20): no menu bar app, the Display stays a normal Dock app. Proven on 2026-12-28 on macOS 26 with uv Python 3.14: a shell script in Lux.app that execs the venv python is still called "python"; a symlink to, or a copy of, the interpreter at Lux.app/Contents/MacOS/Lux is called "Lux" with the bundle's identifier. PL-1692/PL-1907: name changes at run time caused notification storms that froze the Display, so never rename the app at run time. Must keep: launchd supervision (KeepAlive on failure), ps showing luxd-display, install through uv tool and Homebrew, lux display install/restart/uninstall, a working Display when the bundle cannot be made. Linux is PL-1990, not this run. Commit locally only; never push. Never touch the operator's Lux, Dock preferences or LaunchAgents.
+pipeline: lux-app-identity

@@ -1,0 +1,43 @@
+mission_id: m-2026-12-29-006
+status: closed
+type: implement
+created_at: "2026-12-29T04:29:37Z"
+updated_at: "2026-12-29T05:43:45Z"
+closed_at: "2026-12-29T05:43:45Z"
+leader: claude
+worker: adb
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T04:29:37Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-647
+write_set:
+    - macos/
+    - tools/build_macos_app.py
+    - tools/build_app_icon.py
+    - src/punt_lux/macos_app/
+    - tests/test_macos_launcher.py
+    - .github/workflows/test.yml
+success_criteria:
+    - each behaviour has a test that failed before the change and passes after
+    - the built app has the approved icon, a valid signature, both architectures, macOS 14.0 and SDK 15.0, and survives a wheel build
+    - the launcher run directly finds the environment, leaks no PYTHON variable, and falls back when the library or Python is missing
+    - make check passes
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 07f369e2b063bb2baa7c7566fe81e511
+          round: 1
+          created_at: "2026-12-29T05:30:26Z"
+          author: claude
+          recommendation: continue
+context: 'Implement the launcher half of DES-168 (approved by the operator 2026-12-28) on branch feat/lux-app-identity: the C launcher, its build scripts, the icon, the ready-made app contents, their tests and the macOS CI check. Commit locally only. Never touch the operator''s Lux, Dock preferences, LaunchAgents or ~/Applications.'
+pipeline: lux-app-identity
+depends_on:
+    - m-2026-12-29-003

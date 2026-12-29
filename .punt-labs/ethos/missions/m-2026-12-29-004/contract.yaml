@@ -1,0 +1,36 @@
+mission_id: m-2026-12-29-004
+status: abandoned
+type: implement
+created_at: "2026-12-29T02:23:18Z"
+updated_at: "2026-12-29T04:29:27Z"
+closed_at: "2026-12-29T04:29:27Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T02:23:18Z"
+    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+inputs:
+    ticket: PL-647
+write_set:
+    - src/punt_lux/service/
+    - tests/
+success_criteria:
+    - each behaviour has a test that failed before the change and passes after
+    - make check passes
+    - first commit within 30 minutes
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |-
+    Implement the ratified design for lux-app-identity in src/punt_lux/service/. Each behaviour starts from a failing test. Look at the result on screen after every visible change, and run the gates once it looks right.
+
+    Work in <repo>/.tmp/worktrees/lux-app (branch feat/lux-app-identity). PL-647: on macOS the Dock and Cmd-Tab must show the Display as "Lux" with a Lux icon; the operator rates this as a polish problem that matters. DES-066 is obsolete (2026-12-20): no menu bar app, the Display stays a normal Dock app. Proven on 2026-12-28 on macOS 26 with uv Python 3.14: a shell script in Lux.app that execs the venv python is still called "python"; a symlink to, or a copy of, the interpreter at Lux.app/Contents/MacOS/Lux is called "Lux" with the bundle's identifier. PL-1692/PL-1907: name changes at run time caused notification storms that froze the Display, so never rename the app at run time. Must keep: launchd supervision (KeepAlive on failure), ps showing luxd-display, install through uv tool and Homebrew, lux display install/restart/uninstall, a working Display when the bundle cannot be made. Linux is PL-1990, not this run. Commit locally only; never push. Never touch the operator's Lux, Dock preferences or LaunchAgents.
+pipeline: lux-app-identity
+depends_on:
+    - m-2026-12-29-003
