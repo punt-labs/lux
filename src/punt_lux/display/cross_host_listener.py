@@ -25,6 +25,7 @@ from collections.abc import Callable
 from typing import Literal, Self, final
 
 from punt_lux.display.nonblocking import Nonblocking
+from punt_lux.trust.tcp_liveness import TcpLiveness
 
 logger = logging.getLogger(__name__)
 
@@ -221,10 +222,19 @@ class CrossHostListener:
             with contextlib.suppress(OSError):
                 raw.close()
             return
-        Nonblocking.set(raw)
-        tls_sock = self._ssl_context.wrap_socket(
-            raw, server_side=True, do_handshake_on_connect=False
-        )
+        try:
+            Nonblocking.set(raw)
+            # A Hub that loses power sends no FIN, so without this its windows
+            # stay up and its return looks like a second Hub.
+            TcpLiveness().apply(raw)
+            tls_sock = self._ssl_context.wrap_socket(
+                raw, server_side=True, do_handshake_on_connect=False
+            )
+        except OSError as exc:
+            logger.warning("cross-host peer dropped, socket setup failed: %s", exc)
+            with contextlib.suppress(OSError):
+                raw.close()
+            return
         deadline = self._clock() + self._handshake_budget
         self._pending[tls_sock.fileno()] = _PendingHandshake(tls_sock, deadline)
 
