@@ -15,6 +15,7 @@ from punt_lux.terminal.ffi import Terminal
 
 US = "com.apple.keylayout.US"
 US_INTERNATIONAL = "com.apple.keylayout.USInternational"
+ABC = "com.apple.keylayout.ABC"
 GERMAN = "com.apple.keylayout.German"
 ALT_LAYOUTS = [US, US_INTERNATIONAL]
 MAC_ONLY = pytest.mark.skipif(
@@ -191,13 +192,57 @@ def test_alt_with_a_letter_and_no_character_goes_at_once(
 
 
 @MAC_ONLY
+@pytest.mark.parametrize("layout", [ABC, GERMAN])
+@pytest.mark.parametrize("flags", [0, 1, 7])
 def test_option_with_no_character_sends_nothing_on_other_layouts(
-    plain: _Keyboard,
+    layout: str, flags: int
 ) -> None:
+    OptionKey.shared().strike(layout)
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.u)  # starts an umlaut
+    keyboard.frame(60)  # held until ImGui repeats it
+    keyboard.up(imgui.Key.u)
+    keyboard.frame(3)
+    assert keyboard.sent == b""
+    keyboard.close()
+
+
+@pytest.mark.parametrize("layout", [ABC, GERMAN])
+@pytest.mark.parametrize(
+    "flags,expected",
+    [(0, "é"), (1, "é"), (7, "é\x1b[233::101;1:3u")],
+)
+def test_an_accent_key_and_its_letter_send_the_accented_letter(
+    layout: str, flags: int, expected: str
+) -> None:
+    OptionKey.shared().strike(layout)
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.e)
+    keyboard.frame(3)
+    keyboard.up(imgui.Key.e, imgui.Key.mod_alt)
+    keyboard.frame(3)
+    keyboard.down(imgui.Key.e)
+    keyboard.chars("é")
+    keyboard.frame(3)
+    keyboard.up(imgui.Key.e)
+    keyboard.frame(3)
+    assert keyboard.sent.decode() == expected
+    keyboard.close()
+
+
+@pytest.mark.parametrize("late", [1, 3])
+@pytest.mark.parametrize("flags", [0, 1, 7])
+def test_a_late_option_character_arrives_once(late: int, flags: int) -> None:
     OptionKey.shared().strike(GERMAN)
-    plain.down(imgui.Key.mod_alt, imgui.Key.u)  # starts an umlaut
-    plain.frame(3)
-    assert plain.sent == b""
+    keyboard = _Keyboard(flags)
+    keyboard.down(imgui.Key.mod_alt, imgui.Key.l)
+    keyboard.frame(late)
+    keyboard.chars("@")
+    keyboard.frame()
+    keyboard.up(imgui.Key.mod_alt, imgui.Key.l)
+    keyboard.frame(3)
+    assert keyboard.sent == b"@"
+    keyboard.close()
 
 
 @pytest.mark.parametrize("layout", ALT_LAYOUTS)

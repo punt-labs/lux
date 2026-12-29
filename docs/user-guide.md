@@ -501,10 +501,10 @@ program's copy holds at most 1 MiB.
 
 On a Mac, Option is Alt in a terminal when your keyboard layout is Apple's
 **U.S.** or **U.S. International**: Option+B and Option+F move by a word in the
-shell, and Option+E no longer waits for a letter to put an accent on. On every
-other layout, including **ABC** and **U.S. International – PC**, Option types
-characters such as `@` or `é`. Lux follows you when you switch layouts. Outside
-terminals, Option always types characters.
+shell, and Option+E is Alt+E, not the start of an accent. On every other layout,
+including **ABC** and **U.S. International – PC**, Option types characters such
+as `@` or `é`. Lux follows you when you switch layouts. Outside terminals, Option
+always types characters.
 
 To start other programs from **Services**, list them in
 `~/.punt-labs/lux/terminals.toml`. `cwd` is optional, and so is `hosts`,

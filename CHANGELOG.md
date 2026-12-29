@@ -202,7 +202,8 @@
   types characters as before. This is what Ghostty does by default.
 - On a Mac keyboard layout where Option types characters, such as German, Option+L
   now types `@` in terminal programs that use the kitty keyboard protocol. They
-  used to receive it as Alt+@.
+  used to receive it as Alt+@. An accent key, such as Option+E then E for `é`, now
+  sends them only the accented letter, not an Alt+E before it.
 - A message in a narrow pane wraps at the edge you can see. It could run off the
   side, as "Cannot list files" did in Files.
 - Double-clicking a terminal's name renames it again on a Mac whose network
