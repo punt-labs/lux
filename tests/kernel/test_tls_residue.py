@@ -63,6 +63,10 @@ class TlsLinks:
             sock.close()
 
 
+# After a reset, Linux fails the next write with ECONNRESET and macOS with EPIPE.
+_RESET_FAILURES = (ConnectionResetError, BrokenPipeError)
+
+
 def _fin(peer: ssl.SSLSocket) -> None:
     peer.close()
 
@@ -97,21 +101,21 @@ def links(tmp_path: Path) -> Iterator[TlsLinks]:
 
 
 @pytest.mark.parametrize(
-    ("kill", "failure"),
-    [(_fin, BrokenPipeError), (_reset, ConnectionResetError)],
-    ids=["epipe", "econnreset"],
+    ("kill", "failures"),
+    [(_fin, (BrokenPipeError,)), (_reset, _RESET_FAILURES)],
+    ids=["closed", "reset"],
 )
 def test_a_failed_write_leaves_the_other_links_waiting(
     links: TlsLinks,
     kill: Callable[[ssl.SSLSocket], None],
-    failure: type[OSError],
+    failures: tuple[type[OSError], ...],
 ) -> None:
     healthy, _ = links.pair()
     dead, dead_peer = links.pair()
     kill(dead_peer)
     time.sleep(0.05)
 
-    assert isinstance(_fail_writing(dead), failure)
+    assert isinstance(_fail_writing(dead), failures)
 
     _assert_waits(healthy)
 
@@ -127,9 +131,13 @@ def test_a_failed_read_leaves_the_other_links_waiting(links: TlsLinks) -> None:
     _assert_waits(healthy)
 
 
-@pytest.mark.parametrize("failure", [BrokenPipeError, ConnectionResetError])
+@pytest.mark.parametrize(
+    ("is_reset", "failures"),
+    [(False, (BrokenPipeError,)), (True, _RESET_FAILURES)],
+    ids=["shut", "reset"],
+)
 def test_a_failed_handshake_leaves_the_other_links_waiting(
-    links: TlsLinks, failure: type[OSError]
+    links: TlsLinks, *, is_reset: bool, failures: tuple[type[OSError], ...]
 ) -> None:
     healthy, _ = links.pair()
     with socket.create_server(("127.0.0.1", 0)) as listener:
@@ -139,14 +147,14 @@ def test_a_failed_handshake_leaves_the_other_links_waiting(
     context.minimum_version = ssl.TLSVersion.TLSv1_3
     context.check_hostname = False
     with context.wrap_socket(raw, do_handshake_on_connect=False) as dialling:
-        if failure is BrokenPipeError:
-            socket.socket.shutdown(dialling, socket.SHUT_WR)
-        else:
+        if is_reset:
             linger = struct.pack("ii", 1, 0)
             other.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
             other.close()
+        else:
+            socket.socket.shutdown(dialling, socket.SHUT_WR)
         time.sleep(0.05)
-        with pytest.raises(failure), TLS_CALL:
+        with pytest.raises(failures), TLS_CALL:
             dialling.do_handshake()
         other.close()
 

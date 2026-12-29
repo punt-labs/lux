@@ -204,6 +204,10 @@
   now types `@` in terminal programs that use the kitty keyboard protocol. They
   used to receive it as Alt+@. An accent key, such as Option+E then E for `é`, now
   sends them only the accented letter, not an Alt+E before it.
+- Floating windows open at the size of what is in them. A tall window no longer
+  shows two title bars, a table beside a drawing keeps all its columns, and rows
+  of buttons or checkboxes are no longer cut off. A new window opens a clear gap
+  below the menu bar when there is room.
 - A message in a narrow pane wraps at the edge you can see. It could run off the
   side, as "Cannot list files" did in Files.
 - Terminals from another machine keep working after one of its connections breaks.

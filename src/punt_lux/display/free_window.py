@@ -109,7 +109,6 @@ class FreeWindow:
         hung over an edge back into sight, so the frame's own place is set again.
 
         Args:
-            frame: The frame about to be painted.
             imgui: The ImGui module, or its scripted stand-in.
             title: The window label ImGui will draw; text after ``##`` is hidden.
             mode: How the layout places the frame; one it moves is left to it.
@@ -124,6 +123,23 @@ class FreeWindow:
         if window is not None and mode in (Mode.FREE, Mode.FLOATING):
             place = (window.pos.x, window.pos.y)
             imgui.set_next_window_pos(place, imgui.Cond_.always.value)
+
+    def place_held(self, imgui: Any, title: str, mode: Mode) -> None:
+        """Place a window Lux holds before it begins, so it is placed once a pass.
+
+        Call after ``place``, for a frame that does not open anew.
+
+        Args:
+            imgui: The ImGui module, or its scripted stand-in.
+            title: The window label ImGui will draw; text after ``##`` is hidden.
+            mode: How the layout places the frame; one it moves is left to it.
+        """
+        # Every slot shares the work area, so any one says whether it bounds.
+        is_bounded = CascadeSlot(0, self.work_area).is_bounded
+        if not is_bounded or mode not in (Mode.FREE, Mode.FLOATING):
+            return
+        if (window := imgui.internal.find_window_by_name(title)) is not None:
+            WindowHold(imgui, self.work_area, window).place_before_begin()
 
     def keep(self, frame: Frame, imgui: Any, mode: Mode) -> None:
         """Fit a free or floating window to its content and hold it inside.
@@ -170,7 +186,8 @@ class FreeWindow:
         """Keep a window Lux placed, or gives another size, inside the work area."""
         if not self._slot(frame).is_bounded:
             return
-        hold = WindowHold(imgui, self.work_area)
+        window = imgui.internal.get_current_window()
+        hold = WindowHold(imgui, self.work_area, window)
         if mode is Mode.FREE_AGAIN:
             hold.forget()
         elif mode is not Mode.FREE:
