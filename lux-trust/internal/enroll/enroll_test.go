@@ -22,6 +22,48 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestDefaultHostname(t *testing.T) {
+	dnsErr := &net.DNSError{Err: "no records"}
+	tests := []struct {
+		name        string
+		host        string
+		hostnameErr error
+		forwardErr  error
+		reverseErr  error
+		names       []string
+		want        string
+		wantLookup  bool
+	}{
+		{name: "already qualified", host: "hub.example", want: "hub.example"},
+		{name: "first valid FQDN", host: "hub", names: []string{"hub", "bad_name.example", "hub.example.", "later.example"}, want: "hub.example", wantLookup: true},
+		{name: "ignore reverse zones", host: "hub", names: []string{"1.0.0.127.IN-ADDR.ARPA.", "1.ip6.arpa.", ""}, want: "hub", wantLookup: true},
+		{name: "empty lookup", host: "hub", want: "hub", wantLookup: true},
+		{name: "forward lookup fails", host: "hub", forwardErr: dnsErr, want: "hub", wantLookup: true},
+		{name: "reverse lookup fails", host: "hub", reverseErr: dnsErr, want: "hub", wantLookup: true},
+		{name: "OS hostname fails", hostnameErr: os.ErrPermission},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lookedUp := false
+			got, err := defaultHostname(t.Context(),
+				func() (string, error) { return tt.host, tt.hostnameErr },
+				func(_ context.Context, host string) ([]string, error) {
+					lookedUp = true
+					assert.Equal(t, tt.host, host)
+					return []string{"192.0.2.10"}, tt.forwardErr
+				},
+				func(_ context.Context, addr string) ([]string, error) {
+					assert.Equal(t, "192.0.2.10", addr)
+					return tt.names, tt.reverseErr
+				},
+			)
+			assert.ErrorIs(t, err, tt.hostnameErr)
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.wantLookup, lookedUp)
+		})
+	}
+}
+
 func TestEnrollmentMutualTLS(t *testing.T) {
 	display, initialized := initDisplay(t)
 	hub, req := requestHub(t)

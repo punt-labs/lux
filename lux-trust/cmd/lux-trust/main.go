@@ -109,9 +109,9 @@ func requestCommand(opts *options) *cobra.Command {
 			}
 			name := host
 			if !cmd.Flags().Changed("host") {
-				name, err = os.Hostname()
+				name, err = enroll.DefaultHostname(cmd.Context())
 				if err != nil {
-					return fmt.Errorf("reading hostname; set --host: %w", err)
+					return fmt.Errorf("set --host: %w", err)
 				}
 			}
 			res, err := store.Request(cmd.Context(), name, force)
@@ -123,7 +123,7 @@ func requestCommand(opts *options) *cobra.Command {
 				res.Hostname, res.CSRFingerprint, res.CSRPath, res.KeyPath))
 		},
 	}
-	cmd.Flags().StringVar(&host, "host", "", "Hub DNS hostname (default: machine hostname)")
+	cmd.Flags().StringVar(&host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")
 	cmd.Flags().BoolVar(&force, "force", false, "replace the existing Hub key and CSR")
 	return cmd
 }
