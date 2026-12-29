@@ -1,4 +1,4 @@
-"""Option is Alt for the first key typed after a click on another frame."""
+"""Option is Alt after a click on another frame, and after a pause."""
 
 from __future__ import annotations
 
@@ -47,6 +47,10 @@ class _Mac:
     def e(self) -> None:
         """Strike E, which types the held accent first."""
         self._strike(f"{self._accent}e", imgui.Key.e)
+
+    def resume(self) -> None:
+        """Strike Ctrl+Shift+Space, which ends a pause in the terminal's input."""
+        self._strike("", imgui.Key.mod_ctrl, imgui.Key.mod_shift, imgui.Key.space)
 
     def _strike(self, text: str, *keys: imgui.Key) -> None:
         io = imgui.get_io()
@@ -122,3 +126,22 @@ def test_a_clicked_frame_with_a_field_keeps_option_for_accents(mac: _Mac) -> Non
 def test_naming_a_room_keeps_option_for_accents(mac: _Mac) -> None:
     open_field(mac.display)
     assert not OptionKey.shared().is_alt_in_terminal
+
+
+@pytest.mark.parametrize("clicks_on_chart", [0, 2])
+def test_a_paused_terminal_holds_no_accent_for_when_it_resumes(
+    mac: _Mac, clicks_on_chart: int
+) -> None:
+    for _ in range(clicks_on_chart):
+        mac.display.click_in("chart", dx=60, dy=60)
+    pause = RemoteSessions.get("shell")._input._pause
+    pause.lose()
+    mac.display.frames(3)
+    mac.option_n()
+    mac.e()
+    assert (mac.received(), pause.is_held) == (b"", True)
+    mac.resume()
+    assert (mac.received(), pause.is_held) == (b"", False)
+    mac.option_n()
+    mac.e()
+    assert mac.received() == b"\x1bne"
