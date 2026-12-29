@@ -1,7 +1,7 @@
 # Remote Display Setup
 
 Show what agents on a remote machine draw in the Lux window on the machine in
-front of you, through an SSH tunnel.
+front of you, over a direct encrypted link or through an SSH tunnel.
 
 ## When you need this
 
@@ -17,17 +17,130 @@ shows a scene, you want to see it in the Lux window on A.
 | B (agents) | The background service, `luxd` | The window |
 
 Agents on B talk to `luxd` on B, as they always do. `luxd` on B reaches the
-window on A through a Unix socket that SSH forwards from A to B. Clicks travel
-back the same way.
+window on A in one of two ways. Clicks travel back the same way.
+
+| Way | Use it when |
+|---|---|
+| [Direct link](#direct-link) (mutual TLS) | B can reach A's address: the same home or office network, or a VPN |
+| [SSH tunnel](#ssh-tunnel) | Only A can reach B, as with most cloud machines |
+
+The direct link needs certificates once, then reconnects by itself. The tunnel needs
+no certificates, but B's windows go when it drops.
+
+Update the window and every `luxd` together: they must speak the same protocol
+version. Terminals that B's `luxd` offers use the same way as its windows, over a
+second connection. Each `luxd` talks to its own machine's `luxd-pty`.
+
+## Direct link
+
+The window on A listens on one private address, and only a `luxd` holding a
+certificate you signed can connect. The examples use `192.168.1.20` for A's
+address and port `18443`. Give A a fixed address in your router.
+
+**1. On A, make a certificate authority and the window's certificate:**
+
+```bash
+mkdir -p -m 700 ~/.punt-labs/lux/direct
+cd ~/.punt-labs/lux/direct
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+    -days 365 -subj "/CN=Lux link CA" \
+    -addext keyUsage=critical,keyCertSign,cRLSign -keyout ca.key -out ca.pem
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+    -subj "/CN=lux display" -keyout display.key -out display.csr
+cat > display.ext <<'END'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+authorityKeyIdentifier=keyid
+subjectKeyIdentifier=hash
+extendedKeyUsage=serverAuth
+subjectAltName=IP:192.168.1.20
+END
+openssl x509 -req -in display.csr -CA ca.pem -CAkey ca.key -CAcreateserial \
+    -days 364 -extfile display.ext -out display.pem
+```
+
+`ca.key` never leaves A. Whoever holds it can connect to your window.
+
+**2. On B, make a key and a request:**
+
+```bash
+mkdir -p -m 700 ~/.punt-labs/lux/direct
+cd ~/.punt-labs/lux/direct
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+    -subj "/CN=lux hub" -keyout hub.key -out hub.csr
+lux display link
+```
+
+The last command prints `hub=<name>:<number>`. The certificate must carry exactly
+that name.
+
+**3. Copy `hub.csr` to that folder on A and sign it**, with B's name in the last line
+of `hub.ext`:
+
+```bash
+cat > hub.ext <<'END'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+authorityKeyIdentifier=keyid
+subjectKeyIdentifier=hash
+extendedKeyUsage=clientAuth
+subjectAltName=DNS:machine-B.example.com
+END
+openssl x509 -req -in hub.csr -CA ca.pem -CAkey ca.key -CAcreateserial \
+    -days 364 -extfile hub.ext -out hub.pem
+```
+
+Copy `hub.pem` and `ca.pem` back to the folder on B. Never copy a `.key` file.
+
+**4. Tell the window on A.** On Linux, run `systemctl --user edit luxd-display` and
+add:
+
+```ini
+[Service]
+Environment=LUX_DISPLAY_TLS_HOST=192.168.1.20
+Environment=LUX_DISPLAY_TLS_PORT=18443
+Environment=LUX_DISPLAY_TLS_CA=%h/.punt-labs/lux/direct/ca.pem
+Environment=LUX_DISPLAY_TLS_CERT=%h/.punt-labs/lux/direct/display.pem
+Environment=LUX_DISPLAY_TLS_KEY=%h/.punt-labs/lux/direct/display.key
+```
+
+Then run `lux display restart`. These settings stay through a Lux upgrade.
+
+**5. Tell `luxd` on B.** Run `systemctl --user edit luxd-hub` and add the same five
+lines, with A's address again as the host, and `hub.pem` and `hub.key` as the
+certificate and key. Then run `lux hub restart`.
+
+B's windows now open on A, and `lux display link` on B says `connected`. If either
+machine goes away without warning, the other notices within about 30 seconds and
+the link comes back by itself.
+
+On macOS the installed services have no place for these settings yet. Pass the same
+values to `lux display serve` or `luxd-hub` as environment variables, or use the
+tunnel.
+
+**If it does not connect,** read `~/.punt-labs/lux/logs/lux.log` on both machines:
+
+| You see | Do this |
+|---|---|
+| `luxd-display` on A or `luxd` on B does not start | A setting is missing or refused. `journalctl --user -u luxd-display -n 20` on A, or `-u luxd-hub` on B, names it |
+| A says it `cannot listen on` the address `yet` | A does not have that address now, or another program holds the port. Lux works on A meanwhile and keeps trying |
+| A warns that it listens on loopback | The host resolves to `127.0.0.1`. Use A's network address |
+| `is open to other users; run: chmod 600` | In the same journal: run that command, then start again |
+| B says the display `refused this Hub's connection` | `hub.pem` was not signed by the `ca.pem` on A, or it has expired |
+| B says the display `keeps closing right after this Hub connects` | The name in `hub.ext` must equal the one `lux display link` prints on B. A's log shows both names. Sign again, then run `lux hub restart` on B |
+| B reports that A's certificate failed to verify | `display.ext` must hold the address B uses, and `ca.pem` must be the same on both |
+| B times out | A's firewall must allow the port from B |
+
+## SSH tunnel
+
+`luxd` on B reaches A's window through a Unix socket that SSH forwards from A to B.
 
 `luxd` looks for the window's socket at `$XDG_RUNTIME_DIR/lux/display.sock`,
 or at `/tmp/lux-$USER/display.sock` when `XDG_RUNTIME_DIR` is not set.
 `LUX_SOCKET`, when set, names the socket instead. The tunnel puts A's socket at
 that path on B.
 
-Terminals that B's `luxd` offers work the same way. `luxd` opens a second
-connection to the same socket for terminal bytes, so the one forward carries both
-and needs no other. Each `luxd` talks to its own machine's `luxd-pty`.
+The one forward carries B's windows and its terminals, and needs no other.
 
 | Hop | Carried by |
 |---|---|
@@ -35,12 +148,7 @@ and needs no other. Each `luxd` talks to its own machine's `luxd-pty`.
 | B's `luxd` to A's window, scenes and terminals | Unix socket that **SSH** forwards |
 | Each `luxd` to its own `luxd-pty` | Unix socket on that machine |
 
-No hop between machines is native network transport. The Display has an opt-in
-mutual-TLS listener, but `luxd` does not yet dial it, so a two-machine setup that
-works depends on the SSH tunnel. Update the Display and every `luxd` together:
-they must speak the same protocol version.
-
-## On machine A (screen)
+### On machine A (screen)
 
 **1. Install Lux and start the window:**
 
@@ -59,7 +167,7 @@ The last line names the socket, for example
 `/tmp/lux-alice/display.sock` on macOS or `/run/user/1000/lux/display.sock`
 on Linux.
 
-## On machine B (agents)
+### On machine B (agents)
 
 **1. Install Lux and its background service, without a window:**
 
@@ -85,7 +193,7 @@ private to you:
 mkdir -p -m 700 /run/user/1000/lux
 ```
 
-## Open the tunnel
+### Open the tunnel
 
 From machine A, forward A's socket to B's path:
 
@@ -104,7 +212,7 @@ Then, on B, restart the background service so it connects:
 lux hub restart
 ```
 
-## Test
+### Test
 
 On B:
 
@@ -117,7 +225,7 @@ lux scene show hello '{"elements":[{"kind":"text","id":"msg","content":"hello fr
 `lux scene show` prints `shown:hello`, and the text appears in the window on
 A.
 
-## Persistent tunnel (optional)
+### Persistent tunnel (optional)
 
 Add to `~/.ssh/config` on machine A:
 
@@ -135,7 +243,7 @@ its own, use `autossh`:
 autossh -M 0 -f -N machine-B
 ```
 
-## Troubleshooting
+### Troubleshooting
 
 **`Error: remote port forwarding failed`:** something already exists at B's
 path. On B, first check for a window process:
@@ -172,5 +280,10 @@ tunnel opened, or to a window on B. Run `lux hub restart` on B, then
 
 ## Security
 
-The socket is created on B with your user's permissions, and SSH encrypts
-everything between the machines. No port is opened on either machine.
+**Direct link.** Both ends prove who they are with certificates you signed, and
+everything between them is encrypted with TLS 1.3. A opens one port, on a private
+address only. A stolen `hub.key` lets its holder act as B until you make a new
+authority and sign new certificates.
+
+**SSH tunnel.** The socket is created on B with your user's permissions, and SSH
+encrypts everything between the machines. No port is opened on either machine.

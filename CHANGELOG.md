@@ -15,6 +15,12 @@
   your home folder and updates it for you. Upgrading closes the window and opens
   it again once. If you kept the old "python" icon in the Dock, remove it by hand.
   `lux display uninstall` removes the app.
+- A Hub on another machine can connect straight to your Lux window, with no SSH
+  tunnel to keep open. Both ends prove who they are with certificates you sign, the
+  link comes back by itself, and a machine that vanishes is noticed in about 30
+  seconds. It is off until you set it up:
+  [the remote display guide](docs/guide-remote-display.md) has the steps. The
+  tunnel still works.
 - Play three in a row against your agent. Say "let's play tic-tac-toe" and a
   board opens in Lux; click a square and your X appears at once, then the agent
   answers with its own move. No program plays for it. With wake on, you never
@@ -51,8 +57,7 @@
   connection to the Display, separate from the scenes, so a terminal is only ever
   asked of the Hub that owns it, and each reconnects to the same shell. Update
   the Display and every Hub together for protocol 0.16; `luxd-pty` needs no
-  restart. A remote Hub still reaches the Display through the SSH-forwarded
-  Display socket: this adds no network transport. A terminal's name can still be
+  restart. A terminal's name can still be
   changed only for the Display's own machine.
 - Terminals draw the icons of Nerd Fonts, which prompts such as Starship and
   file lists such as `eza --icons` use. The icons come with Lux, so no font needs

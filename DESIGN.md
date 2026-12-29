@@ -12803,7 +12803,7 @@ path did.
 
 ## DES-164: Each Hub Opens Its Own Terminal Stream to the Display
 
-**Status:** PROPOSED (PL-2728)
+**Status:** ACCEPTED (PL-2728)
 
 **Problem.** The Display reached terminals only through the local Hub's relay, so
 a session owned by another Hub was asked of the wrong daemon and failed as
@@ -12995,6 +12995,53 @@ seconds, or for good when the agent is gone.
 takes no more moves; the user can still close it. A drawing without `pick_mark`
 and a window without `owner` behave as before. Opening the board, each reply and
 painting are timed before and after, and a slowdown blocks the merge.
+
+## DES-169: A Hub on Another Machine Connects Straight to the Display
+
+**Status:** ACCEPTED 2026-12-28 (operator direction, PL-2628)
+
+**Builds on:** DES-090 (mutual TLS 1.3, personal certificate authority, and the
+certificate's name checked against the Hub's), DES-164 (each Hub's own terminal
+stream), DES-166 (a lost Hub's terminals keep their place). DES-090 chose the
+transport; this entry wires it in.
+
+**Problem.** The parts of DES-090 existed, but no program used them. A Hub on
+another machine reached the Display only through a socket forwarded by SSH. That
+forward dropped often, needed a third program kept running, and took the Hub's
+windows and terminals with it each time.
+
+**Decision.**
+
+1. *The same five settings on both programs.* `luxd-display` and `luxd-hub` each
+   take a host, a port, a CA, a certificate and a key, as `--display-tls-*` flags
+   or `LUX_DISPLAY_TLS_*` environment variables. All five or none: a partial set
+   stops the start and names what is wrong. With none, nothing listens and nothing
+   is dialled. An address the machine does not have yet, or a busy port, is not a
+   wrong setting: the window opens for local work and keeps trying to listen.
+2. *The Display listens beside its local socket, on a private address only.* It
+   refuses a wildcard or a public address, logs the address and port it bound, and
+   warns when that address is loopback, which no other machine can reach.
+3. *A Hub has one Display.* With the settings present, the Hub dials that Display
+   for scenes and for terminals, and does not use the local socket.
+4. *A peer that vanishes is noticed on both ends.* A machine that loses power sends
+   nothing more, so both sockets carry TCP keepalive and a limit on unacknowledged
+   data. The settings are 10 seconds idle, then 4 probes 5 seconds apart: about 30
+   seconds in all. The link then ends as any other does, and DES-166 decides what
+   stays on screen.
+5. *A private key other users can open is refused at start.* The message names the
+   file and the `chmod` that fixes it.
+
+**Alternatives rejected.** *Keeping SSH as the only way:* it stays supported, but it
+is a second program to supervise, and its failures were the problem. *Falling back
+to the local socket when the remote Display cannot be reached:* the Hub's windows
+would appear on another machine's screen without anyone asking. *A heartbeat
+message of our own:* the kernel already does this, with no protocol change.
+
+**Consequences.** The protocol version does not change. Certificates are made by
+hand, as [the guide](docs/guide-remote-display.md) shows, until Lux has a command
+for it (PL-2629). An expired or withdrawn certificate does not end a link that is
+already open (PL-2630). A service keeps the settings through an upgrade only when
+they are set in the service's environment, not by editing its command line.
 
 ## DES-170: On macOS the Display Runs as Lux.app
 

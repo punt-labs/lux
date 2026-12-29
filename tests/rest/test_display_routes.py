@@ -251,7 +251,7 @@ def test_get_link_reports_disconnected_with_no_display() -> None:
         "linkage": "disconnected",
         "live_scene_count": 0,
         "retry_delay_seconds": 0.0,
-        "hub_host": socket.gethostname(),
+        "hub_host": socket.gethostname().lower(),
         "hub_pid": os.getpid(),
     }
 
@@ -264,6 +264,6 @@ def test_get_link_reports_connected_idle() -> None:
         "kind": "connected",
         "linkage": "connected_idle",
         "live_scene_count": 0,
-        "hub_host": socket.gethostname(),
+        "hub_host": socket.gethostname().lower(),
         "hub_pid": os.getpid(),
     }

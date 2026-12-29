@@ -6,8 +6,9 @@
 The addressing types in the first part are built and in use. The cross-host
 transport and trust components in the second part exist in `punt_lux/trust/`,
 `punt_lux/display/cross_host_listener.py` and
-`punt_lux/hub/cross_host_connector.py`, but no entry point wires the network
-leg. `docs/architecture/system.tex` records what the code does today.
+`punt_lux/hub/cross_host_connector.py`, and `luxd-display` and `luxd-hub` use them
+when given the `--display-tls-*` settings (DES-169). Enrollment has no command
+yet. `docs/architecture/system.tex` records what the code does today.
 
 ## Identity, Addressing, and Multi-Hub Topology
 

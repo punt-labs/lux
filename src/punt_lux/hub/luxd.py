@@ -8,7 +8,6 @@ Domain state lives in ``punt_lux.hub``; this module bootstraps transport.
 
 from __future__ import annotations
 
-import argparse
 import logging
 import os
 import sys
@@ -21,15 +20,15 @@ import uvicorn
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
+from punt_lux.hub.cross_host_link import CrossHostEndpoint
+from punt_lux.hub.hub_command import run_hub_command
 from punt_lux.hub.loopback_guard import LoopbackGuard
 from punt_lux.hub.mcp_transport import McpHttpTransport
 from punt_lux.hub.transport_policy import LoopbackTransportPolicy
 from punt_lux.hub.wake_transport import WakeTransport
 from punt_lux.hub.ws_transport import HubListenTransport
 from punt_lux.kernel.hub_defaults import DEFAULT_HUB_PORT
-from punt_lux.kernel.logging_config import process_diagnostics
 from punt_lux.rest import HubHealth, RestSurface
-from punt_lux.service.proctitle import set_process_title
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +130,8 @@ class _ServerConfig:
 def serve(
     host: str = "127.0.0.1",
     port: int = DEFAULT_HUB_PORT,
+    *,
+    remote_display: CrossHostEndpoint | None = None,
 ) -> None:
     """Start the luxd hub. Blocks until shutdown.
 
@@ -155,7 +156,7 @@ def serve(
         logger.critical("luxd cannot start: %s", error)
         sys.stderr.write(f"luxd: {error}\n")
         raise SystemExit(1) from error
-    lifespan = HubLifespan(HubPaths())
+    lifespan = HubLifespan(HubPaths(), remote_display)
     app = build_app(lifespan=lifespan.run)
 
     config = _ServerConfig(app, host, port).config()
@@ -183,10 +184,4 @@ def serve(
 
 def main() -> None:
     """Boot the Hub daemon and its HTTP MCP server with shared diagnostics."""
-    parser = argparse.ArgumentParser(description="Lux session hub daemon")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind address")
-    parser.add_argument("--port", type=int, default=DEFAULT_HUB_PORT, help="Bind port")
-    args = parser.parse_args()
-    with process_diagnostics("daemon", "luxd-hub"):
-        set_process_title("luxd-hub")
-        serve(host=args.host, port=args.port)
+    run_hub_command(serve)

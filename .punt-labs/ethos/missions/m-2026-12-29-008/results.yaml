@@ -1,0 +1,48 @@
+results:
+    - mission: m-2026-12-29-008
+      round: 1
+      created_at: "2026-12-29T04:02:04Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: src/punt_lux/display/cross_host_listener.py
+          added: 36
+          removed: 4
+        - path: src/punt_lux/display/luxd_display.py
+          added: 6
+          removed: 3
+        - path: src/punt_lux/trust/display_tls_settings.py
+          added: 12
+          removed: 1
+        - path: tests/display/_mtls_harness.py
+          added: 1
+          removed: 0
+        - path: tests/display/test_cross_host_keepalive.py
+          added: 77
+          removed: 0
+        - path: tests/display/test_cross_host_listener.py
+          added: 88
+          removed: 0
+        - path: tests/trust/test_display_tls_settings.py
+          added: 31
+          removed: 0
+      evidence:
+        - name: 551 touched-area tests, 0 failures (.tmp/direct-tls-display.xml); commits 008d8480 and 84091d0d
+          status: pass
+        - name: 'keepalive failed before the fix: ''assert 0 != 0'' on SO_KEEPALIVE, and a refusing socket was still promoted to ready'
+          status: pass
+        - name: 'address log failed before the fix: "no attribute ''log_bound_address''"; the run of main() had no ''listening on'' line in lux.log'
+          status: pass
+        - name: 'exposed key failed before the fix: context() went on to read the CA file (FileNotFoundError: ''ca'') instead of refusing'
+          status: pass
+        - name: ruff check, ruff format, mypy on touched files, make check-comments check-docstrings, make update-oo update-coupling
+          status: pass
+      open_questions:
+        - The key check is in DisplayTlsSettings.context(), so a Hub with an exposed key is refused too. A key with mode 0644 or 0664 that works today stops the next start.
+      prose: |
+        make check was not run (leader's). No screenshot: nothing painted changes.
+        The listener now takes over logging from serve(), so serve() receives the
+        CrossHostListener and builds the CrossHostLeg itself.
+        The test for the start-time refusal was added after the fix and was not run
+        against unfixed code.

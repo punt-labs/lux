@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -13,7 +14,7 @@ from starlette.testclient import TestClient
 
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
-from punt_lux.hub.luxd import build_app, serve
+from punt_lux.hub.luxd import build_app, main, serve
 from punt_lux.hub.mcp_transport import McpHttpTransport
 from punt_lux.hub.start_settings import StartSettings
 
@@ -205,6 +206,23 @@ class TestStartupBindGuard:
         assert "'::1'" in message
         assert "non-loopback" not in message
         assert "127.0.0.1" in message
+
+
+def test_main_rejects_partial_display_tls_settings(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("HOST", "PORT", "CA", "CERT", "KEY"):
+        monkeypatch.delenv(f"LUX_DISPLAY_TLS_{name}", raising=False)
+    monkeypatch.setattr(sys, "argv", ["luxd-hub", "--display-tls-host", "localhost"])
+
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == 2
+    assert (
+        "Display TLS requires host, port, CA, certificate and key"
+        in capsys.readouterr().err
+    )
 
 
 class TestGracefulShutdownBound:

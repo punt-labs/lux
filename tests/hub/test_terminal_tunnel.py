@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import socket
 import struct
 import tempfile
 import threading
+import time
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from pathlib import Path
@@ -130,7 +132,9 @@ def test_bytes_cross_both_ways_and_the_tunnel_redials(first_close: str) -> None:
     _run(exercise)
 
 
-def test_an_unreachable_daemon_closes_the_display_stream() -> None:
+def test_an_unreachable_daemon_closes_the_display_stream(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     async def exercise(
         displays: asyncio.Queue[_Stream],
         _daemons: asyncio.Queue[_Stream],
@@ -141,6 +145,12 @@ def test_an_unreachable_daemon_closes_the_display_stream() -> None:
         assert await reader.read() == b""
 
     _run(exercise, daemon=False)
+
+    (warning,) = _warnings(caplog)
+    assert warning.startswith(
+        "terminal tunnel: cannot reach this machine's terminal daemon (luxd-pty) at /"
+    )
+    assert "/pty: [Errno 2] " in warning
 
 
 def test_a_refused_stream_never_reaches_the_daemon() -> None:
@@ -292,7 +302,145 @@ def test_stopping_an_unused_tunnel_closes_its_display_stream() -> None:
         reader, writer = await asyncio.open_unix_connection(sock=display)
         async with TerminalTunnel(_Dialer(near), Path("unused")).running():
             await asyncio.sleep(0.05)
-        assert await reader.read() == b""
+        # A tunnel stopped before it read the reply closes with a reset, not an EOF.
+        with suppress(ConnectionResetError):
+            assert await reader.read() == b""
         writer.close()
 
     asyncio.run(asyncio.wait_for(main(), 15))
+
+
+class _Outages:
+    """Fail, accept one connection and drop it, then fail the same way again."""
+
+    def __init__(self) -> None:
+        self.dials = 0
+        self.kept: list[socket.socket] = []
+
+    def dial(self, connect_timeout: float) -> HandshakeResult:
+        self.dials += 1
+        if self.dials != 2:
+            raise OSError("no Display")
+        near, far = socket.socketpair()
+        reply = json.dumps({"type": "accepted"}).encode()
+        far.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply)
+        far.shutdown(socket.SHUT_WR)
+        self.kept.append(far)
+        return HandshakeResult(near, "test", ReadyMessage())
+
+
+def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def test_a_second_outage_with_the_same_cause_is_reported_again(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(terminal_tunnel, "_FIRST_RETRY_S", 0.01)
+    monkeypatch.setattr(terminal_tunnel, "_RETRY_LIMIT_S", 0.02)
+    dialer = _Outages()
+
+    async def main() -> None:
+        async with TerminalTunnel(dialer, Path("unused")).running():
+            while dialer.dials < 6:
+                await asyncio.sleep(0.01)
+
+    try:
+        asyncio.run(asyncio.wait_for(main(), 15))
+    finally:
+        for far in dialer.kept:
+            far.close()
+    assert _warnings(caplog).count("terminal tunnel: no Display") == 2
+
+
+def test_a_silent_display_is_reported_as_not_answering(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(terminal_tunnel, "_DIAL_TIMEOUT", 0.2)
+    near, far = socket.socketpair()
+
+    async def main() -> None:
+        async with TerminalTunnel(_Dialer(near), Path("unused")).running():
+            await asyncio.sleep(0.5)
+
+    with far:
+        asyncio.run(asyncio.wait_for(main(), 15))
+    assert "terminal tunnel: the Display did not answer" in _warnings(caplog)
+
+
+class _Scripted:
+    """A fake Display that accepts each connection and closes it, as scripted.
+
+    A step is ``None`` for a Display that is down, or the seconds it holds the
+    accepted connection before closing it without a byte. The last step repeats.
+    """
+
+    def __init__(self, *steps: float | None) -> None:
+        self.dialled: list[float] = []
+        self._answered = 0
+        self._steps = list(steps)
+        self._timers: list[threading.Timer] = []
+
+    def dial(self, connect_timeout: float) -> HandshakeResult:
+        self.dialled.append(time.monotonic())
+        try:
+            return self._answer()
+        finally:
+            self._answered += 1
+
+    def _answer(self) -> HandshakeResult:
+        held = self._steps.pop(0) if len(self._steps) > 1 else self._steps[0]
+        if held is None:
+            raise OSError("no Display")
+        near, far = socket.socketpair()
+        reply = json.dumps({"type": "accepted"}).encode()
+        far.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply)
+        timer = threading.Timer(held, far.close)
+        self._timers.append(timer)
+        timer.start()
+        return HandshakeResult(near, "test", ReadyMessage())
+
+    def gaps_over(self, dials: int) -> list[float]:
+        """Run a tunnel against this Display and return the waits between dials."""
+
+        async def main() -> None:
+            async with TerminalTunnel(self, Path("unused")).running():
+                while self._answered < dials:  # a dial begun is not yet a timer to join
+                    await asyncio.sleep(0.005)
+
+        try:
+            asyncio.run(asyncio.wait_for(main(), 15))
+        finally:
+            for timer in self._timers:
+                timer.join()
+        return [
+            later - early
+            for early, later in zip(self.dialled, self.dialled[1:], strict=False)
+        ]
+
+
+@pytest.fixture
+def quick_redials(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Shrink every redial delay; quiet closes may wait far longer than failures."""
+    monkeypatch.setattr(terminal_tunnel, "_FIRST_RETRY_S", 0.01)
+    monkeypatch.setattr(terminal_tunnel, "_RETRY_LIMIT_S", 0.02)
+    monkeypatch.setattr(terminal_tunnel, "_BRIEF_RETRY_LIMIT_S", 0.64, raising=False)
+    monkeypatch.setattr(terminal_tunnel, "_BRIEF_LINK_S", 0.2, raising=False)
+
+
+@pytest.mark.usefixtures("quick_redials")
+def test_a_run_of_quiet_closes_is_redialled_ever_more_slowly() -> None:
+    gaps = _Scripted(0.0).gaps_over(7)
+
+    assert gaps[-1] >= 0.6
+
+
+@pytest.mark.usefixtures("quick_redials")
+@pytest.mark.parametrize("ending", [None, 0.4], ids=["display-down", "lasting-link"])
+def test_a_failure_or_a_lasting_link_ends_the_slow_redials(
+    ending: float | None,
+) -> None:
+    gaps = _Scripted(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, ending, 0.0).gaps_over(9)
+
+    assert gaps[5] >= 0.6  # the run had slowed down
+    assert gaps[7] < 0.3

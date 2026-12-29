@@ -1,0 +1,38 @@
+results:
+    - mission: m-2026-12-29-005
+      round: 1
+      created_at: "2026-12-29T02:33:00Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.75
+      files_changed:
+        - path: src/punt_lux/trust/tcp_liveness.py
+          added: 65
+          removed: 0
+        - path: src/punt_lux/hub/cross_host_connector.py
+          added: 4
+          removed: 1
+        - path: tests/trust/test_tcp_liveness.py
+          added: 44
+          removed: 0
+        - path: tests/wire/model/test_cross_host_connector.py
+          added: 172
+          removed: 0
+      evidence:
+        - name: 'red before the change (.tmp/liveness-unit-red.txt): SO_KEEPALIVE ''assert 0 != 0'' on scene and terminal sockets'
+          status: pass
+        - name: 'green (.tmp/liveness-green-v.txt): 20 passed; ruff, mypy (linux; darwin for trust), pyright, check-coupling clean'
+          status: pass
+        - name: '30 second detection on a really cut link: not run, the kernel refuses SO_ATTACH_FILTER on TCP here (EPERM)'
+          status: skip
+        - name: 'macOS behaviour: not run'
+          status: skip
+      open_questions:
+        - macOS TCP_RXT_CONNDROPTIME (0x80) comes from XNU tcp.h as recalled; if wrong, every dial fails on macOS. The test-macos CI job must pass before merge.
+      prose: |
+        The Hub's scene link already pings every 2 s and drops a silent Display, so
+        the gap this closes is mainly the terminal connection. After a socket error the
+        terminal tunnel redials by itself and the scene link is replaced at the next
+        connect, shown with a peer reset through the real listener and connector.
+        Display listener unit: TcpLiveness().apply(raw) in accept_pending, inside its
+        own OSError handling.

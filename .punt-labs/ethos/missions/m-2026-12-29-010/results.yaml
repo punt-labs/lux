@@ -1,0 +1,100 @@
+results:
+    - mission: m-2026-12-29-010
+      round: 1
+      created_at: "2026-12-29T05:07:57Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/cross_host_listener.py
+          added: 184
+          removed: 53
+        - path: src/punt_lux/hub/cross_host_connector.py
+          added: 116
+          removed: 2
+        - path: src/punt_lux/hub/terminal_tunnel.py
+          added: 35
+          removed: 12
+        - path: src/punt_lux/operations/display_link.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/trust/display_tls_settings.py
+          added: 119
+          removed: 35
+        - path: tests/display/test_cross_host_listener.py
+          added: 98
+          removed: 7
+        - path: tests/hub/test_remote_display_wiring.py
+          added: 88
+          removed: 0
+        - path: tests/hub/test_terminal_tunnel.py
+          added: 59
+          removed: 0
+        - path: tests/operations/test_display_link.py
+          added: 21
+          removed: 2
+        - path: tests/trust/test_display_tls_settings.py
+          added: 69
+          removed: 0
+        - path: tests/wire/model/test_cross_host_connector.py
+          added: 134
+          removed: 3
+      evidence:
+        - name: pytest touched tests, 1918 passed, .tmp/m-010-tests.xml
+          status: pass
+        - name: ruff check src tests
+          status: pass
+        - name: mypy src tests, 2604 files
+          status: pass
+        - name: make check-oo check-coupling check-suppressions check-comments check-docstrings
+          status: pass
+        - name: link-failure probe against private Hub and Display
+          status: pass
+      open_questions:
+        - Wrong Hub name still logs one ERROR record with chained tracebacks before the redial pause starts; the recovery path is hub/replicator.py, outside the write set.
+        - A test failure printed the environment, including an ANTHROPIC_API_KEY value, into the worker transcript. Rotate the key.
+        - load_cert_chain would prompt on a TTY for a password-protected key; not one of the eight items, not fixed.
+      prose: |
+        Ratchet rises within caps, for the leader's bless:
+        cross_host_listener max_complexity 6 to 8, excess 1 to 5 (at cap), module_size 156 to 280;
+        cross_host_connector max_complexity 5 to 6, excess 0 to 1, module_size 72 to 165;
+        terminal_tunnel max_complexity 5 to 6, excess 0 to 1.
+        Item 4 is the smaller form: no protocol change.
+    - mission: m-2026-12-29-010
+      round: 2
+      created_at: "2026-12-29T05:26:15Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/hub/terminal_tunnel.py
+          added: 57
+          removed: 11
+        - path: src/punt_lux/display/cross_host_listener.py
+          added: 4
+          removed: 1
+        - path: tests/hub/test_terminal_tunnel.py
+          added: 72
+          removed: 0
+        - path: tests/display/test_cross_host_listener.py
+          added: 22
+          removed: 0
+      evidence:
+        - name: 'terminal tunnel before fix: assert 0.021823968971148133 >= 0.6 (3 failed)'
+          status: pass
+        - name: 'full pending set before fix: assert 3 == 1 (1 failed)'
+          status: pass
+        - name: both test files after fix, .tmp/pl2628-round2.xml
+          status: pass
+        - name: ruff check and mypy on the touched files
+          status: pass
+      prose: |
+        893463f1: quiet closes within 5 s redial after 1, 2, 4, 8, 16, then 30 s. A use,
+        a longer-lived link or a failed dial resets the run; failures stay capped at 5 s.
+        fa3a3fa0: "pending-handshake set full" goes through FirstReport.
+        Longest wait before an accepting Display is redialled: 30 s, reached only after
+        five quiet closes, and only if no dial fails in between (for example a Display
+        restart that falls wholly inside one sleep). A successful handshake re-arms the
+        full-set warning, as it does the other refusal reports.
+        Ratchet passes with no bless; baselines updated by make update-oo.
+        make check, pyright and a real-process run were not run.

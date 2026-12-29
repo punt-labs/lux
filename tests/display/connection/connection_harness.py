@@ -19,6 +19,7 @@ from punt_lux.display.connection.arrivals import (
     ManifestArrived,
 )
 from punt_lux.display.connection.connection_thread import ConnectionThread
+from punt_lux.display.connection.cross_host_leg import CrossHostLeg
 from punt_lux.display.connection.frame_handler import FrameDecision, FrameHandler
 from punt_lux.display.connection.link_requests import HubTerminalRequest
 from punt_lux.display.connection.terminal_link import TerminalLink
@@ -276,7 +277,7 @@ class ServedDisplay[H: FrameHandler]:
             handler=self._handler,
             wake=self._gate,
             record_error=record_error,
-            cross_host=cross_host,
+            cross_host=None if cross_host is None else CrossHostLeg(cross_host),
         )
         self._peers = []
         return self
