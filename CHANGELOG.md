@@ -4,6 +4,12 @@
 
 ### Added
 
+- `~/.punt-labs/lux/logs/lux.log` now tells each terminal's story: which Hub
+  owns it, why its screen went away, when input was dropped, how long attaching
+  took, and once a minute while busy its input, output and reply times. It
+  never records what you type or what the terminal shows. The same timings and
+  counts, without names, go to the local `telemetry.db`;
+  `LUX_TELEMETRY=off` turns that off.
 - A Hub on another machine can connect straight to your Lux window, with no SSH
   tunnel to keep open. Both ends prove who they are with certificates you sign, the
   link comes back by itself, and a machine that vanishes is noticed in about 30

@@ -11,6 +11,7 @@ from typing import Self, cast
 from imgui_bundle import ImVec2, imgui
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
+from punt_lux.display.terminal.terminal_journal import TerminalJournal
 from punt_lux.display.terminal.view import TerminalView
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.terminal.colours import TerminalColours
@@ -32,6 +33,7 @@ class RemoteSession:
     _channel: int
     _transfer: SnapshotTransfer
     _shown_at: float
+    _journal: TerminalJournal
 
     # A session counts as on-screen only while its element keeps painting: the
     # presenter marks it shown every frame it renders, so one not marked within
@@ -45,6 +47,7 @@ class RemoteSession:
         colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
         *,
         host: str,
+        hub_pid: int = 0,
     ) -> Self:
         AttachRequest(1, name)  # apply the daemon's public boundary locally
         self = super().__new__(cls)
@@ -58,6 +61,8 @@ class RemoteSession:
         self._channel = 0
         self._transfer = SnapshotTransfer(name)
         self._shown_at = 0.0
+        hub = f"Hub {PeerText(host).logged()} (pid {hub_pid})"
+        self._journal = TerminalJournal(f"Terminal {name} of {hub}")
         return self
 
     def mark_shown(self) -> None:
@@ -99,6 +104,7 @@ class RemoteSession:
         return f"Terminal {self._name} on {self._host}: {self.status}"
 
     def request(self, request_id: int) -> AttachRequest:
+        self._journal.asked()
         cols, rows = self._view.size
         return AttachRequest(request_id, self._name, cols, rows)
 
@@ -115,6 +121,7 @@ class RemoteSession:
         elif frame.kind is FrameKind.DATA:
             if self._phase is not RemotePhase.READY:
                 raise ValueError("live bytes preceded snapshot completion")
+            self._journal.received(len(frame.payload))
             self._view.feed(frame.payload)
             self._acknowledge(len(frame.payload))
         elif frame.kind is FrameKind.CLOSE:
@@ -123,10 +130,13 @@ class RemoteSession:
             raise ValueError("unsupported daemon stream frame")
 
     def write(self, data: bytes) -> None:
-        if self._phase is RemotePhase.READY:
-            for offset in range(0, len(data), 64 * 1024):
-                payload = data[offset : offset + 64 * 1024]
-                self._send(Frame(self._channel, FrameKind.DATA, payload))
+        if self._phase is not RemotePhase.READY:
+            self._journal.dropped()
+            return
+        for offset in range(0, len(data), 64 * 1024):
+            payload = data[offset : offset + 64 * 1024]
+            self._send(Frame(self._channel, FrameKind.DATA, payload))
+        self._journal.sent()
 
     def resize(self, cols: int, rows: int) -> None:
         if self._phase is RemotePhase.READY:
@@ -138,15 +148,18 @@ class RemoteSession:
     def disconnected(self, message: str) -> None:
         self._phase = RemotePhase.DISCONNECTED
         self._status = PeerText(message).line(STATUS_LIMIT)
+        self._journal.stopped("disconnected", self._status)
         self._channel = 0
         self._transfer.clear()
 
     def fail(self, message: str) -> None:
         self._phase = RemotePhase.FAILED
         self._status = PeerText(message).line(STATUS_LIMIT)
+        self._journal.stopped("failed", self._status)
 
     def close(self) -> None:
         self._phase = RemotePhase.CLOSED
+        self._journal.stopped("closed", "no longer shown by this Display")
         self._view.close()
         self._transfer.clear()
 
@@ -165,9 +178,12 @@ class RemoteSession:
         self._acknowledge(len(data))
         if native is not None:
             self._view.adopt(native)
-            self._phase = (
-                RemotePhase.EXITED if self._transfer.ended else RemotePhase.READY
-            )
+            if self._transfer.ended:
+                self._phase = RemotePhase.EXITED
+                self._journal.stopped("process exited", "screen kept")
+            else:
+                self._phase = RemotePhase.READY
+                self._journal.ready()
 
     def _acknowledge(self, amount: int) -> None:
         if amount and self._phase in (
@@ -186,6 +202,7 @@ class RemoteSession:
         reason = ControlFields(cast("dict[str, object]", notice)).text("reason")
         self._phase = RemotePhase.EXITED if reason == "exited" else RemotePhase.FAILED
         self._status = PeerText(reason).line(STATUS_LIMIT)
+        self._journal.stopped(self._phase.value, self._status)
         self._transfer.clear()
         self._send(Frame(self._channel, FrameKind.CLOSE, b""))
 
