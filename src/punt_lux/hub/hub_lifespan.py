@@ -13,7 +13,7 @@ from punt_lux.hub import hub_display, hub_lifecycle
 from punt_lux.hub.display_workers import display_workers
 from punt_lux.hub.expiry_sweep import ExpirySweep
 from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
-from punt_lux.hub.peripherals import peripherals
+from punt_lux.hub.peripherals import display_clients, peripherals
 from punt_lux.hub.terminal_tunnel import TerminalTunnel
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.usage import capture_usage
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
+    from punt_lux.hub.cross_host_link import CrossHostEndpoint
     from punt_lux.kernel.hub_paths import HubPaths
 
 
@@ -68,16 +69,20 @@ async def _periodic_sweep_running(
 class HubLifespan:
     """Own workers, telemetry and Hub runtime files."""
 
-    __slots__ = ("_paths", "_published_pid", "_published_port")
+    __slots__ = ("_paths", "_published_pid", "_published_port", "_remote_display")
     _paths: HubPaths
     _published_pid: int
     _published_port: int
+    _remote_display: CrossHostEndpoint | None
 
-    def __new__(cls, paths: HubPaths) -> Self:
+    def __new__(
+        cls, paths: HubPaths, remote_display: CrossHostEndpoint | None = None
+    ) -> Self:
         self = super().__new__(cls)
         self._paths = paths
         self._published_pid = 0
         self._published_port = 0
+        self._remote_display = remote_display
         return self
 
     def record_listening(self, port: int) -> int:
@@ -101,6 +106,12 @@ class HubLifespan:
 
     @asynccontextmanager
     async def _workers(self) -> AsyncGenerator[None]:
+        remote = self._remote_display
+        if remote is not None:
+            display_clients.use_remote(remote.scene_dialer("lux-mcp"))
+        tunnel = TerminalTunnel.for_hub(
+            self._paths, None if remote is None else remote.terminal_dialer()
+        )
         self._start_name_lookup()
         peripherals.start()
         expiry = ExpirySweep(hub_display.frames, display_workers.replicator)
@@ -110,7 +121,7 @@ class HubLifespan:
             # replicator stops; the lease reap has no dependency on it, so
             # the two nest in either order.
             async with (
-                TerminalTunnel.for_hub(self._paths).running(),
+                tunnel.running(),
                 _periodic_sweep_running(expiry, name="frame-expiry"),
                 _periodic_sweep_running(lease_reap, name="lease-reap"),
             ):

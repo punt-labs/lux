@@ -292,7 +292,9 @@ def test_stopping_an_unused_tunnel_closes_its_display_stream() -> None:
         reader, writer = await asyncio.open_unix_connection(sock=display)
         async with TerminalTunnel(_Dialer(near), Path("unused")).running():
             await asyncio.sleep(0.05)
-        assert await reader.read() == b""
+        # A tunnel stopped before it read the reply closes with a reset, not an EOF.
+        with suppress(ConnectionResetError):
+            assert await reader.read() == b""
         writer.close()
 
     asyncio.run(asyncio.wait_for(main(), 15))
