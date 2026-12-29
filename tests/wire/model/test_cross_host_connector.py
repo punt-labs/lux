@@ -22,10 +22,12 @@ import tempfile
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
+from unittest.mock import MagicMock
 
 import pytest
 
 from punt_lux.display.cross_host_listener import CrossHostListener
+from punt_lux.hub import cross_host_connector
 from punt_lux.hub.cross_host_connector import CrossHostConnector
 from punt_lux.hub.cross_host_link import CrossHostEndpoint
 from punt_lux.hub.handshake_connector import HandshakeConnector
@@ -393,6 +395,51 @@ class TestCrossHostFailure:
         assert [r.levelname for r in warnings if r.levelno >= 30] == ["WARNING"]
         assert all(r.exc_info is None for r in warnings)
 
+    def test_a_brief_success_does_not_renew_the_refusal_warning(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        display = _RemoteDisplay(ca, tmp_path)
+        hub = display.hub_context
+        good = (str(tmp_path / "h.crt"), str(tmp_path / "h.key"))
+        key_pair, leaf = CertificateAuthority.create().issue_leaf("hub1.example.com")
+        (tmp_path / "bad.crt").write_bytes(leaf.to_pem())
+        (tmp_path / "bad.key").write_bytes(key_pair.to_pem())
+        connector = CrossHostConnector(
+            host="localhost",
+            port=display.port,
+            ssl_context=hub,
+            name="lux-hub-terminal",
+            kind="terminal",
+        )
+
+        def refused() -> None:
+            hub.load_cert_chain(str(tmp_path / "bad.crt"), str(tmp_path / "bad.key"))
+            serving = threading.Thread(
+                target=lambda: display._listener.pump_until_settled(rounds=2_000)
+            )
+            serving.start()
+            with pytest.raises(DisplayNotConnectedError):
+                connector.dial(connect_timeout=5.0)
+            serving.join(10)
+
+        try:
+            refused()
+            hub.load_cert_chain(*good)
+            serving = threading.Thread(target=display.next_hub)
+            serving.start()
+            connector.dial(connect_timeout=5.0).sock.close()
+            serving.join(10)
+            refused()
+        finally:
+            display.close()
+        warnings = [
+            r
+            for r in caplog.records
+            if r.name.endswith("cross_host_connector") and r.levelno >= 30
+        ]
+        assert len(warnings) == 1
+
     def test_an_unreachable_endpoint_fails_loud(self, tmp_path: Path) -> None:
         ca = CertificateAuthority.create()
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -699,3 +746,26 @@ class TestADisplayThatKeepsClosing:
                 self._dial_and_be_closed(display, connector)
         finally:
             display.close()
+
+
+def test_the_dialled_handshake_runs_under_the_residue_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guard = MagicMock()
+    guard.__exit__.return_value = None
+    monkeypatch.setattr(cross_host_connector, "TLS_CALL", guard, raising=False)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        dead_port = int(probe.getsockname()[1])
+    ca = CertificateAuthority.create()
+    connector = CrossHostConnector(
+        host="127.0.0.1",
+        port=dead_port,
+        ssl_context=_hub_context(ca, tmp_path),
+        name="lux-mcp",
+    )
+
+    with pytest.raises(DisplayNotConnectedError):
+        connector.dial(connect_timeout=2.0)
+
+    assert guard.__exit__.call_args.args[0] is ConnectionRefusedError

@@ -12,6 +12,7 @@ from punt_lux.hub.display_not_connected import (
     DisplayRefusedError,
 )
 from punt_lux.kernel.peer_text import PeerText
+from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.wire.model import PROTOCOL_VERSION, ReadyMessage, recv_message
 from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 
@@ -40,7 +41,8 @@ class ReadyHandshake:
     ) -> ReadyMessage:
         """Read a compatible Ready or close the socket and report the failure."""
         try:
-            ready = recv_message(sock, DISPLAY_VOCABULARY, timeout=connect_timeout)
+            with TLS_CALL:
+                ready = recv_message(sock, DISPLAY_VOCABULARY, timeout=connect_timeout)
             if ready is None:
                 msg = f"Handshake timed out after {connect_timeout}s at {endpoint}"
                 raise DisplayNotConnectedError(msg)

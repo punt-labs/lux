@@ -5,6 +5,8 @@ from __future__ import annotations
 import socket
 from typing import Self, final
 
+from punt_lux.kernel.tls_residue import TLS_CALL
+
 __all__ = ["ClientWriter"]
 
 # A peer that cannot start draining its buffer within this long is severed: the
@@ -74,7 +76,7 @@ class ClientWriter:
         """
         while self.pending_bytes > 0:
             try:
-                with memoryview(self._buffer)[self._sent :] as view:
+                with TLS_CALL, memoryview(self._buffer)[self._sent :] as view:
                     sent = sock.send(view)
             except (BlockingIOError, InterruptedError):
                 return

@@ -7,6 +7,8 @@ import ssl
 from functools import partial
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.kernel.tls_residue import TLS_CALL
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -91,7 +93,8 @@ class TlsTerminalStream:
     async def _retry[T](self, call: Callable[[], T]) -> T:
         while True:
             try:
-                return call()
+                with TLS_CALL:
+                    return call()
             except ssl.SSLWantReadError:
                 await self._readable.wait()
             except ssl.SSLWantWriteError:
