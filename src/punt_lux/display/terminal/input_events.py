@@ -53,7 +53,6 @@ class KeyboardEvents:
         if frame != self._frame + 1:  # unfocused or claimed in between
             self._typed_keys.forget_due()
         self._frame = frame
-        OptionKey.shared().read_by_terminal()
         self._keys(mods, now)
         self._typed_keys.forget_lifted(
             {key for held, key in KEYMAP.items() if imgui.is_key_down(imgui.Key(held))}

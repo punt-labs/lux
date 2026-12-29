@@ -20,20 +20,20 @@ _ALT_LAYOUTS: Final = frozenset(
 
 @final
 class OptionKey:
-    """Hold the layout Option was last struck on and the frame a terminal read keys.
+    """Hold Option's last keyboard layout, and when typing last reached a terminal.
 
     Only a Mac names a layout. Elsewhere none is ever recorded, and Alt is Alt
     without asking here.
     """
 
     _layout: str
-    _read_in: int
-    __slots__ = ("_layout", "_read_in")
+    _reached_in: int
+    __slots__ = ("_layout", "_reached_in")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._layout = ""
-        self._read_in = -1
+        self._reached_in = -1
         return self
 
     @classmethod
@@ -69,15 +69,19 @@ class OptionKey:
         """
         return mods & (ALT | CTRL | SUPER) == ALT
 
-    def read_by_terminal(self) -> None:
-        """Record that a terminal reads the keyboard in this frame."""
-        self._read_in = imgui.get_frame_count()
+    def note_terminal(self, *, takes_next_key: bool) -> None:
+        """Record whether the terminal being painted would get the next key typed.
+
+        Every terminal in view says so in turn, and one that would is enough.
+        """
+        if takes_next_key:
+            self._reached_in = imgui.get_frame_count()
 
     @property
     def is_alt_in_terminal(self) -> bool:
         """Return whether Option is Alt for a key going down before the next frame."""
-        is_read = self._read_in == imgui.get_frame_count()
-        return is_read and self._layout in _ALT_LAYOUTS
+        is_reached = self._reached_in == imgui.get_frame_count()
+        return is_reached and self._layout in _ALT_LAYOUTS
 
 
 _SHARED = OptionKey()

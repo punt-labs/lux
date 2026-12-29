@@ -89,7 +89,7 @@ def option() -> Iterator[OptionKey]:
 
 @pytest.fixture
 def chords(option: OptionKey) -> MacOptionChords:
-    option.read_by_terminal()
+    option.note_terminal(takes_next_key=True)
     return MacOptionChords(_appkit(), option)
 
 
@@ -145,7 +145,7 @@ def test_a_text_field_still_types_accents(option: OptionKey) -> None:
     assert MacOptionChords(_appkit(), option).rewritten(event) is event
 
 
-def test_a_terminal_that_stopped_reading_does_not_count(
+def test_a_terminal_typing_no_longer_reaches_does_not_count(
     chords: MacOptionChords,
 ) -> None:
     imgui.end_frame()

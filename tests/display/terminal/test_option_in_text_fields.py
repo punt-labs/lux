@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Final
+from typing import Final, Self
 
 import pytest
 from imgui_bundle import ImVec2, imgui
@@ -17,9 +17,14 @@ _FIELD: Final = ImVec2(620.0, 30.0)
 class _Desk:
     """A focused terminal painted before a window that holds a text field."""
 
-    def __init__(self) -> None:
+    typed: str
+    _terminal: TerminalView
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
         self._terminal = TerminalView(20, 4)
         self.typed = ""
+        return self
 
     def close(self) -> None:
         self._terminal.close()
