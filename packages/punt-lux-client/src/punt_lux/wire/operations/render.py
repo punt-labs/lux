@@ -135,6 +135,8 @@ class RenderRequest(BaseModel):
     title: str | None = None  # None shows the scene id as the frame title
     layout: SceneLayout = "single"
     frame: FrameSpec | None = None  # None synthesizes a default frame at render
+    # Puts a dot by the frame until the person looks; never raises or focuses it.
+    worth_a_look: bool = False
 
     @classmethod
     def parse(cls, raw: Mapping[str, object]) -> RenderRequest | OpError:
@@ -217,4 +219,5 @@ class RenderRequest(BaseModel):
             frame_flags=frame.flags.model_dump() if frame.flags is not None else None,
             frame_layout=frame.layout,
             ending=frame.ending(),
+            worth_a_look=self.worth_a_look,
         )

@@ -27,6 +27,7 @@ from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.messages.relay_frames import RefusalFrame, ReplyFrame
 from punt_lux.wire.model.scope import Scope
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.service_requests import (
     RegisterServiceRequest,
@@ -55,13 +56,15 @@ class _Leg:
     calls: ClientCalls
     answer: object
     ticket: SessionTicket
-    __slots__ = ("answer", "calls", "ticket")
+    asked_from: list[str]
+    __slots__ = ("answer", "asked_from", "calls", "ticket")
 
     def __new__(cls, deadline_s: float = 5.0) -> Self:
         self = super().__new__(cls)
         self.calls = ClientCalls(boot="t", deadline_s=deadline_s)
         self.ticket = self.calls.open_session()
         self.answer = None
+        self.asked_from = []
         return self
 
     def wake(self) -> None:
@@ -71,8 +74,14 @@ class _Leg:
         self.calls.end_session(self.ticket)
 
     def relay(
-        self, service: str, operation: str, payload: dict[str, object]
+        self,
+        service: str,
+        operation: str,
+        payload: dict[str, object],
+        *,
+        origin: str = "",
     ) -> PendingCall:
+        self.asked_from.append(origin)
         call = self.calls.enter(self.ticket, service, operation, payload)
         answer = self.answer
         request_id = call.frame.request_id
@@ -167,6 +176,16 @@ def test_a_reply_is_the_relayed_payload() -> None:
     )
 
     assert result == RelayReply(payload={"id": "t3"})
+
+
+def test_the_provider_is_told_which_terminal_asked() -> None:
+    ops, factory, leg = _serving()
+    leg.answer = ReplyFrame(request_id="x", payload={})
+    scope = _identify_caller(factory).from_terminal(TerminalOrigin("0a1b2c3d.7"))
+
+    ops.relay(RelayRequest(service="terminal", operation="ls"), scope=scope)
+
+    assert leg.asked_from == ["0a1b2c3d.7"]
 
 
 def test_an_omitted_host_means_the_hubs_own_host() -> None:

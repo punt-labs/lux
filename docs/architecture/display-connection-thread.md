@@ -173,7 +173,7 @@ redial under the existing expiry.
 
 ## 6. Every Hub message is accepted, once, by sequence number
 
-Wire version 0.17 (`PROTOCOL_VERSION`,
+Wire version 0.18 (`PROTOCOL_VERSION`,
 `wire/model/messages/lifecycle.py`). The rule covers every message the Hub
 sends the Display: scenes, menus, callback menus, theme, the manifest,
 `ConnectMessage`, pings and queries.
@@ -208,8 +208,8 @@ sends the Display: scenes, menus, callback menus, theme, the manifest,
 A hidden window that idles at 1 fps accepts within one pass of the connection
 loop, so the stuck rule does not depend on frame rate.
 
-**An old peer.** A 0.17 Hub refuses a 0.16 Display at `ReadyHandshake`
-(`hub/ready_handshake.py`), and a 0.16 Hub refuses a 0.17 Display the same way.
+**An old peer.** A 0.18 Hub refuses a 0.17 Display at `ReadyHandshake`
+(`hub/ready_handshake.py`), and a 0.17 Hub refuses a 0.18 Display the same way.
 Version 0.13 adds the `region_selected` handler bucket and checks the canvas
 showing and region revision before dispatch. A 0.12 Display cannot install
 that bucket. Version 0.14 adds the side-by-side split, a tree's `filter`, a
@@ -217,8 +217,9 @@ text's `elide`, and markdown's `fill`, `sources.hidden` and `sources.base`, whic
 a 0.13 Display refuses (DES-161). In version 0.15 the reply to `screenshot`
 carries the picture instead of a path (DES-163). Version 0.16 adds the
 `terminal` connect a Hub uses for its terminal stream (DES-164). Version 0.17
-adds a drawing's `marks`, `marked`, `pick_mark` and `picked` (DES-167). Nothing is
-negotiated; update both peers and restart the older one as directed by the
+adds a drawing's `marks`, `marked`, `pick_mark` and `picked` (DES-167). Version 0.18
+adds a scene's `worth_a_look` and a markdown document's `start_at` (DES-168).
+Nothing is negotiated; update both peers and restart the older one as directed by the
 handshake diagnostic. The terminal protocol is unchanged.
 
 ## 7. A scene the Display cannot install
@@ -333,8 +334,8 @@ sequenceDiagram
     Note over RT: window hidden, idling near 1 fps
     HEL->>HLT: start replicator and keepalive
     HLT->>CT: dial the Unix socket
-    CT->>HLT: Ready, protocol 0.17
-    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.17
+    CT->>HLT: Ready, protocol 0.18
+    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.18
     CT->>HLT: Accepted seq 1
     CT->>CT: identify the peer, check identity gates
     CT->>RT: inbox ClientIdentified, wake the loop

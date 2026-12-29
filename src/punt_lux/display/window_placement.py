@@ -50,6 +50,7 @@ class WindowPlacement:
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.dark)
     typing: TypingReach = dataclasses.field(default_factory=TypingReach)
     revealed: frozenset[HubScopedKey] = frozenset()
+    unlooked: frozenset[HubScopedKey] = frozenset()  # frames that carry a dot
     # Between the menu bar and the Room bar; empty leaves frames unbounded.
     work_area: Rect = _NO_AREA
 
@@ -68,6 +69,7 @@ class WindowPlacement:
         typing: TypingReach | None = None,  # PY-TS-14 OK: None reaches no frame
         theme: LuxTheme | None = None,  # PY-TS-14 OK: None is the default theme
         revealed: frozenset[HubScopedKey] = frozenset(),
+        unlooked: frozenset[HubScopedKey] = frozenset(),
         work_area: Rect = _NO_AREA,
     ) -> Self:
         """Build the placement of one render pass over ``frames``.
@@ -86,6 +88,7 @@ class WindowPlacement:
             typing=TypingReach() if typing is None else typing,
             theme=LuxTheme.dark() if theme is None else theme,
             revealed=revealed,
+            unlooked=unlooked,
             work_area=work_area,
         )
 
@@ -120,7 +123,9 @@ class WindowPlacement:
         with FloatBorder(
             imgui, self.theme.palette, is_selected=self._is_selected(frame)
         ):
-            label = TitleBarFloor(imgui).fitted_label(frame, label)
+            is_dotted = HubScopedKey(frame.hub, frame.frame_id) in self.unlooked
+            floor = TitleBarFloor(imgui)
+            label = floor.fitted_label(frame, label, dotted=is_dotted)
             expanded, still_open = imgui.begin(label, p_open, flags)
         self._note_typing(frame)
         return expanded, still_open
@@ -238,6 +243,18 @@ class WindowPlacement:
         if max(tiles, default=-1) > min(floats, default=0):
             for window in floats.values():
                 imgui.internal.bring_window_to_display_front(window)
+        if self.revealed:
+            self._raise_popups(imgui)
+
+    @staticmethod
+    def _raise_popups(imgui: Any) -> None:
+        """Keep open dialogs and menus above a window that appeared without focus.
+
+        ImGui puts a new window behind a modal only when the window takes focus.
+        """
+        for popup in imgui.get_current_context().open_popup_stack:
+            if popup.window is not None:
+                imgui.internal.bring_window_to_display_front(popup.window)
 
     @classmethod
     def _windows(
@@ -276,6 +293,7 @@ class WindowPlacement:
 
         Call inside the frame's window.
         """
+        is_unlooked = HubScopedKey(frame.hub, frame.frame_id) in self.unlooked
         if not self._is_tile(frame):
             is_selected = self._is_selected(frame)
             border = FloatBorder(imgui, self.theme.palette, is_selected=is_selected)
@@ -284,6 +302,8 @@ class WindowPlacement:
                 has_title=not flags.get("no_title_bar", False),
                 casts_shadow=not flags.get("no_background", False),
             )
+            if is_unlooked and not flags.get("no_title_bar", False):
+                border.paint_dot()
             return
         tile = self._tile_border(frame, imgui)
         tile.paint_mark()  # first: the name breaks it, as it breaks the border
@@ -291,6 +311,8 @@ class WindowPlacement:
             self.renaming
         ):
             tile.paint_name(title)
+        if is_unlooked:
+            tile.paint_dot()
 
     def content_clip(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
         """Keep a tile's scrolled content out from under its name.

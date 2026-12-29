@@ -51,4 +51,6 @@ class ImGuiMarkdownRenderer(LeafRenderer[MarkdownElement]):
 
     def _paint_widget(self) -> None:
         """Render the markdown block."""
-        MarkdownRenderer(self._host).render(self._elem, self._factory.popups.scene)
+        MarkdownRenderer(self._host).render(
+            self._elem, self._factory.popups.scene, self._factory.widget_state
+        )

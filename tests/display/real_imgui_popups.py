@@ -242,6 +242,7 @@ class RealImguiPopups:
         end_action: EndAction = "hub_remove",
         title: str | None = None,
         hub: HubId = _HUB,
+        worth_a_look: bool = False,
     ) -> None:
         """Push a scene decoded from wire dicts into ``frame``, as the Hub does.
 
@@ -259,6 +260,7 @@ class RealImguiPopups:
             end_action=end_action,
             title=title,
             hub=hub,
+            worth_a_look=worth_a_look,
         )
 
     def render_bare(self, element: AbcElement) -> None:
@@ -296,6 +298,7 @@ class RealImguiPopups:
         flags: dict[str, bool] | None = None,
         end_action: EndAction = "hub_remove",
         title: str | None = None,
+        worth_a_look: bool = False,
     ) -> None:
         msg = SceneMessage(
             id=f"scene-{frame}",
@@ -306,6 +309,7 @@ class RealImguiPopups:
             frame_end_action=end_action,
             frame_title=title,
             frame_owner_facts=(("Client", "lux"),),
+            worth_a_look=worth_a_look,
         )
         self._server._wrap_abc_elements(msg)
         self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=hub)

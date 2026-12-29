@@ -21,6 +21,7 @@ from punt_lux.wire.model.elements.text import TextElement
 from punt_lux_files import BrowserState
 from punt_lux_files.browser_frame import BrowserFrame
 from punt_lux_files.checkout_entry import CheckoutEntry
+from punt_lux_files.open_target import OpenTarget
 from punt_lux_files.press import Press
 from punt_lux_files.remembered_view import RememberedView
 from punt_lux_files.repository_browser import RepositoryBrowser
@@ -111,7 +112,7 @@ def test_back_to_a_deleted_file_says_why_and_stays(
 def test_a_heading_link_is_left_to_the_display(browser: RepositoryBrowser) -> None:
     press = Press.published("files.link", {"href": "#x", "element_id": "page:a.md"})
 
-    assert press.apply(browser) is False
+    assert press.apply(browser) is None
 
 
 def test_an_unreadable_state_file_is_never_overwritten(
@@ -356,7 +357,7 @@ def test_a_link_to_a_name_that_cannot_be_sent_is_refused(
     (repo / "ok.md").symlink_to(os.fsdecode(b"bad\xff.md"))
     browser.follow("", "ok.md")
     assert _elements(browser)["refusal"]["content"] == (
-        "Not opened: its name is not UTF-8."
+        "Not opened: its name is not UTF-8 or holds control characters."
     )
 
 
@@ -367,4 +368,248 @@ def test_a_refused_unsendable_name_leaves_no_history(
     (repo / os.fsdecode(b"bad\xff.md")).write_text("x")
     (repo / "ok.md").symlink_to(os.fsdecode(b"bad\xff.md"))
     browser.follow("", "ok.md")
-    assert browser.place().history.paths == ()
+    assert browser.place().view.history.paths == ()
+
+
+def test_links_work_in_a_document_that_lies_in_a_hidden_folder(
+    repo: Path, tmp_path: Path
+) -> None:
+    (repo / ".tmp").mkdir()
+    for name in ("plan.md", "other.md"):
+        (repo / ".tmp" / name).write_text("# T\n")
+    (repo / "README.md").write_text("# R\n")
+    state = BrowserState(LuxHome(tmp_path / "lux"))
+    browser = RepositoryBrowser(repo, RememberedView(state, repo))
+    browser.open_at(OpenTarget.of(str(repo / ".tmp/plan.md")))
+
+    browser.follow(".tmp/plan.md", "other.md")
+    assert "page:.tmp/other.md" in _elements(browser)
+    browser.follow(".tmp/other.md", "../README.md")
+    assert "page:README.md" in _elements(browser)
+    browser.back()
+    assert "page:.tmp/other.md" in _elements(browser)
+    assert "refusal" not in _elements(browser)
+
+
+def test_a_folder_replaced_by_a_link_is_neither_listed_nor_read(
+    tmp_path: Path,
+) -> None:
+    folder, elsewhere = tmp_path.resolve() / "notes", tmp_path.resolve() / "private"
+    for name in (folder / "a.txt", elsewhere / "a.txt", elsewhere / "secret.txt"):
+        name.parent.mkdir(exist_ok=True)
+        name.write_text(name.parent.name)
+    state = BrowserState(LuxHome(tmp_path / "lux"))
+    browser = RepositoryBrowser(folder, RememberedView(state, folder))
+    browser.open_at(OpenTarget.of(str(folder)))
+    folder.rename(folder.with_name("moved"))
+    folder.symlink_to(elsewhere)
+
+    browser.choose("a.txt")
+
+    elements = _elements(browser)
+    assert "secret.txt" not in str(elements["tree"])
+    assert "page:a.txt" not in elements
+    assert elements["refusal"]["content"] == (
+        "Not opened: this folder is now a link to another place."
+    )
+
+
+def test_the_hidden_folder_of_an_opened_file_can_be_clicked(
+    repo: Path, tmp_path: Path
+) -> None:
+    (repo / ".tmp").mkdir()
+    (repo / ".tmp/plan.md").write_text("# T\n")
+    state = BrowserState(LuxHome(tmp_path / "lux"))
+    browser = RepositoryBrowser(repo, RememberedView(state, repo))
+    browser.open_at(OpenTarget.of(str(repo / ".tmp/plan.md")))
+
+    browser.choose(".tmp")
+
+    elements = _elements(browser)
+    assert elements["tree"]["selected_node_ids"] == [".tmp"]
+    assert "refusal" not in elements
+
+
+def _planning(repo: Path, tmp_path: Path) -> RepositoryBrowser:
+    """Open .tmp/plan.md by name, beside b.md and a secret .env."""
+    (repo / ".tmp").mkdir()
+    for name in ("plan.md", "b.md"):
+        (repo / ".tmp" / name).write_text("# T\n")
+    (repo / ".env").write_text("TOKEN=secret\n")
+    state = BrowserState(LuxHome(tmp_path / "lux"))
+    browser = RepositoryBrowser(repo, RememberedView(state, repo))
+    browser.open_at(OpenTarget.of(str(repo / ".tmp/plan.md")))
+    return browser
+
+
+def test_a_followed_hidden_file_turned_into_a_link_is_not_shown(
+    repo: Path, tmp_path: Path
+) -> None:
+    browser = _planning(repo, tmp_path)
+    browser.follow(".tmp/plan.md", "b.md")
+    (repo / ".tmp/b.md").unlink()
+    (repo / ".tmp/b.md").symlink_to("../.env")
+
+    browser.back()
+    browser.forward()
+
+    assert "secret" not in str(_elements(browser))
+
+
+def test_a_link_opened_by_name_shows_what_it_leads_to(
+    repo: Path, tmp_path: Path
+) -> None:
+    (repo / ".env").write_text("TOKEN=mine\n")
+    (repo / "settings").symlink_to(".env")
+    state = BrowserState(LuxHome(tmp_path / "lux"))
+    browser = RepositoryBrowser(repo, RememberedView(state, repo))
+
+    browser.open_at(OpenTarget.of(str(repo / "settings")))
+
+    assert "page:.env" in _elements(browser)
+
+
+def test_a_followed_link_that_is_refused_is_not_remembered(
+    repo: Path, tmp_path: Path
+) -> None:
+    browser = _planning(repo, tmp_path)
+    (repo / ".tmp/b.md").chmod(0)
+
+    browser.follow(".tmp/plan.md", "b.md")
+
+    assert "refusal" in _elements(browser)
+    assert browser.place().view.named == (".tmp/plan.md",)
+
+
+def test_a_folder_link_in_a_hidden_document_shows_its_readme(
+    repo: Path, tmp_path: Path
+) -> None:
+    browser = _planning(repo, tmp_path)
+    (repo / ".tmp/notes").mkdir()
+    (repo / ".tmp/notes/README.md").write_text("# Notes\n")
+
+    browser.follow(".tmp/plan.md", "notes")
+
+    elements = _elements(browser)
+    assert "page:.tmp/notes/README.md" in elements
+    assert "refusal" not in elements
+
+
+def test_a_folder_link_in_a_hidden_document_with_no_readme_says_so(
+    repo: Path, tmp_path: Path
+) -> None:
+    browser = _planning(repo, tmp_path)
+    (repo / ".tmp/notes").mkdir()
+
+    browser.follow(".tmp/plan.md", "notes")
+
+    elements = _elements(browser)
+    assert "page:.tmp/plan.md" in elements
+    assert elements["refusal"]["content"] == "Not opened: that folder has no README."
+
+
+def test_a_readme_that_links_to_a_secret_is_not_shown_for_its_folder(
+    repo: Path, tmp_path: Path
+) -> None:
+    browser = _planning(repo, tmp_path)
+    (repo / ".tmp/notes").mkdir()
+    (repo / ".tmp/notes/README.md").symlink_to("../../.env")
+
+    browser.follow(".tmp/plan.md", "notes")
+
+    elements = _elements(browser)
+    assert "secret" not in str(elements)
+    assert "refusal" in elements
+
+
+def _linking(repo: Path, tmp_path: Path) -> RepositoryBrowser:
+    """Open a README beside an ignored ``build`` folder and a secret .env."""
+    (repo / ".gitignore").write_text("build/\n")
+    (repo / "README.md").write_text("# R\n")
+    (repo / ".env").write_text("TOKEN=secret\n")
+    (repo / "build").mkdir()
+    state = BrowserState(LuxHome(tmp_path / "lux"))
+    browser = RepositoryBrowser(repo, RememberedView(state, repo))
+    browser.open()
+    return browser
+
+
+@pytest.mark.parametrize("folder", ["build", "empty"])
+def test_a_link_to_an_unlisted_folder_with_no_readme_says_so(
+    repo: Path, tmp_path: Path, folder: str
+) -> None:
+    browser = _linking(repo, tmp_path)
+    (repo / "empty").mkdir()
+
+    browser.follow("README.md", folder)
+
+    elements = _elements(browser)
+    assert "page:README.md" in elements
+    assert elements["refusal"]["content"] == "Not opened: that folder has no README."
+
+
+def test_an_ignored_folders_readme_opens_and_stays_readable(
+    repo: Path, tmp_path: Path
+) -> None:
+    browser = _linking(repo, tmp_path)
+    (repo / "build/README.md").write_text("# Build\n")
+
+    browser.follow("README.md", "build")
+    assert "page:build/README.md" in _elements(browser)
+    browser.back()
+    browser.forward()
+    assert "page:build/README.md" in _elements(browser)
+    browser.close()
+    state = BrowserState(LuxHome(tmp_path / "lux"))
+    reopened = RepositoryBrowser(repo, RememberedView(state, repo))
+    reopened.open()
+
+    elements = _elements(reopened)
+    assert "page:build/README.md" in elements
+    assert "refusal" not in elements
+
+
+@pytest.mark.parametrize("target", ["../.env", "../../secret"])
+def test_an_ignored_folders_readme_that_leads_to_a_secret_is_refused(
+    repo: Path, tmp_path: Path, target: str
+) -> None:
+    browser = _linking(repo, tmp_path)
+    (repo.parent / "secret").write_text("TOKEN=secret\n")
+    (repo / "build/README.md").symlink_to(target)
+
+    browser.follow("README.md", "build")
+
+    elements = _elements(browser)
+    assert "secret" not in str(elements)
+    assert str(elements["refusal"]["content"]).startswith("Not opened:")
+    assert browser.place().view.named == ()
+
+
+@pytest.mark.parametrize("has_readme", [True, False])
+def test_a_link_to_a_folder_nested_past_the_tree_is_browsed_as_listed(
+    repo: Path, tmp_path: Path, has_readme: bool
+) -> None:
+    deep = "/".join(f"d{n}" for n in range(18))
+    (repo / deep).mkdir(parents=True)
+    name = "README.md" if has_readme else "notes.md"
+    (repo / deep / name).write_text("# Deep\n")
+    browser = _linking(repo, tmp_path)
+
+    browser.follow("README.md", deep)
+
+    elements = _elements(browser)
+    shown = f"{deep}/{name}" if has_readme else "README.md"
+    assert f"page:{shown}" in elements
+    assert "refusal" not in elements
+    assert browser.place().view.named == ()
+
+
+def test_a_folder_that_cannot_be_listed_is_not_reported_shown(tmp_path: Path) -> None:
+    broken = tmp_path.resolve() / "broken"
+    (broken / ".git").mkdir(parents=True)
+    state = BrowserState(LuxHome(tmp_path / "lux"))
+    browser = RepositoryBrowser(broken, RememberedView(state, broken))
+
+    arrival = browser.open_at(OpenTarget.of(str(broken)))
+
+    assert arrival.not_shown == "git failed. Run git status there to see why"

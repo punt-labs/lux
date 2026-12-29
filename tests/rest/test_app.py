@@ -86,7 +86,7 @@ def test_exempt_set_names_only_real_operations() -> None:
 
 def test_surface_exposes_one_router_per_concern() -> None:
     surface = RestSurface(make_facade(display_port=ForbiddenPort()))
-    assert len(surface.routers) == 10
+    assert len(surface.routers) == 11
 
 
 def test_no_publish_route_is_mounted() -> None:

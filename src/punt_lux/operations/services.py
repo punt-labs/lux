@@ -57,7 +57,12 @@ class RelayLeg(Protocol):
     """A listen leg that can send a typed request to its client."""
 
     def relay(
-        self, service: str, operation: str, payload: dict[str, object]
+        self,
+        service: str,
+        operation: str,
+        payload: dict[str, object],
+        *,
+        origin: str,
     ) -> PendingCall:
         """Send the request and return the call to await."""
         ...
@@ -137,7 +142,12 @@ class ServiceOperations:
         if leg is None:
             return self._unavailable(key)
         try:
-            call = leg.relay(request.service, request.operation, request.payload)
+            call = leg.relay(
+                request.service,
+                request.operation,
+                request.payload,
+                origin=scope.origin.session,
+            )
         except ProviderBusyError:
             return OpError(
                 code="rejected",

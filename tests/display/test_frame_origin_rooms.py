@@ -191,6 +191,7 @@ def test_a_closed_terminal_opens_in_the_room_on_screen() -> None:
 def test_an_undocked_frame_joins_the_room_on_screen() -> None:
     desk = _Desk()
     desk.send("table", origin=_SESSION)
+    desk.tiles.raised(HubScopedKey(_HUB, "table"))
     desk.tiles.apply(TileAction.DOCK_FRAME)
     desk.render()
     desk.go(2)

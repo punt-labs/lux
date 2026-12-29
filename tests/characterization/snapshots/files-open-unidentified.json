@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    [
+      "path",
+      "/srv/project/notes.md"
+    ]
+  ],
+  "response": "error: call session_identify first: a request to a service needs a declared identity",
+  "setup": {
+    "display_running": false,
+    "session_key": "corpus-files-open-unidentified"
+  },
+  "tool": "files_open"
+}

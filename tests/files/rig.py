@@ -27,13 +27,17 @@ from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.wire.model import RemoteEventHandlerInvocation
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.elements.text import TextElement
+from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.session_callback import CallbackInvocation
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations import OpError
 from punt_lux_files import BrowserState, CheckoutView
 from punt_lux_files.files_daemon import FilesDaemon
 from punt_lux_files.history import History
+from punt_lux_files.repository_browser import RepositoryBrowser
 from tests.files.child_environment import child_environment
 from tests.live_luxd import http_get, leaf_id, running_luxd, until
 
@@ -67,6 +71,11 @@ class FilesRig:
         """Point the daemon, and this rig, at the Hub on ``port``."""
         self._port = port
         (self._home / ".punt-labs/lux/hub.port").write_text(str(port))
+
+    @property
+    def url(self) -> str:
+        """Return the address of the Hub's MCP endpoint."""
+        return f"http://127.0.0.1:{self._port}/mcp"
 
     @property
     def repo(self) -> Path:
@@ -204,6 +213,57 @@ class FilesRig:
         found = [s for s in hub_display.live_scene_ids() if "files-" in s]
         return found[0] if found else None
 
+    def scene_of(self, folder: str) -> SceneId | None:
+        """Return the Hub's Files scene of ``folder``, beside the repository."""
+        root = self._repo.parent / folder
+        wanted = SceneId(RepositoryBrowser.scene_id_for(root))
+        live = hub_display.live_scene_ids()
+        return next((s for s in live if s.endswith(wanted)), None)
+
+    def tree_ids(self, folder: str) -> set[str]:
+        """Return the node ids of the tree in ``folder``'s frame."""
+        scene = self.scene_of(folder)
+        assert scene is not None
+        tree = hub_display.resolve(scene, ElementId("tree"))
+        assert isinstance(tree, TreeElement)
+        pending, found = list(tree.nodes), set[str]()
+        while pending:
+            node = pending.pop()
+            found.add(node.id)
+            pending.extend(node.children)
+        return found
+
+    def generation(self) -> int:
+        """Return which showing the one Files frame is on."""
+        scene = self.scene()
+        assert scene is not None
+        frame = hub_display.frames.presentation_for(scene).frame_id
+        return hub_display.frames.generation_of(frame).serial
+
+    def origin_of(self, folder: str) -> TerminalOrigin:
+        """Return the terminal that chose the Room of ``folder``'s frame."""
+        scene = self.scene_of(folder)
+        assert scene is not None
+        return hub_display.frames.presentation_for(scene).origin
+
+    def take_dot(self, folder: str) -> bool:
+        """Report whether a show of ``folder``'s frame asked for a look.
+
+        Taken as the Display would take it, so the next call reports later shows.
+        """
+        scene = self.scene_of(folder)
+        assert scene is not None
+        shown = hub_display.frames.presentation_for(scene)
+        hub_display.frames.delivered(scene, shown)
+        return shown.worth_a_look
+
+    def click_in(self, folder: str, button: str) -> None:
+        """Click a button in ``folder``'s frame."""
+        scene = self.scene_of(folder)
+        assert scene is not None
+        hub_display.resolve(scene, ElementId(button))
+        self.interact(button, "button_clicked", True)
+
     def shows(self, element_id: str) -> bool:
         if (scene := self.scene()) is None:
             return False
@@ -221,6 +281,16 @@ class FilesRig:
         element = hub_display.resolve(scene, ElementId(element_id))
         assert isinstance(element, TextElement)
         return element.content
+
+    def start_at(self, path: str) -> str:
+        """Return the heading the page of ``path`` is to open at, or empty."""
+        scene = self.scene()
+        assert scene is not None
+        element = hub_display.resolve(scene, ElementId(f"page:{path}"))
+        assert isinstance(element, MarkdownElement)
+        document = element.features.document
+        assert document is not None
+        return document.start_at
 
     def close_window(self) -> None:
         """Press the frame's close button."""

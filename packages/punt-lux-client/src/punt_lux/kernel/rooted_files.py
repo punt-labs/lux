@@ -129,7 +129,8 @@ class RootedFiles:
 
     A name is resolved from ``base``, a folder below the root. A root that holds
     the home directory reaches nothing. With ``hidden`` off, a segment starting
-    with ``.`` is refused, both as asked and as a symlink leads to it.
+    with ``.`` is refused, both as asked and as a symlink leads to it, unless it
+    is part of ``base`` itself: what lies beside a hidden document is reached.
     """
 
     _root: Path
@@ -217,10 +218,15 @@ class RootedFiles:
         return None  # not spelled under the root at all
 
     def _is_hidden(self, asked: Path, resolved: Path) -> bool:
-        requested = self._below(asked)
-        parts = resolved.relative_to(self._root).parts
-        if requested is not None:
-            parts += requested.parts
+        base = Path(self._base).parts
+        reached = resolved.relative_to(self._root).parts
+        shared = 0
+        while shared < min(len(base), len(reached)) and base[shared] == reached[shared]:
+            shared += 1
+        parts = reached[shared:]
+        if (requested := self._below(asked)) is not None:
+            added = requested.parts
+            parts += added[len(base) :] if added[: len(base)] == base else added
         return any(part.startswith(".") and part != ".." for part in parts)
 
     @staticmethod

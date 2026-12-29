@@ -25,6 +25,10 @@ class FramePort(Protocol):
         """Return whether ``frame`` declares an end action."""
         ...
 
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        """Return whether the frame shows a terminal, which the person opened."""
+        ...
+
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         """Return whether ``frame``'s sender declared it floating."""
         ...

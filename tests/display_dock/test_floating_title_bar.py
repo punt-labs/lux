@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 import pytest
@@ -9,6 +10,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.theme.float_border import FloatBorder
+from punt_lux.display.theme.look_dot import LookDot
 from punt_lux.display.theme.scale import Scale
 from punt_lux.display.title_bar_slots import TitleBarSlots
 
@@ -452,14 +454,17 @@ def test_an_untitled_auto_resize_frame_keeps_the_width_of_its_content(
     assert width < 3 * FloatBorder.title_band()
 
 
-def test_a_titled_auto_resize_frame_is_no_wider_than_its_title_and_buttons(
+def test_a_titled_auto_resize_frame_fits_its_title_buttons_and_dot(
     dock_display: DockDisplay,
 ) -> None:
     width = _auto_resize_width(dock_display)
 
     with FontLoader.header_face():
         text = imgui.calc_text_size("Deploy").x
+        blank = imgui.calc_text_size(" ").x
     buttons = TitleBarSlots().reserved_width(FloatBorder.title_band())
-    needed = FloatBorder.title_pad() + text + buttons
+    dot_and_gap = 2 * LookDot.radius() + Scale.px(6.0)
+    dot_room = math.ceil(dot_and_gap / blank) * blank  # kept as whole blanks
+    needed = FloatBorder.title_pad() + dot_room + text + buttons
     margin = 2 * imgui.get_style().item_inner_spacing.x + 1
     assert needed <= width <= needed + margin

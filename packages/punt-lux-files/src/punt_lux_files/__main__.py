@@ -9,10 +9,13 @@ import signal
 import subprocess
 import sys
 from collections.abc import Generator
+from pathlib import Path
 from typing import NoReturn
 
+from punt_lux.client.facade import LuxClient
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.kernel.logging_config import process_diagnostics
+from punt_lux.wire.operations.common import OpError
 
 from .files_daemon import FilesDaemon
 from .files_service import FilesService
@@ -30,7 +33,7 @@ _VERBS = {
 
 
 def main() -> None:
-    """Run the Files daemon, or manage its login service."""
+    """Run the Files daemon, ask it to open a path, or manage its service."""
     parser = argparse.ArgumentParser(
         prog="lux-files", description="Browse enabled repositories in Lux."
     )
@@ -39,6 +42,8 @@ def main() -> None:
     )
     for name, about in _VERBS.items():
         verbs.add_parser(name, help=about)
+    opening = verbs.add_parser("open", help="show a folder or file in Files")
+    opening.add_argument("path")
     # For installers: install, unless you uninstalled Files. No help line.
     verbs.add_parser("upgrade").add_argument("--within", type=int, default=0)
     chosen = parser.parse_args()
@@ -50,7 +55,24 @@ def main() -> None:
                 asyncio.run(daemon.serve())
         return
     with process_diagnostics("cli", "lux-files"):
+        if verb == "open":
+            _open(chosen.path)
+            return
         _manage(verb, getattr(chosen, "within", 0))
+
+
+def _open(asked: str) -> None:
+    """Ask Files, through the Hub, to show ``asked``."""
+    try:
+        full = str(Path(asked).expanduser().absolute())
+        result = asyncio.run(LuxClient.connect().files.open(full))
+    except (OSError, RuntimeError) as error:
+        sys.stderr.write(f"{error}\n")
+        raise SystemExit(1) from error
+    if isinstance(result, OpError):
+        sys.stderr.write(f"{result.reason}\n")
+        raise SystemExit(1)
+    sys.stdout.write(f"{result.told()}\n")
 
 
 @contextlib.contextmanager

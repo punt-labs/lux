@@ -87,7 +87,7 @@ lux ping
 - **Your repository, readable** --- browse a project's files in Lux, with formatted documents, links that work, pictures and a box that finds a file
 - **Apps from other tools** --- voice controls, music players, and tutorials can share the window
 - **Agents can read the screen** --- an agent can check exactly what Lux is showing, element by element, without a screenshot
-- **A tidy desktop** --- each result opens in its own frame; frames can be moved, tiled, minimized to the bottom bar, and closed, and new ones never steal focus
+- **A tidy desktop** --- each result opens in its own frame; frames can be moved, tiled, minimized to the bottom bar, and closed, and new ones do not take the keyboard while you type elsewhere
 - **Display recovery** --- reopening the window restores scenes still held by the running Hub
 - **Themes** --- Dark (the default) and Light, chosen from the menu; the whole screen and open terminals follow
 - **Fonts** --- Lux > Fonts sets the typeface and size of the interface (Inter or the system sans) and of terminals (JetBrains Mono, Inconsolata or the system monospace), at once and across restarts
@@ -230,7 +230,7 @@ the OpenCode server environment for a different loopback Hub endpoint.
 
 Type `/lux/` for command and skill completion. OpenCode uses
 `/lux/scene-show` where Claude Code uses `/lux:scene-show`. Both hosts
-share the same 28 command definitions and 13 skills. In OpenCode, native
+share the same 28 command definitions and 14 skills. In OpenCode, native
 operations run immediately and skills such as `/lux/scene-form` ask the
 model to build the scene. The plugin includes the skills.
 
@@ -270,7 +270,10 @@ losing a Hub never moves typing to another machine.
 
 Choose **Services**, your computer, **Files** and a project to read it in Lux.
 It lists the repositories where Lux is turned on, and it needs no agent. If one
-is missing, run `lux enable` in it once. The
+is missing, run `lux enable` in it once.
+
+To read anything else on this computer, ask an agent to open it, or run
+`lux-files open <path>` with a file or a folder. The
 [user guide](docs/user-guide.md#browsing-a-repository) has the details.
 
 ## Keyboard Shortcuts

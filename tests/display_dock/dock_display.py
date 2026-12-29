@@ -30,13 +30,17 @@ class DockDisplay:
         return self._display
 
     def show(self, frame: str, *, floating: bool = False) -> None:
-        """Push a one-line text scene into ``frame`` and let it settle."""
+        """Open ``frame`` on a one-line text scene and select it, as a person does.
+
+        A window that arrives by itself does not take the selection.
+        """
         self._display.show_wire(
             frame,
             {"kind": "text", "id": f"{frame}-t", "content": frame},
             flags={"floating": True} if floating else None,
         )
         self._display.frames(4)
+        self.select(frame)
 
     def select(self, frame: str) -> None:
         """Select ``frame`` as a menu does."""

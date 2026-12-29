@@ -38,7 +38,8 @@ class FrameBook:
     _on_raised: Callable[[HubScopedKey], None]
     _scene_index: SceneIndex
     _closed: list[HubScopedKey]
-    __slots__ = ("_closed", "_frames", "_on_raised", "_scene_index")
+    _asked: list[HubScopedKey]  # frames a show asked the person to look at
+    __slots__ = ("_asked", "_closed", "_frames", "_on_raised", "_scene_index")
 
     def __new__(
         cls,
@@ -50,6 +51,7 @@ class FrameBook:
         self._on_raised = on_raised
         self._scene_index = SceneIndex()
         self._closed = []
+        self._asked = []
         return self
 
     @property
@@ -208,6 +210,15 @@ class FrameBook:
         """Return the frames closed since last asked, then forget them."""
         closed, self._closed = tuple(self._closed), []
         return closed
+
+    def note_asked(self, key: HubScopedKey) -> None:
+        """Record that a show asked the person to look at ``key``'s frame."""
+        self._asked.append(key)
+
+    def take_asked(self) -> tuple[HubScopedKey, ...]:
+        """Return the frames asked about since last time, then forget them."""
+        asked, self._asked = tuple(self._asked), []
+        return asked
 
     def reassign_scenes_of(self, departed_fd: int, orphan_fd: int) -> None:
         """Transfer framed scenes to a surviving co-owner or the orphan descriptor.

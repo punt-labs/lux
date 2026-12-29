@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from punt_lux.client.end_server import EndServer
     from punt_lux.client.hub_client import CallbackHandler, ConnectHandler, EventHandler
     from punt_lux.client.request_server import RequestHandler
+    from punt_lux.wire.model.terminal_origin import TerminalOrigin
     from punt_lux.wire.operations import (
         Cleared,
         DisplayInfo,
@@ -128,11 +129,14 @@ class _RestTransport:
         transport: HttpTransport,
         identity: ClientIdentity,
         ends: EndServer | None = None,
+        origin: TerminalOrigin | None = None,  # None: it acts for no terminal
     ) -> Self:
         self = super().__new__(cls)
         self._transport = transport
         self._identity = identity
         self._headers = ClientHeaders.of_process(identity, os.environ)
+        if origin is not None:
+            self._headers |= origin.to_headers()
         self._scenes = _SceneRestOps(transport, self._headers)
         self._display = _DisplayRestOps(transport, self._headers)
         self._ends = ends
@@ -166,6 +170,7 @@ class _RestTransport:
         *,
         timeout: float = 2.0,
         ends: EndServer | None = None,
+        origin: TerminalOrigin | None = None,  # None: it acts for no terminal
     ) -> Self:
         """Build a client declaring an EXPLICIT ``identity``, or raise if luxd is down.
 
@@ -180,7 +185,7 @@ class _RestTransport:
                 "luxd is not running. Run 'lux hub install' to register the service."
             )
         transport = LoopbackTransport(port, timeout, paths.read_port)
-        return cls(transport, identity, ends)
+        return cls(transport, identity, ends, origin)
 
     def listener(
         self,

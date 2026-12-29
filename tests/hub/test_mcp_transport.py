@@ -52,6 +52,7 @@ _EXPECTED_TOOLS = frozenset(
         "callback_unregister",
         "display_info",
         "display_screenshot",
+        "files_open",
         "enablement",
         "error_ls",
         "event_ls",

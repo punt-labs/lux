@@ -23,11 +23,11 @@ def test_clicks_wait_their_turn_behind_a_slow_read(
 
     class SlowGuide:
         @staticmethod
-        def read(root: Path, path: str) -> Page:
+        def read(root: Path, path: str, *, hidden: bool = False) -> Page:
             if path == "docs/user-guide.md":
                 readers.append(threading.get_ident())
                 time.sleep(2)
-            return Page.read(root, path)
+            return Page.read(root, path, hidden=hidden)
 
     with running_luxd() as port:
         rig = FilesRig(tmp_path, port)

@@ -5,13 +5,15 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, Self
+from urllib.parse import unquote
 
 from punt_lux.kernel.read_refusal import ReadRefusalError
 from punt_lux.kernel.rooted_files import RootedFile, RootedFiles
 
+from .folder_tree import FolderTree
 from .open_refused import OpenRefusedError
 from .screen_text import ScreenText
 
@@ -25,10 +27,11 @@ _NO_SUCH_PATH: Final = frozenset({"missing", "outside", "unreadable"})
 
 @dataclass(frozen=True, slots=True)
 class LinkTarget:
-    """A path from the root, and whether it names a folder."""
+    """A path from the root, whether it names a folder, and a heading in it."""
 
     path: str
     is_folder: bool
+    heading: str = ""  # the slug a link's ``#`` names; empty: none
 
     @classmethod
     def from_link(cls, root: Path, document: str, href: str) -> Self:
@@ -48,10 +51,10 @@ class LinkTarget:
             raise
         if is_address and not (root / target.path).exists():
             raise OpenRefusedError.unsupported_link()
-        return target
+        return replace(target, heading=unquote(href.partition("#")[2]))
 
     @classmethod
-    def from_path(cls, root: Path, path: str) -> Self:
+    def from_path(cls, root: Path, path: str, *, hidden: bool = False) -> Self:
         """Resolve ``path``, a name chosen in the tree of ``root``.
 
         A link to a folder leads to the folder itself, which the tree can open.
@@ -59,8 +62,28 @@ class LinkTarget:
         Raises:
             OpenRefusedError: the name may not be opened.
         """
-        files = RootedFiles(root, hidden=False)
+        files = RootedFiles(root, hidden=hidden)
         return cls._found(root, lambda: files.named(path), path)
+
+    def readme(self, root: Path) -> Self:
+        """Return the README of this folder, looked for on disk.
+
+        For a folder the tree leaves out. The README is judged as a link written
+        in the folder would be.
+
+        Raises:
+            OpenRefusedError: there is none, or it may not be opened.
+        """
+        try:
+            entries = (root / self.path).iterdir()
+            names = [entry.name for entry in entries if entry.is_file()]
+        except OSError as error:
+            worded = ReadRefusalError.from_os(error, self.path)
+            raise OpenRefusedError.from_read(worded) from error
+        if not (name := FolderTree.readme_among(names)):
+            raise OpenRefusedError.no_readme()
+        files = RootedFiles(root, hidden=False, base=self.path)
+        return self._found(root, lambda: files.named(name), name)
 
     @staticmethod
     def _is_address(files: RootedFiles, href: str) -> bool:
@@ -84,7 +107,7 @@ class LinkTarget:
             if is_folder:
                 found.require_folder()
         except ReadRefusalError as refusal:
-            raise OpenRefusedError.from_read(refusal) from refusal
+            raise OpenRefusedError.below(root, refusal) from refusal
         except OSError as error:  # an unreadable parent folder
             worded = ReadRefusalError.from_os(error, name)
             raise OpenRefusedError.from_read(worded) from error

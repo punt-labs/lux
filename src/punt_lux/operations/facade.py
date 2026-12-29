@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.operations.conveniences import ConvenienceOperations
+from punt_lux.operations.files import FilesOperations
 from punt_lux.operations.timing import Timed
 from punt_lux.wire.operations.inspect_scope import HUB_ONLY, InspectScope
 from punt_lux.wire.operations.recv_wait import RecvWait
@@ -56,6 +57,8 @@ if TYPE_CHECKING:
     from punt_lux.wire.operations.display_perf import DisplayPerf
     from punt_lux.wire.operations.display_probe import Pong, Screenshot
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
+    from punt_lux.wire.operations.files_requests import OpenFilesRequest
+    from punt_lux.wire.operations.files_results import FilesOpened
     from punt_lux.wire.operations.frame_end import FrameEndResult
     from punt_lux.wire.operations.identity import Identified
     from punt_lux.wire.operations.launcher_requests import (
@@ -102,11 +105,13 @@ class Operations:
     _link: DisplayLinkOperations
     _services: ServiceOperations
     _launchers: LauncherOperations
+    _files: FilesOperations
     __slots__ = (
         "_callbacks",
         "_config",
         "_conveniences",
         "_display",
+        "_files",
         "_frame_ender",
         "_frame_remover",
         "_identity",
@@ -135,6 +140,7 @@ class Operations:
         self._link = concerns.link
         self._services = concerns.services
         self._launchers = concerns.launchers
+        self._files = FilesOperations(concerns.services)
         return self
 
     @Timed("render")
@@ -324,6 +330,12 @@ class Operations:
     ) -> Ok | OpError:
         """Remove a launcher that was added at runtime."""
         return self._launchers.remove_launcher(request, scope=scope)
+
+    def open_files(
+        self, request: OpenFilesRequest | OpError, *, scope: Scope
+    ) -> FilesOpened | OpError:
+        """Show a folder or file in the Files window."""
+        return self._files.open_files(request, scope=scope)
 
     def identify(
         self, declaration: dict[str, object], *, scope: Scope

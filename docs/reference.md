@@ -40,8 +40,9 @@ and sends it to Lux.
 | `/lux:scene-chart <request>` | Draws a line, scatter or bar chart, static or interactive, for example `/lux:scene-chart tests per suite as a bar chart`. |
 | `/lux:scene-dashboard <request>` | Builds a row of metric cards, plus a chart and a table when you ask for them, in one scene, for example `/lux:scene-dashboard open issues by week`. |
 | `/lux:scene-tree <request>` | Shows hierarchical data as a tree with coloured nodes, and reports which node you click, for example `/lux:scene-tree test results by suite`. |
-| `/lux:scene-files <request>` | Browses a directory as a file tree with a preview panel, for example `/lux:scene-files the docs directory`. |
-| `/lux:scene-markdown <request>` | Shows a formatted document and reports which link you click, for example `/lux:scene-markdown the README`. |
+| `/lux:files-open <path>` | Opens a file or folder on disk in Files, for example `/lux:files-open docs/user-guide.md#terminals`. |
+| `/lux:scene-files <request>` | Builds a file tree the agent answers itself, for when Files is not running or you want only chosen files listed. |
+| `/lux:scene-markdown <request>` | Shows a formatted document and reports which link you click, for example `/lux:scene-markdown your plan for this change`. |
 | `/lux:scene-log <request>` | Shows a log coloured by level, filtered as you type, that follows the newest line, for example `/lux:scene-log the hub log`. |
 | `/lux:scene-progress <request>` | Shows a progress bar for a long task and updates it as each step finishes, for example `/lux:scene-progress the test run`. |
 | `/lux:scene-form <request>` | Asks you to fill in a form and reads back the answers, for example `/lux:scene-form release settings`. |
@@ -144,6 +145,7 @@ restarts after a crash.
 
 | Shell | What it does |
 |---|---|
+| `lux-files open <path>` | Opens a file or folder in Files. End a markdown path with `#heading` to start there. |
 | `lux-files install` | Starts the file browser now and at login, and turns it back on after an uninstall. |
 | `lux-files uninstall` | Stops it, removes its menu entries and frames, and keeps it off when Lux is upgraded. |
 | `lux-files restart` | Moves a running Files to the installed version. Never starts a stopped one. |

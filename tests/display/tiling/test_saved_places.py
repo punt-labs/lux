@@ -65,6 +65,10 @@ class FakePort:
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         return ()
 
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        """These tests' frames are terminals: each takes the keys as it arrives."""
+        return True
+
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return False
 

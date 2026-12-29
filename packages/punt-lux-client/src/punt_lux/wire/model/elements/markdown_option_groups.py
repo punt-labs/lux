@@ -105,7 +105,9 @@ class MarkdownDocument(_OptionGroup):
     ``lines`` is the document's height in text lines when its frame sizes to
     content; a frame the user has sized gives the document all of its room.
     ``narrow_width`` is the width, in text lines' ems, under which the panel
-    gives way to a line above the content.
+    gives way to a line above the content. ``start_at`` is the slug of the heading
+    the document opens at, as GitHub spells it (a repeated title gets ``-1``,
+    ``-2``).
     """
 
     toc: bool = True
@@ -117,6 +119,7 @@ class MarkdownDocument(_OptionGroup):
     scroll_animation_seconds: float = 0.3
     scroll_anchoring: bool = True
     lines: int = 30
+    start_at: str = ""  # empty: opens at the top
 
     @classmethod
     def from_wire(cls, raw: object) -> Self:
@@ -136,6 +139,7 @@ class MarkdownDocument(_OptionGroup):
             ),
             scroll_anchoring=wire.flag("scroll_anchoring", default=True),
             lines=wire.count("lines", default=30, low=8, high=200),
+            start_at=wire.text("start_at", default=""),
         )
         wire.done()
         return document
