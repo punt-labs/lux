@@ -17,10 +17,13 @@ has not looked at.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.terminal.input_hold import InputHold
 from punt_lux.display.terminal.lost_keys import LostKeys
+from punt_lux.kernel.peer_text import PeerText
+from punt_lux.kernel.usage import TERMINAL_USAGE
 from punt_lux.terminal.boot_clock import BootClock
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
@@ -28,7 +31,11 @@ from punt_lux.wire.model.identity import HubId
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.kernel.usage import InputPauseCause
+
 __all__ = ["HubInputPauses", "InputPauses"]
+
+logger = logging.getLogger(__name__)
 
 # A Hub's host, its instance ID (its process ID if it declared none), a session.
 type _Terminal = tuple[str, str | int, str]
@@ -53,13 +60,23 @@ class InputPauses:
     _instances: dict[HubId, str]  # the persistent ID each Hub process declared
     _holds: dict[_Terminal, InputHold]
     _judged: set[_Terminal]  # only the first attach counts
-    __slots__ = ("_clock", "_holds", "_instances", "_judged", "_keys", "_started")
+    _paused_at: dict[_Terminal, float]
+    __slots__ = (
+        "_clock",
+        "_holds",
+        "_instances",
+        "_judged",
+        "_keys",
+        "_paused_at",
+        "_started",
+    )
 
     def __new__(cls, clock: Callable[[], float] = BootClock.seconds) -> Self:
         self = super().__new__(cls)
         self._clock, self._started = clock, clock()
         self._keys = LostKeys(self.lose_all)
         self._instances, self._holds, self._judged = {}, {}, set()
+        self._paused_at = {}
         return self
 
     @property
@@ -90,10 +107,25 @@ class InputPauses:
             hold = self._holds[key] = InputHold()
         return hold
 
-    def lose_all(self) -> None:
+    def lose_all(
+        self,
+        why: str = "keys were typed that no terminal could take",
+        cause: InputPauseCause = "unseen_keys",
+    ) -> None:
         """Pause every terminal there is now."""
-        for hold in self._holds.values():
+        for key, hold in self._holds.items():
+            if not hold.is_held:
+                self._report_pause(key, why, cause)
             hold.lose()
+
+    def describe(self, terminal: HubScopedKey) -> str:
+        """Name ``terminal`` and the Hub that owns it, as log lines do."""
+        return self._describe(self._key(terminal))
+
+    def resumed(self, terminal: HubScopedKey) -> float:
+        """Return how long the pause that just ended on ``terminal`` lasted."""
+        now = self._clock()
+        return now - self._paused_at.pop(self._key(terminal), now)
 
     def judge(
         self, terminal: HubScopedKey, age_s: float | None, asked_s: float
@@ -107,7 +139,29 @@ class InputPauses:
             return
         self._judged.add(key)
         if age_s is None or age_s >= asked_s:
-            self.hold_for(terminal).restart()
+            if not (hold := self.hold_for(terminal)).is_held:
+                age = "of unknown age" if age_s is None else f"{age_s:.0f} s old"
+                why = (
+                    f"the terminal is {age} and this Display started later, "
+                    "so keys may have been missed"
+                )
+                self._report_pause(key, why, "restarted")
+            hold.restart()
+
+    def _report_pause(self, key: _Terminal, why: str, cause: InputPauseCause) -> None:
+        self._paused_at[key] = self._clock()
+        TERMINAL_USAGE.paused(cause)
+        logger.info("%s: input paused because %s", self._describe(key), why)
+
+    @staticmethod
+    def _describe(key: _Terminal) -> str:
+        host, process, session = key
+        hub = (
+            f"pid {process}"
+            if isinstance(process, int)
+            else f"instance {PeerText(process).field(11)}"
+        )
+        return f"Terminal {session} of Hub {PeerText(host).logged()} ({hub})"
 
     def _key(self, terminal: HubScopedKey) -> _Terminal:
         hub = terminal.hub
@@ -146,9 +200,17 @@ class HubInputPauses:
         """Return ``session``'s pause."""
         return self._pauses.hold_for(HubScopedKey(self._hub, session))
 
-    def lose_all(self) -> None:
+    def lose_all(self, why: str, cause: InputPauseCause) -> None:
         """Pause every terminal of the Display, whichever Hub owns it."""
-        self._pauses.lose_all()
+        self._pauses.lose_all(why, cause)
+
+    def describe(self, session: str) -> str:
+        """Name ``session`` and its Hub, as log lines do."""
+        return self._pauses.describe(HubScopedKey(self._hub, session))
+
+    def resumed(self, session: str) -> float:
+        """Return how long ``session``'s pause, just ended, lasted."""
+        return self._pauses.resumed(HubScopedKey(self._hub, session))
 
     def judge(self, session: str, age_s: float | None, asked_s: float) -> None:
         """Pause ``session`` if it is at least as old as the Display."""
