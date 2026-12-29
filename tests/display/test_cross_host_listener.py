@@ -222,7 +222,8 @@ class TestSetup:
                 for _ in range(4):
                     clock.advance(5.0)
                     listener.accept_pending()
-                assert listener.server_sock is None
+                before = listener.server_sock
+                assert before is None
                 blocker.close()
                 clock.advance(5.0)
                 listener.accept_pending()

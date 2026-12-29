@@ -578,6 +578,8 @@ class TestALostLink:
     def test_the_scene_link_is_replaced_at_the_next_connect(
         self, tmp_path: Path
     ) -> None:
+        # The test resets the link itself, so this covers only what follows a
+        # reported loss. That a silent peer gets reported is TestPeerLiveness's.
         display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
         link = display.endpoint.dial(name="lux-mcp")
         accepted: list[ssl.SSLSocket] = []
