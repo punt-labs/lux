@@ -43,8 +43,9 @@ Use **Tile**, **Float**, **Dock** and **Undock**. Not "minimize" or "restore".
 
 ## Color
 
-Lux has a Dark theme, the default, and a Light one. The person chooses. An applet
-cannot choose, and does not need to know.
+Every applet supports both Lux themes: Dark, the default, and Light. The person
+chooses, and can change it while the applet is open. An applet cannot choose, and is
+not told. Colors asked for by meaning follow by themselves.
 
 | Role | Used for | Dark | Light |
 | --- | --- | --- | --- |
@@ -80,6 +81,11 @@ that has its own color. Check that it reaches 4.5 on `#161616`, `#1F1F1F` and
 `#FFFFFF`. In a drawing, always set each color and `bg_color`: the default is
 white, which cannot be seen on Light.
 
+**Test both.** Look at every state on Dark and on Light: at rest, selected, disabled,
+empty and failed. Then change the theme with the frame open, in
+`Lux ▸ Settings ▸ Theme`. Pictures with a background of their own must also look right
+on both.
+
 **Say it in words too.** Color alone never carries a state.
 
 ## Type and space
@@ -97,6 +103,7 @@ white, which cannot be seen on Light.
 | Gap between tiles, stacked | 13, which leaves room for the name |
 | Gap to the edge of the screen | 10, and 15 under the menu bar |
 | Space inside a tile | 12 across, 8 down |
+| Space inside a floating frame | 13 |
 | Between items | 6 |
 | Menu bar and dock bar | 30 high |
 | Corners | 0 |
@@ -130,6 +137,10 @@ Name the entry and the frame after the thing, in one or two words: `Vox`,
 `Files`, `Music`. No ids and no "applet". The entry and its frame have the same
 name.
 
+Lux shows the full name as `computer :: owner :: label`. The applet sets only the
+label. The owner is the product or the repository, and the computer is left out
+while only one is connected.
+
 ## Keyboard
 
 `Mod` is Ctrl+Shift, or Cmd on macOS.
@@ -145,14 +156,19 @@ name.
 | `Mod+Alt+S`, `Mod+S` | Dock, and bring back |
 | `Mod+1` to `Mod+0` | Go to a Room |
 | `Alt+Shift+1` to `0` (macOS `Cmd+Option`) | Move the frame to a Room |
-| `Mod+Return` | New terminal |
+| `Mod+Return`, `Mod+Alt+Return` | New terminal, and choose which one |
+| `Mod+,`, `Mod+.` | Rename the terminal, name the Room |
+| `Mod+C`, `Mod+V` | Copy and paste in a terminal |
+| `Mod+Space` | Resume a paused terminal (macOS `Ctrl+Shift+Space`) |
 | `Mod+N` | Show or hide names |
 | `Mod+K` | Show every key |
 
 ### Rules for an applet
 
-- Every control can be used from the keyboard. Give the menu entry a shortcut, so
-  that the frame opens from the keyboard too.
+- Every control can be used from the keyboard. **Planned:** Lux does not yet send
+  Tab, arrows or Space to buttons, choices, tables or trees. Until it does, give
+  each action a slash command as well.
+- Give the menu entry a shortcut, so that the frame opens from the keyboard.
 - An applet can bind one kind of key: a menu entry's `shortcut`. Write it with
   `Mod`, as `"Mod+Y"`. Never write `Ctrl` or `Cmd`.
 - The person's own keys win, then Lux's, then the first applet to ask. An applet
@@ -163,7 +179,7 @@ name.
 
 | To | Use | Notes |
 | --- | --- | --- |
-| Say something | text | One run. `elide` cuts a long line |
+| Say something | text | One run. `elide` cuts a long line from its start, which suits paths, not titles |
 | Show a document | markdown | Headings, links, code |
 | Do something | button | Start with a verb. There is no "danger" button, so say what it does |
 | Switch on or off | checkbox | |
@@ -288,6 +304,7 @@ stops with it.
 
 import asyncio
 import sys
+from typing import Self
 
 from punt_lux.applets import (
     AppletIdentity,
@@ -305,8 +322,12 @@ from punt_lux.wire.operations import FrameFlags, FrameSpec, RenderRequest
 class HelloService:
     entry = MenuEntry(callback_id="hello", label="Hello", frame_id="hello")
 
-    def __init__(self) -> None:
+    _text: str
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
         self._text = "Loading"
+        return self
 
     def prefetch(self) -> None:
         self._text = "Hello from an applet"
@@ -351,9 +372,11 @@ their topics with `LuxClient`, as the [library guide](library.md) shows.
 
 ## Before you ship an applet
 
-- [ ] It reads well on Dark and on Light.
+- [ ] Every state reads well on Dark and on Light.
+- [ ] Changing the theme with the frame open changes all of it.
 - [ ] It works tiled in half the screen, and floating.
-- [ ] Every control can be used from the keyboard.
+- [ ] Every action can be done from the keyboard, with a slash command where Lux
+      does not yet send keys to the control.
 - [ ] A click answers within 100 ms.
 - [ ] Updates do not open a frame, move the content or lose the scroll position.
 - [ ] Stopping the service shows a message, and starting it clears the message.
