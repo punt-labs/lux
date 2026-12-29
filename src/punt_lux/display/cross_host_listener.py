@@ -26,6 +26,7 @@ from ipaddress import ip_address
 from typing import Literal, Self, final
 
 from punt_lux.display.nonblocking import Nonblocking
+from punt_lux.kernel.first_report import FirstReport
 from punt_lux.trust.tcp_liveness import TcpLiveness
 
 logger = logging.getLogger(__name__)
@@ -54,19 +55,33 @@ class _PendingHandshake:
     """One accepted, not-yet-verified TLS socket and its drop deadline."""
 
     _sock: ssl.SSLSocket
+    _peer: str
     _deadline: float
-    __slots__ = ("_deadline", "_sock")
+    _failure: str
+    __slots__ = ("_deadline", "_failure", "_peer", "_sock")
 
-    def __new__(cls, sock: ssl.SSLSocket, deadline: float) -> Self:
+    def __new__(cls, sock: ssl.SSLSocket, peer: str, deadline: float) -> Self:
         self = super().__new__(cls)
         self._sock = sock
+        self._peer = peer
         self._deadline = deadline
+        self._failure = ""
         return self
 
     @property
     def sock(self) -> ssl.SSLSocket:
         """Return the wrapped, not-yet-verified socket."""
         return self._sock
+
+    @property
+    def peer(self) -> str:
+        """Return the address the peer connected from."""
+        return self._peer
+
+    @property
+    def failure(self) -> str:
+        """Return why the handshake failed; empty unless pump said so."""
+        return self._failure
 
     def is_expired(self, now: float) -> bool:
         """Return whether ``now`` (monotonic) has passed this entry's deadline."""
@@ -85,7 +100,8 @@ class _PendingHandshake:
             self._sock.do_handshake()
         except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
             return "pending"
-        except (ssl.SSLError, OSError):
+        except (ssl.SSLError, OSError) as exc:
+            self._failure = str(exc)
             return "failed"
         return "ready"
 
@@ -111,11 +127,13 @@ class CrossHostListener:
     _handshake_budget: float
     _max_pending: int
     _clock: Callable[[], float]
+    _refusals: FirstReport
     __slots__ = (
         "_clock",
         "_handshake_budget",
         "_max_pending",
         "_pending",
+        "_refusals",
         "_server_sock",
         "_ssl_context",
     )
@@ -141,6 +159,7 @@ class CrossHostListener:
         self._handshake_budget = handshake_budget
         self._max_pending = max_pending
         self._clock = clock
+        self._refusals = FirstReport(logger)
         return self
 
     @property
@@ -230,7 +249,7 @@ class CrossHostListener:
         if not readable:
             return
         try:
-            raw, _ = self._server_sock.accept()
+            raw, address = self._server_sock.accept()
         except BlockingIOError:
             return  # the readable-select was stale by the time accept() ran
         except OSError as exc:
@@ -258,7 +277,9 @@ class CrossHostListener:
                 raw.close()
             return
         deadline = self._clock() + self._handshake_budget
-        self._pending[tls_sock.fileno()] = _PendingHandshake(tls_sock, deadline)
+        self._pending[tls_sock.fileno()] = _PendingHandshake(
+            tls_sock, str(address[0]), deadline
+        )
 
     def pump_ready(self) -> list[ssl.SSLSocket]:
         """Drive every pending handshake one step; return newly-verified sockets.
@@ -275,7 +296,7 @@ class CrossHostListener:
         for fd in list(self._pending):
             pending = self._pending[fd]
             if pending.is_expired(now):
-                logger.warning("cross-host handshake deadline expired for fd=%d", fd)
+                self._report(pending.peer, "the handshake deadline expired")
                 self._drop(fd)
                 continue
             outcome = pending.pump()
@@ -283,12 +304,19 @@ class CrossHostListener:
                 continue
             del self._pending[fd]
             if outcome == "ready":
+                self._refusals.forget()  # a later failure is news again
                 ready.append(pending.sock)
             else:
-                logger.warning("cross-host handshake failed for fd=%d", fd)
+                self._report(pending.peer, pending.failure)
                 with contextlib.suppress(OSError):
                     pending.sock.close()
         return ready
+
+    def _report(self, peer: str, reason: str) -> None:
+        """Log a refused peer once, however often it retries the same way."""
+        self._refusals.report(
+            (peer, reason), "cross-host handshake with %s failed: %s", peer, reason
+        )
 
     def _drop(self, fd: int) -> None:
         """Remove and close a pending entry by fd; a no-op if already gone."""

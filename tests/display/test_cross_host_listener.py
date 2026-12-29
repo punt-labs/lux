@@ -414,6 +414,38 @@ class TestHandshakeRejection:
             listener.shutdown()
 
 
+class TestRefusalReport:
+    def test_a_refused_peer_is_logged_once_with_address_and_reason(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        other_ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        client_ctx = _client_context(
+            ca, tmp_path, other_ca.issue_leaf("attacker.example.com")
+        )
+        try:
+            port = _free_port()
+            listener.setup("127.0.0.1", port)
+            for _ in range(3):
+                thread, result = _connect_in_background(client_ctx, port)
+                _accept_one(listener)
+                for _ in range(400):
+                    listener.pump_ready()
+                    if not listener.pending_count:
+                        break
+                    time.sleep(0.005)
+                thread.join(timeout=5.0)
+                if result and isinstance(result[0], ssl.SSLSocket):
+                    result[0].close()
+        finally:
+            listener.shutdown()
+        warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+        assert len(warnings) == 1
+        assert "127.0.0.1" in warnings[0].getMessage()
+        assert "certificate verify failed" in warnings[0].getMessage()
+
+
 class TestBoundedDeadline:
     def test_a_stalled_peer_is_dropped_at_its_deadline_not_blocked(
         self, tmp_path: Path
