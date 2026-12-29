@@ -93,6 +93,15 @@ class Input:
         return self._mouse.captured
 
     # -- keyboard ----------------------------------------------------------
+    @property
+    def has_unsent_keys(self) -> bool:
+        """Return whether a key read still waits to be sent."""
+        return self._keyboard.has_unsent
+
+    def inherit_keyboard(self, previous: Input) -> None:
+        """Carry on with ``previous``'s keys, those not yet sent included."""
+        self._keyboard = previous._keyboard
+
     def poll_keyboard(self) -> bool:
         """Send presses, repeats, releases and committed text from this frame."""
         return self._keyboard.poll(self.key)

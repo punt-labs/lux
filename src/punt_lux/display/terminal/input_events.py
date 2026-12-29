@@ -63,6 +63,11 @@ class KeyboardEvents:
         self._characters(mods, now)
         return self._typed_keys.send(now, emit)
 
+    @property
+    def has_unsent(self) -> bool:
+        """Return whether a key read has yet to be sent."""
+        return self._typed_keys.has_unsent
+
     def leave(self, emit: Callable[[int, int, str | None, int], bool]) -> bool:
         """Send what needs no more reading. True if bytes were sent."""
         return self._typed_keys.flush(emit)

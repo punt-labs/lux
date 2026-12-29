@@ -159,7 +159,7 @@ class RemoteSession:
             )
 
     def disconnected(self, message: str) -> None:
-        self._input.link_lost()
+        self._input.link_lost(has_unsent=self._view.has_unsent_keys)
         self._is_resyncing = False
         self._phase = RemotePhase.DISCONNECTED
         self._status = PeerText(message).line(STATUS_LIMIT)
@@ -205,7 +205,7 @@ class RemoteSession:
         native = self._transfer.feed(data)
         self._acknowledge(len(data))
         if native is not None:
-            self._view.adopt(native)
+            self._view.adopt(native, is_resent=self._is_resyncing)
             self._end_resync()
             if self._transfer.ended:
                 self._phase = RemotePhase.EXITED

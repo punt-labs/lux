@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
@@ -106,6 +107,26 @@ class _Display:
         )
         session.receive(Frame(1, FrameKind.SNAPSHOT, data))
         self.imgui.frames(6)
+
+    def send_again(self, name: str) -> None:
+        """Send ``name``'s screen again on its stream, as a resize makes it."""
+        data = encode_binary(tracked_terminal(20, 4))
+        reset = {
+            "session": name,
+            "position": 0,
+            "cols": 20,
+            "rows": 4,
+            "snapshot_version": snapshot_version(),
+            "format": "binary",
+            "size": len(data),
+            "channel": 1,
+            "ended": False,
+            "exit_code": None,
+        }
+        payload = json.dumps(reset).encode()
+        session = self.session(name)
+        session.receive(Frame(1, FrameKind.SNAPSHOT_START, payload))
+        session.receive(Frame(1, FrameKind.SNAPSHOT, data))
 
     def click(self, name: str) -> None:
         self.imgui.click_in(name, dx=60, dy=60)
@@ -272,5 +293,37 @@ def test_another_hub_instance_on_the_host_inherits_no_resume(
     desk.attach("old")
     desk.click("old")
     desk.type()
+
+    assert desk.typed("old") == b""
+
+
+def strike_before_its_character(desk: _Display) -> None:
+    """Press a letter, then Enter, as an input method still composing does."""
+    for key in (imgui.Key.a, imgui.Key.enter):
+        press(desk.imgui, key)
+
+
+def test_keys_still_waiting_survive_a_screen_sent_again(desk: _Display) -> None:
+    desk.resume()
+    desk.typed("old")
+    strike_before_its_character(desk)
+    assert desk.typed("old") == b""
+
+    desk.send_again("old")
+    imgui.get_io().add_input_character(ord("a"))
+    desk.imgui.frames(3)
+
+    assert desk.typed("old") == b"a\r"
+
+
+def test_keys_still_waiting_when_the_link_drops_pause(desk: _Display) -> None:
+    desk.resume()
+    desk.typed("old")
+    strike_before_its_character(desk)
+
+    desk.session("old").disconnected("gone")
+    desk.imgui.frames(2)
+    desk.attach("old")
+    desk.enter()
 
     assert desk.typed("old") == b""

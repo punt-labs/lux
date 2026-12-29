@@ -87,12 +87,12 @@ class PaneInput:
         """Note a new screen, which the user has yet to see."""
         self._ready_frame = -1
 
-    def link_lost(self) -> None:
-        """Pause every terminal if what was sent may not have arrived."""
-        if self._is_unanswered:
+    def link_lost(self, *, has_unsent: bool = False) -> None:
+        """Pause every terminal if what was typed may not have arrived."""
+        if self._is_unanswered or has_unsent:
             self._pauses.lose_all(
                 f"the link to terminal {self._session} dropped with its input "
-                "unanswered",
+                "unanswered or unsent",
                 "link_lost",
             )
         self._is_unanswered = False

@@ -84,9 +84,14 @@ class TerminalView:
         self._closed = True
         self._buffer.close()
 
-    def adopt(self, term: Terminal) -> None:
-        """Install a daemon snapshot; replicas never answer program queries."""
+    def adopt(self, term: Terminal, *, is_resent: bool = False) -> None:
+        """Install a daemon snapshot; replicas never answer program queries.
+
+        A screen only sent again keeps the keys still waiting to leave.
+        """
         replacement = TerminalBuffer(term, self._send, self._colours)
+        if is_resent:
+            replacement.input.inherit_keyboard(self._buffer.input)
         self._buffer.close()
         self._buffer = replacement
         self._sizing.adopt(replacement.size)
@@ -100,6 +105,11 @@ class TerminalView:
         self._colours = colours
         colours.install(self._buffer.term)
         self._painter = Painter(colours)
+
+    @property
+    def has_unsent_keys(self) -> bool:
+        """Return whether a key read still waits to be sent."""
+        return self._buffer.input.has_unsent_keys
 
     # -- data ----------------------------------------------------------------
     def feed(self, data: bytes) -> None:
