@@ -543,6 +543,28 @@ def test_typing_into_an_exited_screen_pauses_every_terminal(shells: _Shells) -> 
     assert shells.typed("there") == b""
 
 
+def test_pasting_into_an_exited_screen_pauses_every_terminal(shells: _Shells) -> None:
+    imgui.set_clipboard_text("pasted")
+    _exit(shells, "here")
+
+    press(shells.display, imgui.Key.v, chord=True)
+    shells.display.click_in("there", dx=60, dy=60)
+    shells.type()
+
+    assert shells.typed("there") == b""
+
+
+def test_pasting_nothing_into_an_exited_screen_pauses_nothing(shells: _Shells) -> None:
+    imgui.set_clipboard_text("")
+    _exit(shells, "here")
+
+    press(shells.display, imgui.Key.v, chord=True)
+    shells.display.click_in("there", dx=60, dy=60)
+    shells.type()
+
+    assert shells.typed("there") == b"ab\r"
+
+
 @pytest.mark.parametrize("key", [imgui.Key.c, imgui.Key.w])
 def test_a_chord_at_an_exited_screen_pauses_nothing(
     shells: _Shells, key: imgui.Key

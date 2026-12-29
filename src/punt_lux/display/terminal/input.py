@@ -70,6 +70,7 @@ class Input:
     _keys: KeyEncoding
     _keyboard: KeyboardEvents
     _mouse: MouseEvents
+    _pastes: int
     _out: Pointer[bytes]
     _out_len: Pointer[int]
 
@@ -80,6 +81,7 @@ class Input:
         self._keys = KeyEncoding()
         self._keyboard = KeyboardEvents()
         self._mouse = MouseEvents()
+        self._pastes = 0
         self._out = ffi.new("char[]", 256)
         self._out_len = ffi.new("size_t*")
         return self
@@ -119,6 +121,11 @@ class Input:
         )
 
     # -- paste -------------------------------------------------------------
+    @property
+    def pastes(self) -> int:
+        """Return how many pastes have been sent."""
+        return self._pastes
+
     def paste(self, text: str) -> None:
         """Send pasted text: bracketed when the program asked (mode 2004).
 
@@ -135,6 +142,7 @@ class Input:
         n = ffi.new("size_t*")
         bracketed = self._term.mode(2004)
         if lib.ghostty_paste_encode(src, len(data), bracketed, out, len(out), n) == 0:
+            self._pastes += 1
             self._write(ffi.buffer(out, n[0])[:])
 
     # -- mouse -------------------------------------------------------------

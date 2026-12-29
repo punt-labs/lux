@@ -114,7 +114,7 @@ class TerminalView:
 
     @property
     def has_typed(self) -> bool:
-        """Return whether the last paint made bytes for the program from keys."""
+        """Return whether the last paint made bytes from keys or a paste."""
         return self._has_typed
 
     # -- data ----------------------------------------------------------------
@@ -229,8 +229,10 @@ class TerminalView:
     def _handle_keys(self) -> None:
         """Chords the Display claimed stay with it; then ours, then the program's."""
         claimed = KeyClaims.shared().any_claimed
+        pastes = self._buffer.input.pastes
         if claimed or self._buffer.screen.take_chord(self.rows):
             self._buffer.input.leave_keyboard()
+            self._has_typed = self._buffer.input.pastes != pastes
             return
         if self._buffer.input.poll_keyboard():
             self._has_typed = True
