@@ -646,7 +646,8 @@ with `Mod`; a plain Ctrl, Shift or Alt chord is refused because the terminal
 and your typing use those. The one exception is `Alt+Shift` with a digit on
 Linux and Windows. Add Alt if you need a second modifier: `Mod+Shift+T` and
 `Mod+Ctrl+T` are refused, because Lux reads Ctrl and Shift as part of `Mod` and
-could never see them pressed. A key is a letter, a digit, one of
+could never see them pressed. `Mod+Space` is also refused on Linux and Windows:
+Ctrl+Shift+Space resumes a paused terminal. A key is a letter, a digit, one of
 `= - ; , . / ' [ ] \` and the backtick, or `Return`, `Left`, `Right`, `Up`,
 `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Escape`,
 `Backspace`, `Delete`, `Insert` or `F1` to `F12`. The actions are `new-terminal`,
