@@ -3051,10 +3051,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/machine_name.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.85,
+    "avg_params": 0.86,
     "max_complexity": 8.0,
-    "complexity_excess": 3.0,
-    "module_size": 139.0,
+    "complexity_excess": 4.0,
+    "module_size": 144.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
