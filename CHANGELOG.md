@@ -4,6 +4,12 @@
 
 ### Added
 
+- `~/.punt-labs/lux/logs/lux.log` now tells each terminal's story: which Hub
+  owns it, why its input paused, was dropped or resumed, how long attaching
+  took, and once a minute while busy its input, output and reply times. It
+  never records what you type or what the terminal shows. The same timings and
+  counts, without names, go to the local `telemetry.db`;
+  `LUX_TELEMETRY=off` turns that off.
 - Play three in a row against your agent. Say "let's play tic-tac-toe" and a
   board opens in Lux; click a square and the agent answers with its own move. No
   program plays for it. With wake on, you never type between moves.

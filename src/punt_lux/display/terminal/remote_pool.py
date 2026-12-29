@@ -188,6 +188,7 @@ class RemotePool:
 
     def _down(self, message: str) -> None:
         """Mark every session disconnected: the link is gone."""
+        self._link.report_down(message, len(self._sessions))
         self._forget_connection()
         self._requests.disconnect(tuple(self._sessions.values()), message)
 
@@ -256,7 +257,7 @@ class RemotePool:
 
     def _greeted(self) -> None:
         """Attach every replica now that the daemon accepted the hello."""
-        self._link.establish()
+        self._link.establish(len(self._sessions))
         self._declare()
         for session in self._sessions.values():
             self._attach(session)

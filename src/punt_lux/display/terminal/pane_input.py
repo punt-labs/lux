@@ -9,6 +9,7 @@ from imgui_bundle import ImVec4, imgui
 
 from punt_lux.display.terminal.input_hold import InputHold
 from punt_lux.display.terminal.input_pauses import HubInputPauses, InputPauses
+from punt_lux.display.terminal.terminal_journal import TerminalJournal
 
 __all__ = ["PaneInput"]
 
@@ -24,10 +25,12 @@ class PaneInput:
     _ready_frame: int  # first frame that painted the screen ready; -1 before it
     _is_gated: bool  # the ready screen is not yet in front of the user
     _is_unanswered: bool  # input sent that no output has followed
+    _journal: TerminalJournal
     __slots__ = (
         "_asked_s",
         "_is_gated",
         "_is_unanswered",
+        "_journal",
         "_pause",
         "_pauses",
         "_ready_frame",
@@ -43,22 +46,35 @@ class PaneInput:
         self._asked_s = 0.0
         self._ready_frame = -1
         self._is_gated = self._is_unanswered = False
+        self._journal = TerminalJournal(pauses.describe(session))
         return self
+
+    @property
+    def journal(self) -> TerminalJournal:
+        """Return this terminal's log."""
+        return self._journal
 
     def admit(self) -> bool:
         """Return whether input may go now, and if so await output for it."""
-        if self._is_gated or self._pause.is_held:
+        if self._pause.is_held:
+            self._journal.dropped("paused")
+            return False
+        if self._is_gated:
+            self._journal.dropped("screen_not_shown")
             return False
         self._is_unanswered = True
+        self._journal.sent()
         return True
 
-    def answered(self) -> None:
-        """Note output from the program."""
+    def answered(self, size: int = 0) -> None:
+        """Note ``size`` bytes of output from the program."""
         self._is_unanswered = False
+        self._journal.received(size)
 
     def asked(self) -> None:
         """Note an attach request going to the daemon."""
         self._asked_s = self._pauses.running_s
+        self._journal.asked()
 
     def attached(self, age_s: object) -> None:
         """Take the terminal's age from the daemon's answer to that request."""
@@ -74,7 +90,11 @@ class PaneInput:
     def link_lost(self) -> None:
         """Pause every terminal if what was sent may not have arrived."""
         if self._is_unanswered:
-            self._pauses.lose_all()
+            self._pauses.lose_all(
+                f"the link to terminal {self._session} dropped with its input "
+                "unanswered",
+                "link_lost",
+            )
         self._is_unanswered = False
         self._ready_frame = -1
 
@@ -101,8 +121,14 @@ class PaneInput:
             self._pauses.keys.unavailable()
         self._paint_notice()
         if paint_screen() and not self._is_gated:
-            self._pause.offer_resume()
+            self._offer_resume()
             self._pauses.keys.took()
+
+    def _offer_resume(self) -> None:
+        was_held = self._pause.is_held
+        self._pause.offer_resume()
+        if was_held and not self._pause.is_held:
+            self._journal.resumed(self._pauses.resumed(self._session))
 
     def _paint_notice(self) -> None:
         """Say above the screen why input is paused and how to resume."""
