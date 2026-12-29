@@ -75,7 +75,9 @@ REPLACE(no_alert, CFUserNotificationDisplayAlert);
 static int no_launchctl(pid_t *pid, const char *path,
     const posix_spawn_file_actions_t *actions, const posix_spawnattr_t *attributes,
     char *const argv[], char *const envp[]) {
-  if (strcmp(path, "/bin/launchctl")) abort();
+  /* A framework Python starts itself again with posix_spawn. */
+  if (strcmp(path, "/bin/launchctl"))
+    return posix_spawn(pid, path, actions, attributes, argv, envp);
   const char *script = getenv("LUX_TEST_LAUNCHCTL");
   return posix_spawn(pid, script, actions, attributes, argv, envp);
 }
@@ -153,6 +155,10 @@ class LauncherRig:
     stand_ins: Path
 
     @property
+    def launcher(self) -> Path:
+        return self.folder / "Lux.app/Contents/MacOS/Lux"
+
+    @property
     def plist(self) -> Path:
         return self.folder / f"home/Library/LaunchAgents/{TEST_LABEL}.plist"
 
@@ -174,10 +180,9 @@ class LauncherRig:
         script = FAKE_LAUNCHCTL.format(
             python=sys.executable, codes=json.dumps(exit_codes)
         )
-        launcher = self.folder / "Lux.app/Contents/MacOS/Lux"
         result = subprocess.run(
-            arguments or (str(launcher),),
-            executable=launcher,
+            arguments or (str(self.launcher),),
+            executable=self.launcher,
             env={
                 "HOME": str(self.folder / "home"),
                 "PATH": "/usr/bin:/bin",
@@ -408,6 +413,22 @@ def test_a_click_starts_the_loaded_job(rig: LauncherRig) -> None:
     assert result.returncode == 0
     assert rig.launchctl_calls() == [["kickstart", f"gui/{os.getuid()}/{TEST_LABEL}"]]
     assert rig.note("alert") == []
+
+
+@on_macos
+@pytest.mark.parametrize("through", ["its own path", "a symlink"])
+def test_running_the_app_by_hand_with_an_argument_acts_as_a_click(
+    through: str, rig: LauncherRig, tmp_path: Path
+) -> None:
+    """The launcher must not take itself for Python and restart itself forever."""
+    program = rig.launcher
+    if through == "a symlink":
+        program = tmp_path / "lux-link"
+        program.symlink_to(rig.launcher)
+    result = rig.start((str(program), "--help"))
+    assert result.returncode == 0
+    assert [call[0] for call in rig.launchctl_calls()] == ["kickstart"]
+    assert rig.note("log") == rig.note("alert") == []
 
 
 @on_macos

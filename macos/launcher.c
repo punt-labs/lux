@@ -5,7 +5,8 @@
  * app's name and icon from the bundle around the running executable.
  *
  * A click in the Dock or Finder starts it with no arguments. It then only asks
- * launchd to run the job. The job's label is this app's bundle id.
+ * launchd to run the job. The job's label is this app's bundle id. Running it by
+ * hand, with or without arguments, does the same.
  *
  * tools/build_macos_app.py compiles it. Rebuild the app after any change here.
  */
@@ -15,11 +16,13 @@
 #include <glob.h>
 #include <libgen.h>
 #include <limits.h>
+#include <mach-o/dyld.h>
 #include <spawn.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <syslog.h>
 #include <unistd.h>
@@ -127,6 +130,18 @@ static int start_job(void) {
   return 1;
 }
 
+/* Whether argv[0] names this program and not a Python. Running it as Python would
+ * start this program again, without end. */
+static bool is_launcher(const char *program) {
+  char self[PATH_MAX];
+  uint32_t size = sizeof self;
+  struct stat ours, theirs;
+  return _NSGetExecutablePath(self, &size) == 0 && stat(self, &ours) == 0 &&
+         stat(program, &theirs) == 0 && ours.st_dev == theirs.st_dev &&
+         ours.st_ino == theirs.st_ino;
+}
+
 int main(int argc, char **argv) {
-  return argc > 1 ? run_display(argc, argv) : start_job();
+  if (argc > 1 && !is_launcher(argv[0])) return run_display(argc, argv);
+  return start_job();
 }
