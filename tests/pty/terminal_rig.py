@@ -53,7 +53,7 @@ class TerminalRig:
         self = super().__new__(cls)
         self._handoff = Handoff.detached()
         pauses = InputPauses() if restarted else RunningDisplay.pauses()
-        self._pool = RemotePool(self._handoff, HUB, pauses.for_hub(HUB))
+        self._pool = RemotePool(self._handoff, HUB, pauses=pauses.for_hub(HUB))
         self._pool.wear("dark")
         self._source, self._offered = source, None
         self._links = TerminalLinks(self._handoff.inbox, lambda _hub: True)
