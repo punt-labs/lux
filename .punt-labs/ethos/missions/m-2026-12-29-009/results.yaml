@@ -1,0 +1,208 @@
+results:
+    - mission: m-2026-12-29-009
+      round: 1
+      created_at: "2026-12-29T18:07:43Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 6
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 24
+          removed: 3
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 6
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 24
+          removed: 4
+        - path: CHANGELOG.md
+          added: 7
+          removed: 0
+        - path: docs/terminal-known-limitations.md
+          added: 1
+          removed: 1
+        - path: docs/user-guide.md
+          added: 7
+          removed: 0
+        - path: src/punt_lux/display/keys/mac_option_chords.py
+          added: 92
+          removed: 0
+        - path: src/punt_lux/display/keys/option_key.py
+          added: 83
+          removed: 0
+        - path: src/punt_lux/display/macos.py
+          added: 16
+          removed: 4
+        - path: src/punt_lux/display/setup.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/display/terminal/input_events.py
+          added: 33
+          removed: 13
+        - path: tests/display/keys/test_mac_option_chords.py
+          added: 190
+          removed: 0
+        - path: tests/display/keys/test_option_key.py
+          added: 39
+          removed: 0
+        - path: tests/display/terminal/test_option_in_text_fields.py
+          added: 96
+          removed: 0
+        - path: tests/display/test_frames_never_dock.py
+          added: 1
+          removed: 3
+        - path: tests/pty/test_late_characters.py
+          added: 144
+          removed: 13
+      evidence:
+        - name: 'lint, type, layers, suppressions: exit 0 (.tmp/c2-lint.txt, c2-type.txt, c2-layers.txt, c2-supp.txt)'
+          status: pass
+        - name: 'check-oo and check-coupling after the updates: exit 0 (.tmp/c2-oo.txt, c2-coupling.txt)'
+          status: pass
+        - name: 'tests/pty: 1459 passed, 14 skipped (.tmp/c2-pty.txt)'
+          status: pass
+        - name: 'tests/display, tests/test_macos.py, tests/display_picker: 7510 passed, 1 skipped (.tmp/c2-display.txt)'
+          status: pass
+        - name: 'Commit 1 failing first: 14 failures (.tmp/fail-1-encoder.txt); passing (.tmp/pass-1-encoder.txt)'
+          status: pass
+        - name: 'Commit 2 failing first: 6 failures, ESC[64;3u instead of @ (.tmp/fail-3-german-kitty.txt); passing (.tmp/pass-3-german-kitty.txt)'
+          status: pass
+        - name: macOS key translation in a hidden window, U.S. layout, before and after (.tmp/real-events-main.txt, real-events-branch.txt)
+          status: pass
+        - name: 13 other Option chords in 3 keyboard modes match main on U.S. and German (.tmp/chords-main.txt, chords-US.txt, chords-German.txt)
+          status: pass
+      open_questions:
+        - 'Needs a real key press in the Lux window: Option+B and holding it, U.S. International, German, and switching layout while Lux runs.'
+      prose: |
+        U.S. and U.S. International: Option+letter sends Alt+letter once (Option+B is
+        ESC b, or ESC[98;3u in kitty mode), and Option+E, N, U, I and grave leave no
+        accent on the next letter. Every other layout types its characters.
+
+        Before and after, from macOS key translation on the U.S. layout: Option+B
+        "∫" -> ESC b; Option+E then e "é" -> ESC e, e; kitty Option+B
+        ESC[8747;3u -> ESC[98;3u. German Option+L in kitty mode, from tests:
+        ESC[64;3u -> @, once, and its release is not an Alt chord. That replaces
+        "exactly as it does now" for this case, by the leader's ruling.
+
+        Leader-approved files outside the write set, both changed:
+        typings/pyghostty/_ffi.pyi (two declarations) and tests/test_macos.py (a test of
+        the start-up function). They are left out of files_changed for that reason.
+
+        Not run: test_alt_with_text_is_a_chord_where_there_is_no_layout (2 cases) is
+        skipped on a Mac. It runs only on Linux, so CI will be its first run.
+
+        Cmd+Option chords reach Lux unchanged. The terminal encoder still encodes
+        Cmd+Option+T as main does: nothing in plain mode, ESC[116;11u in kitty mode.
+        Whether Lux's shortcut handling stops it first was not tested; the leader
+        accepted that it matches main.
+
+        A key pressed in the very frame in which code moves focus to a text field is
+        lost. Plain letters are lost there on main too: ImGui opens the field one frame later.
+
+        The ratchet updates ran before each commit, because check-oo fails until the
+        baseline is current.
+    - mission: m-2026-12-29-009
+      round: 2
+      created_at: "2026-12-29T20:29:28Z"
+      author: claude
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 21
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 24
+          removed: 10
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 21
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 30
+          removed: 10
+        - path: CHANGELOG.md
+          added: 8
+          removed: 0
+        - path: docs/terminal-known-limitations.md
+          added: 1
+          removed: 1
+        - path: docs/user-guide.md
+          added: 7
+          removed: 0
+        - path: src/punt_lux/display/keys/mac_option_chords.py
+          added: 92
+          removed: 0
+        - path: src/punt_lux/display/keys/option_key.py
+          added: 87
+          removed: 0
+        - path: src/punt_lux/display/keys/typing_target.py
+          added: 14
+          removed: 0
+        - path: src/punt_lux/display/macos.py
+          added: 16
+          removed: 4
+        - path: src/punt_lux/display/setup.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/display/terminal/input_events.py
+          added: 34
+          removed: 13
+        - path: src/punt_lux/display/terminal/typed_keys.py
+          added: 10
+          removed: 1
+        - path: src/punt_lux/display/terminal/view.py
+          added: 5
+          removed: 0
+        - path: tests/display/keys/test_mac_option_chords.py
+          added: 190
+          removed: 0
+        - path: tests/display/keys/test_option_key.py
+          added: 50
+          removed: 0
+        - path: tests/display/real_imgui_popups.py
+          added: 3
+          removed: 1
+        - path: tests/display/terminal/test_option_in_text_fields.py
+          added: 101
+          removed: 0
+        - path: tests/display/test_frames_never_dock.py
+          added: 1
+          removed: 3
+        - path: tests/display/test_option_after_a_click_real_imgui.py
+          added: 147
+          removed: 0
+        - path: tests/pty/test_late_characters.py
+          added: 196
+          removed: 13
+      evidence:
+        - name: 'gvr round 2 verdict on 581e7a06d: accept, no defect a normal user would hit'
+          status: pass
+        - name: 'check-oo, check-coupling, check-suppressions, check-layers, lint, type at dfc7cadf8: exit 0'
+          status: pass
+        - name: 'Unit tests at 581e7a06d, run in parts: every test passed except 7 that ran out of time starting a child process on a loaded machine; their 5 files pass at dfc7cadf8 (268 passed)'
+          status: pass
+        - name: 'check-plugins and check-board at 581e7a06d: exit 0'
+          status: pass
+        - name: 'Accent keys failing first: 12 failures (fail-6-accent-keys.txt); passing after the change'
+          status: pass
+        - name: 'macOS key translation through the terminal view, U.S. layout, 14 cases in plain and kitty modes: the expected bytes'
+          status: pass
+        - name: 'tests/pty integration at 581e7a06d: 151 passed, 1 failed. The failure is a speed test whose direct baseline (83 ms) was itself over its 50 ms limit on a loaded machine'
+          status: fail
+      open_questions:
+        - 'Not tested: a key pressed by hand in a visible Lux window, a real U.S. International or German layout, and switching layout while Lux runs.'
+      prose: |
+        rmh wrote the round 2 fixes. The leader stopped rmh after 33 minutes without a
+        file change, with the last fix written but not committed, then ran its checks,
+        committed it, merged main twice (#895 and #897) and added the paused-terminal test
+        from gvr's review.
+
+        Fixed in round 2: Option stays Alt after a click on a frame that is not a terminal;
+        Option+Space and Option with keypad digits are Alt chords in kitty mode; on ABC and
+        German an accent key sends only the accented letter.
+
+        Changed outside the write set with the leader's approval:
+        typings/pyghostty/_ffi.pyi and tests/test_macos.py.
