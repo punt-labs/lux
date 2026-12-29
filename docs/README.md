@@ -16,7 +16,7 @@ what the code does today, read
 - [user-guide.md](./user-guide.md) — how to use Lux: asking the agent, the
   Projects menu, scenes and frames, applets, terminals, and troubleshooting.
 - [guide-remote-display.md](./guide-remote-display.md) — show a remote
-  machine's agents in the local Lux window through an SSH tunnel.
+  machine's agents in the local Lux window, over a direct encrypted link or an SSH tunnel.
 - [library.md](./library.md) — the Python library: `LuxClient`, the persistent
   `LuxHubClient` listener, and `luxd`'s MCP endpoint.
 - [../PRIVACY.md](../PRIVACY.md) — what Lux records in its telemetry and log.

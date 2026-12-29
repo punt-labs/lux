@@ -210,8 +210,8 @@ reaches the Hub over REST. Three facts qualify that summary:
     \S\ref{sec:addressing} and \S\ref{sec:crosshost} describe a Display
     aggregating more than one Hub, including Hubs on other machines
     (DES-089, DES-090). The addressing types and multi-Hub replica stores
-    are implemented. The cross-host transport and trust components exist,
-    but no entry point wires the network leg. The design for both is in
+    are implemented, and so is the cross-host transport (DES-169).
+    Enrollment has no command yet. The design for both is in
     \texttt{target/crosshost.md}.
 \end{itemize}
 
@@ -1229,9 +1229,9 @@ listings are in \texttt{target/crosshost.md}.
 \section{Cross-Host Transport and Trust}\label{sec:crosshost}
 % ===================================================================
 
-A Hub on another machine would reach the Display over mutually
+A Hub on another machine reaches the Display over mutually
 authenticated TLS 1.3, with the peer certificate's host name checked against
-the declared \field{hub\_id} (DES-090). The components exist:
+the declared \field{hub\_id} (DES-090, DES-169). The parts are:
 
 \begin{itemize}
   \item \modpath{trust/}: \texttt{CertificateAuthority}, \texttt{KeyPair},
@@ -1251,11 +1251,15 @@ the declared \field{hub\_id} (DES-090). The components exist:
     whose \field{hub\_id} host name does not match its verified certificate.
 \end{itemize}
 
-No entry point wires the network leg: \tool{luxd-display} constructs its
-\texttt{DisplayProcess} without a cross-host pump, and nothing outside
-\modpath{hub/cross\_host\_link.py} constructs a \texttt{CrossHostConnector}.
-Every Hub reaches the Display over the local Unix socket
-(\S\ref{sec:ipc}). The threat model, enrollment flows, trust-anchor
+The leg is opt-in. \texttt{DisplayTlsSettings}
+(\modpath{trust/display\_tls\_settings.py}) reads the same five settings for both
+programs, from \texttt{-{}-display-tls-*} flags or \texttt{LUX\_DISPLAY\_TLS\_*}
+variables: host, port, CA, certificate and key. With them, \tool{luxd-display}
+listens on that private address beside its Unix socket, and \tool{luxd-hub} dials
+it for scenes and for terminals instead of the local socket. Without them, a Hub
+uses the Unix socket (\S\ref{sec:ipc}), which SSH may forward from another
+machine. \texttt{TcpLiveness} (\modpath{trust/tcp\_liveness.py}) sets keepalive on
+both ends, so a machine that vanishes is noticed in about 30 seconds. The threat model, enrollment flows, trust-anchor
 providers, connection lifecycle and invariants are in
 \texttt{target/crosshost.md}; the connection-lifecycle and preemption
 invariants are model-checked in \path{docs/specs/crosshost_connection_lifecycle.tex}
@@ -1346,9 +1350,9 @@ for a session only on its owning Hub's stream and never dials a daemon.
 A Hub restart closes both legs, and the terminal daemon removes the old viewer.
 The Display names the Hub in a disconnected banner and drops input until the new
 Hub dials, then reattaches to the same session and restores scrollback and output
-from a full checkpoint. A remote Hub reaches the Display as its content does,
-through the SSH-forwarded \path{display.sock}; luxd does not dial the mutual TLS
-listener.
+from a full checkpoint. A remote Hub's terminal stream travels as its content does,
+over mutual TLS or through the SSH-forwarded \path{display.sock}
+(\S\ref{sec:crosshost}).
 
 \subsection{The Display's Connection Thread}
 
@@ -1617,10 +1621,9 @@ disconnects the peer rather than crashing the Display.
 A terminal stream (\S\ref{sec:terminal-tunnel}) arrives on the Display socket and
 passes the same gates as any connection; the daemon leg requires the same user.
 
-An opt-in, mutually authenticated TLS listener is implemented as a
-transport component in \modpath{display/cross_host_listener.py}, but is
-not wired by the standard Display entry point. It supports the cross-host
-case where a Display aggregates Hubs on other machines.  Section
+An opt-in, mutually authenticated TLS listener
+(\modpath{display/cross_host_listener.py}) serves the cross-host case, where a
+Display aggregates Hubs on other machines (\S\ref{sec:crosshost}).  Section
 \texttt{target/crosshost.md} (DES-090) specifies its threat model, its
 transport choice (TLS 1.3 against a per-user personal CA), and its
 invariants; it does not weaken, bypass, or share state with the two boundaries

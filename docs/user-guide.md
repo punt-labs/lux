@@ -41,7 +41,7 @@ Lux is three kinds of process:
 Agents and programs talk only to the background service on their own machine.
 On Claude Code's side, the plugin connects to it at
 `http://127.0.0.1:8430/mcp`; no extra process runs per session. The background
-service on another machine can reach your window through an SSH tunnel, so one
+service on another machine can reach your window over a direct encrypted link or an SSH tunnel, so one
 window shows agents running on both, and each click goes back to the machine
 that drew what you clicked. See [Remote Display Setup](guide-remote-display.md).
 
