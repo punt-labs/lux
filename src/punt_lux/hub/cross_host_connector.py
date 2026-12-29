@@ -27,6 +27,7 @@ from punt_lux.hub.handshake_outcome import (
     HandshakeResult,
 )
 from punt_lux.kernel.send_timeout import set_send_timeout
+from punt_lux.trust.tcp_liveness import TcpLiveness
 
 __all__ = ["CrossHostConnector"]
 
@@ -102,7 +103,8 @@ class CrossHostConnector:
         turn. Every failed attempt closes its own socket before moving on (no
         fd leak), and a stalled peer cannot wedge later sends: ``SO_SNDTIMEO``
         bounds them exactly as the ``AF_UNIX`` leg does, on the blocking socket
-        handed back.
+        handed back. ``TcpLiveness`` reports a Display that vanishes without
+        closing, so the owner of the link can redial.
         """
         try:
             addresses = socket.getaddrinfo(
@@ -119,6 +121,7 @@ class CrossHostConnector:
             raw = socket.socket(family, socktype, proto)
             raw.settimeout(connect_timeout)
             try:
+                TcpLiveness().apply(raw)
                 tls = self._ssl_context.wrap_socket(raw, server_hostname=self._host)
             except (OSError, ssl.SSLError) as exc:
                 raw.close()  # wrap never took ownership -- close the raw fd

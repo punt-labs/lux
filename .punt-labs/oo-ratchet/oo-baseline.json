@@ -11374,7 +11374,7 @@
     "avg_params": 2.25,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 78.0,
+    "module_size": 80.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -16335,6 +16335,16 @@
     "max_complexity": 1.0,
     "complexity_excess": 0.0,
     "module_size": 13.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/trust/tcp_liveness.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.67,
+    "max_complexity": 2.0,
+    "complexity_excess": 0.0,
+    "module_size": 36.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

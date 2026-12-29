@@ -11,9 +11,13 @@ mandatory) verifies over loopback.
 
 from __future__ import annotations
 
+import asyncio
+import json
+import shutil
 import socket
 import ssl
 import struct
+import sys
 import tempfile
 import threading
 from pathlib import Path
@@ -21,15 +25,20 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from punt_lux.display.cross_host_listener import CrossHostListener
 from punt_lux.hub.cross_host_connector import CrossHostConnector
 from punt_lux.hub.cross_host_link import CrossHostEndpoint
 from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.handshake_outcome import DisplayNotConnectedError
+from punt_lux.hub.terminal_tunnel import TerminalTunnel
 from punt_lux.trust import CertificateAuthority
 from punt_lux.wire.model import ConnectMessage, ReadyMessage, recv_message, send_message
+from punt_lux.wire.model.frame_header import HEADER_FORMAT
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from tests.display._mtls_harness import LoopbackListener
 from tests.link_access import generation_of
+from tests.wire.model.display_double import until
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -396,3 +405,166 @@ class TestCrossHostFailure:
             connector.dial(connect_timeout=2.0)
         assert opened, "the dialer opened at least one socket"
         assert all(s.fileno() == -1 for s in opened)  # every one was closed
+
+
+def _liveness_of(sock: socket.socket) -> list[int]:
+    """Read back idle, interval, probes and (Linux) the unacknowledged limit."""
+    names = (0x10, 0x101, 0x102) if sys.platform == "darwin" else (4, 5, 6, 18)
+    return [sock.getsockopt(socket.IPPROTO_TCP, name) for name in names]
+
+
+_EXPECTED_LIVENESS = [10, 5, 4] if sys.platform == "darwin" else [10, 5, 4, 30_000]
+
+
+class TestPeerLiveness:
+    @pytest.mark.parametrize("leg", ["scene", "terminal"])
+    def test_both_hub_sockets_notice_a_silent_peer(
+        self, tmp_path: Path, leg: str
+    ) -> None:
+        ca = CertificateAuthority.create()
+        server = _DisplayServer(_display_context(ca, tmp_path))
+        server.start()
+        endpoint = CrossHostEndpoint(
+            "localhost", server.port, _hub_context(ca, tmp_path)
+        )
+        dialer = (
+            endpoint.scene_dialer("lux-mcp")
+            if leg == "scene"
+            else endpoint.terminal_dialer()
+        )
+        try:
+            with dialer.dial(5.0).sock as sock:
+                assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE) != 0
+                assert _liveness_of(sock) == _EXPECTED_LIVENESS
+        finally:
+            server.close()
+
+    def test_the_local_socket_is_left_alone(self) -> None:
+        path = Path(tempfile.mkdtemp(prefix="lux-")) / "d.sock"
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+            listener.bind(str(path))
+            listener.listen(1)
+            listener.settimeout(5.0)
+
+            def serve() -> None:
+                peer, _ = listener.accept()
+                with peer:
+                    send_message(peer, ReadyMessage())
+                    recv_message(peer, CLIENT_VOCABULARY, timeout=5.0)
+
+            display = threading.Thread(target=serve, daemon=True)
+            display.start()
+            connector = HandshakeConnector(
+                name="lux-mcp", kind="hub", socket_path=path, auto_spawn=False
+            )
+            with connector.dial(5.0).sock as sock:
+                assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE) == 0
+            display.join(timeout=5.0)
+
+
+def _reset(sock: socket.socket) -> None:
+    """Abort the link, so the Hub's kernel reports an error rather than an EOF."""
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    sock.close()
+
+
+class _RemoteDisplay:
+    """The real cross-host listener, answering a Hub's dials one at a time."""
+
+    def __init__(self, ca: CertificateAuthority, tmp_path: Path) -> None:
+        context = _display_context(ca, tmp_path)
+        self._listener = LoopbackListener(CrossHostListener(context))
+        self._accepted: list[ssl.SSLSocket] = []
+        self.endpoint = CrossHostEndpoint(
+            "localhost", self._listener.port, _hub_context(ca, tmp_path)
+        )
+
+    def next_hub(self) -> ssl.SSLSocket:
+        """Accept one dial and run the Ready/Connect exchange on it."""
+        ready = self._listener.pump_until_settled(rounds=2_000).ready
+        assert ready, "the Hub never dialled"
+        sock = ready[0]
+        self._accepted.append(sock)
+        sock.settimeout(5.0)
+        send_message(sock, ReadyMessage())
+        assert recv_message(sock, CLIENT_VOCABULARY, timeout=5.0) is not None
+        return sock
+
+    def next_terminal(self) -> ssl.SSLSocket:
+        sock = self.next_hub()
+        reply = json.dumps({"type": "accepted"}).encode()
+        sock.sendall(struct.pack(HEADER_FORMAT, len(reply)) + reply)
+        return sock
+
+    def close(self) -> None:
+        for sock in self._accepted:
+            sock.close()
+        self._listener.shutdown()
+
+
+class TestALostLink:
+    """What follows once the kernel reports a link lost, however it learned that."""
+
+    def test_the_terminal_tunnel_redials_by_itself(self, tmp_path: Path) -> None:
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        root = Path(tempfile.mkdtemp(prefix="lux-"))
+        loop = asyncio.new_event_loop()
+        stop = asyncio.Event()
+
+        async def serve() -> None:
+            tunnel = TerminalTunnel(
+                display.endpoint.terminal_dialer(), root / "pty.sock"
+            )
+            async with tunnel.running():
+                await stop.wait()
+
+        hub = threading.Thread(target=loop.run_until_complete, args=(serve(),))
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as daemon:
+                daemon.bind(str(root / "pty.sock"))
+                daemon.listen(2)
+                daemon.settimeout(5.0)
+                hub.start()
+                first = display.next_terminal()
+                first.sendall(b"before")
+                shell, _ = daemon.accept()
+                with shell:
+                    assert shell.recv(16) == b"before"
+                    _reset(first)
+                    second = display.next_terminal()
+                second.sendall(b"after")
+                shell, _ = daemon.accept()
+                with shell:
+                    assert shell.recv(16) == b"after"
+        finally:
+            loop.call_soon_threadsafe(stop.set)
+            hub.join(10)
+            loop.close()
+            display.close()
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_the_scene_link_is_replaced_at_the_next_connect(
+        self, tmp_path: Path
+    ) -> None:
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        link = display.endpoint.dial(name="lux-mcp")
+        accepted: list[ssl.SSLSocket] = []
+
+        def connect() -> None:
+            server = threading.Thread(
+                target=lambda: accepted.append(display.next_hub())
+            )
+            server.start()
+            link.connect(listen=True)
+            server.join(10)
+
+        try:
+            connect()
+            _reset(accepted[0])
+            assert until(lambda: not link.is_connected, 5.0)
+            connect()
+            assert len(accepted) == 2
+            assert link.is_connected
+        finally:
+            link.close()
+            display.close()
