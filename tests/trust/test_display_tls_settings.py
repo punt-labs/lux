@@ -90,3 +90,72 @@ def test_public_or_wildcard_bind_is_refused(host: str) -> None:
     )
     with pytest.raises(ValueError, match="requires a private or loopback address"):
         settings.bind_address()
+
+
+def _parse(*argv: str) -> DisplayTlsSettings | None:
+    parser = argparse.ArgumentParser()
+    DisplayTlsSettings.add_arguments(parser)
+    return DisplayTlsSettings.from_args(parser.parse_args(list(argv)))
+
+
+def _flags(**changes: str) -> list[str]:
+    values = {"host": "127.0.0.1", "port": "8431", "ca": "a", "cert": "c", "key": "k"}
+    values.update(changes)
+    return [f"--display-tls-{name}={value}" for name, value in values.items() if value]
+
+
+@pytest.mark.parametrize("name", ["host", "port", "ca", "cert", "key"])
+def test_a_missing_setting_is_named(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    for unset in ("HOST", "PORT", "CA", "CERT", "KEY"):
+        monkeypatch.delenv(f"LUX_DISPLAY_TLS_{unset}", raising=False)
+    with pytest.raises(ValueError) as refusal:
+        _parse(*_flags(**{name: ""}))
+    message = str(refusal.value)
+    assert message.endswith(
+        f"missing --display-tls-{name} (env: LUX_DISPLAY_TLS_{name.upper()})"
+    )
+
+
+@pytest.mark.parametrize("port", ["abc", "0", "70000"])
+def test_a_bad_port_is_named_with_its_value(port: str) -> None:
+    with pytest.raises(ValueError, match=f"--display-tls-port '{port}'"):
+        _parse(*_flags(port=port))
+
+
+@pytest.mark.parametrize("name", ["ca", "cert", "key"])
+@pytest.mark.parametrize("state", ["absent", "junk"])
+def test_an_unusable_credential_file_is_named_without_its_contents(
+    tmp_path: Path, name: str, state: str
+) -> None:
+    material = MtlsMaterial(tmp_path)
+    anchor = tmp_path / "ca.pem"
+    anchor.write_bytes(material.ca.trust_anchor().bundle_pem())
+    cert, key = material.write_pair(*material.issue("localhost"))
+    paths = {"ca": anchor, "cert": cert, "key": key}
+    bad = tmp_path / f"bad-{name}.pem"
+    if state == "junk":
+        bad.write_text("SECRET-BYTES")
+        bad.chmod(0o600)
+    paths[name] = bad
+    settings = DisplayTlsSettings("localhost", 8431, **paths)
+    with pytest.raises(ValueError) as refusal:
+        settings.context(ssl.Purpose.CLIENT_AUTH)
+    message = str(refusal.value)
+    assert f"--display-tls-{name} {bad}" in message
+    assert "SECRET" not in message
+
+
+def test_an_unresolvable_host_is_named() -> None:
+    settings = DisplayTlsSettings(
+        "no-such-host.invalid", 8431, ca=Path("a"), cert=Path("c"), key=Path("k")
+    )
+    with pytest.raises(ValueError, match=r"--display-tls-host 'no-such-host\.invalid'"):
+        settings.bind_address()
+
+
+def test_a_public_address_is_named() -> None:
+    settings = DisplayTlsSettings(
+        "8.8.8.8", 8431, ca=Path("a"), cert=Path("c"), key=Path("k")
+    )
+    with pytest.raises(ValueError, match=r"--display-tls-host '8\.8\.8\.8'"):
+        settings.bind_address()
