@@ -13,9 +13,13 @@ non-blocking, per-frame-pumped accept loop.
 
 from __future__ import annotations
 
+import logging
+import os
 import select
 import socket
 import ssl
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -25,6 +29,7 @@ import pytest
 
 from punt_lux.display.cross_host_listener import CrossHostListener
 from punt_lux.trust import CertificateAuthority
+from tests.display._mtls_harness import MtlsMaterial
 
 if TYPE_CHECKING:
     from punt_lux.trust import KeyPair, LeafCertificate
@@ -156,6 +161,15 @@ def _accept_one(listener: CrossHostListener, *, timeout: float = 2.0) -> None:
     listener.accept_pending()
 
 
+def _private_env(home: Path) -> dict[str, str]:
+    """Return a child environment holding nothing of this process's secrets.
+
+    A failing ``subprocess.run`` prints its ``env`` in the traceback.
+    """
+    inherited = {k: os.environ[k] for k in ("PATH", "TMPDIR") if k in os.environ}
+    return {**inherited, "HOME": str(home)}
+
+
 def _free_port() -> int:
     """Return an ephemeral port the OS has not yet assigned to anyone else."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -191,21 +205,50 @@ class TestSetup:
         finally:
             listener.shutdown()
 
-    def test_setup_propagates_a_real_bind_failure(self, tmp_path: Path) -> None:
-        """A port already bound by another socket fails loud, not silently."""
+    def test_a_busy_port_is_retried_until_it_is_free(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
         ca = CertificateAuthority.create()
+        clock = _FakeClock()
         blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         blocker.bind(("127.0.0.1", 0))
         blocker.listen(1)
         port = int(blocker.getsockname()[1])
-        listener = CrossHostListener(_server_context(ca, tmp_path))
+        listener = CrossHostListener(_server_context(ca, tmp_path), clock=clock)
         try:
-            with pytest.raises(OSError):
+            with caplog.at_level(logging.INFO):
                 listener.setup("127.0.0.1", port)
-            assert listener.server_sock is None
+                listener.log_bound_address()
+                for _ in range(4):
+                    clock.advance(5.0)
+                    listener.accept_pending()
+                before = listener.server_sock
+                assert before is None
+                blocker.close()
+                clock.advance(5.0)
+                listener.accept_pending()
+                listener.accept_pending()
+            assert listener.server_sock is not None
         finally:
             blocker.close()
             listener.shutdown()
+        warnings = [r.getMessage() for r in caplog.records if r.levelno == 30]
+        waiting = [m for m in warnings if "retrying" in m]
+        assert len(waiting) == 1
+        assert f"127.0.0.1 port {port}" in waiting[0]
+        assert caplog.text.count(f"listening on 127.0.0.1 port {port}") == 1
+
+    def test_a_bind_the_process_may_not_make_still_fails_with_the_address(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def refuse(_self: socket.socket, _address: object) -> None:
+            raise PermissionError(13, "Permission denied")
+
+        ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        monkeypatch.setattr(socket.socket, "bind", refuse)
+        with pytest.raises(PermissionError, match=r"127\.0\.0\.1 port 443"):
+            listener.setup("127.0.0.1", 443)
 
     def test_setup_closes_a_prior_listening_socket_before_rebinding(
         self, tmp_path: Path
@@ -227,6 +270,110 @@ class TestSetup:
             assert listener.server_sock is not first_sock
         finally:
             listener.shutdown()
+
+
+class TestBoundAddressReport:
+    def test_a_loopback_bind_is_logged_and_warned_about(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        try:
+            port = _free_port()
+            listener.setup("127.0.0.1", port)
+            with caplog.at_level(logging.INFO):
+                listener.log_bound_address()
+        finally:
+            listener.shutdown()
+        assert f"listening on 127.0.0.1 port {port}" in caplog.text
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+        assert ["is loopback" in r.getMessage() for r in warnings] == [True]
+
+    def test_a_reachable_bind_is_logged_without_a_warning(
+        self,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        try:
+            listener.setup("127.0.0.1", _free_port())
+
+            # No test may bind a reachable address, so the socket reports one.
+            def reachable(_self: socket.socket) -> tuple[str, int]:
+                return ("10.1.2.3", 8431)
+
+            with monkeypatch.context() as patch, caplog.at_level(logging.INFO):
+                patch.setattr(socket.socket, "getsockname", reachable)
+                listener.log_bound_address()
+        finally:
+            listener.shutdown()
+        assert "listening on 10.1.2.3 port 8431" in caplog.text
+        assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+    def test_the_executable_writes_the_bound_address_to_its_log(
+        self, tmp_path: Path
+    ) -> None:
+        """Run ``main`` in its own process: logging is configured only there."""
+        material = MtlsMaterial(tmp_path)
+        anchor = tmp_path / "ca.pem"
+        anchor.write_bytes(material.ca.trust_anchor().bundle_pem())
+        cert, key = material.write_pair(*material.issue("localhost"))
+        port = _free_port()
+        boot = (
+            "from unittest.mock import patch\n"
+            "from punt_lux.display.luxd_display import DisplayEntryPoint\n"
+            "with patch('punt_lux.display.luxd_display.DisplayProcess'):\n"
+            "    DisplayEntryPoint.main()\n"
+        )
+        argv = [sys.executable, "-c", boot, "--display-tls-host", "127.0.0.1"]
+        argv += ["--display-tls-port", str(port), "--display-tls-ca", str(anchor)]
+        argv += ["--display-tls-cert", str(cert), "--display-tls-key", str(key)]
+        env = _private_env(tmp_path)
+        subprocess.run(argv, env=env, check=True, timeout=60)
+        log = (tmp_path / ".punt-labs/lux/logs/lux.log").read_text()
+        assert f"listening on 127.0.0.1 port {port}" in log
+        assert "is loopback" in log
+
+    def test_the_executable_starts_when_its_address_is_absent(
+        self, tmp_path: Path
+    ) -> None:
+        material = MtlsMaterial(tmp_path)
+        anchor = tmp_path / "ca.pem"
+        anchor.write_bytes(material.ca.trust_anchor().bundle_pem())
+        cert, key = material.write_pair(*material.issue("localhost"))
+        boot = (
+            "from unittest.mock import patch\n"
+            "from punt_lux.display.luxd_display import DisplayEntryPoint\n"
+            "with patch('punt_lux.display.luxd_display.DisplayProcess'):\n"
+            "    DisplayEntryPoint.main()\n"
+        )
+        argv = [sys.executable, "-c", boot, "--display-tls-host", "10.254.253.252"]
+        argv += ["--display-tls-port", "8431", "--display-tls-ca", str(anchor)]
+        argv += ["--display-tls-cert", str(cert), "--display-tls-key", str(key)]
+        env = _private_env(tmp_path)
+        subprocess.run(argv, env=env, check=True, timeout=60)
+        log = (tmp_path / ".punt-labs/lux/logs/lux.log").read_text()
+        assert "cannot listen on 10.254.253.252 port 8431" in log
+
+    def test_the_executable_refuses_to_start_with_an_exposed_key(
+        self, tmp_path: Path
+    ) -> None:
+        material = MtlsMaterial(tmp_path)
+        anchor = tmp_path / "ca.pem"
+        anchor.write_bytes(material.ca.trust_anchor().bundle_pem())
+        cert, key = material.write_pair(*material.issue("localhost"))
+        key.chmod(0o644)
+        argv = [sys.executable, "-m", "punt_lux.display"]
+        argv += ["--display-tls-host", "127.0.0.1"]
+        argv += ["--display-tls-port", str(_free_port())]
+        argv += ["--display-tls-ca", str(anchor)]
+        argv += ["--display-tls-cert", str(cert), "--display-tls-key", str(key)]
+        env = _private_env(tmp_path)
+        run = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=60)
+        assert run.returncode == 2
+        assert f"chmod 600 {key}" in run.stderr
 
 
 class TestHandshakeSuccess:
@@ -326,6 +473,38 @@ class TestHandshakeRejection:
             listener.shutdown()
 
 
+class TestRefusalReport:
+    def test_a_refused_peer_is_logged_once_with_address_and_reason(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        other_ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        client_ctx = _client_context(
+            ca, tmp_path, other_ca.issue_leaf("attacker.example.com")
+        )
+        try:
+            port = _free_port()
+            listener.setup("127.0.0.1", port)
+            for _ in range(3):
+                thread, result = _connect_in_background(client_ctx, port)
+                _accept_one(listener)
+                for _ in range(400):
+                    listener.pump_ready()
+                    if not listener.pending_count:
+                        break
+                    time.sleep(0.005)
+                thread.join(timeout=5.0)
+                if result and isinstance(result[0], ssl.SSLSocket):
+                    result[0].close()
+        finally:
+            listener.shutdown()
+        warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+        assert len(warnings) == 1
+        assert "127.0.0.1" in warnings[0].getMessage()
+        assert "certificate verify failed" in warnings[0].getMessage()
+
+
 class TestBoundedDeadline:
     def test_a_stalled_peer_is_dropped_at_its_deadline_not_blocked(
         self, tmp_path: Path
@@ -391,6 +570,28 @@ class TestPendingCap:
                 second.close()
         finally:
             listener.shutdown()
+
+    def test_a_full_pending_set_is_reported_once_however_many_are_refused(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path), max_pending=1)
+        peers: list[socket.socket] = []
+        try:
+            port = _free_port()
+            listener.setup("127.0.0.1", port)
+            for _ in range(4):
+                peers.append(socket.create_connection(("127.0.0.1", port)))
+                _accept_one(listener)
+        finally:
+            for peer in peers:
+                peer.close()
+            listener.shutdown()
+
+        warnings = [
+            r.getMessage() for r in caplog.records if r.levelno == logging.WARNING
+        ]
+        assert sum("pending-handshake set full" in m for m in warnings) == 1
 
 
 class TestShutdown:

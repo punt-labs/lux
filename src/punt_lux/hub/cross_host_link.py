@@ -54,12 +54,23 @@ class CrossHostEndpoint:
         §"Connect, cross-host").
         """
         return DisplayLink(
-            CrossHostConnector(
-                host=self._host,
-                port=self._port,
-                ssl_context=self._ssl_context,
-                name=name,
-            ),
+            self.scene_dialer(name),
             connect_timeout=connect_timeout,
             recv_timeout=recv_timeout,
+        )
+
+    def scene_dialer(self, name: str) -> CrossHostConnector:
+        """Build the authenticated dialer for the Hub's scene connection."""
+        return CrossHostConnector(
+            host=self._host, port=self._port, ssl_context=self._ssl_context, name=name
+        )
+
+    def terminal_dialer(self) -> CrossHostConnector:
+        """Build the authenticated dialer for the Hub's terminal connection."""
+        return CrossHostConnector(
+            host=self._host,
+            port=self._port,
+            ssl_context=self._ssl_context,
+            name="lux-hub-terminal",
+            kind="terminal",
         )

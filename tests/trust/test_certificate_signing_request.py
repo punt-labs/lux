@@ -12,11 +12,18 @@ from punt_lux.trust.certificate_signing_request import CertificateSigningRequest
 from punt_lux.trust.key_pair import KeyPair
 
 _HOSTNAME = "hub1.example.com"
+# 67 characters: longer than an X.509 common name may be.
+_LONG_HOSTNAME = "sjc20-cw712-0c859126-4e77-4c99-a1a6-b31f6011e502-b28312661ee9.local"
 
 
 def test_generate_names_the_hostname_as_san() -> None:
     csr = CertificateSigningRequest.generate(_HOSTNAME, KeyPair.generate())
     assert csr.hostname == _HOSTNAME
+
+
+def test_generate_keeps_a_long_hostname_whole_in_the_san() -> None:
+    csr = CertificateSigningRequest.generate(_LONG_HOSTNAME, KeyPair.generate())
+    assert csr.hostname == _LONG_HOSTNAME
 
 
 def test_generate_produces_a_self_verifying_signature() -> None:

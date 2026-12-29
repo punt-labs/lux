@@ -1,0 +1,164 @@
+mission_id: m-2026-12-29-010
+status: closed
+type: implement
+created_at: "2026-12-29T04:40:28Z"
+updated_at: "2026-12-29T05:31:46Z"
+closed_at: "2026-12-29T05:31:46Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-29T04:40:28Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-2628
+write_set:
+    - src/punt_lux/operations/display_link.py
+    - src/punt_lux/trust/
+    - src/punt_lux/display/cross_host_listener.py
+    - src/punt_lux/display/luxd_display.py
+    - src/punt_lux/display/connection/cross_host_leg.py
+    - src/punt_lux/hub/cross_host_connector.py
+    - src/punt_lux/hub/handshake_connector.py
+    - src/punt_lux/hub/terminal_tunnel.py
+    - src/punt_lux/hub/liveness_probe.py
+    - src/punt_lux/hub/clients.py
+    - src/punt_lux/hub/hub_lifespan.py
+    - tests/operations/test_display_link.py
+    - tests/trust/
+    - tests/display/test_cross_host_listener.py
+    - tests/display/test_cross_host_keepalive.py
+    - tests/display/test_cross_host_verification.py
+    - tests/display/test_cross_host_threat_model.py
+    - tests/display/test_luxd_display_tls.py
+    - tests/display/_mtls_harness.py
+    - tests/wire/model/test_cross_host_connector.py
+    - tests/hub/test_terminal_tunnel.py
+    - tests/hub/test_remote_display_wiring.py
+success_criteria:
+    - lux display link reports the name the Hub declares to the Display, proved where short and full names differ
+    - A Display whose configured address is absent or busy still opens, and listens within seconds of the address coming back
+    - A certificate the Display refuses is reported on the Hub as a refused connection with its cause and no traceback
+    - The Display log names the peer address and the reason of a refused handshake
+    - Each refused setting is named in the message, with its path, address or value
+    - A test fails when the Hub is given a remote Display and dials the local socket instead
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: a7318d763d3daf9f7e5931efd6ca1d4c
+          round: 1
+          created_at: "2026-12-29T05:21:03Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2628: a Hub on another machine connects straight to the Display over TLS. It is built, accepted and
+    demonstrated; two reviews ran it with real processes and found the defects below.
+    Worktree: <repo>/.claude/worktrees/direct-tls, branch feat/direct-tls.
+    cd there first; you start elsewhere.
+    READ FIRST: DES-169 and DES-090 in DESIGN.md, docs/guide-remote-display.md, trust/display_tls_settings.py.
+
+    1. operations/display_link.py get_link reports socket.gethostname(), but the Hub declares
+    MachineName.held(). The guide tells people to put the reported name in the certificate, so on a machine
+    whose full name differs the Display refuses the Hub. Report the declared name.
+
+    2. display/luxd_display.py exits when the bind fails, so a laptop with no network gets no Lux window,
+    even for local work. Decided: when the address is not on this machine now, or the port is busy
+    (EADDRNOTAVAIL, EADDRINUSE and the like), the window opens, the log warns once with address and port,
+    and the listener retries for ever with a capped delay (at most 5 s), logging once when it listens. The
+    listener owns this, on the connection thread, never the paint loop. Bad settings, a public or wildcard
+    address, a bad certificate and EACCES still refuse the start. Do not resolve a host name on the
+    connection thread: a name that cannot be resolved at start may still refuse.
+
+    3. In TLS 1.3 a refused client certificate arrives on the first read, after connect() succeeded.
+    hub/cross_host_connector.py lets that raw ssl.SSLError out, and the replicator logs a traceback every
+    2 s as if it had crashed. Raise DisplayNotConnectedError naming the endpoint and the cause.
+
+    4. A Hub whose certificate carries the wrong name logs "Connected to display" before the Display has
+    checked it, then a broken pipe, about five lines a second, never mentioning the certificate. When a
+    remote Display closes right after Connect, say once that it refused this Hub, naming the Hub name it
+    declared and pointing at the certificate name and the Display's log. Repeats back off or stay quiet. If
+    this cannot be told from an ordinary close without a protocol change, do not change the protocol: log
+    the hint once per run of such closes.
+
+    5. display/cross_host_listener.py drops the exception and the peer address of a failed handshake. Log
+    both. A peer that keeps retrying with the same failure is logged once, not on each attempt.
+
+    6. Refused starts do not say what is wrong: a missing setting is not named, a missing certificate file
+    prints "[Errno 2] No such file or directory" with no path, a bad port prints int()'s own text, a bind
+    error has no address. Name the flag and its value or path. Never a key's contents.
+
+    7. hub/terminal_tunnel.py remembers the last reported cause until a terminal opens, so a second outage
+    with the same cause is silent. Forget it once the Display accepts the connection. A TimeoutError there
+    prints an empty reason; say the Display did not answer.
+
+    8. Tests. Nothing covers the code that sends the Hub to the remote Display (hub_lifespan.py:109,
+    clients.py use_remote, hub_composition.py:119). Add one that fails when the remote is ignored. In
+    tests/wire/model/test_cross_host_connector.py, test_the_scene_link_is_replaced_at_the_next_connect passes
+    with TcpLiveness.apply turned into a no-op: make it prove what it claims or remove the claim.
+
+    A probe that reproduces 2 to 7 with real processes (read it first, copy it to your scratchpad to run):
+    ~/Coding/punt-labs/.tmp/claude-1000/s/523666471838/scratchpad/test_link_failures.py
+    Failing test first for each item. If a named test file does not exist, create it, unless that subject
+    already has a test file elsewhere: then name it to the leader. First commit within 30 minutes: item 1.
+    One commit per item or two. The Display on this machine that runs over TLS is the operator's: do not
+    touch it, its service, its certificates or ~/.punt-labs.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

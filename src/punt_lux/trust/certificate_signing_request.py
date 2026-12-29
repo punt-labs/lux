@@ -39,8 +39,10 @@ class CertificateSigningRequest:
     @classmethod
     def generate(cls, hostname: str, key_pair: KeyPair) -> Self:
         """Build and sign a CSR naming *hostname*, using *key_pair*'s key."""
+        # X.509 caps a common name at 64; peers verify the SAN, so cutting is safe.
+        name = x509.NameAttribute(NameOID.COMMON_NAME, hostname[:64])
         builder = x509.CertificateSigningRequestBuilder().subject_name(
-            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hostname)])
+            x509.Name([name])
         )
         builder = builder.add_extension(
             x509.SubjectAlternativeName([x509.DNSName(hostname)]), critical=False
