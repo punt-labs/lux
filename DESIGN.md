@@ -12996,7 +12996,7 @@ takes no more moves; the user can still close it. A drawing without `pick_mark`
 and a window without `owner` behave as before. Opening the board, each reply and
 painting are timed before and after, and a slowdown blocks the merge.
 
-## DES-168: On macOS the Display Runs as Lux.app
+## DES-170: On macOS the Display Runs as Lux.app
 
 **Status.** ACCEPTED 2026-12-28 (PL-647). Builds on DES-023 (display extras),
 DES-093 (the Hub never starts a Display), DES-103 and the ruling on DES-066 (a
