@@ -38,7 +38,7 @@ terminal; P2 is polish.
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
 | 2.1 | Input-method (IME) composition | P1 | partial | Committed text works; the in-progress text isn't shown at the cursor, and the IME isn't positioned at the cursor. |
-| 2.2 | Option as Meta (Alt) on macOS | P1 | missing | Option composes characters (é, ∑). Needs a setting, like other macOS terminals. |
+| 2.2 | Option as Alt on macOS cannot be chosen | P2 | partial | Option is Alt on Apple's **U.S.** and **U.S. International** layouts and types characters on every other one, including **ABC** and **U.S. International – PC**, as in Ghostty. There is no setting to change that. |
 | 2.3 | Key repeat, dead keys, non-US layouts | P1 | partial | Repeat works; other layouts and dead keys aren't tested. |
 | 2.4 | Function keys above F12, media keys, keypad | P2 | partial | F1–F12 are mapped; the numeric keypad is mapped only for Enter. |
 | 2.5 | Copy and paste shortcuts aren't configurable | P2 | missing | Cmd+C/V on macOS, Ctrl+Shift+C/V elsewhere. Conflicts with Lux menus aren't designed. |

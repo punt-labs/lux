@@ -8,9 +8,13 @@ from typing import TYPE_CHECKING, Self
 from imgui_bundle import imgui
 
 from punt_lux.display.keys.key_claims import KeyClaims
+from punt_lux.display.keys.option_key import OptionKey
 from punt_lux.display.terminal.keymap import (
+    ALT,
+    CTRL,
     KEYMAP,
     SHIFT,
+    SUPER,
     terminal_mods,
 )
 from punt_lux.display.terminal.typed_keys import TypedKeys
@@ -56,6 +60,7 @@ class KeyboardEvents:
         if frame != self._frame + 1:  # unfocused or claimed in between
             self._typed_keys.forget_due()
         self._frame = frame
+        OptionKey.shared().read_by_terminal()
         self._keys(mods, now)
         self._typed_keys.forget_lifted(
             {key for held, key in KEYMAP.items() if imgui.is_key_down(imgui.Key(held))}
@@ -124,13 +129,9 @@ class KeyEncoding:
         out_len: Pointer[int],
     ) -> int:
         key, mods, text, action = stroke
+        unshifted = self._name(stroke)
         if action == lib.GHOSTTY_KEY_ACTION_RELEASE:
-            unshifted = self._text.pop(key, "")
             text = None
-        else:
-            unshifted = text or ""
-            if text:
-                self._text[key] = text
         event = ffi.new("GhosttyKeyEvent*")
         lib.ghostty_key_event_new(ffi.NULL, event)
         try:
@@ -147,11 +148,40 @@ class KeyEncoding:
             if codepoint := UnshiftedCodepoint.of(key, unshifted):
                 lib.ghostty_key_event_set_unshifted_codepoint(ev, codepoint)
             lib.ghostty_key_encoder_setopt_from_terminal(self._encoder[0], handle(term))
+            # Set last: reading the terminal's modes puts this one back to false.
+            option = ffi.new("int*", int(self._is_option_alt(mods)))
+            lib.ghostty_key_encoder_setopt(
+                self._encoder[0],
+                lib.GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT,
+                option,
+            )
             return lib.ghostty_key_encoder_encode(
                 self._encoder[0], ev, out, len(out), out_len
             )
         finally:
             lib.ghostty_key_event_free(event[0])
+
+    def _name(self, stroke: tuple[int, int, str | None, int]) -> str:
+        """Return the character that names the key, or "" to go by the key alone.
+
+        A release carries no text, so it is named by what its press typed.
+        """
+        key, mods, text, action = stroke
+        if action == lib.GHOSTTY_KEY_ACTION_RELEASE:
+            return self._text.pop(key, "")
+        if not text or self._is_option_alt(mods):  # Alt+Shift+/ is not Alt+?
+            return ""
+        self._text[key] = text
+        return text
+
+    @staticmethod
+    def _is_option_alt(mods: int) -> bool:
+        """Return whether a chord is Alt because of the layout.
+
+        With Ctrl or Cmd held, Option types nothing on any layout, so the layout
+        has no say and the chord is the same on all of them.
+        """
+        return mods & (ALT | CTRL | SUPER) == ALT and OptionKey.shared().is_alt
 
 
 class MouseEvents:

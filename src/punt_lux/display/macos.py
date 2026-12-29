@@ -1,8 +1,8 @@
-"""Set the Lux display's macOS application activation policy.
+"""Set up the Lux display as a macOS application.
 
-The display sets ``NSApplicationActivationPolicyRegular`` so the OS gives it
-a Dock icon and lists it in Cmd-Tab — standard macOS app behaviour when a
-window is on screen and there is no menubar/status-item entry.
+It sets ``NSApplicationActivationPolicyRegular`` so the OS gives the display a
+Dock icon and lists it in Cmd-Tab, as is standard for an app with a window and no
+menubar entry. It also starts watching Option chords for the terminals.
 """
 
 from __future__ import annotations
@@ -11,7 +11,19 @@ import logging
 import platform
 from typing import Any
 
+from punt_lux.display.keys.mac_option_chords import MacOptionChords
+
 logger = logging.getLogger(__name__)
+
+
+def start_as_mac_app() -> None:
+    """Appear in the Dock, and make Option Alt in terminals. No-op off a Mac.
+
+    Must be called after NSApplication has been initialized (from the ImGui
+    ``post_init`` callback).
+    """
+    set_regular_activation_policy()
+    MacOptionChords.watch()
 
 
 def set_regular_activation_policy() -> None:

@@ -196,6 +196,10 @@
 
 ### Fixed
 
+- On a Mac, Option works as Alt in terminals when your keyboard layout is U.S. or
+  U.S. International, so Option+B moves back a word instead of typing `∫`, and
+  Option+E no longer puts an accent on the next letter. On other layouts Option
+  types characters as before. This is what Ghostty does by default.
 - A message in a narrow pane wraps at the edge you can see. It could run off the
   side, as "Cannot list files" did in Files.
 - Double-clicking a terminal's name renames it again on a Mac whose network
