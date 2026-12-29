@@ -142,7 +142,7 @@ agent depends on its harness and which Lux installer you have.
 | --- | --- | --- |
 | Claude Code | Marketplace plugin with `/lux:` commands, skills, and interactive scenes | Published [Quick Start](#quick-start) |
 | OpenCode | `/lux/` commands, skills, a sidebar, and optional automatic turns | Tested locally on Linux with the multi-host installer |
-| Pi | The `lux` skill guides the agent through the Lux CLI | Local package installation tested; requires the multi-host installer |
+| [Pi](plugins/pi/README.md) | `/lux:` commands, conversation-owned scenes and topics, optional automatic wake | Native package tested with Pi 1.12.0; requires a build with the native extension |
 | Devin | Local plugin with Lux tools and CLI guidance | Requires the multi-host installer and `devin auth login`; signed-in use remains unverified |
 
 ### Select Local Hosts

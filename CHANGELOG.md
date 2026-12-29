@@ -94,6 +94,13 @@
   in the Room on screen. Agents already running pick this up when they restart.
 - OpenCode now sends the originating Lux terminal and tmux pane to the Hub
   for Room placement. Conversations on a shared server keep separate hints.
+- Pi conversations can now connect to Lux with `/lux:connect`, manage their
+  own scenes and subscriptions, and show connection and wake status in Punt
+  Panel or the footer. Wake starts off. `/lux:wake` toggles it, `/lux:wake-on`
+  lets new input (including the agent's own messages) start billed turns, and
+  `/lux:wake-off` stops future automatic turns. The screenshot tool
+  returns a PNG to the model without extra prompts. It currently captures the
+  entire visible Lux Display.
 - OpenCode takes a Lux screenshot without asking, even if your rule for it says
   `ask`. A rule that denies `display_screenshot` still blocks it.
 - A terminal's name follows the program running in it. Run `top` and the frame
@@ -283,6 +290,8 @@
   copies is missing or broken. It says so and carries on.
 - `make check` runs on a Mac. The OpenCode plugin's build finds npm in a Homebrew
   directory, and the unit tests no longer assume Linux.
+- Disconnecting Pi or OpenCode no longer sends cancellation requests for
+  completed Lux operations, which could cause Hub errors during teardown.
 - `install.sh` no longer fails when OpenCode has only just started. The check
   waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34.
   `lux doctor` now waits up to a minute for each step, and `install.sh` checks
