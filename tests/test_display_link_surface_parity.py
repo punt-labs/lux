@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from punt_lux.operations import Operations
     from punt_lux.wire.model.client_identity import ClientIdentity
 
-_HOST = socket.gethostname()
+_HOST = socket.gethostname().lower()
 _PID = os.getpid()
 _CONNECTED = {
     "kind": "connected",
