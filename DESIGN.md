@@ -13016,7 +13016,8 @@ windows and terminals with it each time.
    take a host, a port, a CA, a certificate and a key, as `--display-tls-*` flags
    or `LUX_DISPLAY_TLS_*` environment variables. All five or none: a partial set
    stops the start and names what is wrong. With none, nothing listens and nothing
-   is dialled.
+   is dialled. An address the machine does not have yet, or a busy port, is not a
+   wrong setting: the window opens for local work and keeps trying to listen.
 2. *The Display listens beside its local socket, on a private address only.* It
    refuses a wildcard or a public address, logs the address and port it bound, and
    warns when that address is loopback, which no other machine can reach.

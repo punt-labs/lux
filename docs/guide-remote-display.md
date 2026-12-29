@@ -122,10 +122,13 @@ tunnel.
 
 | You see | Do this |
 |---|---|
-| A never logs `listening on`, or `luxd` on B does not start | A setting is missing or refused. `journalctl --user -u luxd-display -n 20` on A, or `-u luxd-hub` on B, says which |
+| `luxd-display` on A or `luxd` on B does not start | A setting is missing or refused. `journalctl --user -u luxd-display -n 20` on A, or `-u luxd-hub` on B, names it |
+| A says it `cannot listen on` the address `yet` | A does not have that address now, or another program holds the port. Lux works on A meanwhile and keeps trying |
 | A warns that it listens on loopback | The host resolves to `127.0.0.1`. Use A's network address |
 | `is open to other users; run: chmod 600` | In the same journal: run that command, then start again |
-| A certificate or host name error | The name in `hub.ext` must equal the one `lux display link` prints on B, and `display.ext` must hold the address B uses |
+| B says the display `refused this Hub's connection` | `hub.pem` was not signed by the `ca.pem` on A, or it has expired |
+| B says the display `keeps closing right after this Hub connects` | The name in `hub.ext` must equal the one `lux display link` prints on B. A's log shows both names. Sign again, then run `lux hub restart` on B |
+| B reports that A's certificate failed to verify | `display.ext` must hold the address B uses, and `ca.pem` must be the same on both |
 | B times out | A's firewall must allow the port from B |
 
 ## SSH tunnel
