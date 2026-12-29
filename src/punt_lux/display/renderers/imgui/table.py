@@ -17,15 +17,16 @@ and re-push.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, ClassVar, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.auto_fit_window import AutoFitWindow
+from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.renderers.imgui.table_column_sync import TableColumnSync
 from punt_lux.display.renderers.imgui.table_column_weights import ColumnWeights
-from punt_lux.display.renderers.imgui.table_fit_width import TableFitWidth
+from punt_lux.display.renderers.imgui.table_fit_width import FitWidthMemo, TableFitWidth
 from punt_lux.display.renderers.imgui.table_height import TableHeight
 from punt_lux.display.renderers.imgui.table_row_painter import Pair, TableRowPainter
 from punt_lux.display.renderers.imgui.table_sort import TableSort
@@ -45,6 +46,32 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
     """Paint a TableElement: native scroll, real sort, Hub-authoritative selection."""
 
     __slots__ = ()
+
+    # Outlives the renderer, which is rebuilt every frame.
+    _FITS: ClassVar[FitWidthMemo] = FitWidthMemo()
+
+    def min_width_ems(self) -> float:
+        """Return the width, in text lines, a column shows this whole table in."""
+        return ColumnSizing.content_ems(self._whole_ems)
+
+    def column_widths(self) -> tuple[float, float]:
+        """Return the need, and the readable column a table that clips can be cut to."""
+        return self.min_width_ems(), ColumnSizing.STRETCH.min_ems
+
+    def _whole_ems(self) -> float:
+        """Return the width, in text lines, that cuts no cell of the first 200 rows."""
+        elem = self._elem
+        if not elem.columns:
+            return 0.0
+        # The rows themselves, not a digest: an unchanged tuple compares at once.
+        content = (elem.rows, elem.columns, elem.column_widths, elem.flags)
+        width = self._FITS.width(elem, content, self._measure_whole)
+        return width / imgui.get_text_line_height()
+
+    def _measure_whole(self) -> float:
+        elem = self._elem
+        fit = TableFitWidth(elem.columns, elem.rows)
+        return fit.stretched(self._weights(elem), sortable=elem.flags.sortable)
 
     def _paint_widget(self) -> None:
         """Paint the grid; fire ``RowSelectionChanged`` on a genuine user change."""
@@ -177,15 +204,19 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
             self._setup_stretch_columns(elem)
         imgui.table_setup_scroll_freeze(0, 1)  # keep the header row visible
 
-    @staticmethod
-    def _setup_stretch_columns(elem: TableElement) -> None:
+    def _setup_stretch_columns(self, elem: TableElement) -> None:
         """Declare each column with its stretch weight."""
+        for name, weight in zip(elem.columns, self._weights(elem), strict=True):
+            imgui.table_setup_column(name, _STRETCH, weight)
+
+    @staticmethod
+    def _weights(elem: TableElement) -> tuple[float, ...]:
+        """Return one stretch weight per column: the sender's, or by content."""
         widths = elem.column_widths or ColumnWeights().for_content(
             elem.columns, elem.rows
         )
-        for index, name in enumerate(elem.columns):
-            weight = widths[index] if index < len(widths) else 1.0
-            imgui.table_setup_column(name, _STRETCH, weight)
+        count = len(elem.columns)
+        return (*widths[:count], *(1.0,) * (count - len(widths)))
 
     # -- sort ---------------------------------------------------------------
 

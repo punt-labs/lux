@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Self, cast
 from unittest.mock import MagicMock
 
 import pytest
+from imgui_bundle import imgui
 
 from punt_lux.display import live_context
 from punt_lux.display.render_loop import RenderLoop
@@ -41,7 +42,7 @@ from punt_lux.wire.model.validation_walk import ElementTreeValidator, HasChildEl
 from tests.display.inline_connections import feed, identify
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterator, Mapping
 
     from punt_lux.wire.model import QueryResponse
     from punt_lux.wire.model.elements.element_union import Element
@@ -616,6 +617,21 @@ class TestColumnsBlockPainting:
     columns group spread its content along one row. Each child must render
     inside its own ``begin_group``/``end_group`` block so it grows DOWN.
     """
+
+    @pytest.fixture(autouse=True)
+    def _open_frame(self) -> Iterator[None]:
+        """Keep a frame open: the painter measures its buttons as it is built."""
+        imgui.create_context()
+        io = imgui.get_io()
+        io.set_ini_filename(None)
+        io.display_size = imgui.ImVec2(1000.0, 800.0)
+        io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+        imgui.new_frame()
+        try:
+            yield
+        finally:
+            imgui.end_frame()
+            imgui.destroy_context()
 
     def test_columns_brackets_each_child_in_its_own_block(self) -> None:
         rec = _Recorder()

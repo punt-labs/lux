@@ -119,7 +119,7 @@ exactly these arguments:
       {"kind": "group", "id": "note", "layout": "rows", "children": [
         {"kind": "text", "id": "status", "content": "Your turn: click a square"}
       ]},
-      {"kind": "draw", "id": "gap", "width": 136, "height": 1},
+      {"kind": "draw", "id": "gap", "width": 70, "height": 1},
       {"kind": "button", "id": "new", "label": "New game",
        "publish": {"topic": "three.<random>",
                    "payload": {"scene_id": "three-in-a-row", "element_id": "new"}}}

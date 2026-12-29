@@ -13,6 +13,7 @@ import pytest
 
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.theme.scale import Scale
 from punt_lux.hub.suspect_book import SuspectBook
 from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.machine_name import MachineName
@@ -123,6 +124,13 @@ def fresh_machine_name() -> Generator[None]:
     MachineName.forget()
     yield
     MachineName.forget()
+
+
+@pytest.fixture(autouse=True)
+def unscaled_interface() -> Generator[None]:
+    """Run each test at scale 1: the scale is the process's, so it would outlive it."""
+    with Scale.at(1.0):
+        yield
 
 
 class _TestRecordingSink:

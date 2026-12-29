@@ -188,8 +188,12 @@ class WindowPlacement:
             cond, rect = self._cond(placement.mode, imgui), placement.rect
             imgui.set_next_window_pos((rect.x, rect.y), cond)
             imgui.set_next_window_size((rect.width, rect.height), cond)
-        if not self._is_tile(frame) and window.opens_anew(frame, imgui, placement.mode):
+        if self._is_tile(frame):
+            return
+        if window.opens_anew(frame, imgui, placement.mode):
             window.seed(frame, imgui, title, placement.mode)
+        else:
+            window.place_held(imgui, title, placement.mode)
 
     @staticmethod
     def _cond(mode: Mode, imgui: Any) -> int:

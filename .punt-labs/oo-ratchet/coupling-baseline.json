@@ -4165,11 +4165,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/cascade_slot.py": {
-    "efferent_coupling": 0.0,
+    "efferent_coupling": 1.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.006,
-    "avg_lcom": 0.006
+    "max_lcom": 0.067,
+    "avg_lcom": 0.067
   },
   "src/punt_lux/display/chosen_font.py": {
     "efferent_coupling": 2.0,
@@ -5648,6 +5648,13 @@
     "max_lcom": 0.067,
     "avg_lcom": 0.067
   },
+  "src/punt_lux/display/next_size.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/display/no_lifecycle.py": {
     "efferent_coupling": 0.0,
     "public_names": 1.0,
@@ -5915,7 +5922,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/renderers/imgui/button.py": {
-    "efferent_coupling": 4.0,
+    "efferent_coupling": 6.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -5960,12 +5967,12 @@
     "efferent_coupling": 2.0,
     "public_names": 4.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.067,
-    "avg_lcom": 0.067
+    "max_lcom": 0.095,
+    "avg_lcom": 0.095
   },
   "src/punt_lux/display/renderers/imgui/column_sizing.py": {
-    "efferent_coupling": 0.0,
-    "public_names": 3.0,
+    "efferent_coupling": 1.0,
+    "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -6041,7 +6048,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/renderers/imgui/group.py": {
-    "efferent_coupling": 2.0,
+    "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -6307,7 +6314,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/renderers/imgui/table.py": {
-    "efferent_coupling": 9.0,
+    "efferent_coupling": 10.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -6349,8 +6356,8 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/renderers/imgui/table_fit_width.py": {
-    "efferent_coupling": 1.0,
-    "public_names": 1.0,
+    "efferent_coupling": 2.0,
+    "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0

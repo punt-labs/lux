@@ -1,0 +1,27 @@
+results:
+    - mission: m-2026-12-29-022
+      round: 1
+      created_at: "2026-12-29T16:27:36Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/cascade_slot.py
+          added: 16
+          removed: 6
+        - path: tests/render/test_float_fits_work_area.py
+          added: 13
+          removed: 1
+      evidence:
+        - name: 'before the fix: first frame gap assert (30.0, 7.0) and (30.0, 0.0) == (30.0, 30.0) failed, 6 failures'
+          status: pass
+        - name: 'after the fix: eight touched and neighbouring test files pass; ruff, mypy, pyright clean on changed files'
+          status: pass
+        - name: 'demo stack at 11.5 and 14 on a fresh stack: 30 px gap; windows too tall move up and are whole'
+          status: pass
+        - name: 'paint median ms before vs after: table 1.11-1.23 vs 1.14-1.26, board 1.04-1.10 vs 1.06-1.19'
+          status: pass
+      prose: |
+        Commit 14223faa, not pushed. Full report: .tmp/report-slot.md.
+        Also fixed a pyright non-exhaustive match error in place_before_begin.
+        make check and the integration tier were not run.
