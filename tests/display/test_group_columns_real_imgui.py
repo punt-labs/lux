@@ -19,7 +19,10 @@ from imgui_bundle import imgui, implot
 from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.element_abc import Element
+from punt_lux.wire.model.elements.button import ButtonElement
+from punt_lux.wire.model.elements.checkbox import CheckboxElement
 from punt_lux.wire.model.elements.combo import ComboElement
+from punt_lux.wire.model.elements.draw import DrawElement
 from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.input_text import InputTextElement
 from punt_lux.wire.model.elements.plot import PlotElement
@@ -324,3 +327,94 @@ class TestColumnsGroupGeometry:
         )
         display.render_bare(wide)
         assert (columns, len(text_rects)) == ([32, 32, 5], count)
+
+
+_DRAWING = {
+    "kind": "draw",
+    "id": "result",
+    "width": 120,
+    "height": 36,
+    "commands": [{"cmd": "text", "pos": [1, 9], "text": "YOUR TURN"}],
+}
+
+
+class TestColumnsInAFittingWindow:
+    @pytest.mark.parametrize("scale", [1.0, 14 / 11.5])
+    @pytest.mark.parametrize(
+        ("kind", "child", "count"),
+        [
+            (
+                ButtonElement,
+                {"kind": "button", "label": "Level: Hard", "width": 104},
+                2,
+            ),
+            (ButtonElement, {"kind": "button", "label": "Deploy to production"}, 2),
+            (
+                ButtonElement,
+                {"kind": "button", "label": "Refresh now", "small": True},
+                5,
+            ),
+            (ButtonElement, {"kind": "button", "label": "Back", "arrow": "left"}, 20),
+            (CheckboxElement, {"kind": "checkbox", "label": "Show the move list"}, 2),
+            (CheckboxElement, {"kind": "checkbox", "label": ""}, 20),
+            (
+                DrawElement,
+                {"kind": "draw", "width": 372, "height": 36, "commands": []},
+                1,
+            ),
+        ],
+    )
+    def test_every_child_is_painted_whole(
+        self,
+        display: RealImguiPopups,
+        monkeypatch: pytest.MonkeyPatch,
+        kind: type[Element],
+        child: Mapping[str, object],
+        count: int,
+        scale: float,
+    ) -> None:
+        cut: dict[str, float] = {}
+        paint = kind.render
+
+        def record(elem: Element) -> None:
+            paint(elem)
+            edge = imgui.get_window_draw_list().get_clip_rect_max().x
+            cut[elem.id] = imgui.get_item_rect_max().x - edge
+
+        monkeypatch.setattr(kind, "render", record)
+        display.font_scale(scale)
+        children = ({**child, "id": name} for name in "abcdefghijklmnopqrst"[:count])
+        row = _columns(_DRAWING, *children)
+        display.show_wire(_FRAME, row, flags={"auto_resize": True})
+        display.frames(8)
+        assert {k: v for k, v in cut.items() if v > 0.5} == {}
+
+    @pytest.mark.parametrize("scale", [1.0, 14 / 11.5])
+    def test_a_nested_row_too_wide_for_the_screen_leaves_its_neighbour_readable(
+        self,
+        display: RealImguiPopups,
+        monkeypatch: pytest.MonkeyPatch,
+        scale: float,
+    ) -> None:
+        rooms: list[float] = []
+        paint = DrawElement.render
+
+        def record(elem: DrawElement) -> None:
+            rooms.append(imgui.get_content_region_avail().x)
+            paint(elem)
+
+        monkeypatch.setattr(DrawElement, "render", record)
+        display.font_scale(scale)
+        table = {
+            "kind": "table",
+            "id": "log",
+            "columns": ["Request", "Reply"],
+            "rows": [["x" * 90, "y" * 90]],
+        }
+        refresh = {"kind": "button", "id": "refresh", "label": "Refresh"}
+        nested = _columns(table, refresh) | {"id": "nested"}
+        drawing = _DRAWING | {"width": 300}
+        display.show_wire(_FRAME, _columns(nested, drawing))
+        display.frames(8)
+
+        assert rooms[-1] >= 300.0 * scale - 1.0
