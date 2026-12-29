@@ -13,9 +13,13 @@ non-blocking, per-frame-pumped accept loop.
 
 from __future__ import annotations
 
+import logging
+import os
 import select
 import socket
 import ssl
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -25,6 +29,7 @@ import pytest
 
 from punt_lux.display.cross_host_listener import CrossHostListener
 from punt_lux.trust import CertificateAuthority
+from tests.display._mtls_harness import MtlsMaterial
 
 if TYPE_CHECKING:
     from punt_lux.trust import KeyPair, LeafCertificate
@@ -227,6 +232,89 @@ class TestSetup:
             assert listener.server_sock is not first_sock
         finally:
             listener.shutdown()
+
+
+class TestBoundAddressReport:
+    def test_a_loopback_bind_is_logged_and_warned_about(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        try:
+            port = _free_port()
+            listener.setup("127.0.0.1", port)
+            with caplog.at_level(logging.INFO):
+                listener.log_bound_address()
+        finally:
+            listener.shutdown()
+        assert f"listening on 127.0.0.1 port {port}" in caplog.text
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+        assert ["is loopback" in r.getMessage() for r in warnings] == [True]
+
+    def test_a_reachable_bind_is_logged_without_a_warning(
+        self,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        try:
+            listener.setup("127.0.0.1", _free_port())
+
+            # No test may bind a reachable address, so the socket reports one.
+            def reachable(_self: socket.socket) -> tuple[str, int]:
+                return ("10.1.2.3", 8431)
+
+            with monkeypatch.context() as patch, caplog.at_level(logging.INFO):
+                patch.setattr(socket.socket, "getsockname", reachable)
+                listener.log_bound_address()
+        finally:
+            listener.shutdown()
+        assert "listening on 10.1.2.3 port 8431" in caplog.text
+        assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+    def test_the_executable_writes_the_bound_address_to_its_log(
+        self, tmp_path: Path
+    ) -> None:
+        """Run ``main`` in its own process: logging is configured only there."""
+        material = MtlsMaterial(tmp_path)
+        anchor = tmp_path / "ca.pem"
+        anchor.write_bytes(material.ca.trust_anchor().bundle_pem())
+        cert, key = material.write_pair(*material.issue("localhost"))
+        port = _free_port()
+        boot = (
+            "from unittest.mock import patch\n"
+            "from punt_lux.display.luxd_display import DisplayEntryPoint\n"
+            "with patch('punt_lux.display.luxd_display.DisplayProcess'):\n"
+            "    DisplayEntryPoint.main()\n"
+        )
+        argv = [sys.executable, "-c", boot, "--display-tls-host", "127.0.0.1"]
+        argv += ["--display-tls-port", str(port), "--display-tls-ca", str(anchor)]
+        argv += ["--display-tls-cert", str(cert), "--display-tls-key", str(key)]
+        env = {**os.environ, "HOME": str(tmp_path)}
+        subprocess.run(argv, env=env, check=True, timeout=60)
+        log = (tmp_path / ".punt-labs/lux/logs/lux.log").read_text()
+        assert f"listening on 127.0.0.1 port {port}" in log
+        assert "is loopback" in log
+
+    def test_the_executable_refuses_to_start_with_an_exposed_key(
+        self, tmp_path: Path
+    ) -> None:
+        material = MtlsMaterial(tmp_path)
+        anchor = tmp_path / "ca.pem"
+        anchor.write_bytes(material.ca.trust_anchor().bundle_pem())
+        cert, key = material.write_pair(*material.issue("localhost"))
+        key.chmod(0o644)
+        argv = [sys.executable, "-m", "punt_lux.display"]
+        argv += ["--display-tls-host", "127.0.0.1"]
+        argv += ["--display-tls-port", str(_free_port())]
+        argv += ["--display-tls-ca", str(anchor)]
+        argv += ["--display-tls-cert", str(cert), "--display-tls-key", str(key)]
+        env = {**os.environ, "HOME": str(tmp_path)}
+        run = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=60)
+        assert run.returncode == 2
+        assert f"chmod 600 {key}" in run.stderr
 
 
 class TestHandshakeSuccess:

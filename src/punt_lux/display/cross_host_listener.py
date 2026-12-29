@@ -22,6 +22,7 @@ import socket
 import ssl
 import time
 from collections.abc import Callable
+from ipaddress import ip_address
 from typing import Literal, Self, final
 
 from punt_lux.display.nonblocking import Nonblocking
@@ -178,6 +179,27 @@ class CrossHostListener:
             sock.close()  # never leak the bound fd on a failed setup
             raise
         self._server_sock = sock
+
+    def log_bound_address(self) -> None:
+        """Log where the listener accepts Hubs, warning when only this machine can.
+
+        Separate from :meth:`setup`, which fails before the process has a log to
+        write to.
+
+        Raises:
+            ValueError: If the listener is not set up.
+        """
+        if self._server_sock is None:
+            raise ValueError("cross-host listener is not set up")
+        host, port = self._server_sock.getsockname()[:2]
+        logger.info("cross-host Display listening on %s port %d", host, port)
+        if ip_address(host).is_loopback:
+            logger.warning(
+                "cross-host address %s is loopback: no other machine can reach this "
+                "Display; give --display-tls-host this machine's private network "
+                "address",
+                host,
+            )
 
     def shutdown(self) -> None:
         """Close the listening socket and every pending (unverified) connection."""

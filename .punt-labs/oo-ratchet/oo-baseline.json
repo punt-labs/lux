@@ -6311,10 +6311,10 @@
   },
   "src/punt_lux/display/cross_host_listener.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.83,
+    "avg_params": 0.77,
     "max_complexity": 7.0,
     "complexity_excess": 2.0,
-    "module_size": 164.0,
+    "module_size": 177.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7294,7 +7294,7 @@
     "avg_params": 1.5,
     "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 67.0,
+    "module_size": 70.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -16254,7 +16254,7 @@
     "avg_params": 1.14,
     "max_complexity": 8.0,
     "complexity_excess": 5.0,
-    "module_size": 95.0,
+    "module_size": 101.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

@@ -40,7 +40,7 @@ class DisplayEntryPoint:
         socket: str | None,
         *,
         test_auto_click: bool = False,
-        cross_host: CrossHostLeg | None = None,
+        cross_host: CrossHostListener | None = None,
     ) -> None:
         """Start the Lux display server (the ImGui render loop process). Blocks.
 
@@ -61,8 +61,11 @@ class DisplayEntryPoint:
             if cross_host is None:
                 DisplayProcess(socket, test_auto_click=test_auto_click).run()
             else:
+                cross_host.log_bound_address()
                 DisplayProcess(
-                    socket, test_auto_click=test_auto_click, cross_host=cross_host
+                    socket,
+                    test_auto_click=test_auto_click,
+                    cross_host=CrossHostLeg(cross_host),
                 ).run()
             logger.info("Display stopped")
 
@@ -95,7 +98,7 @@ class DisplayEntryPoint:
             DisplayEntryPoint.serve(
                 args.socket,
                 test_auto_click=args.test_auto_click,
-                cross_host=CrossHostLeg(listener),
+                cross_host=listener,
             )
         finally:
             listener.shutdown()

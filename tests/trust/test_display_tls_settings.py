@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import ssl
 from ipaddress import IPv4Address
 from pathlib import Path
 
 import pytest
 
 from punt_lux.trust.display_tls_settings import DisplayTlsSettings
+from tests.display._mtls_harness import MtlsMaterial
 
 
 def test_configuration_is_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -38,6 +40,35 @@ def test_flags_override_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings is not None
     assert settings.host == "127.0.0.1"
     assert settings.port == 8431
+
+
+@pytest.mark.parametrize("mode", [0o640, 0o604, 0o620, 0o601])
+def test_a_private_key_open_to_other_users_is_refused(
+    tmp_path: Path, mode: int
+) -> None:
+    key = tmp_path / "the key.pem"
+    key.write_text("SECRET-KEY-BYTES")
+    key.chmod(mode)
+    settings = DisplayTlsSettings(
+        "127.0.0.1", 8431, ca=Path("ca"), cert=Path("cert"), key=key
+    )
+    with pytest.raises(ValueError, match="other users") as refusal:
+        settings.context(ssl.Purpose.CLIENT_AUTH)
+    assert f"chmod 600 '{key}'" in str(refusal.value)
+    assert "SECRET" not in str(refusal.value)
+
+
+@pytest.mark.parametrize("mode", [0o600, 0o400])
+def test_a_private_key_only_its_owner_can_read_is_loaded(
+    tmp_path: Path, mode: int
+) -> None:
+    material = MtlsMaterial(tmp_path)
+    anchor = tmp_path / "ca.pem"
+    anchor.write_bytes(material.ca.trust_anchor().bundle_pem())
+    cert, key = material.write_pair(*material.issue("localhost"))
+    key.chmod(mode)
+    settings = DisplayTlsSettings("localhost", 8431, ca=anchor, cert=cert, key=key)
+    assert settings.context(ssl.Purpose.CLIENT_AUTH).verify_mode == ssl.CERT_REQUIRED
 
 
 @pytest.mark.parametrize(

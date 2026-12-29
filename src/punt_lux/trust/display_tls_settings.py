@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import socket
 import ssl
 from ipaddress import ip_address, ip_network
@@ -114,7 +115,17 @@ class DisplayTlsSettings:
         return addresses[0]
 
     def context(self, purpose: ssl.Purpose) -> ssl.SSLContext:
-        """Build a mutually authenticated TLS 1.3 context with this device's leaf."""
+        """Build a mutually authenticated TLS 1.3 context with this device's leaf.
+
+        Raises:
+            ValueError: If users other than the owner have access to the key.
+            OSError: If a credential file cannot be read or does not load.
+        """
+        if self._key.stat().st_mode & 0o077:
+            raise ValueError(
+                f"private key {self._key} is open to other users; "
+                f"run: chmod 600 {shlex.quote(str(self._key))}"
+            )
         context = TrustAnchor((self._ca.read_bytes(),)).build_ssl_context(purpose)
         context.load_cert_chain(self._cert, self._key)
         return context
