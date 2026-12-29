@@ -29,6 +29,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.installer_trust_assets import InstallerTrustAssets
+
 pytestmark = pytest.mark.e2e
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -66,13 +68,13 @@ def _run_install_sh(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.fixture
-def install_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+@pytest.fixture(scope="module")
+def install_env(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     """Return an environment the installer can use without touching real state.
 
     The installer expects ``lux``, ``uv``, and ``claude`` on PATH; a real
-    Python 3.13; and a writable ``~/.local/bin`` for the ``uv tool
-    install`` step. On the operator's machine those are already there —
+    Python 3.13; and writable uv tool directories. On the operator's
+    machine the programs are already there —
     the point of this test is to run the script *as the operator would*.
     We only sanity-check the prerequisites and skip when they are
     missing so a stripped-down CI runner does not surface as a false
@@ -81,8 +83,13 @@ def install_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     for tool in ("lux", "uv", "claude", "sh"):
         if shutil.which(tool) is None:
             pytest.skip(f"{tool} not on PATH — cannot run install.sh")
+    work = tmp_path_factory.mktemp("lux-installer")
+    release = InstallerTrustAssets(_INSTALL_SH, work / "assets")
+    release.stage("lux-trust-darwin-amd64", "lux-trust-darwin-arm64")
     env = os.environ.copy()
-    env["PATH"] = f"{Path.home() / '.local' / 'bin'}:{env.get('PATH', '')}"
+    env["UV_TOOL_BIN_DIR"] = str(work / "bin")
+    env["UV_TOOL_DIR"] = str(work / "tools")
+    env["PATH"] = f"{release.directory}:{work / 'bin'}:{env.get('PATH', '')}"
     return env
 
 

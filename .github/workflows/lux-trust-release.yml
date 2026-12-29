@@ -1,0 +1,87 @@
+name: Lux Trust Release Candidate
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.dist.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
+        with:
+          go-version-file: lux-trust/go.mod
+          cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
+          cache-dependency-path: lux-trust/go.sum
+      - name: Build and checksum binaries
+        id: dist
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$GITHUB_REF_NAME" != v* ]]; then
+              echo '::error::A Lux release tag must start with v'
+              exit 1
+            fi
+            version=${GITHUB_REF_NAME#v}
+          else
+            version=$(sed -n 's/^VERSION="\([^"]*\)"$/\1/p' install.sh)
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.+-][A-Za-z0-9.+-]+)?$ ]]; then
+            echo '::error::Invalid Lux release version'
+            exit 1
+          fi
+          make go-release-binaries GO_VERSION="$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lux-trust-release-candidate
+          path: |
+            lux-trust/dist/release/lux-trust-*
+            lux-trust/dist/release/checksums.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  verify:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            asset: lux-trust-linux-amd64
+          - runner: ubuntu-24.04-arm
+            asset: lux-trust-linux-arm64
+          - runner: macos-15-intel
+            asset: lux-trust-darwin-amd64
+          - runner: macos-15
+            asset: lux-trust-darwin-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lux-trust-release-candidate
+          path: candidate
+      - name: Verify and run the native binary
+        working-directory: candidate
+        env:
+          ASSET: ${{ matrix.asset }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          line=$(awk -v asset="$ASSET" '$2 == asset { print; ++count } END { if (count != 1) exit 1 }' checksums.txt)
+          printf '%s\n' "$line" | shasum -a 256 -c -
+          install -m 0755 "$ASSET" "$RUNNER_TEMP/lux-trust"
+          actual=$("$RUNNER_TEMP/lux-trust" version)
+          if [[ "$actual" != "$VERSION" ]]; then
+            printf 'Expected version %s, got %s\n' "$VERSION" "$actual" >&2
+            exit 1
+          fi

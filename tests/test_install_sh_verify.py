@@ -16,11 +16,13 @@ pytest.importorskip("pyghostty")
 
 from tests.files.child_environment import child_environment
 from tests.files.supervisor_rig import SupervisorRig
+from tests.installer_trust_assets import InstallerTrustAssets
 from tests.live_luxd import until
 from tests.pty.handover_rig import HandoverRig, handover_rig
 
 ROOT = Path(__file__).resolve().parent.parent
 _VERIFY = "# --- Step 10: Verify ---"
+_TRUST = "# --- Install lux-trust ---"
 _SERVICES = "# --- Step 5: Register luxd service ---"
 _HEALTH = "# --- Step 6: Health-check luxd ---"
 _DISPLAY_WARNING = (
@@ -424,7 +426,7 @@ def _install_packages(
     ``fails_once`` lets the next try succeed. An ``old_uv`` lacks the option.
     """
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
-    step = script.split(_PACKAGES, 1)[1].split(_SERVICES, 1)[0]
+    step = script.split(_PACKAGES, 1)[1].split(_TRUST, 1)[0]
     calls = tmp_path / "uv-calls"
     refusal = tmp_path / "refusal"
     refusal.write_text(files_refusal)
@@ -516,6 +518,103 @@ def test_an_older_uv_installs_lux_and_says_how_to_update(tmp_path: Path) -> None
     assert calls == ["tool install --force punt-lux[display]==9.9.9"]
     assert "Files needs a newer uv" in result.stdout
     assert "curl -LsSf https://astral.sh/uv/install.sh | sh" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "asset"),
+    [
+        ("Linux", "x86_64", "lux-trust-linux-amd64"),
+        ("Linux", "aarch64", "lux-trust-linux-arm64"),
+        ("Darwin", "x86_64", "lux-trust-darwin-amd64"),
+        ("Darwin", "arm64", "lux-trust-darwin-arm64"),
+    ],
+)
+def test_installer_checks_and_installs_lux_trust(
+    tmp_path: Path, system: str, machine: str, asset: str
+) -> None:
+    release = InstallerTrustAssets(ROOT / "install.sh", tmp_path / "assets")
+    release.stage(asset)
+
+    result = _run_trust_step(tmp_path, release, system, machine)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    installed = tmp_path / "lux-trust"
+    assert os.access(installed, os.X_OK)
+    assert installed.read_bytes() == (release.directory / asset).read_bytes()
+    assert not list(tmp_path.glob(".lux-trust.*"))
+
+
+@pytest.mark.parametrize("problem", ["unavailable", "missing", "duplicate", "mismatch"])
+def test_installer_preserves_existing_lux_trust_on_checksum_failure(
+    tmp_path: Path, problem: str
+) -> None:
+    asset = "lux-trust-linux-amd64"
+    release = InstallerTrustAssets(ROOT / "install.sh", tmp_path / "assets")
+    release.stage(asset)
+    manifest = release.manifest
+    if problem == "unavailable":
+        manifest.unlink()
+    elif problem == "missing":
+        manifest.write_text("", encoding="utf-8")
+    elif problem == "duplicate":
+        manifest.write_text(manifest.read_text() * 2, encoding="utf-8")
+    else:
+        manifest.write_text(f"{'0' * 64}  {asset}\n", encoding="utf-8")
+    installed = tmp_path / "lux-trust"
+    installed.write_bytes(b"old executable")
+    installed.chmod(0o755)
+
+    result = _run_trust_step(tmp_path, release, "Linux", "x86_64")
+
+    assert result.returncode == 1
+    assert "checksum" in result.stdout.lower() or "sha-256" in result.stdout.lower()
+    assert installed.read_bytes() == b"old executable"
+    assert not list(tmp_path.glob(".lux-trust.*"))
+
+
+def _run_trust_step(
+    tmp_path: Path, release: InstallerTrustAssets, system: str, machine: str
+) -> subprocess.CompletedProcess[str]:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    preamble = script.split(_SETTINGS_END, 1)[0]
+    step = script.split(_TRUST, 1)[1].split(_SERVICES, 1)[0]
+    program = f"""{preamble}
+VERSION=$1 bin_dir=$2
+uname() {{
+    case "$1" in -s) echo {system};; -m) echo {machine};; esac
+}}
+{step}"""
+    return subprocess.run(
+        [
+            "/bin/sh",
+            "-c",
+            program,
+            "test_install_sh_verify",
+            release.version,
+            str(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": f"{release.directory}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        timeout=10,
+    )
+
+
+def test_trust_install_dry_run_makes_no_writes(tmp_path: Path) -> None:
+    result = subprocess.run(
+        ["/bin/sh", str(ROOT / "install.sh"), "--plugins", "none", "--dry-run"],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        check=False,
+        env={"PATH": "", "HOME": str(tmp_path), "UV_TOOL_BIN_DIR": str(tmp_path)},
+        timeout=10,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "lux-trust" in result.stdout
+    assert not list(tmp_path.iterdir())
 
 
 def _set_up_files(

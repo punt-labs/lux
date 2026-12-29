@@ -19,6 +19,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
+        if: hashFiles('lux-trust/go.mod') != ''
+        with:
+          go-version-file: lux-trust/go.mod
+          cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
+          cache-dependency-path: lux-trust/go.sum
+      - name: Race-test lux-trust
+        if: hashFiles('lux-trust/go.mod') != ''
+        run: make go-test
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -154,6 +163,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
+        if: matrix.part == 'everything-else' && hashFiles('lux-trust/go.mod') != ''
+        with:
+          go-version-file: lux-trust/go.mod
+          cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
+          cache-dependency-path: lux-trust/go.sum
+      - name: Race-test lux-trust
+        if: matrix.part == 'everything-else' && hashFiles('lux-trust/go.mod') != ''
+        run: make go-test
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true

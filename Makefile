@@ -88,6 +88,64 @@ format-plugins: ## Apply the pinned formatter to hand-written TypeScript and Jav
 	npm --prefix plugins/opencode run format
 
 check: check-oo check-coupling check-suppressions check-layers lint type check-plugins check-board test ## Run all quality gates; model checks run separately (make check-models)
+ifneq ($(wildcard lux-trust/go.mod),)
+check: go-lint go-test
+endif
+
+lint: check-installer
+
+.PHONY: check-installer go-tools go-lint go-test go-build go-release-binaries
+check-installer: ## Check the portable installer
+	shellcheck --shell=sh install.sh
+
+GOLANGCI_LINT_VERSION := v2.13.1
+GOLANGCI_LINT := $(CURDIR)/.tmp/golangci-lint-$(GOLANGCI_LINT_VERSION)
+GO_VERSION ?= $(or $(shell git describe --tags --always 2>/dev/null | sed 's/^v//'),dev)
+
+go-tools: ## Install the pinned, checksum-verified Go linter
+	@set -eu; \
+	if [ -x "$(GOLANGCI_LINT)" ]; then exit 0; fi; \
+	os=$$(uname -s | tr '[:upper:]' '[:lower:]'); \
+	arch=$$(uname -m); \
+	case "$$arch" in x86_64) arch=amd64;; aarch64) arch=arm64;; esac; \
+	case "$$os/$$arch" in darwin/arm64|darwin/amd64|linux/arm64|linux/amd64) ;; *) echo 'Unsupported linter platform' >&2; exit 1;; esac; \
+	version=$(GOLANGCI_LINT_VERSION); \
+	name=golangci-lint-$${version#v}-$$os-$$arch; \
+	archive=$$name.tar.gz; \
+	base=https://github.com/golangci/golangci-lint/releases/download/$$version; \
+	mkdir -p .tmp; \
+	stage=$$(mktemp -d .tmp/golangci-lint.XXXXXXXX); \
+	trap 'rm -rf "$$stage"' EXIT; \
+	curl --proto '=https' --proto-redir '=https' -fsSL "$$base/$$archive" -o "$$stage/$$archive"; \
+	curl --proto '=https' --proto-redir '=https' -fsSL "$$base/golangci-lint-$${version#v}-checksums.txt" -o "$$stage/checksums.txt"; \
+	line=$$(awk -v name="$$archive" '$$2 == name { print; ++count } END { if (count != 1) exit 1 }' "$$stage/checksums.txt"); \
+	(cd "$$stage" && printf '%s\n' "$$line" | shasum -a 256 -c -); \
+	tar -xzf "$$stage/$$archive" -C "$$stage"; \
+	mv "$$stage/$$name/golangci-lint" "$(GOLANGCI_LINT)"
+
+go-lint: ## Lint and check formatting in the standalone Go module
+	@test -x "$(GOLANGCI_LINT)" || { echo 'Run make go-tools to install the pinned golangci-lint' >&2; exit 1; }
+	cd lux-trust && "$(GOLANGCI_LINT)" run --config ../.golangci.yml ./...
+	cd lux-trust && "$(GOLANGCI_LINT)" fmt --config ../.golangci.yml --diff
+
+go-test: ## Race-test the standalone Go module
+	go -C lux-trust test -race -count=1 ./...
+
+go-build: ## Build a local lux-trust binary
+	mkdir -p lux-trust/dist
+	CGO_ENABLED=0 go -C lux-trust build -ldflags="-X main.version=$(GO_VERSION)" -o dist/lux-trust ./cmd/lux-trust
+
+go-release-binaries: ## Build and checksum the four lux-trust release binaries
+	@set -eu; \
+	mkdir -p lux-trust/dist/release; \
+	for os in darwin linux; do \
+	  for arch in arm64 amd64; do \
+	    CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go -C lux-trust build \
+	      -ldflags="-s -w -X main.version=$(GO_VERSION)" \
+	      -o "dist/release/lux-trust-$$os-$$arch" ./cmd/lux-trust; \
+	  done; \
+	done
+	cd lux-trust/dist/release && shasum -a 256 lux-trust-darwin-arm64 lux-trust-darwin-amd64 lux-trust-linux-arm64 lux-trust-linux-amd64 > checksums.txt
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, terminal tunnel, terminal input hold, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
