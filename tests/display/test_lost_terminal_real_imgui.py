@@ -524,3 +524,33 @@ def test_escaping_the_keys_panel_beside_a_lost_terminal_pauses_nothing(
     shells.display.click_in("here", dx=60, dy=60)
     shells.type()
     assert shells.typed("here") == b"ab\r"
+
+
+def _exit(shells: _Shells, name: str) -> None:
+    """End ``name``'s program, leaving its screen up, with the keyboard."""
+    shells.session(name).receive(Frame(1, FrameKind.CLOSE, b'{"reason": "exited"}'))
+    shells.display.frames(4)
+    assert shells.session(name).phase is RemotePhase.EXITED
+
+
+def test_typing_into_an_exited_screen_pauses_every_terminal(shells: _Shells) -> None:
+    _exit(shells, "here")
+
+    shells.type()
+    shells.display.click_in("there", dx=60, dy=60)
+    shells.type()
+
+    assert shells.typed("there") == b""
+
+
+@pytest.mark.parametrize("key", [imgui.Key.c, imgui.Key.w])
+def test_a_chord_at_an_exited_screen_pauses_nothing(
+    shells: _Shells, key: imgui.Key
+) -> None:
+    _exit(shells, "here")
+
+    press(shells.display, key, chord=True)
+    shells.display.click_in("there", dx=60, dy=60)
+    shells.type()
+
+    assert shells.typed("there") == b"ab\r"

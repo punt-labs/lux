@@ -54,6 +54,7 @@ class TerminalView:
     _colours: TerminalColours
     _render_ms: float
     _closed: bool
+    _has_typed: bool
 
     def __new__(
         cls,
@@ -74,7 +75,7 @@ class TerminalView:
         self._sizing = ViewSizing((cols, rows), fixed=fixed_size)
         self._painter = Painter(self._colours)
         self._render_ms = 0.0  # Python time of the last render(), for diagnostics
-        self._closed = False
+        self._closed = self._has_typed = False
         return self
 
     def close(self) -> None:
@@ -110,6 +111,11 @@ class TerminalView:
     def has_unsent_keys(self) -> bool:
         """Return whether a key read still waits to be sent."""
         return self._buffer.input.has_unsent_keys
+
+    @property
+    def has_typed(self) -> bool:
+        """Return whether the last paint made bytes for the program from keys."""
+        return self._has_typed
 
     # -- data ----------------------------------------------------------------
     def feed(self, data: bytes) -> None:
@@ -148,6 +154,7 @@ class TerminalView:
         # no_nav_inputs: ImGui's built-in Tab focus-cycling runs even without
         # NavEnableKeyboard, and would take Tab (shell completion) away from
         # the program and move focus out of the terminal.
+        self._has_typed = False
         flags = (
             imgui.WindowFlags_.no_scrollbar
             | imgui.WindowFlags_.no_scroll_with_mouse
@@ -226,6 +233,7 @@ class TerminalView:
             self._buffer.input.leave_keyboard()
             return
         if self._buffer.input.poll_keyboard():
+            self._has_typed = True
             self._buffer.screen.typed()
 
     # -- mouse ---------------------------------------------------------------

@@ -186,6 +186,8 @@ class RemoteSession:
             self._input.paint_ready(lambda: self._view.render_in_child(label, size))
         elif self._phase is RemotePhase.EXITED:
             self._view.render_in_child(label, size)
+            if self._view.has_typed:  # no program is left to read it
+                self._input.unavailable()
         else:
             self._input.unavailable()
             imgui.push_text_wrap_pos(0.0)

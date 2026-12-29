@@ -204,7 +204,8 @@
   another machine's. On such a Mac, windows forget their saved places once, at
   the first start after this update.
 - Typing across a terminal reconnect no longer sends the rest of a command,
-  or Enter, to a shell. If a key is discarded because a terminal is unavailable,
+  or Enter, to a shell. If a key is discarded because a terminal is unavailable, or typed at one whose
+  program has exited,
   every terminal pauses and says so. Keys used by a Display shortcut, in the
   terminal picker, or to close the Keys or performance panel with Escape do not
   count. Press Ctrl+Shift+Space in a terminal to
