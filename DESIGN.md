@@ -12995,3 +12995,195 @@ seconds, or for good when the agent is gone.
 takes no more moves; the user can still close it. A drawing without `pick_mark`
 and a window without `owner` behave as before. Opening the board, each reply and
 painting are timed before and after, and a slowdown blocks the merge.
+
+## DES-168: On macOS the Display Runs as Lux.app
+
+**Status.** PROPOSED 2026-12-28 (PL-647). Builds on DES-023 (display extras),
+DES-037 (one Display per socket), DES-093 (the Hub never starts a Display),
+DES-103 and the ruling on DES-066 (a normal Dock app, no menu bar app).
+
+**Problem.** The Dock and Cmd-Tab call the Display "python" with a generic icon.
+macOS takes both from the bundle around the running executable, and today that is
+a bare Python: `LSDisplayName` is "python" and the bundle id is empty. Renaming
+the app at run time once froze the Display (PL-1692, PL-1907), so the name must
+be right from the first instruction.
+
+**Decision.**
+
+1. *A small compiled launcher.* `Lux.app/Contents/MacOS/Lux` is a C program that
+   loads Python into its own process and runs the Display. It never hands over to
+   another program on the normal path, so macOS sees Lux throughout. launchd's
+   `Program` is the launcher; `ProgramArguments` is the tool environment's
+   `python` then `luxd-display`. The title is still set once, at start.
+2. *No config file.* At each start the launcher follows the `python` link and
+   loads the library beside it: `../lib/libpython3.*.dylib` for uv, `../Python`
+   for Homebrew's Python. A Python upgrade needs no change to the app.
+3. *The app is built once and shipped whole.* The wheel carries the signed
+   `Contents` folder, not named `.app`, so no second Lux can be found there.
+   Installing copies it; the user's Mac needs no compiler and signs nothing.
+   The signature is ad hoc: no Apple account, no notarization.
+4. *It lives at `~/Applications/Lux.app`*, one per user, no administrator
+   rights, where Spotlight looks. Its id is `com.punt-labs.luxd-display`, the
+   launchd label.
+5. *The icon is the approved `Lux.icns`, unchanged.*
+6. *Linux: nothing changes.* The app is neither installed nor looked for.
+
+**Who installs and replaces it.** `DisplayServiceManager`, through a new `LuxApp`
+class. `install`, `start` and `restart` first bring the app and the plist up to
+date, on macOS only.
+
+| Event | What happens |
+|---|---|
+| Install | Copy the app to a hidden folder in `~/Applications`, run `codesign --verify --strict`, rename it into place, then write and load the plist |
+| Upgrade | Compare the installed files with the packaged ones. Same: leave the app alone. Different: replace it by rename, keeping the old one until the new one is in place |
+| Restart, start | As upgrade. If neither app nor plist changed, only kickstart, as today |
+| Stop | Unload the job; the app and plist stay |
+| Uninstall | Remove the plist, unload the job, then remove the app |
+| Lux.app thrown away | A running Display carries on. `lux display status` says the app is missing; `start` or `restart` puts it back |
+
+The app has its own version, which changes only when its files do. Most Lux
+releases then leave it byte for byte the same, and macOS keeps treating it as the
+same program. A `Lux.app` with a different bundle id is never touched: Lux runs
+without the app and says why.
+
+**Clicking the icon.** A click gives the launcher no arguments, so it only talks
+to launchd. If Lux is running, macOS brings it forward.
+
+- Job loaded: `launchctl kickstart`.
+- Job not loaded but the plist exists, as after `lux display stop`: load it. The
+  click is the newer choice, so Lux opens.
+- No plist, as after uninstall from a leftover copy: start nothing. An alert says
+  Lux is not installed and to run `lux display install`.
+- launchd refuses: an alert says to run `lux display start`.
+
+**When something is missing, Lux still opens.**
+
+| Failure | Who falls back | Result | Recorded |
+|---|---|---|---|
+| The app cannot be copied, verified or put in place | `DisplayServiceManager` | Writes today's plist; the Dock says "python" | WARNING in `lux.log`, and a line from the command |
+| The launcher cannot load the Python library | the launcher | Runs `python luxd-display` directly; the Dock says "python" | The reason passes in `LUX_LAUNCHER_NOTE`; the Display logs a WARNING and clears it |
+| Python itself is gone | the launcher | Alert: Lux's Python is missing, reinstall Lux. Then exit 0 | macOS system log |
+
+Exit 0 matters: the job restarts only after a failure, so launchd does not retry.
+The alert is the only way to tell the user, since `lux` itself needs that Python.
+It returns at the next login until Lux is reinstalled. A Display that crashes
+after Python starts is restarted by launchd, as today.
+
+**An existing user's first upgrade.** `install.sh` already runs `display install`,
+then `display restart` when a Display was running. The plist changes, so the
+window closes and reopens twice, this once. Lux then has its name and icon.
+An old "python" icon kept in the Dock stays and must be removed by hand.
+macOS may show a "background items added" notice; whether it does is not known.
+`make restart` and a plain `uv tool upgrade` followed by `lux display restart`
+migrate too, because `restart` brings the plist up to date.
+
+**uv and Homebrew.** For uv the `python` path is the one beside the real
+`luxd-display`, in `~/.local/share/uv/tools/punt-lux/bin`. For the Homebrew
+formula it must go through `opt/lux`, because the versioned Cellar path vanishes
+on upgrade. By reading, not running, the code: `lux display install` from the
+formula fails today, since `ServiceSpec` looks only in `~/.local/bin`. This work
+adds the `PATH` as a second place to look.
+
+**The launcher's build.** `tools/build_macos_app.py` compiles both architectures
+with `-mmacosx-version-min=14.0` and
+`-Wl,-platform_version,macos,14.0,15.0`, then assembles and signs `Contents`.
+The second flag records SDK 15.0, as uv's Python 3.13 and 3.14 do. AppKit can
+choose window behaviour by that number, and an unpinned build recorded 27.3.
+Homebrew's Python 3.14 records 26.5, so a user on that Python may see a change.
+
+Different compilers give different bytes, so CI does not compare bytes. The build
+script embeds the SHA-256 of `launcher.c` and of itself in the launcher. A test
+recomputes it and fails when it differs from the committed launcher's, in either
+architecture. The macOS job also compiles the source, and checks the committed
+app's signature, architectures, minimum macOS 14.0 and SDK 15.0. If uv's Python
+later records another SDK, CI warns and does not fail: following it is a choice
+about looks. This catches a forgotten rebuild, not a deliberate forgery.
+
+**Evidence** (throwaway code, macOS 26.6.2, Apple silicon, 2026-12-28).
+
+| Question | Result |
+|---|---|
+| Name, id and icon under launchd | Correct, with `pgrep -x` still finding the title; uv 3.13 and 3.14, Homebrew 3.14 |
+| The real Display in the app | Painted; one name in 90 samples over 187 s; UI thread 14.6% of a core (no run without the app to compare) |
+| In the real Dock and Cmd-Tab | Jim saw the test copy with its icon in both: "its good" |
+| Upgrades, simulated: 3.14.10 to 3.14.11, and 3.14 to 3.13 | Followed with the app unchanged |
+| Click, imitated with `open` | Running: same process, one entry. Stopped: started, one entry. Not loaded: loaded. No plist: alert |
+| App swapped by rename while running | Process survived; name and icon right after restart |
+| Signed app through a wheel, then copied | Identical, `codesign --verify --strict` passes |
+| Library missing | Fell back to `python3.14` and ran |
+| Python missing, exit 0 | One run in 14 s, no retry |
+| Size | Launcher 51 KB; icon adds 282 KB to a 5.7 MB wheel, still `py3-none-any` |
+| Icon | macOS replaces the drawn rim; the frame and flame differ by under 1.5 of 255 on average |
+
+**Rejected.**
+
+- *A script or program that hands over to Python:* the Dock still said "python".
+- *A symlink to Python in the app:* worked, but `codesign` refuses it: "must be a
+  regular file (no symlinks, etc.)".
+- *A copy of Python in the app:* after a patch upgrade it ran 3.14.10 on the
+  3.14.11 library, and after a minor one it died at start. It also needs a hook
+  to answer a click.
+- *A config file beside the launcher:* it went stale and silently ran the old
+  environment.
+- *Compiling at install:* fails without Apple's command line tools.
+- *Building in the release job:* that job runs on Linux and would need a macOS
+  stage for a file that rarely changes.
+- *Full-square icon:* no closer to the approved drawing (1.46 against 1.26).
+
+**Concurrency.** A click is a new actor on the job and plist that install and
+uninstall change in several steps. Two orders go wrong:
+
+- *Click during uninstall.* Today uninstall unloads, then deletes the plist; a
+  click between them reloads the job. Uninstall will delete first. After loading
+  a job the launcher checks the plist again and unloads the job if it has gone.
+- *Click during an upgrade.* A click between unload and load loads the old plist,
+  and the installer's own load then fails. The installer will unload and load
+  once more before reporting failure.
+
+CLAUDE.md requires a model for lifecycles that can interleave like this, so a
+small Z model of click, install, stop and uninstall comes before the code. It
+must show both faults with the fixes removed. It covers one job and one plist;
+two Displays on one socket are already covered by DES-037's model.
+
+**Tests to write first.**
+
+1. The plist names the launcher and both arguments; the Hub's plist is byte for
+   byte what it is today.
+2. `LuxApp`: first copy, unchanged, changed, failed verification, foreign
+   `Lux.app`, and an unwritable `~/Applications`. The last three give today's plist.
+3. `start` and `restart` migrate an old plist and restore a missing app;
+   uninstall removes the plist first and the app last.
+4. The installer retries once when a click loaded the old plist.
+5. The committed launcher: source hash, signature, architectures, macOS 14.0,
+   SDK 15.0 and the executable bit in the built wheel.
+6. The launcher run directly: finds the environment, leaks no `PYTHON*`
+   variable, and falls back when the library is missing.
+7. The Display logs and clears `LUX_LAUNCHER_NOTE`.
+8. On Linux, no app and an unchanged systemd unit.
+
+**Checks on a real Mac, after.** Upgrade from 0.41.0 and record any notice; click
+a kept Dock icon while running, stopped and uninstalled; keep the icon across an
+upgrade that replaces the app; find one Lux in Spotlight; log in with "Reopen
+windows" on; see the Python-missing alert; install from Homebrew; a day's use
+with no name change (PL-1692). macOS 14 and 15 and Intel are untested; Homebrew
+does not support Intel.
+
+**Files.**
+
+- New: `macos/launcher.c`, `macos/Info.plist`, `macos/Lux.icns`,
+  `tools/build_macos_app.py`, `tools/build_app_icon.py`,
+  `src/punt_lux/macos_app/Contents/` (built), `src/punt_lux/service/lux_app.py`,
+  `packages/punt-service/src/punt_service/_service_command.py` (program and
+  arguments), `docs/specs/display_app_click.tex` with its faulty variants and
+  coverage note, `scripts/verify_display_app_click_model.sh`,
+  `tests/service/test_lux_app.py`, `tests/service/test_service_command.py`,
+  `tests/test_macos_launcher.py`, `tests/e2e/test_lux_app_launch.py`.
+- Changed in `packages/punt-service/src/punt_service/`: `__init__.py`,
+  `service_spec.py`, `_backends.py`, `_backend_launchd.py`,
+  `_backend_systemd.py`, `_platform_dispatch.py`, `_launchd_install.py`.
+- Changed in `src/punt_lux/`: `service/__init__.py`, `cli/display_service.py`,
+  `display/luxd_display.py`.
+- Changed elsewhere: their tests in `tests/service/`, `install.sh` (messages
+  only), `Makefile`, `.github/workflows/test.yml`, `.gitattributes`, `README.md`,
+  `CHANGELOG.md`, and `Formula/lux.rb` in the tap at the next release if the
+  Homebrew check shows it is needed.
