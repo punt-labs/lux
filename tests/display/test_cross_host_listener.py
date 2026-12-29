@@ -161,6 +161,15 @@ def _accept_one(listener: CrossHostListener, *, timeout: float = 2.0) -> None:
     listener.accept_pending()
 
 
+def _private_env(home: Path) -> dict[str, str]:
+    """Return a child environment holding nothing of this process's secrets.
+
+    A failing ``subprocess.run`` prints its ``env`` in the traceback.
+    """
+    inherited = {k: os.environ[k] for k in ("PATH", "TMPDIR") if k in os.environ}
+    return {**inherited, "HOME": str(home)}
+
+
 def _free_port() -> int:
     """Return an ephemeral port the OS has not yet assigned to anyone else."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -196,21 +205,49 @@ class TestSetup:
         finally:
             listener.shutdown()
 
-    def test_setup_propagates_a_real_bind_failure(self, tmp_path: Path) -> None:
-        """A port already bound by another socket fails loud, not silently."""
+    def test_a_busy_port_is_retried_until_it_is_free(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
         ca = CertificateAuthority.create()
+        clock = _FakeClock()
         blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         blocker.bind(("127.0.0.1", 0))
         blocker.listen(1)
         port = int(blocker.getsockname()[1])
-        listener = CrossHostListener(_server_context(ca, tmp_path))
+        listener = CrossHostListener(_server_context(ca, tmp_path), clock=clock)
         try:
-            with pytest.raises(OSError):
+            with caplog.at_level(logging.INFO):
                 listener.setup("127.0.0.1", port)
-            assert listener.server_sock is None
+                listener.log_bound_address()
+                for _ in range(4):
+                    clock.advance(5.0)
+                    listener.accept_pending()
+                assert listener.server_sock is None
+                blocker.close()
+                clock.advance(5.0)
+                listener.accept_pending()
+                listener.accept_pending()
+            assert listener.server_sock is not None
         finally:
             blocker.close()
             listener.shutdown()
+        warnings = [r.getMessage() for r in caplog.records if r.levelno == 30]
+        waiting = [m for m in warnings if "retrying" in m]
+        assert len(waiting) == 1
+        assert f"127.0.0.1 port {port}" in waiting[0]
+        assert caplog.text.count(f"listening on 127.0.0.1 port {port}") == 1
+
+    def test_a_bind_the_process_may_not_make_still_fails_with_the_address(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def refuse(_self: socket.socket, _address: object) -> None:
+            raise PermissionError(13, "Permission denied")
+
+        ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path))
+        monkeypatch.setattr(socket.socket, "bind", refuse)
+        with pytest.raises(PermissionError, match=r"127\.0\.0\.1 port 443"):
+            listener.setup("127.0.0.1", 443)
 
     def test_setup_closes_a_prior_listening_socket_before_rebinding(
         self, tmp_path: Path
@@ -292,11 +329,32 @@ class TestBoundAddressReport:
         argv = [sys.executable, "-c", boot, "--display-tls-host", "127.0.0.1"]
         argv += ["--display-tls-port", str(port), "--display-tls-ca", str(anchor)]
         argv += ["--display-tls-cert", str(cert), "--display-tls-key", str(key)]
-        env = {**os.environ, "HOME": str(tmp_path)}
+        env = _private_env(tmp_path)
         subprocess.run(argv, env=env, check=True, timeout=60)
         log = (tmp_path / ".punt-labs/lux/logs/lux.log").read_text()
         assert f"listening on 127.0.0.1 port {port}" in log
         assert "is loopback" in log
+
+    def test_the_executable_starts_when_its_address_is_absent(
+        self, tmp_path: Path
+    ) -> None:
+        material = MtlsMaterial(tmp_path)
+        anchor = tmp_path / "ca.pem"
+        anchor.write_bytes(material.ca.trust_anchor().bundle_pem())
+        cert, key = material.write_pair(*material.issue("localhost"))
+        boot = (
+            "from unittest.mock import patch\n"
+            "from punt_lux.display.luxd_display import DisplayEntryPoint\n"
+            "with patch('punt_lux.display.luxd_display.DisplayProcess'):\n"
+            "    DisplayEntryPoint.main()\n"
+        )
+        argv = [sys.executable, "-c", boot, "--display-tls-host", "10.254.253.252"]
+        argv += ["--display-tls-port", "8431", "--display-tls-ca", str(anchor)]
+        argv += ["--display-tls-cert", str(cert), "--display-tls-key", str(key)]
+        env = _private_env(tmp_path)
+        subprocess.run(argv, env=env, check=True, timeout=60)
+        log = (tmp_path / ".punt-labs/lux/logs/lux.log").read_text()
+        assert "cannot listen on 10.254.253.252 port 8431" in log
 
     def test_the_executable_refuses_to_start_with_an_exposed_key(
         self, tmp_path: Path
@@ -311,7 +369,7 @@ class TestBoundAddressReport:
         argv += ["--display-tls-port", str(_free_port())]
         argv += ["--display-tls-ca", str(anchor)]
         argv += ["--display-tls-cert", str(cert), "--display-tls-key", str(key)]
-        env = {**os.environ, "HOME": str(tmp_path)}
+        env = _private_env(tmp_path)
         run = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=60)
         assert run.returncode == 2
         assert f"chmod 600 {key}" in run.stderr
