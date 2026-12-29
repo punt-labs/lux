@@ -277,8 +277,8 @@ is missing, run `lux enable` in it once. The
 
 Lux is an app in the `Applications` folder of your home folder. You can keep it
 in the Dock or open it from Spotlight. Lux puts it there and keeps it up to date.
-If the app goes missing, `lux display start` or `lux display restart` puts it
-back; `lux display uninstall` removes it.
+If the app goes missing, `lux display restart` puts it back;
+`lux display uninstall` removes it.
 
 ## Keyboard Shortcuts
 

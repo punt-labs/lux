@@ -13032,8 +13032,8 @@ class, on macOS only.
   compares it with the packaged files and renames it into place. If the installed
   files already match, it leaves them alone. `Info.plist` carries no Lux version,
   so most releases change nothing. It then writes and loads the plist.
-- `lux display restart` does the same first, and kickstarts the job only when
-  nothing had changed. It puts back an app the user threw away.
+- `lux display start` and `restart` do the same first, and kickstart the job only
+  when nothing had changed. They put back an app the user threw away.
 - `lux display stop` unloads the job and keeps the app and plist.
 - `lux display uninstall` deletes the plist, unloads the job, then deletes the app.
   Deleting the plist first stops a click from loading the job again.
