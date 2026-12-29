@@ -65,7 +65,13 @@ def test_a_remote_display_is_dialled_instead_of_the_local_socket(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     local = _Dialer()
-    monkeypatch.setattr(HandshakeConnector, "dial", lambda _self, t: local.dial(t))
+
+    def dial_local(
+        _self: HandshakeConnector, connect_timeout: float
+    ) -> HandshakeResult:
+        return local.dial(connect_timeout)
+
+    monkeypatch.setattr(HandshakeConnector, "dial", dial_local)
     registry = ClientRegistry()
     peripherals = MagicMock()
     peripherals.require.return_value = registry
