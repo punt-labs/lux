@@ -212,6 +212,13 @@ def test_option_with_no_character_sends_nothing_on_other_layouts(
         ((imgui.Key.mod_shift, imgui.Key.slash), "?", 1, b"\x1b[47;4u"),
         ((imgui.Key.grave_accent,), "`", 0, b"\x1b`"),
         ((imgui.Key.grave_accent,), "`", 1, b"\x1b[96;3u"),
+        ((imgui.Key.b,), "b", 7, b"\x1b[98;3u\x1b[98;1:3u"),
+        ((imgui.Key.space,), " ", 0, b"\x1b "),
+        ((imgui.Key.space,), " ", 1, b"\x1b[32;3u"),
+        ((imgui.Key.space,), " ", 7, b"\x1b[32;3u\x1b[32;1:3u"),
+        ((imgui.Key.keypad5,), "5", 0, b"\x1b5"),
+        ((imgui.Key.keypad5,), "5", 1, b"\x1b[53;3u"),
+        ((imgui.Key.keypad5,), "5", 7, b"\x1b[53;3u"),
     ],
 )
 def test_option_with_its_plain_character_is_one_alt_chord(

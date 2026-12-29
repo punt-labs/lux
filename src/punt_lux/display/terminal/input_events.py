@@ -166,7 +166,9 @@ class KeyEncoding:
             typed, spent = self._typed.pop(key, ("", 0))
             return typed, mods & ~spent
         option = OptionKey.shared()
-        if not text or option.is_alt_chord(mods):  # Alt+Shift+/ is not Alt+?
+        # Alt+Shift+/ is not Alt+?. Space and keypad digits have only their text.
+        is_named = option.is_alt_chord(mods) and UnshiftedCodepoint.of(key, "")
+        if not text or is_named:
             return "", mods
         spent = option.spent_typing(mods)
         self._typed[key] = (text, spent)
