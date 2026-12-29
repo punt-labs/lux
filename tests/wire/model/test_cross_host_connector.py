@@ -507,9 +507,9 @@ class _RemoteDisplay:
         context = _display_context(ca, tmp_path)
         self._listener = LoopbackListener(CrossHostListener(context))
         self._accepted: list[ssl.SSLSocket] = []
-        self.endpoint = CrossHostEndpoint(
-            "localhost", self._listener.port, _hub_context(ca, tmp_path)
-        )
+        self.port = self._listener.port
+        self.hub_context = _hub_context(ca, tmp_path)
+        self.endpoint = CrossHostEndpoint("localhost", self.port, self.hub_context)
 
     def next_hub(self) -> ssl.SSLSocket:
         """Accept one dial and run the Ready/Connect exchange on it."""
@@ -599,4 +599,101 @@ class TestALostLink:
             assert link.is_connected
         finally:
             link.close()
+            display.close()
+
+
+class TestADisplayThatKeepsClosing:
+    """A Display that refuses a Hub's name accepts the Connect, then closes."""
+
+    @staticmethod
+    def _dial_and_be_closed(
+        display: _RemoteDisplay, connector: CrossHostConnector
+    ) -> None:
+        closed: list[ssl.SSLSocket] = []
+
+        def serve() -> None:
+            sock = display.next_hub()
+            sock.close()
+            closed.append(sock)
+
+        server = threading.Thread(target=serve)
+        server.start()
+        try:
+            connector.dial(connect_timeout=5.0).sock.close()
+        finally:
+            server.join(10)
+        assert closed
+
+    @staticmethod
+    def _connector(display: _RemoteDisplay, now: list[float]) -> CrossHostConnector:
+        return CrossHostConnector(
+            host="localhost",
+            port=display.port,
+            ssl_context=display.hub_context,
+            name="lux-mcp",
+            clock=lambda: now[0],
+        )
+
+    def test_immediate_closes_are_explained_once_and_backed_off(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        now = [100.0]
+        connector = self._connector(display, now)
+        held: list[str] = []
+        try:
+            for _ in range(3):
+                self._dial_and_be_closed(display, connector)
+                now[0] += 0.2
+            for _ in range(4):
+                with pytest.raises(DisplayNotConnectedError) as refusal:
+                    connector.dial(connect_timeout=5.0)
+                held.append(str(refusal.value))
+                now[0] += 0.2
+                if "refused this Hub" not in held[-1]:
+                    break
+            for _ in range(3):
+                now[0] += 60.0
+                self._dial_and_be_closed(display, connector)
+                now[0] += 0.2
+                with pytest.raises(DisplayNotConnectedError):
+                    connector.dial(connect_timeout=5.0)
+        finally:
+            display.close()
+        assert HubId.current().hostname in held[0]
+        assert "certificate" in held[0]
+        hints = [
+            r.getMessage()
+            for r in caplog.records
+            if r.levelno >= 30 and "refused this Hub" in r.getMessage()
+        ]
+        assert len(hints) == 1
+
+    def test_a_connection_that_lasted_is_redialled_at_once(
+        self, tmp_path: Path
+    ) -> None:
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        now = [100.0]
+        connector = self._connector(display, now)
+        try:
+            for _ in range(5):
+                self._dial_and_be_closed(display, connector)
+                now[0] += 30.0
+        finally:
+            display.close()
+
+    def test_a_terminal_link_is_never_paced(self, tmp_path: Path) -> None:
+        # Each terminal session ends its link, so quick redials are its normal use.
+        display = _RemoteDisplay(CertificateAuthority.create(), tmp_path)
+        connector = CrossHostConnector(
+            host="localhost",
+            port=display.port,
+            ssl_context=display.hub_context,
+            name="lux-hub-terminal",
+            kind="terminal",
+        )
+        try:
+            for _ in range(5):
+                self._dial_and_be_closed(display, connector)
+        finally:
             display.close()

@@ -4648,3 +4648,6 @@
 {"ts":"2026-12-29T04:52:51Z","commit":"ea8b1947b","source":null,"files_scored":1589,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/hub/terminal_tunnel.py":{"avg_params":[1.21,1.13],"max_complexity":[5.0,6.0],"complexity_excess":[0.0,1.0],"module_size":[193.0,212.0]}},"removed":[]}
 {"ts":"2026-12-29T04:52:53Z","commit":"ea8b1947b","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-29T04:52:54Z","commit":"ea8b1947b","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-29T04:54:24Z","commit":"ff4025d62","source":null,"files_scored":1589,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/hub/cross_host_connector.py":{"avg_params":[2.0,1.7],"module_size":[97.0,165.0]}},"removed":[]}
+{"ts":"2026-12-29T04:54:25Z","commit":"ff4025d62","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-29T04:54:26Z","commit":"ff4025d62","source":null,"files_scored":24,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
