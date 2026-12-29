@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from punt_lux.display.glfw_loader import GlfwLibrary
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @final
@@ -46,6 +49,10 @@ class GlfwWindow:
     def is_focused(self) -> bool:
         """Return whether the desktop is typing into the window."""
         return bool(self._library.window_attrib(self._address, self._GLFW_FOCUSED))
+
+    def observe_keys(self, observe: Callable[[int, int], None]) -> object:
+        """Show ``observe`` the window's key events; keep what this returns."""
+        return self._library.observe_keys(self._address, observe)
 
     def set_decorated(self, *, decorated: bool) -> None:
         """Toggle the window's title-bar decoration."""

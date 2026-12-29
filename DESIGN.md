@@ -12958,12 +12958,15 @@ even know whether keys were typed while it was not running.
 4. A newly ready screen takes no keys for its first two frames.
 5. Each pause is one terminal's. Only Ctrl+Shift+Space resumes it, while it has
    the keyboard and is ready, and only once every key is up. It never resumes
-   another terminal. Nothing is buffered or replayed. A chord shorter than a
-   frame still counts: ImGui can hand one frame both the Space press and the
-   release of Ctrl and Shift, so modifiers let go in that frame are read as
-   part of it, unless the frame also carries a space character, which says Ctrl
-   was already up when Space went down.
+   another terminal. Nothing is buffered or replayed.
 6. A screen being sent again on the same stream stays up and takes input.
+7. Every key press is read with the modifiers it was struck with. ImGui reads
+   them as they stand when a frame is drawn, so a chord let go within a frame
+   read as its bare key, which reached a shell, and a modifier let go before a
+   press could not be told from one let go after it. `KeyOrder` watches GLFW's
+   events ahead of ImGui's backend and, before a modifier change that follows a
+   press, queues a key of no meaning twice, which makes ImGui take the change in
+   the next frame.
 
 The model is `docs/specs/terminal_input_hold.tex`.
 
@@ -12973,7 +12976,8 @@ terminal that lost the key:* typing can move to another shell mid-command.
 *One chord for every paused terminal:* it releases a line the user has not
 looked at; a two-pane lab run delivered Enter to the second shell that way.
 *A resume button:* Space or Enter on a focused button would resume by accident.
-*Pause after a restart only if a key is seen:* keys pressed while no window
+*Count modifiers let go in the press's frame:* a frame does not say whether
+Shift rose before or after Space. *Pause after a restart only if a key is seen:* keys pressed while no window
 exists are never seen. *Key pauses by Hub process:* a Hub restart re-judges every terminal older than
 the Display, pausing idle shells, and forgets the pause on one opened after the
 Display. *A record on the Display of the terminals it showed:* a

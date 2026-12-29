@@ -61,3 +61,46 @@ def test_is_current_asks_for_this_threads_context(
     monkeypatch.setattr(ctypes, "CDLL", _FakeGlfw)
 
     assert GlfwWindow(address).is_current() is current
+
+
+class _KeyGlfw:
+    """A libglfw holding one key callback, as the backend leaves it."""
+
+    def __init__(self, seen: list[tuple[str, int]]) -> None:
+        signature = ctypes.CFUNCTYPE(None, ctypes.c_void_p, *[ctypes.c_int] * 4)
+
+        def backend(_w: int, key: int, _s: int, _a: int, _m: int) -> None:
+            seen.append(("backend", key))
+
+        self.installed: Any = signature(backend)
+        self.glfwSetKeyCallback = self._setter()
+
+    def _setter(self) -> Any:
+        def call(_window: object, callback: Any) -> int | None:
+            previous, self.installed = self.installed, callback
+            return ctypes.cast(previous, ctypes.c_void_p).value
+
+        return call
+
+
+def test_keys_are_observed_before_the_callback_already_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[str, int]] = []
+    library = _KeyGlfw(seen)
+    backend = library.installed  # kept alive, as its owner keeps it
+
+    def load(_name: str, mode: int = 0) -> _KeyGlfw:
+        return library
+
+    def observe(key: int, _action: int) -> None:
+        seen.append(("observed", key))
+
+    monkeypatch.setattr(ctypes, "CDLL", load)
+
+    callback = GlfwWindow(1).observe_keys(observe)
+    library.installed(None, 257, 0, 1, 0)
+
+    assert seen == [("observed", 257), ("backend", 257)]
+    assert callback is library.installed
+    assert backend is not None

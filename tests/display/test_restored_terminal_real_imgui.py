@@ -18,6 +18,7 @@ from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.terminal.snapshot import encode_binary, snapshot_version, tracked_terminal
 from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.stream.frames import Frame, FrameKind
+from tests.display.glfw_keyboard import GlfwKeyboard
 from tests.display.real_imgui_popups import OTHER_HUB, RealImguiPopups
 from tests.display.test_room_naming_real_imgui import press, type_text
 
@@ -34,6 +35,7 @@ class _Display:
         self, imgui_display: RealImguiPopups, patch: pytest.MonkeyPatch
     ) -> None:
         self.imgui, self._patch = imgui_display, patch
+        self.keyboard = GlfwKeyboard()
         self._now = 1000.0
         self._born: dict[str, float] = {}
         self._sent: dict[str, list[Frame]] = {}
@@ -125,32 +127,16 @@ class _Display:
             io.add_key_event(imgui.Key.space, down)
             self.imgui.frames(4)
 
-    def short_resume(self) -> None:
-        """Send a chord over before the frame that shows Space: modifiers up first."""
-        io = imgui.get_io()
-        for key in (imgui.Key.mod_ctrl, imgui.Key.mod_shift):
-            io.add_key_event(key, True)
-        self.imgui.frames(1)
-        io.add_key_event(imgui.Key.space, True)
-        for key in (imgui.Key.mod_ctrl, imgui.Key.mod_shift):
-            io.add_key_event(key, False)
-        io.add_key_event(imgui.Key.space, False)
-        self.imgui.frames(4)
+    def keys(self, events: str) -> None:
+        """Deliver ``events``, drawing a frame at each ``|``, then a few more."""
+        for batch in events.split("|"):
+            self.keyboard.send(batch)
+            self.imgui.frames(1)
+        self.imgui.frames(6)
 
-    def space_after(self, *lifted: imgui.Key) -> None:
-        """Lift ``lifted`` and type a space, all within one frame."""
-        io = imgui.get_io()
-        for key in (imgui.Key.mod_ctrl, imgui.Key.mod_shift):
-            io.add_key_event(key, True)
-        self.imgui.frames(1)
-        for key in lifted:
-            io.add_key_event(key, False)
-        io.add_key_event(imgui.Key.space, True)
-        io.add_input_character(ord(" "))
-        self.imgui.frames(1)
-        for key in (imgui.Key.mod_ctrl, imgui.Key.mod_shift, imgui.Key.space):
-            io.add_key_event(key, False)
-        self.imgui.frames(4)
+    def short_resume(self) -> None:
+        """Let go of the chord before the frame that shows Space."""
+        self.keys("+ctrl +shift | +space -ctrl -shift -space")
 
     def typed(self, name: str) -> bytes:
         sent = self._sent.setdefault(name, [])
@@ -215,14 +201,47 @@ def test_a_chord_shorter_than_a_frame_resumes_and_sends_nothing(
 
 
 @pytest.mark.parametrize(
-    "lifted",
-    [(imgui.Key.mod_ctrl, imgui.Key.mod_shift), (imgui.Key.mod_ctrl,)],
-    ids=["both", "ctrl-only"],
+    "events",
+    [
+        "+ctrl +shift | +space -space -shift -ctrl",
+        "+shift +ctrl | +space -ctrl -shift -space",
+        "+ctrl +shift | +space -shift -ctrl -space",
+        "+ctrl +shift +space -ctrl -shift -space",
+    ],
 )
-def test_a_space_typed_as_the_modifiers_lift_does_not_resume(
-    desk: _Display, lifted: tuple[imgui.Key, ...]
+def test_space_struck_under_both_modifiers_resumes(desk: _Display, events: str) -> None:
+    desk.keys(events)
+
+    desk.type()
+
+    assert desk.typed("old") == b"ab\r"
+
+
+@pytest.mark.parametrize(
+    "events",
+    [
+        "+ctrl +shift | -shift +space -space -ctrl",
+        "+ctrl +shift | -ctrl +space -space -shift",
+        "+ctrl +shift | -shift -ctrl +space -space",
+        "+ctrl +shift -shift +space -space -ctrl",
+        "+space +ctrl +shift -space -shift -ctrl",
+        "+ctrl +space +shift -space -shift -ctrl",
+        "+shift | +space +ctrl -space -ctrl -shift",
+    ],
+    ids=[
+        "shift-up-first",
+        "ctrl-up-first",
+        "both-up-first",
+        "shift-up-first-in-one-frame",
+        "space-first",
+        "space-before-shift",
+        "space-before-ctrl",
+    ],
+)
+def test_space_struck_without_both_modifiers_does_not_resume(
+    desk: _Display, events: str
 ) -> None:
-    desk.space_after(*lifted)
+    desk.keys(events)
 
     desk.type()
 

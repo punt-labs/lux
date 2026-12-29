@@ -11,13 +11,7 @@ from typing import Self, final
 
 from imgui_bundle import imgui
 
-from punt_lux.display.terminal.keymap import (
-    CTRL,
-    KEYMAP,
-    SHIFT,
-    released_mods,
-    terminal_mods,
-)
+from punt_lux.display.terminal.keymap import CTRL, KEYMAP, SHIFT, terminal_mods
 
 __all__ = ["InputHold"]
 
@@ -70,19 +64,9 @@ class InputHold:
 
     @staticmethod
     def _is_resume_chord() -> bool:
-        """Return whether Space went down this frame under Ctrl+Shift.
-
-        A chord shorter than a frame has let go of its modifiers by the time the
-        frame is read, so those let go in it count too. A space character then
-        says Ctrl was already up when Space went down.
-        """
-        if not imgui.is_key_pressed(imgui.Key.space, repeat=False):
-            return False
-        held = terminal_mods()
-        if held == CTRL | SHIFT:
-            return True
-        return held | released_mods() == CTRL | SHIFT and ord(" ") not in list(
-            imgui.get_io().input_queue_characters
+        """Return whether Ctrl+Shift+Space went down this frame."""
+        return terminal_mods() == CTRL | SHIFT and imgui.is_key_pressed(
+            imgui.Key.space, repeat=False
         )
 
     @staticmethod
