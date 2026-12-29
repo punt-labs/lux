@@ -359,7 +359,10 @@ class CrossHostListener:
             logger.debug("cross-host accept() failed: %s", exc)
             return
         if len(self._pending) >= self._max_pending:
-            logger.warning(
+            # One key for every peer: an unauthenticated machine must not
+            # be able to fill the log.
+            self._refusals.report(
+                "pending set full",
                 "cross-host pending-handshake set full (%d); refusing new peer",
                 self._max_pending,
             )

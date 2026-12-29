@@ -571,6 +571,28 @@ class TestPendingCap:
         finally:
             listener.shutdown()
 
+    def test_a_full_pending_set_is_reported_once_however_many_are_refused(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ca = CertificateAuthority.create()
+        listener = CrossHostListener(_server_context(ca, tmp_path), max_pending=1)
+        peers: list[socket.socket] = []
+        try:
+            port = _free_port()
+            listener.setup("127.0.0.1", port)
+            for _ in range(4):
+                peers.append(socket.create_connection(("127.0.0.1", port)))
+                _accept_one(listener)
+        finally:
+            for peer in peers:
+                peer.close()
+            listener.shutdown()
+
+        warnings = [
+            r.getMessage() for r in caplog.records if r.levelno == logging.WARNING
+        ]
+        assert sum("pending-handshake set full" in m for m in warnings) == 1
+
 
 class TestShutdown:
     def test_shutdown_closes_the_listening_and_pending_sockets(
