@@ -83,6 +83,9 @@ class WidgetState:
     # (``TreeFilter``). Display-local objects, kept across a re-push.
     TREE_FOLLOW_SUFFIX: ClassVar[str] = ":tree_follow"
     TREE_FILTER_SUFFIX: ClassVar[str] = ":tree_filter"
+    # Where a document was last asked to start (``HeadingArrival``), kept across
+    # a re-push so the same request never takes the reader back.
+    ARRIVAL_SUFFIX: ClassVar[str] = ":heading_arrival"
     # Whether this scene is stacked with others in its frame; never observable.
     STACKED_SUFFIX: ClassVar[str] = ":stacked"
 
@@ -103,6 +106,7 @@ class WidgetState:
         TREE_FOLLOW_SUFFIX,  # view state, never on the wire
         TREE_FILTER_SUFFIX,  # view state, never on the wire
         STACKED_SUFFIX,  # frame composition, not the user's doing
+        ARRIVAL_SUFFIX,  # view state, never on the wire
     )
     # The commit queue's bookkeeping (pending carriers, expected Hub value, idle
     # count, replaced count, drop-announced flag): durable across a re-push but
@@ -183,6 +187,11 @@ class WidgetState:
             return
         for suffix in ("", *self._ALL_SUFFIXES):
             self._state.pop(f"{element_id}{suffix}", None)
+
+    def forget_arrivals(self) -> None:
+        """Forget which headings were gone to, so each document goes again."""
+        for key in [k for k in self._state if k.endswith(self.ARRIVAL_SUFFIX)]:
+            del self._state[key]
 
     def reset_session_slots(self) -> None:
         """Discard every per-render-session slot.

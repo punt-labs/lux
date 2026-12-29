@@ -6,24 +6,29 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from functools import partial
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.client.end_server import EndServer
-from punt_lux.kernel.checkout_roll import CheckoutRoll
 from punt_lux.kernel.enabled_checkouts import EnabledCheckouts
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
-from .browser_state import BrowserState
-from .checkout_entry import CheckoutEntry
 from .click_queue import ClickQueue
 from .files_hub import FilesHub, HubRefusedError
+from .menu_roots import MenuRoots
+from .open_refused import OpenRefusedError
+from .open_service import OpenService
 from .press import Press
-from .remembered_view import RememberedView
 from .repository_browser import RepositoryBrowser
 from .repository_discovery import RepositoryDiscovery
+from .topics import Topic
 from .trouble_log import TroubleLog
+
+if TYPE_CHECKING:
+    from .checkout_entry import CheckoutEntry
+    from .open_target import Arrival, OpenTarget
 
 __all__ = ["FilesDaemon"]
 
@@ -40,39 +45,47 @@ class FilesDaemon:
     read never holds up the connection.
     """
 
-    _checkouts: EnabledCheckouts
-    _state: BrowserState
+    _roots: MenuRoots
     _hub: FilesHub
     _discovery: RepositoryDiscovery
     _queue: ClickQueue
     _browsers: dict[str, RepositoryBrowser]  # by scene id
-    _registered: dict[str, str]  # scene id -> the label the Hub was given
+    # scene id -> the label and removability the Hub was given
+    _registered: dict[str, tuple[str, bool]]
+    _opening: OpenService
+    _is_serving: bool  # the Hub knows this daemon opens paths
     _listening: TroubleLog
+    _offering: TroubleLog
     _syncing: TroubleLog
     _failing: dict[str, TroubleLog]  # by scene id
     __slots__ = (
         "_browsers",
-        "_checkouts",
         "_discovery",
         "_failing",
         "_hub",
+        "_is_serving",
         "_listening",
+        "_offering",
+        "_opening",
         "_queue",
         "_registered",
-        "_state",
+        "_roots",
         "_syncing",
     )
 
     def __new__(cls, home: LuxHome) -> Self:
         """Browse the checkouts listed under ``home``."""
         self = super().__new__(cls)
-        self._checkouts = EnabledCheckouts(home)
-        self._state = BrowserState(home)
+        checkouts = EnabledCheckouts(home)
+        self._roots = MenuRoots(checkouts, home)
         self._hub = FilesHub(EndServer(self._ended))
-        self._discovery = RepositoryDiscovery(self._hub, self._checkouts)
+        self._discovery = RepositoryDiscovery(self._hub, checkouts)
         self._queue = ClickQueue()
+        self._opening = OpenService(self._queue, self._open)
+        self._is_serving = False
         self._browsers, self._registered = {}, {}
         self._listening = TroubleLog(logger, "Listening failed")
+        self._offering = TroubleLog(logger, "Opening paths is not offered")
         self._syncing = TroubleLog(logger, "Menu and frames not up to date")
         self._failing = {}
         return self
@@ -97,7 +110,10 @@ class FilesDaemon:
         while True:
             try:
                 listener = self._hub.listener(
-                    self._clicked, self._published, self._connected
+                    self._clicked,
+                    self._published,
+                    self._connected,
+                    self._opening.serve,
                 )
                 await listener.listen()
             except ProgrammerError:
@@ -130,6 +146,7 @@ class FilesDaemon:
     async def _rejoin(self) -> None:
         """Register again: a Hub just joined may hold no entry and no frame."""
         self._registered.clear()
+        self._is_serving = False
         self._discovery.look_again()
         await self._poll()
 
@@ -146,36 +163,42 @@ class FilesDaemon:
             self._syncing.worked()
 
     async def _sync(self) -> None:
-        """Make the Hub's entries and frames match the enabled checkouts."""
+        """Make the Hub's entries and frames match the enabled and opened roots."""
+        if not self._is_serving:
+            await self._alone(self._offering, self._offer_open)
         await self._discovery.look()
-        roll = await asyncio.to_thread(self._checkouts.current)
-        wanted = self._entries(roll)
+        roots = await asyncio.to_thread(self._roots.read)
+        wanted = roots.entries
         # What cannot be read is left exactly as it is until it can be told.
-        unreadable = {
-            RepositoryBrowser.scene_id_for(found.checkout.root): found.error
-            for found in roll.unreadable
-        }
         live = await self._hub.scenes()
         held = self._browsers.keys() | self._registered.keys() | live
-        for gone in held - set(wanted):
-            await self._alone(gone, partial(self._drop, gone))
+        # Until the opened roots are read, one of them may look unwanted.
+        for gone in held - set(wanted) if roots.is_complete else ():
+            await self._alone(self._trouble(gone), partial(self._drop, gone))
         for scene_id, entry in wanted.items():
-            if (error := unreadable.get(scene_id)) is not None:
+            if (error := roots.unreadable.get(scene_id)) is not None:
                 self._trouble(scene_id).failed(error)
                 continue
+            browser = self._browser(scene_id, entry)
+            browser.offer_removal(is_removable=scene_id in roots.only_opened)
             job = partial(self._serve, scene_id, entry, is_live=scene_id in live)
-            await self._alone(scene_id, job)
+            await self._alone(self._trouble(scene_id), job)
 
-    async def _alone(self, scene_id: str, job: Callable[[], Awaitable[None]]) -> None:
-        """Run one checkout's part, so its failure stops no other's."""
-        trouble = self._trouble(scene_id)
+    async def _offer_open(self) -> None:
+        await self._hub.serve_open()
+        self._is_serving = True
+
+    async def _alone(
+        self, trouble: TroubleLog, job: Callable[[], Awaitable[None]]
+    ) -> None:
+        """Run one part of a sync, so its failure stops no other."""
         try:
             await job()
         except ProgrammerError:
             raise
         except Exception as error:
             trouble.failed(error)
-            logger.debug("A checkout is not up to date", exc_info=True)
+            logger.debug("Part of a sync failed", exc_info=True)
         else:
             trouble.worked()
 
@@ -203,31 +226,89 @@ class FilesDaemon:
         if is_live:
             await asyncio.to_thread(browser.hold)
         await asyncio.to_thread(browser.flush)
-        if self._registered.get(scene_id) == entry.label:
+        listed = (entry.label, browser.is_removable)
+        if self._registered.get(scene_id) == listed:
             return
         await self._hub.register(scene_id, entry.label)
         if browser.is_open or (is_live and not browser.is_closed):
             if not is_live:
                 await self._hub.forget(scene_id)
             await self._show(browser)
-        self._registered[scene_id] = entry.label
-
-    @staticmethod
-    def _entries(roll: CheckoutRoll) -> dict[str, CheckoutEntry]:
-        """Name each checkout that is, or may be, enabled, by its scene id."""
-        return {
-            RepositoryBrowser.scene_id_for(entry.root): entry
-            for entry in CheckoutEntry.naming(roll.known)
-        }
+        self._registered[scene_id] = listed
 
     def _browser(self, scene_id: str, entry: CheckoutEntry) -> RepositoryBrowser:
         if scene_id not in self._browsers:
-            memory = RememberedView(self._state, entry.root)
+            memory = self._roots.view_of(entry.root)
             self._browsers[scene_id] = RepositoryBrowser(entry.root, memory)
         return self._browsers[scene_id]
 
-    async def _show(self, browser: RepositoryBrowser) -> None:
-        await self._hub.show(await asyncio.to_thread(browser.request))
+    async def _show(
+        self,
+        browser: RepositoryBrowser,
+        origin: TerminalOrigin | None = None,
+        *,
+        heading: str = "",
+        is_worth_a_look: bool = False,
+    ) -> None:
+        request = await asyncio.to_thread(
+            browser.request, heading=heading, is_worth_a_look=is_worth_a_look
+        )
+        await self._hub.show(request, origin)
+
+    async def _open(self, target: OpenTarget, origin: TerminalOrigin) -> Arrival:
+        """Show ``target``, leaving a window the person has where it is.
+
+        Raises:
+            OpenRefusedError: it was not shown.
+        """
+        roots = await asyncio.to_thread(self._roots.read, frozenset({target.root}))
+        scene_id = RepositoryBrowser.scene_id_for(target.root)
+        entry = roots.entries[scene_id]
+        is_listed = scene_id in self._registered
+        browser = self._browser(scene_id, entry)
+        browser.rename(entry.label)
+        browser.offer_removal(is_removable=scene_id in roots.only_opened)
+        before = await asyncio.to_thread(browser.mark)
+        try:
+            return await self._present(browser, entry.label, target, origin)
+        except OpenRefusedError:
+            if not is_listed:
+                self._browsers.pop(scene_id, None)
+            raise
+        except HubRefusedError as error:
+            await asyncio.to_thread(browser.return_to, before)
+            undo = partial(self._retract, browser, is_listed=is_listed)
+            await self._alone(self._trouble(scene_id), undo)
+            raise OpenRefusedError.unshown() from error
+
+    async def _present(
+        self,
+        browser: RepositoryBrowser,
+        label: str,
+        target: OpenTarget,
+        origin: TerminalOrigin,
+    ) -> Arrival:
+        scene_id = browser.scene_id
+        live = scene_id in await self._hub.scenes()
+        is_on_screen = live and not browser.is_closed
+        arrival = await asyncio.to_thread(browser.open_at, target)
+        await self._hub.register(scene_id, label)
+        self._registered[scene_id] = (label, browser.is_removable)
+        if not is_on_screen:
+            # Never shown, or closed: removing first lets the show open it.
+            await self._hub.forget(scene_id)
+        # The Display dots a new window itself; one already there needs asking.
+        await self._show(
+            browser, origin, heading=arrival.heading, is_worth_a_look=is_on_screen
+        )
+        return arrival
+
+    async def _retract(self, browser: RepositoryBrowser, *, is_listed: bool) -> None:
+        """Undo a refused open: take down what is new, or show the old page."""
+        if not is_listed:
+            await self._drop(browser.scene_id)
+        elif browser.scene_id in await self._hub.scenes() and not browser.is_closed:
+            await self._show_again(browser)
 
     async def _chosen(self, callback: str) -> None:
         if (browser := self._browsers.get(callback)) is None:
@@ -239,8 +320,8 @@ class FilesDaemon:
         """Remember the close, then take the frame down: the Hub leaves that to us."""
         if frame_id not in self._browsers:
             # A close owed from before a restart can arrive ahead of the first sync.
-            roll = await asyncio.to_thread(self._checkouts.current)
-            if (entry := self._entries(roll).get(frame_id)) is not None:
+            roots = await asyncio.to_thread(self._roots.read)
+            if (entry := roots.entries.get(frame_id)) is not None:
                 self._browser(frame_id, entry)
         if (browser := self._browsers.get(frame_id)) is not None:
             await asyncio.to_thread(browser.close)
@@ -250,16 +331,26 @@ class FilesDaemon:
         browser = self._browsers.get(press.scene_id)
         if browser is None or browser.is_closed:
             return
+        if press.topic is Topic.REMOVE:
+            await self._remove(press.scene_id, browser)
+            return
         before = await asyncio.to_thread(browser.place)
-        is_changed = await asyncio.to_thread(press.apply, browser)
+        heading = await asyncio.to_thread(press.apply, browser)
         await asyncio.to_thread(browser.hold)
-        if not is_changed:
+        if heading is None:
             return
         try:
-            await self._show(browser)
+            await self._show(browser, heading=heading)
         except HubRefusedError:
             await asyncio.to_thread(browser.return_to, before)
             await self._show_again(browser)
+
+    async def _remove(self, scene_id: str, browser: RepositoryBrowser) -> None:
+        """Take an opened root off the menu and its frame down."""
+        if not browser.is_removable:
+            return
+        await asyncio.to_thread(browser.release)
+        await self._drop(scene_id)
 
     async def _show_again(self, browser: RepositoryBrowser) -> None:
         try:

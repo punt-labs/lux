@@ -175,3 +175,24 @@ def test_a_chosen_link_to_an_outside_folder_is_refused(
     with pytest.raises(OpenRefusedError) as refused:
         LinkTarget.from_path(repo, "out")
     assert str(refused.value) == "Not opened: out points outside this repository."
+
+
+@pytest.mark.parametrize(
+    ("href", "words"),
+    [
+        ("../x", "Not opened: ../x is outside this folder."),
+        ("out", "Not opened: out points outside this folder."),
+    ],
+)
+def test_a_plain_folder_is_not_called_a_repository(
+    tmp_path: Path, href: str, words: str
+) -> None:
+    folder = tmp_path / "notes"
+    folder.mkdir()
+    (tmp_path / "secret").write_text("s")
+    (folder / "out").symlink_to(tmp_path / "secret")
+
+    with pytest.raises(OpenRefusedError) as refused:
+        LinkTarget.from_link(folder, "a.md", href)
+
+    assert str(refused.value) == words

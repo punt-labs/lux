@@ -1,33 +1,168 @@
 mission_id: m-2026-12-29-001
 status: closed
-type: investigate
-created_at: "2026-12-29T02:23:18Z"
-updated_at: "2026-12-29T02:28:27Z"
-closed_at: "2026-12-29T02:28:27Z"
+type: implement
+created_at: "2026-12-29T01:49:19Z"
+updated_at: "2026-12-29T03:11:28Z"
+closed_at: "2026-12-29T03:11:28Z"
 leader: claude
-worker: claude
+worker: rmh
 evaluator:
-    handle: adb
-    pinned_at: "2026-12-29T02:23:18Z"
-    hash: b04aaba4a6eca42b9837d82965aaa21173054a64035701dfd4151fcbf5d8a9ba
+    handle: djb
+    pinned_at: "2026-12-29T01:49:19Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
 inputs:
-    ticket: PL-647
+    ticket: PL-2748
 write_set:
-    - .tmp/spike/lux-app-identity/research.md
+    - packages/punt-lux-files/
+    - packages/punt-lux-client/src/punt_lux/client/
+    - packages/punt-lux-client/src/punt_lux/wire/ops/
+    - packages/punt-lux-client/src/punt_lux/wire/operations/files_requests.py
+    - packages/punt-lux-client/src/punt_lux/wire/operations/files_results.py
+    - packages/punt-lux-client/src/punt_lux/wire/operations/service_requests.py
+    - packages/punt-lux-client/src/punt_lux/wire/operations/__init__.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/relay_frames.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/terminal_origin.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/identity_headers.py
+    - src/punt_lux/hub/client_calls.py
+    - src/punt_lux/hub/ws_listen.py
+    - src/punt_lux/hub/owner_legs.py
+    - src/punt_lux/hub/owner_end_relay.py
+    - src/punt_lux/operations/services.py
+    - src/punt_lux/operations/files.py
+    - src/punt_lux/operations/launchers.py
+    - src/punt_lux/operations/facade.py
+    - src/punt_lux/commands/
+    - src/punt_lux/tools/__init__.py
+    - src/punt_lux/tools/files_tools.py
+    - src/punt_lux/rest/
+    - tests/files/
+    - tests/client/
+    - tests/operations/
+    - tests/hub/test_client_calls.py
+    - tests/hub/test_ws_listen.py
+    - tests/hub/test_mcp_transport.py
+    - tests/wire/model/messages/test_request_frames.py
+    - tests/test_files_open_doors.py
+    - .punt-labs/oo-ratchet/
 success_criteria:
-    - every claim carries its source, or is marked as unproven
-    - at least three approaches compared, each with its known failures
-    - a numbered list of questions for the spike, the riskiest first
+    - lux-files open <folder> and one files_open MCP call open a folder that is not a repository, with its files listed, a preview, and nothing written into it
+    - The caller is told it was shown, or in one plain sentence why not, for a missing path, an unreadable path, the home folder and Files not running
+    - Opening what is already open changes its page in place and never raises, undocks, moves or focuses it; Back returns to the earlier page
+    - A window opened for an agent or a command opens in the Room of the terminal that asked, proved on the demo stack
+    - An opened folder keeps its menu entry across a restart of Files until its Remove from menu button is pressed
 budget:
     rounds: 2
     reflection_after_each: true
-    minutes: 60
-current_round: 1
+    minutes: 120
+current_round: 2
 round_decisions:
     version: 1
-    entries: []
-context: |-
-    Research lux-app-identity. Search quarry and DESIGN.md first, then primary sources: vendor documentation, and the source of projects that solved the same problem. List every way to do it, what each one breaks, and every question that only running code can answer. Write no product code.
+    entries:
+        - id: 89ac6954c6aba4ec8a232244d59779f9
+          round: 1
+          created_at: "2026-12-29T03:00:36Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2748: open any folder or file in the Files window by path, from a command and from an agent.
+    Worktree: <repo>/.claude/worktrees/files-open, branch feat/files-open.
 
-    Work in <repo>/.tmp/worktrees/lux-app (branch feat/lux-app-identity). PL-647: on macOS the Dock and Cmd-Tab must show the Display as "Lux" with a Lux icon; the operator rates this as a polish problem that matters. DES-066 is obsolete (2026-12-20): no menu bar app, the Display stays a normal Dock app. Proven on 2026-12-28 on macOS 26 with uv Python 3.14: a shell script in Lux.app that execs the venv python is still called "python"; a symlink to, or a copy of, the interpreter at Lux.app/Contents/MacOS/Lux is called "Lux" with the bundle's identifier. PL-1692/PL-1907: name changes at run time caused notification storms that froze the Display, so never rename the app at run time. Must keep: launchd supervision (KeepAlive on failure), ps showing luxd-display, install through uv tool and Homebrew, lux display install/restart/uninstall, a working Display when the bundle cannot be made. Linux is PL-1990, not this run. Commit locally only; never push. Never touch the operator's Lux, Dock preferences or LaunchAgents.
-pipeline: lux-app-identity
+    READ FIRST: in DESIGN.md DES-107 (the relayed request), DES-087, DES-112 (MCP descriptions), DES-065 and
+    DES-088 (who owns visibility), DES-147 (Rooms), DES-157, DES-158, DES-161; docs/architecture/repo-files.md
+    in full. The design is ratified by the operator; do not reopen it. You decide classes and modules.
+
+    ROUTE. Files registers a service named files and serves one operation, open, over the DES-107 relay.
+    Follow the terminal launcher family as the pattern for the command class, operation, REST route, library
+    call and MCP tool. No topic round trip, no new mechanism. The Hub keeps no Files state. The new MCP tool
+    is files_open(path); its description obeys DES-112. The shell command is lux-files open <path>, which
+    makes a relative path absolute against the caller's folder and expands ~, then asks through the Hub.
+    Requests are served on the daemon's one queue, in order with clicks.
+
+    GENERAL RULE FROM THE OPERATOR: anything an agent does lands in the Room the agent is in, or the Room on
+    screen when that is unknown. So the Hub adds the asking terminal (TerminalOrigin, from the caller's scope)
+    to EVERY relayed request, not only this one, and the client library lets a program show a frame on behalf
+    of that terminal. The origin is attribution only (DES-147): it chooses a Room, is never logged and never
+    authorises anything. A client built before the field existed must keep working, and so must the handlers
+    of vox and z-spec, which take (service, operation, payload).
+
+    WHICH FOLDER. A path in a git checkout or linked worktree uses that checkout as root, and the same scene
+    as its menu entry when it has one; Lux need not be enabled there. Otherwise a folder is its own root and a
+    file's root is its folder. A file opens selected in the tree. The home folder, and a file directly in it,
+    stay refused with a clear sentence. Keep every containment check RootedFiles gives.
+
+    PLAIN FOLDERS. List them without git: hidden names left out, folder symlinks not followed, at most 5000
+    files with a line saying the list is cut, unreadable folders noted as today, and the same 10 second limit.
+    Naming a hidden file opens that one file. The walk must not block the listen connection.
+
+    ALREADY OPEN. An agent never controls the Display. If the frame is open, docked, or in another Room, show
+    the new page into it and nothing else. If the person closed it or never opened it, remove then show, as
+    DES-158 decision 3 allows. A later unit adds a dot; leave one obvious place for it.
+
+    MENU. An opened folder or repository gets a menu entry that lasts until removed, saved like today's state.
+    _sync drops scenes it does not want, so opened roots must be among the wanted. A window whose root is there
+    only because it was opened gets a Remove from menu button; closing the window does not remove the entry.
+    A saved root that has gone missing must not break the others.
+
+    NOT NOW: headings (path#heading), the dot, skills, opening from another machine. A file whose real name
+    holds a # must open.
+
+    DEMO. One demo stack, --state .tmp/open.json, and lux-files run against it with its private HOME, as
+    tests/files/rig.py does. Use a realistic folder: album folders with mp3, png and txt files. Read the
+    pictures: the folder open, a file selected, the cut list, the Remove button. Time a click and an open on a
+    5000 file folder before and after.
+    First commit within 30 minutes: the command and tool opening a plain folder. Budget 120 minutes.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

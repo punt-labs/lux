@@ -58,15 +58,16 @@ class BrowserState:
         Raises:
             OSError: the file cannot be read, or damage cannot be set aside.
         """
-        try:
-            views, bad = self._stored()
-        except (ValueError, RecursionError):
-            views, bad = {}, ("the whole file",)
-        if bad:
-            # Look again under the lock: a writer may have replaced it since.
-            with self._locked():
-                views = self._recovered()
-        return views.get(str(checkout), CheckoutView())
+        return self._views().get(str(checkout), CheckoutView())
+
+    def opened(self) -> frozenset[Path]:
+        """Return the folders that were opened by path and not removed since.
+
+        Raises:
+            OSError: the file cannot be read, or damage cannot be set aside.
+        """
+        views = self._views()
+        return frozenset(Path(name) for name, view in views.items() if view.is_opened)
 
     def save(self, checkout: Path, view: CheckoutView) -> None:
         """Remember ``view`` for ``checkout``.
@@ -76,6 +77,17 @@ class BrowserState:
         """
         with self._locked():
             self._replace(self._recovered() | {str(checkout): view})
+
+    def _views(self) -> dict[str, CheckoutView]:
+        try:
+            views, bad = self._stored()
+        except (ValueError, RecursionError):
+            views, bad = {}, ("the whole file",)
+        if not bad:
+            return views
+        # Look again under the lock: a writer may have replaced it since.
+        with self._locked():
+            return self._recovered()
 
     def _recovered(self) -> dict[str, CheckoutView]:
         try:
@@ -129,7 +141,11 @@ class BrowserState:
     def _replace(self, views: dict[str, CheckoutView]) -> None:
         document = {
             "version": _VERSION,
-            "checkouts": {folder: view.to_json() for folder, view in views.items()},
+            "checkouts": {
+                folder: view.to_json()
+                for folder, view in views.items()
+                if view != CheckoutView()  # nothing to remember
+            },
         }
         handle, name = tempfile.mkstemp(dir=self.path.parent, prefix=".files-")
         temporary = Path(name)

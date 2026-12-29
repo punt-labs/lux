@@ -17,6 +17,7 @@ from punt_service import (
     ServiceSpec,
 )
 
+from .browser_state import BrowserState
 from .files_choice import FilesChoice
 from .files_hub import FilesHub
 from .repository_browser import RepositoryBrowser
@@ -135,9 +136,20 @@ class FilesService(ServiceManager):
 
     def _repositories(self) -> str:
         try:
-            count = len(EnabledCheckouts(self._home).current().known)
+            listed = EnabledCheckouts(self._home).current().known
         except OSError as error:
             return f"Its list of repositories cannot be read: {error}"
+        if not listed:
+            return self._opened_folders()
+        count = len(listed)
+        return f"It knows {count} {'repository' if count == 1 else 'repositories'}."
+
+    def _opened_folders(self) -> str:
+        """Say what there is to show when no repository is enabled."""
+        try:
+            count = len(BrowserState(self._home).opened())
+        except OSError as error:
+            return f"Its list of opened folders cannot be read: {error}"
         if count == 0:
             return (
                 "It knows no repositories yet. One is added when a Claude Code "
@@ -145,7 +157,7 @@ class FilesService(ServiceManager):
                 "OpenCode session there connects to Lux, when a tool's panel runs "
                 "there, or when you run `lux enable` there."
             )
-        return f"It knows {count} {'repository' if count == 1 else 'repositories'}."
+        return f"It knows {count} opened {'folder' if count == 1 else 'folders'}."
 
     def _register(self) -> str:
         was_running = self.is_active
@@ -165,7 +177,12 @@ class FilesService(ServiceManager):
         except OSError:  # the Hub's own list of frames still says what to remove
             logger.debug("Checkout list not read", exc_info=True)
             listed = ()
-        known = {RepositoryBrowser.scene_id_for(one.root) for one in listed}
+        roots = {one.root for one in listed}
+        try:  # an opened folder has an entry, with or without a frame
+            roots |= BrowserState(self._home).opened()
+        except OSError:
+            logger.debug("Opened folders not read", exc_info=True)
+        known = {RepositoryBrowser.scene_id_for(root) for root in roots}
         try:
             asyncio.run(FilesHub(EndServer(self._ignore_end)).withdraw(known))
         except OSError:

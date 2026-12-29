@@ -8433,7 +8433,8 @@ Two further problems surfaced in the same discussion.
      against those routes it holds: none of them can make a launcher
      permanent or register one where the owner has not allowed it.
 
-10. **A person's gesture takes focus; an agent's never does.** A frame opened
+10. **A person's gesture takes focus; an agent's never does.** (Replaced by
+    DES-168 decision 5.) A frame opened
     or raised by the user — a menu item, a dock pill, a Windows-menu entry,
     a New terminal — comes to the front and takes keyboard focus, so the user
     can type into what they just asked for. A frame that appears through an
@@ -10636,8 +10637,8 @@ operator wants the Display to behave the same way. Mouse use stays.
 3. Tiling and keyboard shortcuts are Display features, not Hub features.
 4. A new theme makes Lux as minimal as Omarchy.
 5. DES-103 decision 10 (a user-opened frame takes focus, an agent-opened frame
-   never does) is **withdrawn as a rule and is an open question**. Until the
-   operator answers it, every new frame takes focus.
+   never does) is **withdrawn as a rule**. The operator answered the question
+   it left open on 2026-12-28: DES-168 decision 5.
 6. Focus is not a security topic.
 7. A frame with no keyboard input need not take input focus, even with buttons.
 8. Mouse navigation is kept.
@@ -10765,28 +10766,27 @@ Responsibilities, stated by question:
   open. A stationary pointer never reclaims focus after a key moved it, as in
   Hyprland. A click selects too; today's click-to-focus in the terminal view
   stays.
-- *Interim rule for agent-opened frames (decision 10 withdrawn).* Every new frame
+- *Interim rule for agent-opened frames (decision 10 withdrawn), replaced by
+  DES-168 decision 5.* Every new frame
   takes selection focus, whichever path it arrived on. In full screen a new frame
   first leaves full screen. This replaces `FocusRequest`'s "only a user gesture
   ever makes one" (DES-065 R8's focus clause); DES-065's other clause stands,
   because an agent push still never shows, raises or focuses the Display
   *window*. This is a frame-level focus change inside the window the user has
-  open. **Open question for the operator:** whether an agent-opened frame
-  should take focus. The recommendation, which stands until the operator
-  answers: keep Omarchy's behaviour, where every new window takes focus
-  (`focus_on_activate true`).
+  open. The operator has since ruled that a new window takes focus only where
+  the pointer is (DES-168).
 
 **5. Behaviour.**
 
 | Action | Omarchy | Lux | Test that proves it |
 |---|---|---|---|
-| Open | `exec` terminal; new window splits the focused one, lands right/below, takes focus | Same; the key fires the Hub's `Terminals ▸ New ▸ shell` item through its `shortcut`; the frame arrives from the Hub like any frame and `TileLayout.sync` inserts it. Every new frame, terminal or agent's, takes focus (ruling 5) | `tests/display/tiling/test_split_tree.py::test_insert_splits_focused_right_or_below`; `test_tile_layout.py::test_new_frame_takes_focus` |
+| Open | `exec` terminal; new window splits the focused one, lands right/below, takes focus | Same; the key fires the Hub's `Terminals ▸ New ▸ shell` item through its `shortcut`; the frame arrives from the Hub like any frame and `TileLayout.sync` inserts it. Which new frames take focus: DES-168 decision 5 | `tests/display/tiling/test_split_tree.py::test_insert_splits_focused_right_or_below`; `tests/display/test_new_window_keys_real_imgui.py` |
 | Split shape | Side by side when the focused window is wider than tall, else stacked | Same, by the focused tile's rect | `test_split_tree.py::test_split_orientation_follows_tile_aspect` |
 | Close | `killactive`; sibling takes the space | `Ctrl+Shift+W` takes exactly the path × takes: the focused frame's end action through `Frame.end_request()` (DES-109), with whatever confirmation DES-109 gives ×. DES-109 decision 2 gives none ("There is no confirm step"; its alternatives reject a confirm), so on a terminal with a running process the key ends it at once: the Hub relays the end to the terminal helper, which kills the shell. A frame whose end action is `none` docks instead. The tile leaves the tree and the sibling takes the space. Omarchy has no "dock"; Lux has one (DES-103) | `test_split_tree.py::test_remove_gives_space_to_sibling`; `test_tile_layout.py::test_close_runs_end_action_else_docks` |
 | Move focus | `movefocus l/r/u/d`; nothing at an edge | `Ctrl+Shift+arrow` selects the nearest tile in that direction among tiles overlapping the selected one on the other axis; ties go to the most recently selected. Nothing at an edge. Hyprland's own tie-break is internal; this one is pinned by test | `test_split_tree.py::test_neighbour_*`; `test_focus_ring.py::test_tie_goes_to_most_recent` |
 | Swap | `swapwindow l/r/u/d`; the moved window keeps focus | `Ctrl+Shift+Home/End/PageUp/PageDown` (left/right/up/down) swaps the selected leaf with its neighbour; selection stays on the moved frame. The chord differs from Omarchy's (Super+Shift+arrows) because Shift is already in the modifier, and GNOME takes the Alt form (`Ctrl+Shift+Alt+arrows`) on the operator's desktop so it never reaches Lux | `test_split_tree.py::test_swap_exchanges_leaves`; `test_tile_layout.py::test_swap_keeps_selection` |
 | Toggle split | `layoutmsg togglesplit`; flips the parent node | `Ctrl+Shift+J` flips the orientation of the selected tile's parent node; no-op for a single tile | `test_split_tree.py::test_toggle_split_flips_parent_only` |
-| Full screen | `fullscreen, 0`; again restores | `Ctrl+Shift+F`, the chip's full-screen button, or Windows ▸ Full Screen toggles. While full, move, swap, toggle-split and float are ignored; the full-screen frame closing exits full screen. Omarchy opens a new window behind a full-screen one; Lux leaves full screen for it (ruling 5) | `test_tile_layout.py::test_fullscreen_toggle_restores_tiles`; `test_new_frame_exits_fullscreen` |
+| Full screen | `fullscreen, 0`; again restores | `Ctrl+Shift+F`, the chip's full-screen button, or Windows ▸ Full Screen toggles. While full, move, swap, toggle-split and float are ignored; the full-screen frame closing exits full screen. A new window opens behind a full-screen one, as in Omarchy, unless it takes focus (DES-168) | `test_tile_layout.py::test_fullscreen_toggle_restores_tiles`; `test_new_frame_exits_fullscreen` |
 | Float toggle | `togglefloating`; window leaves the tile tree, keeps a floating rect | `Ctrl+Shift+T`, the chip's float button, or Windows ▸ Float moves the selected frame out of the tree (sibling takes the space) and paints it floating; again re-inserts it as a new frame (splits the selected tile). Not persisted | `test_tile_layout.py::test_float_toggle_round_trip` |
 | Pointer focus | `follow_mouse 1`; focus follows pointer movement | As Omarchy, plus: not while a button is held or a popup is open (ImGui popups would otherwise lose their frame) | `test_focus_ring.py::test_pointer_moves_selection_only_on_motion`; `test_pointer_ignored_with_popup` |
 | Resize on border | `resize_on_border false` | Same: no border resize | `test_split_tree.py::test_ratio_is_fixed` |
@@ -10895,8 +10895,8 @@ persisted across Display restarts, as DES-022 said of floating layout.
 ### Replaces and reopens
 
 - **DES-103 decision 10** ("A person's gesture takes focus; an agent's never
-  does") is withdrawn as a rule and is an open question again. The interim rule
-  is decision 4 above.
+  does") is withdrawn as a rule. DES-168 decision 5 holds the rule that
+  replaced it.
 - **DES-103 decision 6** keeps – and × and their meaning (DES-109). Where they
   are drawn changes: from the title bar to `FrameChip`, and they gain keys.
 - **ADR-0006, Consequences, first bullet** ("Lux binds no global keys of its
@@ -12995,6 +12995,74 @@ seconds, or for good when the agent is gone.
 takes no more moves; the user can still close it. A drawing without `pick_mark`
 and a window without `owner` behave as before. Opening the board, each reply and
 painting are timed before and after, and a slowdown blocks the merge.
+
+## DES-168: Open Any File or Folder, and a Dot Instead of a Raised Window
+
+**Status:** ACCEPTED 2026-12-28 (operator approval, PL-2748)
+
+**Builds on:** DES-065 and DES-088 (the person owns what is visible), DES-107 (a
+relayed request with a reply), DES-126 (markdown documents), DES-137 (frame
+names), DES-145 and DES-147 (Rooms and their dot), and
+`docs/architecture/repo-files.md`. **Replaces** DES-103 decision 10 and the
+interim focus rule of DES-129.
+
+**Problem.** Files opens only from the menu and only for a repository where Lux is
+enabled. An agent that wants the person to read a file has to build a window by
+hand. If that file is already open somewhere, nothing says so. And every new
+window takes the keyboard, so an agent's window can receive what the person is
+typing into another.
+
+**Decision.**
+
+1. *One request opens a path.* `lux-files open <path>` and the MCP tool
+   `files_open` ask Files, over the DES-107 relay, to show a file or a folder of
+   its own machine. A path in a git checkout opens the whole checkout with that
+   file or folder selected. Any other folder opens alone. So does a folder the
+   checkout's tree does not list, because git ignores it, it is hidden or it is
+   empty. The reply says what was shown, or one sentence says why not.
+2. *An agent may open any path the person can read, without a prompt.* It is told
+   what was shown and never gets the file's text. The home folder and files
+   directly in it are refused, because its tree would be the whole account. A
+   window stays bound to its folder, as a repository's does. Nothing is written
+   there. A folder outside git lists at most 5,000 files, leaves out hidden ones,
+   and says when it stops.
+3. *An opened folder joins the Files menu* until the person chooses **Remove from
+   menu** in its window. Closing the window does not remove it.
+4. *What an agent does lands in its Room.* The Hub adds the asking terminal to
+   every relayed request, overwriting anything the caller sent, and a provider
+   shows its window with that origin. With no known terminal it lands in the Room
+   on screen. The origin chooses a Room and grants nothing.
+5. *A new window leaves the keyboard alone.* In the Room on screen it takes the
+   keyboard only if it holds a terminal, if the Room was empty, or if it opens
+   under the pointer. Otherwise the selected window keeps the keyboard, and full
+   screen stays. The Display cannot tell who opened a terminal, but only a person
+   opens one today. A program that shows a terminal element for a running session
+   is the exception, and is accepted.
+6. *A dot says "look here"; nothing moves.* A show may set `worth_a_look`. The dot
+   goes on the Room's number, on the name in the dock, or on the window's name,
+   wherever the window is. A new window that did not take the keyboard gets one
+   too. While a window is full screen, the current Room's number carries the dot
+   for a window hidden behind it. The dot goes when the person visits the Room,
+   undocks the window, or clicks or types in it. It is an event, so a scene sent
+   again after a reconnect does not light it, and an ordinary show never sets it.
+7. *A document can start at a heading.* A markdown document takes `start_at`, a
+   heading's slug. The heading is at the top when the document appears; after
+   that the person scrolls freely. A slug that matches nothing opens the top.
+
+**Alternatives rejected.** *Raising or undocking the window that is already
+open:* agents do not control the Display (DES-065, DES-088). *A token carried
+from the menu click to the new window, to prove who opened a terminal:* it crosses
+three processes to guard a case that does not occur. *A new launch path beside
+the relay:* the relay already has the reply, the deadline and the refusals.
+*Asking before each path:* the agent can already read these files, and showing
+one to its own user reveals nothing.
+
+**Consequences.** `worth_a_look` and `start_at` raise the Hub and Display protocol
+to 0.18, so both must be updated together. A session must call
+`session_identify` before `files_open`, as for every relayed request. The pointer
+may rest where a new window opens, and that window then takes the keyboard; that
+is the operator's rule. Files on another machine, and paths clicked in a terminal
+(PL-2769), are not covered.
 
 ## DES-169: A Hub on Another Machine Connects Straight to the Display
 

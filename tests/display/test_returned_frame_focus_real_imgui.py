@@ -55,6 +55,8 @@ def _show(display: RealImguiPopups, frames: Sequence[str]) -> None:
 def _select(display: RealImguiPopups, frame: str, arrangement: Arrangement) -> None:
     """Show every frame as ``arrangement`` has it, then click ``frame``."""
     _show(display, _FRAMES)
+    display.layout.raised(display.key(_FRAMES[-1]))
+    display.frames(3)
     if arrangement == "untiled":
         display.untile()
     elif arrangement == "floated":
@@ -134,7 +136,7 @@ def test_a_click_while_frames_are_still_returning_keeps_the_keyboard(
     assert _keyboard_is_on(restarted, "fb")
 
 
-def test_a_new_frame_takes_the_selection_and_the_keyboard(
+def test_a_new_frame_leaves_the_selection_and_the_keyboard_where_they_were(
     start: Callable[[], RealImguiPopups],
 ) -> None:
     _select(start(), "fa", "tiled")
@@ -143,7 +145,7 @@ def test_a_new_frame_takes_the_selection_and_the_keyboard(
 
     _show(restarted, ("fd",))
 
-    assert _keyboard_is_on(restarted, "fd")
+    assert _keyboard_is_on(restarted, "fa")
 
 
 def test_a_returned_floating_frame_paints_above_the_tiles(

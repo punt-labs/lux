@@ -67,6 +67,28 @@ is there only after a refusal. Back and Forward are disabled when there is nowhe
    "Choose a file in the tree."
 3. Choosing the entry again raises the frame. It does not reset it.
 
+### Opening by path
+
+`lux-files open <path>` and the MCP tool `files_open` ask Files to show a path
+(DES-168). The Hub relays the request (DES-107) and returns what was shown or why
+not.
+
+| Path | What opens |
+|---|---|
+| In a git checkout | That checkout's frame, with the file or folder selected |
+| Ignored, hidden or empty folder of a checkout | That folder, in a frame of its own |
+| Any other folder, or a file in one | That folder, in a frame of its own |
+| `guide.md#terminals` | The document at that heading |
+| The home folder, or a file directly in it | Nothing: refused |
+
+- The frame lands in the Room of the terminal that asked, else the Room on screen.
+- A frame already open changes its page and gets a dot. It is not moved, undocked,
+  raised or focused.
+- A folder outside git is listed by walking it: at most 5,000 files, no hidden
+  names. The tree says when it stops.
+- The folder joins the menu. **Remove from menu** in its frame takes it off;
+  closing the frame does not.
+
 ### Reading
 
 | Action | Result |
@@ -76,7 +98,7 @@ is there only after a refusal. Back and Forward are disabled when there is nowhe
 | Click a link to a folder | The folder opens in the tree. Its README shows, if it has one. |
 | Click a `#heading` link in the same file | Scrolls there (the Display does this today). |
 | Click a web link | Opens in the browser (today). |
-| Click `guide.md#terminals` | Opens `guide.md`. It does **not** jump to the heading. |
+| Click `guide.md#terminals` | Opens `guide.md` at that heading. |
 | Back, Forward | The earlier or later file, at the place it was left. A file that no longer opens is passed over, and the amber line says why. |
 
 A file visited twice has one remembered place, the latest. A link is resolved
@@ -148,12 +170,14 @@ says why.
 
 | Case | Words on screen |
 |---|---|
-| Leaves the repository | `Not opened: ../x is outside this repository.` |
+| Leaves the repository | `Not opened: ../x is outside this repository.` In a folder outside git: `outside this folder.` |
 | Symlink that points out | `Not opened: x points outside this repository.` |
-| Hidden segment | `Not opened: .env is hidden.` |
+| Hidden segment | `Not opened: .env is hidden.` A document in a hidden folder may link to files in that folder. |
+| A folder the tree leaves out, with no README | `Not opened: that folder has no README.` |
+| The opened folder was replaced by a link | `Not opened: this folder is now a link to another place.` |
 | Missing, or a link to a line such as `x.md:12` | `Not opened: docs/x.md does not exist.` |
 | Cannot be read | `Not opened: permission denied.` |
-| Leads to a name that is not UTF-8 | `Not opened: its name is not UTF-8.` |
+| Leads to a name that could not be shown safely | `Not opened: its name is not UTF-8 or holds control characters.` |
 | Neither a regular file nor a folder | `Not opened: x is not a file.` |
 | `mailto:` and other links that are not files or web pages | `Not opened: Files does not open that kind of link.` |
 | git could not read a folder | `Some folders could not be listed.` |
@@ -408,14 +432,14 @@ frames about 5 minutes later.
 
 - **Built on:** DES-058, DES-059, DES-061, DES-063, DES-067 and DES-089 (menu
   grouping and names), DES-103, DES-109, DES-111, DES-117, DES-133, DES-137,
-  DES-122, DES-124, DES-141, DES-145.
+  DES-107, DES-122, DES-124, DES-141, DES-145, DES-168.
 - **Extended:** DES-126, by `sources.hidden` and `sources.base`.
 - **Gone beyond:** DES-124 decision 7, as above.
 
 ## Migration
 
-Nothing is replaced. The `lux:scene-files` skill stays for an agent that wants
-to show a directory.
+Nothing is replaced. The `lux:files-open` skill opens files and folders. The
+`lux:scene-files` skill stays for an agent that wants a tree it answers itself.
 
 1. `RootedFiles` and the two `sources` fields.
 2. The side-by-side split.
@@ -429,7 +453,8 @@ their next session.
 
 ## Also left out
 
-- Jumping to a heading in another file.
+- Files on another machine.
+- Opening a path clicked in a terminal (PL-2769).
 - Reloading a page when its file changes on disk. Choosing it again re-reads it.
 - Keyboard movement in the tree.
 - Searching inside all files.

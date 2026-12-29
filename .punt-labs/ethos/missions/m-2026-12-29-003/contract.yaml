@@ -1,40 +1,175 @@
 mission_id: m-2026-12-29-003
-status: closed
-type: design
-created_at: "2026-12-29T02:23:18Z"
-updated_at: "2026-12-29T04:28:19Z"
-closed_at: "2026-12-29T04:28:19Z"
+status: escalated
+type: implement
+created_at: "2026-12-29T01:50:08Z"
+updated_at: "2026-12-29T03:28:14Z"
+closed_at: "2026-12-29T03:28:14Z"
 leader: claude
-worker: adb
+worker: dna
 evaluator:
-    handle: gvr
-    pinned_at: "2026-12-29T02:23:18Z"
-    hash: 587d6274785910a46689269bf87370d100ed9bf9a1c568f8e41311867cefb000
+    handle: edt
+    pinned_at: "2026-12-29T01:50:08Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
 inputs:
-    ticket: PL-647
+    ticket: PL-2748
 write_set:
-    - DESIGN.md
+    - src/punt_lux/display/
+    - src/punt_lux/hub/scene_presentation.py
+    - src/punt_lux/hub/scene_snapshot.py
+    - src/punt_lux/hub/frame_lifecycle.py
+    - src/punt_lux/hub/hub_display.py
+    - src/punt_lux/operations/scene_installer.py
+    - src/punt_lux/tools/write_tools.py
+    - src/punt_lux/cli/scene.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/scene_presentation.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/scene.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/
+    - packages/punt-lux-client/src/punt_lux/wire/operations/render.py
+    - tests/display/
+    - tests/render/
+    - tests/wire/model/elements/
+    - tests/wire/model/test_markdown_features.py
+    - tests/wire/model/test_scene_presentation.py
+    - tests/wire/model/test_scene_codec_generation.py
+    - tests/wire/model/test_display_link.py
+    - tests/wire/model/test_frame_attention.py
+    - tests/wire/model/messages/test_scene_origin.py
+    - tests/wire/model/messages/test_lifecycle.py
+    - tests/test_protocol.py
+    - tests/hub/test_handshake_connector.py
+    - tests/hub/test_ready_handshake.py
+    - tests/hub/test_frame_notice.py
+    - tests/test_frame_notice_doors.py
 success_criteria:
-    - each choice cites spike evidence, and rejected approaches say what failed
-    - install, upgrade, uninstall and failure behaviour are all stated
-    - the files to create or change are listed for the implement stage
+    - A show that asks for notice puts a dot on the Room number, the dock name, or the window name, wherever the frame is, and never raises, undocks, moves or focuses it
+    - An ordinary show or update never sets a dot, and the dot goes when the person visits the Room, undocks the frame or clicks in it
+    - A window an agent or program opens in the Room on screen does not take the keys unless the pointer is over it
+    - A markdown document told to start at a heading opens with that heading's own title fully visible at the top, once, and the person can then scroll freely
+    - Painting a frame costs no more than before, measured with the decision log on screen
 budget:
     rounds: 2
     reflection_after_each: true
-    minutes: 60
+    minutes: 120
 current_round: 2
 round_decisions:
     version: 1
     entries:
-        - id: 4848248d2e81e053122cb040be627b7e
+        - id: cfadf0b548fba62662e86075b2cd0010
           round: 1
-          created_at: "2026-12-29T04:11:50Z"
+          created_at: "2026-12-29T02:59:52Z"
           author: claude
           recommendation: continue
-context: |-
-    Append one design record for lux-app-identity. Cite the spike's output for each choice, name the records it builds on or replaces, and list the files to change. The operator ratifies it before any implementation starts.
+        - id: a1c0798ea75890b44a6f79595d969623
+          round: 2
+          created_at: "2026-12-29T03:28:02Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2748, base Lux part: a dot on request, and a document that starts at a heading.
+    Worktree: <repo>/.claude/worktrees/dot-and-heading, branch feat/dot-and-heading.
 
-    Work in <repo>/.tmp/worktrees/lux-app (branch feat/lux-app-identity). PL-647: on macOS the Dock and Cmd-Tab must show the Display as "Lux" with a Lux icon; the operator rates this as a polish problem that matters. DES-066 is obsolete (2026-12-20): no menu bar app, the Display stays a normal Dock app. Proven on 2026-12-28 on macOS 26 with uv Python 3.14: a shell script in Lux.app that execs the venv python is still called "python"; a symlink to, or a copy of, the interpreter at Lux.app/Contents/MacOS/Lux is called "Lux" with the bundle's identifier. PL-1692/PL-1907: name changes at run time caused notification storms that froze the Display, so never rename the app at run time. Must keep: launchd supervision (KeepAlive on failure), ps showing luxd-display, install through uv tool and Homebrew, lux display install/restart/uninstall, a working Display when the bundle cannot be made. Linux is PL-1990, not this run. Commit locally only; never push. Never touch the operator's Lux, Dock preferences or LaunchAgents.
-pipeline: lux-app-identity
-depends_on:
-    - m-2026-12-29-002
+    READ FIRST: in DESIGN.md DES-065, DES-088 and DES-103 decision 10 (the person owns what is visible),
+    DES-111 (JSON scenes), DES-126 (markdown), DES-144, DES-145, DES-147 (Rooms and today's dot). The design is
+    ratified by the operator; do not reopen it. You decide names and classes; keep names plain.
+
+    1. THE DOT. Today Rooms marks only a new frame that arrives in a Room off screen. Add a way for a show to
+    say "this is worth a look", as one typed field that travels Hub to Display with the scene and is offered on
+    every door that shows a scene (MCP scene_show, CLI, REST, library). Default off, so a song change or a table
+    refresh never sets it. It is an event, not state: a replay after a reconnect or restart must not light it
+    again. Where the dot shows:
+    - frame in another Room: on that Room's number, exactly as today;
+    - frame in the dock: the same dot on its name there; it stays docked;
+    - frame in the Room on screen: the same dot by the window's name, tiled or floating.
+    It goes when the person visits the Room, undocks the frame or clicks or types in it. A frame that already
+    has the person's input gets none. A closed frame gets none and stays closed. New frames in another Room
+    keep today's dot without asking. Same size and colour everywhere; it must read clearly in Dark and Light,
+    and must not cover or cut the name, the i button or the border. Find one owner for "not yet looked at"
+    rather than three.
+
+    2. START AT A HEADING. One new option of a markdown document: the heading to start at, named by its slug as
+    rich_md makes it (GitHub style, repeats get -1, -2). The library has no call for this. The leader proved a
+    route with a throwaway edit: MarkdownLinks.heading_painted runs after each heading, and
+    imgui.set_scroll_here_y(0.0) there, on the first three painted frames, opened the 745,000 character
+    DESIGN.md at DES-107, contents list following. The title landed just ABOVE the top edge, so scroll to the
+    heading's own top. It happens once when the document first appears, and again when a later show changes the
+    start or the content, or asks for notice; never while the person scrolls. A heading that does not exist
+    leaves the document at the top. Folded headings: the one asked for must be visible. A plain or folding
+    markdown block without a document refuses the option with a clear message, as other options do.
+
+    3. NEW WINDOWS AND THE KEYS. Operator ruling today: "I don't think a new window in a room should take
+    focus unless the mouse position triggers that." This answers the open question in ruling 5 of the tiling
+    ADR (read it and DES-103 decision 10). Today TileLayout._arrive selects a new frame and requests focus.
+    Now a new window leaves the selection and the keys where they are; if it appears under the pointer,
+    the rule that focus follows the pointer gives it the keys as it would for any tile. It gets the dot by
+    its name until looked at. Typing must never go to a window the person did not choose. Where a new tile
+    splits is unchanged. A terminal the person opens themselves, by its key, the menu or the picker, keeps
+    taking the keys as today; tell it apart by the gesture in this Display, not by the frame's content. If
+    you cannot tell reliably, stop and report. A window that opens first in an empty Room may take the keys.
+
+    PROTOCOL. Both fields need PROTOCOL_VERSION raised once, to 0.18; update every test and place that pins it.
+    scene_show's description must stay within DES-112's limit.
+
+    DEMO. One demo stack, --state .tmp/dot.json. Pictures in Dark and Light at interface_size 11.5: the dot in
+    all three places, a long name beside a dot, a floating frame, and DESIGN.md opened at des-107 and at its
+    last heading. A show over the stack's CLI is enough. Read every picture.
+    Do not edit src/punt_lux/hub or operations files outside the write set; another worker is in the request
+    route. The ratchet files are not in your write set: change them only through make update-oo and
+    make update-coupling, and stage them with your commit. The name notice is taken by another concept in
+    tests/wire/model/test_scene_notice.py, so choose another. First commit within 30 minutes: the heading. Budget 120 minutes.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

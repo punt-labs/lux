@@ -57,6 +57,11 @@ class ReplicaFramePort(FramePort):
         held = self._scenes.frame(frame.local, frame.hub)
         return held is not None and held.end_button.offered
 
+    def holds_terminal(self, frame: HubScopedKey) -> bool:
+        """Return whether any scene of the frame shows a terminal."""
+        held = self._scenes.frame(frame.local, frame.hub)
+        return held is not None and FrameContents.of(held).holds_terminal
+
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         """Return the frame's ``floating`` flag; unsent, a lone picture floats."""
         held = self._scenes.frame(frame.local, frame.hub)

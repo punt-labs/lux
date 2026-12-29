@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Self, final
 import numpy as np
 from imgui_bundle import imgui
 
+from punt_lux.display.heading_arrival import HeadingArrival
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.markdown_code_ink import CodeInk
 from punt_lux.display.markdown_link_ink import LinkInk
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
     from punt_lux.display.heading_folds import HeadingFolds
     from punt_lux.display.markdown_source_view import MarkdownSourceView
     from punt_lux.display.markdown_texts import MarkdownTexts
+    from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.wire.model.elements.markdown import MarkdownElement
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -34,12 +36,18 @@ class MarkdownBody:
     _elem: MarkdownElement
     _texts: MarkdownTexts
     _folds: HeadingFolds
-    __slots__ = ("_elem", "_folds", "_texts")
+    _arrival: HeadingArrival
+    __slots__ = ("_arrival", "_elem", "_folds", "_texts")
 
     def __new__(
-        cls, elem: MarkdownElement, texts: MarkdownTexts, folds: HeadingFolds
+        cls,
+        elem: MarkdownElement,
+        texts: MarkdownTexts,
+        folds: HeadingFolds,
+        state: WidgetState,
     ) -> Self:
         self = super().__new__(cls)
+        self._arrival = HeadingArrival(state, elem.id)
         self._elem = elem
         self._texts = texts
         self._folds = folds
@@ -111,6 +119,19 @@ class MarkdownBody:
         if self._folds.is_due(self._elem):
             imgui_bundle.rich_md.fold_all_headings(folded=True)
 
+    @staticmethod
+    def _go_to(slug: str) -> None:
+        """Put the heading of ``slug`` at the top; none of that name, the start."""
+        import imgui_bundle  # optional extra, absent on stripped builds
+
+        for heading in imgui_bundle.rich_md.last_render_headings():
+            if heading.slug == slug:
+                if heading.hidden:
+                    imgui_bundle.rich_md.fold_all_headings(folded=False)
+                imgui.set_scroll_y(heading.y)
+                return
+        imgui.set_scroll_y(0.0)
+
     def _document(self, text: str) -> None:
         """Paint the text as a document: contents panel, search, scrolling."""
         import imgui_bundle  # optional extra, absent on stripped builds
@@ -137,6 +158,8 @@ class MarkdownBody:
             with self._dressed():
                 imgui_bundle.rich_md.render_raw(text)
             self._fold_headings()
+            if self._arrival.is_due(settings.start_at, text):
+                self._go_to(settings.start_at)
         if settings.toc:
             ContentsTip(self._elem.id, settings.toc_max_level).show()
 

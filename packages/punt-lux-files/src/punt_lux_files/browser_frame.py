@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from punt_lux.wire.model.elements.button import ButtonElement
@@ -34,6 +34,8 @@ class BrowserFrame:
     page: PageElement
     can_back: bool
     can_forward: bool
+    can_remove: bool = False  # listed on the menu only because it was opened by path
+    heading: str = ""  # the slug a document page is to open at; empty: none
 
     def elements(self) -> list[dict[str, object]]:
         """Return the frame's element tree in wire form."""
@@ -42,9 +44,17 @@ class BrowserFrame:
             self._button(
                 "forward", "Forward >", Topic.FORWARD, enabled=self.can_forward
             ),
-            TextElement(id="path", content=self.path, elide=True).to_dict(),
         ]
+        if self.can_remove:
+            label = "Remove from menu"
+            nav.append(self._button("remove", label, Topic.REMOVE, enabled=True))
+        path = TextElement(id="path", content=self.path, elide=True).to_dict()
+        # A third button leaves too little beside it to read a path.
+        if not self.can_remove:
+            nav.append(path)
         side: list[dict[str, object]] = [self._group("nav", "columns", nav)]
+        if self.can_remove and self.path:
+            side.append(path)
         if self.refusal:
             side.append(self._line("refusal", self.refusal))
         side.append(self._page())
@@ -77,7 +87,11 @@ class BrowserFrame:
         if not isinstance(self.page, MarkdownElement):
             return self.page.to_dict()
         link = self._publishing("link_clicked", Topic.LINK)
-        return self.page.to_dict() | {"handlers": [link]}
+        wire = self.page.to_dict() | {"handlers": [link]}
+        document = self.page.features.document
+        if self.heading and document is not None:
+            wire["document"] = replace(document, start_at=self.heading).to_dict()
+        return wire
 
     def _button(
         self, id_: str, label: str, topic: Topic, *, enabled: bool

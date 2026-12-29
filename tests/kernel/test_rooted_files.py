@@ -104,9 +104,9 @@ def test_a_hidden_segment_is_refused_when_hidden_files_are_off(
     assert _words(RootedFiles(root, hidden=False), href).endswith(" is hidden.")
 
 
-def test_a_hidden_folder_as_the_base_is_refused(root: Path) -> None:
-    files = RootedFiles(root, hidden=False, base=".git")
-    assert _words(files, "config") == "Not opened: config is hidden."
+def test_a_hidden_folder_is_reached_only_from_a_document_in_it(root: Path) -> None:
+    assert _words(RootedFiles(root, hidden=False), ".git/config").endswith(" hidden.")
+    assert RootedFiles(root, hidden=False, base=".git").named("config").path.is_file()
 
 
 def test_a_link_to_a_hidden_file_is_refused(root: Path) -> None:
@@ -195,3 +195,36 @@ def test_a_host_path_outside_the_root_is_refused(root: Path, tmp_path: Path) -> 
     with pytest.raises(ReadRefusalError) as refused:
         RootedFiles(root).at(tmp_path / "secret.md")
     assert refused.value.reason == "outside"
+
+
+@pytest.fixture
+def hidden_folder(root: Path) -> Path:
+    for name in (".tmp/sub/chart.png", ".tmp/other.md", ".other/y.md", ".env"):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+    return root
+
+
+@pytest.mark.parametrize("href", ["other.md", "sub/chart.png", "../.tmp/../.env"])
+def test_a_link_is_judged_by_what_it_adds_to_a_hidden_folder(
+    hidden_folder: Path, href: str
+) -> None:
+    files = RootedFiles(hidden_folder, hidden=False, base=".tmp")
+
+    if href.endswith(".env"):
+        assert _words(files, href).endswith(" is hidden.")
+    else:
+        assert files.linked(href).path == hidden_folder.resolve() / ".tmp" / href
+
+
+@pytest.mark.parametrize("href", ["../.env", "../.other/y.md", ".config", "up"])
+def test_a_hidden_name_outside_the_hidden_folder_is_refused(
+    hidden_folder: Path, href: str
+) -> None:
+    (hidden_folder / ".tmp/.config").write_text("x")
+    (hidden_folder / ".tmp/up").symlink_to("../.env")
+
+    files = RootedFiles(hidden_folder, hidden=False, base=".tmp")
+
+    assert _words(files, href) == f"Not opened: {href} is hidden."

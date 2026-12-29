@@ -337,3 +337,24 @@ def test_a_patch_switches_fill() -> None:
     elem.apply_patch({"fill": True})
 
     assert elem.features.fill is True
+
+
+def test_a_document_start_round_trips() -> None:
+    wire = _wire(document={"start_at": "part-2"})
+    assert MarkdownElement.from_dict(wire).to_dict() == wire
+
+
+@pytest.mark.parametrize(
+    ("extra", "said"),
+    [
+        ({"start_at": "a"}, "needs a document"),
+        ({"fold": {}, "start_at": "a"}, "needs a document"),
+        ({"fold": {"start_at": "a"}}, "'fold' has no option 'start_at'"),
+        ({"document": {"start_at": 3}}, "'document.start_at' must be a string"),
+    ],
+)
+def test_a_start_outside_a_document_is_refused(
+    extra: dict[str, object], said: str
+) -> None:
+    with pytest.raises(ValueError, match=said):
+        MarkdownElement.from_dict(_wire(**extra))

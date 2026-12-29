@@ -21,6 +21,7 @@ from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 if TYPE_CHECKING:
     from punt_lux.display.markdown_host import MarkdownHost
+    from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["MarkdownRenderer"]
@@ -48,7 +49,9 @@ class MarkdownRenderer:
         self._host = host
         return self
 
-    def render(self, elem: MarkdownElement, scene: HubScopedKey) -> None:
+    def render(
+        self, elem: MarkdownElement, scene: HubScopedKey, state: WidgetState
+    ) -> None:
         if _rich_md is None:
             imgui.text_unformatted(elem.content)
             return
@@ -58,6 +61,6 @@ class MarkdownRenderer:
         gap.above()
         imgui.push_text_wrap_pos(0.0)
         try:
-            self._host.paint(elem, scene)
+            self._host.paint(elem, scene, state)
         finally:
             imgui.pop_text_wrap_pos()

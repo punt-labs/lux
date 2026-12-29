@@ -29,13 +29,18 @@ class Press:
         """Return the scene clicked in."""
         return str(self.event.get("scene_id"))
 
-    def apply(self, browser: RepositoryBrowser) -> bool:
-        """Act on ``browser``; report whether its frame must be shown again."""
+    # None: the frame stands as shown, so there is no heading to speak of.
+    def apply(self, browser: RepositoryBrowser) -> str | None:
+        """Act on ``browser``.
+
+        Return None when its frame needs no new show, else the heading the new
+        page is to open at, empty for none.
+        """
         match self.topic:
             case Topic.TOGGLED:
                 folder, is_open = str(self.event["node_id"]), bool(self.event["open"])
                 browser.toggle(folder, is_open=is_open)
-                return False  # the Hub already shows the folder as it now is
+                return None  # the Hub already shows the folder as it now is
             case Topic.CHOSE:
                 browser.choose(str(self.event["node_id"]))
             case Topic.LINK:
@@ -44,12 +49,13 @@ class Press:
                 browser.back()
             case Topic.FORWARD:
                 browser.forward()
-        return True
+            case Topic.REMOVE:
+                return None  # the daemon takes the whole frame down
+        return ""
 
-    def _follow(self, browser: RepositoryBrowser) -> bool:
+    def _follow(self, browser: RepositoryBrowser) -> str | None:
         href = str(self.event["href"])
         if href.startswith("#"):
-            return False  # a heading the Display scrolls to itself
+            return None  # a heading the Display scrolls to itself
         document = str(self.event["element_id"]).removeprefix("page:")
-        browser.follow(document, href)
-        return True
+        return browser.follow(document, href)

@@ -13,6 +13,7 @@ from punt_lux.rest.display import DisplayRoutes
 from punt_lux.rest.display_link import DisplayLinkRoutes
 from punt_lux.rest.display_perf import DisplayPerfRoutes
 from punt_lux.rest.display_state import DisplayStateRoutes
+from punt_lux.rest.files import FilesRoutes
 from punt_lux.rest.frame import FrameRoutes
 from punt_lux.rest.launchers import LauncherRoutes
 from punt_lux.rest.menus import MenuRoutes
@@ -48,6 +49,7 @@ class RestRouters:
             DisplayModeRoutes(ops, deps.errors).router,
             ServiceRoutes(ops, deps.errors).router,
             LauncherRoutes(ops, deps.errors).router,
+            FilesRoutes(ops, deps.errors).router,
         )
         return self
 

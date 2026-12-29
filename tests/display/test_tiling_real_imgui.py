@@ -50,12 +50,12 @@ def test_two_frames_paint_as_non_overlapping_tiles(display: RealImguiPopups) -> 
     assert not _painted(display, "fa").overlaps(_painted(display, "fb"))
 
 
-def test_the_newest_frame_takes_the_selection(display: RealImguiPopups) -> None:
+def test_the_first_frame_keeps_the_selection(display: RealImguiPopups) -> None:
     display.show_text("fa")
     display.show_text("fb")
     display.frames(3)
 
-    assert display.layout.selected == display.key("fb")
+    assert display.layout.selected == display.key("fa")
 
 
 def test_typed_keys_stay_with_the_input_frame_while_a_text_frame_is_selected(
@@ -63,6 +63,8 @@ def test_typed_keys_stay_with_the_input_frame_while_a_text_frame_is_selected(
 ) -> None:
     display.show_input("fa")
     display.show_text("fb")
+    display.frames(5)
+    display.layout.raised(display.key("fb"))
     display.frames(5)
 
     assert display.layout.selected == display.key("fb")
@@ -102,6 +104,8 @@ def test_a_frame_hidden_behind_a_full_screen_frame_is_not_begun(
     display.show_text("fa")
     display.show_text("fb")
     display.frames(4)
+    display.layout.raised(display.key("fb"))
+    display.frames(3)
 
     display.layout.apply(TileAction.TOGGLE_FULLSCREEN)
     display.frames(3)

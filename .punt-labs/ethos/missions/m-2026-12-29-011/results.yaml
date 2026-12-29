@@ -1,0 +1,136 @@
+results:
+    - mission: m-2026-12-29-011
+      round: 1
+      created_at: "2026-12-29T05:46:12Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/kernel/rooted_files.py
+          added: 11
+          removed: 5
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/files_results.py
+          added: 13
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/__main__.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_state.py
+          added: 5
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/checkout_entry.py
+          added: 6
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/checkout_view.py
+          added: 10
+          removed: 2
+        - path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+          added: 41
+          removed: 14
+        - path: packages/punt-lux-files/src/punt_lux_files/folder_tree.py
+          added: 8
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/link_target.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/open_refused.py
+          added: 20
+          removed: 2
+        - path: packages/punt-lux-files/src/punt_lux_files/open_service.py
+          added: 6
+          removed: 6
+        - path: packages/punt-lux-files/src/punt_lux_files/open_target.py
+          added: 27
+          removed: 7
+        - path: packages/punt-lux-files/src/punt_lux_files/page.py
+          added: 45
+          removed: 18
+        - path: packages/punt-lux-files/src/punt_lux_files/repository_browser.py
+          added: 66
+          removed: 43
+        - path: packages/punt-lux-files/src/punt_lux_files/screen_text.py
+          added: 17
+          removed: 0
+        - path: src/punt_lux/commands/files_open.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/operations/files.py
+          added: 8
+          removed: 2
+        - path: tests/files/test_daemon_faults.py
+          added: 69
+          removed: 0
+        - path: tests/files/test_menu_roots.py
+          added: 14
+          removed: 0
+        - path: tests/files/test_open_target.py
+          added: 21
+          removed: 0
+        - path: tests/files/test_page.py
+          added: 21
+          removed: 0
+        - path: tests/files/test_repository_browser.py
+          added: 62
+          removed: 2
+        - path: tests/kernel/test_rooted_files.py
+          added: 36
+          removed: 3
+        - path: tests/operations/test_files.py
+          added: 32
+          removed: 0
+        - path: tests/test_files_open_doors.py
+          added: 92
+          removed: 0
+      evidence:
+        - name: pytest tests/files, doors, operations/test_files, kernel/test_rooted_files (all markers)
+          status: pass
+        - name: mypy on touched sources and tests; check-comments, check-docstrings, snapshot-parity (101), check-oo, check-coupling, check-suppressions
+          status: pass
+        - name: 'item 11: three cases fail with core.fsmonitor guard removed and pass with it'
+          status: pass
+      open_questions:
+        - Display still reads pictures of an already-shown page through a folder later replaced by a link
+        - Opening a subfolder of a checkout still lists it twice
+        - A test asserting a hidden base folder refuses its own files was rewritten to the item 6 rule
+        - 'No demo-stack screenshot was taken: only refusal, notice and tree-problem words changed in the window'
+    - mission: m-2026-12-29-011
+      round: 2
+      created_at: "2026-12-29T05:58:49Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-files/src/punt_lux_files/folder_tree.py
+          added: 9
+          removed: 7
+        - path: packages/punt-lux-files/src/punt_lux_files/link_target.py
+          added: 21
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/open_refused.py
+          added: 5
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/repository_browser.py
+          added: 27
+          removed: 13
+        - path: tests/files/test_repository_browser.py
+          added: 92
+          removed: 0
+      evidence:
+        - name: 'item 1, commit 3d3816d3: failed with "assert ''secret'' not in ...TOKEN=[redacted-secret]...", passes after'
+          status: pass
+        - name: 'item 3, commit e41bc1fa: failed with named (''.tmp/plan.md'', ''.tmp/b.md'') != (''.tmp/plan.md'',), passes after'
+          status: pass
+        - name: 'item 2, commit 221e11ac: three tests failed (no page:.tmp/notes/README.md; KeyError ''refusal''; no ''refusal''), pass after'
+          status: pass
+        - name: pytest tests/files (.tmp/files-tests.log), tests/kernel/test_rooted_files.py, tests/operations/test_files.py, tests/test_files_open_doors.py
+          status: pass
+        - name: ruff check, ruff format --check, mypy on packages/punt-lux-files/src and tests/files; check-oo and check-coupling before update
+          status: pass
+      open_questions:
+        - 'No demo-stack screenshot: the only new thing painted is the refusal line''s text, ''Not opened: that folder has no README.'''
+        - A named hidden file later replaced by any link, even to a file beside it, is refused.
+        - Clicking a hidden folder in the tree still only selects it; its README is looked for on disk only when a document links to the folder.
+      prose: |
+        A file opened by name that is itself a link is handled as before: OpenTarget resolves
+        it, so the target's real path is what is saved, and it still resolves to itself.
+        test_a_link_opened_by_name_shows_what_it_leads_to pins this.

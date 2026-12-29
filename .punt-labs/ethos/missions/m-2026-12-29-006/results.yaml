@@ -1,100 +1,55 @@
 results:
     - mission: m-2026-12-29-006
       round: 1
-      created_at: "2026-12-29T05:22:01Z"
-      author: adb
-      verdict: pass
-      confidence: 0.88
-      files_changed:
-        - path: macos/Info.plist
-          added: 29
-          removed: 0
-        - path: macos/Lux.icns
-          added: 0
-          removed: 0
-        - path: macos/launcher.c
-          added: 132
-          removed: 0
-        - path: src/punt_lux/macos_app/Contents/Info.plist
-          added: 29
-          removed: 0
-        - path: src/punt_lux/macos_app/Contents/MacOS/Lux
-          added: 0
-          removed: 0
-        - path: src/punt_lux/macos_app/Contents/Resources/Lux.icns
-          added: 0
-          removed: 0
-        - path: src/punt_lux/macos_app/Contents/_CodeSignature/CodeResources
-          added: 128
-          removed: 0
-        - path: tests/test_macos_launcher.py
-          added: 440
-          removed: 0
-        - path: tools/build_macos_app.py
-          added: 118
-          removed: 0
-        - path: tools/build_app_icon.py
-          added: 190
-          removed: 0
-        - path: .github/workflows/test.yml
-          added: 7
-          removed: 0
-      evidence:
-        - name: 'nice make check on the combined tree, exit 0: 24521 passed, 58 skipped, 500 deselected (.tmp/check-1.txt)'
-          status: pass
-        - name: 'Before the app was built: 7 failed, 2 passed, 10 errors (.tmp/launcher-1-no-app.txt)'
-          status: pass
-        - name: 'With the app: 20 passed (.tmp/launcher-3-passing.txt); 20 passed again at ae3eb208a'
-          status: pass
-        - name: Nine of ten deliberately broken launchers failed a test (.tmp/launcher-2-broken-variants.txt)
-          status: pass
-        - name: 'By hand: ran inside Lux with Homebrew 3.14 and uv 3.13 and 3.14; a failed library load reached the macOS system log'
-          status: pass
-        - name: 'By hand: tools/build_app_icon.py reproduced the approved icon byte for byte'
-          status: pass
-      open_questions:
-        - 'Not tested: a real alert on screen, real launchd, the Dock and app switcher, the Intel half running, and the CI step on GitHub'
-      prose: |
-        make check ran once, on the combined tree before it was split into three
-        commits, so the first two commits were not checked separately. While it ran,
-        only the resvg-py version pin in tools/build_app_icon.py changed; ruff and the
-        icon comparison were run again after that.
-
-        The broken launcher that copied argv passed every test: setproctitle needs
-        argv[0] unchanged, not the original strings. The launcher passes argv through
-        untouched, and a test proves the process title can still be set.
-
-        pyproject.toml needed no change: the wheel keeps the files and the executable bit.
-    - mission: m-2026-12-29-006
-      round: 2
-      created_at: "2026-12-29T05:40:58Z"
-      author: adb
+      created_at: "2026-12-29T03:49:45Z"
+      author: dna
       verdict: pass
       confidence: 0.9
       files_changed:
-        - path: macos/launcher.c
-          added: 17
-          removed: 2
-        - path: src/punt_lux/macos_app/Contents/MacOS/Lux
-          added: 0
-          removed: 0
-        - path: tests/test_macos_launcher.py
-          added: 25
+        - path: src/punt_lux/display/room_strip.py
+          added: 11
+          removed: 8
+        - path: src/punt_lux/display/theme/look_dot.py
+          added: 15
           removed: 4
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/tiling/rooms.py
+          added: 18
+          removed: 5
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 5
+          removed: 1
+        - path: tests/display/test_full_screen_room_dot_real_imgui.py
+          added: 78
+          removed: 0
+        - path: tests/display/test_room_strip_mark.py
+          added: 36
+          removed: 0
       evidence:
-        - name: 'Unfixed, uv Python 3.14: 2 failed (both timeouts), 19 passed (.tmp/launcher-4-round2-uv-failing.txt)'
+        - name: 'full screen before: assert [] == [1] (asking and not asking); after: pass'
           status: pass
-        - name: 'Unfixed, Homebrew framework Python 3.14: 8 failed, 13 passed (.tmp/launcher-5-round2-framework-failing.txt)'
+        - name: 'current chip before: dot drawn in the text colour, hashes differ; after: pass'
           status: pass
-        - name: 'Fixed, uv Python: 22 passed, wheel test included (.tmp/launcher-6-round2-uv-passing.txt)'
+        - name: 'tests/display, tests/render, window placement, dock bar, per-frame tracing, characterization: pass'
           status: pass
-        - name: 'Fixed, Homebrew framework Python: 22 passed, wheel test included (.tmp/launcher-7-round2-framework-passing.txt)'
+        - name: 'make update-oo update-coupling check-oo check-coupling check-suppressions lint type: pass'
           status: pass
-        - name: 'make check-oo check-coupling check-suppressions check-layers lint type: exit 0 (.tmp/check-2-quick.txt)'
+        - name: 'Ctrl+Shift+F with the cursor in a text field: ignored on both branch and base 956ebb06c, first and second press; toggles on both outside a field (headless ImGui)'
           status: pass
       open_questions:
-        - The full unit suite was not run on this commit, as the leader directed
-        - 'Not tested: a real alert on screen, real launchd, the Dock and app switcher, the Intel half running, and the CI step on GitHub'
+        - oo-audit.jsonl gained another 'fail' line (2026-12-29T03:36:06Z) from a refused update-oo; fixed by giving each chip its own dot colour, not blessed.
       prose: |
-        Commit cc259076a. The launcher compares the file behind argv[0] with its own
-        executable by device and inode, so a symlink to it is recognised too.
+        Commit 6c1ca5a56. Not pushed.
+        The current Room's number carries the dot while full screen hides a window
+        there that has not been looked at. Leaving full screen moves it to the window.
+        Ctrl+Shift+F in a text field is deliberate on base (a text field keeps every
+        chord), so it is unchanged.
+        Within-cap rises: rooms.py max_complexity 6 to 9 (cap 10) and
+        complexity_excess 1 to 4 (cap 5) against main.
+        Paint not re-timed: the added work is in the Room chip list, one visibility
+        test per unseen frame each painted frame.
+        make check, make test-integration and the whole unit suite were not run.
+        Pictures in .tmp/, size 11.5: r3-full-dark, r3-full-light, r3-three-dark,
+        r3-three-light (.png).

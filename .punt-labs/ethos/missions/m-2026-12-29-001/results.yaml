@@ -1,17 +1,238 @@
 results:
     - mission: m-2026-12-29-001
       round: 1
-      created_at: "2026-12-29T02:28:26Z"
-      author: claude
+      created_at: "2026-12-29T02:56:00Z"
+      author: rmh
       verdict: pass
-      confidence: 0.8
+      confidence: 0.85
       files_changed:
-        - path: .tmp/spike/lux-app-identity/research.md
-          added: 100
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 12
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 119
+          removed: 21
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 18
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 189
+          removed: 49
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_files.py
+          added: 54
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 6
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/client/facade.py
+          added: 14
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/client/files.py
+          added: 42
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/client/request_server.py
+          added: 18
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/relay_frames.py
+          added: 8
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/files_requests.py
+          added: 48
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/files_results.py
+          added: 15
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/ops/files.py
+          added: 24
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/__main__.py
+          added: 23
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_frame.py
+          added: 10
+          removed: 1
+        - path: packages/punt-lux-files/src/punt_lux_files/browser_state.py
+          added: 21
+          removed: 9
+        - path: packages/punt-lux-files/src/punt_lux_files/checkout_view.py
+          added: 20
+          removed: 2
+        - path: packages/punt-lux-files/src/punt_lux_files/click_queue.py
+          added: 6
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+          added: 84
+          removed: 38
+        - path: packages/punt-lux-files/src/punt_lux_files/files_hub.py
+          added: 20
+          removed: 5
+        - path: packages/punt-lux-files/src/punt_lux_files/files_service.py
+          added: 20
+          removed: 3
+        - path: packages/punt-lux-files/src/punt_lux_files/folder_tree.py
+          added: 37
+          removed: 13
+        - path: packages/punt-lux-files/src/punt_lux_files/link_target.py
+          added: 2
+          removed: 2
+        - path: packages/punt-lux-files/src/punt_lux_files/menu_roots.py
+          added: 76
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/open_refused.py
+          added: 11
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/open_service.py
+          added: 65
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/open_target.py
+          added: 105
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/page.py
+          added: 3
+          removed: 3
+        - path: packages/punt-lux-files/src/punt_lux_files/plain_listing.py
+          added: 84
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/press.py
+          added: 2
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/repository_browser.py
+          added: 55
+          removed: 5
+        - path: packages/punt-lux-files/src/punt_lux_files/topics.py
+          added: 1
+          removed: 0
+        - path: packages/punt-lux-files/src/punt_lux_files/view_book.py
+          added: 63
+          removed: 0
+        - path: src/punt_lux/commands/files_open.py
+          added: 56
+          removed: 0
+        - path: src/punt_lux/hub/ws_listen.py
+          added: 9
+          removed: 2
+        - path: src/punt_lux/operations/facade.py
+          added: 12
+          removed: 0
+        - path: src/punt_lux/operations/files.py
+          added: 52
+          removed: 0
+        - path: src/punt_lux/operations/services.py
+          added: 12
+          removed: 2
+        - path: src/punt_lux/rest/files.py
+          added: 59
+          removed: 0
+        - path: src/punt_lux/rest/routers.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/tools/__init__.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/tools/files_tools.py
+          added: 42
+          removed: 0
+        - path: tests/files/rig.py
+          added: 48
+          removed: 0
+        - path: tests/files/test_browser_frame.py
+          added: 48
+          removed: 0
+        - path: tests/files/test_daemon_faults.py
+          added: 8
+          removed: 3
+        - path: tests/files/test_menu_roots.py
+          added: 76
+          removed: 0
+        - path: tests/files/test_open_target.py
+          added: 82
+          removed: 0
+        - path: tests/files/test_plain_listing.py
+          added: 54
+          removed: 0
+        - path: tests/files/test_repository_discovery.py
+          added: 6
+          removed: 0
+        - path: tests/files/test_slow_read.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_mcp_transport.py
+          added: 1
+          removed: 0
+        - path: tests/hub/test_ws_listen.py
+          added: 1
+          removed: 0
+        - path: tests/operations/test_service_operations.py
+          added: 21
+          removed: 2
+        - path: tests/test_files_open_doors.py
+          added: 246
+          removed: 0
+        - path: tests/wire/model/messages/test_request_frames.py
+          added: 23
           removed: 0
       evidence:
-        - name: nine approaches compared with what breaks each; claims carry a URL or are marked inferred
+        - name: 'tests/test_files_open_doors.py failed before: 11 failed, invalid choice: ''open''; passes after'
           status: pass
-        - name: ten questions for the spike, riskiest first
+        - name: 'tests/files and tests/test_files_open_doors.py: exit 0 after the last source change (.tmp/run-files.txt)'
           status: pass
-      prose: Research only, no code was run. Python 3.13 path lookup and the py2app bootloader were not examined.
+        - name: 'client, operations, rest, hub, wire run: 3 failures, all from the new tool, router and origin field; fixed and rerun green'
+          status: pass
+        - name: 'ruff, mypy, check-comments, check-docstrings, check-suppressions, both ratchets: pass'
+          status: pass
+        - name: 'demo stack on the branch: folder, selected file, cut list, Remove, and the Room of the asking terminal'
+          status: pass
+        - name: '5000 files: click 227.9 ms at 956ebb06c, 211.0 ms on the branch; open 204.0 ms checkout, 116.6 ms plain'
+          status: pass
+      open_questions:
+        - 'An unidentified agent needs two calls: session_identify, then files_open (DES-107 rule, kept by the leader)'
+        - 'Outside the write set, changed at the leader''s direction: pyproject.toml caps, tests/characterization, tests/rest/test_app.py'
+        - plugin/ tool permissions and docs for files_open and lux-files open are the leader's
+        - A folder of 5000 files was not yet on screen in a capture taken about a second after the command replied; a later one showed it
+    - mission: m-2026-12-29-001
+      round: 2
+      created_at: "2026-12-29T03:10:26Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 3
+          removed: 3
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 6
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 4
+          removed: 4
+        - path: packages/punt-lux-files/src/punt_lux_files/files_daemon.py
+          added: 15
+          removed: 8
+        - path: packages/punt-lux-files/src/punt_lux_files/open_target.py
+          added: 14
+          removed: 16
+        - path: tests/files/test_daemon_faults.py
+          added: 17
+          removed: 0
+        - path: tests/test_files_open_doors.py
+          added: 55
+          removed: 0
+      evidence:
+        - name: 'before: 3 folder tests failed, scene_of demo-repo/.github/workflows, build/out and drafts was None'
+          status: pass
+        - name: 'before: test_a_refused_offer_to_open_paths_does_not_stop_the_menu failed, condition not reached within timeout'
+          status: pass
+        - name: 'after: tests/files and tests/test_files_open_doors.py, 192 passed (.tmp/run-files.txt)'
+          status: pass
+        - name: hidden and ignored file preview tests and the 5,003 file cut test pass; they passed before the fix too
+          status: pass
+        - name: ruff, mypy, both ratchets, check-comments and check-docstrings pass
+          status: pass
+        - name: 'demo stack: 5 opens of 5003 files, on screen within 265-302 ms of the command returning'
+          status: pass
+      open_questions:
+        - 'Opening a subfolder of a checkout now lists the checkout twice: once to decide, once to show'
+        - If git cannot list a checkout, a subfolder of it opens as its own window

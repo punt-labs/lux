@@ -395,6 +395,11 @@ class FrameLifecycle:
         with self._lock.write():
             self._frames.record(scene_id, presentation)
 
+    def delivered(self, scene_id: SceneId, sent: ScenePresentation) -> None:
+        """Note that a scene reached the Display as ``sent``."""
+        with self._lock.write():
+            self._frames.delivered(scene_id, sent)
+
     def forget(self, scene_id: SceneId) -> None:
         """Drop a scene's presentation; disarm its frame's TTL once the frame empties.
 

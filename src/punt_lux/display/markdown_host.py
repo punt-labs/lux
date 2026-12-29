@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     import imgui_bundle
 
     from punt_lux.display.display_log import ErrorRecorder
+    from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.wire.model.elements.markdown import MarkdownElement
     from punt_lux.wire.model.elements.markdown_option_groups import (
         MarkdownDialect,
@@ -72,13 +73,18 @@ class MarkdownHost:
         """Return a host that opens nothing and records nothing, for a bare renderer."""
         return cls(MarkdownLinks.detached(), MarkdownReports.detached())
 
-    def paint(self, elem: MarkdownElement, scene: HubScopedKey) -> None:
-        """Paint ``elem`` in the rich_md context its features ask for."""
+    def paint(
+        self, elem: MarkdownElement, scene: HubScopedKey, state: WidgetState
+    ) -> None:
+        """Paint ``elem`` in the rich_md context its features ask for.
+
+        ``state`` is its scene's, where the Display keeps what the reader saw.
+        """
         with (
             self._links.painting(elem, scene),
             self._contexts.using(elem.features, elem.id),
         ):
-            body = MarkdownBody(elem, self._texts, self._folds)
+            body = MarkdownBody(elem, self._texts, self._folds, state)
             if not body.fill(self._sources, scene):
                 body.paint()
 

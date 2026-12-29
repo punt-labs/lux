@@ -98,7 +98,8 @@ class LayoutDriver:
 
     def note_typing(self, imgui: Any) -> None:
         """Tell a layout still awaiting a frame that the user has typed."""
-        if self._layout.is_awaiting and self._route.is_key_used(imgui):
+        is_waiting = self._layout.is_awaiting or bool(self._layout.unlooked)
+        if is_waiting and self._route.is_key_used(imgui):
             self._layout.typed()
 
     def typing_reach(self, imgui: Any, *, panel_held: bool) -> TypingReach:

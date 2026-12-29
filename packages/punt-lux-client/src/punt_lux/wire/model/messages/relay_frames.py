@@ -8,7 +8,7 @@ live in :mod:`punt_lux.wire.model.messages.listen`, which unions these in.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -33,6 +33,13 @@ class RequestFrame(BaseModel):
     operation: _Name
     # The operation's request; a wire boundary, typed models at both ends.
     payload: dict[str, object]
+    # The terminal the caller asked from, empty for none. It chooses the Room a
+    # new frame opens in; it authorises nothing and is never logged.
+    origin: str = ""
+
+    def from_terminal(self, session: str) -> Self:
+        """Return this request as asked from the terminal ``session``."""
+        return self.model_copy(update={"origin": session})
 
 
 class ReplyFrame(BaseModel):

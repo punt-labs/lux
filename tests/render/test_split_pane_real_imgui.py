@@ -18,6 +18,7 @@ from imgui_bundle import imgui
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+from punt_lux.display.renderers.text_renderer import TextRenderer
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.table_states import TableStates
@@ -334,3 +335,76 @@ def test_the_divider_is_a_thin_line_that_answers_the_pointer(layout: Layout) -> 
     _, held = _line_between(display)
     assert thickness == pytest.approx(1.0)
     assert len({*rest, *hovered, *held}) == 3
+
+
+_SENTENCE = "Cannot list files: git failed. Run git status in the folder to see why."
+
+
+class _Words(_Probe):
+    """A pane holding one wrapped sentence, under an optional wider line."""
+
+    def __init__(self, *, wide: bool) -> None:
+        super().__init__()
+        self.wide = wide
+        self.scroll_to = 0.0
+        self.sideways = 0.0
+        self.edge = 0.0
+        self.right = 0.0
+        self.tall = 0.0
+
+    def paint(self) -> None:
+        if self.wide:
+            imgui.text("w" * 200)
+        imgui.set_scroll_x(self.scroll_to)
+        TextRenderer().render(TextElement(id="words", content=_SENTENCE))
+        self.right = imgui.get_item_rect_max().x
+        self.tall = imgui.get_item_rect_size().y
+        pad = imgui.get_style().window_padding.x
+        self.edge = self.x + self.width - pad
+        self.sideways = imgui.get_scroll_max_x()
+
+
+def _words_on_the_left(*, wide: bool, scroll_to: float = 0.0) -> _Words:
+    display = _Display(ratio=0.22)
+    words = _Words(wide=wide)
+    words.scroll_to = scroll_to
+    display.probes["first"] = words
+    display.frame(6)
+    return words
+
+
+def test_a_long_line_wraps_inside_its_pane() -> None:
+    words = _words_on_the_left(wide=False)
+    assert words.width == pytest.approx(220, abs=1)
+    assert words.right <= words.edge
+    assert words.sideways == 0
+
+
+@pytest.mark.parametrize("scroll_to", [0.0, 150.0])
+def test_wrapped_text_beside_a_wide_line_ends_at_the_visible_edge(
+    scroll_to: float,
+) -> None:
+    words = _words_on_the_left(wide=True, scroll_to=scroll_to)
+    assert words.sideways > 0
+    assert words.right <= words.edge
+    assert words.tall > 1.5 * imgui.get_font_size()
+
+
+def test_a_long_line_in_a_window_that_does_not_scroll_sideways_wraps_as_before() -> (
+    None
+):
+    display = _Display()
+    widths: list[float] = []
+
+    class _Both(_Words):
+        def paint(self) -> None:
+            imgui.begin_child("plain", imgui.ImVec2(200, 200))
+            TextRenderer().render(TextElement(id="ours", content=_SENTENCE))
+            widths.append(imgui.get_item_rect_size().x)
+            imgui.text_wrapped(_SENTENCE)
+            widths.append(imgui.get_item_rect_size().x)
+            imgui.end_child()
+
+    display.probes["first"] = _Both(wide=False)
+    display.frame()
+    assert widths[-2] == widths[-1]

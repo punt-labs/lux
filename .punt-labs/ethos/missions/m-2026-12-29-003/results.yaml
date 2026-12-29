@@ -1,40 +1,267 @@
 results:
     - mission: m-2026-12-29-003
       round: 1
-      created_at: "2026-12-29T04:08:44Z"
-      author: adb
+      created_at: "2026-12-29T02:59:19Z"
+      author: dna
+      verdict: escalate
+      confidence: 0.75
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_features.py
+          added: 3
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_option_groups.py
+          added: 5
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/scene.py
+          added: 2
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py
+          added: 2
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/scene_presentation.py
+          added: 3
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/render.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/cli/scene.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/dock_bar.py
+          added: 26
+          removed: 23
+        - path: src/punt_lux/display/dock_pill.py
+          added: 19
+          removed: 2
+        - path: src/punt_lux/display/heading_arrival.py
+          added: 62
+          removed: 0
+        - path: src/punt_lux/display/layout_driver.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/display/markdown_body.py
+          added: 25
+          removed: 2
+        - path: src/punt_lux/display/markdown_host.py
+          added: 9
+          removed: 3
+        - path: src/punt_lux/display/renderers/imgui/markdown.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/renderers/markdown_renderer.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/display/replica/frame_book.py
+          added: 12
+          removed: 1
+        - path: src/punt_lux/display/replica/scene_replica.py
+          added: 12
+          removed: 0
+        - path: src/punt_lux/display/replica/widget_state.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/display/room_strip.py
+          added: 4
+          removed: 7
+        - path: src/punt_lux/display/theme/float_border.py
+          added: 17
+          removed: 0
+        - path: src/punt_lux/display/theme/look_dot.py
+          added: 42
+          removed: 0
+        - path: src/punt_lux/display/theme/tile_border.py
+          added: 19
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 8
+          removed: 1
+        - path: src/punt_lux/display/tiling/rooms.py
+          added: 16
+          removed: 9
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 32
+          removed: 2
+        - path: src/punt_lux/display/tiling/unlooked.py
+          added: 50
+          removed: 0
+        - path: src/punt_lux/display/window_placement.py
+          added: 8
+          removed: 0
+        - path: src/punt_lux/hub/frame_lifecycle.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/hub/scene_presentation.py
+          added: 23
+          removed: 2
+        - path: src/punt_lux/hub/scene_snapshot.py
+          added: 7
+          removed: 1
+        - path: src/punt_lux/tools/write_tools.py
+          added: 9
+          removed: 6
+        - path: tests/display/real_imgui_popups.py
+          added: 4
+          removed: 0
+        - path: tests/display/test_interface_font_real_imgui.py
+          added: 4
+          removed: 1
+        - path: tests/display/test_look_dot_real_imgui.py
+          added: 52
+          removed: 0
+        - path: tests/display/test_markdown_heading_start_real_imgui.py
+          added: 142
+          removed: 0
+        - path: tests/display/tiling/test_unlooked.py
+          added: 151
+          removed: 0
+        - path: tests/hub/test_handshake_connector.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_ready_handshake.py
+          added: 1
+          removed: 1
+        - path: tests/test_frame_notice_doors.py
+          added: 53
+          removed: 0
+        - path: tests/test_protocol.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_display_link.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_frame_attention.py
+          added: 88
+          removed: 0
+        - path: tests/wire/model/test_markdown_features.py
+          added: 21
+          removed: 0
+      evidence:
+        - name: 'heading before: PatchValueError, markdown element ''document'' has no option ''start_at'' (10 failed); after: all pass'
+          status: pass
+        - name: 'dot: 21 tests run against base 956ebb06c all fail, e.g. show() got an unexpected keyword argument ''worth_a_look''; all pass after'
+          status: pass
+        - name: 'pytest tests/display, tests/render, tests/hub, tests/wire/model, tests/operations, tests/rest, tests/cli, tests/tools, tests/characterization: pass'
+          status: pass
+        - name: 'make type; make check-oo check-coupling check-suppressions lint: pass'
+          status: pass
+        - name: 'paint, decision log on screen, headless: median ms per frame 24.8-30.5 new, 26.6-31.1 base'
+          status: pass
+        - name: 'Part 3, new windows leave the keys alone: not implemented'
+          status: fail
+      open_questions:
+        - 'Part 3: a terminal the person opens cannot be told apart reliably in the Display. Recommend a click token carried through pty new_request and the keeper show, which needs a wider write set.'
+        - oo-audit.jsonl has one appended 'fail' line (2026-12-29T02:32:46Z) from a refused update-oo; both files were then fixed, not blessed. The leader decides whether that line is acceptable.
+        - 'Existing defect seen in a picture: the Status Index table in DESIGN.md renders with columns one character wide at the top of the log.'
+      prose: |
+        Commits d3af7d26a (heading) and 10b6fc738 (dot). Not pushed.
+        make check, make test-integration and the whole unit suite were not run.
+        The CLI offers the ask as "worth_a_look" in the show JSON body, not a flag.
+        A full-screen frame covering the current Room puts no dot on the Room number.
+        The Hub drops an ask after a send succeeds; a Hub restart drops unsent asks.
+        A start heading under a folded section unfolds all; an unknown one opens at the top.
+        Pictures in .tmp/: des107-dark, des107-light, last-dark, dot-tile-dark,
+        dot-three-dark, dot-three-light (.png).
+    - mission: m-2026-12-29-003
+      round: 2
+      created_at: "2026-12-29T03:25:10Z"
+      author: dna
       verdict: pass
       confidence: 0.85
       files_changed:
-        - path: DESIGN.md
-          added: 192
+        - path: src/punt_lux/display/replica_frame_port.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/theme/float_border.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/display/tiling/focus_ring.py
+          added: 32
+          removed: 6
+        - path: src/punt_lux/display/tiling/frame_port.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 43
+          removed: 12
+        - path: src/punt_lux/display/title_bar_floor.py
+          added: 23
+          removed: 6
+        - path: src/punt_lux/display/window_placement.py
+          added: 15
+          removed: 1
+        - path: tests/display/test_dock_bar_real_imgui.py
+          added: 4
+          removed: 0
+        - path: tests/display/test_float_title_dot_real_imgui.py
+          added: 39
+          removed: 0
+        - path: tests/display/test_font_refit_real_imgui.py
+          added: 2
+          removed: 2
+        - path: tests/display/test_frame_origin_rooms.py
+          added: 1
+          removed: 0
+        - path: tests/display/test_look_dot_real_imgui.py
+          added: 2
+          removed: 0
+        - path: tests/display/test_lost_terminal_real_imgui.py
+          added: 2
+          removed: 0
+        - path: tests/display/test_new_window_keys_real_imgui.py
+          added: 81
+          removed: 0
+        - path: tests/display/test_returned_frame_focus_real_imgui.py
+          added: 4
+          removed: 2
+        - path: tests/display/test_tiled_frames.py
+          added: 13
+          removed: 7
+        - path: tests/display/test_tiling_real_imgui.py
+          added: 6
+          removed: 2
+        - path: tests/display/test_title_bar_floor.py
+          added: 5
+          removed: 3
+        - path: tests/display/tiling/test_rooms.py
+          added: 4
+          removed: 0
+        - path: tests/display/tiling/test_saved_places.py
+          added: 4
+          removed: 0
+        - path: tests/display/tiling/test_tile_layout.py
+          added: 94
+          removed: 3
+        - path: tests/display/tiling/test_unlooked.py
+          added: 4
           removed: 0
       evidence:
-        - name: DES-168 appended to DESIGN.md; markdownlint reports 0 issues
+        - name: 'keys before: assert [(''a-input'', ''x'')] == [(''a-input'', ''xy'')]; after: passes'
           status: pass
-        - name: 'New throwaway checks: SDK 15.0 pin, signed bundle through a wheel, fallback when libpython is missing, exit 0 stops launchd retries (.tmp/spike/lux-app-identity/design/check.txt)'
+        - name: 'dot spacing before: assert [105.0] == [113.0]; after: passes'
+          status: pass
+        - name: 'tests/display, tests/render, window placement, dock bar, characterization, per-frame tracing: one stale expected width failed, corrected; its file and the focus test then 9 passed'
+          status: pass
+        - name: 'make update-oo update-coupling check-oo check-coupling check-suppressions lint type: pass'
+          status: pass
+        - name: 'paint, decision log, headless: median of 15 run medians 25.5 ms branch, 22.8 ms base; profile of 200 frames 5.9 s branch, 6.4 s base, call counts within 0.3 percent'
           status: pass
       open_questions:
-        - The Homebrew formula's display install appears to fail today; found by reading ServiceSpec, not by running it
-        - Whether macOS shows a background-items notice on the first upgrade is unknown
+        - oo-audit.jsonl gained a second 'fail' line (2026-12-29T03:14:07Z, tile_layout complexity_excess over the cap); fixed by naming the arrival rule as a method, not blessed.
+        - 'Accepted limit: a program showing a terminal element for a running session takes the keys.'
+        - Wall-clock paint timing is noisy on this machine (runs range 22-30 ms); the profile shows no added cost, but a quiet-machine timing would settle it.
+        - A full-screen Room shows no dot for a quiet window until full screen ends.
+        - Every floating window with a title now reserves about 16 px for the dot, so one sized to short content opens that much wider.
       prose: |
-        Status is PROPOSED. Nothing is built until the operator approves the record.
-    - mission: m-2026-12-29-003
-      round: 2
-      created_at: "2026-12-29T04:16:33Z"
-      author: adb
-      verdict: pass
-      confidence: 0.9
-      files_changed:
-        - path: DESIGN.md
-          added: 133
-          removed: 0
-      evidence:
-        - name: DES-168 cut from 191 to 132 lines; markdownlint reports 0 issues
-          status: pass
-        - name: 'Trashing the app stops the alert: launchd records error 78 and stays silent; putting it back starts it (.tmp/spike/lux-app-identity/design/trash.txt)'
-          status: pass
-        - name: A job unloads by label after its plist is deleted, rc=0 (trash.txt); uv Python 3.13 and 3.14 both record SDK 15.0 (sdk.txt)
-          status: pass
-      open_questions:
-        - Whether macOS shows a background-items notice on the first upgrade is unknown
+        Commit 36314c6b4. Not pushed.
+        A new window takes the keys only if it holds a terminal, the Room is empty,
+        the person brought it back, or it lands under the pointer. A frame that
+        replaces the selected one (a successor) also keeps the selection.
+        Open dialogs are raised again when a window appears without focus; without
+        that, popup tests showed the new window covering them.
+        Complexity rises within caps: tile_layout complexity_excess 2 to 5 since
+        round 1 (main has 6); window_placement 0 to 2; title_bar_floor 0 to 1.
+        Not run: make check, make test-integration, the whole unit suite.
+        Pictures in .tmp/: r2-quiet-dark.png, r2-float-light.png (size 11.5).

@@ -296,6 +296,8 @@ def test_a_return_keeps_the_keys_behind_a_selected_document(
         "doc", {"kind": "text", "id": "doc-t", "content": "x"}, hub=OTHER_HUB
     )
     shells.display.frames(6)
+    shells.display.layout.raised(HubScopedKey(OTHER_HUB, "doc"))
+    shells.display.frames(6)
     shells.type()
     assert shells.typed("here") == b"ab\r"
     if swept:

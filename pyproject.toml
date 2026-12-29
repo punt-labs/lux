@@ -165,7 +165,10 @@ stateless-values = "any"
 # The client package re-exports one accessor per noun, plus the refusal error a
 # service provider raises, so its fan-out tracks the accessor count.
 "packages/punt-lux-client/src/punt_lux/client/__init__.py" = { efferent_coupling = 14 }
-"packages/punt-lux-client/src/punt_lux/client/facade.py" = { efferent_coupling = 13 }
+"packages/punt-lux-client/src/punt_lux/client/facade.py" = { efferent_coupling = 14 }
+# The one place every REST router is listed, so its fan-out is the number of
+# concerns the Hub serves over REST.
+"src/punt_lux/rest/routers.py" = { efferent_coupling = 11 }
 "src/punt_lux/hub/hub_composition.py" = { efferent_coupling = 20 }
 # The registry is the one place every noun sub-app is wired onto the CLI, so its
 # fan-out is the number of sub-apps.

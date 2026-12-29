@@ -272,7 +272,12 @@ class HubListenSession:
         self._calls.end_session(self._ticket)
 
     def relay(
-        self, service: str, operation: str, payload: dict[str, object]
+        self,
+        service: str,
+        operation: str,
+        payload: dict[str, object],
+        *,
+        origin: str = "",  # the asking terminal's session id; empty for none
     ) -> PendingCall:
         """Send a typed request to this session's client and return the call to await.
 
@@ -285,7 +290,9 @@ class HubListenSession:
                 pending; nothing is sent.
         """
         call = self._calls.enter(self._ticket, service, operation, payload)
-        self._loop.call_soon_threadsafe(self._outbound.put_nowait, call.frame)
+        self._loop.call_soon_threadsafe(
+            self._outbound.put_nowait, call.frame.from_terminal(origin)
+        )
         return call
 
     async def _read_loop(self) -> None:

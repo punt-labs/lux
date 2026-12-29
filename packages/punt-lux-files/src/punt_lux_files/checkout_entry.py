@@ -29,9 +29,14 @@ class CheckoutEntry:
         named = [(found.root, cls._name(found)) for found in checkouts]
         count = Counter(name for _, name in named)
         return tuple(
-            cls(root, name if count[name] == 1 else f"{root.parent.name}/{root.name}")
+            cls(root, name if count[name] == 1 else cls._placed(root))
             for root, name in named
         )
+
+    @staticmethod
+    def _placed(root: Path) -> str:
+        """Name a folder with the one that holds it."""
+        return str(ScreenText(f"{root.parent.name}/{root.name}"))
 
     @staticmethod
     def _name(checkout: Checkout) -> str:
