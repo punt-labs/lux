@@ -1,0 +1,56 @@
+results:
+    - mission: m-2026-12-28-026
+      round: 1
+      created_at: "2026-12-28T22:08:57Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/draw.py
+          added: 46
+          removed: 6
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/draw_codec.py
+          added: 3
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/draw_marks.py
+          added: 163
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/draw_selection.py
+          added: 60
+          removed: 9
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/value_change_handlers.py
+          added: 58
+          removed: 3
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/renderers/canvas_view.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/display/renderers/draw_element_renderer.py
+          added: 10
+          removed: 0
+        - path: src/punt_lux/display/renderers/draw_targets.py
+          added: 1
+          removed: 1
+        - path: tests/display/test_draw_pick_real_imgui.py
+          added: 121
+          removed: 0
+        - path: tests/e2e/test_draw_pick.py
+          added: 181
+          removed: 0
+        - path: tests/test_draw_pick.py
+          added: 187
+          removed: 0
+        - path: tests/wire/model/test_draw_marks.py
+          added: 94
+          removed: 0
+      evidence:
+        - name: 55 new tests pass on the change; on fdc1ca92a 30 Hub and element tests and 4 display tests fail and test_draw_marks.py cannot import
+          status: pass
+        - name: mypy over src packages tests, pyright on the element package, renderers and new tests, ruff check, make check-oo, check-coupling, check-suppressions, check-layers
+          status: pass
+        - name: 'demo stack: click leaves X with no agent, second click ignored, update marks both moves, dark and light'
+          status: pass
+      open_questions:
+        - 'Outside the write set: protocol pins in tests/test_protocol.py, tests/hub/test_handshake_connector.py, tests/hub/test_ready_handshake.py, tests/wire/model/test_display_link.py, and the ratchet baselines written by make update-oo and update-coupling because the commit hook refuses a stale baseline'

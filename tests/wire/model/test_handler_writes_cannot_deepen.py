@@ -75,7 +75,8 @@ _HANDLERS: dict[str, frozenset[str]] = {
     "wire/model/elements/tree_handlers.py": frozenset(
         {"selected_node_ids", "anchor_node_id", "nodes"}
     ),
-    "wire/model/elements/value_change_handlers.py": frozenset(),  # a Literal field
+    # A Literal field, and a pick whose setter takes one region name or nothing.
+    "wire/model/elements/value_change_handlers.py": frozenset({"picked"}),
 }
 
 

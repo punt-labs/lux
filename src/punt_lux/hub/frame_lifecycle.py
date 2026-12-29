@@ -30,7 +30,6 @@ from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.frame_generations import FrameGenerations
 from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
-from punt_lux.hub.owner import Owner
 from punt_lux.hub.owner_ends import OwnerEnds
 from punt_lux.hub.show_records import ShowRecords
 from punt_lux.kernel.programmer_error import ProgrammerError
@@ -42,11 +41,12 @@ if TYPE_CHECKING:
 
     from punt_lux.hub.frame_end_outcome import FrameEndOutcome, FrameEndRelayed
     from punt_lux.hub.grace_setting import GraceSetting
+    from punt_lux.hub.owner import Owner
+    from punt_lux.hub.owner_inbox_port import PostToOwner
     from punt_lux.hub.scene_contents import SceneContents
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model import ConnectionId, SceneId
-    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
@@ -115,6 +115,7 @@ class FrameLifecycle:
         lock: StoreLock,
         scenes: SceneContents,
         owner_has_leg: Callable[[ConnectionId], bool],
+        post: PostToOwner = lambda _owner, _message: False,  # no inboxes
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames
@@ -122,7 +123,7 @@ class FrameLifecycle:
         self._expiry = FrameExpiry(clock)
         self._grace = OwnedFrameGrace(frames, FrameExpiry(clock), scenes, grace)
         self._generations = FrameGenerations()
-        self._owner_ends = OwnerEnds(self._generations, owner_has_leg)
+        self._owner_ends = OwnerEnds(self._generations, owner_has_leg, post)
         self._lock = lock
         self._scenes = scenes
         self._shows = ShowRecords(clock)
@@ -380,10 +381,10 @@ class FrameLifecycle:
         with self._lock.write():
             return self._shows.outcome(owner, request, self.kept_frames(owner))
 
-    def acknowledge_end(self, connection_id: ConnectionId, end: OwedEnd) -> None:
-        """Forget ``end`` for ``connection_id``; it stays owed until this is called."""
+    def acknowledge_end(self, connection_id: ConnectionId, end: OwedEnd) -> bool:
+        """Forget ``end`` for ``connection_id``; say whether it was still owed."""
         with self._lock.write():
-            self._owner_ends.acknowledge(connection_id, end)
+            return self._owner_ends.acknowledge(connection_id, end)
 
     def record(self, scene_id: SceneId, presentation: ScenePresentation) -> None:
         """Remember how a scene is framed, without touching its TTL.
@@ -481,15 +482,23 @@ class FrameLifecycle:
         with self._lock.write():
             self._grace.owner_left(connection_id)
 
-    def owner_returned(
-        self, connection_id: ConnectionId, identity: ClientIdentity
-    ) -> None:
+    def owner_returned(self, owner: Owner) -> None:
         """Cancel the scheduled removal of a returning owner's frames, then re-own them.
 
         A frame whose period already ran out stays scheduled and is not re-owned.
         """
         with self._lock.write():
-            self._grace.owner_returned(Owner(connection_id, identity))
+            self._grace.owner_returned(owner)
+
+    def post_owed_ends(self, connection_id: ConnectionId) -> None:
+        """Put every end still owed to ``connection_id`` in its inbox."""
+        with self._lock.write():
+            self._owner_ends.post_owed(connection_id)
+
+    def owner_showed(self, frame_id: str) -> None:
+        """Cancel the scheduled removal of a frame its owner has just shown."""
+        with self._lock.write():
+            self._grace.disarm(frame_id)
 
     def seconds_until_next(self) -> float | None:
         """Return the wait until the soonest deadline, or None when none are armed."""

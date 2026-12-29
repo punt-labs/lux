@@ -114,6 +114,11 @@ class ClientSession:
         return self._slot.listener
 
     @property
+    def takes_end_requests(self) -> bool:
+        """Whether this session's leg is one to ask to end a frame."""
+        return self._slot.takes_end_requests
+
+    @property
     def is_push_reachable(self) -> bool:
         """Whether a listen leg occupies this session's slot.
 

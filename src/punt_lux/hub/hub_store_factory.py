@@ -12,6 +12,7 @@ from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub, hub as default_hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
+from punt_lux.hub.inbox_registry import registry
 from punt_lux.hub.owner_tracker import OwnerTracker
 from punt_lux.hub.store_lock import StoreLock
 
@@ -54,7 +55,13 @@ class HubStoreFactory:
             clock,
         )
         self._display = HubDisplay(
-            lock, owners, self._lifecycle, self._clients, grace, clock
+            lock,
+            owners,
+            self._lifecycle,
+            self._clients,
+            grace,
+            clock,
+            inboxes=registry,
         )
         return self
 

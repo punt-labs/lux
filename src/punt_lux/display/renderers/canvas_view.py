@@ -47,6 +47,10 @@ class CanvasView:
         shift = max(0.0, room - self.length(width)) // 2
         return CanvasView(ImVec2(self._origin.x + shift, self._origin.y))
 
+    def at(self, corner: Point2) -> CanvasView:
+        """Return the view of a drawing whose top-left corner is ``corner``."""
+        return CanvasView(self.point(corner))
+
     def point(self, at: Point2) -> ImVec2:
         """Return the screen position of a canvas position."""
         return ImVec2(

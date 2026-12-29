@@ -50,11 +50,21 @@ class DrawElementRenderer:
                 )
             for cmd in elem.commands:
                 self._dispatch_draw_cmd(draw_list, cmd, view)
+            if elem.marks.shows_any:
+                self._draw_marks(draw_list, elem, view)
         finally:
             draw_list.pop_clip_rect()
         if elem.regions:
             DrawTargets.paint(elem, view)
         imgui.dummy(extent)
+
+    def _draw_marks(self, draw_list: Any, elem: DrawElement, view: CanvasView) -> None:
+        """Paint each region's mark from the region's top-left corner."""
+        for region in elem.regions:
+            if commands := elem.marks.commands_for(region.id):
+                corner = view.at(region.origin)
+                for cmd in commands:
+                    self._dispatch_draw_cmd(draw_list, cmd, corner)
 
     def _dispatch_draw_cmd(
         self,

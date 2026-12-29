@@ -1,0 +1,132 @@
+mission_id: m-2026-12-28-027
+status: closed
+type: implement
+created_at: "2026-12-28T21:52:56Z"
+updated_at: "2026-12-28T22:54:07Z"
+closed_at: "2026-12-28T22:54:07Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-28T21:52:56Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2767
+write_set:
+    - src/punt_lux/hub/
+    - src/punt_lux/operations/scene_installer.py
+    - src/punt_lux/operations/reserved_topics.py
+    - src/punt_lux/operations/session_inbox.py
+    - src/punt_lux/operations/pubsub.py
+    - src/punt_lux/operations/ports.py
+    - tests/hub/test_agent_owned_frames.py
+    - tests/hub/test_owned_frame_declaration.py
+    - tests/hub/test_owed_ends.py
+    - tests/hub/test_frame_end.py
+    - tests/hub/test_agent_end_notices.py
+    - tests/e2e/test_agent_window_closed.py
+success_criteria:
+    - An MCP session with an inbox and no listen leg can show a frame with lifetime owned and end_action owner; the test fails first with push_required
+    - A client with neither an inbox nor a listen leg is still refused as push_required, and nothing is written
+    - A press on the close button removes that frame at once and the session's next topic_recv returns one lux.frame event naming the frame by the agent's own name, with no subscription
+    - The end stops being owed when topic_recv returns it, and is never returned twice
+    - A frame shown again before the agent read the notice gives no notice for the old showing
+    - A frame that declares nothing is removed on close and no event is delivered
+    - The frame goes 5 minutes after the session departs, by the existing grace
+    - Terminals and the file browser end exactly as before
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 90
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 5f5eb98af440a0fd071ee85aabd3a21e
+          round: 1
+          created_at: "2026-12-28T22:31:24Z"
+          author: claude
+          recommendation: continue
+context: |
+    The approved decision, DES-166, is not committed yet. Read it at the end of
+    <repo>/.claude/worktrees/click-mark/DESIGN.md, points 4 to 7 (read only; do not edit that worktree). Then in your own
+    worktree read DES-109 (all points), DES-098, DES-124, DES-128, DES-158 and DES-162, and docs/architecture/owned-frame-lifecycle.md. Another worker
+    builds points 1 to 3 (the drawing).
+
+    What exists: OwnerEnds.decide already removes an owner frame whose owner has no listen leg and owes that
+    owner the end; ClientLifecycle.depart already starts the 5 minute removal; MenuEventRouter already puts
+    a reserved lux.menu event on a session's inbox, and an inbox message already wakes a session (DES-162).
+    What is new: the gate that refuses owned without a listen leg, and delivering the owed end to an inbox.
+    Extend these. Do not add a second way to record an end, a new MCP tool, or a new field on a show.
+
+    Settle these with a test each, and say what you found:
+    - Locks. menu_event.py says the client registry's lock and the inbox lock are never held together, and
+      the close runs under the store lock. Say in which order yours are taken and why that cannot deadlock.
+    - A window reused under the same name. The notice carries what is needed so an old close never ends a
+      new game; returning only ends that are still owed is one way.
+    - A session that has an inbox AND a listen leg, such as OpenCode's paired listener (DES-128). Today a
+      frame whose owner has a leg is relayed and stays until the owner answers. If that leg does not answer
+      frame end requests, the window would never close. Find out what plugins/opencode does with such a
+      request. If this needs a design choice, stop and report it.
+    - A frame_end call by the agent itself: it already knows, so decide whether it is told, and say why.
+    - Two sessions with a frame of the same name: only the owner is told.
+    - A Hub under load: the close press must not wait on anything it does not wait on today.
+
+    Tool and field descriptions, skills and documents that say an owned show needs a listen leg are the
+    leader's: list them in your report. The refusal text in scene_installer.py is yours; keep it true.
+
+    Worktree: <repo>/.claude/worktrees/agent-close, branch feat/agent-close.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time: the machine is busy.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/, plugin/ and the ratchet baselines are the
+      leader's. A small ratchet regression from new behaviour: report the file and numbers and keep working.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. OO rules: PY-CC-1 (__new__), PY-EN-1 (no public
+      attributes), PY-OO-5 and PY-OO-7 (behaviour lives on the class that owns the data), PY-EH-8 (raise,
+      do not return None), PY-TS-14 (justify every Optional).
+    - First commit within 30 minutes, holding the failing test and its fix. Budget 60 minutes.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full
+    gate, which takes 30 minutes, so do not run make check yourself: run the touched tests, ruff,
+    mypy, pyright on touched files, make check-oo and make check-coupling.

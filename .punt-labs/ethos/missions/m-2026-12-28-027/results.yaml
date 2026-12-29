@@ -1,0 +1,116 @@
+results:
+    - mission: m-2026-12-28-027
+      round: 1
+      created_at: "2026-12-28T22:29:59Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/hub/client_lifecycle.py
+          added: 8
+          removed: 2
+        - path: src/punt_lux/hub/frame_closed.py
+          added: 55
+          removed: 0
+        - path: src/punt_lux/hub/frame_lifecycle.py
+          added: 6
+          removed: 4
+        - path: src/punt_lux/hub/hub_display.py
+          added: 12
+          removed: 3
+        - path: src/punt_lux/hub/hub_store_factory.py
+          added: 8
+          removed: 1
+        - path: src/punt_lux/hub/inbox.py
+          added: 1
+          removed: 6
+        - path: src/punt_lux/hub/inbox_registry.py
+          added: 18
+          removed: 0
+        - path: src/punt_lux/hub/owed_end_notices.py
+          added: 9
+          removed: 6
+        - path: src/punt_lux/hub/owner_ends.py
+          added: 17
+          removed: 7
+        - path: src/punt_lux/hub/owner_inbox_port.py
+          added: 27
+          removed: 0
+        - path: src/punt_lux/hub/owner_presence_port.py
+          added: 7
+          removed: 3
+        - path: src/punt_lux/hub/push_required_error.py
+          added: 4
+          removed: 4
+        - path: src/punt_lux/operations/pubsub.py
+          added: 24
+          removed: 1
+        - path: src/punt_lux/operations/reserved_topics.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/operations/scene_installer.py
+          added: 4
+          removed: 4
+        - path: tests/e2e/test_agent_window_closed.py
+          added: 75
+          removed: 0
+        - path: tests/hub/test_agent_end_notices.py
+          added: 261
+          removed: 0
+        - path: tests/hub/test_agent_owned_frames.py
+          added: 79
+          removed: 0
+      evidence:
+        - name: 136 touched and related tests, .tmp/touched.xml
+          status: pass
+        - name: new tests on unchanged code, .tmp/new-tests-old-code.txt (14 failed, 2 passed)
+          status: pass
+        - name: ruff, ruff format, mypy, pyright, coupling, suppressions, layers
+          status: pass
+        - name: 'make check-oo: baselines not updated, commit refused by the hook'
+          status: fail
+      open_questions:
+        - 'Paired listener (inbox and leg): the window never closes. Recommend treating a lux.mcp-inbox listener as not serving end requests.'
+        - Baselines are the leader's, so nothing is committed. Changes are staged.
+    - mission: m-2026-12-28-027
+      round: 2
+      created_at: "2026-12-28T22:40:11Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/hub/callback_ports.py
+          added: 12
+          removed: 1
+        - path: src/punt_lux/hub/client_session.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/hub/frame_lifecycle.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/hub/hub_display.py
+          added: 8
+          removed: 4
+        - path: src/punt_lux/hub/listener_slot.py
+          added: 14
+          removed: 0
+        - path: src/punt_lux/hub/owner_ends.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/hub/owner_legs.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/hub/ws_listen.py
+          added: 5
+          removed: 0
+        - path: tests/hub/test_agent_owned_frames.py
+          added: 31
+          removed: 0
+      evidence:
+        - name: commits 47c54db0 and 8c676870; .tmp/round2-new.xml all passed
+          status: pass
+        - name: ruff, format, mypy, check-oo, check-coupling, check-suppressions, check-layers
+          status: pass
+      open_questions:
+        - A close notice evicted from a full inbox is never returned; a read-side fallback to owed ends would fix it.
+        - tests/hub/test_ws_listen.py changed too, as authorised by message; the contract write set does not list it.

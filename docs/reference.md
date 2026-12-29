@@ -197,8 +197,8 @@ these mean.
 | `frame_flags` | ImGui window flags. |
 | `frame_layout` | Tabs or stacked scenes. |
 | `frame_ttl_seconds` | Removes the frame after this many seconds. |
-| `frame_lifetime` | `detached` (the default) or `owned`. An `owned` frame needs a connection holding a listener connection, and is refused as `push_required` without one. |
-| `frame_end_action` | What × (and `lux frame end`) does: `hub_remove` (the default) removes the content; `owner` asks the frame's owner to end it, or removes the content when the owner is not connected, and needs `owned`; `none` draws no × and refuses `lux frame end`. |
+| `frame_lifetime` | `detached` (the default) or `owned`. An `owned` frame goes 5 minutes after its session ends. It needs a session that has subscribed to a topic or set a menu, or a listener connection, and is refused as `push_required` otherwise. |
+| `frame_end_action` | What × (and `lux frame end`) does: `hub_remove` (the default) removes the content; `owner` tells the frame's owner, and needs `owned`: an agent's frame is removed at once and the agent gets a `lux.frame` event, while a connected program is asked to end its own content; `none` draws no × and refuses `lux frame end`. |
 
 `scene_table` takes the same settings in one `frame`
 object: `frame_id`, `frame_title`, `lifetime`, `end_action`. A frame's first
@@ -219,7 +219,7 @@ an applet can own a menu entry or a service; see
 | `topic_subscribe(topic)` | --- | `/lux:topic-subscribe <topic>` | Subscribes this session to an app topic; events queue for it. |
 | `topic_unsubscribe(topic)` | --- | `/lux:topic-unsubscribe <topic>` | Stops the subscription. |
 | `topic_publish(topic, payload)` | --- | `/lux:topic-publish <topic> [<json>]` | Sends an event to every subscriber of the topic. |
-| `topic_recv(timeout_seconds)` | --- | `/lux:topic-recv` | Takes the next queued event; returns `event:<topic>:<payload>` or `none`. `timeout_seconds` (0 to 60, default 0) waits that long for an event. |
+| `topic_recv(timeout_seconds)` | --- | `/lux:topic-recv` | Takes the next queued event; returns `event:<topic>:<payload>` or `none`. `lux.menu` (a menu click) and `lux.frame` (the user closed your window) need no subscription. `timeout_seconds` (0 to 60, default 0) waits that long for an event. |
 | `callback_register(callback_id, label)` | `lux callback register <id> <label>` | `/lux:callback-register <id> <label>` | Registers a menu entry your connection receives clicks on. Refused (`push_required`) without a listener connection, so a one-shot command is always refused. |
 | `callback_unregister(callback_id)` | `lux callback unregister <id>` | — | Removes a menu entry your connection registered. Succeeds when there is no such entry. A click already on its way is still delivered. |
 | `callback_pending()` | --- | `/lux:callback-pending` | Shows clicks waiting for this session, without consuming them. |
@@ -268,8 +268,10 @@ A `draw` element accepts up to 256 `regions`. Each has a unique `id` of 1 to
 `min` (inclusive) and `max` (exclusive), relative to the top left of the
 canvas. Rectangles must fit within the canvas, measure at least one logical
 pixel on each axis and not overlap. A drawing with regions is refused unless
-it has a `click` handler. The handler receives a
-`value_changed` event with the region ID as its `value`. See the
+it has a `click` handler or a `pick_mark`. The handler receives a
+`value_changed` event with the region ID as its `value`. With `marks` and
+`pick_mark`, a click also leaves a mark on the region at once, and the drawing
+takes no more clicks until the agent sets `marked`. See the
 [interactive canvas example](../plugin/skills/elements/SKILL.md#canvas-element).
 
 </details>

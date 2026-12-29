@@ -62,6 +62,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.grace_setting import GraceSetting
     from punt_lux.hub.hub_clients import HubClientRegistry
+    from punt_lux.hub.owner_inbox_port import OwnerInbox
     from punt_lux.hub.owner_tracker import OwnerTracker
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.hub.store_lock import StoreGuard, StoreLock
@@ -100,6 +101,7 @@ class HubDisplay:
     _children: ChildIndex
     _dismissal: DismissalWalk
     _clients: HubClientRegistry
+    _inboxes: OwnerInbox
     _frames: ScenePresentationRegistry
     _seam: WriteSeam
     _remover: SubtreeRemover
@@ -122,10 +124,13 @@ class HubDisplay:
         clients: HubClientRegistry,
         grace: GraceSetting,
         clock: Callable[[], float] = time.monotonic,
+        *,
+        inboxes: OwnerInbox,
     ) -> Self:
         self = super().__new__(cls)
         self._index = ElementIndex()
         self._clients = clients
+        self._inboxes = inboxes
         self._owners = owners
         self._roots = RootRegistry()
         self._children = ChildIndex()
@@ -164,8 +169,9 @@ class HubDisplay:
             contents,
             lambda owner: (
                 (session := self._clients.session_of(owner)) is not None
-                and session.listener is not None
+                and session.takes_end_requests
             ),
+            inboxes.offer,
         )
         self._lifecycle.watch_owners(self._frame_lifecycle)
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)
@@ -377,8 +383,8 @@ class HubDisplay:
         Raises:
             FrameEndingConflictError: the frame holds a different ending; nothing is
                 written.
-            PushRequiredError: the ending is ``owned`` and the caller holds no
-                listen leg; nothing is written.
+            PushRequiredError: the ending is ``owned`` and the caller holds
+                neither an inbox nor a listen leg; nothing is written.
             FrameGoneError: ``push`` is numbered and the frame holds no content; a
                 push updates a frame and never opens one.
             ShowAnsweredError: ``request`` was already answered unknown; nothing is
@@ -391,7 +397,10 @@ class HubDisplay:
         """
 
         def place() -> FrameGeneration:
-            if presentation.ending.lifetime == "owned":
+            # An owner is told its frame ended in an inbox or on a leg.
+            owned = presentation.ending.lifetime == "owned"
+            told_by_inbox = owned and self._inboxes.holds(scope.connection_id)
+            if owned and not told_by_inbox:
                 self._clients.require_listener(scope.connection_id)
             self._frame_lifecycle.require_consistent_ending(presentation)
             admitted = self._frame_lifecycle.admit_push(presentation.frame_id, push)
@@ -402,6 +411,10 @@ class HubDisplay:
             with self._updates.replacing(scene_id, presentation.title or ""):
                 self.replace_scene(scope, scene_id, roots)
                 self._frame_lifecycle.present(scene_id, framed, ttl_seconds)
+            # A session with an inbox may also hold a leg that is asked, and that
+            # leg's loss scheduled a removal this show calls off.
+            if told_by_inbox:
+                self._frame_lifecycle.owner_showed(presentation.frame_id)
             return generation
 
         with self._lock.write():

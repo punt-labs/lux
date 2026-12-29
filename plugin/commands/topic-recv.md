@@ -6,7 +6,7 @@ allowed-tools: ["mcp__plugin_lux_lux__topic_recv", "mcp__plugin_lux-dev_lux__top
 
 # /lux:topic-recv
 
-Take the next event waiting for this session: an app event on a subscribed topic, or a menu selection on the reserved `lux.menu` topic. Never blocks.
+Take the next event waiting for this session: an app event on a subscribed topic, a menu selection on the reserved `lux.menu` topic, or `lux.frame` when the user closed a window you showed with `frame_end_action: owner`. Never blocks.
 
 ## Usage
 

@@ -150,6 +150,11 @@ class HubListenSession:
         self._loop = asyncio.get_running_loop()
         return self
 
+    @property
+    def accompanies_inbox(self) -> bool:
+        """Whether an MCP subprotocol was negotiated: the session may have an inbox."""
+        return self._protocol is not None
+
     async def _accept(self) -> None:
         """Negotiate scene and inbox delivery before attaching the listener."""
         if self._identity.kind == "mcp-session":

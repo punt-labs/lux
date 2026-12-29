@@ -29,6 +29,7 @@ from punt_lux.wire.model.elements.draw_region import DrawRegion
 from punt_lux.wire.model.elements.draw_selection import DrawSelection
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.value_change_handlers import (
+    RecordPickOnClick,
     build_standalone_value_handler_decoder,
 )
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from punt_lux.wire.model.elements.draw_command_kind import DrawCommand
+    from punt_lux.wire.model.elements.draw_marks import DrawMarks
     from punt_lux.wire.model.ids import ClientId, SceneId
     from punt_lux.wire.model.interaction import ValueChanged
     from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
@@ -52,6 +54,8 @@ class DrawElement(Element):
     Leave ``bg_color`` unset to use the renderer's default background and
     ``tooltip`` unset to omit the hover text. The dimensions are in pixels.
     ``align`` places a canvas that is narrower than the cell it is shown in.
+    A click on a drawing with a ``pick_mark`` records the region in ``picked``
+    before any declared handler runs.
     """
 
     _id: str
@@ -75,14 +79,18 @@ class DrawElement(Element):
         regions: tuple[DrawRegion, ...] = (),
         region_revision: int = 0,
         align: DrawAlign = "left",
+        marks: DrawMarks | None = None,  # absent: a drawing with no marks
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
         self._canvas = DrawCanvas(width, height, bg_color, align)
         self._commands = commands
-        self._selection = DrawSelection(id, regions, revision=region_revision)
+        self._selection = DrawSelection(
+            id, regions, marks=marks, revision=region_revision
+        )
         self._tooltip = tooltip
         self._kind = "draw"
+        self._bind_pick_handler()
         return self
 
     @property
@@ -130,6 +138,16 @@ class DrawElement(Element):
         """Return the canvas-local click targets in declaration order."""
         return self._selection.regions
 
+    @property
+    def open_regions(self) -> tuple[DrawRegion, ...]:
+        """Return the click targets still open to the user."""
+        return self._selection.open_regions
+
+    @property
+    def marks(self) -> DrawMarks:
+        """Return the marks, where they show and the user's pick."""
+        return self._selection.marks
+
     def stamp_show(self, generation: int) -> None:
         """Bind remote interactions to the Hub's current installation."""
         self._selection.stamp_show(generation)
@@ -149,11 +167,32 @@ class DrawElement(Element):
         return self._selection.revision
 
     def _set_regions(self, value: object) -> None:
-        self._selection = DrawSelection(
-            self._id,
-            DrawRegion.decode_all(value),
-            self.generation,
-            self.region_revision + 1,
+        self._selection = self._selection.with_regions(DrawRegion.decode_all(value))
+
+    def _set_marks(self, value: object) -> None:
+        """Replace the named mark definitions."""
+        self._remark(self.marks.with_definitions(value))
+
+    def _set_marked(self, value: object) -> None:
+        """Replace which regions show which mark, which clears ``picked``."""
+        self._remark(self.marks.with_marked(value))
+
+    def _set_pick_mark(self, value: object) -> None:
+        """Replace the mark a click leaves."""
+        self._remark(self.marks.with_pick_mark(value))
+        self._bind_pick_handler()
+
+    def _set_picked(self, value: object) -> None:
+        """Record a click's choice, or clear it."""
+        self._remark(self.marks.with_picked(value))
+
+    def _remark(self, marks: DrawMarks) -> None:
+        self._selection = self._selection.with_marks(marks)
+
+    def _bind_pick_handler(self) -> None:
+        """Keep the pick recorder first among click handlers while marking."""
+        self._handlers = RecordPickOnClick.first_among(
+            self, self._handlers, wanted=self.marks.records_picks
         )
 
     def validate(self) -> tuple[ValidationError, ...]:
@@ -227,4 +266,5 @@ class DrawElement(Element):
             "regions": [region.to_dict() for region in self.regions],
             "tooltip": self._tooltip,
             "align": self.align,
+            **self.marks.every_field(),
         }

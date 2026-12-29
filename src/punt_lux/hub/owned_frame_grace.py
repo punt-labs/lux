@@ -1,10 +1,11 @@
-"""OwnedFrameGrace — the period an owned frame outlives its owner's last leg (DES-109).
+"""OwnedFrameGrace — the period an owned frame outlives its owner's presence.
 
 An owner that declared a frame ``owned`` tied its content to its connection. When
-that connection's listen leg goes, the content is not removed at once: a daemon
-that restarts reconnects as the same identity within seconds and expects its
-windows still there. The frame is scheduled for removal one :class:`GracePeriod`
-out; the owner's return cancels it. Detached frames are never scheduled.
+that owner goes, by losing the leg it is asked on or by its session departing, the
+content is not removed at once: a daemon that restarts reconnects as the same
+identity within seconds and expects its windows still there. The frame is
+scheduled for removal one :class:`GracePeriod` out; the owner's return
+cancels it. Detached frames are never scheduled.
 
 This component owns only the deadlines, on the monotonic clock, beside the TTL
 deadlines of :class:`~punt_lux.hub.frame_expiry.FrameExpiry`; the caller holds the

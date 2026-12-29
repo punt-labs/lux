@@ -2,10 +2,11 @@
 
 A frame declared ``owner`` is ended by its owner. This object holds what that takes:
 each frame's generation, the showing each owner was asked about, and the ends owed to
-owners that could not be asked. An owner holding a listen leg is asked once per
+owners that could not be asked. An owner holding a leg to ask is asked once per
 showing and the content stays until it clears its scenes; an owner with none is
 never waited on, so the caller removes the content and the end stays owed until
-acknowledged.
+acknowledged. An owed owner with an inbox is told there as well, at once or when
+its inbox is next created.
 
 It holds no lock: ``FrameLifecycle`` calls it under the store lock.
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.asked_showings import AskedShowings
+from punt_lux.hub.frame_closed import FrameClosed
 from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
 from punt_lux.hub.owed_end_notices import OwedEndNotices
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
@@ -24,6 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.hub.frame_generations import FrameGenerations
+    from punt_lux.hub.owner_inbox_port import PostToOwner
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.frame_ending import FrameEnding
     from punt_lux.wire.model.ids import SceneId
@@ -39,18 +42,21 @@ class OwnerEnds:
     _owed: OwedEndNotices
     _asked: AskedShowings
     _owner_has_leg: Callable[[ConnectionId], bool]
-    __slots__ = ("_asked", "_generations", "_owed", "_owner_has_leg")
+    _post: PostToOwner
+    __slots__ = ("_asked", "_generations", "_owed", "_owner_has_leg", "_post")
 
     def __new__(
         cls,
         generations: FrameGenerations,
         owner_has_leg: Callable[[ConnectionId], bool],
+        post: PostToOwner,
     ) -> Self:
         self = super().__new__(cls)
         self._generations = generations
         self._owed = OwedEndNotices()
         self._asked = AskedShowings()
         self._owner_has_leg = owner_has_leg
+        self._post = post
         return self
 
     def decide(
@@ -66,7 +72,7 @@ class OwnerEnds:
         owner = ConnectionScopedId.from_composed(frame_id)
         generation = self._generations.generation_of(frame_id)
         if not self._owner_has_leg(owner.connection_id):
-            self._owed.owe(
+            self._owe(
                 owner.connection_id,
                 OwedEnd(frame_id=owner.local_id, generation=generation),
             )
@@ -87,7 +93,7 @@ class OwnerEnds:
         """
         if self._generations.generation_of(request.frame_id) != request.generation:
             return False
-        self._owed.owe(
+        self._owe(
             request.owner,
             OwedEnd(frame_id=request.owner_frame, generation=request.generation),
         )
@@ -120,6 +126,20 @@ class OwnerEnds:
         """Return every end ``owner`` has not acknowledged."""
         return self._owed.owed_to(owner)
 
-    def acknowledge(self, owner: ConnectionId, end: OwedEnd) -> None:
-        """Forget ``end`` for ``owner``."""
-        self._owed.acknowledge(owner, end)
+    def post_owed(self, owner: ConnectionId) -> None:
+        """Put every end still owed to ``owner`` in its inbox, if it has one."""
+        for end in self._owed.owed_to(owner):
+            self._tell(owner, end)
+
+    def acknowledge(self, owner: ConnectionId, end: OwedEnd) -> bool:
+        """Forget ``end`` for ``owner``; say whether it was still owed."""
+        return self._owed.acknowledge(owner, end)
+
+    def _owe(self, owner: ConnectionId, end: OwedEnd) -> None:
+        """Keep ``end`` for ``owner``, and post it to the owner's inbox if any."""
+        self._owed.owe(owner, end)
+        self._tell(owner, end)
+
+    def _tell(self, owner: ConnectionId, end: OwedEnd) -> None:
+        """Post ``end`` to ``owner``'s inbox; the debt stays until it is heard."""
+        self._post(owner, FrameClosed(end).observer_message())

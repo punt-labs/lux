@@ -1,12 +1,12 @@
 """ClientLifecycle — every transition of a connection's registration, one step each.
 
-A connection arrives, declares who it is, takes a listener slot, registers and
-withdraws callbacks, makes contact that renews its lease, and departs. Each is one
-critical section under the store's write lock: the registry write, then what it owes
-the rest of the Hub. A departure releases ownership and runs the cascade tail, the
-sinks included. A write that changes who the Projects menu lists marks the menus and
-binds the one shared sink, so no caller is trusted to remember either. The registry
-never calls out of its own lock; the store lock is always taken first.
+A connection arrives, declares who it is, takes a listener slot, gets an inbox,
+registers and withdraws callbacks, makes contact that renews its lease, and departs.
+Each is one critical section under the store's write lock: the registry write, then
+what it owes the rest of the Hub. A departure releases ownership and runs the cascade
+tail, the sinks included. A write that changes who the Projects menu lists marks the
+menus and binds the one shared sink, so no caller is trusted to remember either. The
+registry never calls out of its own lock; the store lock is always taken first.
 """
 
 from __future__ import annotations
@@ -14,7 +14,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.callback_ports import CallProvider
+from punt_lux.hub.listener_slot import ListenerSlot
 from punt_lux.hub.menu_presence import MenuPresence
+from punt_lux.hub.owner import Owner
 from punt_lux.hub.owner_presence_port import NoOwnedFrames
 from punt_lux.hub.service_directory import ServiceDirectory
 from punt_lux.wire.model.messages.end_notices import OwedEnd
@@ -55,6 +57,7 @@ __all__ = ["ClientLifecycle"]
 class ClientLifecycle:
     """Arrival, contact, and departure of the Hub's clients, under the store lock."""
 
+    _clients: HubClientRegistry
     _writes: PresenceWrites
     _owners: OwnerTracker
     _cascade: DepartureCascade
@@ -64,6 +67,7 @@ class ClientLifecycle:
     _frames: OwnerPresencePort
     __slots__ = (
         "_cascade",
+        "_clients",
         "_frames",
         "_lock",
         "_owners",
@@ -81,6 +85,7 @@ class ClientLifecycle:
         clock: Callable[[], float],
     ) -> Self:
         self = super().__new__(cls)
+        self._clients = clients
         self._services = ServiceDirectory(clients, clock)
         self._writes = clients.take_writes()
         self._owners = owners
@@ -124,9 +129,15 @@ class ClientLifecycle:
 
     def apply_ack(self, connection_id: ConnectionId, ack: AckEndFrame) -> None:
         """Forget the end ``ack`` names: the connection's end handler ran for it."""
-        end = OwedEnd(frame_id=ack.frame_id, generation=ack.generation)
+        self.claim_end(
+            connection_id,
+            OwedEnd(frame_id=ack.frame_id, generation=ack.generation),
+        )
+
+    def claim_end(self, connection_id: ConnectionId, end: OwedEnd) -> bool:
+        """Take ``end`` as heard by the connection; say whether it was still owed."""
         with self._lock.write():
-            self._frames.acknowledge_end(connection_id, end)
+            return self._frames.acknowledge_end(connection_id, end)
 
     def arrive(self, connection_id: ConnectionId, host: ClientHost) -> None:
         """Record the connection's own arrival, and the host it came from."""
@@ -155,12 +166,24 @@ class ClientLifecycle:
         """Take the connection's listener slot, recording ``identity`` and ``host``."""
         with self._lock.write():
             attachment = self._writes.attach(connection_id, identity, listener, host)
-            self._frames.owner_returned(connection_id, identity)
+            self._frames.owner_returned(Owner(connection_id, identity))
             if attachment.displaced is not None:
                 self._end_calls_of(attachment.displaced)
                 self._services.withdraw(connection_id)
             self._announce(connection_id, attachment.presence)
             self._resend_scenes(connection_id, owed=attachment.restated)
+
+    def inbox_opened(self, connection_id: ConnectionId) -> None:
+        """Take back a session that can hear again: its windows, and what it is owed.
+
+        The counterpart of ``attach`` for a session that hears through an inbox.
+        The inbox must already exist, so the ends still owed have somewhere to go.
+        """
+        with self._lock.write():
+            session = self._clients.session_of(connection_id)
+            self._frames.owner_returned(Owner.from_session(connection_id, session))
+            self._frames.post_owed_ends(connection_id)
+            self._resend_scenes(connection_id, owed=True)
 
     def _renew(self, connection_id: ConnectionId, host: ClientHost) -> None:
         """Renew the lease iff registered; every revival is announced and retitled.
@@ -249,12 +272,16 @@ class ClientLifecycle:
         The session, its lease and its sink survive: a reconnect within the lease
         heals a transient drop. The mark is owed whatever the lease says, since an
         entry a lapse left on the Display is still on it.
+
+        Losing a leg that only accompanies an inbox is not the session leaving, so
+        its windows stay; they go when the session itself departs.
         """
         with self._lock.write():
             detachment = self._writes.detach(connection_id, listener)
             if detachment.outcome != "kept":
                 self._services.withdraw(connection_id)
-                self._frames.owner_left(connection_id)
+                if ListenerSlot(listener).takes_end_requests:
+                    self._frames.owner_left(connection_id)
                 self._end_calls_of(listener)
             self._announce(connection_id, detachment.presence)
             return detachment.outcome

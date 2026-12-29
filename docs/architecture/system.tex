@@ -541,6 +541,12 @@ where the real handler runs.
     whole scene and the Display renders the current tree.
 \end{enumerate}
 
+A control's built-in handler changes its own state before any declared publish
+runs, so the user sees the result without waiting for an agent. A checkbox sets
+its value. A drawing with a \field{pick\_mark} sets \field{picked} to the clicked
+region (\modpath{wire/model/elements/draw\_marks.py}), paints the mark there, and
+takes no more clicks until the agent sets \field{marked} (DES-167).
+
 Minimizing a frame is Display-local; pressing its close button sends the
 owning Hub a frame-end request (Section \S\ref{sec:frames}).
 
@@ -585,7 +591,7 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.16}
+The Hub-to-Display protocol version is \texttt{0.17}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
@@ -980,6 +986,13 @@ Self}).
 \end{tabular}
 \end{center}
 
+A drawing may name clickable \field{regions}. \field{marks} holds named command
+lists, \field{marked} says which regions show which mark, \field{pick\_mark} is
+the mark a click leaves, and \field{picked} is the region the user chose, set by
+the Hub (\texttt{DrawMarks}, \texttt{draw\_marks.py}). A marked region takes no
+click, and none does while \field{picked} is set; setting \field{marked} clears
+it. The Display paints each mark from its region's top-left corner.
+
 Shared value classes live in \texttt{draw\_values.py} and
 \texttt{draw\_bounds.py}: \texttt{Point2} (a validated $[x, y]$ pair),
 \texttt{Color} (\texttt{\#RRGGBB} / \texttt{\#RRGGBBAA} hex),
@@ -1022,12 +1035,21 @@ no content event writes it (DES-088).
 Closing is a different gesture. The frame's owner declares a close-button
 action when it shows into the frame (\texttt{FrameEnding},
 \modpath{wire/model/frame\_ending.py}): \texttt{hub\_remove} lets the Hub take
-the content down, \texttt{owner} asks the owner to end it, and \texttt{none}
+the content down, \texttt{owner} tells the owner, and \texttt{none}
 offers no close button. The Display ends nothing itself: pressing the button
 sends the owning Hub a frame-end \msg{RemoteEventHandlerInvocation}
 (\texttt{FrameEndButton}, \modpath{display/replica/frame\_end\_button.py}),
 and the Hub checks the declaration and acts. The \tool{frame\_end} tool runs
 the same path.
+
+What \texttt{owner} means depends on who the owner is (\modpath{hub/owner\_ends.py}).
+A program with a listen leg, such as the terminal daemon, is asked to end its
+content and clear it. An agent is never waited for: the Hub removes the frame at
+once and puts a \texttt{lux.frame} event on the session's inbox
+(\modpath{hub/frame\_closed.py}), which \tool{topic\_recv} returns with no
+subscription and which wakes the agent when wake is on (DES-162, DES-167). A
+session that returns gets the events it missed in its new inbox. A session with neither an inbox nor a listen leg cannot declare it, because nothing
+could tell it.
 
 \subsection{Scenes Survive Their Session}
 

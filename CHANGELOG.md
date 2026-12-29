@@ -5,8 +5,15 @@
 ### Added
 
 - Play three in a row against your agent. Say "let's play tic-tac-toe" and a
-  board opens in Lux; click a square and the agent answers with its own move. No
-  program plays for it. With wake on, you never type between moves.
+  board opens in Lux; click a square and your X appears at once, then the agent
+  answers with its own move. No program plays for it. With wake on, you never
+  type between moves. Closing the board ends the game, and the agent knows.
+- A drawing can show what the user clicked without waiting for the agent: give it
+  `marks` and a `pick_mark`. Update the Hub and Display together for protocol
+  0.17.
+- An agent can learn that you closed its window. A window shown with
+  `frame_lifetime: owned` and `frame_end_action: owner` closes at once and sends
+  the agent a `lux.frame` event. Other windows still close without telling it.
 - A click in a Lux window can wake an idle Claude Code session. Start Claude
   Code with the Lux channel (see **Claude Code** in the README) and click
   anything the session listens to; Claude wakes, reads it and acts. Only the

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.frame_closed import FrameClosed
 from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.operations.reserved_topics import RESERVED_TOPICS
 from punt_lux.wire.model.ids import Topic
@@ -17,7 +19,9 @@ from punt_lux.wire.operations.recv_wait import RecvWait
 if TYPE_CHECKING:
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.hub import Hub
+    from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.operations.ports import HubPorts
+    from punt_lux.operations.session_inbox import SessionInbox
     from punt_lux.wire.model.messages.observer import ObserverMessage
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.pubsub import PublishRequest
@@ -108,10 +112,29 @@ class PubSubOperations:
             return self._session_ended("the session has no inbox")
         try:
             await asyncio.to_thread(self._lifecycle.contact, scope)
-            message = await inbox.take(wait.seconds)
+            message = await self._take_current(inbox, scope.connection_id, wait)
         except InboxClosedError:
             return self._session_ended("the session's inbox closed after recv bound it")
         return Received(event=self._event(message))
+
+    async def _take_current(
+        self, inbox: SessionInbox, connection_id: ConnectionId, wait: RecvWait
+    ) -> ObserverMessage | None:  # None: nothing arrived within the wait
+        """Take the next message that is still true, waiting no longer than ``wait``.
+
+        A closed-window notice is true only while its end is owed; taking it is
+        what settles the debt. The claim is synchronous, so no await separates
+        taking a message from returning it.
+        """
+        deadline = time.monotonic() + wait.seconds
+        remaining = wait.seconds
+        while message := await inbox.take(remaining):
+            if not FrameClosed.reads(message) or self._lifecycle.claim_end(
+                connection_id, FrameClosed.from_message(message).end
+            ):
+                return message
+            remaining = max(0.0, deadline - time.monotonic())
+        return None
 
     @staticmethod
     def _session_ended(cause: str) -> OpError:

@@ -37,14 +37,17 @@ class OwedEndNotices:
         """Return every end ``owner`` has not acknowledged."""
         return tuple(self._owed.get(owner, {}))
 
-    def acknowledge(self, owner: ConnectionId, end: OwedEnd) -> None:
-        """Forget ``end`` for ``owner``; one for a later generation stays owed."""
-        held = self._owed.get(owner)
-        if held is None:
-            return
-        held.pop(end, None)
+    def acknowledge(self, owner: ConnectionId, end: OwedEnd) -> bool:
+        """Forget ``end`` for ``owner``; say whether it was still owed.
+
+        An end for another generation of the same frame stays owed.
+        """
+        if end not in (held := self._owed.get(owner, {})):
+            return False
+        del held[end]
         if not held:
             del self._owed[owner]
+        return True
 
     def drop_frame(self, owner: ConnectionId, frame_id: str) -> None:
         """Forget every end ``owner`` is owed for ``frame_id``, whatever its showing."""

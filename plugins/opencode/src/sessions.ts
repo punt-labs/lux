@@ -742,11 +742,7 @@ export class Sessions {
     ) {
       throw new Refusal('Use a local frame ID belonging to this conversation.')
     }
-    if (
-      name === 'callback_register' ||
-      name === 'service_register' ||
-      args.frame_end_action === 'owner'
-    ) {
+    if (name === 'callback_register' || name === 'service_register') {
       throw new Refusal(
         'This operation needs an applet with a service listener. For agent menus use menu_set and topic_recv.',
       )

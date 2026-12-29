@@ -1,4 +1,4 @@
-"""PushRequiredError — an operation that needs a live listen leg, asked without one."""
+"""PushRequiredError — owned content asked for by an owner nothing can tell."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ __all__ = ["PushRequiredError"]
 
 
 class PushRequiredError(Exception):
-    """Raised when a connection with no attached listen leg asks for owned content.
+    """Raised when a connection with no way to be told asks for owned content.
 
-    Owned content is cleaned up when its owner's leg detaches, so an owner with no
-    leg could never start its own cleanup.
+    An owner hears that its frame ended on a listen leg or in an inbox; one with
+    neither could never learn it.
     """

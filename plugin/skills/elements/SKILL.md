@@ -258,9 +258,25 @@ Check the scene, element and current round before acting. Omit occupied or
 inactive regions; use `regions: []` to remove all targets. Rectangles may
 touch but not overlap and must fit entirely inside the canvas. Use at most
 256. A drawing with `regions` is refused without a `click` entry in
-`handlers`; a drawing has no `publish` field. Use matching Hub and Display versions (protocol 0.13 or later).
-Older Displays cannot install the new handler bucket. The Hub validates the
-current showing and region map before sending `value_changed` to the handler.
+`handlers`, unless it has a `pick_mark`; a drawing has no `publish` field. The
+Hub validates the current showing and region map before it runs the handler.
+
+A drawing can show the user's choice at once, without waiting for you:
+
+- `marks`: named lists of draw commands, such as `{"x": [...], "o": [...]}`,
+  drawn from the top-left corner of the region they are placed on.
+- `marked`: which regions show which mark, such as `{"4": "x", "0": "o"}`. A
+  region in `marked` takes no clicks.
+- `pick_mark`: the mark a click leaves. The Hub places it on the clicked region
+  and records that region's id in `picked`, then runs your `publish`. Until you
+  answer, the drawing takes no more clicks.
+
+Setting `marked` with `scene_update` replaces the whole map and clears `picked`,
+so one patch confirms the user's choice, adds yours and takes clicks again. You
+may set `picked` to `null`, never to a region. `"pick_mark": null` goes back to
+clicks that only publish. `scene_inspect` shows `picked`, so a lost event can
+still be recovered. Showing the scene again starts with no pick. At most 256
+marks of 256 commands each. `/lux:scene-three-in-a-row` is a complete example.
 
 ### Layout containers
 
@@ -361,17 +377,20 @@ All elements with an id support an optional `"tooltip"`, shown on hover.
 One declaration per frame, fixed by its first show. A show into a frame that
 declared differently is rejected, naming both declarations.
 
-- `frame_lifetime`: `"detached"` (default) or `"owned"`. An owned show requires
-  the calling connection to hold a listen leg, and is refused as `push_required`
-  without one.
+- `frame_lifetime`: `"detached"` (default) or `"owned"`: the frame goes 5 minutes
+  after your session ends, unless the same session subscribes again before then
+  (in OpenCode a reconnect is a new session). An owned show needs a way to tell you the frame ended:
+  an inbox, which `topic_subscribe` or `menu_set` gives your session, or a
+  program's listen leg. It is refused as `push_required` without either.
 - `frame_end_action`: what the frame's close button and `frame_end` do.
   - `"hub_remove"` (default): the Hub removes the frame's scenes.
-  - `"owner"`: requires `frame_lifetime` `"owned"`. When the owner is connected
-    with a listen leg, the Hub sends it an end request and the owner ends the
-    content and clears its scenes. If the owner refuses or does not answer, the
-    content stays. The Hub removes the content itself only when the owner has no
-    listen leg, or loses it before answering; the Hub then records the end as
-    owed to the owner until the owner acknowledges it.
+  - `"owner"`: requires `frame_lifetime` `"owned"`. The Hub removes your frame at
+    once and tells you: `topic_recv` returns
+    `event:lux.frame:{"event": "closed", "frame_id": "<your name for it>", ...}`
+    with no subscription, and it wakes you when wake is on. Finish what the frame
+    was for, and do not show it again unless asked. A program with a listen leg,
+    such as the terminals, is asked to end the content itself instead; if it
+    refuses or does not answer, the content stays.
   - `"none"`: no close button is drawn, and `frame_end` is rejected.
 
 ## scene_update
@@ -445,7 +464,7 @@ the table configuration is invalid or submission is denied.
 - `frame`: the frame to show into, as one object. Omit it to frame the scene by
   its own id. Fields: `frame_id` (target frame for tab isolation, e.g.
   `"issues-lux"`), `frame_title` (display title, e.g. `"Issues: lux"`), `lifetime`
-  (`"detached"`, default, or `"owned"`: tied to this session, needs a listen leg),
+  (`"detached"`, default, or `"owned"`: tied to this session),
   and `end_action` (`"hub_remove"`, default; `"owner"`, which needs lifetime
   `"owned"`; or `"none"`). The end actions behave as described under
   `frame_end_action` in [Frame ending](#frame-ending). One declaration per
@@ -494,8 +513,8 @@ frame's Hub id as `frame_ls` shows it.
 The result's `outcome` is one of two values:
 
 - `removed`: the Hub removed the frame's scenes. This happens for a
-  `hub_remove` frame, and for an `owner` frame whose owner has no listen leg.
-- `owner_asked`: the end request was sent to a connected owner. The owner ends
+  `hub_remove` frame, and for an agent's `owner` frame, whose session is told.
+- `owner_asked`: the end request was sent to a connected program. The owner ends
   the content and clears its scenes, so the frame may still be on screen when
   the call returns. If the owner refuses or does not answer, the content stays.
   If the owner loses its listen leg before answering, the Hub removes the

@@ -13,6 +13,28 @@ about the frame's life belongs to Lux: the Hub (`hub/owner_shows.py`,
 application links (`client/frame.py`, `client/show_inquiry.py`,
 `client/end_server.py`).
 
+## An agent's window
+
+An agent session shows an owner-ended frame through MCP and has an inbox instead
+of the client library, so most rules below do not reach it (DES-167):
+
+- Closing never waits for the agent. The Hub removes the frame at once, owes the
+  end, and puts it on the session's inbox as a `lux.frame` event
+  (`hub/frame_closed.py`). The end stops being owed when `topic_recv` returns it.
+- An event for a showing that is no longer owed, because the frame was shown again
+  since, is dropped when it is read.
+- A listen leg that only accompanies an agent's inbox, as OpenCode's does
+  (DES-128), is not asked to end a frame. Its session is treated the same way.
+- The frame goes 5 minutes after the session ends. A session ends when its
+  client closes it, or after 30 minutes without contact; an open wake connection
+  counts as contact. Losing only the leg that accompanies an inbox ends nothing.
+- A session that returns gets a new inbox when it subscribes or sets a menu
+  (`ensure_writer` in `hub/inbox.py`). In that step the Hub cancels the removal,
+  gives the session its elements back, and puts every end it still owes in the
+  new inbox. This needs the same connection id, which a Claude Code process
+  keeps. OpenCode's plugin takes a new identity on each reconnect, so its old
+  windows go after the 5 minutes and it is not told about their closes.
+
 ## Facts the rules build on
 
 - The Hub numbers each showing of a frame id. The number is a boot id plus a
@@ -156,7 +178,7 @@ owner learns which. It is never applied late.
   the owner. The library may have several shows outstanding for one identity.
   Nothing above depends on the bound, but the model does not show that it does
   not matter; it is a stated limitation.
-- A show from an owner with no live listen leg is refused at once and
+- A show from an owner with neither a live listen leg nor an inbox is refused at once and
   recorded dropped (`push_required`, as DES-109 decision 3 requires),
   not queued for the handshake (`RefuseNoLeg`). A queued request could be
   applied after the owner had given up on it.

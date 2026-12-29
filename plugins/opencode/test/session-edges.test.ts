@@ -144,11 +144,19 @@ test('invalid sessions, activation options and applet operations never prompt or
   await assert.rejects(call('enablement', { action: 'enable', scope: 'all' }), /local or project/)
   await assert.rejects(call('callback_register'), /applet/)
   await assert.rejects(call('service_register'), /applet/)
-  await assert.rejects(call('scene_show', { frame_end_action: 'owner' }), /applet/)
   await sessions.close()
   await assert.rejects(call('ping'), /Inactive/)
   assert.deepEqual(permissions, [])
   assert.equal(state.opened, 0)
+})
+
+test('a game window that tells its agent when closed reaches the Hub', async (t) => {
+  const { call, calls } = fixture(t)
+  const frame = { frame_lifetime: 'owned', frame_end_action: 'owner' }
+  await call('scene_show', { scene_id: 'three-in-a-row', frame_id: 'game', ...frame })
+  const shown = calls.find((sent) => sent.name === 'scene_show')
+  assert.equal(shown?.args.frame_lifetime, 'owned')
+  assert.equal(shown?.args.frame_end_action, 'owner')
 })
 
 test('explicit identification fills missing fields from the same owner as the handshake', async (t) => {
