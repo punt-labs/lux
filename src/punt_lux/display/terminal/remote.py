@@ -13,7 +13,6 @@ from imgui_bundle import ImVec2, imgui
 from punt_lux.display.terminal.input_pauses import HubInputPauses
 from punt_lux.display.terminal.pane_input import PaneInput
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.terminal.terminal_journal import TerminalJournal
 from punt_lux.display.terminal.view import TerminalView
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.terminal.colours import TerminalColours
@@ -35,7 +34,6 @@ class RemoteSession:
     _channel: int
     _transfer: SnapshotTransfer
     _shown_at: float
-    _journal: TerminalJournal
     _input: PaneInput
     _is_resyncing: bool  # an attached screen is being sent again
 
@@ -51,7 +49,6 @@ class RemoteSession:
         colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
         *,
         host: str,
-        hub_pid: int = 0,
         pauses: HubInputPauses | None = None,  # PY-TS-14 OK: None pauses on its own
     ) -> Self:
         AttachRequest(1, name)  # apply the daemon's public boundary locally
@@ -66,8 +63,6 @@ class RemoteSession:
         self._channel = 0
         self._transfer = SnapshotTransfer(name)
         self._shown_at = 0.0
-        hub = f"Hub {PeerText(host).logged()} (pid {hub_pid})"
-        self._journal = TerminalJournal(f"Terminal {name} of {hub}")
         self._input = PaneInput(pauses or HubInputPauses.alone(), name)
         self._is_resyncing = False
         return self
@@ -120,7 +115,6 @@ class RemoteSession:
         return f"Terminal {self._name} on {self._host}: {self.status}"
 
     def request(self, request_id: int) -> AttachRequest:
-        self._journal.asked()
         self._input.asked()
         cols, rows = self._view.size
         return AttachRequest(request_id, self._name, cols, rows)
@@ -142,7 +136,6 @@ class RemoteSession:
         elif frame.kind is FrameKind.SNAPSHOT:
             self._collect(frame.payload)
         elif frame.kind is FrameKind.DATA:
-            self._journal.received(len(frame.payload))
             self._show_output(frame.payload)
         elif frame.kind is FrameKind.CLOSE:
             self._notice(frame.payload)
@@ -151,13 +144,12 @@ class RemoteSession:
 
     def write(self, data: bytes) -> None:
         """Send input, unless it could be the tail of a command partly lost."""
-        if not (self.is_attached and self._input.admit()):
-            self._journal.dropped()
-            return
-        for offset in range(0, len(data), 64 * 1024):
-            payload = data[offset : offset + 64 * 1024]
-            self._send(Frame(self._channel, FrameKind.DATA, payload))
-        self._journal.sent()
+        if not self.is_attached:
+            self._input.journal.dropped("not_attached")
+        elif self._input.admit():
+            for offset in range(0, len(data), 64 * 1024):
+                payload = data[offset : offset + 64 * 1024]
+                self._send(Frame(self._channel, FrameKind.DATA, payload))
 
     def resize(self, cols: int, rows: int) -> None:
         if self.is_attached:
@@ -171,7 +163,7 @@ class RemoteSession:
         self._is_resyncing = False
         self._phase = RemotePhase.DISCONNECTED
         self._status = PeerText(message).line(STATUS_LIMIT)
-        self._journal.stopped("disconnected", self._status)
+        self._input.journal.stopped("disconnected", self._status)
         self._channel = 0
         self._transfer.clear()
 
@@ -179,12 +171,12 @@ class RemoteSession:
         self._is_resyncing = False
         self._phase = RemotePhase.FAILED
         self._status = PeerText(message).line(STATUS_LIMIT)
-        self._journal.stopped("failed", self._status)
+        self._input.journal.stopped("failed", self._status)
 
     def close(self) -> None:
         self._is_resyncing = False
         self._phase = RemotePhase.CLOSED
-        self._journal.stopped("closed", "no longer shown by this Display")
+        self._input.journal.stopped("closed", "no longer shown by this Display")
         self._view.close()
         self._transfer.clear()
 
@@ -203,7 +195,7 @@ class RemoteSession:
     def _show_output(self, data: bytes) -> None:
         if self._phase is not RemotePhase.READY:
             raise ValueError("live bytes preceded snapshot completion")
-        self._input.answered()
+        self._input.answered(len(data))
         self._view.feed(data)
         self._acknowledge(len(data))
 
@@ -217,15 +209,16 @@ class RemoteSession:
             self._end_resync()
             if self._transfer.ended:
                 self._phase = RemotePhase.EXITED
-                self._journal.stopped("process exited", "screen kept")
+                self._input.journal.stopped("process exited", "screen kept")
             else:
                 self._phase = RemotePhase.READY
-                self._journal.ready()
 
     def _end_resync(self) -> None:
         """Treat the screen as new unless the one up was only sent again."""
         if not self._is_resyncing:
             self._input.screen_replaced()
+            if not self._transfer.ended:
+                self._input.journal.ready()
         self._is_resyncing = False
 
     def _acknowledge(self, amount: int) -> None:
@@ -246,7 +239,7 @@ class RemoteSession:
         self._is_resyncing = False
         self._phase = RemotePhase.EXITED if reason == "exited" else RemotePhase.FAILED
         self._status = PeerText(reason).line(STATUS_LIMIT)
-        self._journal.stopped(self._phase.value, self._status)
+        self._input.journal.stopped(self._phase.value, self._status)
         self._transfer.clear()
         self._send(Frame(self._channel, FrameKind.CLOSE, b""))
 

@@ -38,7 +38,7 @@ _DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
 
 class RemotePool:
-    _hub: HubId
+    _host: str
     _link: PoolLink
     _sessions: dict[str, RemoteSession]
     _channels: dict[int, RemoteSession]
@@ -57,11 +57,12 @@ class RemotePool:
         cls,
         handoff: Handoff,
         hub: HubId,
-        link_ids: count[int] | None = None,  # PY-TS-14 OK: a lone pool counts its own
         pauses: HubInputPauses | None = None,  # PY-TS-14 OK: None is each its own
+        *,
+        link_ids: count[int] | None = None,  # PY-TS-14 OK: a lone pool counts its own
     ) -> Self:
         self = super().__new__(cls)
-        self._hub = hub
+        self._host = hub.hostname
         self._link = PoolLink(handoff, hub, count(1) if link_ids is None else link_ids)
         self._sessions, self._channels = {}, {}
         self._released = set()
@@ -103,8 +104,7 @@ class RemotePool:
             name,
             self._link.send,
             self._colours,
-            host=self._hub.hostname,
-            hub_pid=self._hub.pid,
+            host=self._host,
             pauses=self._pauses,
         )
         self._sessions[name] = session

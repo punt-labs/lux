@@ -98,8 +98,8 @@ level is INFO; set `LUX_LOG_LEVEL=DEBUG` in a process's environment for
 more detail. Keep diagnostics free of credentials, content and private
 identifiers; final-record redaction is defense in depth.
 
-Hub operation and Display first-paint durations, and terminal attach, reply
-timings and dropped-input counts, are separate typed usage telemetry in
+Hub operation and Display first-paint durations, and terminal attach, reply and
+pause timings and counts, are separate typed usage telemetry in
 `~/.punt-labs/lux/telemetry.db`, not diagnostic log records.
 `LUX_TELEMETRY=off` or `PUNT_TELEMETRY=off` disables capture.
 

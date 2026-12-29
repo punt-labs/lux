@@ -5,7 +5,7 @@
 ### Added
 
 - `~/.punt-labs/lux/logs/lux.log` now tells each terminal's story: which Hub
-  owns it, why its screen went away, when input was dropped, how long attaching
+  owns it, why its input paused, was dropped or resumed, how long attaching
   took, and once a minute while busy its input, output and reply times. It
   never records what you type or what the terminal shows. The same timings and
   counts, without names, go to the local `telemetry.db`;

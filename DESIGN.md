@@ -13245,14 +13245,13 @@ windows"; a day's use with no name change.
 `CHANGELOG.md`; and the tests `test_service_spec.py`, `test_backend_launchd.py`,
 `test_display_restart.py` and `tests/e2e/test_install_sh.py`.
 
-## DES-165: One Lost Key Pauses Every Terminal Until the User Resumes
-## DES-165: A Terminal That May Hold Part of a Line Pauses Until the User Resumes It
+## DES-171: A Terminal That May Hold Part of a Line Pauses Until the User Resumes It
 
 **Status:** PROPOSED
 
 **Tracker:** PL-2745
 
-**Builds on:** DES-163, DES-164 (decision 2, input to a lost terminal is
+**Builds on:** DES-164, DES-166 (decision 2, input to a lost terminal is
 discarded).
 
 **Context.** Keys typed while a terminal was reattaching were dropped, and the
@@ -13273,7 +13272,7 @@ even know whether keys were typed while it was not running.
    it sent the request; an age at least that long, or no age, pauses. Only ages
    cross machines, never clock readings. Later attaches judge nothing.
 3. A terminal is its owning Hub's, told by host and persistent instance ID
-   (DES-164). A restarted Hub keeps each terminal's pause or resume and is not
+   (DES-166). A restarted Hub keeps each terminal's pause or resume and is not
    judged again. The same session id under another instance is judged and paused
    separately, and a Hub that declares no ID matches no other process.
 4. A newly ready screen takes no keys for its first two frames.

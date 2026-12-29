@@ -56,7 +56,7 @@ class RemotePools:
         """Return ``hub``'s pool, making and dressing it on first use."""
         if (pool := self._pools.get(hub)) is None:
             pool = RemotePool(
-                self._handoff, hub, self._link_ids, self._pauses.for_hub(hub)
+                self._handoff, hub, self._pauses.for_hub(hub), link_ids=self._link_ids
             )
             self._pools[hub] = pool
             for theme in self._themes:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_observe.telemetry import (
     EnumAttr,
@@ -48,9 +48,24 @@ _SCHEMAS = (
     SignalSchema(_FIRST_PAINT_DURATION, 1, "histogram", {}, unit="ms"),
     SignalSchema("lux.terminal.attach_duration", 1, "histogram", {}, unit="ms"),
     SignalSchema("lux.terminal.reply_duration", 1, "histogram", {}, unit="ms"),
-    SignalSchema("lux.terminal.input_dropped", 1, "counter", {}),
+    SignalSchema("lux.terminal.paused_duration", 1, "histogram", {}, unit="ms"),
+    SignalSchema(
+        "lux.terminal.input_pause",
+        1,
+        "counter",
+        {"cause": EnumAttr(("restarted", "link_lost", "unseen_keys"))},
+    ),
+    SignalSchema(
+        "lux.terminal.input_dropped",
+        1,
+        "counter",
+        {"reason": EnumAttr(("paused", "screen_not_shown", "not_attached"))},
+    ),
 )
 _DEFAULT_CONFIG = TelemetryConfig()
+
+type InputPauseCause = Literal["restarted", "link_lost", "unseen_keys"]
+type InputDropReason = Literal["paused", "screen_not_shown", "not_attached"]
 
 
 @final
@@ -99,11 +114,11 @@ class _Usage:
         if telemetry is not None:
             telemetry.record(name, 1, elapsed_ms)
 
-    def tally(self, name: str) -> None:
+    def tally(self, name: str, **attrs: object) -> None:
         """Count one allowlisted event."""
         telemetry = self._active
         if telemetry is not None:
-            telemetry.count(name, 1)
+            telemetry.count(name, 1, 1, **attrs)
 
 
 @final
@@ -124,8 +139,14 @@ class _TerminalUsage:
     def replied(self, elapsed_ms: float) -> None:
         self._usage.duration("lux.terminal.reply_duration", elapsed_ms)
 
-    def dropped(self) -> None:
-        self._usage.tally("lux.terminal.input_dropped")
+    def resumed(self, paused_ms: float) -> None:
+        self._usage.duration("lux.terminal.paused_duration", paused_ms)
+
+    def paused(self, cause: InputPauseCause) -> None:
+        self._usage.tally("lux.terminal.input_pause", cause=cause)
+
+    def dropped(self, reason: InputDropReason) -> None:
+        self._usage.tally("lux.terminal.input_dropped", reason=reason)
 
 
 _usage = _Usage()
