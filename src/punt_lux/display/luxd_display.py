@@ -82,13 +82,7 @@ class DisplayEntryPoint:
         )
         args = parser.parse_args()
         try:
-            tls = DisplayTlsSettings.from_args(args, role="display")
-            if tls is None:
-                listener = None
-            else:
-                address = tls.bind_address()
-                listener = CrossHostListener(tls.context(ssl.Purpose.CLIENT_AUTH))
-                listener.setup(address, tls.port)
+            listener = DisplayEntryPoint._listener(args)
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
         if listener is None:
@@ -102,3 +96,15 @@ class DisplayEntryPoint:
             )
         finally:
             listener.shutdown()
+
+    @staticmethod
+    def _listener(args: argparse.Namespace) -> CrossHostListener | None:
+        tls = DisplayTlsSettings.from_args(args, role="display")
+        if tls is None:
+            return None
+        address = tls.bind_address()
+        listener = CrossHostListener(tls.context(ssl.Purpose.CLIENT_AUTH))
+        listener.setup(address, tls.port)
+        if not DisplayTlsSettings.has_explicit_settings(args):
+            listener.watch_remote(DisplayTlsSettings.trust_directory())
+        return listener

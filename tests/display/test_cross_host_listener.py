@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import ExitStack
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, final
 from unittest.mock import MagicMock
@@ -31,6 +32,7 @@ import pytest
 
 from punt_lux.display import cross_host_listener
 from punt_lux.display.cross_host_listener import CrossHostListener
+from punt_lux.display.luxd_display import DisplayEntryPoint
 from punt_lux.trust import CertificateAuthority
 from tests.display._mtls_harness import LoopbackListener, MtlsMaterial
 from tests.kernel.test_tls_residue import TlsLinks
@@ -416,6 +418,137 @@ class TestHandshakeSuccess:
             assert listener.pump_ready() == []
         finally:
             listener.shutdown()
+
+
+def _verified_pair(
+    listener: CrossHostListener,
+    client_context: ssl.SSLContext,
+    port: int,
+    stack: ExitStack,
+) -> tuple[ssl.SSLSocket, ssl.SSLSocket]:
+    thread, result = _connect_in_background(client_context, port)
+    ready = _pump_until_ready_or_dropped(listener)
+    thread.join(timeout=5.0)
+    assert not thread.is_alive()
+    assert result and isinstance(result[0], ssl.SSLSocket), result
+    client = stack.enter_context(result[0])
+    assert len(ready) == 1
+    peer = stack.enter_context(ready[0])
+    peer.settimeout(2.0)
+    return client, peer
+
+
+def test_saved_remote_bind_and_certificate_reload_leave_local_peer_open(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    material = MtlsMaterial(tmp_path)
+    clock = _FakeClock()
+    listener = CrossHostListener(material.server_context(), clock=clock)
+    client_ctx = _client_context(material.ca, tmp_path, material.issue("hub.test"))
+    endpoint = tmp_path / "display.json"
+    (tmp_path / "ca.pem").write_bytes(material.ca.trust_anchor().bundle_pem())
+    with ExitStack() as stack:
+        stack.callback(listener.shutdown)
+        listener.setup("127.0.0.1", 0)
+        listener.watch_remote(tmp_path)
+        primary = listener.server_sock
+        assert primary is not None
+        local_port = int(primary.getsockname()[1])
+        local, peer = _verified_pair(listener, client_ctx, local_port, stack)
+        local.sendall(b"before")
+        assert peer.recv(64) == b"before"
+
+        endpoint.write_text("not JSON")
+        clock.advance(0.5)
+        listener.accept_pending()
+        clock.advance(0.5)
+        listener.accept_pending()
+        assert caplog.text.count("invalid JSON") == 1
+
+        remote_port = _free_port()
+        endpoint.write_text(f'{{"host":"127.0.0.1","port":{remote_port}}}')
+        cert, key = material.write_pair(*material.issue("remote-display.test"))
+        cert.replace(tmp_path / "display.pem")
+        key.replace(tmp_path / "display.key")
+        clock.advance(0.5)
+        listener.accept_pending()
+        remote, _ = _verified_pair(listener, client_ctx, remote_port, stack)
+        remote_der = remote.getpeercert(binary_form=True)
+        assert remote_der != local.getpeercert(binary_form=True)
+        assert listener.server_sock is primary
+
+        cert, key = material.write_pair(*material.issue("renewed-display.test"))
+        cert.replace(tmp_path / "display.pem")
+        key.replace(tmp_path / "display.key")
+        clock.advance(0.5)
+        listener.accept_pending()
+        renewed, _ = _verified_pair(listener, client_ctx, remote_port, stack)
+        assert renewed.getpeercert(binary_form=True) != remote_der
+        assert listener.server_sock is primary
+        local.sendall(b"after")
+        assert peer.recv(64) == b"after"
+
+        listener.shutdown()
+        for port in (local_port, remote_port):
+            with pytest.raises(ConnectionRefusedError):
+                socket.create_connection(("127.0.0.1", port), timeout=2.0)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_display_startup_binds_saved_remote_only_in_auto_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, explicit: bool
+) -> None:
+    monkeypatch.setenv("LUX_TRUST_DIR", str(tmp_path))
+    for name in ("HOST", "PORT", "CA", "CERT", "KEY"):
+        monkeypatch.delenv(f"LUX_DISPLAY_TLS_{name}", raising=False)
+    material = MtlsMaterial(tmp_path)
+    ca = tmp_path / "ca.pem"
+    ca.write_bytes(material.ca.trust_anchor().bundle_pem())
+    cert, key = material.write_pair(*material.issue("display.test"))
+    cert = cert.replace(tmp_path / "display.pem")
+    key = key.replace(tmp_path / "display.key")
+    with socket.socket() as reserve:
+        reserve.bind(("127.0.0.1", 0))
+        local_port = int(reserve.getsockname()[1])
+        remote_port = _free_port()
+    (tmp_path / "loopback.json").write_text(
+        f'{{"host":"127.0.0.1","port":{local_port}}}'
+    )
+    (tmp_path / "display.json").write_text(
+        f'{{"host":"127.0.0.1","port":{remote_port}}}'
+    )
+    args = ["luxd-display"]
+    if explicit:
+        args += [
+            "--display-tls-host",
+            "127.0.0.1",
+            "--display-tls-port",
+            str(local_port),
+            "--display-tls-ca",
+            str(ca),
+            "--display-tls-cert",
+            str(cert),
+            "--display-tls-key",
+            str(key),
+        ]
+    monkeypatch.setattr(sys, "argv", args)
+
+    def assert_listener(
+        _socket: str | None, *, test_auto_click: bool, cross_host: CrossHostListener
+    ) -> None:
+        assert not test_auto_click
+        cross_host.log_bound_address()
+        if explicit:
+            with pytest.raises(ConnectionRefusedError):
+                socket.create_connection(("127.0.0.1", remote_port), timeout=2.0)
+        else:
+            with socket.create_connection(("127.0.0.1", remote_port), timeout=2.0):
+                assert cross_host.server_sock is not None
+
+    serve = MagicMock(side_effect=assert_listener)
+    monkeypatch.setattr(DisplayEntryPoint, "serve", serve)
+    DisplayEntryPoint.main()
+    serve.assert_called_once()
 
 
 class TestHandshakeRejection:

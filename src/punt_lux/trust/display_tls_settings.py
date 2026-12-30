@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
 import socket
 import ssl
 from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Self, cast, final
 
-from punt_lux.trust.trust_anchor import TrustAnchor
+from punt_lux.trust.display_tls_credentials import DisplayTlsCredentials
 
 if TYPE_CHECKING:
     import argparse
@@ -40,79 +39,13 @@ _OPTIONS = (
 
 
 @final
-class _CredentialFiles:
-    """The three PEM files a device proves itself with, and verifies peers by."""
-
-    __slots__ = ("_ca", "_cert", "_key")
-    _ca: Path
-    _cert: Path
-    _key: Path
-
-    def __new__(cls, ca: Path, cert: Path, key: Path) -> Self:
-        self = super().__new__(cls)
-        self._ca = ca
-        self._cert = cert
-        self._key = key
-        return self
-
-    def context(self, purpose: ssl.Purpose) -> ssl.SSLContext:
-        """Build the TLS context these files describe.
-
-        Raises:
-            ValueError: If users other than the owner have access to the key, or
-                a file cannot be read or does not load. The message names the
-                flag and the path, never the contents.
-        """
-        self._require_private_key()
-        context = self._verifying(purpose)
-        self._present(context)
-        return context
-
-    def _require_private_key(self) -> None:
-        self._read("key", self._key)
-        if self._key.stat().st_mode & 0o077:
-            raise ValueError(
-                f"private key {self._key} is open to other users; "
-                f"run: chmod 600 {shlex.quote(str(self._key))}"
-            )
-
-    def _verifying(self, purpose: ssl.Purpose) -> ssl.SSLContext:
-        anchor = self._read("ca", self._ca)
-        try:
-            return TrustAnchor((anchor,)).build_ssl_context(purpose)
-        except (ssl.SSLError, ValueError) as exc:
-            raise ValueError(
-                f"--display-tls-ca {self._ca} is not a certificate bundle: {exc}"
-            ) from exc
-
-    def _present(self, context: ssl.SSLContext) -> None:
-        self._read("cert", self._cert)
-        try:
-            context.load_cert_chain(self._cert, self._key)
-        except (ssl.SSLError, ValueError) as exc:
-            raise ValueError(
-                f"cannot load --display-tls-cert {self._cert} "
-                f"with --display-tls-key {self._key}: {exc}"
-            ) from exc
-
-    @staticmethod
-    def _read(name: str, path: Path) -> bytes:
-        try:
-            return path.read_bytes()
-        except OSError as exc:
-            raise ValueError(
-                f"cannot read --display-tls-{name} {path}: {exc.strerror}"
-            ) from exc
-
-
-@final
 class DisplayTlsSettings:
     """A Display endpoint with all three credential paths present."""
 
     __slots__ = ("_credentials", "_host", "_port")
     _host: str
     _port: int
-    _credentials: _CredentialFiles
+    _credentials: DisplayTlsCredentials
 
     def __new__(cls, host: str, port: int, *, ca: Path, cert: Path, key: Path) -> Self:
         """Set the endpoint and credential paths, rejecting invalid endpoints."""
@@ -123,7 +56,7 @@ class DisplayTlsSettings:
         self = super().__new__(cls)
         self._host = host
         self._port = port
-        self._credentials = _CredentialFiles(ca, cert, key)
+        self._credentials = DisplayTlsCredentials(ca, cert, key)
         return self
 
     @staticmethod
@@ -149,10 +82,33 @@ class DisplayTlsSettings:
         Raises:
             ValueError: A supplied configuration is incomplete or invalid.
         """
-        given = {name: getattr(args, f"display_tls_{name}") for name, _ in _OPTIONS}
+        given = cls._explicit_values(args)
         if all(value is None for value in given.values()):
-            return None if role is None else cls._from_loopback(role)
-        cls._require_all(given)
+            if role is None:
+                return None
+            directory = cls.trust_directory()
+            return cls._from_saved(
+                directory / "loopback.json", role
+            ) or cls._from_saved(directory / "display.json", role)
+        return cls._from_explicit(cls._require_all(given))
+
+    @staticmethod
+    def _explicit_values(args: argparse.Namespace) -> dict[str, str | None]:
+        return {
+            "host": args.display_tls_host,
+            "port": args.display_tls_port,
+            "ca": args.display_tls_ca,
+            "cert": args.display_tls_cert,
+            "key": args.display_tls_key,
+        }
+
+    @classmethod
+    def has_explicit_settings(cls, args: argparse.Namespace) -> bool:
+        """Whether a TLS flag or its environment default was supplied."""
+        return any(value is not None for value in cls._explicit_values(args).values())
+
+    @classmethod
+    def _from_explicit(cls, given: dict[str, str]) -> Self:
         try:
             port = int(given["port"])
         except ValueError as exc:
@@ -165,14 +121,24 @@ class DisplayTlsSettings:
             key=Path(given["key"]),
         )
 
-    @classmethod
-    def _from_loopback(cls, role: Literal["hub", "display"]) -> Self | None:
+    @staticmethod
+    def trust_directory() -> Path:
+        """Return the directory shared with lux-trust."""
         env_dir = os.environ.get("LUX_TRUST_DIR")
-        directory = (
+        return (
             Path(env_dir) if env_dir else Path.home() / ".punt-labs" / "lux" / "direct"
         )
-        path = directory / "loopback.json"
-        fields = cls._read_loopback(path)
+
+    @classmethod
+    def remote_display_settings(cls, *, directory: Path | None = None) -> Self | None:
+        """Load the saved remote Display bind for callers in auto-trust mode."""
+        return cls._from_saved(
+            (directory or cls.trust_directory()) / "display.json", "display"
+        )
+
+    @classmethod
+    def _from_saved(cls, path: Path, role: Literal["hub", "display"]) -> Self | None:
+        fields = cls._read_endpoint(path)
         if fields is None:
             return None
         host, port = fields.get("host"), fields.get("port")
@@ -180,6 +146,7 @@ class DisplayTlsSettings:
             raise ValueError(f"{path}: host must be a non-empty string")
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError(f"{path}: port must be an integer in 1-65535")
+        directory = path.parent
         return cls(
             host,
             port,
@@ -189,7 +156,7 @@ class DisplayTlsSettings:
         )
 
     @staticmethod
-    def _read_loopback(path: Path) -> dict[str, object] | None:
+    def _read_endpoint(path: Path) -> dict[str, object] | None:
         try:
             data: object = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -203,7 +170,7 @@ class DisplayTlsSettings:
         return cast("dict[str, object]", data)
 
     @staticmethod
-    def _require_all(given: dict[str, str]) -> None:
+    def _require_all(given: dict[str, str | None]) -> dict[str, str]:
         missing = ", ".join(
             f"--display-tls-{name} (env: LUX_DISPLAY_TLS_{name.upper()})"
             for name, value in given.items()
@@ -214,6 +181,7 @@ class DisplayTlsSettings:
                 "Display TLS requires host, port, CA, certificate and key; "
                 f"missing {missing}"
             )
+        return {name: value for name, value in given.items() if value is not None}
 
     @property
     def host(self) -> str:
@@ -256,7 +224,7 @@ class DisplayTlsSettings:
 
         Raises:
             ValueError: If a credential file is unusable; see
-                ``_CredentialFiles.context``.
+                ``DisplayTlsCredentials.context``.
         """
         return self._credentials.context(purpose)
 

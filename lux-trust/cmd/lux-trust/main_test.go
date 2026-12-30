@@ -1,12 +1,16 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -105,6 +109,9 @@ func TestCommandBehavior(t *testing.T) {
 		{name: "local invalid port", args: []string{"local", "--host", "hub.example", "--port", "0"}, err: "port"},
 		{name: "missing CSR pin", args: []string{"approve", "hub.csr"}, err: "fingerprint"},
 		{name: "missing CA pin", args: []string{"install", "bundle.pem"}, err: "ca-fingerprint"},
+		{name: "accept requires host", args: []string{"accept"}, err: "host"},
+		{name: "accept rejects zero data port", args: []string{"accept", "--host", "127.0.0.1", "--port", "0"}, err: "port"},
+		{name: "join requires token", args: []string{"join", "127.0.0.1:12345"}, err: "token"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -119,6 +126,70 @@ func TestCommandBehavior(t *testing.T) {
 			assert.Empty(t, diag)
 			assert.Contains(t, out, tt.output)
 		})
+	}
+}
+
+func TestAcceptAndJoinCLI(t *testing.T) {
+	display, hub := t.TempDir(), t.TempDir()
+	out, diag, code := invoke(t, "local", "--dir", display, "--host", "local.test", "--port", "19543")
+	require.Zero(t, code, diag)
+	assert.Contains(t, out, "127.0.0.1:19543")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	acceptOut := new(bytes.Buffer)
+	done := make(chan error, 1)
+	go func() {
+		defer writer.Close()
+		cmd := newRoot()
+		cmd.SetArgs([]string{"accept", "--dir", display, "--host", "127.0.0.1", "--enroll-port", "0", "--json"})
+		cmd.SetIn(strings.NewReader("y\n"))
+		cmd.SetOut(acceptOut)
+		cmd.SetErr(writer)
+		done <- cmd.ExecuteContext(ctx)
+	}()
+	diagnostics := bufio.NewReader(reader)
+	heading, err := diagnostics.ReadString('\n')
+	require.NoError(t, err)
+	require.Contains(t, heading, "Run on the remote Hub")
+	invitation, err := diagnostics.ReadString('\n')
+	require.NoError(t, err)
+	fields := strings.Fields(invitation)
+	require.Len(t, fields, 8)
+	require.True(t, strings.HasPrefix(fields[0], "LUX_TRUST_TOKEN="))
+	t.Setenv("LUX_TRUST_TOKEN", strings.TrimPrefix(fields[0], "LUX_TRUST_TOKEN="))
+	require.Equal(t, []string{"lux-trust", "join"}, fields[1:3])
+	require.Equal(t, "--ca", fields[6])
+	addr, err := strconv.Unquote(fields[3])
+	require.NoError(t, err)
+	prompt := make(chan string, 1)
+	go func() {
+		rest, _ := io.ReadAll(diagnostics)
+		prompt <- string(rest)
+	}()
+	args := append([]string{"join", addr}, fields[4:]...)
+	out, diag, code = invoke(t, append(args, "--dir", hub, "--host", "remote.test", "--json")...)
+	require.Zero(t, code, diag)
+	require.Empty(t, diag)
+	require.NoError(t, <-done)
+	assert.Contains(t, <-prompt, "Approve Hub remote.test (sha256:")
+	var accepted enroll.AcceptResult
+	require.NoError(t, json.Unmarshal(acceptOut.Bytes(), &accepted))
+	var joined enroll.JoinResult
+	require.NoError(t, json.Unmarshal([]byte(out), &joined))
+	assert.Equal(t, "remote.test", accepted.Hostname)
+	assert.Equal(t, accepted.CAFingerprint, joined.CAFingerprint)
+	assert.Equal(t, 19543, joined.DisplayPort)
+	assert.Equal(t, filepath.Join(hub, "display.json"), joined.ConfigPath)
+}
+
+func TestPromptApprovalDefaultsToNo(t *testing.T) {
+	for _, input := range []string{"", "\n", "n\n"} {
+		approved, err := promptApproval(strings.NewReader(input), io.Discard, "hub.test", "sha256:test")
+		require.NoError(t, err)
+		assert.False(t, approved)
 	}
 }
 

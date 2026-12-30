@@ -152,6 +152,34 @@ def test_missing_saved_loopback_leaves_tls_disabled(trust_dir: Path) -> None:
     assert _parse(role="hub") is None
 
 
+@pytest.mark.parametrize("role", ["hub", "display"])
+def test_saved_remote_is_used_without_loopback(
+    trust_dir: Path, role: Literal["hub", "display"]
+) -> None:
+    assert DisplayTlsSettings.remote_display_settings() is None
+    (trust_dir / "display.json").write_text('{"host":"100.64.1.2","port":19443}')
+    settings = _parse(role=role)
+    assert settings is not None
+    assert (settings.host, settings.port) == ("100.64.1.2", 19443)
+
+
+def test_loopback_precedes_remote_but_display_can_load_both(trust_dir: Path) -> None:
+    (trust_dir / "loopback.json").write_text('{"host":"127.0.0.1","port":18443}')
+    (trust_dir / "display.json").write_text('{"host":"10.1.2.3","port":19443}')
+    for settings in (_parse(role="hub"), _parse(role="display")):
+        assert settings is not None
+        assert (settings.host, settings.port) == ("127.0.0.1", 18443)
+    remote = DisplayTlsSettings.remote_display_settings()
+    assert remote is not None
+    assert (remote.host, remote.port) == ("10.1.2.3", 19443)
+
+
+def test_malformed_remote_settings_are_rejected(trust_dir: Path) -> None:
+    (trust_dir / "display.json").write_text('{"host":"10.1.2.3","port":true}')
+    with pytest.raises(ValueError, match=r"display\.json: port must be an integer"):
+        DisplayTlsSettings.remote_display_settings()
+
+
 def test_saved_loopback_is_ignored_without_a_daemon_role(trust_dir: Path) -> None:
     (trust_dir / "loopback.json").write_text('{"host":"127.0.0.1","port":18443}')
     assert _parse() is None

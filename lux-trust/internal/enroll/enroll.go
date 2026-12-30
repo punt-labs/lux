@@ -1,4 +1,4 @@
-// Package enroll implements offline Lux machine enrollment using a personal CA.
+// Package enroll implements Lux machine enrollment using a personal CA.
 package enroll
 
 import (
@@ -119,9 +119,7 @@ func (s Store) Request(ctx context.Context, host string, force bool) (RequestRes
 		if err != nil {
 			return fmt.Errorf("creating Hub key: %w", err)
 		}
-		der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
-			Subject: pkix.Name{CommonName: commonName(host)}, DNSNames: []string{host},
-		}, key)
+		der, err := makeRequest(host, key)
 		if err != nil {
 			return fmt.Errorf("creating Hub CSR: %w", err)
 		}
@@ -139,6 +137,12 @@ func (s Store) Request(ctx context.Context, host string, force bool) (RequestRes
 		return RequestResult{}, err
 	}
 	return result, nil
+}
+
+func makeRequest(host string, key *ecdsa.PrivateKey) ([]byte, error) {
+	return x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		Subject: pkix.Name{CommonName: commonName(host)}, DNSNames: []string{host},
+	}, key)
 }
 
 type ApproveResult struct {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime/debug"
 
@@ -18,7 +19,10 @@ import (
 var version string
 
 func main() {
-	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -51,6 +55,7 @@ func newRoot() *cobra.Command {
 	root.PersistentFlags().StringVar(&opts.dir, "dir", opts.dir, "trust directory (default: LUX_TRUST_DIR or ~/.punt-labs/lux/direct)")
 	root.PersistentFlags().BoolVar(&opts.json, "json", false, "print command results as JSON")
 	root.AddCommand(initCommand(opts), localCommand(opts), requestCommand(opts), approveCommand(opts), installCommand(opts), versionCommand(opts))
+	root.AddCommand(acceptCommand(opts), joinCommand(opts))
 	return root
 }
 
@@ -129,7 +134,7 @@ func localCommand(opts *options) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")
-	cmd.Flags().IntVar(&port, "port", 18443, "Display TLS port on 127.0.0.1")
+	cmd.Flags().IntVar(&port, "port", enroll.DefaultDisplayPort, "Display TLS port on 127.0.0.1")
 	cmd.Flags().StringVar(&cn, "cn", "Lux Personal CA", "CA common name")
 	cmd.Flags().BoolVar(&force, "force", false, "replace the existing CA, Hub and Display credentials")
 	return cmd
@@ -251,7 +256,8 @@ func resolveVersion() string {
 }
 
 type commandResult interface {
-	enroll.InitResult | enroll.LocalResult | enroll.RequestResult | enroll.ApproveResult | enroll.InstallResult | versionResult
+	enroll.InitResult | enroll.LocalResult | enroll.RequestResult | enroll.ApproveResult | enroll.InstallResult | versionResult |
+		enroll.AcceptResult | enroll.JoinResult
 }
 
 func writeResult[T commandResult](out io.Writer, jsonOutput bool, result T, summary string) error {
