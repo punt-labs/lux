@@ -4,6 +4,8 @@
 
 ### Added
 
+- The Lux installer installs a checksum-verified `lux-trust` binary on macOS
+  and Linux. It does not set up or change trust on the machine.
 - A design system for applets: the look, both themes, frames, keys, elements,
   patterns, and a complete applet to copy.
 - `~/.punt-labs/lux/logs/lux.log` now tells each terminal's story: which Hub

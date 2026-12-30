@@ -178,6 +178,12 @@ The selection names are `claude`, `opencode`, `pi`, and `devin`. Restart each
 selected host after installation. Enable a project separately with `lux enable`.
 See [OpenCode diagnostics](docs/opencode-doctor.md) for health checks and recovery.
 
+On macOS and Linux (Intel/AMD 64-bit or ARM64), the installer for a Lux release
+that ships `lux-trust` installs the matching executable beside `lux`. It checks
+the release checksum before replacing an existing copy. No Go installation is
+needed, and installing the executable does not enroll or trust a machine.
+Lux v0.41.0 did not ship `lux-trust` and leaves any existing copy unchanged.
+
 The installer keeps receipts in `~/.local/share/punt-labs/lux/registrations`
 and refuses conflicting manual registrations. It rolls back earlier plugin
 changes if a later manager fails. CLI and service updates are separate.

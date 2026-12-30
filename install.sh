@@ -15,6 +15,11 @@ ok()   { printf '  %b✓%b %s\n' "$GREEN" "$NC" "$1"; }
 warn() { printf '  %b!%b %s\n' "$YELLOW" "$NC" "$1"; }
 fail() { printf '  %b✗%b %s\n' "$YELLOW" "$NC" "$1"; exit 1; }
 
+skip_legacy_lux_trust() {
+  [ "$VERSION" = 0.41.0 ] || return 1
+  info "Lux v$VERSION did not ship lux-trust; leaving it unchanged."
+}
+
 MARKETPLACE_REPO="https://github.com/punt-labs/claude-plugins.git"
 PLUGIN_NAME="lux"
 PACKAGE="punt-lux"
@@ -83,6 +88,7 @@ if [ "$local_display" = 0 ]; then
 fi
 if [ "$dry" = 1 ]; then
   info "Lux $VERSION · plugins: $selection"
+  skip_legacy_lux_trust || info 'Install the matching lux-trust binary on supported platforms.'
   info 'Dry run: no changes. Host eligibility is checked during installation.'
   exit 0
 fi
@@ -207,6 +213,54 @@ case "$help:$selection" in
     case ",$selection," in *,claude,*) selection=claude ;; *) selection=none ;; esac
     warn "Older Lux wheel: limiting automatic plugin selection to $selection." ;;
 esac
+
+# --- Install lux-trust ---
+
+install_lux_trust() (
+  if skip_legacy_lux_trust; then exit 0; fi
+  case "$(uname -s)" in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    *) warn 'No lux-trust binary for this operating system'; exit 0 ;;
+  esac
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    arm64|aarch64) arch=arm64 ;;
+    *) warn 'No lux-trust binary for this processor'; exit 0 ;;
+  esac
+
+  asset=lux-trust-$os-$arch
+  release=https://github.com/punt-labs/lux/releases/download/v$VERSION
+  stage=$(mktemp -d "$bin_dir/.lux-trust.XXXXXXXX") || fail 'Cannot stage lux-trust'
+  trap 'rm -rf "$stage"' EXIT
+  trap 'exit 1' HUP INT TERM
+
+  curl --proto '=https' --proto-redir '=https' -fsSL "$release/checksums.txt" -o "$stage/checksums.txt" || fail 'Could not download lux-trust checksums.txt'
+  expected=$(awk -v asset="$asset" '
+    $2 == asset { hash = $1; count++; if (NF != 2) invalid = 1 }
+    END {
+      if (invalid || count != 1 || length(hash) != 64 || hash ~ /[^0-9a-fA-F]/) exit 1
+      print tolower(hash)
+    }
+  ' "$stage/checksums.txt") || fail "Missing or invalid SHA-256 checksum for $asset"
+  curl --proto '=https' --proto-redir '=https' -fsSL "$release/$asset" -o "$stage/lux-trust" || fail "Could not download $asset"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual=$(sha256sum "$stage/lux-trust") || fail "Could not hash $asset"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual=$(shasum -a 256 "$stage/lux-trust") || fail "Could not hash $asset"
+  else
+    fail 'Install sha256sum or shasum to verify lux-trust'
+  fi
+  [ "$expected" = "${actual%% *}" ] || fail "SHA-256 mismatch for $asset"
+  chmod 0755 "$stage/lux-trust" || fail "Cannot make $asset executable"
+  actual_version=$("$stage/lux-trust" version </dev/null) || fail 'lux-trust version could not run'
+  [ "$actual_version" = "lux-trust $VERSION" ] || fail "lux-trust version does not match $VERSION"
+  [ ! -d "$bin_dir/lux-trust" ] || fail "$bin_dir/lux-trust is a directory"
+  mv -f "$stage/lux-trust" "$bin_dir/lux-trust" || fail 'Could not install lux-trust'
+  ok "$bin_dir/lux-trust ($VERSION)"
+)
+
+install_lux_trust
 
 # --- Step 5: Register luxd service ---
 # 'hub install' is idempotent under launchd — it compares the plist it would
