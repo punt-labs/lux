@@ -118,7 +118,7 @@ restarts after a crash.
 
 | Shell | What it does |
 |---|---|
-| `lux display install`, `uninstall` | Registers and starts the window, or removes it. |
+| `lux display install`, `uninstall` | Registers and starts the window, or removes it. On a Mac this also adds or removes `Lux.app` in the `Applications` folder of your home folder. |
 | `lux display start`, `stop` | Starts or stops the window; stop keeps the registration. |
 | `lux display restart` | Restarts the window and returns once the new one has answered the background service and stayed up for three seconds. [Service lifecycle internals](service-lifecycle.md) describe the checks. |
 | `lux display status` | Shows the window service state and process. |

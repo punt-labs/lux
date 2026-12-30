@@ -1,0 +1,65 @@
+results:
+    - mission: m-2026-12-29-027
+      round: 1
+      created_at: "2026-12-29T20:08:13Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/hub/display_connection.py
+          added: 5
+          removed: 23
+        - path: src/punt_lux/hub/late_display_grace.py
+          added: 19
+          removed: 5
+        - path: src/punt_lux/hub/replicator_ports.py
+          added: 5
+          removed: 4
+        - path: src/punt_lux/hub/suspect_book.py
+          added: 47
+          removed: 4
+        - path: src/punt_lux/service/display_paths.py
+          added: 4
+          removed: 4
+        - path: tests/hub/test_late_display_grace.py
+          added: 46
+          removed: 5
+        - path: tests/integration/test_crash_quarantine.py
+          added: 1
+          removed: 1
+        - path: tests/integration/test_hub_display_reconciliation.py
+          added: 1
+          removed: 1
+        - path: tests/integration/test_slow_display_survives.py
+          added: 3
+          removed: 2
+        - path: tests/service/test_display_paths.py
+          added: 22
+          removed: 19
+        - path: tests/wire/model/test_ack_attribution.py
+          added: 46
+          removed: 0
+        - path: tests/wire/model/test_hub_replicator.py
+          added: 3
+          removed: 2
+        - path: tests/wire/model/test_recovery.py
+          added: 3
+          removed: 2
+        - path: tests/wire/model/test_retire_cause.py
+          added: 1
+          removed: 1
+      evidence:
+        - name: 3 new tests fail on unfixed code, .tmp/innocent-fail.xml
+          status: pass
+        - name: 354 unit tests, .tmp/innocent-unit.xml
+          status: pass
+        - name: 32 integration tests, .tmp/innocent-integration.xml
+          status: pass
+        - name: ruff check, ruff format, mypy
+          status: pass
+        - name: gui test test_a_restart_purges_the_dead_hubs_scene sends an unnumbered frame
+          status: fail
+      open_questions:
+        - The gui-marked reconciliation test is broken before the line changed here; who fixes it?
+      prose: |
+        Report in .tmp/report-innocent.md. Commit 201216b9e, not pushed.

@@ -60,7 +60,7 @@ class TerminalIO:
 
     def resize(self, cols: int, rows: int) -> None:
         self._check_open()
-        self._native.resize(cols, rows)
+        self._native.resize(cols, rows, *Terminal.CELL_PIXELS)
 
     def close(self) -> None:
         if not self._closed:

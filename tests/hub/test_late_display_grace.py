@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Literal, Self, cast
 
 import pytest
 
 from punt_lux.hub.backoff_config import BackoffConfig
+from punt_lux.hub.death_queue import StallBook
 from punt_lux.hub.dial_death import DialDeath
 from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.hub.late_display_grace import (
@@ -18,6 +24,7 @@ from punt_lux.hub.late_display_grace import (
 from punt_lux.hub.respawn_backoff import RespawnBackoff
 from punt_lux.hub.settlement import Settlement
 from punt_lux.hub.suspect_book import SuspectBook
+from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.wire.model.ids import SceneId
 from tests.dial_double import fake_dial
 
@@ -89,11 +96,17 @@ class _Clients:
     on_ask: Callable[[float | None], None]
     connected: bool
     current: DialRef | None
+    accepting: bool  # whether the Display accepts what a dial sends it
+    pid: int | None  # the process a fresh dial reaches
+    on_accept: Callable[[], None]
     __slots__ = (
+        "accepting",
         "book",
         "connected",
         "current",
+        "on_accept",
         "on_ask",
+        "pid",
         "reconnects",
         "refusals",
         "serving",
@@ -110,7 +123,15 @@ class _Clients:
         self.on_ask = _ignore_timeout
         self.connected = False
         self.current = None
+        self.accepting = False
+        self.pid = None
+        self.on_accept = _ignore_call
         return self
+
+    def await_acks(self, _timeout: float) -> bool:
+        if self.accepting:
+            self.on_accept()
+        return self.accepting
 
     def forgive(self, dial: DialRef) -> None:
         self.book.forgive(dial.connection_id)
@@ -128,6 +149,11 @@ class _Clients:
             self.connected = False
             self.book.settle(Settlement((), False, "hub"), "pair-1", dial.connection_id)
 
+    def replace_display(self, pid: int) -> None:
+        """The window restarts: the next dial reaches another process."""
+        self.pid = pid
+        self.connected = False
+
     def asks(self, connect_timeout: float | None = None) -> object:
         self.timeouts.append(connect_timeout)
         self.on_ask(connect_timeout)
@@ -138,7 +164,7 @@ class _Clients:
             raise DisplayNotConnectedError(msg)
         if not self.connected:  # a fresh connect, which the registry announces
             self.connected = True
-            self.current = fake_dial()
+            self.current = fake_dial(pid=self.pid)
             self.reconnects.generation += 1
         return self
 
@@ -150,7 +176,8 @@ class _Lifecycle:
     before_abandon: Callable[[], None]
     on_kill: Callable[[], None]
     declines: bool
-    __slots__ = ("before_abandon", "declines", "on_kill", "reaps")
+    owner: Callable[[], int]  # the process holding the socket
+    __slots__ = ("before_abandon", "declines", "on_kill", "owner", "reaps")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -158,15 +185,16 @@ class _Lifecycle:
         self.before_abandon = _ignore_call
         self.on_kill = _ignore_call
         self.declines = False
+        self.owner = os.getpid
         return self
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+    def reap_unless(self, abandon: Callable[[int], bool], timeout: float = 2.0) -> bool:
         """Run the hook, then decide, as the real reap does under its lock.
 
         ``declines`` models an owner that changed, so nothing was signalled.
         """
         self.before_abandon()
-        if abandon() or self.declines:
+        if abandon(self.owner()) or self.declines:
             return False
         self.reaps += 1
         self.on_kill()
@@ -182,7 +210,16 @@ class _Rig:
     respawn: RespawnBackoff
     clock: list[float]
     deaths: DeathQueue
-    __slots__ = ("clients", "clock", "deaths", "grace", "lifecycle", "respawn")
+    stalls: StallBook
+    __slots__ = (
+        "clients",
+        "clock",
+        "deaths",
+        "grace",
+        "lifecycle",
+        "respawn",
+        "stalls",
+    )
 
     def __new__(cls, monkeypatch: pytest.MonkeyPatch, *, serving: bool) -> Self:
         self = super().__new__(cls)
@@ -195,19 +232,36 @@ class _Rig:
         self.deaths = self.clients.book.hand_over()
         self.lifecycle = _Lifecycle()
         self.lifecycle.on_kill = self._the_display_ends_its_current_dial
+        self.lifecycle.owner = self._socket_owner
         self.respawn = RespawnBackoff(BackoffConfig(clock=lambda: 0.0))
         self.grace = LateDisplayGrace(
             cast("ClientProvider", self.clients),
             cast("DisplayLifecycle", self.lifecycle),
         )
+        self.stalls = StallBook()
+        self.grace.watch(self.stalls)
+        self.deaths.hold_for(self.stalls)
+        self.clients.on_accept = self.stalls.content_accepted
         return self
+
+    def _socket_owner(self) -> int:
+        """The process a fresh dial reaches; unnamed, any pid replaces nothing."""
+        return self.clients.pid or os.getpid()
+
+    def push_content(self) -> None:
+        """Write a scene or a menu on the current dial, dialing if there is none."""
+        self.clients.asks()
+        self.stalls.content_sent(self.clients.dial.connection_id)
 
     def _the_display_ends_its_current_dial(self) -> None:
         """A killed Display ends the dial it is serving, as its own end."""
         current = self.clients.current
         if current is not None:
             self.clients.book.settle(
-                Settlement((), False, "display"), "pair-1", current.connection_id
+                Settlement((), False, "display"),
+                "pair-1",
+                current.connection_id,
+                current.process,
             )
 
     def charged(self) -> list[DialDeath]:
@@ -218,6 +272,8 @@ class _Rig:
         return found
 
     def run(self, dial: DialRef = _WEDGED) -> None:
+        if dial.ended == "unresponsive":  # listed as the connection lists it
+            self.stalls.note(dial)
         self.grace.wait_out_or_reap(dial, self.respawn)
 
     def leave_death(self, dial: DialRef = _WEDGED) -> DeathQueue:
@@ -226,6 +282,7 @@ class _Rig:
             Settlement((SceneId("s1"),), False, "unresponsive"),
             "pair-1",
             dial.connection_id,
+            dial.process,
         )
         return self.deaths
 
@@ -332,9 +389,32 @@ def test_a_dial_that_is_not_unresponsive_is_left_alone(wedged: _Rig) -> None:
     assert (wedged.lifecycle.reaps, wedged.clients.reconnects.waits) == (0, [])
 
 
-def test_a_cross_host_dial_is_left_alone(wedged: _Rig) -> None:
-    wedged.run(fake_dial("unresponsive", cross_host=True))
-    assert (wedged.lifecycle.reaps, wedged.clients.reconnects.waits) == (0, [])
+def test_a_remote_display_that_answers_a_new_dial_is_late_and_forgiven(
+    late: _Rig,
+) -> None:
+    dial = fake_dial("unresponsive", cross_host=True)
+    late.leave_death(dial)
+    late.run(dial)
+    assert (late.lifecycle.reaps, late.deaths.take()) == (0, None)
+
+
+def test_a_remote_display_that_accepts_nothing_is_never_charged_or_killed(
+    late: _Rig,
+) -> None:
+    for _ in range(2 * LATE_VERDICT_LIMIT):
+        dial = fake_dial("unresponsive", cross_host=True)
+        late.leave_death(dial)
+        late.run(dial)
+    assert (late.lifecycle.reaps, late.charged()) == (0, [])
+
+
+def test_a_remote_display_that_refuses_every_dial_is_forgiven_at_once(
+    wedged: _Rig,
+) -> None:
+    dial = fake_dial("unresponsive", cross_host=True)
+    wedged.leave_death(dial)
+    wedged.run(dial)
+    assert (wedged.charged(), wedged.clients.timeouts) == ([], [])
 
 
 def test_the_grace_wait_is_logged_with_its_length(
@@ -381,6 +461,8 @@ def test_a_kill_logs_one_decision_with_the_reason_and_the_death_charged(
     wedged: _Rig, caplog: pytest.LogCaptureFixture
 ) -> None:
     wedged.clients.refusals = [DisplayNotConnectedError("refused")]
+    wedged.stalls.note(_WEDGED)
+    wedged.leave_death()
     with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
         wedged.run()
     (decision,) = _decisions(caplog)
@@ -444,12 +526,15 @@ def test_the_limit_logs_one_kill_not_two(
     for _ in range(LATE_VERDICT_LIMIT - 1):
         late.run(fake_dial("unresponsive"))
     caplog.clear()
+    final = fake_dial("unresponsive")
+    late.stalls.note(final)
+    late.leave_death(final)
     with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
-        late.run(fake_dial("unresponsive"))
+        late.run(final)
     (decision,) = _decisions(caplog)
     assert decision == (
         f"display terminated: answered a new dial {LATE_VERDICT_LIMIT} times in a row "
-        "but drained no push; death charged"
+        "over 0s but accepted no frame; death charged"
     )  # each verdict counted once: the last redial is not a fourth
 
 
@@ -484,6 +569,7 @@ def test_late_verdicts_in_a_row_make_the_display_gone_and_keep_the_last_death(
             fresh = fake_dial("unresponsive")
             late.leave_death(fresh)
             late.run(fresh)
+            late.clock[0] += 10.0  # far enough apart for each to be logged
         assert late.lifecycle.reaps == 0
         final = fake_dial("unresponsive")
         late.leave_death(final)
@@ -496,12 +582,24 @@ def test_late_verdicts_in_a_row_make_the_display_gone_and_keep_the_last_death(
     assert levels == ["INFO", "WARNING"]  # a second late verdict is a warning
 
 
-def test_a_clean_cycle_forgets_the_late_verdicts(late: _Rig) -> None:
+def test_an_accepted_frame_forgets_the_late_verdicts(late: _Rig) -> None:
     for _ in range(LATE_VERDICT_LIMIT - 1):
         late.run(fake_dial("unresponsive"))
-    late.grace.clear_late_verdicts()
+    late.push_content()
+    late.stalls.content_accepted()
+    late.grace.observe_progress()
     late.run(fake_dial("unresponsive"))
     assert late.lifecycle.reaps == 0
+
+
+def test_a_new_dial_that_owes_nothing_is_not_progress(late: _Rig) -> None:
+    """Only the opening frames are accepted: the Display has been sent no content."""
+    for _ in range(LATE_VERDICT_LIMIT - 1):
+        late.run(fake_dial("unresponsive"))
+    late.clients.accepting = True
+    late.grace.observe_progress()
+    late.run(fake_dial("unresponsive"))
+    assert late.lifecycle.reaps == 1
 
 
 def test_every_grace_redial_uses_the_short_connect_timeout(
@@ -555,17 +653,28 @@ def test_a_reconnect_between_the_check_and_the_kill_kills_nothing(
     assert wedged.lifecycle.reaps == 0
 
 
-def test_a_reconnect_after_the_last_served_redial_but_before_the_reap_kills_nothing(
-    late: _Rig,
-) -> None:
-    """The third late verdict in a row, counted for real, then a reconnect."""
+def test_a_reconnect_does_not_save_a_spent_run(late: _Rig) -> None:
+    """A keepalive redial during the pause proves a handshake, not progress."""
     for _ in range(LATE_VERDICT_LIMIT - 1):
         late.run(fake_dial("unresponsive"))
     late.clients.reconnects.on_wait = lambda _s: setattr(
         late.clients.reconnects, "generation", late.clients.reconnects.generation + 1
     )
     late.run(fake_dial("unresponsive"))
-    assert late.lifecycle.reaps == 0
+    assert late.lifecycle.reaps == 1
+
+
+def test_a_display_that_accepts_during_the_pause_saves_a_spent_run(late: _Rig) -> None:
+    """Content pushed before the stall was judged is acked while the Hub pauses."""
+    for _ in range(LATE_VERDICT_LIMIT - 1):
+        late.run(fake_dial("unresponsive"))
+    deaths = late.leave_death()
+    late.push_content()
+    late.clients.reconnects.on_wait = lambda _s: setattr(
+        late.clients, "accepting", True
+    )
+    late.run()
+    assert (late.lifecycle.reaps, deaths.take()) == (0, None)
 
 
 def test_a_kill_at_the_limit_charges_one_death_for_one_incident(late: _Rig) -> None:
@@ -772,3 +881,506 @@ def test_a_kill_the_owner_check_declined_logs_nothing_and_records_nothing(
         wedged.run()
     assert not [m for m in caplog.messages if "terminated" in m]
     assert wedged.respawn.current_delay == 1.0
+
+
+def _verdicts_at(rig: _Rig, *seconds: float) -> None:
+    """One late verdict at each of ``seconds`` on the rig's clock."""
+    for at in seconds:
+        rig.clock[0] = at
+        rig.run(fake_dial("unresponsive"))
+
+
+@pytest.fixture
+def timed(late: _Rig, monkeypatch: pytest.MonkeyPatch) -> _Rig:
+    """A Display that serves every dial, judged against a 60 s grace."""
+    monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_GRACE_SECONDS", 60.0)
+    return late
+
+
+def test_a_busy_display_is_not_killed_however_many_verdicts_inside_the_grace(
+    timed: _Rig,
+) -> None:
+    for at in range(0, 21, 3):
+        timed.clock[0] = float(at)
+        dial = fake_dial("unresponsive")
+        timed.leave_death(dial)
+        timed.run(dial)
+    assert timed.lifecycle.reaps == 0
+    assert timed.charged() == []
+
+
+def test_a_display_still_undrained_at_the_grace_is_killed(
+    timed: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    _verdicts_at(timed, 100.0, 103.0, 159.9)
+    assert timed.lifecycle.reaps == 0
+    final = fake_dial("unresponsive")
+    timed.stalls.note(final)
+    timed.leave_death(final)
+    timed.clock[0] = 160.0
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        timed.run(final)
+    assert timed.lifecycle.reaps == 1
+    assert _decisions(caplog)[-1] == (
+        "display terminated: answered a new dial 4 times in a row "
+        "over 60s but accepted no frame; death charged"
+    )
+
+
+def test_the_grace_alone_does_not_kill_below_the_verdict_limit(timed: _Rig) -> None:
+    _verdicts_at(timed, 0.0, 100.0)
+    assert timed.lifecycle.reaps == 0
+
+
+def test_an_accepted_frame_forgets_when_the_late_verdicts_began(timed: _Rig) -> None:
+    _verdicts_at(timed, 0.0, 3.0)
+    timed.push_content()
+    timed.stalls.content_accepted()
+    timed.grace.observe_progress()
+    _verdicts_at(timed, 70.0, 73.0, 76.0)
+    assert timed.lifecycle.reaps == 0
+
+
+def test_a_verdict_counted_at_the_last_redial_starts_the_clock(timed: _Rig) -> None:
+    timed.clients.serving = False  # refuses throughout the grace...
+    timed.clients.reconnects.on_wait = lambda s: timed.clock.__setitem__(
+        0, timed.clock[0] + 10 * s
+    )
+    timed.lifecycle.before_abandon = lambda: setattr(timed.clients, "serving", True)
+    timed.run(fake_dial("unresponsive"))  # ...and serves at the last redial
+    served = timed.clock[0]
+    _verdicts_at(timed, served + 3, served + 59)
+    assert timed.lifecycle.reaps == 0
+    _verdicts_at(timed, served + 60)
+    assert timed.lifecycle.reaps == 1
+
+
+def test_a_new_window_after_old_late_verdicts_is_not_killed_on_its_first_stall(
+    timed: _Rig,
+) -> None:
+    _verdicts_at(timed, 0.0, 3.0)
+    timed.clock[0] = 10.0
+    timed.run(fake_dial("display"))  # the window quits: no verdict
+    _verdicts_at(timed, 3600.0)
+    assert timed.lifecycle.reaps == 0
+
+
+def test_a_new_window_is_judged_from_its_own_first_stall(timed: _Rig) -> None:
+    _verdicts_at(timed, 0.0, 3.0)
+    _verdicts_at(timed, 3600.0, 3603.0, 3659.0)
+    assert timed.lifecycle.reaps == 0
+    _verdicts_at(timed, 3660.0)
+    assert timed.lifecycle.reaps == 1
+
+
+def test_a_stuck_window_retried_at_the_slowest_disconnected_pace_is_killed(
+    timed: _Rig,
+) -> None:
+    _verdicts_at(timed, 0.0, 130.0)
+    assert timed.lifecycle.reaps == 0
+    _verdicts_at(timed, 260.0)
+    assert timed.lifecycle.reaps == 1
+
+
+def test_a_window_alternating_refusing_and_serving_is_killed_at_both_bounds(
+    timed: _Rig,
+) -> None:
+    """The time spent refusing inside a wait does not count against the run."""
+
+    def refuse_then_serve(at: float) -> None:
+        timed.clock[0] = at
+        timed.clients.refusals = [DisplayNotConnectedError("refused")]
+        timed.run(fake_dial("unresponsive"))
+
+    timed.clients.reconnects.on_wait = lambda _s: timed.clock.__setitem__(
+        0, timed.clock[0] + 59.0
+    )
+    refuse_then_serve(0.0)  # counted at 59
+    refuse_then_serve(209.0)  # 150 s later, counted at 268
+    assert timed.lifecycle.reaps == 0
+    refuse_then_serve(272.0)
+    assert timed.lifecycle.reaps == 1
+
+
+def _listed(rig: _Rig) -> tuple[StallBook, DeathQueue]:
+    """The rig's watched stall book, holding back its deaths."""
+    rig.deaths.hold_for(rig.stalls)
+    return rig.stalls, rig.deaths
+
+
+def _stall(rig: _Rig, book: StallBook) -> DialRef:
+    """A dial the keepalive gave up on: listed, then its death queued."""
+    dial = fake_dial("unresponsive")
+    book.note(dial)
+    rig.leave_death(dial)
+    return dial
+
+
+def test_a_listed_stall_holds_its_death_until_it_is_judged(late: _Rig) -> None:
+    book, deaths = _listed(late)
+    _stall(late, book)
+    assert deaths.take() is None
+    assert len(book.pending()) == 1
+
+
+def test_a_held_death_does_not_hold_back_the_others(late: _Rig) -> None:
+    book, deaths = _listed(late)
+    _stall(late, book)
+    late.clients.book.settle(  # a second dial, which the display ended
+        Settlement((SceneId("s2"),), False, "display"), "pair-1", "ended-by-display"
+    )
+    death = deaths.take()
+    assert death is not None
+    assert death.cause == "display"
+
+
+def test_a_listed_stall_judged_late_is_released_and_forgiven(late: _Rig) -> None:
+    book, deaths = _listed(late)
+    _stall(late, book)
+    late.grace.judge_stalls(late.respawn)
+    assert (book.pending(), deaths.take()) == ((), None)
+
+
+def test_a_death_that_arrives_after_its_dial_was_forgiven_is_dropped(
+    late: _Rig,
+) -> None:
+    book, deaths = _listed(late)
+    dial = fake_dial("unresponsive")
+    book.note(dial)
+    late.grace.judge_stalls(late.respawn)
+    late.leave_death(dial)  # the dial settled only now
+    assert deaths.take() is None
+
+
+def test_a_stall_on_a_cross_host_dial_is_judged_and_released(late: _Rig) -> None:
+    book, deaths = _listed(late)
+    dial = fake_dial("unresponsive", cross_host=True)
+    book.note(dial)
+    late.leave_death(dial)
+    late.grace.judge_stalls(late.respawn)
+    assert (late.lifecycle.reaps, book.pending(), deaths.take()) == (0, (), None)
+
+
+def test_a_kill_forgives_the_other_stalls_of_the_killed_display(
+    wedged: _Rig,
+) -> None:
+    book, _deaths = _listed(wedged)
+    for _ in range(3):
+        _stall(wedged, book)
+    wedged.grace.judge_stalls(wedged.respawn)
+    assert wedged.lifecycle.reaps == 1
+    assert len(wedged.charged()) == 1
+
+
+def test_a_judgement_that_raises_still_releases_the_stall(wedged: _Rig) -> None:
+    def survives() -> None:
+        msg = "owner 123 survived SIGKILL"
+        raise RuntimeError(msg)
+
+    book, deaths = _listed(wedged)
+    _stall(wedged, book)
+    wedged.lifecycle.on_kill = survives
+    with pytest.raises(RuntimeError, match="survived SIGKILL"):
+        wedged.grace.judge_stalls(wedged.respawn)
+    assert book.pending() == ()
+    assert deaths.take() is None  # the Display survived: nothing to charge
+
+
+def test_a_book_nobody_judges_lists_nothing() -> None:
+    book = StallBook()
+    book.note(fake_dial("unresponsive"))
+    assert book.pending() == ()
+
+
+def test_drained_on_a_dial_already_ended_is_not_progress(late: _Rig) -> None:
+    """A settled dial's ledger is empty whatever the Display read."""
+    for _ in range(LATE_VERDICT_LIMIT - 1):
+        late.run(fake_dial("unresponsive"))
+    late.clients.accepting = True
+    late.clients.connected = True
+    late.clients.current = fake_dial("unresponsive")
+    late.stalls.content_sent(late.clients.current.connection_id)
+    late.grace.observe_progress()
+    late.clients.accepting = False
+    late.run(fake_dial("unresponsive"))
+    assert late.lifecycle.reaps == 1
+
+
+def test_a_run_logs_its_late_verdicts_at_most_every_ten_seconds(
+    timed: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        _verdicts_at(timed, *range(25))
+    said = [m for m in caplog.messages if "late, not wedged" in m]
+    waited = [m for m in caplog.messages if "waiting up to" in m]
+    assert (len(said), len(waited)) == (3, 3)  # at 0 s, 10 s and 20 s
+
+
+def test_a_new_run_logs_its_first_late_verdict_at_once(
+    timed: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    _verdicts_at(timed, 0.0)
+    timed.push_content()
+    timed.stalls.content_accepted()
+    timed.grace.observe_progress()
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        _verdicts_at(timed, 1.0)
+    assert [m for m in caplog.messages if "late, not wedged" in m]
+
+
+@pytest.mark.parametrize("cross_host", [False, True])
+def test_only_a_killed_display_is_said_to_hold_nothing(
+    wedged: _Rig, cross_host: bool
+) -> None:
+    wedged.run(fake_dial("unresponsive", cross_host=cross_host))
+    assert wedged.stalls.take_killed() is not cross_host
+
+
+def _stall_carrying(rig: _Rig, *owed: str) -> None:
+    """One silent dial that owed ``owed``, judged."""
+    dial = fake_dial("unresponsive")
+    rig.clients.book.settle(
+        Settlement(tuple(map(SceneId, owed)), False, "unresponsive"),
+        "pair-1",
+        dial.connection_id,
+    )
+    rig.run(dial)
+
+
+def _survives() -> None:
+    msg = "owner 123 survived SIGKILL"
+    raise RuntimeError(msg)
+
+
+@pytest.mark.parametrize("how", ["declined", "raised"])
+def test_scenes_are_charged_once_after_a_kill_that_did_not_happen(
+    wedged: _Rig, how: str
+) -> None:
+    if how == "declined":
+        wedged.lifecycle.declines = True
+        _stall_carrying(wedged, "s1", "s2", "s3")
+    else:
+        wedged.lifecycle.on_kill = _survives
+        with pytest.raises(RuntimeError):
+            _stall_carrying(wedged, "s1", "s2", "s3")
+    wedged.lifecycle.declines = False
+    wedged.lifecycle.on_kill = _ignore_call
+
+    _stall_carrying(wedged)  # the next silent dial owes nothing but the carried
+
+    (death,) = wedged.charged()
+    assert death.suspects == {SceneId("s1"), SceneId("s2"), SceneId("s3")}
+
+
+def test_a_display_found_not_running_keeps_one_death_and_holds_nothing(
+    wedged: _Rig,
+) -> None:
+    class _NotRunning:
+        def reap_unless(
+            self, abandon: Callable[[int], bool], timeout: float = 2.0
+        ) -> bool:
+            return False
+
+    grace = LateDisplayGrace(
+        cast("ClientProvider", wedged.clients),
+        cast("DisplayLifecycle", _NotRunning()),
+    )
+    grace.watch(wedged.stalls)
+    dial = fake_dial("unresponsive")
+    wedged.leave_death(dial)
+
+    grace.wait_out_or_reap(dial, wedged.respawn)
+
+    assert (len(wedged.charged()), wedged.stalls.take_killed()) == (1, True)
+
+
+def _verdict_of(rig: _Rig, pid: int, at: float) -> None:
+    """One late verdict at ``at`` on a dial to process ``pid``."""
+    rig.clock[0] = at
+    rig.run(fake_dial("unresponsive", pid=pid))
+
+
+def test_a_restarted_window_is_not_killed_on_its_first_stall(timed: _Rig) -> None:
+    for at in (0.0, 3.0, 40.0):
+        _verdict_of(timed, 100, at)
+    timed.clients.replace_display(200)
+    _verdict_of(timed, 200, 65.0)
+    assert timed.lifecycle.reaps == 0
+
+
+def test_a_dial_that_cannot_name_its_process_does_not_start_a_new_run(
+    timed: _Rig,
+) -> None:
+    _verdict_of(timed, 100, 0.0)
+    _verdicts_at(timed, 3.0, 61.0)
+    assert timed.lifecycle.reaps == 1
+
+
+@pytest.mark.parametrize("restarted", ["in the grace", "in the pause"])
+def test_a_window_that_replaced_the_stalled_one_is_not_killed_for_its_run(
+    timed: _Rig, restarted: str
+) -> None:
+    timed.clients.pid = 100
+    _verdict_of(timed, 100, 0.0)
+    _verdict_of(timed, 100, 3.0)
+
+    def restart(_waited: float = 0.0) -> None:
+        timed.clients.replace_display(200)
+
+    if restarted == "in the grace":
+        restart()
+    else:
+        timed.clients.reconnects.on_wait = restart
+    deaths = timed.leave_death(late_dial := fake_dial("unresponsive", pid=100))
+    timed.clock[0] = 65.0
+    timed.run(late_dial)
+    assert (timed.lifecycle.reaps, deaths.take()) == (0, None)
+
+
+@pytest.mark.parametrize(("respawned", "deaths"), [(False, 1), (True, 2)])
+def test_one_killed_process_leaves_one_death_whatever_dials_opened_meanwhile(
+    late: _Rig, respawned: bool, deaths: int
+) -> None:
+    def another_thread_dials_before_the_signal_lands() -> None:
+        if respawned:  # the supervisor was quicker: that death is a new window's
+            late.clients.replace_display(200)
+        late.clients.connected = False
+        late.clients.asks()
+        late.clients.book.settle(
+            Settlement((SceneId("s1"),), False, "display"),
+            "pair-1",
+            late.clients.dial.connection_id,
+            late.clients.dial.process,
+        )
+
+    late.clients.pid = 100
+    late.lifecycle.on_kill = another_thread_dials_before_the_signal_lands
+    for _ in range(LATE_VERDICT_LIMIT):
+        dial = fake_dial("unresponsive", pid=100)
+        late.leave_death(dial)
+        late.run(dial)
+    assert late.lifecycle.reaps == 1
+    assert len(late.charged()) == deaths
+
+
+def test_content_accepted_since_the_last_late_verdict_ends_the_run(
+    timed: _Rig,
+) -> None:
+    _verdicts_at(timed, 0.0, 3.0)
+    timed.push_content()
+    timed.stalls.content_accepted()  # one frame taken, more still owed
+    timed.grace.observe_progress()
+    _verdicts_at(timed, 70.0)
+    assert timed.lifecycle.reaps == 0
+
+
+def test_content_accepted_before_the_next_stall_is_judged_ends_the_run(
+    timed: _Rig,
+) -> None:
+    _verdicts_at(timed, 0.0, 3.0)
+    timed.stalls.content_accepted()  # no idle cycle ran before the next stall
+    _verdicts_at(timed, 70.0)
+    assert timed.lifecycle.reaps == 0
+
+
+def test_content_accepted_during_the_pause_saves_a_spent_run(late: _Rig) -> None:
+    for _ in range(LATE_VERDICT_LIMIT - 1):
+        late.run(fake_dial("unresponsive"))
+    deaths = late.leave_death()
+    late.clients.reconnects.on_wait = lambda _s: late.stalls.content_accepted()
+    late.run()
+    assert (late.lifecycle.reaps, deaths.take()) == (0, None)
+
+
+def test_the_first_refused_redial_is_said_when_the_wait_line_was_paced_away(
+    timed: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    _verdicts_at(timed, 0.0)
+    timed.clients.refusals = [DisplayNotConnectedError("refused")]
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        _verdicts_at(timed, 2.0)
+    assert any("refused a new dial" in m for m in caplog.messages)
+
+
+def test_a_display_found_not_running_is_said_and_ends_the_run(
+    timed: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    class _NotRunning:
+        def reap_unless(
+            self, abandon: Callable[[int], bool], timeout: float = 2.0
+        ) -> bool:
+            return False
+
+    grace = LateDisplayGrace(
+        cast("ClientProvider", timed.clients),
+        cast("DisplayLifecycle", _NotRunning()),
+    )
+    grace.watch(timed.stalls)
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        for at in (0.0, 3.0, 61.0, 64.0, 130.0):
+            timed.clock[0] = at
+            dial = fake_dial("unresponsive")
+            timed.stalls.note(dial)
+            grace.wait_out_or_reap(dial, timed.respawn)
+    assert len([m for m in caplog.messages if "was not running" in m]) == 1
+    assert not [m for m in caplog.messages if "death charged" in m]
+
+
+@pytest.mark.parametrize("owed", [True, False])
+def test_a_kill_says_a_death_was_charged_only_if_one_was(
+    wedged: _Rig, caplog: pytest.LogCaptureFixture, owed: bool
+) -> None:
+    dial = fake_dial("unresponsive")
+    wedged.stalls.note(dial)
+    if owed:
+        wedged.leave_death(dial)
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        wedged.run(dial)
+    (decision,) = _decisions(caplog)
+    assert decision.endswith("; death charged") is owed
+
+
+def test_a_forgiven_death_that_arrives_late_has_its_suspects_named(
+    late: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    dial = fake_dial("unresponsive")
+    late.run(dial)
+    with caplog.at_level("INFO", logger="punt_lux.hub.death_queue"):
+        late.leave_death(dial)
+    assert any("s1" in m for m in caplog.messages)
+
+
+def test_the_pause_before_a_kill_is_said_with_its_length(
+    wedged: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        wedged.run()
+    assert any("killing it in 1s" in m for m in caplog.messages)
+
+
+_MUTE = """
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(64)
+print("up", flush=True); time.sleep(60)
+"""
+
+
+def test_a_replacement_that_refuses_the_dial_is_not_killed(wedged: _Rig) -> None:
+    path = Path(tempfile.mkdtemp(prefix="lux-")) / "d.sock"
+    with subprocess.Popen(  # the restarted window: listening, refusing this Hub
+        [sys.executable, "-c", _MUTE, str(path)], stdout=subprocess.PIPE
+    ) as child:
+        try:
+            assert child.stdout is not None
+            child.stdout.readline()
+            grace = LateDisplayGrace(
+                cast("ClientProvider", wedged.clients), DisplayPaths(path)
+            )
+            grace.watch(wedged.stalls)
+            dial = fake_dial("unresponsive", pid=child.pid + 1)  # the old window
+            wedged.stalls.note(dial)
+            wedged.leave_death(dial)
+            grace.wait_out_or_reap(dial, wedged.respawn)
+            assert (child.poll(), wedged.charged()) == (None, [])
+        finally:
+            child.kill()

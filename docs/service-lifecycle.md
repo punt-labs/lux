@@ -63,6 +63,31 @@ Every successful launchd bootout logs its service target at INFO, including
 explicit stop, uninstall, and changed-plist upgrades. Stop retains the plist
 but unloads the launchd registration.
 
+## The Display as Lux.app
+
+On macOS, launchd starts the Display through `~/Applications/Lux.app`, so the
+Dock and Cmd-Tab show the name Lux and its icon. The app's program is a small
+compiled launcher that loads Lux's own Python into its process. `DES-170` in
+[DESIGN.md](../DESIGN.md) gives the reasons. Linux has no app.
+
+The `lux display` commands look after it:
+
+| Command | What it does with the app |
+|---|---|
+| `install`, `start`, `restart` | Puts the app in place if it is missing or differs from the packaged one, and updates the launchd plist to use it |
+| `stop` | Keeps it |
+| `uninstall` | Removes the launchd job, then deletes the app |
+
+A `Lux.app` with another bundle id belongs to another program: Lux neither
+replaces nor deletes it. When the app cannot be used, the Display runs without
+it and the Dock calls it python. The command says why, and `lux.log` has a
+warning.
+
+Clicking the app while Lux runs brings the window forward. Otherwise the
+launcher asks launchd to start the Display, even after `lux display stop`. If
+that cannot work, an alert says what to do. Launcher failures go to the
+macOS system log, not to `lux.log`.
+
 ## Terminal Service Wiring
 
 The terminal service, `luxd-pty`, binds `~/.punt-labs/lux/pty/luxd-pty.sock` in
@@ -87,8 +112,8 @@ and restores scrollback and output from a full checkpoint before live I/O
 resumes (PL-2664). The terminal service discards the old viewer when its forwarded
 connection closes.
 
-The terminal stream crosses machines only as far as the Hub's Display
-connection does: today through an SSH-forwarded socket, not mutual TLS (see
+The terminal stream crosses machines the same way as the Hub's Display
+connection: over the direct mutual TLS link or an SSH-forwarded socket (see
 [the remote display guide](guide-remote-display.md)).
 
 Output is credit-controlled per viewer: a stalled viewer receives a fresh

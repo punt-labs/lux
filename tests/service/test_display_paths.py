@@ -871,7 +871,7 @@ class TestEnsure:
 
         def make_restart() -> None:
             restart_dp.reap_unless(
-                lambda: False, timeout=2.0
+                lambda _: False, timeout=2.0
             )  # dead → clears the socket
             reap_done.set()  # now in the reap->ensure gap
             assert hook_spawned.wait(timeout=5), "hook never spawned"
@@ -913,7 +913,7 @@ class TestReap:
         dp = DisplayPaths(path)
         dp.pid_path.write_text(str(os.getpid()))
         with patch("punt_lux.service.display_paths.os.kill") as kill:
-            dp.reap_unless(lambda: False)
+            dp.reap_unless(lambda _: False)
         kill.assert_not_called()  # recycled-PID friendly-fire avoided
         assert not path.exists()
         assert not dp.pid_path.exists()
@@ -942,7 +942,7 @@ class TestReap:
 
         try:
             with patch("punt_lux.service.display_paths.os.kill", side_effect=fake_kill):
-                dp.reap_unless(lambda: False, timeout=2.0)
+                dp.reap_unless(lambda _: False, timeout=2.0)
             assert terminated == [os.getpid()]
             assert not path.exists()
             assert not dp.pid_path.exists()
@@ -956,8 +956,10 @@ class TestReap:
         display = _FakeDisplay(path)
         dp = DisplayPaths(path)
         asked_while_locked: list[bool] = []
+        owners: list[int] = []
 
-        def abandon() -> bool:
+        def abandon(owner: int) -> bool:
+            owners.append(owner)
             # The spawn lock is held: a second, non-blocking take of it must fail.
             with dp._lock_path.open("a") as other:
                 try:
@@ -973,6 +975,7 @@ class TestReap:
                 assert dp.reap_unless(abandon, timeout=2.0) is False
             kill.assert_not_called()
             assert asked_while_locked == [True]
+            assert owners == [os.getpid()]  # the fake listens in this process
             assert path.exists()  # nothing was cleared either
         finally:
             display.stop()
@@ -990,7 +993,7 @@ class TestReap:
                 patch.object(dp, "peer_pid", side_effect=[os.getpid(), owner_after]),
                 patch("punt_lux.service.display_paths.os.kill") as kill,
             ):
-                assert dp.reap_unless(lambda: False, timeout=2.0) is False
+                assert dp.reap_unless(lambda _: False, timeout=2.0) is False
             kill.assert_not_called()
             assert path.exists()  # a live Display is not cleared out from under it
         finally:
@@ -1014,7 +1017,7 @@ class TestReap:
 
         try:
             with patch("punt_lux.service.display_paths.os.kill", side_effect=fake_kill):
-                assert dp.reap_unless(lambda: False, timeout=2.0) is True
+                assert dp.reap_unless(lambda _: False, timeout=2.0) is True
             assert terminated == [os.getpid()]
         finally:
             display.stop()
@@ -1049,7 +1052,7 @@ class TestReap:
 
         try:
             with patch("punt_lux.service.display_paths.os.kill", side_effect=fake_kill):
-                dp.reap_unless(lambda: False, timeout=2.0)
+                dp.reap_unless(lambda _: False, timeout=2.0)
             assert terminated == [os.getpid()]  # resolved via peer-pid, not file
             assert not path.exists()  # dead socket cleared → restart spawns one
         finally:
@@ -1080,7 +1083,7 @@ class TestReap:
 
         try:
             with patch("punt_lux.service.display_paths.os.kill", side_effect=fake_kill):
-                dp.reap_unless(lambda: False, timeout=2.0)
+                dp.reap_unless(lambda _: False, timeout=2.0)
             assert terminated == [os.getpid()]  # peer-pid beats the stale file
             assert not path.exists()
         finally:
@@ -1142,7 +1145,7 @@ class TestReap:
             monkeypatch.setattr(DisplayPaths, "is_running", watching_is_running)
             monkeypatch.setattr(socket.socket, "connect", flaky_connect)
             with patch("punt_lux.service.display_paths.os.kill", side_effect=fake_kill):
-                dp.reap_unless(lambda: False, timeout=2.0)
+                dp.reap_unless(lambda _: False, timeout=2.0)
             assert failed_once  # the owner read really did meet a failed connect
             assert terminated == [os.getpid()]  # and the live owner was reaped
             assert not path.exists()
@@ -1173,7 +1176,7 @@ class TestReap:
 
         try:
             with patch("punt_lux.service.display_paths.os.kill", side_effect=fake_kill):
-                dp.reap_unless(lambda: False, timeout=2.0)
+                dp.reap_unless(lambda _: False, timeout=2.0)
             assert terminated == [os.getpid()]  # owner resolved and terminated
             assert not path.exists()
         finally:
@@ -1203,7 +1206,7 @@ class TestReap:
                 ),
                 pytest.raises(RuntimeError, match="survived SIGKILL"),
             ):
-                dp.reap_unless(lambda: False, timeout=0.2)
+                dp.reap_unless(lambda _: False, timeout=0.2)
             assert path.exists()  # live socket left intact, not orphaned
         finally:
             display.stop()
@@ -1235,7 +1238,7 @@ class TestReap:
 
         try:
             with patch("punt_lux.service.display_paths.os.kill", side_effect=fake_kill):
-                dp.reap_unless(lambda: False, timeout=0.2)  # no raise
+                dp.reap_unless(lambda _: False, timeout=0.2)  # no raise
             assert signalled == [signal.SIGTERM, signal.SIGKILL]
             assert not path.exists()  # dead socket cleared
         finally:
@@ -1277,7 +1280,7 @@ class TestReap:
                     "punt_lux.service.display_paths.os.waitpid", side_effect=no_child
                 ),
             ):
-                dp.reap_unless(lambda: False, timeout=2.0)  # no raise
+                dp.reap_unless(lambda _: False, timeout=2.0)  # no raise
             assert sent == [signal.SIGTERM]  # socket confirmed death; no SIGKILL
             assert not path.exists()  # dead socket cleared
         finally:
@@ -1306,7 +1309,7 @@ class TestReap:
             patch.object(DisplayPaths, "peer_pid", return_value=None),
             patch("punt_lux.service.display_paths.os.kill") as kill,
         ):
-            dp.reap_unless(lambda: False, timeout=0.2)  # no raise
+            dp.reap_unless(lambda _: False, timeout=0.2)  # no raise
         kill.assert_not_called()
         assert not path.exists()  # treated as a clean exit, files cleared
 
@@ -1330,7 +1333,7 @@ class TestReap:
                 patch("punt_lux.service.display_paths.os.kill") as kill,
                 pytest.raises(RuntimeError, match="refusing to reap"),
             ):
-                dp.reap_unless(lambda: False, timeout=0.2)
+                dp.reap_unless(lambda _: False, timeout=0.2)
             kill.assert_not_called()  # never signalled a non-positive PID
         finally:
             display.stop()
@@ -1355,7 +1358,7 @@ class TestReap:
                 patch("punt_lux.service.display_paths.os.kill") as kill,
                 pytest.raises(RuntimeError, match="refusing to reap"),
             ):
-                dp.reap_unless(lambda: False, timeout=0.3)
+                dp.reap_unless(lambda _: False, timeout=0.3)
             kill.assert_not_called()  # no fallback signal to the PID file value
             assert path.exists()
         finally:
@@ -1398,7 +1401,7 @@ class TestReap:
         try:
             with patch.object(DisplayPaths, "_clear_dead_files", blocking_clear):
                 t_reap = threading.Thread(
-                    target=reaper.reap_unless, args=(lambda: False,)
+                    target=lambda: reaper.reap_unless(lambda _: False)
                 )
                 t_reap.start()
                 assert in_cleanup.wait(timeout=5), "reap never entered cleanup"
@@ -1503,7 +1506,7 @@ class TestReap:
 
         def do_reap() -> None:
             reaping.set()
-            reaper.reap_unless(lambda: False, timeout=2.0)
+            reaper.reap_unless(lambda _: False, timeout=2.0)
             result.append("done")
 
         try:
@@ -1630,7 +1633,7 @@ class TestLockOrdering:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.bind(str(reap_path))
         s.close()  # stale socket → reap clears under the locks, no owner to signal
-        DisplayPaths(reap_path).reap_unless(lambda: False, timeout=1.0)
+        DisplayPaths(reap_path).reap_unless(lambda _: False, timeout=1.0)
         assert events == [
             ("acquire", "spawn"),
             ("acquire", "bind"),

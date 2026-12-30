@@ -98,6 +98,13 @@
   in the Room on screen. Agents already running pick this up when they restart.
 - OpenCode now sends the originating Lux terminal and tmux pane to the Hub
   for Room placement. Conversations on a shared server keep separate hints.
+- Pi conversations can now connect to Lux with `/lux:connect`, manage their
+  own scenes and subscriptions, and show connection and wake status in Punt
+  Panel or the footer. Wake starts off. `/lux:wake` toggles it, `/lux:wake-on`
+  lets new input (including the agent's own messages) start billed turns, and
+  `/lux:wake-off` stops future automatic turns. The screenshot tool
+  returns a PNG to the model without extra prompts. It currently captures the
+  entire visible Lux Display.
 - OpenCode takes a Lux screenshot without asking, even if your rule for it says
   `ask`. A rule that denies `display_screenshot` still blocks it.
 - A terminal's name follows the program running in it. Run `top` and the frame
@@ -227,6 +234,11 @@
   so again every ten minutes while it lasts.
 - Closing a direct (TLS) connection can no longer let a last message leave
   unencrypted.
+- Lux no longer closes its window, or blocks what is in it, because the window
+  was busy for a few seconds. The Hub used to stop it after three slow updates in
+  a row, which could take ten seconds. It now also waits a full minute, and starts
+  again whenever the window takes an update. A window on another machine is never
+  stopped and nothing in it is blocked for being slow.
 - Double-clicking a terminal's name renames it again on a Mac whose network
   gives it no name of its own. Lux took the backwards address macOS reports
   (`1.0.0.127.in-addr.arpa`) for the Mac's name, and treated its terminals as
@@ -310,6 +322,10 @@
 - A program that builds a new Lux client for each update no longer loses the
   update it made while Lux was restarting, and a client that stays open
   follows Lux to a new port.
+- Terminal mouse clicks now reach the row and column you see, including
+  controls at the bottom of Textual applications and cells drawn at fractional
+  font sizes. Programs that request pixel tracking also receive motion inside
+  a cell.
 - Typing keeps going to your terminal after you click a document, table, picture
   or button. Before, the click swallowed it until you clicked the terminal again.
   Ctrl+C reaches the terminal too, unless the frame you clicked shows selected
@@ -328,6 +344,8 @@
   copies is missing or broken. It says so and carries on.
 - `make check` runs on a Mac. The OpenCode plugin's build finds npm in a Homebrew
   directory, and the unit tests no longer assume Linux.
+- Disconnecting Pi or OpenCode no longer sends cancellation requests for
+  completed Lux operations, which could cause Hub errors during teardown.
 - `install.sh` no longer fails when OpenCode has only just started. The check
   waited 6 seconds for OpenCode to load Lux, and a busy machine needed 34.
   `lux doctor` now waits up to a minute for each step, and `install.sh` checks

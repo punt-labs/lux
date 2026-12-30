@@ -89,6 +89,25 @@ class Bundle:
             raise RuntimeError("Lux plugin release integrity check failed")
         return f"{release}-{digest}", data
 
+    def installed_directory(self, target: str) -> Path:
+        """Check a managed package without creating it or following redirects."""
+        if not self.owns(target) or self.store.is_symlink():
+            raise RuntimeError("Unsafe Lux package store")
+        # The receipt selects an existing entry; it never supplies a path to open.
+        for entry in self.store.iterdir():
+            if str(entry) == target:
+                self._require_directory(entry)
+                return entry
+        raise RuntimeError("Absent package directory")
+
+    def verify_installed(self, target: Path) -> None:
+        """Verify a registered package against the wheel without staging any files."""
+        name, data = self._verified_archive()
+        if self.store.is_symlink() or target != self.store / name:
+            raise RuntimeError("Lux package does not match this release")
+        with ZipFile(BytesIO(data)) as archive:
+            self._verify(archive, target)
+
     def stage_release(self) -> Path:
         """Check the release digest and every extracted file before activation."""
         name, data = self._verified_archive()
@@ -105,9 +124,13 @@ class Bundle:
         return target
 
     @staticmethod
-    def _verify(archive: ZipFile, target: Path) -> None:
+    def _require_directory(target: Path) -> None:
         if target.is_symlink() or not target.is_dir():
             raise RuntimeError("Unsafe Lux plugin target")
+
+    @staticmethod
+    def _verify(archive: ZipFile, target: Path) -> None:
+        Bundle._require_directory(target)
         names = set(archive.namelist())
         for path in target.rglob("*"):
             if path.is_symlink():

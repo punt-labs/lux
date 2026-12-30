@@ -7290,15 +7290,15 @@
     "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.156,
-    "avg_lcom": 0.156
+    "max_lcom": 0.372,
+    "avg_lcom": 0.372
   },
   "src/punt_lux/display/terminal/input_events.py": {
     "efferent_coupling": 6.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.067,
-    "avg_lcom": 0.022
+    "max_lcom": 0.095,
+    "avg_lcom": 0.032
   },
   "src/punt_lux/display/terminal/input_hold.py": {
     "efferent_coupling": 1.0,
@@ -7990,8 +7990,8 @@
     "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.2,
-    "avg_lcom": 0.1
+    "max_lcom": 0.109,
+    "avg_lcom": 0.054
   },
   "src/punt_lux/hub/batch_transaction.py": {
     "efferent_coupling": 3.0,
@@ -8137,15 +8137,15 @@
     "efferent_coupling": 0.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.0,
-    "avg_lcom": 0.0
+    "max_lcom": 0.167,
+    "avg_lcom": 0.167
   },
   "src/punt_lux/hub/death_queue.py": {
-    "efferent_coupling": 0.0,
-    "public_names": 1.0,
+    "efferent_coupling": 1.0,
+    "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.0,
-    "avg_lcom": 0.0
+    "max_lcom": 0.19,
+    "avg_lcom": 0.095
   },
   "src/punt_lux/hub/deferral_errors.py": {
     "efferent_coupling": 1.0,
@@ -8211,7 +8211,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/dial_death.py": {
-    "efferent_coupling": 0.0,
+    "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -8232,11 +8232,11 @@
     "avg_lcom": 0.095
   },
   "src/punt_lux/hub/dial_generation.py": {
-    "efferent_coupling": 7.0,
+    "efferent_coupling": 8.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.403,
-    "avg_lcom": 0.403
+    "max_lcom": 0.435,
+    "avg_lcom": 0.435
   },
   "src/punt_lux/hub/dial_identity.py": {
     "efferent_coupling": 1.0,
@@ -8253,8 +8253,8 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/dial_ref.py": {
-    "efferent_coupling": 0.0,
-    "public_names": 1.0,
+    "efferent_coupling": 1.0,
+    "public_names": 3.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -8302,11 +8302,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/display_connection.py": {
-    "efferent_coupling": 5.0,
+    "efferent_coupling": 6.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.074,
-    "avg_lcom": 0.074
+    "max_lcom": 0.158,
+    "avg_lcom": 0.158
   },
   "src/punt_lux/hub/display_dialer.py": {
     "efferent_coupling": 0.0,
@@ -8708,11 +8708,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/late_display_grace.py": {
-    "efferent_coupling": 2.0,
-    "public_names": 4.0,
+    "efferent_coupling": 4.0,
+    "public_names": 5.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.167,
-    "avg_lcom": 0.167
+    "max_lcom": 0.378,
+    "avg_lcom": 0.231
   },
   "src/punt_lux/hub/lease_reap_sweep.py": {
     "efferent_coupling": 1.0,
@@ -9117,8 +9117,8 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.286,
-    "avg_lcom": 0.286
+    "max_lcom": 0.333,
+    "avg_lcom": 0.333
   },
   "src/punt_lux/hub/refusal_log.py": {
     "efferent_coupling": 0.0,
@@ -9394,11 +9394,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/suspect_book.py": {
-    "efferent_coupling": 2.0,
+    "efferent_coupling": 4.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.2,
-    "avg_lcom": 0.2
+    "max_lcom": 0.381,
+    "avg_lcom": 0.381
   },
   "src/punt_lux/hub/terminal_stream.py": {
     "efferent_coupling": 0.0,
@@ -11139,6 +11139,13 @@
   "src/punt_lux/service/permission_settings.py": {
     "efferent_coupling": 3.0,
     "public_names": 3.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/service/pi_doctor.py": {
+    "efferent_coupling": 6.0,
+    "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0

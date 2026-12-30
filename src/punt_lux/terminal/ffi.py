@@ -11,7 +11,7 @@ is checked in one place.
 from __future__ import annotations
 
 import weakref
-from typing import TYPE_CHECKING, Protocol, Self, cast
+from typing import TYPE_CHECKING, ClassVar, Protocol, Self, cast
 
 from pyghostty import (
     Terminal as NativeTerminal,
@@ -91,6 +91,10 @@ class _DecoderLibrary(Protocol):
 
 class Terminal(NativeTerminal):
     """Own the pinned binding's protected handle and finalizer conventions."""
+
+    # Ghostty's virtual pixels per cell, independent of the Display's font.
+    # Size reports and mouse events must use the same coordinate system.
+    CELL_PIXELS: ClassVar[tuple[int, int]] = (8, 16)
 
     @property
     def native_handle(self) -> Pointer[GhosttyTerminalImpl]:

@@ -34,6 +34,7 @@ import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Self, final
 
+from punt_lux.hub.death_queue import StallBook
 from punt_lux.hub.dial_generation import DialEnds, DialGeneration
 from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.hub.reader_slot import ReaderSlot
@@ -77,6 +78,7 @@ class DisplayConnection:
     _last: DialGeneration | None
     # The scenes earlier dials left behind, and the deaths nobody has charged yet.
     _suspects: SuspectBook
+    _stalls: StallBook  # the dials given up as silent and not yet judged
     # Asked, when a dial is ended by someone who may not settle it, to see that the
     # holder of its reader slot does; supplied by whatever owns the readers.
     _ask_settle: Callable[[DialGeneration, RetireCause], None]
@@ -86,6 +88,7 @@ class DisplayConnection:
         "_current",
         "_dialer",
         "_last",
+        "_stalls",
         "_state_lock",
         "_suspects",
     )
@@ -104,6 +107,7 @@ class DisplayConnection:
         self._current = None
         self._last = None
         self._suspects = SuspectBook()
+        self._stalls = StallBook()
         self._ask_settle = ask_settle
         return self
 
@@ -205,10 +209,11 @@ class DisplayConnection:
         takes the ledger, never this call. Returns whether this call recorded the end
         or made the request first.
         """
+        # One hold, so no settle can queue the death before the stall is listed.
         with self._state_lock:
             if self._current is None or self._current.generation is not generation:
                 return False
-        won = generation.request_hub() if cause == "hub" else generation.end(cause)
+            won = self._record_end(generation, cause)
         self._ask_settle(generation, cause)
         return won
 
@@ -221,7 +226,8 @@ class DisplayConnection:
         with self._state_lock:
             if self._current is None or self._current.generation is not generation:
                 return False
-        won = generation.end_by_writer(cause)
+            won = generation.end_by_writer(cause)
+            self._note_stall(generation, cause, won=won)
         # The settle is asked with the cause that stands, not the writer's own when it
         # lost: a Hub request pending is the Hub's end, and nothing may record over it.
         standing = cause if won else generation.closing
@@ -231,16 +237,33 @@ class DisplayConnection:
         self._ask_settle(generation, standing)
         return won
 
+    def _record_end(self, generation: DialGeneration, cause: RetireCause) -> bool:
+        """Record or request ``generation``'s end; the state lock is held."""
+        if cause == "hub":
+            return generation.request_hub()
+        won = generation.end(cause)
+        self._note_stall(generation, cause, won=won)
+        return won
+
+    def _note_stall(
+        self, generation: DialGeneration, cause: RetireCause, *, won: bool
+    ) -> None:
+        """List a dial this end gave up as silent; the state lock is held."""
+        if won and cause == "unresponsive":
+            self._stalls.note(generation.ref)
+
     def take_deaths(self) -> DeathQueue:
         """Hand over the queue of deaths not yet charged, once: its holder charges.
 
         Raises ``ValueError`` on a second ask, so no second part of the Hub can take
         a death out from under the charger.
         """
-        return self._suspects.hand_over()
+        deaths = self._suspects.hand_over()
+        deaths.hold_for(self._stalls)
+        return deaths
 
     def forgive(self, dial: DialRef) -> None:
-        """Withdraw the death an unresponsive ``dial`` left: its display was late."""
+        """Withdraw the death an unresponsive ``dial`` left: it is not to be charged."""
         with self._state_lock:
             self._suspects.forgive(dial.connection_id)
 
@@ -261,10 +284,15 @@ class DisplayConnection:
                 self._current = None
                 self._last = generation
                 is_ours = True
+                settlement = generation.mark_closed(cause)
+                blamed = self._suspects.drop_unread(
+                    settlement, generation.process, self._stalls.accepted
+                )
                 self._suspects.settle(
-                    generation.mark_closed(cause),
+                    blamed,
                     generation.endpoint,
                     generation.connection_id,
+                    generation.process,
                 )
         finally:
             # Whatever the bookkeeping did, the socket is released once the dial is
@@ -272,6 +300,15 @@ class DisplayConnection:
             if is_ours:
                 generation.shut()
         return True
+
+    def _forget_killed_suspects(self) -> None:
+        """Forget the suspects and the stall if their Display is down.
+
+        Asked as the next dial is published, when every dial to the killed Display has
+        settled; the state lock is held.
+        """
+        if self._stalls.take_killed():
+            self._suspects.display_down()
 
     def _dial(
         self,
@@ -290,6 +327,7 @@ class DisplayConnection:
             DialEnds(
                 retire=lambda generation, cause: self.retire(generation, cause=cause),
                 by_writer=self._end_by_writer,
+                content_accepted=self._stalls.content_accepted,
             ),
         )
         # Born holding the listener slot when asked: nobody else has seen this dial
@@ -297,6 +335,7 @@ class DisplayConnection:
         slot = ReaderSlot(reader, fresh, self._capture)
         with self._state_lock:
             if self._current is None:
+                self._forget_killed_suspects()
                 self._current = _Published(fresh, slot)
                 return fresh
         fresh.shut()  # another caller dialed first; theirs stays

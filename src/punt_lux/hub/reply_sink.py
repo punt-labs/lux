@@ -66,6 +66,8 @@ __all__ = ["REPLY_TYPES", "ReplySink"]
 
 REPLY_TYPES = (AcceptedMessage, RejectedMessage, PongMessage, QueryResponse)
 
+# The frames that carry content: the opening frames and queries prove no progress.
+_CONTENT_KINDS = frozenset({"scene", "menu", "callback_menu"})
 # How often a writer waiting for room re-checks that the dial has not gone silent.
 _ROOM_POLL_SECONDS = 0.05
 
@@ -80,17 +82,20 @@ class ReplySink:
     _end: DialEnd  # the first cause recorded, and the Hub's request
     _captured: bool  # the ledger has been taken
     _accepted: bool  # a scene's accept was applied on this dial
+    _on_content: Callable[[], None]  # told of each content frame accepted
     __slots__ = (
         "_accepted",
         "_captured",
         "_cond",
         "_end",
         "_ledger",
+        "_on_content",
         "_waiters",
     )
 
-    def __new__(cls) -> Self:
+    def __new__(cls, on_content: Callable[[], None] = lambda: None) -> Self:
         self = super().__new__(cls)
+        self._on_content = on_content
         # A lock that cannot be re-entered: ReplyWaiters never takes it twice, and a
         # re-entry would be a deadlock a test catches, not a hidden dependence.
         self._cond = OwnedCondition()
@@ -310,6 +315,8 @@ class ReplySink:
         # Connect's own accept says nothing about what an earlier dial left.
         if entry.scene_id is not None:
             self._accepted = True
+        if entry.kind in _CONTENT_KINDS:
+            self._on_content()
         if not self._ledger:
             self._waiters.ledger_emptied_locked(accepted)
 

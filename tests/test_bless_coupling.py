@@ -58,7 +58,8 @@ def test_bless_dispatches_each_file_to_its_gate_scope(
     )
     calls = [json.loads(line) for line in log.read_text().splitlines()]
     gates = subprocess.run(
-        [MAKE, "--no-print-directory", "-n", "check-coupling"],
+        # Compare source scopes, not the outer check's comparison-only base ref.
+        [MAKE, "--no-print-directory", "-n", "check-coupling", "BASE_REF="],
         cwd=ROOT,
         env=env,
         capture_output=True,
