@@ -1,0 +1,175 @@
+results:
+    - mission: m-2026-12-30-008
+      round: 1
+      created_at: "2026-12-30T08:30:18Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/introspect.py
+          added: 65
+          removed: 32
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/client_queries.py
+          added: 2
+          removed: 3
+        - path: src/punt_lux/display/connection/connection_queries.py
+          added: 4
+          removed: 4
+        - path: src/punt_lux/display/connection/screenshot_captured.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/connection/screenshot_encoder.py
+          added: 3
+          removed: 8
+        - path: src/punt_lux/display/handoff.py
+          added: 10
+          removed: 4
+        - path: src/punt_lux/display/query_dispatcher.py
+          added: 15
+          removed: 6
+        - path: src/punt_lux/display/screenshot_queue.py
+          added: 20
+          removed: 23
+        - path: src/punt_lux/hub/dial_generation.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/hub/display_requests.py
+          added: 11
+          removed: 15
+        - path: src/punt_lux/hub/reply_sink.py
+          added: 19
+          removed: 19
+        - path: src/punt_lux/hub/reply_waiters.py
+          added: 27
+          removed: 11
+        - path: src/punt_lux/hub/request_exchange.py
+          added: 23
+          removed: 8
+        - path: tests/characterization/exerciser.py
+          added: 1
+          removed: 0
+        - path: tests/display/connection/test_outbox_applier.py
+          added: 8
+          removed: 2
+        - path: tests/display/connection/test_peer_handler.py
+          added: 7
+          removed: 5
+        - path: tests/display/connection/test_screenshot_encoder.py
+          added: 6
+          removed: 4
+        - path: tests/display/inline_connections.py
+          added: 1
+          removed: 1
+        - path: tests/display/test_arrival_applier.py
+          added: 1
+          removed: 1
+        - path: tests/display/test_client_queries.py
+          added: 12
+          removed: 11
+        - path: tests/display/test_query_dispatcher.py
+          added: 20
+          removed: 1
+        - path: tests/display/test_reply_discipline.py
+          added: 26
+          removed: 34
+        - path: tests/display/test_reply_sites_guard.py
+          added: 43
+          removed: 1
+        - path: tests/display/test_screenshot_queue.py
+          added: 29
+          removed: 10
+        - path: tests/hub/test_handshake_connector.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_link_patience.py
+          added: 1
+          removed: 1
+        - path: tests/hub/test_peripherals.py
+          added: 1
+          removed: 1
+        - path: tests/hub/test_ready_handshake.py
+          added: 1
+          removed: 1
+        - path: tests/integration/test_slow_query.py
+          added: 115
+          removed: 0
+        - path: tests/operations/test_display_query.py
+          added: 3
+          removed: 3
+        - path: tests/test_protocol.py
+          added: 3
+          removed: 2
+        - path: tests/test_query.py
+          added: 31
+          removed: 20
+        - path: tests/test_tools.py
+          added: 2
+          removed: 2
+        - path: tests/wire/model/test_dial_settlement.py
+          added: 2
+          removed: 2
+        - path: tests/wire/model/test_display_connection.py
+          added: 4
+          removed: 2
+        - path: tests/wire/model/test_display_link.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_inbound_router.py
+          added: 4
+          removed: 4
+        - path: tests/wire/model/test_link_generations.py
+          added: 31
+          removed: 68
+        - path: tests/wire/model/test_nesting_cap.py
+          added: 3
+          removed: 0
+        - path: tests/wire/model/test_reply_sink.py
+          added: 15
+          removed: 16
+        - path: tests/wire/model/test_reply_waiters.py
+          added: 35
+          removed: 21
+        - path: tests/wire/model/test_tls_generation.py
+          added: 6
+          removed: 5
+      evidence:
+        - name: new slow-query tests fail before the change (4 of 4), .tmp/pl2770/red-integration.txt
+          status: pass
+        - name: new slow-query tests pass after (4 of 4), .tmp/pl2770/green-integration.txt
+          status: pass
+        - name: 'touched tests: one failure, in a file outside the write set, .tmp/pl2770/touched.txt'
+          status: fail
+        - name: silent Display is still dropped and redialled, .tmp/pl2770/silent-display.txt
+          status: pass
+        - name: ruff check, ruff format, mypy, check-oo, check-coupling, check-suppressions
+          status: pass
+      open_questions:
+        - 'Add tests/wire/model/test_retire_cause.py to the write set: TestADialTheHubEnded.test_a_query_that_timed_out asserts the old behaviour and should be deleted'
+      prose: |
+        Committed locally as ee14d59fe, not pushed. make check was not run.
+        Unit tests added for the echo, the never-sent number and the replaced
+        screenshot have no recorded failing run; only the integration tests do.
+    - mission: m-2026-12-30-008
+      round: 2
+      created_at: "2026-12-30T09:14:48Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: tests/integration/test_slow_query.py
+          added: 5
+          removed: 0
+      evidence:
+        - name: evaluator gvr accepted, eight partial reverts of the fix each made a test fail
+          status: pass
+        - name: all six parts of the full check, the two integration parts at 1df541571
+          status: pass
+        - name: real slow screenshot on a private Hub and window, the connection is kept
+          status: pass
+      prose: |
+        Outside this write set, the leader removed the test of the old rule
+        (tests/wire/model/test_retire_cause.py), fixed the integration test's
+        stand-in window, and wrote the documents. The worker's code is unchanged.
