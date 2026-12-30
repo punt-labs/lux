@@ -232,7 +232,7 @@ The COO must not read implementation files before writing the design spec. "Add 
 
 ### Why these pairings
 
-Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, interaction — designed by `dna` and reviewed by `edt`; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — written by `rmh` (Python) and `mdm` (CLI, MCP tools), with `djb` reviewing the IPC trust boundary. The protocol is the contract between these domains. A new element kind therefore draws on both: in its `standard` pipeline, `dna` and `edt` take the design stage, and `rmh` and `gvr` take the implement stage.
+Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, interaction — designed by `dna` and reviewed by `edt`; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — written by `rmh` (Python) and `mdm` (CLI, MCP tools), with `djb` reviewing the IPC trust boundary. The protocol is the contract between these domains. A new element kind therefore draws on both. In its `design` pipeline, `dna` designs and revises, `edt` critiques, the operator rules at `decide`, and the leader runs `land` and `tracker`. In the `build` pipeline that follows, `rmh` takes `implement` and `fix`, `gvr` takes `review`, and the leader runs `open`, `demo`, `pr` and `land`.
 
 | Task type | Worker | Evaluator |
 |-----------|--------|-----------|
@@ -256,7 +256,7 @@ Lux spans two domains that require distinct expertise: (1) **visual/UX** — ele
 
 ### Pipeline selection
 
-Use `standard` pipeline (design → implement → test → review) for new elements, protocol changes, or any work touching the JSON wire format. Use `quick` (implement → review) only for documented bugfixes inside an existing element that don't change the protocol. Review-cycle fix rounds (Qodo findings) use bare `Agent()`, not missions. Treat the JSON protocol as the API — any change demands an evaluator distinct from the worker.
+Use `design`, then `build`, for new elements, protocol changes, or any work touching the JSON wire format. Use `build` alone only when the change is settled and leaves the protocol alone, such as a documented bugfix inside an existing element. Use `prototype` first when how an element should look is undecided and the operator must see it to rule. Use `diagnose` for a bug whose cause is unknown. Two pipelines are lux's own: `visual` for a fault in what the Display paints, and `prove` for a mechanism that throwaway code must prove before it is designed and built. Start one with the ethos `pipeline` MCP tool, or `ethos pipeline start <name>`. Review-cycle fix rounds (Qodo findings) use bare `Agent()`, not missions. Treat the JSON protocol as the API — any change demands an evaluator distinct from the worker.
 
 ## Issue Tracking
 

@@ -1,5 +1,7 @@
-name: spike
+name: prove
 description: "Research and prove an uncertain mechanism with throwaway code before designing it"
+when: "A mechanism is uncertain, and throwaway code must prove it before it is designed and built"
+ends_with: "The proven mechanism designed, built and checked as a user would"
 stages:
   - name: research
     archetype: investigate
@@ -32,7 +34,7 @@ stages:
       - "at least one attempt to break the leading approach is recorded"
       - "every process and registration the spike made is removed"
   - name: design
-    archetype: design
+    archetype: write
     description: "Choose the approach the evidence supports"
     inputs_from: spike
     write_set:
@@ -45,14 +47,28 @@ stages:
       - "each choice cites spike evidence, and rejected approaches say what failed"
       - "install, upgrade, uninstall and failure behaviour are all stated"
       - "the files to create or change are listed for the implement stage"
+  - name: decide
+    archetype: decide
+    description: "The operator rules on the design"
+    inputs_from: design
+    context: >-
+      Put the design record for {feature} in DESIGN.md to the operator as one
+      question, recommendation first. A message from an agent is never a ruling.
+      Submit no result until the operator answers. Change no files.
+    success_criteria:
+      - "the result gives the operator's name, the date and their exact words"
   - name: implement
     archetype: implement
     description: "Build the ratified design, test first"
-    inputs_from: design
+    inputs_from: decide
     write_set:
+      - "DESIGN.md"
       - "{target}"
       - "tests/"
     context: >-
+      Read the ruling in the decide mission's result
+      (`ethos mission results <id>`). If it is not an acceptance, change nothing
+      and stop. If it accepts with changes, apply them to the design first.
       Implement the ratified design for {feature} in {target}. Each behaviour
       starts from a failing test. Look at the result on screen after every
       visible change, and run the gates once it looks right.
@@ -61,7 +77,7 @@ stages:
       - "make check passes"
       - "first commit within 30 minutes"
   - name: inspect
-    archetype: report
+    archetype: review
     description: "Check the result independently, as a user would"
     inputs_from: implement
     write_set:
