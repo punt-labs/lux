@@ -600,7 +600,8 @@ are dropped, not replayed.
 
 If anything you type is dropped this way, is typed or pasted at a terminal whose
 program has exited, or a connection is lost before the shell answered your last input, Lux pauses every terminal, so the rest of a
-half-sent command cannot run. A paused terminal shows one line over its last row:
+half-sent command cannot run. A paused terminal shows one line over the last row
+you can see:
 **Typing paused** on the left and **Ctrl+Shift+Space to resume** on the right.
 When the cursor is on that row, the line is at the top instead, so it never hides
 what you were typing. The line takes no space, so the program does not notice it.

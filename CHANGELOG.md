@@ -152,8 +152,8 @@
 
 - A paused terminal now shows one quiet line, "Typing paused" and
   "Ctrl+Shift+Space to resume", instead of a two-line orange message. It covers
-  the last row, or the first when the cursor is on the last, and gets brighter if
-  you type while paused. Pausing and resuming no longer resize the program.
+  the last row you can see, or the first when the cursor is on the last, and gets
+  brighter if you type while paused. Pausing and resuming no longer resize the program.
 - A screenshot now reaches the agent as a picture, wherever the Display runs. An
   agent on another machine used to get a path it could not open. A screen too large
   to send is shrunk, and the reply says so. `lux display screenshot` saves the PNG

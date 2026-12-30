@@ -49,10 +49,10 @@ class Cursor:
         """Return the column and row; meaningful only while visible."""
         return self._native.viewport_x, self._native.viewport_y
 
-    def is_on_row(self, row: int) -> bool:
-        """Return whether it is on ``row`` of the viewport, even while hidden."""
+    def is_among(self, rows: range) -> bool:
+        """Return whether it is on one of the viewport's ``rows``, even if hidden."""
         native = self._native
-        return bool(native.viewport_has_value) and native.viewport_y == row
+        return bool(native.viewport_has_value) and native.viewport_y in rows
 
     @property
     def shape(self) -> CursorShape:

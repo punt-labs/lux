@@ -41,6 +41,7 @@ class _Drawn:
 
     texts: list[tuple[str, float, float, int]]  # text, left, top, colour
     fills: list[tuple[ImVec2, ImVec2, int]]
+    seen: tuple[ImVec2, ImVec2]  # the corners of what is not clipped away
     _real: imgui.ImDrawList
 
     def __new__(cls) -> Self:
@@ -64,6 +65,7 @@ class _Drawn:
 
     def add_rect_filled(self, low: ImVec2, high: ImVec2, colour: int) -> None:
         self.fills.append((low, high, colour))
+        self.seen = self._real.get_clip_rect_min(), self._real.get_clip_rect_max()
         self._real.add_rect_filled(low, high, colour)
 
 
@@ -76,10 +78,13 @@ class _Pane:
     drawn: _Drawn
     grid: CellGrid
     _size: tuple[int, int]
+    _shown: tuple[float, float]  # columns and rows the frame has room for
+    _is_at_end: bool  # the frame is scrolled as far as it goes
 
     def __new__(cls, drawn: _Drawn, cols: int, output: bytes) -> Self:
         self = super().__new__(cls)
         self.sent, self.drawn, self._size = [], drawn, (cols, _ROWS)
+        self._shown, self._is_at_end = (0.0, 0.0), False
         pauses = InputPauses().for_hub(HubId("hub.example.com", 1))
         self.session = RemoteSession(
             "t1.1", self.sent.append, host="okinos", pauses=pauses
@@ -119,18 +124,34 @@ class _Pane:
             imgui.get_io().delta_time = 1 / 60
             imgui.new_frame()
             imgui.push_style_var(imgui.StyleVar_.window_padding, ImVec2(0, 0))
+            imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
+            imgui.push_style_var(imgui.StyleVar_.window_min_size, ImVec2(1, 1))
             imgui.set_next_window_pos(ImVec2(0, 0))
-            imgui.set_next_window_size(self._room())
-            imgui.begin("frame", None, imgui.WindowFlags_.no_decoration)
+            imgui.set_next_window_size(self._frame())
+            flags = imgui.WindowFlags_.no_decoration
+            imgui.begin("frame", None, flags | imgui.WindowFlags_.horizontal_scrollbar)
+            if self._is_at_end:
+                imgui.set_scroll_x(imgui.get_scroll_max_x())
+                imgui.set_scroll_y(imgui.get_scroll_max_y())
             self.grid = CellGrid.for_current_font(imgui.get_cursor_screen_pos())
             imgui.set_next_window_focus()
-            self.session.render_in_child("terminal", ImVec2(0, 0))
+            self.session.render_in_child("terminal", self._room())
             imgui.end()
-            imgui.pop_style_var()
+            imgui.pop_style_var(3)
             imgui.render()
 
+    def show_only(self, cols: float, rows: float, *, at_end: bool = False) -> None:
+        """Shrink the frame, not the terminal, to this many cells."""
+        self._shown, self._is_at_end = (cols, rows), at_end
+        self.frames(4)
+
+    def _frame(self) -> ImVec2:
+        cell, room = CellGrid.for_current_font(ImVec2(0, 0)), self._room()
+        cols, rows = self._shown
+        return ImVec2(cols * cell.cell_w or room.x, rows * cell.cell_h or room.y)
+
     def _room(self) -> ImVec2:
-        """Return the size of a frame that just holds the terminal's cells."""
+        """Return the size that just holds the terminal's cells."""
         cell = CellGrid.for_current_font(ImVec2(0, 0))
         cols, rows = self._size
         return ImVec2(cols * cell.cell_w + 1, rows * cell.cell_h + _BELOW)
@@ -158,6 +179,17 @@ class _Pane:
     def place(self) -> list[tuple[str, float, float]]:
         return [(text, x, y) for text, x, y, _ in self.drawn.texts if text in _WORDS]
 
+    def is_in_sight(self) -> bool:
+        """Return whether all the line's words are inside what is not clipped."""
+        low, high = self.drawn.seen
+        return all(
+            low.x <= x + 0.01
+            and x + len(text) * self.grid.cell_w <= high.x + 0.01
+            and low.y <= y + 0.01
+            and y + self.grid.cell_h <= high.y + 0.01
+            for text, x, y in self.place()
+        )
+
     def rules(self) -> list[int]:
         """Return the colour of every rule drawn across the pane."""
         return [
@@ -168,7 +200,7 @@ class _Pane:
 
     def row_of_line(self) -> int:
         (_, _, top), *_ = self.place()
-        return int((top - self.grid.origin.y) / self.grid.cell_h)
+        return round((top - self.grid.origin.y) / self.grid.cell_h)
 
     @property
     def data(self) -> bytes:
@@ -327,3 +359,45 @@ def test_a_narrow_terminal_keeps_the_shortcut_whole(
     text, left, _ = pane.place()[-1]
     end = left + len(text) * pane.grid.cell_w
     assert end <= pane.grid.top_left(cols, 0).x + 0.01
+
+
+@pytest.mark.parametrize(
+    ("rows", "at_end", "cursor", "row"),
+    [
+        (7.4, False, 0, 6),
+        (7.0, False, 0, 6),
+        (7.4, False, 6, 0),
+        (7.4, False, 7, 0),  # the row cut in two under the last whole one
+        (7.4, False, 11, 6),  # out of sight
+        (7.4, True, 11, 5),
+        (7.4, True, 6, 11),
+        (7.4, True, 0, 11),
+        (1.4, False, 0, 0),  # one row in sight, so there is no other place
+    ],
+)
+def test_the_line_is_in_sight_when_the_terminal_is_taller_than_its_frame(
+    paused: Callable[..., _Pane], rows: float, at_end: bool, cursor: int, row: int
+) -> None:
+    pane = paused(output=b"\x1b[%d;1H$ git push" % (cursor + 1))
+
+    pane.show_only(60, rows, at_end=at_end)
+
+    assert pane.session.view.size == (60, _ROWS)
+    assert pane.line().keys() == {_PAUSED, _RESUME}
+    assert (pane.row_of_line(), pane.is_in_sight()) == (row, True)
+
+
+@pytest.mark.parametrize("at_end", [False, True])
+@pytest.mark.parametrize(
+    ("cols", "words"), [(45.5, [_PAUSED, _RESUME]), (35.5, [_PAUSED, _CHORD])]
+)
+def test_the_line_is_in_sight_when_the_terminal_is_wider_than_its_frame(
+    paused: Callable[..., _Pane], cols: float, words: list[str], at_end: bool
+) -> None:
+    pane = paused()
+
+    pane.show_only(cols, _ROWS, at_end=at_end)
+
+    assert pane.session.view.size == (60, _ROWS)
+    assert [text for text, _, _ in pane.place()] == words
+    assert pane.is_in_sight()

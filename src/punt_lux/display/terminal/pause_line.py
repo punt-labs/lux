@@ -50,34 +50,42 @@ class PauseLine:
         return cls(palette.warning, palette.warning, palette.text)
 
     def paint(self, screen: RenderState, grid: CellGrid) -> None:
-        """Paint over the last row in view, or the first if the cursor is there."""
-        low, size = imgui.get_window_pos(), imgui.get_window_size()
-        right, bottom = low.x + size.x, low.y + size.y
-        last = max(0, int((bottom - grid.origin.y) / grid.cell_h) - 1)
-        at_top = screen.cursor.is_on_row(last)
-        row = 0 if at_top else last
-        top, under = grid.on_pixel(0, row).y, grid.on_pixel(0, row + 1).y
+        """Paint over the last row in sight, or the first if the cursor is there.
+
+        A frame can show only part of the terminal, so what is in sight is what
+        the draw list does not clip.
+        """
         dl = imgui.get_window_draw_list()
-        end = under if at_top else bottom
-        dl.add_rect_filled(ImVec2(low.x, top), ImVec2(right, end), rgba(screen.bg))
+        low, high = dl.get_clip_rect_min(), dl.get_clip_rect_max()
+        cols, rows = grid.whole_cells(low, high)
+        if not rows:
+            return
+        last = rows[-1]
+        # A row cut in two under the last whole one is covered as well.
+        cut = grid.top_left(0, last + 1).y < high.y
         weight = max(1, round(grid.cell_h / 15))
-        edge = under - weight if at_top else top  # the side facing the screen
+        if screen.cursor.is_among(range(last, last + 1 + cut)):
+            top, bottom = low.y, grid.on_pixel(0, rows[0] + 1).y
+            edge = bottom - weight  # the rule is on the side facing the screen
+        else:
+            top, bottom = grid.on_pixel(0, last).y, high.y
+            edge = top
+        dl.add_rect_filled(ImVec2(low.x, top), ImVec2(high.x, bottom), rgba(screen.bg))
         dl.add_rect_filled(
-            ImVec2(low.x, edge), ImVec2(right, edge + weight), rgba(self.rule.bytes)
+            ImVec2(low.x, edge), ImVec2(high.x, edge + weight), rgba(self.rule.bytes)
         )
-        # Part of a row can be left over under the last one: use it as margin.
-        margin = max(0.0, (end - top - grid.cell_h) / 2)
-        self._write(dl, grid, top + margin, int(size.x / grid.cell_w))
+        self._write(dl, grid, (top + bottom - grid.cell_h) / 2, cols)
 
     def _write(
-        self, dl: imgui.ImDrawList, grid: CellGrid, top: float, cols: int
+        self, dl: imgui.ImDrawList, grid: CellGrid, top: float, cols: range
     ) -> None:
-        state, shortcut = self._wording(cols)
+        state, shortcut = self._wording(len(cols))
         y = round(top * grid.pixel_scale) / grid.pixel_scale
         if state:
-            at = ImVec2(grid.top_left(0, 0).x, y)
+            at = ImVec2(grid.top_left(cols.start, 0).x, y)
             dl.add_text(at, rgba(self.state.bytes), state)
-        at = ImVec2(grid.top_left(max(0, cols - len(shortcut)), 0).x, y)
+        left = max(cols.start, cols.stop - len(shortcut))
+        at = ImVec2(grid.top_left(left, 0).x, y)
         dl.add_text(at, rgba(self.shortcut.bytes), shortcut)
 
     @classmethod

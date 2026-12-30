@@ -287,7 +287,9 @@ Typing paused             Ctrl+Shift+Space to resume
 
 - It takes no rows from the program, so nothing is resized. Paint the terminal's
   own background behind it.
-- It goes on the last row, or on the first when the cursor is on the last.
+- It goes on the last row in view, or on the first in view when the cursor is on
+  the last. A frame can be smaller than its terminal, so measure what the frame
+  shows, not the terminal's own size.
 - At rest the rule is `hairline`, the state `warning` and the key `dim`. When the
   person types and the keys are dropped, the rule turns `warning` and the key
   `text`. The words stay the same and nothing moves.
