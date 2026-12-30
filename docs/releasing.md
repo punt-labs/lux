@@ -10,7 +10,8 @@ for publish order and partial-release recovery.
 
 ## Standalone `lux-trust` binaries
 
-`make go-tools go-lint go-test` checks the standalone Go module;
+`make go-tools go-lint go-test` checks the standalone Go module. `make go-test`
+writes `lux-trust/coverage.out` and prints statement coverage locally and in CI.
 `make go-build` builds a local executable. The Go module uses its own output
 directory and does not change the wheel, sdist, or PyPI publish jobs.
 
@@ -28,6 +29,8 @@ same `vX.Y.Z` tag, after the release exists and before announcing the installer
 for that version. Do not rebuild for upload. The installer fetches the
 platform executable and checksum manifest from that tag, checks the digest
 and embedded version, and installs the executable next to `lux`.
+Lux v0.41.0 did not ship these assets, so its installer leaves `lux-trust`
+unchanged.
 
 ## Plugin packaging
 

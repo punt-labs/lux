@@ -25,7 +25,7 @@ jobs:
           go-version-file: lux-trust/go.mod
           cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
           cache-dependency-path: lux-trust/go.sum
-      - name: Race-test lux-trust
+      - name: Race-test lux-trust and report statement coverage
         if: hashFiles('lux-trust/go.mod') != ''
         run: make go-test
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -169,7 +169,7 @@ jobs:
           go-version-file: lux-trust/go.mod
           cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
           cache-dependency-path: lux-trust/go.sum
-      - name: Race-test lux-trust
+      - name: Race-test lux-trust and report statement coverage
         if: matrix.part == 'everything-else' && hashFiles('lux-trust/go.mod') != ''
         run: make go-test
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

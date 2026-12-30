@@ -9,10 +9,12 @@ from pathlib import Path
 class InstallerTrustAssets:
     """Keep installer tests independent of a not-yet-published Lux release."""
 
-    def __init__(self, installer: Path, fixture_dir: Path) -> None:
+    def __init__(
+        self, installer: Path, fixture_dir: Path, *, version: str | None = None
+    ) -> None:
         self.directory = fixture_dir
         self.directory.mkdir()
-        self.version = next(
+        self.version = version or next(
             line.split('"')[1]
             for line in installer.read_text(encoding="utf-8").splitlines()
             if line.startswith('VERSION="')

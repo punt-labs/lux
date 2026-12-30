@@ -128,8 +128,9 @@ go-lint: ## Lint and check formatting in the standalone Go module
 	cd lux-trust && "$(GOLANGCI_LINT)" run --config ../.golangci.yml ./...
 	cd lux-trust && "$(GOLANGCI_LINT)" fmt --config ../.golangci.yml --diff
 
-go-test: ## Race-test the standalone Go module
-	go -C lux-trust test -race -count=1 ./...
+go-test: ## Race-test the standalone Go module and report statement coverage
+	go -C lux-trust test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+	go -C lux-trust tool cover -func=coverage.out
 
 go-build: ## Build a local lux-trust binary
 	mkdir -p lux-trust/dist

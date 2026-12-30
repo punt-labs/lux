@@ -532,7 +532,9 @@ def test_an_older_uv_installs_lux_and_says_how_to_update(tmp_path: Path) -> None
 def test_installer_checks_and_installs_lux_trust(
     tmp_path: Path, system: str, machine: str, asset: str
 ) -> None:
-    release = InstallerTrustAssets(ROOT / "install.sh", tmp_path / "assets")
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.42.0"
+    )
     release.stage(asset)
 
     result = _run_trust_step(tmp_path, release, system, machine)
@@ -549,7 +551,9 @@ def test_installer_preserves_existing_lux_trust_on_checksum_failure(
     tmp_path: Path, problem: str
 ) -> None:
     asset = "lux-trust-linux-amd64"
-    release = InstallerTrustAssets(ROOT / "install.sh", tmp_path / "assets")
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.42.0"
+    )
     release.stage(asset)
     manifest = release.manifest
     if problem == "unavailable":
@@ -569,6 +573,30 @@ def test_installer_preserves_existing_lux_trust_on_checksum_failure(
     assert result.returncode == 1
     assert "checksum" in result.stdout.lower() or "sha-256" in result.stdout.lower()
     assert installed.read_bytes() == b"old executable"
+    assert not list(tmp_path.glob(".lux-trust.*"))
+
+
+@pytest.mark.parametrize("has_existing", [False, True])
+def test_installer_skips_lux_trust_for_v0_41_0_without_release_assets(
+    tmp_path: Path, has_existing: bool
+) -> None:
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.41.0"
+    )
+    installed = tmp_path / "lux-trust"
+    if has_existing:
+        installed.write_bytes(b"old executable")
+        installed.chmod(0o755)
+
+    result = _run_trust_step(tmp_path, release, "Linux", "x86_64")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Lux v0.41.0 did not ship lux-trust" in result.stdout
+    if has_existing:
+        assert installed.read_bytes() == b"old executable"
+        assert os.access(installed, os.X_OK)
+    else:
+        assert not installed.exists()
     assert not list(tmp_path.glob(".lux-trust.*"))
 
 

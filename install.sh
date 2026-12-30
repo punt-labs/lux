@@ -15,6 +15,11 @@ ok()   { printf '  %b✓%b %s\n' "$GREEN" "$NC" "$1"; }
 warn() { printf '  %b!%b %s\n' "$YELLOW" "$NC" "$1"; }
 fail() { printf '  %b✗%b %s\n' "$YELLOW" "$NC" "$1"; exit 1; }
 
+skip_legacy_lux_trust() {
+  [ "$VERSION" = 0.41.0 ] || return 1
+  info "Lux v$VERSION did not ship lux-trust; leaving it unchanged."
+}
+
 MARKETPLACE_REPO="https://github.com/punt-labs/claude-plugins.git"
 PLUGIN_NAME="lux"
 PACKAGE="punt-lux"
@@ -83,7 +88,7 @@ if [ "$local_display" = 0 ]; then
 fi
 if [ "$dry" = 1 ]; then
   info "Lux $VERSION · plugins: $selection"
-  info 'Install the matching lux-trust binary on supported platforms.'
+  skip_legacy_lux_trust || info 'Install the matching lux-trust binary on supported platforms.'
   info 'Dry run: no changes. Host eligibility is checked during installation.'
   exit 0
 fi
@@ -212,6 +217,7 @@ esac
 # --- Install lux-trust ---
 
 install_lux_trust() (
+  if skip_legacy_lux_trust; then exit 0; fi
   case "$(uname -s)" in
     Darwin) os=darwin ;;
     Linux) os=linux ;;
