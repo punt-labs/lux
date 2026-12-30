@@ -146,6 +146,7 @@ check-installer: ## Check the portable installer
 
 GOLANGCI_LINT_VERSION := v2.13.1
 GOLANGCI_LINT := $(CURDIR)/.tmp/golangci-lint-$(GOLANGCI_LINT_VERSION)
+GO_LINT_TOOLCHAIN = $(shell awk '$$1 == "go" { sub(/\r$$/, "", $$2); print "go" $$2; exit }' lux-trust/go.mod)
 GO_VERSION ?= $(or $(shell git describe --tags --always 2>/dev/null | sed 's/^v//'),dev)
 
 go-tools: ## Install the pinned, checksum-verified Go linter
@@ -170,8 +171,8 @@ go-tools: ## Install the pinned, checksum-verified Go linter
 	mv "$$stage/$$name/golangci-lint" "$(GOLANGCI_LINT)"
 
 go-lint: go-tools ## Lint and check formatting in the standalone Go module
-	cd lux-trust && "$(GOLANGCI_LINT)" run --config ../.golangci.yml ./...
-	cd lux-trust && "$(GOLANGCI_LINT)" fmt --config ../.golangci.yml --diff
+	cd lux-trust && GOTOOLCHAIN="$(GO_LINT_TOOLCHAIN)" "$(GOLANGCI_LINT)" run --config ../.golangci.yml ./...
+	cd lux-trust && GOTOOLCHAIN="$(GO_LINT_TOOLCHAIN)" "$(GOLANGCI_LINT)" fmt --config ../.golangci.yml --diff
 
 go-test: ## Race-test the standalone Go module and report statement coverage
 	go -C lux-trust test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
