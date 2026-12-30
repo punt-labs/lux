@@ -70,13 +70,13 @@ class LinkGesture:
         ``is_free`` says the pointer is on this terminal with no drag under way.
         The program and the selection see nothing of a button that is a link's.
         """
-        if self._press is not None and self._hold(links, grid, size):
+        if self._press is not None and self._follow_press(links, grid, size):
             return True
         self._shown = self._offered(links, grid, size) if is_free else None
         if self._shown is None or not imgui.is_mouse_clicked(imgui.MouseButton_.left):
             return False
         self._press, self._seen = self._shown, imgui.get_frame_count()
-        self._hold(links, grid, size)  # it may come up in the frame it went down
+        self._follow_press(links, grid, size)  # it may come up in this same frame
         return True
 
     def underlined(self, term: Terminal) -> tuple[CellSpan, ...]:
@@ -98,21 +98,23 @@ class LinkGesture:
             return None
         return _Pointed(link, cell, link.in_view(links.top))
 
-    def _hold(self, links: ScreenLinks, grid: CellGrid, size: tuple[int, int]) -> bool:
+    def _follow_press(
+        self, links: ScreenLinks, grid: CellGrid, size: tuple[int, int]
+    ) -> bool:
         """Follow a held press; return whether this frame's button is still its."""
         press, frame = self._press, imgui.get_frame_count()
         is_unseen, self._seen = frame - self._seen > 1, frame
         left = imgui.MouseButton_.left
         if press is not None and not is_unseen and imgui.is_mouse_released(left):
             self._press = None
-            self._release(press, links, self._cell(grid, size))
+            self._open_if_on_link(press, links, self._cell(grid, size))
             return True
         if is_unseen or not imgui.is_mouse_down(left):
             self._press = None  # it came up where this terminal could not see
             return False
         return True
 
-    def _release(
+    def _open_if_on_link(
         self,
         press: _Pointed,
         links: ScreenLinks,
