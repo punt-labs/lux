@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 
@@ -70,7 +71,7 @@ func promptApproval(input io.Reader, output io.Writer, host, pin string) (bool, 
 func joinCommand(opts *options) *cobra.Command {
 	var config enroll.JoinOptions
 	cmd := &cobra.Command{
-		Use:   "join <addr> --token <token> --ca-fingerprint <sha256:hex>",
+		Use:   "join <addr> --ca-fingerprint <sha256:hex>",
 		Short: "Enroll this Hub using an invitation from the Display",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -82,6 +83,9 @@ func joinCommand(opts *options) *cobra.Command {
 				return &enroll.ValidationError{Field: "host", Message: "use a DNS hostname, not an IP address"}
 			}
 			config.Addr = args[0]
+			if !cmd.Flags().Changed("token") {
+				config.Token = os.Getenv("LUX_TRUST_TOKEN")
+			}
 			result, err := store.Join(cmd.Context(), config)
 			if err != nil {
 				return err
@@ -90,7 +94,7 @@ func joinCommand(opts *options) *cobra.Command {
 				result.Hostname, net.JoinHostPort(result.DisplayHost, strconv.Itoa(result.DisplayPort)), result.ConfigPath))
 		},
 	}
-	cmd.Flags().StringVar(&config.Token, "token", "", "one-time token from the Display invitation (required)")
+	cmd.Flags().StringVar(&config.Token, "token", "", "one-time token (overrides LUX_TRUST_TOKEN)")
 	cmd.Flags().StringVar(&config.CAFingerprint, "ca-fingerprint", "", "CA fingerprint from the Display invitation (required)")
 	cmd.Flags().StringVar(&config.Host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")
 	cmd.Flags().BoolVar(&config.Force, "force", false, "replace existing remote Hub credentials")

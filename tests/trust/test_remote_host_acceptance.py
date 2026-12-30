@@ -52,12 +52,13 @@ def _shared_port() -> int:
         return port
 
 
-def _trust(*args: str) -> None:
+def _trust(*args: str, env: dict[str, str] | None = None) -> None:
     result = subprocess.run(
         [str(_BINARY), *args],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        env=env,
         timeout=10,
         check=False,
     )
@@ -72,13 +73,13 @@ def _invitation(stderr: IO[bytes]) -> list[str]:
         if select.select([stderr], [], [], 0)[0]:
             output += os.read(stderr.fileno(), 4096)
         return any(
-            line.startswith(b"  lux-trust join ") for line in output.split(b"\n")[:-1]
+            line.startswith(b"  LUX_TRUST_TOKEN=") for line in output.split(b"\n")[:-1]
         )
 
     assert until(read_invitation, timeout=10), "no enrollment invitation was printed"
     for line in output.splitlines():
-        if line.startswith(b"  lux-trust join "):
-            return shlex.split(line.decode())[1:]
+        if line.startswith(b"  LUX_TRUST_TOKEN="):
+            return shlex.split(line.decode())
     pytest.fail("invitation disappeared")
 
 
@@ -103,13 +104,16 @@ def _enroll(host_a_dir: Path, host_b_dir: Path, port: int) -> None:
     ) as accept:
         try:
             assert accept.stderr is not None
+            assignment, _, *join = _invitation(accept.stderr)
+            name, token = assignment.split("=", 1)
             _trust(
-                *_invitation(accept.stderr),
+                *join,
                 "--dir",
                 str(host_b_dir),
                 "--host",
                 _REMOTE_HUB,
                 "--json",
+                env={**os.environ, name: token},
             )
             assert accept.wait(timeout=10) == 0
         finally:

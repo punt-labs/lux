@@ -142,7 +142,7 @@ func serveEnrollment(ctx context.Context, server *http.Server, listener net.List
 		pin := handler.prepared.caFingerprint
 		if err := ready(AcceptInfo{
 			Addr: addr, Token: handler.token, CAFingerprint: pin,
-			JoinCommand: fmt.Sprintf("lux-trust join %q --token %s --ca-fingerprint %s", inviteAddr, handler.token, pin),
+			JoinCommand: fmt.Sprintf("LUX_TRUST_TOKEN=%s lux-trust join %q --ca-fingerprint %s", handler.token, inviteAddr, pin),
 		}); err != nil {
 			return AcceptResult{}, fmt.Errorf("reporting enrollment invitation: %w", err)
 		}
