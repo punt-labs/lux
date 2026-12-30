@@ -13346,6 +13346,32 @@ thread per link:* more threads, and the next shared use brings the fault back.
 *Calling OpenSSL's own clear function:* Python does not expose it, and loading the
 right library by hand differs by platform.
 
+## DES-174: Standalone Go Enrollment CLI (lux-trust) as a Companion to Python Trust
+
+**Status:** ACCEPTED (2026-12-29). Builds on DES-090
+([PL-2823](https://linear.app/punt-labs/issue/PL-2823)).
+
+**Decision.** Ship `lux-trust` as a standalone Go companion CLI
+(`lux-trust/go.mod`, `lux-trust/cmd/lux-trust`). With initial SSH or AWS Systems
+Manager (SSM) shell access to the Hub, the operator runs four offline enrollment
+steps: `init` on the Display, `request` on the Hub, `approve` on the Display, and
+`install` on the Hub. `version` reports the CLI build. Only the CSR and signed
+certificate bundle travel between machines; the private keys stay where they
+were generated. The CLI does not replace `src/punt_lux/trust/`: Python still loads
+the PEM credentials and enforces mTLS in `luxd-hub` and `luxd-display`.
+
+**Compatibility.** The default credential directory is
+`~/.punt-labs/lux/direct` (`0700`). The CLI writes P-256 ECDSA private keys in
+PKCS#8 PEM (`0600`) and X.509 PEM certificates (`ca.pem`, `display.pem`, and
+`hub.pem`). Hub leaves carry exactly one DNS SAN. `approve` verifies the
+SHA-256 fingerprint of the CSR's DER bytes; `install` verifies the SHA-256
+fingerprint of the CA certificate's DER bytes. Lux's Python
+`punt_lux.trust.display_tls_settings.DisplayTlsSettings` loaded both machines'
+Go-generated credentials into TLS 1.3 contexts with `CERT_REQUIRED`.
+
+**Out of scope.** Pairing codes, automatic renewal, live revocation, deployment,
+and integration with the root Makefile, CI, packaging, or the installer.
+
 ## DES-173: A Slow Display Is Waited Out, and One on Another Machine Is Never Blamed for Being Slow
 
 **Status:** ACCEPTED (PL-2780, 2026-12-29). Amends DES-085:
@@ -13413,29 +13439,3 @@ answering.
 **Rejected.** *Counting a silent remote Display as a death:* it blocked innocent
 scenes whenever a window was busy. *Waiting 60 s before dropping a remote
 Display:* the outcome is the same, only later.
-
-## DES-174: Standalone Go Enrollment CLI (lux-trust) as a Companion to Python Trust
-
-**Status:** ACCEPTED (2026-12-29). Builds on DES-090
-([PL-2823](https://linear.app/punt-labs/issue/PL-2823)).
-
-**Decision.** Ship `lux-trust` as a standalone Go companion CLI
-(`lux-trust/go.mod`, `lux-trust/cmd/lux-trust`). With initial SSH or AWS Systems
-Manager (SSM) shell access to the Hub, the operator runs four offline enrollment
-steps: `init` on the Display, `request` on the Hub, `approve` on the Display, and
-`install` on the Hub. `version` reports the CLI build. Only the CSR and signed
-certificate bundle travel between machines; the private keys stay where they
-were generated. The CLI does not replace `src/punt_lux/trust/`: Python still loads
-the PEM credentials and enforces mTLS in `luxd-hub` and `luxd-display`.
-
-**Compatibility.** The default credential directory is
-`~/.punt-labs/lux/direct` (`0700`). The CLI writes P-256 ECDSA private keys in
-PKCS#8 PEM (`0600`) and X.509 PEM certificates (`ca.pem`, `display.pem`, and
-`hub.pem`). Hub leaves carry exactly one DNS SAN. `approve` verifies the
-SHA-256 fingerprint of the CSR's DER bytes; `install` verifies the SHA-256
-fingerprint of the CA certificate's DER bytes. Lux's Python
-`punt_lux.trust.display_tls_settings.DisplayTlsSettings` loaded both machines'
-Go-generated credentials into TLS 1.3 contexts with `CERT_REQUIRED`.
-
-**Out of scope.** Pairing codes, automatic renewal, live revocation, deployment,
-and integration with the root Makefile, CI, packaging, or the installer.
