@@ -122,9 +122,9 @@ update-oo: ## Update OO baseline after improvements (stage .punt-labs/oo-ratchet
 	uv run --extra display oo-ratchet oo update $(FILES_SOURCES)
 
 check-suppressions: ## Suppression ratchet — count must not increase
-	uv run --extra display oo-ratchet suppressions check $(LUX_SOURCES)
-	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
-	uv run --extra display oo-ratchet suppressions check $(FILES_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet suppressions check $(FILES_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 
 update-suppressions: ## Update suppression baseline
 	uv run --extra display oo-ratchet suppressions update $(LUX_SOURCES)
