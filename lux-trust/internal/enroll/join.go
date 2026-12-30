@@ -223,8 +223,11 @@ func verifyEnrollmentReply(reply enrollmentReply, pin, host string, publicKey *e
 	if err != nil {
 		return nil, nil, err
 	}
-	if !publicKey.Equal(leaf.PublicKey) || name != host {
-		return nil, nil, &ValidationError{"certificate", "does not match the Hub key or requested hostname"}
+	if !strings.EqualFold(strings.TrimSuffix(name, "."), strings.TrimSuffix(host, ".")) {
+		return nil, nil, &ValidationError{"certificate", "does not match the requested Hub hostname"}
+	}
+	if !publicKey.Equal(leaf.PublicKey) {
+		return nil, nil, &ValidationError{"certificate", "does not match the Hub key"}
 	}
 	if !validDisplayHost(reply.DisplayHost) || !validLocalPort(reply.DisplayPort) {
 		return nil, nil, &ValidationError{"display endpoint", "expected an IP address or DNS hostname and a port in 1-65535"}

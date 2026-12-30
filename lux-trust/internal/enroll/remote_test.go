@@ -200,6 +200,35 @@ func TestPrepareRemoteValidatesEndpoint(t *testing.T) {
 	}
 }
 
+func TestEnrollmentReplyRequiresRequestedDNSName(t *testing.T) {
+	display, _ := initDisplay(t)
+	ca, err := display.loadAuthority(t.Context(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := newKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := ca.issue("hub.test", nil, &key.PublicKey, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := enrollmentReply{
+		Cert: string(certificatePEM(leaf)), CA: string(certificatePEM(ca.cert.Raw)),
+		DisplayHost: loopbackHost, DisplayPort: DefaultDisplayPort,
+	}
+	pin := fingerprint(ca.cert.Raw)
+	if _, _, err := verifyEnrollmentReply(reply, pin, "HUB.TEST.", &key.PublicKey); err != nil {
+		t.Errorf("equivalent DNS name was rejected: %v", err)
+	}
+	_, _, err = verifyEnrollmentReply(reply, pin, "other.test", &key.PublicKey)
+	var validation *ValidationError
+	if !errors.As(err, &validation) || validation.Field != "certificate" {
+		t.Errorf("different DNS name must be rejected: %v", err)
+	}
+}
+
 func startAccept(t *testing.T, store Store, opts AcceptOptions) (AcceptInfo, <-chan error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
