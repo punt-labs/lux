@@ -1267,6 +1267,10 @@ it for scenes and for terminals instead of the local socket. Without them, a Hub
 uses the Unix socket (\S\ref{sec:ipc}), which SSH may forward from another
 machine. \texttt{TcpLiveness} (\modpath{trust/tcp\_liveness.py}) sets keepalive on
 both ends, so a machine that vanishes is noticed in about 30 seconds.
+\texttt{LinkPatience} (\modpath{kernel/connection\_timing.py}) keeps Lux's own limits
+from ending a direct link sooner: each is stretched to 31 seconds, so a shorter pause
+in the network ends nothing. A caller's request still gives up after 2.5 seconds, with
+the link kept, and a link on one machine keeps its short limits.
 Several links share a thread, and OpenSSL keeps a failed call's error for the whole
 thread, so every handshake, read and write on one goes through \texttt{TLS\_CALL}
 (\modpath{kernel/tls\_residue.py}), which clears it. The threat model, enrollment flows, trust-anchor

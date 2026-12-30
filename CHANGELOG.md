@@ -207,6 +207,11 @@
 
 ### Fixed
 
+- Terminals and windows from another machine stay up through a pause in the
+  network. Over a direct (TLS) connection, a Wi-Fi pause of two or three seconds
+  used to close them all. Lux now waits about 30 seconds, as the operating system
+  does, and what you typed or clicked meanwhile arrives when the network does.
+  Update the Hub and the Display.
 - `lux hub install`, `lux display install` and `lux terminal install` work when
   Lux came from Homebrew. They looked for Lux's programs only in `~/.local/bin`;
   now they look there first and then on your PATH. You need not install the

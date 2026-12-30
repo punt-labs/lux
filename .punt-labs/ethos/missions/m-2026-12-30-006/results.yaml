@@ -1,0 +1,39 @@
+results:
+    - mission: m-2026-12-30-006
+      round: 1
+      created_at: "2026-12-30T04:41:08Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/hub/display_connection.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/hub/death_queue.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/hub/dial_generation.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/hub/socket_line.py
+          added: 0
+          removed: 0
+        - path: tests/wire/model/test_dial_settlement.py
+          added: 0
+          removed: 0
+        - path: tests/hub/test_link_patience.py
+          added: 0
+          removed: 0
+      evidence:
+        - name: 'new tests on unfixed code: 6 failed, 2 passed (writer charge and real crash pass)'
+          status: fail
+        - name: 'tests/wire/model and tests/hub, not slow: exit 0 after the fix'
+          status: pass
+        - name: 'tests/integration/test_slow_network_link.py -m integration: 14 passed, exit 0'
+          status: pass
+        - name: ruff check src tests; mypy on hub and touched tests
+          status: pass
+        - name: make update-oo update-coupling; commit b271f413
+          status: pass
+      open_questions:
+        - The reviewers' probe files were read but not rerun; the new tests drive the same three paths.

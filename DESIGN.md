@@ -13438,4 +13438,62 @@ answering.
 
 **Rejected.** *Counting a silent remote Display as a death:* it blocked innocent
 scenes whenever a window was busy. *Waiting 60 s before dropping a remote
-Display:* the outcome is the same, only later.
+Display:* the outcome is the same, only later. DES-176 replaces this rejection for
+a direct link: there the wait is 31 s, because the network may be what stopped.
+
+## DES-176: A Direct Link Outlasts a Pause in the Network
+
+**Status:** ACCEPTED (PL-2825, 2026-12-29). Builds on DES-169. Replaces DES-173's
+rejection of a longer wait before dropping a remote Display. Code:
+`kernel/connection_timing.py` (`LinkPatience`), `hub/socket_line.py`,
+`hub/dial_writer.py`, `display/connection/client_writer.py`.
+
+**Problem.** The Hub ended a direct (TLS) link to a Display after two unanswered 1 s
+pings. A Wi-Fi pause of 2.5 s was enough, and it closed every terminal and window
+from the other machine. The link to the terminals beside it had only the operating
+system's limits and survived 6 s.
+
+**Decision.** On a direct link, no limit of Lux's that ends it is shorter than the
+operating system's own, which is about 30 s (DES-169). `LinkPatience` holds that
+floor: 31 s for a TLS socket, nothing for any other. A link on one machine keeps
+every limit it had, because silence there means a busy or dead window and never a
+network. An SSH tunnel looks like such a link and gets the short limits.
+
+| On a direct link | Limit |
+|---|---|
+| Pings unanswered, or updates sent and nothing heard | 31 s without an incoming byte |
+| Sending a scene or a menu | 31 s without progress |
+| The Display's replies to a Hub that is not reading | 31 s without progress |
+| A caller's ping or query that cannot be sent yet | 2.5 s, then refused as busy; the link is kept |
+
+A write that lands in the system's buffer says nothing about the far end, so only
+incoming bytes count as life on a direct link. The wait for one starts at the later of
+the last incoming byte and the write of the oldest unanswered frame, and while a write
+is going out only its own limit counts. An update that takes longer than 31 s to send
+is therefore delivered once, not cut off and sent again.
+
+A TLS send reports nothing until all it was given is out. Both ends hand it one
+16 KiB record at a time, so a slow link shows progress and a silent one does not.
+
+An end the operating system declares for want of an answer is recorded as
+unresponsive, never as the Display's own end, so an outage charges no scene
+(DES-085, DES-173). The Hub logs once when a direct link has been quiet for 2.5 s
+with an answer owed, and once when it is heard again.
+
+**Accepted limits.** A remote Display that has really hung is dropped after about
+31 s, not 2 s, and scenes sent meanwhile wait. Stopping the Hub does not wait for it.
+A click made while the link is down is refused and undone unless the Hub is back
+within 6.5 s.
+
+The wait for an answer starts when a frame is in the system's send buffer, not when it
+has crossed the network. Some megabytes on a link slower than about 65 KB/s can take
+longer than 31 s to cross, and then the link is made again and the update sent again.
+A smaller buffer would avoid that and slow every link with a long round trip.
+
+If the Display's machine gives up first and its close reaches the Hub, that is a close
+like any other and counts against the scenes it had not answered (DES-173).
+
+**Rejected.** *A longer limit for every link:* a dead local window would take 31 s to
+notice. *A setting:* no user can know the right number. *No limit of Lux's at all:*
+a Display whose program hangs keeps its kernel answering, so the operating system
+never ends that link.

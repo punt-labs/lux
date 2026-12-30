@@ -651,10 +651,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/kernel/connection_timing.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.0,
-    "max_complexity": 1.0,
+    "avg_params": 0.43,
+    "max_complexity": 2.0,
     "complexity_excess": 0.0,
-    "module_size": 20.0,
+    "module_size": 41.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -6031,10 +6031,10 @@
   },
   "src/punt_lux/display/connection/client_writer.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.33,
-    "max_complexity": 4.0,
-    "complexity_excess": 0.0,
-    "module_size": 63.0,
+    "avg_params": 1.29,
+    "max_complexity": 7.0,
+    "complexity_excess": 2.0,
+    "module_size": 79.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11351,10 +11351,10 @@
   },
   "src/punt_lux/hub/accept_ledger.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.5,
+    "avg_params": 0.42,
     "max_complexity": 3.0,
     "complexity_excess": 0.0,
-    "module_size": 59.0,
+    "module_size": 75.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11634,7 +11634,7 @@
     "avg_params": 0.62,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 167.0,
+    "module_size": 172.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11761,10 +11761,10 @@
   },
   "src/punt_lux/hub/dial_generation.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.58,
-    "max_complexity": 6.0,
-    "complexity_excess": 1.0,
-    "module_size": 194.0,
+    "avg_params": 0.62,
+    "max_complexity": 5.0,
+    "complexity_excess": 0.0,
+    "module_size": 212.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11801,20 +11801,20 @@
   },
   "src/punt_lux/hub/dial_socket.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.54,
-    "max_complexity": 4.0,
+    "avg_params": 0.5,
+    "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 134.0,
+    "module_size": 146.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "src/punt_lux/hub/dial_writer.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.8,
-    "max_complexity": 4.0,
-    "complexity_excess": 0.0,
-    "module_size": 97.0,
+    "avg_params": 3.6,
+    "max_complexity": 6.0,
+    "complexity_excess": 1.0,
+    "module_size": 106.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11861,10 +11861,10 @@
   },
   "src/punt_lux/hub/display_connection.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.95,
+    "avg_params": 0.79,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 198.0,
+    "module_size": 188.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11944,7 +11944,7 @@
     "avg_params": 1.11,
     "max_complexity": 3.0,
     "complexity_excess": 0.0,
-    "module_size": 61.0,
+    "module_size": 62.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13091,10 +13091,10 @@
   },
   "src/punt_lux/hub/reply_sink.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.68,
+    "avg_params": 0.65,
     "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 176.0,
+    "module_size": 179.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13361,10 +13361,10 @@
   },
   "src/punt_lux/hub/socket_line.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.5,
-    "max_complexity": 4.0,
-    "complexity_excess": 0.0,
-    "module_size": 82.0,
+    "avg_params": 1.05,
+    "max_complexity": 8.0,
+    "complexity_excess": 4.0,
+    "module_size": 204.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -16631,10 +16631,10 @@
   },
   "src/punt_lux/trust/tcp_liveness.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.67,
+    "avg_params": 0.75,
     "max_complexity": 2.0,
     "complexity_excess": 0.0,
-    "module_size": 36.0,
+    "module_size": 49.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

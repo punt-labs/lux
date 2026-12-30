@@ -86,7 +86,7 @@ class DisplayRequests:
         vitals = self._generation.vitals()
         if vitals != "silent":
             return vitals == "moving"  # a stuck dial is not alive however it pings
-        return self.ping(timeout) is not None
+        return self.ping(timeout) is not None or self._generation.may_yet_answer()
 
     def await_acks(self, timeout: float) -> bool:
         """Whether the display accepted every frame written to this dial in ``timeout``.
@@ -96,7 +96,11 @@ class DisplayRequests:
         a pong says only that it is reading. ``False`` is a display that stalled or
         died holding the scene. Raises :class:`DisplayBusyError` if another wait for
         accepts held the dial for the whole lock-wait budget.
+
+        On a direct link ``timeout`` is stretched to the link's patience, so no caller
+        of the Hub may wait behind this.
         """
+        timeout = self._generation.accept_wait(timeout)
         with self._exchange.exclusive("ack", timeout):
             pending = self._generation.expect_drained()
             if pending is None:
