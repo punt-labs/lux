@@ -29,13 +29,22 @@ func defaultHostname(ctx context.Context, hostname func() (string, error), looku
 	if err != nil {
 		return host, nil
 	}
+	canonical := ""
 	for _, name := range names {
 		name = strings.TrimSuffix(name, ".")
 		lower := strings.ToLower(name)
-		if strings.Contains(name, ".") && validDNS(name) &&
-			!strings.HasSuffix(lower, ".in-addr.arpa") && !strings.HasSuffix(lower, ".ip6.arpa") {
+		if !validDNS(name) || strings.HasSuffix(lower, ".in-addr.arpa") || strings.HasSuffix(lower, ".ip6.arpa") {
+			continue
+		}
+		if strings.Contains(name, ".") {
 			return name, nil
 		}
+		if canonical == "" {
+			canonical = name
+		}
+	}
+	if canonical != "" {
+		return canonical, nil
 	}
 	return host, nil
 }
