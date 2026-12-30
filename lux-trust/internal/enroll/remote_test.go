@@ -126,6 +126,56 @@ func TestRemoteEnrollmentRejectsUntrustedRequests(t *testing.T) {
 	}
 }
 
+func TestUnapprovedEnrollmentDoesNotChangeDisplay(t *testing.T) {
+	for _, denied := range []bool{true, false} {
+		name := "canceled"
+		if denied {
+			name = "declined"
+		}
+		t.Run(name, func(t *testing.T) {
+			display, _ := initDisplay(t)
+			config := display.path(displayFile)
+			if err := os.WriteFile(config, []byte(`{"host":"127.0.0.1","port":19443}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			before := map[string][]byte{config: read(t, config), display.path(displayCert): read(t, display.path(displayCert))}
+			assertUnchanged := func() {
+				t.Helper()
+				for path, want := range before {
+					if !bytes.Equal(read(t, path), want) {
+						t.Errorf("unapproved enrollment changed %s", path)
+					}
+				}
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			opts := AcceptOptions{
+				Host: loopbackHost, Port: 19444,
+				Approve: func(_, _ string) (bool, error) { return false, nil },
+			}
+			if denied {
+				ready, done := startAccept(t, display, opts)
+				assertUnchanged()
+				_, err := NewStore(t.TempDir()).Join(ctx, JoinOptions{
+					Addr: ready.Addr, Token: ready.Token, CAFingerprint: ready.CAFingerprint, Host: "hub.test",
+				})
+				if err == nil || !strings.Contains(err.Error(), "not approved") {
+					t.Fatalf("join did not report denial: %v", err)
+				}
+				if err := <-done; err == nil || !strings.Contains(err.Error(), "not approved") {
+					t.Fatalf("accept did not report denial: %v", err)
+				}
+			} else {
+				opts.OnReady = func(AcceptInfo) error { cancel(); return nil }
+				if _, err := display.Accept(ctx, opts); !errors.Is(err, context.Canceled) {
+					t.Fatalf("accept did not report cancellation: %v", err)
+				}
+			}
+			assertUnchanged()
+		})
+	}
+}
+
 func TestEnrollmentOnlyOneRequestCanReachApproval(t *testing.T) {
 	key, err := newKey()
 	if err != nil {

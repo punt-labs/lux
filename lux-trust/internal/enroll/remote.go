@@ -29,9 +29,11 @@ type preparedRemote struct {
 	caFingerprint string
 	identity      tls.Certificate
 	endpoint      displayEndpoint
+	writes        []fileWrite
+	newKey        bool
 }
 
-// PrepareRemote keeps the existing authority and extends the Display identity.
+// PrepareRemote extends the Display identity in memory without publishing it.
 // A zero port takes the loopback port, if present, or DefaultDisplayPort.
 func (s Store) PrepareRemote(ctx context.Context, host string, port int) (preparedRemote, error) {
 	if !validDisplayHost(host) {
@@ -90,7 +92,8 @@ func (s Store) prepareRemoteLocked(ctx context.Context, endpoint displayEndpoint
 	keyPath := s.path(displayKey)
 	key, err := loadKey(ctx, keyPath)
 	var writes []fileWrite
-	if errors.Is(err, os.ErrNotExist) {
+	newDisplayKey := errors.Is(err, os.ErrNotExist)
+	if newDisplayKey {
 		key, err = newKey()
 		if err != nil {
 			return preparedRemote{}, err
@@ -115,11 +118,31 @@ func (s Store) prepareRemoteLocked(ctx context.Context, endpoint displayEndpoint
 		fileWrite{s.path(displayCert), certificatePEM(leaf), 0o600, true},
 		fileWrite{s.path(displayFile), config, 0o600, true},
 	)
-	if err := writeFiles(ctx, writes...); err != nil {
-		return preparedRemote{}, err
-	}
 	return preparedRemote{
-		ca: ca, caFingerprint: fingerprint(ca.cert.Raw), endpoint: endpoint,
+		ca: ca, caFingerprint: fingerprint(ca.cert.Raw), endpoint: endpoint, writes: writes, newKey: newDisplayKey,
 		identity: tls.Certificate{Certificate: [][]byte{leaf, ca.cert.Raw}, PrivateKey: key},
 	}, nil
+}
+
+func (s Store) publishRemote(ctx context.Context, prepared preparedRemote) error {
+	return s.withLock(ctx, false, func() error {
+		ca, err := s.loadAuthority(ctx, time.Now())
+		if err != nil {
+			return err
+		}
+		if fingerprint(ca.cert.Raw) != prepared.caFingerprint {
+			return &ValidationError{"ca", "changed during enrollment; start a new invitation"}
+		}
+		// When no key existed, the first staged write creates it without replacing one.
+		if !prepared.newKey {
+			key, err := loadKey(ctx, s.path(displayKey))
+			if err != nil {
+				return err
+			}
+			if !key.Equal(prepared.identity.PrivateKey) {
+				return &ValidationError{"display key", "changed during enrollment; start a new invitation"}
+			}
+		}
+		return writeFiles(ctx, prepared.writes...)
+	})
 }

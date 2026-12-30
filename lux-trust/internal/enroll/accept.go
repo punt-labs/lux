@@ -65,6 +65,7 @@ type enrollmentOutcome struct {
 }
 
 type enrollmentHandler struct {
+	store    Store
 	prepared preparedRemote
 	token    string
 	approve  func(string, string) (bool, error)
@@ -112,7 +113,7 @@ func (s Store) Accept(ctx context.Context, opts AcceptOptions) (result AcceptRes
 	if err != nil {
 		return AcceptResult{}, err
 	}
-	handler := &enrollmentHandler{prepared: prepared, token: token, approve: opts.Approve, done: make(chan enrollmentOutcome, 1)}
+	handler := &enrollmentHandler{store: s, prepared: prepared, token: token, approve: opts.Approve, done: make(chan enrollmentOutcome, 1)}
 	mux := http.NewServeMux()
 	mux.Handle("POST /enroll", handler)
 	server := &http.Server{
@@ -193,6 +194,11 @@ func (h *enrollmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	leaf, err := ca.issue(host, nil, pub, time.Now())
 	if err != nil {
 		http.Error(w, "could not sign Hub certificate", http.StatusInternalServerError)
+		h.done <- enrollmentOutcome{err: err}
+		return
+	}
+	if err := h.store.publishRemote(r.Context(), h.prepared); err != nil {
+		http.Error(w, "could not save the Display endpoint", http.StatusInternalServerError)
 		h.done <- enrollmentOutcome{err: err}
 		return
 	}
