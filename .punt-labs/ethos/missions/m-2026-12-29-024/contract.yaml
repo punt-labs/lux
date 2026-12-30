@@ -1,0 +1,145 @@
+mission_id: m-2026-12-29-024
+status: closed
+type: implement
+created_at: "2026-12-29T16:46:17Z"
+updated_at: "2026-12-29T18:47:25Z"
+closed_at: "2026-12-29T18:47:25Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T16:46:17Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2780
+write_set:
+    - src/punt_lux/hub/late_display_grace.py
+    - src/punt_lux/hub/display_connection.py
+    - src/punt_lux/hub/suspect_book.py
+    - src/punt_lux/hub/death_queue.py
+    - src/punt_lux/hub/dial_death.py
+    - src/punt_lux/hub/dial_ref.py
+    - src/punt_lux/hub/generation_ref.py
+    - src/punt_lux/hub/dial_generation.py
+    - src/punt_lux/hub/display_replies.py
+    - src/punt_lux/hub/reply_sink.py
+    - src/punt_lux/hub/display_link.py
+    - src/punt_lux/hub/replicator_ports.py
+    - tests/dial_double.py
+    - tests/hub/test_late_display_grace.py
+    - tests/wire/model/display_double.py
+    - tests/wire/model/test_ack_attribution.py
+    - tests/wire/model/test_retire_cause.py
+    - tests/wire/model/test_tls_generation.py
+    - tests/integration/test_slow_display_survives.py
+success_criteria:
+    - A local Display restarted at any gap starts with no late verdicts from the process before it
+    - One killed Display process leaves at most one death, whatever dials opened while it was being killed
+    - A Display that accepts any content sent since its last late verdict is not killed for accepting none
+    - A scene that hangs a Display that had recovered is among the suspects of the death it causes
+    - No wait of up to 60 s, and no Display found not running, passes without a line at INFO or above, and no line says a death was charged when none was
+    - Each behaviour has a test that fails without it
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2780, a follow-on to m-2026-12-29-014. Worktree:
+    <repo>/.claude/worktrees/slow-window, branch fix/slow-window-killed-2.
+    cd there first; you start elsewhere. Read DES-171 at the end of DESIGN.md, then .tmp/review-code.md and
+    .tmp/review-silent.md: two reviewers found the faults below, and .tmp/test_review_code_probe.py holds
+    three tests that fail today.
+
+    CAUSE SHARED BY 1 AND 2. Nothing records which Display process a dial reached. A run of late verdicts and
+    a kill are both about one process, so both should name it. SocketOwner.peer_pid_of(sock) in
+    punt_lux.kernel.socket_owner reads the pid from a connected Unix socket on Linux and macOS. Read it once
+    per dial while the socket is open, never on the push path. It is None on a TLS dial, on a closed peer
+    and for some test doubles: say what each rule does then, and never treat two unknowns as proof of a
+    new process. In tests both ends of a socketpair share one pid, so the doubles need a way to say it.
+
+    FIX.
+    1. A run of late verdicts belongs to one process. A dial to another process starts a new run, even when no
+       dial to the old one was ever judged. Today a window restarted within 180 s inherits the old strikes and
+       is killed on its first stall.
+    2. One killed process, one death. asks() from the keepalive or an MCP call can open a dial between the last
+       redial and the signal; it ends as "display" and charges the same scenes again, which reaches the
+       threshold of two and blocks innocent ones. Do not hold a lock across the reap to stop it.
+    3. Progress is any content frame accepted since the last late verdict, not an empty ledger within 0.1 s.
+       With updates several times a second a slow Display that keeps accepting is killed as having "accepted
+       no frame". Opening frames, handshakes and buffered writes still prove nothing. A Display that accepts
+       nothing must still be killed at both bounds.
+    4. DisplayConnection._blameable drops what a silent dial owed whenever any scene is carried. Carried scenes
+       can come from a dial the Hub ended itself, or from a stall the Display recovered from; the scene that
+       then hangs it is let off. Apply the rule only while the Display has not moved on since the stall.
+    5. Log. Warn after the first refused redial when the opening line was paced down to DEBUG. Say so when the
+       Display is found not running. Say a death was charged only if one was. Name the suspects when a
+       forgiven death is dropped as it arrives.
+
+    KEEP. A remote Display's silence is forgiven at once, and a remote crash is charged as on origin/main. A
+    stop during a wait ends within a second. A scene that crashes a local Display again and again is still
+    blocked, and it alone. Nothing is added to an ordinary push beyond what is there.
+
+    HOW. Write each failing test first and save its output. The machine is heavily loaded: use the test
+    clocks, not real waits. dial_socket.py belongs to another open mission: read the pid from the handshake
+    result where the generation is made. If the write set lacks a file you need, submit verdict escalate and name it. If a
+    simpler design meets every criterion, take it and say why. First commit within 30 minutes. Write your
+    report to .tmp/report-restart.md as your last act.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

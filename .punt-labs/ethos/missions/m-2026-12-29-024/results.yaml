@@ -1,0 +1,70 @@
+results:
+    - mission: m-2026-12-29-024
+      round: 1
+      created_at: "2026-12-29T17:55:06Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.75
+      files_changed:
+        - path: src/punt_lux/hub/death_queue.py
+          added: 79
+          removed: 7
+        - path: src/punt_lux/hub/dial_death.py
+          added: 11
+          removed: 0
+        - path: src/punt_lux/hub/dial_generation.py
+          added: 19
+          removed: 3
+        - path: src/punt_lux/hub/dial_ref.py
+          added: 44
+          removed: 2
+        - path: src/punt_lux/hub/display_connection.py
+          added: 16
+          removed: 5
+        - path: src/punt_lux/hub/generation_ref.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/hub/late_display_grace.py
+          added: 97
+          removed: 36
+        - path: src/punt_lux/hub/reply_sink.py
+          added: 8
+          removed: 1
+        - path: src/punt_lux/hub/suspect_book.py
+          added: 7
+          removed: 2
+        - path: tests/dial_double.py
+          added: 20
+          removed: 3
+        - path: tests/hub/test_late_display_grace.py
+          added: 201
+          removed: 9
+        - path: tests/integration/test_slow_display_survives.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/display_double.py
+          added: 18
+          removed: 3
+        - path: tests/wire/model/test_ack_attribution.py
+          added: 45
+          removed: 2
+        - path: tests/wire/model/test_tls_generation.py
+          added: 9
+          removed: 0
+      evidence:
+        - name: new behaviour tests fail before the fix (.tmp/red-restart.txt, 13 failures)
+          status: pass
+        - name: 'late-grace, ack-attribution, retire-cause, TLS files: 181 passed; late-grace with the added test: 90 passed'
+          status: pass
+        - name: 'tests/integration/test_slow_display_survives.py: 28 passed'
+          status: pass
+        - name: ruff and mypy on touched files
+          status: pass
+      open_questions:
+        - A Display that accepts a menu on each new dial and then stalls on the same scene would never be killed, as fix 3 is specified. Accept that?
+        - DESIGN.md DES-171 and CHANGELOG describe the old progress rule; leader's files
+        - tests/wire/model/test_recovery.py has a probe fake with no dial; outside the write set
+      prose: |
+        Full detail in .tmp/report-restart.md. Commits e7be1b97a and 97c65d323, not pushed.
+        Ratchet baselines were updated by the make targets and committed; they are outside
+        the write set and are not listed above. No real Display was exercised.
