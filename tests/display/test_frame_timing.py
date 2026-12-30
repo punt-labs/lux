@@ -10,7 +10,7 @@ from punt_lux.display.frame_meter import FrameMeter
 from punt_lux.display.frame_timing import FrameTiming
 from punt_lux.display.paint_clock import PaintClock
 from punt_lux.display.stall_log import StallLog
-from punt_lux.display.thread_usage import ThreadUsage
+from punt_lux.display.thread_usage import ProcessUsage, ThreadUsage, UsageReading
 
 if TYPE_CHECKING:
     import pytest
@@ -29,9 +29,8 @@ def _timing(ticks: list[float], stalls: StallLog | None = None) -> FrameTiming:
 
 def test_a_swap_is_watched_for_a_stall(caplog: pytest.LogCaptureFixture) -> None:
     now = iter((1.0, 9.0))
-    stalls = StallLog(
-        clock=lambda: next(now), read_usage=lambda: ThreadUsage(0.0, 0.0, 0)
-    )
+    idle = UsageReading(ThreadUsage(0.0, 0.0, 0), ProcessUsage(0.0, 0))
+    stalls = StallLog(clock=lambda: next(now), read_usage=lambda: idle)
     timing = _timing([0.0, 0.0], stalls)
     caplog.set_level(logging.INFO, logger="punt_lux.display.stall_log")
 

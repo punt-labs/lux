@@ -8,7 +8,7 @@ from typing import Self, final
 import pytest
 
 from punt_lux.display.stall_log import StallLog
-from punt_lux.display.thread_usage import ThreadUsage
+from punt_lux.display.thread_usage import ProcessUsage, ThreadUsage, UsageReading
 
 _IDLE_FRAME = 1.0 / 30.0
 
@@ -21,20 +21,26 @@ class _Thread:
     running: float
     waiting: float
     faults: int
+    process_cpu: float
+    process_faults: int
     reads: int
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.now, self.running, self.waiting = 100.0, 1.0, 0.5
         self.faults, self.reads = 10, 0
+        self.process_cpu, self.process_faults = 4.0, 200
         return self
 
     def clock(self) -> float:
         return self.now
 
-    def read(self) -> ThreadUsage:
+    def read(self) -> UsageReading:
         self.reads += 1
-        return ThreadUsage(self.running, self.waiting, self.faults)
+        return UsageReading(
+            ThreadUsage(self.running, self.waiting, self.faults),
+            ProcessUsage(self.process_cpu, self.process_faults),
+        )
 
     def paint(self, log: StallLog, frames: int, interval: float) -> None:
         for _ in range(frames):
@@ -84,6 +90,8 @@ def test_a_stall_writes_one_line_once_painting_resumes(
     thread.running += 0.5
     thread.waiting += 2.0
     thread.faults += 4000
+    thread.process_cpu += 3.25
+    thread.process_faults += 38000
     log.swapped()
     thread.paint(log, frames=100, interval=_IDLE_FRAME)
 
@@ -93,7 +101,9 @@ def test_a_stall_writes_one_line_once_painting_resumes(
             (
                 "paint stall: no buffer swap for 13.0 s; render thread over the last "
                 "13.0 s: running 0.50 s, waiting for a processor 2.00 s, "
-                "otherwise 10.50 s, major page faults 4000"
+                "otherwise 10.50 s, major page faults 4000; "
+                "whole process, this thread included, over the same span: "
+                "processor time 3.25 s, major page faults 38000"
             ),
         )
     ]

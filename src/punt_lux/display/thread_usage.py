@@ -1,4 +1,4 @@
-"""ThreadUsage -- what the calling thread has used, as far as the platform says."""
+"""What the calling thread and its process have used, as the platform says."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Self, final
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-__all__ = ["ThreadUsage", "ThreadUsageReader"]
+__all__ = ["ProcessUsage", "ThreadUsage", "ThreadUsageReader", "UsageReading"]
 
 # Linux only; the first two figures are nanoseconds run and nanoseconds spent
 # runnable without a processor.
@@ -48,6 +48,46 @@ class ThreadUsage:
         return (
             f"running {self.running_s:.2f} s, waiting for a processor {waiting}, "
             f"{rest} {max(0.0, span_s - accounted):.2f} s, major page faults {faults}"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessUsage:
+    """Every thread's running totals together, or the change between two of them."""
+
+    cpu_s: float
+    major_faults: int
+
+    @classmethod
+    def read(cls) -> Self:
+        """Return this process's totals so far."""
+        faults = resource.getrusage(resource.RUSAGE_SELF).ru_majflt
+        return cls(time.process_time(), faults)
+
+    def since(self, earlier: ProcessUsage) -> ProcessUsage:
+        """Return what was used after ``earlier`` was read."""
+        return ProcessUsage(
+            self.cpu_s - earlier.cpu_s, self.major_faults - earlier.major_faults
+        )
+
+    def describe(self) -> str:
+        """Say the processor time and the major faults."""
+        return (
+            f"processor time {self.cpu_s:.2f} s, major page faults {self.major_faults}"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class UsageReading:
+    """One thread and its whole process, read together."""
+
+    thread: ThreadUsage
+    process: ProcessUsage
+
+    def since(self, earlier: UsageReading) -> UsageReading:
+        """Return what both used after ``earlier`` was read."""
+        return UsageReading(
+            self.thread.since(earlier.thread), self.process.since(earlier.process)
         )
 
 

@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import sys
+import threading
+import time
 from typing import TYPE_CHECKING
 
 import pytest
 
-from punt_lux.display.thread_usage import ThreadUsage, ThreadUsageReader
+from punt_lux.display.thread_usage import (
+    ProcessUsage,
+    ThreadUsage,
+    ThreadUsageReader,
+    UsageReading,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -98,3 +105,42 @@ class TestDescribing:
     def test_the_rest_is_never_negative(self) -> None:
         # The two clocks are read a moment apart from the wall clock.
         assert "otherwise 0.00 s" in ThreadUsage(5.001, 0.0, 0).describe(5.0)
+
+
+class TestTheWholeProcess:
+    def test_each_figure_is_the_difference(self) -> None:
+        change = ProcessUsage(3.0, 10).since(ProcessUsage(1.0, 4))
+
+        assert change == ProcessUsage(2.0, 6)
+
+    def test_it_is_described_apart_from_the_threads_figures(self) -> None:
+        text = ProcessUsage(2.5, 38391).describe()
+
+        assert text == "processor time 2.50 s, major page faults 38391"
+
+    def test_a_reading_holds_the_thread_and_its_process(self) -> None:
+        later = UsageReading(ThreadUsage(3.0, None, None), ProcessUsage(9.0, 70))
+        earlier = UsageReading(ThreadUsage(1.0, None, None), ProcessUsage(2.0, 20))
+
+        assert later.since(earlier) == UsageReading(
+            ThreadUsage(2.0, None, None), ProcessUsage(7.0, 50)
+        )
+
+    @pytest.mark.skipif(sys.platform != "linux", reason="Linux counters")
+    def test_another_threads_work_counts_for_the_process_only(self) -> None:
+        reader = ThreadUsageReader.standard()
+        work_s = 0.2
+
+        def burn() -> None:
+            end = time.thread_time() + work_s
+            while time.thread_time() < end:
+                pass
+
+        before = UsageReading(reader.read(), ProcessUsage.read())
+        worker = threading.Thread(target=burn)
+        worker.start()
+        worker.join()
+        change = UsageReading(reader.read(), ProcessUsage.read()).since(before)
+
+        assert change.process.cpu_s >= work_s * 0.9
+        assert change.thread.running_s < work_s / 2
