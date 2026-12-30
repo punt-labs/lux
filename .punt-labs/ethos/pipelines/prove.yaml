@@ -65,6 +65,9 @@ stages:
       - "{target}"
       - "tests/"
     context: >-
+      Read the ruling in the decide mission's result
+      (`ethos mission results <id>`). If it is not an acceptance, change nothing
+      and stop. If it accepts with changes, apply them to the design first.
       Implement the ratified design for {feature} in {target}. Each behaviour
       starts from a failing test. Look at the result on screen after every
       visible change, and run the gates once it looks right.
