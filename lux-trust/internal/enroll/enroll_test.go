@@ -22,6 +22,102 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestDefaultHostname(t *testing.T) {
+	dnsErr := &net.DNSError{Err: "no records"}
+	tests := []struct {
+		name        string
+		host        string
+		hostnameErr error
+		forwardErr  error
+		reverseErr  error
+		names       []string
+		want        string
+		wantLookup  bool
+	}{
+		{name: "already qualified", host: "hub.example", want: "hub.example"},
+		{name: "first valid FQDN", host: "hub", names: []string{"hub", "bad_name.example", "hub.example.", "later.example"}, want: "hub.example", wantLookup: true},
+		{name: "ignore reverse zones", host: "hub", names: []string{"1.0.0.127.IN-ADDR.ARPA.", "1.ip6.arpa.", ""}, want: "hub", wantLookup: true},
+		{name: "empty lookup", host: "hub", want: "hub", wantLookup: true},
+		{name: "forward lookup fails", host: "hub", forwardErr: dnsErr, want: "hub", wantLookup: true},
+		{name: "reverse lookup fails", host: "hub", reverseErr: dnsErr, want: "hub", wantLookup: true},
+		{name: "OS hostname fails", hostnameErr: os.ErrPermission},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lookedUp := false
+			got, err := defaultHostname(t.Context(),
+				func() (string, error) { return tt.host, tt.hostnameErr },
+				func(_ context.Context, host string) ([]string, error) {
+					lookedUp = true
+					assert.Equal(t, tt.host, host)
+					return []string{"192.0.2.10"}, tt.forwardErr
+				},
+				func(_ context.Context, addr string) ([]string, error) {
+					assert.Equal(t, "192.0.2.10", addr)
+					return tt.names, tt.reverseErr
+				},
+			)
+			assert.ErrorIs(t, err, tt.hostnameErr)
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.wantLookup, lookedUp)
+		})
+	}
+}
+
+func TestDefaultHostnameIgnoresSecondaryAddress(t *testing.T) {
+	got, err := defaultHostname(t.Context(),
+		func() (string, error) { return "hub", nil },
+		func(context.Context, string) ([]string, error) {
+			return []string{"192.0.2.10", "192.0.2.20"}, nil
+		},
+		func(_ context.Context, addr string) ([]string, error) {
+			if addr == "192.0.2.10" {
+				return []string{"hub"}, nil
+			}
+			t.Errorf("looked up secondary address %s", addr)
+			return []string{"secondary.example."}, nil
+		},
+	)
+	require.NoError(t, err)
+	assert.Equal(t, "hub", got)
+}
+
+func TestLeafValidity(t *testing.T) {
+	display, initialized := initDisplay(t)
+	_, req := requestHub(t)
+	approved, err := display.Approve(t.Context(), req.CSRPath, req.CSRFingerprint, "-")
+	require.NoError(t, err)
+	block, _ := pem.Decode(approved.Bundle)
+	require.NotNil(t, block)
+	hubLeaf, err := x509.ParseCertificate(block.Bytes)
+	require.NoError(t, err)
+	for _, tt := range []struct {
+		name string
+		leaf *x509.Certificate
+	}{
+		{"Display", certificate(t, initialized.DisplayCertPath)},
+		{"Hub", hubLeaf},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, 365*24*time.Hour, tt.leaf.NotAfter.Sub(tt.leaf.NotBefore))
+		})
+	}
+}
+
+func TestLeafValidityCappedAtCAExpiry(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	ca, err := newAuthority("Lux Personal CA", now.AddDate(-10, 0, 7))
+	require.NoError(t, err)
+	key, err := newKey()
+	require.NoError(t, err)
+	der, err := ca.issue("hub.example", nil, &key.PublicKey, now)
+	require.NoError(t, err)
+	leaf, err := x509.ParseCertificate(der)
+	require.NoError(t, err)
+	assert.Equal(t, ca.cert.NotAfter, leaf.NotAfter)
+	assert.Less(t, leaf.NotAfter.Sub(leaf.NotBefore), 365*24*time.Hour)
+}
+
 func TestEnrollmentMutualTLS(t *testing.T) {
 	display, initialized := initDisplay(t)
 	hub, req := requestHub(t)
@@ -62,7 +158,7 @@ func TestEnrollmentMutualTLS(t *testing.T) {
 	assert.Equal(t, x509.KeyUsageCertSign|x509.KeyUsageCRLSign, ca.KeyUsage)
 	assert.WithinDuration(t, time.Now().AddDate(10, 0, 0), ca.NotAfter, 10*time.Second)
 	leaf := certificate(t, installed.CertPath)
-	assert.WithinDuration(t, time.Now().AddDate(0, 0, 365), leaf.NotAfter, 10*time.Second)
+	assert.WithinDuration(t, time.Now().Add(365*24*time.Hour-5*time.Minute), leaf.NotAfter, 10*time.Second)
 	assert.WithinDuration(t, time.Now().Add(-5*time.Minute), leaf.NotBefore, 10*time.Second)
 	assert.Equal(t, ca.SubjectKeyId, leaf.AuthorityKeyId)
 	assert.NotEmpty(t, leaf.SubjectKeyId)

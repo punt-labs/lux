@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/punt-labs/lux/lux-trust/internal/enroll"
 )
 
 func TestEnrollmentJSON(t *testing.T) {
@@ -94,7 +95,7 @@ func TestDefaultDirectoryAndHostname(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("LUX_TRUST_DIR", "")
-	host, err := os.Hostname()
+	host, err := enroll.DefaultHostname(t.Context())
 	require.NoError(t, err)
 	req := jsonResult(t, "request")
 	assert.Equal(t, host, req["hostname"])

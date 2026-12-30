@@ -18,6 +18,11 @@ import (
 	"time"
 )
 
+const (
+	clockSkew    = 5 * time.Minute
+	leafValidity = 365 * 24 * time.Hour
+)
+
 var oidSAN = asn1.ObjectIdentifier{2, 5, 29, 17}
 
 type authority struct {
@@ -32,7 +37,7 @@ func newAuthority(cn string, now time.Time) (authority, error) {
 	}
 	template := &x509.Certificate{
 		Subject:               pkix.Name{CommonName: commonName(cn)},
-		NotBefore:             now.Add(-5 * time.Minute),
+		NotBefore:             now.Add(-clockSkew),
 		NotAfter:              now.AddDate(10, 0, 0),
 		BasicConstraintsValid: true,
 		IsCA:                  true,
@@ -51,9 +56,10 @@ func newAuthority(cn string, now time.Time) (authority, error) {
 }
 
 func (a authority) issue(host string, ip net.IP, pub *ecdsa.PublicKey, now time.Time) ([]byte, error) {
-	ends := now.AddDate(0, 0, 365)
-	if a.cert.NotAfter.Before(ends) {
-		ends = a.cert.NotAfter
+	notBefore := now.Add(-clockSkew)
+	notAfter := notBefore.Add(leafValidity)
+	if a.cert.NotAfter.Before(notAfter) {
+		notAfter = a.cert.NotAfter
 	}
 	point, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
@@ -62,8 +68,8 @@ func (a authority) issue(host string, ip net.IP, pub *ecdsa.PublicKey, now time.
 	subjectKeyID := sha256.Sum256(point)
 	template := &x509.Certificate{
 		Subject:               pkix.Name{CommonName: commonName(host)},
-		NotBefore:             now.Add(-5 * time.Minute),
-		NotAfter:              ends,
+		NotBefore:             notBefore,
+		NotAfter:              notAfter,
 		BasicConstraintsValid: true,
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
