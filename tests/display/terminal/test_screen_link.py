@@ -124,7 +124,45 @@ def test_other_text_is_no_link(view: TerminalView, text: str) -> None:
     assert _at(view, 2) is None
 
 
+@pytest.mark.parametrize(
+    ("text", "url"),
+    [
+        ("fetch('https://x.dev/a').then(x)", "https://x.dev/a"),
+        ("url='https://x.dev/path',status=200", "https://x.dev/path"),
+        ("a='https://x.dev/a_(b)'+c", "https://x.dev/a_(b)"),
+        ("x='https://x.dev/a.'+c", "https://x.dev/a"),
+        ("see https://x.dev/it's", "https://x.dev/it's"),
+        ("see https://x.dev/a'b'c", "https://x.dev/a'b'c"),
+    ],
+)
+def test_a_single_quoted_address_ends_at_its_closing_quote(
+    view: TerminalView, text: str, url: str
+) -> None:
+    view.feed(text.encode())
+    start = text.index("https")
+    link = _at(view, start + 3)
+    assert link == ScreenLink(url, ((0, start, start + len(url) - 1),))
+
+
+@pytest.mark.parametrize("after", ["').then", "then", "(x)"])
+def test_text_after_the_closing_quote_is_no_link(
+    view: TerminalView, after: str
+) -> None:
+    text = "fetch('https://x.dev/a').then(x)"
+    view.feed(text.encode())
+    assert _at(view, text.index(after)) is None
+
+
 _LONG = "https://example.com/" + "abcdefgh/" * 8  # 92 cells: three rows
+
+
+def test_a_quoted_address_wrapped_over_rows_ends_at_its_quote(
+    view: TerminalView,
+) -> None:
+    view.feed(f"f('{_LONG}',x)".encode())
+    link = _at(view, 5, 1)
+    last = len(f"f('{_LONG}") % _COLS - 1
+    assert link == ScreenLink(_LONG, ((0, 3, 39), (1, 0, 39), (2, 0, last)))
 
 
 @pytest.mark.parametrize("cell", [(30, 0), (5, 1), (3, 2)])

@@ -187,7 +187,7 @@ class ScreenLink:
         """Yield where each address written in ``text`` starts and ends."""
         end = 0
         while found := _SCHEME.search(text, end):
-            address = cls._without_sentence(text[found.start() :])
+            address = cls._without_sentence(cls._unquoted(text, found.start()))
             yield range(found.start(), found.start() + len(address))
             end = max(found.end(), found.start() + len(address))
 
@@ -209,6 +209,15 @@ class ScreenLink:
             )
         )
         return cls(url, spans)
+
+    @staticmethod
+    def _unquoted(text: str, start: int) -> str:
+        """Return the text from ``start``, cut at the quote that closes it.
+
+        A ``'`` is legal in an address, so it ends one only where one opened it.
+        """
+        rest = text[start:]
+        return rest.partition("'")[0] if text[:start].endswith("'") else rest
 
     @staticmethod
     def _without_sentence(address: str) -> str:

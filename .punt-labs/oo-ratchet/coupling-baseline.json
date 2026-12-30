@@ -4500,6 +4500,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/display/cross_host_address.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.143,
+    "avg_lcom": 0.143
+  },
   "src/punt_lux/display/cross_host_listener.py": {
     "efferent_coupling": 4.0,
     "public_names": 1.0,
@@ -5808,6 +5815,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.133,
     "avg_lcom": 0.133
+  },
+  "src/punt_lux/display/remote_listener_slot.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.143,
+    "avg_lcom": 0.143
   },
   "src/punt_lux/display/render_loop.py": {
     "efferent_coupling": 27.0,
@@ -11625,6 +11639,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
+  },
+  "src/punt_lux/trust/display_tls_credentials.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.2,
+    "avg_lcom": 0.2
   },
   "src/punt_lux/trust/display_tls_settings.py": {
     "efferent_coupling": 1.0,
