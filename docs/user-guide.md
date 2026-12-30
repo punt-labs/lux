@@ -49,6 +49,10 @@ The background service holds everything that is on screen. If the window
 closes or crashes, nothing is lost: while no window is connected, the service
 keeps new content, retries, and sends everything when a window connects.
 
+On a Mac, the window is an app named Lux, in the `Applications` folder of your home
+folder. Keep it in the Dock or open it from Spotlight. Clicking it brings Lux
+forward, or starts it if it is not running.
+
 To configure a session by hand and check the connection, see
 [Connecting to `luxd`'s MCP endpoint directly](library.md#connecting-to-luxds-mcp-endpoint-directly).
 
@@ -686,6 +690,7 @@ already has, is listed by `lux error ls`, and that action keeps its shortcut.
 | A frame shows something unexpected | Ask the agent to inspect it, or run `lux scene inspect <scene>` or `lux display screenshot`. |
 | A click seems to do nothing | `lux event ls` lists recent clicks and value changes; `lux error ls` lists recent errors. |
 | An install command says it cannot find a `luxd-hub`, `luxd-display` or `luxd-pty` binary | Lux looks in `~/.local/bin`, then on your PATH. If you installed Lux with Homebrew, check that `brew --prefix` followed by `/bin` is on your PATH, then run the command again. |
+| On a Mac, Lux is missing from `Applications`, or the Dock calls it python | `lux display restart` puts the app back, or says why it cannot. |
 | The window or background service is stuck | `lux display restart` or `lux hub restart`. Each waits until the new process is ready and reports why if it is not. |
 
 [PRIVACY.md](../PRIVACY.md) lists what Lux writes to its log and telemetry and

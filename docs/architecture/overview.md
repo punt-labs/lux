@@ -122,6 +122,7 @@ distribution, `packages/punt-service/src/punt_service/`.
 | `operations/` | Hub-owned `Operations` facade, `HubPorts`, and concern classes; public request/result values live in `wire/operations/` |
 | `wire/operations/`, `wire/ops/` | Public operation requests/results and per-family operation Protocols, shared by SDK and commands without loading the Hub |
 | `service/service_spec.py` | `HUB_SPEC` and `DISPLAY_SPEC`: Lux's daemon identities and supervisor policy, as `punt_service.ServiceSpec` values for the reusable launchd/systemd backends |
+| `service/lux_app.py` | `LuxApp`: installs, updates and removes the macOS app the Display runs as; its launcher source is `macos/launcher.c` |
 | `rest/` | Typed FastAPI app on luxd (`RestSurface`, one router per concern in `RestRouters`, one `OpError`→HTTP table) |
 | `client/facade.py` | `LuxClient` — public library facade; its private REST transport serves the CLI and library |
 | `client/` | Runtime-isolated SDK: WebSocket/HTTP transports and direct async operation-port accessors; no commands or Hub imports |
