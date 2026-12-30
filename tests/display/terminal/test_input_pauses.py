@@ -140,13 +140,3 @@ def test_the_pools_judge_each_hubs_replica_by_its_daemons_answer() -> None:
 
     for hub, age, is_held in answers:
         assert pauses.hold_for(HubScopedKey(hub, "t1.1")).is_held is is_held, age
-
-
-@pytest.mark.parametrize("cause", [InputPauses.RESTARTED, InputPauses.DISCARDED])
-def test_a_paused_terminals_notice_is_two_short_lines(cause: str) -> None:
-    lines = (cause, InputPauses.RESUME)
-
-    assert all(len(line) <= 55 for line in lines), lines  # one row of a split screen
-    assert "may have" in cause and "keys" in cause
-    assert "Check the line, focus here" in InputPauses.RESUME
-    assert "Ctrl+Shift+Space" in InputPauses.RESUME

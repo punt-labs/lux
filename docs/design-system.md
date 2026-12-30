@@ -274,6 +274,25 @@ Fields, then one button that names the result: `Create album`, not `Submit`.
 The newest line is at the bottom. It follows until the person scrolls up. A level
 menu and a filter go above.
 
+### Message over a terminal
+
+One row, painted over the terminal under a thin rule: the state on the left, the
+key that ends it on the right. Example: a paused terminal.
+
+```text
+$ git push orig
+────────────────────────────────────────────────────
+Typing paused             Ctrl+Shift+Space to resume
+```
+
+- It takes no rows from the program, so nothing is resized. Paint the terminal's
+  own background behind it.
+- It goes on the last row, or on the first when the cursor is on the last.
+- At rest the rule is `hairline`, the state `warning` and the key `dim`. When the
+  person types and the keys are dropped, the rule turns `warning` and the key
+  `text`. The words stay the same and nothing moves.
+- No fill, icon or button. When it does not fit, drop words, never the key.
+
 ## Behavior
 
 - **Answer within 100 ms.** Show what you already hold, then load the rest.

@@ -50,10 +50,6 @@ class InputPauses:
     no other process.
     """
 
-    RESTARTED = "Paused: Lux just got here and may have missed keys."
-    DISCARDED = "Paused: gremlins may have eaten some keys."
-    RESUME = "Check the line, focus here, press Ctrl+Shift+Space."
-
     _clock: Callable[[], float]
     _started: float
     _keys: LostKeys
@@ -146,7 +142,7 @@ class InputPauses:
                     "so keys may have been missed"
                 )
                 self._report_pause(key, why, "restarted")
-            hold.restart()
+            hold.lose()
 
     def _report_pause(self, key: _Terminal, why: str, cause: InputPauseCause) -> None:
         self._paused_at[key] = self._clock()
