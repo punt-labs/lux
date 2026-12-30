@@ -1,0 +1,177 @@
+results:
+    - mission: m-2026-12-30-001
+      round: 1
+      created_at: "2026-12-30T05:56:10Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 16
+          removed: 9
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 19
+          removed: 9
+        - path: CHANGELOG.md
+          added: 4
+          removed: 0
+        - path: docs/design-system.md
+          added: 19
+          removed: 0
+        - path: docs/user-guide.md
+          added: 12
+          removed: 7
+        - path: src/punt_lux/display/terminal/cursor.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/terminal/input_hold.py
+          added: 18
+          removed: 12
+        - path: src/punt_lux/display/terminal/input_pauses.py
+          added: 1
+          removed: 5
+        - path: src/punt_lux/display/terminal/pane_input.py
+          added: 21
+          removed: 20
+        - path: src/punt_lux/display/terminal/pause_line.py
+          added: 90
+          removed: 0
+        - path: src/punt_lux/display/terminal/remote.py
+          added: 5
+          removed: 1
+        - path: src/punt_lux/display/terminal/view.py
+          added: 13
+          removed: 5
+        - path: tests/display/terminal/test_input_hold.py
+          added: 17
+          removed: 8
+        - path: tests/display/terminal/test_input_pauses.py
+          added: 0
+          removed: 10
+        - path: tests/display/test_broken_fonts_real_imgui.py
+          added: 5
+          removed: 2
+        - path: tests/display/test_pause_line_real_imgui.py
+          added: 329
+          removed: 0
+      evidence:
+        - name: 'new tests on the unfixed code: 16 of 16 failed, assert [] == [''Ctrl+Shift+Space to resume''] and unexpected RESIZE frames (.tmp/evidence-red.txt)'
+          status: pass
+        - name: 'same tests plus test_input_hold.py on this code: 20 passed (.tmp/evidence-green.txt)'
+          status: pass
+        - name: 'test isolation: broken_fonts then pause_line crashed with SIGSEGV, exit 139 (.tmp/evidence-font-crash-red.txt); exit 0 after the fixture fix (.tmp/evidence-font-crash-green.txt)'
+          status: pass
+        - name: 'six screenshots read back: rest and dropped key on Dark and Light, cursor on the last row, narrow (.tmp/*-dark.png, .tmp/*-light.png)'
+          status: pass
+        - name: 'make check run 4: every step before go-lint passed, 25331 tests passed, 59 skipped (.tmp/make-check-4.txt)'
+          status: pass
+        - name: 'make check run 4 as a whole: exit 2 at go-lint; the pinned linter cannot read export data from Go 1.27.5 (.tmp/make-check-4.txt)'
+          status: fail
+        - name: 'team lead''s rerun with GOTOOLCHAIN=go1.26.1: lint 0 issues; go-test exit 2, failing only TestPythonInterop in lux-trust (.tmp/make-go-1.26.1.txt)'
+          status: fail
+      prose: |
+        Commit dd276b04fb3169313cb5a19f6716534d66064179. The criterion "make check exits 0" is
+        not met: run 4 exited 2 at go-lint, for the reasons above. The team lead accepted
+        that outcome for this commit. The branch changes nothing under lux-trust.
+
+        Run 4 used a TMPDIR outside the checkout. With TMPDIR inside it, the Pi test "a
+        nested checkout cannot inherit a parent connection" fails; the branch does not
+        change plugins either.
+
+        When the prompt is on the last row, as in a full shell, the line is at the top,
+        because it must not cover the cursor's row. Below 16 columns even the shortcut
+        alone is clipped. The screenshots come from a hidden window driven by a script;
+        the change was not run through a live Hub, Display and terminal daemon.
+    - mission: m-2026-12-30-001
+      round: 2
+      created_at: "2026-12-30T06:09:11Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 6
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 16
+          removed: 9
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 6
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 21
+          removed: 11
+        - path: CHANGELOG.md
+          added: 4
+          removed: 0
+        - path: docs/design-system.md
+          added: 21
+          removed: 0
+        - path: docs/user-guide.md
+          added: 13
+          removed: 7
+        - path: src/punt_lux/display/terminal/cursor.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/terminal/input_hold.py
+          added: 18
+          removed: 12
+        - path: src/punt_lux/display/terminal/input_pauses.py
+          added: 1
+          removed: 5
+        - path: src/punt_lux/display/terminal/painter.py
+          added: 16
+          removed: 1
+        - path: src/punt_lux/display/terminal/pane_input.py
+          added: 21
+          removed: 20
+        - path: src/punt_lux/display/terminal/pause_line.py
+          added: 98
+          removed: 0
+        - path: src/punt_lux/display/terminal/remote.py
+          added: 5
+          removed: 1
+        - path: src/punt_lux/display/terminal/view.py
+          added: 13
+          removed: 5
+        - path: tests/display/terminal/test_input_hold.py
+          added: 17
+          removed: 8
+        - path: tests/display/terminal/test_input_pauses.py
+          added: 0
+          removed: 10
+        - path: tests/display/test_broken_fonts_real_imgui.py
+          added: 5
+          removed: 2
+        - path: tests/display/test_pause_line_real_imgui.py
+          added: 403
+          removed: 0
+      evidence:
+        - name: 'round 1 commit dd276b04: 16 of 16 new tests failed on the old code, then passed (.tmp/evidence-red.txt, .tmp/evidence-green.txt)'
+          status: pass
+        - name: 'clipped-frame tests on dd276b04''s sources: 13 failed, 16 passed (.tmp/evidence-clip-red.txt)'
+          status: pass
+        - name: 'same tests on 5e5f984ba188dc30525c4de2d8624a99dadf68af''s code: 29 passed (.tmp/evidence-clip-green.txt)'
+          status: pass
+        - name: 'eight screenshots: six fitted ones identical to round 1''s, two of a 900-high terminal in a 420-high window read back (.tmp/after/*.png)'
+          status: pass
+        - name: 'all of tests/display: 7616 passed, 1 skipped, exit 0 (.tmp/clip-display-tests.txt)'
+          status: pass
+        - name: 'make lint type: exit 0 (.tmp/clip-lint-type.txt); four ratchets: exit 0 after make update-oo (.tmp/clip-ratchets-2.txt)'
+          status: pass
+        - name: 'make check at dd276b04: exit 2 at go-lint, Go toolchain mismatch (.tmp/make-check-4.txt); not run at 5e5f984ba188dc30525c4de2d8624a99dadf68af'
+          status: fail
+      prose: |
+        Commits dd276b04fb3169313cb5a19f6716534d66064179 and 5e5f984ba188dc30525c4de2d8624a99dadf68af.
+        The second keeps the line inside what the frame shows when a terminal is taller
+        or wider than its frame. "make check exits 0 at the final commit" is not shown:
+        the team lead asked for the display checks only and runs the full suite.
+        If one whole row is in sight and the cursor is on it, the line covers it, since
+        there is no other place. With no whole row in sight nothing is painted. No live
+        Hub, Display and terminal daemon was run.
