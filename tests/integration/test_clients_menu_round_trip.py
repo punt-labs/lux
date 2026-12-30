@@ -292,6 +292,29 @@ def test_a_program_entry_click_is_answered_by_the_hub_with_that_clients_state(
     assert not wired.has_details(_ETHOS)  # only the clicked entry opened a frame
 
 
+def test_pi_menu_title_opens_the_owning_connection_without_waking_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    wired = _Wired()
+    owner = ConnectionId("pi-owner")
+    identity = ClientIdentity(
+        kind="mcp-session",
+        name="Pi 0123456789abcdef",
+        friendly="Pi · Board design",
+        repo="/w/lux",
+        agent="pi",
+    )
+    wired.connect_without_commands(owner, identity)
+    menu = wired.draw("Pi · Board design")
+    assert menu.labels_under("Projects", "lux") == ("Pi · Board design",)
+    wired.dispatch_sent(monkeypatch)
+    assert wired.woken(owner) == 0
+    rows = wired.scene_rows(owner)
+    assert rows["Repository"] == "/w/lux"
+    assert rows["Kind"] == "mcp-session"
+    assert rows["Declared name"] == identity.name
+
+
 def test_two_checkouts_of_one_name_are_numbered_all_the_way_to_the_screen(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
