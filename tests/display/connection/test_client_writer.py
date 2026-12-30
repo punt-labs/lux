@@ -210,6 +210,8 @@ class TestPatienceByTransport:
 
 
 _PATIENCE = 0.3
+# A steady reader leaves a macOS sender waiting over half a second at a time.
+_SLOW_READER_PATIENCE = 2.0
 _REPLY_BYTES = 2 * 1024 * 1024
 
 
@@ -247,11 +249,11 @@ class TestTlsLink:
         def read() -> None:
             while len(got) < _REPLY_BYTES:
                 got.extend(peer.recv(16384))
-                time.sleep(0.01)  # the whole reply takes several patiences
+                time.sleep(0.03)  # the whole reply takes longer than the patience
 
         reader = threading.Thread(target=read, daemon=True)
         reader.start()
-        writer = ClientWriter(patience=_PATIENCE)
+        writer = ClientWriter(patience=_SLOW_READER_PATIENCE)
         side = SendSide(mine, writer)
         began = time.monotonic()
         writer.append(b"x" * _REPLY_BYTES, began)
@@ -261,7 +263,7 @@ class TestTlsLink:
         took = time.monotonic() - began
         reader.join(5.0)
 
-        assert (len(got), took > _PATIENCE) == (_REPLY_BYTES, True)
+        assert (len(got), took > _SLOW_READER_PATIENCE) == (_REPLY_BYTES, True)
         links.close()
 
     @pytest.mark.parametrize("wanted", [ssl.SSLWantWriteError, ssl.SSLWantReadError])

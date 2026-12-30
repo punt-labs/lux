@@ -198,8 +198,12 @@ def tls_pair(tmp_path: Path) -> Iterator[tuple[ssl.SSLSocket, ssl.SSLSocket]]:
 
 
 def test_a_tls_write_that_keeps_moving_outlasts_the_deadline(
-    tls_pair: tuple[ssl.SSLSocket, ssl.SSLSocket],
+    tls_pair: tuple[ssl.SSLSocket, ssl.SSLSocket], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    deadline = 1.5  # a steady reader can leave a macOS sender waiting over 0.2 s
+    monkeypatch.setattr(
+        "punt_lux.hub.socket_line.SCENE_WRITE_DEADLINE_SECONDS", deadline
+    )
     client, server = tls_pair
     wire = b"x" * 3_000_000
     taken: list[int] = []
@@ -207,18 +211,20 @@ def test_a_tls_write_that_keeps_moving_outlasts_the_deadline(
     def trickle() -> None:
         while sum(taken) < len(wire) and (chunk := server.recv(65536)):
             taken.append(len(chunk))
-            time.sleep(0.01)  # the whole write takes well over the deadline
+            time.sleep(0.02)  # the whole write takes well over the deadline
 
     reader = threading.Thread(target=trickle, daemon=True)
     reader.start()
     line = SocketLine()
+    began = time.monotonic()
 
     with line.writing() as free:
         assert free
         line.send(client, wire)
 
+    took = time.monotonic() - began
     reader.join(10.0)
-    assert sum(taken) == len(wire)
+    assert (sum(taken), took > deadline) == (len(wire), True)
 
 
 def test_a_tls_write_that_stops_part_way_leaves_the_stream_torn(
