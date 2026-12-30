@@ -336,8 +336,8 @@ sequenceDiagram
     Note over RT: window hidden, idling near 1 fps
     HEL->>HLT: start replicator and keepalive
     HLT->>CT: dial the Unix socket
-    CT->>HLT: Ready, protocol 0.18
-    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.18
+    CT->>HLT: Ready, protocol 0.19
+    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.19
     CT->>HLT: Accepted seq 1
     CT->>CT: identify the peer, check identity gates
     CT->>RT: inbox ClientIdentified, wake the loop

@@ -822,7 +822,7 @@ registry without touching the module default.
 \msg{CallbackMenuMessage} & Replicate callback menu entries. \\
 \msg{ThemeMessage}  & Apply a theme by name. \\
 \msg{QueryRequest}  & A control or introspection request the display
-  answers.  Fields: \field{method}, \field{params}. \\
+  answers.  Fields: \field{id}, \field{method}, \field{params}. \\
 \msg{IntrospectRequest}, \msg{ListScenesRequest} & Read the Display's
   replica of one scene, or list its scenes. \\
 \bottomrule
@@ -858,7 +858,7 @@ registry without touching the module default.
   Subscribe/Publish path: \field{topic} + \field{payload}. \\
 \msg{PongMessage}        & Ping response. \\
 \msg{QueryResponse}      & A control or introspection response:
-  \field{method}, \field{result}, optional \field{error}. \\
+  \field{id} (the request's), \field{method}, \field{result}, optional \field{error}. \\
 \bottomrule
 \end{tabular}
 \end{center}

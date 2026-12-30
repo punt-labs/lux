@@ -363,7 +363,7 @@ def test_recovery_with_no_dial_drops_nothing_but_still_reconnects() -> None:
 
 
 def test_a_dial_the_hub_retired_is_reconnected_without_blaming_a_scene() -> None:
-    # The Hub's own policy ended the dial (a query timeout, a reply out of order):
+    # The Hub's own policy ended the dial (a reply out of order):
     # the display did not die, so no strike, no reap, no drop of a dial already gone.
     recovery, provider, lifecycle, signal, attribution = _recovery()
     recovery.recover(_BATCH, BatchSendError(HubRetiredError("retired"), _DIAL))

@@ -8531,7 +8531,9 @@ Two further problems surfaced in the same discussion.
 ## DES-104: In-Process Screenshot Works — DES-028 Mis-Diagnosed a Scale Bug as Render-Loop Timing
 
 **Status:** SHIPPED. DES-163 amends points 2, 3 and 4 and the scope: the
-reply carries the picture, and the Display writes no file.
+reply carries the picture, and the Display writes no file. DES-177 amends
+point 3: a reply is matched by its number, and a second request from the same
+connection replaces the first.
 **Date:** 2026-11-22
 **Topic:** Why `lux display screenshot` never produced an image, and the one-line
 cause; the `screenshot` query answered a frame late instead of a dedicated
@@ -13502,7 +13504,8 @@ never ends that link.
 
 **Status:** ACCEPTED (PL-2770, operator-ruled 2026-12-29). Replaces one rule of
 DES-102, that a query timeout retires its dial, and that entry's rejected
-alternative (b), a request id on the wire. Builds on DES-163 and DES-176.
+alternative (b), a request id on the wire. Amends point 3 of DES-104. Builds on
+DES-163 and DES-176.
 
 **Problem.** A response named only its method, so the Hub could not tell a late
 answer from the next query's. DES-102 ended the dial on a timeout to be safe. A
@@ -13524,8 +13527,9 @@ machine, then closed the connection every terminal and scene was using.
 A Display that has stopped answering is still dropped by the liveness checks, within
 the same limits (DES-102, DES-176).
 
-**Accepted limits.** `docs/specs/listener_lifecycle.tex` still models the earlier
-rule and was not checked again. Its coverage note says so.
+**Accepted limits.** `docs/specs/listener_lifecycle.tex` and
+`docs/specs/listener_locks.tex` still model the earlier rule and were not checked
+again. The coverage note of the first says so.
 
 **Rejected.** *A longer wait for a screenshot:* any limit can be passed on a busy
 machine, and the connection would still pay. *Matching by method:* two screenshots

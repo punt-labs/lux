@@ -625,7 +625,7 @@ class TestADeathTheHubEndedChargesNothing:
         writing = Call(lambda: rig.sender.push(batch))
         time.sleep(0.3)  # the peer reads nothing: the write is wedged in sendall
 
-        rig.registry.drop(dial)  # a query timeout, say: the Hub's own retire
+        rig.registry.drop(dial)  # the Hub's own retire
 
         assert writing.wait()
         failure = writing.error
