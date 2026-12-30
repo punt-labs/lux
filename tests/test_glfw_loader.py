@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import importlib.util
+from importlib.machinery import ModuleSpec
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock
 
 from punt_lux.display.glfw_loader import GlfwLibrary
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     import pytest
 
 
@@ -30,7 +34,12 @@ def _mock_ctypes(
         return found
 
     monkeypatch.setattr(ctypes, "CDLL", cdll)
+
+    def find_spec(_name: str) -> None:
+        return None
+
     monkeypatch.setattr(ctypes.util, "find_library", find_library)
+    monkeypatch.setattr(importlib.util, "find_spec", find_spec)
     return lib, cdll
 
 
@@ -41,6 +50,28 @@ def test_open_uses_find_library_result(monkeypatch: pytest.MonkeyPatch) -> None:
     GlfwLibrary()
 
     assert cdll.call_args.args[0] == "/opt/libglfw.dylib"
+
+
+def test_open_prefers_the_copy_imgui_bundle_ships(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A system GLFW never stands in for the one that opened the window."""
+    _, cdll = _mock_ctypes(monkeypatch, found="/opt/homebrew/lib/libglfw.dylib")
+    spec = ModuleSpec("imgui_bundle", None, origin=str(tmp_path / "__init__.py"))
+
+    def find_spec(_name: str) -> ModuleSpec:
+        return spec
+
+    def platform_library(_path: Path) -> bool:
+        return True
+
+    monkeypatch.setattr(importlib.util, "find_spec", find_spec)
+    monkeypatch.setattr("pathlib.Path.exists", platform_library)
+    monkeypatch.setattr("sys.platform", "darwin")
+
+    GlfwLibrary()
+
+    assert cdll.call_args.args[0] == str(tmp_path / "libglfw.3.dylib")
 
 
 def test_open_falls_back_when_find_library_returns_none(

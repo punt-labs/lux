@@ -10,6 +10,8 @@ if TYPE_CHECKING:
 
     import pytest
 
+from punt_lux.display import setup
+from punt_lux.display.keys.display_keys import DisplayKeys
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.monitor_work_area import MonitorWorkArea
 from punt_lux.display.setup import DisplaySetup
@@ -75,3 +77,20 @@ def test_background_fills_the_desktop_then_draws_idle(
     monkeypatch.setattr("punt_lux.display.setup.render_idle", render_idle)
     DisplaySetup.background(FakeImgui)
     assert events == ["desktop", "idle"]
+
+
+def test_post_init_watches_the_windows_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    watched: list[bool] = []
+
+    def watch() -> None:
+        watched.append(True)
+
+    def activate() -> None:
+        pass
+
+    monkeypatch.setattr(DisplayKeys, "watch_window", watch)
+    monkeypatch.setattr(setup, "start_as_mac_app", activate)
+
+    DisplaySetup.post_init()
+
+    assert watched == [True]
