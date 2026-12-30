@@ -13346,6 +13346,74 @@ thread per link:* more threads, and the next shared use brings the fault back.
 *Calling OpenSSL's own clear function:* Python does not expose it, and loading the
 right library by hand differs by platform.
 
+## DES-173: A Slow Display Is Waited Out, and One on Another Machine Is Never Blamed for Being Slow
+
+**Status:** ACCEPTED (PL-2780, 2026-12-29). Amends DES-085:
+`ATTRIBUTION_WINDOW` and `STABLE_INTERVAL` are 180 s, not 60 s. Code:
+`hub/late_display_grace.py`, `hub/death_queue.py`, `hub/suspect_book.py`. Model:
+`docs/specs/late_display_grace.tex`.
+
+**Problem.** The Hub ends a connection to a Display that reads nothing for about
+two seconds. Three such endings in a row could come within ten seconds. The Hub
+then stopped the window and counted a crash against everything in it. Two of
+those blocked scenes that had done nothing wrong.
+
+**Decision.**
+
+| What the Display does | On the Hub's own machine | On another machine |
+|---|---|---|
+| Is slow, then answers | Left running, nothing counted | Same |
+| Answers new connections but takes no update | Stopped after three tries and 60 s; one death counted | Connection dropped, nothing counted |
+| Answers nothing for 60 s | Stopped; one death counted | Connection dropped, nothing counted |
+| Crashes, ending the connection itself | One death counted | Same |
+
+Any scene or menu the Display has accepted since it was last found late shows that
+it has moved on, and the count starts again. A buffered write or a new connection
+does not. When a stop is declined or fails, the Display still runs with every scene
+in it, so nothing is counted.
+
+The count is about one Display process, named by its process id. A Display that was
+restarted starts a new count and is not stopped for what the old one did. Where the
+operating system names no process, 180 s without a late verdict starts a new count.
+In that case nothing shows that the window was restarted, so the one running is
+stopped as usual.
+Until it accepts something, what it is sent is not blamed either.
+
+One stop is one death, however many connections ended with that process. A scene
+sent after the Display had already stopped reading is not blamed for that stop, even
+when all it had failed to take until then was a menu.
+
+The attribution window is 180 s because a hanging local Display now takes at least
+a minute to stop. In a 60 s window its second death would always come too late to
+block the scene that hangs it.
+
+**Why another machine differs.** The Hub cannot stop a process there. Counting a
+death would block scenes and leave the window as slow as before.
+
+**Accepted limits.** A Display on another machine that first falls silent and then
+crashes is not blamed on any scene, because the Hub had already ended the
+connection. If its supervisor restarts it and the same scene does it again, this
+repeats. In a test with a stand-in Display that went silent for 15 s and then died,
+nothing was blocked and it crashed 6 times in about 170 s. Before this change all
+three scenes were blocked, two of them innocent. It needs the whole process to stop
+answering, its connection thread included, as when memory runs out. A crash without
+a silence first is still counted.
+
+About one second of silence before the crash is enough for this. With a 1 s silence,
+the guilty scene was blocked in one run of three. An ordinary crash of an 80 MB
+program closed its connection in 0.22 to 0.30 s, so it is still counted.
+
+A Display found not running when it was to be stopped can leave two deaths.
+
+A window that accepts content between hung frames may never be stopped. Replacing
+the scene recovers it. No scene we could send does this: a 100,000-row table, a
+500,000-point plot, 0.6 MB of markdown and a 300,000-point drawing all kept
+answering.
+
+**Rejected.** *Counting a silent remote Display as a death:* it blocked innocent
+scenes whenever a window was busy. *Waiting 60 s before dropping a remote
+Display:* the outcome is the same, only later.
+
 ## DES-174: Standalone Go Enrollment CLI (lux-trust) as a Companion to Python Trust
 
 **Status:** ACCEPTED (2026-12-29). Builds on DES-090

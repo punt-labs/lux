@@ -382,7 +382,7 @@ class _SwitchedDialer:
 class _NoLifecycle:
     __slots__ = ()
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+    def reap_unless(self, abandon: Callable[[int], bool], timeout: float = 2.0) -> bool:
         """Nothing to kill: the display only closed its end."""
         return False
 
@@ -804,9 +804,10 @@ class TestAnUnackedProbeIsTheDisplaysEnd:
     ) -> None:
         monkeypatch.setattr(batch_sender, "_PROBE_TIMEOUT_SECONDS", 0.2)
         # The Display serves handshakes but acks nothing. A first such verdict is
-        # forgiven as late; with the limit at one it is judged gone, and its death
-        # stands, which is what this proves.
+        # forgiven as late; with the limit at one and no grace it is judged gone, and
+        # its death stands, which is what this proves.
         monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_VERDICT_LIMIT", 1)
+        monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_GRACE_SECONDS", 0.0)
         rig = _rig(display, {"s1": "x"})  # no responder: nothing is ever acked
         rig.attribution.count_death(frozenset())  # isolation mode
 

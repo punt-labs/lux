@@ -27,7 +27,11 @@
 % reconnect signal, and then reaps only if the Hub is not stopping and no
 % reconnect advanced the generation since the snapshot, the checks and the
 % kill being one step. A stop ends the grace at once and reaps nothing. A
-% clean cycle resets the streak.
+% content frame the Display accepts resets the streak.
+%
+% NOT MODELLED. A Display on another host is never judged: its silent dial is
+% dropped and its death forgiven at once. A kill that is declined or fails
+% leaves the Display running and forgives the death.
 %
 % The properties are kept out of the state schema, for the reason
 % writer_publish_generation.tex gives: a guard on every successor would make a
@@ -59,6 +63,10 @@ A write that moves no byte ends a dial \texttt{unresponsive}. The Display behind
 redialling, and reaps only when no redial proves the Display is serving, or when serving has repeated without
 progress. The model has one worker (the replicator), one Display, and two other agents: a dialing thread and a stop request.
 
+The model covers a Display on the Hub's own machine. The Hub cannot kill a Display on another host, so it does not judge
+one: it drops the silent dial and forgives the death at once. Nor does the model describe a kill that is declined or
+fails, which leaves the Display running and forgives the death.
+
 \section{Basic Types}
 
 \begin{zed}
@@ -89,8 +97,11 @@ split-check fidelity variant.
   ReconnectBudget = 2
 \end{axdef}
 
-\texttt{GraceBound} scales the 60 s grace to two polls; \texttt{LateBound} is the planned bound of three consecutive late
-verdicts; \texttt{ReconnectBudget} bounds the reconnects other threads can make, so that the environment cannot supply an
+\texttt{GraceBound} scales the 60 s grace to two polls; \texttt{LateBound} stands for the point where a run
+of consecutive late verdicts is spent. The code asks two things of a run: three verdicts, and 60 s since the first of
+them. The model has no clock, so its third verdict is the first one at which both hold, and a verdict that comes earlier
+is one the model does not count. A run also ends when the next wait begins 180 s or more after its last verdict, which
+the model does not describe. \texttt{ReconnectBudget} bounds the reconnects other threads can make, so that the environment cannot supply an
 endless stream of events and the liveness check means something.
 
 \section{State}
@@ -403,7 +414,8 @@ A clean cycle against a draining Display resets the late streak. A push to a sta
   stoppedGrace' = stoppedGrace
 \end{schema}
 
-A push that drains: \texttt{reset} of the late-verdict streak.
+The Display accepts a content frame, a scene or a menu: the late-verdict streak is reset. A write the
+kernel only buffered, a new handshake and a new dial's opening frames do not reset it.
 
 \begin{schema}{ChargeDeath}
   \Delta Late
@@ -812,6 +824,6 @@ The script \texttt{scripts/verify\_late\_display\_grace\_model.sh} runs fuzz and
   \item[L5 --- no deadlock.]
 \end{description}
 
-\texttt{badGood} excludes a reap at the streak bound: three consecutive late verdicts reap by design, and a handshake cannot tell a Display that recovered from one that never drains.
+\texttt{badGood} excludes a reap at the streak bound: a spent run of late verdicts reaps by design, and a handshake cannot tell a Display that recovered from one that never drains.
 
 \end{document}

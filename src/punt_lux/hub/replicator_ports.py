@@ -21,6 +21,7 @@ from punt_lux.wire.model.scene_presentation import ScenePusher
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from punt_lux.hub.death_queue import StallBook
     from punt_lux.hub.dial_death import DialDeath
     from punt_lux.hub.dial_ref import DialRef
     from punt_lux.wire.model.ids import SceneId
@@ -123,11 +124,16 @@ class DeathQueuePort(Protocol):
     """The deaths dials left and nobody has charged: the charger's alone."""
 
     def take(self) -> DialDeath | None:
-        """Take the oldest unreported display death."""
+        """Take the oldest death ready to charge."""
         ...
 
     def put_back(self, death: DialDeath) -> None:
         """Return a death whose charge failed: it is the next one taken."""
+
+    @property
+    def stalls(self) -> StallBook:
+        """The unjudged dials whose deaths the queue holds back."""
+        ...
 
 
 @runtime_checkable
@@ -200,12 +206,13 @@ class DisplayLifecycle(Protocol):
     launchd/systemd unit that now owns respawn. Its remaining role is killing.
     """
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = ...) -> bool:
+    def reap_unless(self, abandon: Callable[[int], bool], timeout: float = ...) -> bool:
         """Terminate the socket's current owner by its peer credential, unless told.
 
-        ``abandon`` is asked once the owner is resolved and just before the kill,
-        under the lock that holds the owner steady, so a stop or a reconnect that
-        landed since the caller decided is never missed. ``True`` leaves it be.
+        ``abandon`` is asked with the owner's pid, once resolved and just before
+        the kill, under the lock that holds the owner steady, so a stop or a
+        reconnect that landed since the caller decided is never missed. ``True``
+        leaves it be.
         Returns whether the owner was actually signalled: not when abandoned, when no
         owner was running, or when the owner changed while deciding.
         """

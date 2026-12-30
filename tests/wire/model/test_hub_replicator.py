@@ -11,6 +11,7 @@ sending (P6).
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from typing import TYPE_CHECKING, Literal, Self, cast
@@ -22,6 +23,7 @@ from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.connection_closed import (
     HubRetiredError,
 )
+from punt_lux.hub.death_queue import StallBook
 from punt_lux.hub.dial_death import DialDeath
 from punt_lux.hub.dirty_signal import DrainedBatch
 from punt_lux.hub.display_not_connected import DisplayNotConnectedError
@@ -123,6 +125,7 @@ class _FakeSender:
     _fail_scene: tuple[str, OSError] | None
     _crasher: str | None
     _deferred_dead: bool
+    accepts_nothing: bool
     _defer_after: str | None
     _gate: threading.Event | None
     _unacked: set[str]
@@ -146,6 +149,7 @@ class _FakeSender:
         "_probe_dial",
         "_sent",
         "_unacked",
+        "accepts_nothing",
         "callback_submenus",
         "frames",
         "menus",
@@ -172,6 +176,7 @@ class _FakeSender:
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
+        self.accepts_nothing = False
         self.shows = []
         self.frames = []
         self.roots = []
@@ -206,6 +211,11 @@ class _FakeSender:
         self._unacked = set()
         if owed:
             self._deaths.append(DialDeath(owed, "fake", "display"))
+
+    @property
+    def stalls(self) -> StallBook:
+        """These fakes end no dial as unresponsive, so nothing is ever listed."""
+        return StallBook()
 
     def take(self) -> DialDeath | None:
         """Hand over the oldest recorded death, once."""
@@ -352,7 +362,7 @@ class _FakeSender:
         ``crash_after_render`` -- the one path where the wait genuinely earns its keep.
         """
         del timeout  # the fake answers instantly; the real link honours it
-        return not self._deferred_dead
+        return not (self._deferred_dead or self.accepts_nothing)
 
 
 class _FakeCallbackReader:
@@ -566,9 +576,9 @@ class _FakeLifecycle:
     def arm_reap_failure(self, exc: Exception) -> None:
         self._reap_fail = exc
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+    def reap_unless(self, abandon: Callable[[int], bool], timeout: float = 2.0) -> bool:
         """Ask, then kill, as the real reap does under its lock."""
-        if abandon():
+        if abandon(os.getpid()):
             return False
         self.reap(timeout)
         return True
@@ -949,6 +959,7 @@ def test_a_display_that_answers_but_never_drains_is_reaped_by_the_loops_cycles()
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, provider, lifecycle_spy = _replicator(store, factory.clients)
     provider.stays_serving = True  # it serves every handshake and acks no push
+    sender.accepts_nothing = True
     batch = DrainedBatch(frozenset({scene}), shutting=False)
 
     for _ in range(LATE_VERDICT_LIMIT):

@@ -18,6 +18,7 @@ from punt_lux.hub.death_charger import DeathCharger
 
 if TYPE_CHECKING:
     from punt_lux.hub.crash_attribution import CrashAttribution
+    from punt_lux.hub.death_queue import StallBook
     from punt_lux.hub.dial_ref import DialRef
     from punt_lux.hub.dirty_signal import DrainedBatch
     from punt_lux.hub.frame_owner_facts import FrameOwnerFactsReader
@@ -116,6 +117,11 @@ class BatchSender:
         self._owner_facts = owner_facts
         return self
 
+    @property
+    def stalls(self) -> StallBook:
+        """The dials whose deaths the charger holds until they are judged."""
+        return self._charger.stalls
+
     def charge_deaths(self) -> None:
         """Charge every death on record, once; the idle replicator's look."""
         self._charger.charge()
@@ -204,6 +210,7 @@ class BatchSender:
         self._connected(flight)  # connects if the dial is gone
         sender = self._seat.current()
         flight.on(sender.dial)
+        self.stalls.content_sent(sender.dial.connection_id)
         return sender
 
     def _connected(self, flight: _InFlight) -> DisplayProbe:
