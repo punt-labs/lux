@@ -276,4 +276,13 @@ def test_the_line_offers_no_door_that_is_not_a_context_manager() -> None:
         "is_progressing",
         "silent_for",
         "send",
+        # None of these takes the lock.
+        "is_worth_waiting",
+        "takes_writes",
+        "room_verdict",
+        "accept_wait",
+        "report_silence",
+        "abandoned",
+        "note_failure",
+        "watch_for_quiet",
     }

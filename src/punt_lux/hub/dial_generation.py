@@ -31,7 +31,7 @@ from punt_lux.hub.dial_socket import DialSocket, Vitals
 from punt_lux.hub.reply_sink import ReplySink
 from punt_lux.kernel.bounded_send import TornStreamError
 from punt_lux.kernel.tracing import trace
-from punt_lux.wire.model import PingMessage
+from punt_lux.wire.model import HubManifestMessage, PingMessage
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.handshake_outcome import HandshakeResult
     from punt_lux.hub.pending import Pending
     from punt_lux.hub.settlement import Settlement
+    from punt_lux.hub.socket_line import WriteWaiter
     from punt_lux.wire.model import (
         AcceptedMessage,
         Message,
@@ -165,7 +166,7 @@ class DialGeneration:
         the display already sent is still applied, so the reader can read it before
         the dial is settled.
         """
-        return self._sink.end(cause)
+        return self._reported(cause, won=self._sink.end(cause))
 
     def end_by_writer(self, cause: RetireCause) -> bool:
         """Record the cause of a failed write unless the dial is already ending.
@@ -173,7 +174,15 @@ class DialGeneration:
         The check and the record are one step, so a Hub request landing between a
         write's failure and its record is never overwritten by the write's cause.
         """
-        return self._sink.end_by_writer(cause)
+        return self._reported(cause, won=self._sink.end_by_writer(cause))
+
+    def may_yet_answer(self) -> bool:
+        """Whether an unanswered request leaves a direct link within its patience."""
+        return self._socket.line.is_worth_waiting()
+
+    def accept_wait(self, timeout: float) -> float:
+        """Stretch a wait for accepts to the link's patience; no caller may hold it."""
+        return self._socket.line.accept_wait(timeout)
 
     def request_hub(self) -> bool:
         """Ask for the Hub's end of this dial; whether this call asked first.
@@ -190,7 +199,20 @@ class DialGeneration:
         ``saw_end`` is the end of the stream a drain found. See
         :meth:`ReplySink.decide <punt_lux.hub.reply_sink.ReplySink.decide>`.
         """
+        if self._socket.line.abandoned:
+            self.end("unresponsive")  # what was seen is what that left behind
         return self._sink.decide(saw_end=saw_end)
+
+    def failure_cause(self, exc: BaseException) -> RetireCause:
+        """Say who a failed read or write of this dial's socket was the doing of.
+
+        A write that hit its deadline, or an end the operating system declared for
+        want of an answer, leaves a display that may be alive; anything else the
+        socket reports is the display's.
+        """
+        if isinstance(exc, BlockingIOError | TornStreamError):
+            return "unresponsive"
+        return "unresponsive" if self._socket.line.abandoned else "display"
 
     @property
     # PY-TS-14 OK: None until a cause is recorded or decided: the dial may be open.
@@ -224,7 +246,11 @@ class DialGeneration:
         A frame is owed an accept all the same once written; a dial that began ending
         during the write still raises, so the caller learns it.
         """
-        self._writer.write(msg, lambda: None, lambda _: None)
+        # A dial's opening write is made under the lock every caller takes.
+        waiter: WriteWaiter = (
+            "opening" if isinstance(msg, HubManifestMessage) else "nobody"
+        )
+        self._writer.write(msg, lambda: None, lambda _: None, waiter=waiter)
 
     @trace
     def send_ping(self, ts: float) -> Pending[float, PongMessage]:
@@ -233,13 +259,17 @@ class DialGeneration:
             PingMessage(ts=ts),
             lambda: self._sink.expect_pong(ts),
             lambda pending: pending,
+            waiter="request",
         )
 
     @trace
     def send_query(self, request: QueryRequest) -> Pending[None, QueryResponse]:
         """Register the query in flight, then write it; one step under the lock."""
         return self._writer.write(
-            request, self._sink.expect_query, lambda pending: pending
+            request,
+            self._sink.expect_query,
+            lambda pending: pending,
+            waiter="request",
         )
 
     # PY-TS-14 OK: None is the timeout; an end of the dial raises instead.
@@ -314,13 +344,16 @@ class DialGeneration:
         """
         self._socket.close()
 
+    def _reported(self, cause: RetireCause, *, won: bool) -> bool:
+        """Log an end for silence, once, by whoever recorded it; return ``won``."""
+        if won and cause == "unresponsive":
+            self._socket.line.report_silence(self.endpoint)
+        return won
+
     def _write_failed(self, exc: BaseException) -> None:
         """End the dial a failed write left half-written, unless someone already had.
 
-        A socket failure is the display's doing, but a write that hit its deadline
-        (``BlockingIOError`` for a frame untouched, ``TornStreamError`` for one half
-        written, or a socket lock never free in time) is a display that stopped reading
-        and may be alive, so it is recorded as unresponsive. Anything else
+        :meth:`failure_cause` says whose doing a socket failure was. Anything else
         that stopped a write is the Hub's, and is a request, not a recorded cause. A
         dial whose cause is already recorded (``shut`` wakes a writer blocked in a
         send on purpose) was ended by whoever's cause it carries: the writer
@@ -339,11 +372,7 @@ class DialGeneration:
                 raise self.closed_error() from exc
             self._ends.retire(self, "hub")
             return
-        cause: RetireCause = (
-            "unresponsive"
-            if isinstance(exc, BlockingIOError | TornStreamError)
-            else "display"
-        )
+        cause = self.failure_cause(exc)
         # A dial already ended, or that the Hub asked to end, records nothing here: the
         # settle decides by what it observes (a queued end of file is the display's).
         self._ends.by_writer(self, cause)

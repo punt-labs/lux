@@ -1,0 +1,163 @@
+mission_id: m-2026-12-30-002
+status: escalated
+type: implement
+created_at: "2026-12-30T01:40:19Z"
+updated_at: "2026-12-30T03:06:45Z"
+closed_at: "2026-12-30T03:06:45Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-30T01:40:19Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2825
+write_set:
+    - packages/punt-lux-client/src/punt_lux/kernel/connection_timing.py
+    - packages/punt-lux-client/src/punt_lux/kernel/send_timeout.py
+    - src/punt_lux/hub/liveness.py
+    - src/punt_lux/hub/liveness_probe.py
+    - src/punt_lux/hub/keepalive_ports.py
+    - src/punt_lux/hub/display_requests.py
+    - src/punt_lux/hub/dial_generation.py
+    - src/punt_lux/hub/dial_socket.py
+    - src/punt_lux/hub/dial_writer.py
+    - src/punt_lux/hub/socket_line.py
+    - src/punt_lux/hub/batch_sender.py
+    - src/punt_lux/hub/link_patience.py
+    - src/punt_lux/display/connection/client_writer.py
+    - src/punt_lux/display/connection/connection_loop.py
+    - src/punt_lux/trust/tcp_liveness.py
+    - tests/kernel/test_connection_timing.py
+    - tests/test_liveness.py
+    - tests/hub/test_liveness_probe.py
+    - tests/hub/test_display_workers.py
+    - tests/wire/model/test_keepalive_mute_display.py
+    - tests/wire/model/test_socket_line.py
+    - tests/wire/model/test_hub_replicator.py
+    - tests/display/connection/test_connection_loop.py
+    - tests/trust/test_tcp_liveness.py
+    - tests/hub/test_link_patience.py
+    - tests/dial_double.py
+    - tests/wire/model/display_double.py
+    - tests/wire/model/test_tls_generation.py
+    - tests/display/connection/test_client_writer.py
+    - tests/display/connection/test_client_connection.py
+    - tests/integration/test_slow_network_link.py
+success_criteria:
+    - A direct (TLS) link survives a network pause of 2.5, 6 and 15 s, idle and with updates and clicks waiting, on the same connection
+    - Everything sent during the pause arrives once, in order, after it
+    - A direct link to a machine that is gone, or to a Display that answers nothing, still ends within about 35 s and is redialled
+    - A link on one machine keeps today's limits exactly, and no call on it takes longer
+    - When the Hub ends a direct link for silence it logs one line saying so and for how long it waited
+    - Each behaviour has a test that fails without it
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 55a87819e6eddaa02a3265a450a695e3
+          round: 1
+          created_at: "2026-12-30T02:18:03Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2825. Worktree: <repo>/.claude/worktrees/slow-wifi, branch fix/slow-wifi.
+    cd there first; you start elsewhere. Read in DESIGN.md: DES-090, DES-102, DES-169, DES-172, DES-173.
+
+    PROBLEM, REPRODUCED. A Hub on another machine loses its window when Wi-Fi pauses for a moment. A relay
+    that held all traffic on a private direct link gave, on main: pauses of 1 and 2 s survived; 2.5, 3, 4 and
+    6 s each cut the link, about 2 s in, by the Hub's own choice. DisplayLiveness.check_once probes twice
+    with a 1 s ping timeout and then calls drop_unresponsive. The terminal stream survived every pause.
+
+    RULE. DES-169 already lets the operating system declare a vanished machine dead after about 30 s
+    (trust/tcp_liveness.py). On a direct link no time limit of Lux's own may be shorter than that. On a local
+    link nothing changes. A link through an SSH-forwarded Unix socket looks local; leave it as it is.
+
+    LIMITS THAT CAN END A LINK TODAY. Check each, and look for others:
+    1. two unanswered 1 s pings (liveness.py);
+    2. "stuck": frames unanswered and no byte for 2.5 s (DialSocket.vitals, ReplySink.is_stuck). It ends the
+       link on the next check when an update was in flight, so patience on pings alone is not enough;
+    3. 2.5 s with no byte moving in a write, or waiting for the socket lock (SocketLine, SCENE_WRITE_DEADLINE);
+       a full ledger waiting for room uses the same clock;
+    4. 1 s for an accept in isolation mode (BatchSender._isolating);
+    5. 1 s of blocked output on the Display side (ClientWriter, STUCK_AFTER_SECONDS).
+    OUT OF SCOPE: a query timeout ends the dial by DES-102. That is PL-2770 and waits for a ruling. Do not
+    change it, but do not make it more likely.
+
+    CONSTRAINTS.
+    - One object owns how patient a link is and is asked by all of the above. It is chosen once, from
+      the dial's transport, not by isinstance checks spread through the code. Name it as you see fit.
+    - A longer patience must not make a caller wait longer. An MCP or REST call that today returns in 1 s
+      with "the display did not answer" must still do so on a paused direct link. Trace who waits on the
+      socket lock, on room in the ledger and on ClientRegistry._lock, and prove it with a test.
+    - interaction_max_age is computed from the ping timings so that a held click outlives a reconnect. Keep
+      that invariant true: work out what a click does on a paused link and on one that ends after 30 s. A
+      click must never run twice.
+    - A Hub stop during a pause still ends within its present bounds.
+    - ProB is not to be run. If you see a real change to who may end a dial, stop and report it.
+
+    HOW. Write the failing tests first and save their output. Unit tests use the clocks the classes accept,
+    not real waits. The integration test uses a real TLS link through a relay in the test that can hold
+    traffic; tests with real pauses over 5 s carry @pytest.mark.slow. A relay must not set a timeout on
+    its sockets: mine did, and closed links Lux had kept. If the write set lacks a file you need,
+    submit verdict escalate and name it. First commit within 30 minutes. Write your report to
+    .tmp/report-wifi.md as your last act.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import socket
+import ssl
 from typing import Self, final
 
+from punt_lux.kernel.connection_timing import LinkPatience
 from punt_lux.kernel.tls_residue import TLS_CALL
 
 __all__ = ["ClientWriter"]
@@ -14,6 +16,7 @@ __all__ = ["ClientWriter"]
 STUCK_AFTER_SECONDS = 1.0
 # A buffer past this many bytes is refused; the peer is not reading at all.
 BUFFER_LIMIT_BYTES = 32 * 1024 * 1024
+_TLS_RECORD = 16384
 
 
 @final
@@ -30,9 +33,11 @@ class ClientWriter:
     _limit: int
     _patience: float
     _progress_at: float
+    _owed: int  # length of a send TLS has yet to take; zero when none is
     __slots__ = (
         "_buffer",
         "_limit",
+        "_owed",
         "_patience",
         "_progress_at",
         "_sent",
@@ -50,7 +55,13 @@ class ClientWriter:
         self._limit = limit
         self._patience = patience
         self._progress_at = 0.0
+        self._owed = 0
         return self
+
+    @classmethod
+    def serving(cls, sock: socket.socket) -> Self:
+        """Return the writer for ``sock``, as patient as its link."""
+        return cls(patience=LinkPatience.over(sock).stretch(STUCK_AFTER_SECONDS))
 
     def append(self, data: bytes, now: float) -> bool:
         """Queue ``data``; return ``False`` when the buffer would pass its limit."""
@@ -74,14 +85,24 @@ class ClientWriter:
         Raises:
             OSError: the socket failed; the connection is over.
         """
+        # A TLS send reports nothing until all it was given is out, so a long reply
+        # handed over whole would look motionless: hand it over a record at a time.
+        piece = _TLS_RECORD if isinstance(sock, ssl.SSLSocket) else self._limit
         while self.pending_bytes > 0:
+            # TLS must be offered what it wanted to wait on again, at the same length
+            length = self._owed or min(self.pending_bytes, piece)
+            end = self._sent + length
             try:
-                with TLS_CALL, memoryview(self._buffer)[self._sent :] as view:
+                with TLS_CALL, memoryview(self._buffer)[self._sent : end] as view:
                     sent = sock.send(view)
             except (BlockingIOError, InterruptedError):
                 return
+            except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
+                self._owed = length
+                return
             if sent == 0:
                 return
+            self._owed = 0
             self._sent += sent
             self._progress_at = now
         self._buffer.clear()  # fully drained: reclaim the space once, not per send

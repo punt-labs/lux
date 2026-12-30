@@ -135,6 +135,15 @@ class ReplySink:
         with self._cond:
             return len(self._ledger)
 
+    @property
+    def owed_since(self) -> float:
+        """When the oldest unanswered frame was written; ``-inf`` while none is.
+
+        Read without the lock: it is judged from inside :meth:`is_stuck`, which
+        holds it.
+        """
+        return self._ledger.owed_since
+
     def enter(self, entry: Unaccepted) -> None:
         """Record a frame written to the display, in wire order.
 

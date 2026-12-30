@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-30-004
+      round: 1
+      created_at: "2026-12-30T04:14:26Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: 'probe: 2 MiB over real TLS, slow reader, patience 0.3 s: delivered whole, took = 1.22 len(got) = 2097152'
+          status: pass
+        - name: 'probe: silent TLS peer is severed: never severed, pending_bytes = 2097152, is_stuck = True after 4x patience'
+          status: fail
+      open_questions:
+        - Fix the reverse fault, a silent TLS peer that SendSide never severs? It needs client_writer.py to catch want-write, offer one record at a time and repeat the same length on retry.
+      prose: |
+        The reported drop does not reproduce, so no source or test file changed.
+        A TLS send with bytes left raises SSLWantWriteError out of ClientWriter.flush,
+        and SendSide.flush returns on it before it asks is_stuck. A slow reader is
+        therefore never severed, and neither is a silent one.
+        Probe: .tmp/test_probe_wifi.py, run with
+        uv run --frozen --extra display python -m pytest .tmp/test_probe_wifi.py -q -s
