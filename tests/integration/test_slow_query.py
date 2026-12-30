@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
+import imgui_bundle
 import pytest
 
 from punt_lux.display.connection.raw_frame import RawFrame
@@ -73,6 +74,9 @@ class _Covered:
 @pytest.fixture
 def covered(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Covered]:
     frame = RawFrame(4, 2, bytes(32))
+    # The frame meter asks the running window whether it idles; none runs here.
+    params = imgui_bundle.hello_imgui.RunnerParams()
+    monkeypatch.setattr(imgui_bundle.hello_imgui, "get_runner_params", lambda: params)
     with RenderedDisplay() as display, patch(_READ, return_value=frame):
         monkeypatch.setenv("LUX_SOCKET", str(display.served.path))
         yield _Covered(display)
@@ -113,3 +117,4 @@ def test_a_screenshot_works_after_one_given_up_on_with_no_frame_between(
     covered.give_up_on("screenshot")
 
     assert covered.ask("screenshot").error is None
+    covered.display.swap()  # a frame may always follow the one that answered
