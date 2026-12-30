@@ -614,6 +614,7 @@ def _run_trust_step(
     *,
     options: tuple[str, ...] = (),
     hostname: str | None = "hub.example",
+    trust_dir: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     for marker in (
@@ -649,6 +650,9 @@ tool_python() {{
 {parse_options}
 {step}
 {services}"""
+    env = {"PATH": f"{release.directory}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    if trust_dir is not None:
+        env["LUX_TRUST_DIR"] = str(trust_dir)
     return subprocess.run(
         [
             "/bin/sh",
@@ -662,7 +666,7 @@ tool_python() {{
         capture_output=True,
         text=True,
         check=False,
-        env={"PATH": f"{release.directory}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        env=env,
         timeout=10,
     )
 
@@ -672,6 +676,7 @@ tool_python() {{
     [
         ("hub.example", "ran: trust local --host hub.example"),
         ("", "ran: trust local"),
+        ("dev_box", "ran: trust local"),
         (None, "ran: trust local"),
     ],
 )
@@ -701,6 +706,38 @@ def test_loopback_trust_precedes_daemon_registration(
         "ran: lux display install",
     ]
     assert "Loopback mTLS ready" in result.stdout
+
+
+@pytest.mark.parametrize("custom_dir", [False, True])
+def test_existing_direct_trust_is_preserved_on_upgrade(
+    tmp_path: Path, custom_dir: bool
+) -> None:
+    trust = tmp_path / ("custom-trust" if custom_dir else ".punt-labs/lux/direct")
+    trust.mkdir(parents=True)
+    for name in ("ca.pem", "display.pem"):
+        (trust / name).write_text(name, encoding="utf-8")
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.42.0"
+    )
+    release.stage("lux-trust-linux-amd64", local_exit=1)
+
+    result = _run_trust_step(
+        tmp_path,
+        release,
+        "Linux",
+        "x86_64",
+        options=("--plugins", "claude"),
+        trust_dir=trust if custom_dir else None,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Existing Lux trust credentials found" in result.stdout
+    assert "ran: trust local" not in result.stdout
+    assert "ran: lux hub install" in result.stdout
+    assert "ran: lux display install" in result.stdout
+    assert not (trust / "loopback.json").exists()
+    for name in ("ca.pem", "display.pem"):
+        assert (trust / name).read_text(encoding="utf-8") == name
 
 
 def test_no_display_skips_loopback_trust(tmp_path: Path) -> None:

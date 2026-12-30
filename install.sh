@@ -273,13 +273,25 @@ provision_loopback_mtls() {
     return 0
   fi
 
-  set -- local
-  if hub_host=$("$TOOL_PYTHON" -I -c '
+  trust_dir=${LUX_TRUST_DIR:-$HOME/.punt-labs/lux/direct}
+  if [ ! -f "$trust_dir/loopback.json" ]; then
+    for credential in ca.pem ca.key display.pem display.key hub.pem hub.key; do
+      if [ -e "$trust_dir/$credential" ] || [ -L "$trust_dir/$credential" ]; then
+        info 'Existing Lux trust credentials found; leaving direct mTLS configuration unchanged.'
+        return 0
+      fi
+    done
+  fi
+
+  hub_host=$("$TOOL_PYTHON" -I -c '
 from punt_lux.wire.model.machine_name import MachineName
 print(MachineName.resolve())
-' </dev/null 2>/dev/null) && [ -n "$hub_host" ]; then
-    set -- "$@" --host "$hub_host"
-  fi
+' </dev/null 2>/dev/null) || hub_host=''
+  set -- local
+  case "${hub_host%.}" in
+    ''|*[!A-Za-z0-9.-]*|.*|*.|*..*|-*|*-|*.-*|*-.*) ;;
+    *) set -- "$@" --host "$hub_host" ;;
+  esac
   "$bin_dir/lux-trust" "$@" </dev/null || fail 'Failed to provision loopback mTLS'
   ok 'Loopback mTLS ready'
 }
