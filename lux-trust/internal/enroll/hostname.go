@@ -22,21 +22,19 @@ func defaultHostname(ctx context.Context, hostname func() (string, error), looku
 		return host, nil
 	}
 	addresses, err := lookupHost(ctx, host)
+	if err != nil || len(addresses) == 0 {
+		return host, nil
+	}
+	names, err := lookupAddr(ctx, addresses[0])
 	if err != nil {
 		return host, nil
 	}
-	for _, address := range addresses {
-		names, err := lookupAddr(ctx, address)
-		if err != nil {
-			continue
-		}
-		for _, name := range names {
-			name = strings.TrimSuffix(name, ".")
-			lower := strings.ToLower(name)
-			if strings.Contains(name, ".") && validDNS(name) &&
-				!strings.HasSuffix(lower, ".in-addr.arpa") && !strings.HasSuffix(lower, ".ip6.arpa") {
-				return name, nil
-			}
+	for _, name := range names {
+		name = strings.TrimSuffix(name, ".")
+		lower := strings.ToLower(name)
+		if strings.Contains(name, ".") && validDNS(name) &&
+			!strings.HasSuffix(lower, ".in-addr.arpa") && !strings.HasSuffix(lower, ".ip6.arpa") {
+			return name, nil
 		}
 	}
 	return host, nil
