@@ -13,6 +13,7 @@ import time
 from collections import deque
 from contextlib import contextmanager, suppress
 from pathlib import Path
+from statistics import median
 from typing import TYPE_CHECKING, Self
 
 import httpx
@@ -37,7 +38,9 @@ from tests.pty.tunnel_display import TunnelDisplay, remember_machine_name
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
-pytestmark = pytest.mark.integration
+
+# Bytes a second a viewer must receive for the terminal to count as flooding.
+_FLOOD_RATE = 256 * 1024
 
 
 @contextmanager
@@ -169,6 +172,7 @@ def _program(daemon: Path, code: str) -> str:
     return table.register(shlex.join([sys.executable, "-u", "-c", code]))
 
 
+@pytest.mark.integration
 def test_terminal_protocol_is_ordered_and_not_duplicated(daemon: Path) -> None:
     label = _program(
         daemon,
@@ -217,6 +221,7 @@ def _fd_count(pid: int) -> int:
     return held
 
 
+@pytest.mark.integration
 def test_each_leg_closes_and_reclaims_resources() -> None:
     with tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp") as directory:
         root = Path(directory)
@@ -249,9 +254,65 @@ def test_each_leg_closes_and_reclaims_resources() -> None:
                 until(lambda: _fd_count(hub.pid) <= baseline + 1, timeout=10)
 
 
-def _scene_p95(
-    http: httpx.Client, path: Path | TunnelDisplay, session: str, label: str
-) -> tuple[float, int]:
+def test_balanced_flood_samples_preserve_limits() -> None:
+    calls: list[str] = []
+
+    def sample(label: str) -> tuple[list[float], float]:
+        calls.append(label)
+        # A load change between the first and second halves affects both paths.
+        return [0.010 if len(calls) <= 4 else 0.030] * 80, 256 * 1024
+
+    assert _balanced_flood(sample) == (20, 20, 256 * 1024, 256 * 1024)
+    assert calls == ["direct", "relayed", "relayed", "direct"] * 2
+
+
+@pytest.mark.parametrize("delay", [0.0, 0.010])
+def test_flood_distinguishes_one_busy_window_from_sustained_cost(delay: float) -> None:
+    windows = iter([0.010, 0.060, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010])
+
+    def sample(label: str) -> tuple[list[float], float]:
+        duration = next(windows) + (delay if label == "relayed" else 0)
+        if duration >= 0.060:
+            return [duration] * 80, 256 * 1024
+        return [0.001] * 75 + [duration] * 5, 256 * 1024
+
+    direct, relayed, _, _ = _balanced_flood(sample)
+    assert direct == 10
+    assert relayed == (10 + delay * 1000)
+
+
+def _balanced_flood(
+    sample: Callable[[str], tuple[list[float], float]],
+) -> tuple[float, float, float, float]:
+    # Each path runs first and last equally often. Compare median window p95s,
+    # not a pooled p95 dominated by a single busy interval on one path.
+    direct: list[float] = []
+    relayed: list[float] = []
+    direct_rates: list[float] = []
+    relay_rates: list[float] = []
+    for label in ("direct", "relayed", "relayed", "direct") * 2:
+        times, rate = sample(label)
+        assert len(times) == 80
+        p95 = sorted(times)[75] * 1000
+        if label == "direct":
+            direct.append(p95)
+            direct_rates.append(rate)
+        else:
+            relayed.append(p95)
+            relay_rates.append(rate)
+    return (
+        median(direct),
+        median(relayed),
+        min(direct_rates),
+        min(relay_rates),
+    )
+
+
+@contextmanager
+def _flooded(
+    path: Path | TunnelDisplay, session: str
+) -> Generator[tuple[_Viewer, int]]:
+    """Attach a viewer to a flooding terminal, once its output has begun."""
     viewer = _Viewer(path)
     try:
         viewer.hello()
@@ -262,25 +323,37 @@ def _scene_p95(
         deadline = time.monotonic() + 5
         while viewer.flood_sample(channel) == 0:
             assert time.monotonic() < deadline, "terminal flood did not reach viewer"
-        times = []
-        received = 0
-        for _ in range(80):
-            start = time.monotonic()
-            response = http.put(
-                f"/scenes/{label}", json={"scene_id": label, "elements": []}
-            )
-            times.append(time.monotonic() - start)
-            assert response.status_code == 200, response.text
-            received += viewer.flood_sample(channel)
-        return sorted(times)[75] * 1000, received
+        yield viewer, channel
     finally:
         viewer.close()
 
 
-@pytest.mark.slow
-def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
-    daemon: Path, record_property: Callable[[str, object], None]
-) -> None:
+def _write_scene(http: httpx.Client, label: str) -> float:
+    start = time.monotonic()
+    response = http.put(f"/scenes/{label}", json={"scene_id": label, "elements": []})
+    took = time.monotonic() - start
+    assert response.status_code == 200, response.text
+    return took
+
+
+def _scene_sample(
+    http: httpx.Client, path: Path | TunnelDisplay, session: str, label: str
+) -> tuple[list[float], float]:
+    times = []
+    received = 0
+    with _flooded(path, session) as (viewer, channel):
+        start = time.monotonic()
+        for _ in range(80):
+            times.append(_write_scene(http, label))
+            received += viewer.flood_sample(channel)
+        # A rate, not a total: quicker writes leave less time for output.
+        return times, received / (time.monotonic() - start)
+
+
+@contextmanager
+def _flood(
+    daemon: Path,
+) -> Generator[tuple[httpx.Client, dict[str, Path | TunnelDisplay], str]]:
     label = _program(
         daemon,
         "import os\n"
@@ -303,17 +376,41 @@ def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
                 },
                 trust_env=False,
             ) as http:
-                direct, direct_bytes = _scene_p95(http, daemon, session, "direct")
                 relay.close()
-                relayed, relay_bytes = _scene_p95(http, display, session, "relayed")
-            record_property("direct_p95_ms", round(direct, 2))
-            record_property("relay_p95_ms", round(relayed, 2))
-            record_property("direct_bytes", direct_bytes)
-            record_property("relay_bytes", relay_bytes)
-            assert min(direct_bytes, relay_bytes) >= 256 * 1024
-            assert relayed <= min(direct + 5, 50), (direct, relayed)
+                yield http, {"direct": daemon, "relayed": display}, session
             relay = _Viewer(display)
             relay.hello()
             relay.request(KillRequest(3, session))
         finally:
             relay.close()
+
+
+@pytest.mark.integration
+def test_output_flood_delivers_traffic_on_both_paths(daemon: Path) -> None:
+    with _flood(daemon) as (http, paths, session):
+        for label, path in paths.items():
+            received = 0
+            with _flooded(path, session) as (viewer, channel):
+                deadline = time.monotonic() + 30
+                while received < 256 * 1024:
+                    assert time.monotonic() < deadline, (label, received)
+                    _write_scene(http, label)
+                    received += viewer.flood_sample(channel)
+
+
+@pytest.mark.slow
+def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
+    daemon: Path, record_property: Callable[[str, object], None]
+) -> None:
+    with _flood(daemon) as (http, paths, session):
+
+        def sample(label: str) -> tuple[list[float], float]:
+            return _scene_sample(http, paths[label], session, label)
+
+        direct, relayed, direct_rate, relay_rate = _balanced_flood(sample)
+    record_property("direct_p95_ms", round(direct, 2))
+    record_property("relay_p95_ms", round(relayed, 2))
+    record_property("direct_bytes_per_s", round(direct_rate))
+    record_property("relay_bytes_per_s", round(relay_rate))
+    assert min(direct_rate, relay_rate) >= _FLOOD_RATE
+    assert relayed <= min(direct + 5, 50), (direct, relayed)
