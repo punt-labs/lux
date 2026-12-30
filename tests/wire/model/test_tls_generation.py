@@ -304,6 +304,16 @@ def _a_tls_peer_that_trickles(generation: DialGeneration, every: float) -> None:
 
 _BOUND = SEND_TIMEOUT_CEILING_SECONDS + bounded_ask.SETTLE_BOUND  # the settle's bound
 
+# A direct link's patience, shortened: longer than ``D`` and inside ``_BOUND``.
+_PATIENCE = SCENE_WRITE_DEADLINE_SECONDS + 1.5
+
+
+@pytest.fixture
+def short_patience(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "punt_lux.kernel.connection_timing._DIRECT_PATIENCE_SECONDS", _PATIENCE
+    )
+
 
 def _ends_within(limit: float, action: Callable[[], object]) -> tuple[float, object]:
     """Run ``action`` on its own thread; how long it took, and what it raised.
@@ -317,13 +327,14 @@ def _ends_within(limit: float, action: Callable[[], object]) -> tuple[float, obj
 
 
 class TestABoundedWrite:
-    """Every write ends within D on either transport, by one user-space deadline.
+    """Every write ends by one user-space deadline: a TLS dial's is its patience.
 
     The dial's end is recorded at the deadline and the dial is settled within the
     settle's bound: the settle's own drain never waits.
     """
 
-    def test_p25_a_tls_peer_that_never_reads_ends_the_write_within_the_deadline(
+    @pytest.mark.usefixtures("short_patience")
+    def test_p25_a_tls_peer_that_never_reads_ends_the_write_within_its_patience(
         self, tls: _TlsDisplay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         records = count_end_records(monkeypatch)
@@ -334,7 +345,7 @@ class TestABoundedWrite:
         took, error = _ends_within(_BOUND, lambda: generation.send(_big_scene()))
 
         assert isinstance(error, UnresponsiveError)
-        assert took < SCENE_WRITE_DEADLINE_SECONDS + _MARGIN
+        assert SCENE_WRITE_DEADLINE_SECONDS + 1 < took < _PATIENCE + _MARGIN
         assert generation.ended == "unresponsive"
         assert until(lambda: generation.is_settled, _BOUND)
         assert records.count(True) == 1  # the cause is recorded once
@@ -362,6 +373,7 @@ class TestABoundedWrite:
         assert generation.unaccepted == 1  # the scene is in the ledger
         connection.close()
 
+    @pytest.mark.usefixtures("short_patience")
     def test_p27_a_keepalive_ping_that_is_the_first_write_to_stall_ends_the_dial(
         self, tls: _TlsDisplay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -374,7 +386,7 @@ class TestABoundedWrite:
         took, error = _ends_within(_BOUND, lambda: generation.send_ping(1.0))
 
         assert isinstance(error, UnresponsiveError)
-        assert took < SCENE_WRITE_DEADLINE_SECONDS + _MARGIN
+        assert took < _PATIENCE + _MARGIN
         assert generation.ended == "unresponsive"
         assert until(lambda: generation.is_settled, _BOUND)
         assert records.count(True) == 1
@@ -382,6 +394,7 @@ class TestABoundedWrite:
         with line.draining(1.0) as free:
             assert free, "the lock was kept"
 
+    @pytest.mark.usefixtures("short_patience")
     def test_p27_a_query_that_is_the_first_write_to_stall_ends_the_dial(
         self, tls: _TlsDisplay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -396,7 +409,7 @@ class TestABoundedWrite:
         )
 
         assert isinstance(error, UnresponsiveError)
-        assert took < SCENE_WRITE_DEADLINE_SECONDS + _MARGIN
+        assert took < _PATIENCE + _MARGIN
         assert generation.ended == "unresponsive"
         assert until(lambda: generation.is_settled, _BOUND)
         assert records.count(True) == 1

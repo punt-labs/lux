@@ -221,7 +221,7 @@ class ConnectionLoop:
             conn = ClientConnection(
                 generation,
                 sock,
-                ClientWriter(),
+                ClientWriter.serving(sock),
                 is_hub=functools.partial(self._handler.is_hub, generation),
                 record_error=self._record_error,
             )

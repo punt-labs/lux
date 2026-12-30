@@ -8,11 +8,24 @@ limit on how long the kernel retransmits.
 
 from __future__ import annotations
 
+import errno
 import socket
 import sys
 from typing import Self, final
 
 __all__ = ["TcpLiveness"]
+
+# What the kernel reports on an established connection when its retransmissions go
+# unanswered: the timeout, or the last unreachable notice it had on the way there.
+_GAVE_UP_ERRORS = frozenset(
+    {
+        errno.ETIMEDOUT,
+        errno.EHOSTUNREACH,
+        errno.EHOSTDOWN,
+        errno.ENETUNREACH,
+        errno.ENETDOWN,
+    }
+)
 
 _IDLE_SECONDS = 10
 _INTERVAL_SECONDS = 5
@@ -53,6 +66,14 @@ class TcpLiveness:
     def options(self) -> tuple[tuple[int, int], ...]:
         """The ``IPPROTO_TCP`` options set, each as ``(name, value)``."""
         return self._options
+
+    @staticmethod
+    def gave_up(exc: BaseException) -> bool:
+        """Whether ``exc`` is the system ending a connection for want of an answer.
+
+        A reset or a close by the peer is not: the peer did that.
+        """
+        return isinstance(exc, OSError) and exc.errno in _GAVE_UP_ERRORS
 
     def apply(self, sock: socket.socket) -> None:
         """Watch the peer of the TCP socket ``sock``.

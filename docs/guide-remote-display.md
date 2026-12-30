@@ -111,8 +111,9 @@ lines, with A's address again as the host, and `hub.pem` and `hub.key` as the
 certificate and key. Then run `lux hub restart`.
 
 B's windows now open on A, and `lux display link` on B says `connected`. If either
-machine goes away without warning, the other notices within about 30 seconds and
-the link comes back by itself.
+machine goes away without warning, the other notices within about 35 seconds and
+the link comes back by itself. A shorter pause in the network, such as weak Wi-Fi,
+only delays what is on its way.
 
 On macOS the installed services have no place for these settings yet. Pass the same
 values to `lux display serve` or `luxd-hub` as environment variables, or use the

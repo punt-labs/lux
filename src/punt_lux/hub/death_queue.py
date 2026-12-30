@@ -47,8 +47,10 @@ def _left_by(connection_id: str, death: DialDeath) -> bool:
 
 # Past this many waiting deaths the queue says so: nobody is charging them.
 _PENDING_DEATHS_WARNING = 64
-# Forgiven dials remembered for a death still to arrive; a dial settles within seconds.
+# Forgiven and judged dials remembered for a death still to arrive; a dial settles
+# within seconds.
 _FORGIVEN_KEPT = 64
+_JUDGED_KEPT = 64
 
 
 @final
@@ -64,6 +66,7 @@ class StallBook:
     """
 
     _pending: dict[str, DialRef]  # by connection id, oldest first
+    _judged: deque[str]  # connection ids released: a failed send is judged early
     _content_on: str  # connection id content was last written on; "" before any
     _killed: bool  # a Display went down and the suspects are not yet dropped
     _watched: bool
@@ -77,6 +80,7 @@ class StallBook:
         "_buried",
         "_charged_to",
         "_content_on",
+        "_judged",
         "_killed",
         "_lock",
         "_owing",
@@ -87,6 +91,7 @@ class StallBook:
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._pending = {}
+        self._judged = deque(maxlen=_JUDGED_KEPT)
         self._content_on = ""
         self._killed = False
         self._watched = False
@@ -158,9 +163,9 @@ class StallBook:
             self._watched = True
 
     def note(self, dial: DialRef) -> None:
-        """List a dial that just ended unresponsive."""
+        """List a dial that ended unresponsive, unless it was judged already."""
         with self._lock:
-            if self._watched:
+            if self._watched and dial.connection_id not in self._judged:
                 self._pending[dial.connection_id] = dial
 
     def pending(self) -> tuple[DialRef, ...]:
@@ -176,6 +181,7 @@ class StallBook:
     def release(self, connection_id: str) -> None:
         """Drop a judged dial; whatever death it left may now be charged."""
         with self._lock:
+            self._judged.append(connection_id)
             self._pending.pop(connection_id, None)
             self._owing.discard(connection_id)
 

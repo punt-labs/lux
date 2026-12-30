@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import contextlib
+import select
 import socket
 import ssl
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -16,6 +19,8 @@ from punt_lux.display.connection.client_writer import (
     STUCK_AFTER_SECONDS,
     ClientWriter,
 )
+from punt_lux.display.connection.connection_ended_error import ConnectionEndedError
+from punt_lux.display.connection.send_side import SendSide
 from tests.kernel.test_tls_residue import TlsLinks
 
 
@@ -183,6 +188,124 @@ class TestPartialSends:
                 while chunk := receiver.recv(65536):
                     received.extend(chunk)
         assert bytes(received) == b"a" * 200_000 + b"END"
+
+
+class TestPatienceByTransport:
+    def test_a_direct_link_is_not_stuck_before_the_system_gives_up(
+        self, tmp_path: Path
+    ) -> None:
+        links = TlsLinks(tmp_path)
+        direct, _ = links.pair()
+        writer = ClientWriter.serving(direct)
+        writer.append(b"x", 0.0)
+        assert (writer.is_stuck(30.0), writer.is_stuck(31.0)) == (False, True)
+        links.close()
+
+    def test_a_link_on_one_machine_is_stuck_after_one_second(
+        self, pair: tuple[socket.socket, socket.socket]
+    ) -> None:
+        writer = ClientWriter.serving(pair[0])
+        writer.append(b"x", 0.0)
+        assert (writer.is_stuck(0.999), writer.is_stuck(1.0)) == (False, True)
+
+
+_PATIENCE = 0.3
+_REPLY_BYTES = 2 * 1024 * 1024
+
+
+def _narrow_pair(links: TlsLinks) -> tuple[ssl.SSLSocket, ssl.SSLSocket]:
+    """Return a TLS pair whose small buffers make a large reply wait."""
+    mine, peer = links.pair()
+    mine.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+    peer.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 65536)
+    return mine, peer
+
+
+class TestTlsLink:
+    def test_a_silent_peer_is_severed_after_the_patience(self, tmp_path: Path) -> None:
+        links = TlsLinks(tmp_path)
+        mine, _ = _narrow_pair(links)
+        writer = ClientWriter(patience=_PATIENCE)
+        side = SendSide(mine, writer)
+        began = time.monotonic()
+        writer.append(b"x" * _REPLY_BYTES, began)
+
+        with pytest.raises(ConnectionEndedError, match="stuck"):
+            while time.monotonic() - began < 4 * _PATIENCE:
+                now = time.monotonic()
+                side.flush(now)
+                # zero on an open connection is a select loop that spins
+                assert side.seconds_until_stuck(now) > 0
+                time.sleep(0.02)
+        links.close()
+
+    def test_a_slow_reader_gets_the_whole_reply(self, tmp_path: Path) -> None:
+        links = TlsLinks(tmp_path)
+        mine, peer = _narrow_pair(links)
+        got = bytearray()
+
+        def read() -> None:
+            while len(got) < _REPLY_BYTES:
+                got.extend(peer.recv(16384))
+                time.sleep(0.01)  # the whole reply takes several patiences
+
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
+        writer = ClientWriter(patience=_PATIENCE)
+        side = SendSide(mine, writer)
+        began = time.monotonic()
+        writer.append(b"x" * _REPLY_BYTES, began)
+        while writer.pending_bytes > 0:
+            side.flush(time.monotonic())
+            select.select([], [mine], [], 0.05)
+        took = time.monotonic() - began
+        reader.join(5.0)
+
+        assert (len(got), took > _PATIENCE) == (_REPLY_BYTES, True)
+        links.close()
+
+    @pytest.mark.parametrize("wanted", [ssl.SSLWantWriteError, ssl.SSLWantReadError])
+    def test_a_retry_offers_the_same_bytes_after_the_buffer_grows(
+        self, wanted: type[ssl.SSLError]
+    ) -> None:
+        offered: list[bytes] = []
+
+        def send(view: memoryview) -> int:
+            offered.append(bytes(view))
+            if len(offered) == 1:
+                raise wanted
+            return len(view)
+
+        sock = MagicMock(spec=ssl.SSLSocket)
+        sock.send.side_effect = send
+        writer = ClientWriter()
+        writer.append(b"a" * 100, 0.0)
+        writer.flush(sock, 0.0)
+        writer.append(b"b" * 100, 0.0)
+        writer.flush(sock, 0.0)
+
+        assert offered == [b"a" * 100, b"a" * 100, b"b" * 100]
+
+    @pytest.mark.parametrize(
+        ("kind", "lengths"),
+        [(ssl.SSLSocket, [16384, 16384, 7232]), (socket.socket, [40000])],
+    )
+    def test_only_a_tls_socket_is_handed_a_record_at_a_time(
+        self, kind: type[socket.socket], lengths: list[int]
+    ) -> None:
+        offered: list[int] = []
+
+        def send(view: memoryview) -> int:
+            offered.append(len(view))
+            return len(view)
+
+        sock = MagicMock(spec=kind)
+        sock.send.side_effect = send
+        writer = ClientWriter()
+        writer.append(b"x" * 40000, 0.0)
+        writer.flush(sock, 0.0)
+
+        assert offered == lengths
 
 
 def test_a_dead_tls_client_leaves_the_others_waiting(tmp_path: Path) -> None:

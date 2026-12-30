@@ -11,6 +11,7 @@ where the bound is the thing under test.
 
 from __future__ import annotations
 
+import errno
 import logging
 import sys
 import threading
@@ -44,6 +45,7 @@ from punt_lux.hub.respawn_backoff import RespawnBackoff
 from punt_lux.hub.settler import Settler
 from punt_lux.hub.suspect_book import SuspectBook
 from punt_lux.kernel.bounded_send import TornStreamError
+from punt_lux.kernel.connection_timing import LinkPatience
 from punt_lux.wire.model import (
     AcceptedMessage,
     PingMessage,
@@ -1422,6 +1424,174 @@ class TestABoundedWrite:
         finally:
             release.set()
             stuck.wait()
+
+
+def _fail_with(error: int) -> Callable[..., int]:
+    def fail(*_args: object) -> int:
+        raise OSError(error, "the operating system gave up")
+
+    return fail
+
+
+class TestAnEndTheOperatingSystemDeclaresForWantOfAnAnswer:
+    """An outage is not the Display's death, whichever side the error reaches."""
+
+    @pytest.mark.parametrize(
+        ("error", "cause"),
+        [
+            (errno.ETIMEDOUT, "unresponsive"),
+            (errno.EHOSTUNREACH, "unresponsive"),
+            (errno.ENETUNREACH, "unresponsive"),
+            (errno.ECONNRESET, "display"),
+        ],
+    )
+    def test_on_a_write(
+        self,
+        display: Display,
+        monkeypatch: pytest.MonkeyPatch,
+        error: int,
+        cause: str,
+    ) -> None:
+        link = _linked(display, listening=False)
+        generation = generation_of(link)
+        monkeypatch.setattr(FlakySocket, "send", _fail_with(error))
+
+        with pytest.raises(ConnectionClosedError):
+            generation.send(_scene("a"))
+
+        assert generation.ended == cause
+
+    @pytest.mark.parametrize(
+        ("error", "cause"),
+        [(errno.ETIMEDOUT, "unresponsive"), (errno.ECONNRESET, "display")],
+    )
+    def test_on_a_read(
+        self,
+        display: Display,
+        monkeypatch: pytest.MonkeyPatch,
+        error: int,
+        cause: str,
+    ) -> None:
+        link = _linked(display)
+        generation = generation_of(link)
+        monkeypatch.setattr(FlakySocket, "recv", _fail_with(error), raising=False)
+
+        display.peer.send(PongMessage(ts=1.0))  # wake the reader
+
+        assert until(lambda: generation.ended is not None)
+        assert generation.ended == cause
+
+    def test_the_end_of_stream_left_behind_by_the_error_is_not_a_death(
+        self, display: Display, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        link = _linked(display, listening=False)
+        generation = generation_of(link)
+
+        def gave_up(*_args: object) -> int:
+            generation.request_hub()  # so the writer records no cause of its own
+            raise OSError(errno.ETIMEDOUT, "the operating system gave up")
+
+        monkeypatch.setattr(FlakySocket, "send", gave_up)
+        with pytest.raises(ConnectionClosedError):
+            generation.send(_scene("a"))
+        display.peer.close()  # a socket whose error was taken then reads as ended
+
+        link.close()
+
+        assert generation.ended == "unresponsive"
+
+
+def _outage(
+    link: DisplayLink,
+    display: Display,
+    monkeypatch: pytest.MonkeyPatch,
+    meets: str,
+) -> None:
+    """Have ``meets`` be the first to get the operating system's verdict."""
+    generation = generation_of(link)
+    fail = _fail_with(errno.ETIMEDOUT)
+    if meets == "writer":
+        monkeypatch.setattr(FlakySocket, "send", fail)
+        with pytest.raises(ConnectionClosedError):
+            generation.send(_scene("b"))
+        return
+    monkeypatch.setattr(FlakySocket, "recv", fail, raising=False)
+    display.peer.send(PongMessage(ts=1.0))  # something to read
+    if meets == "drain":
+        link.close()  # no reader: the close's drain is the first to look
+
+
+class TestAnOutageChargesNoScene:
+    """The dial is listed for judging before its death can be taken."""
+
+    @pytest.mark.parametrize("meets", ["reader", "writer", "drain"])
+    def test_the_death_is_held_and_the_dial_listed(
+        self, display: Display, monkeypatch: pytest.MonkeyPatch, meets: str
+    ) -> None:
+        link = _linked(display, listening=meets == "reader")
+        deaths = link.take_deaths()
+        deaths.stalls.watch()  # as whoever judges stalls does
+        generation = generation_of(link)
+        generation.send(_scene("a"))
+
+        _outage(link, display, monkeypatch, meets)
+
+        assert generation.await_settled(3.0)
+        listed = [dial.connection_id for dial in deaths.stalls.pending()]
+        assert (deaths.take(), listed) == (None, [generation.connection_id])
+
+    @pytest.mark.parametrize("meets", ["reader", "writer", "drain"])
+    def test_the_end_is_logged_once_with_the_socket_error(
+        self,
+        display: Display,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        meets: str,
+    ) -> None:
+        monkeypatch.setattr(LinkPatience, "is_patient", property(lambda _: True))
+        link = _linked(display, listening=meets == "reader")
+        generation = generation_of(link)
+
+        _outage(link, display, monkeypatch, meets)
+
+        assert generation.await_settled(3.0)
+        ended = [
+            r.getMessage()
+            for r in caplog.records
+            if r.getMessage().startswith("ended the direct link")
+        ]
+        assert len(ended) == 1
+        assert "the operating system gave up" in ended[0]
+
+    def test_a_dial_judged_before_its_capture_is_not_listed_again(
+        self, display: Display
+    ) -> None:
+        link = _linked(display, listening=False)
+        stalls = link.take_deaths().stalls
+        stalls.watch()
+        generation = generation_of(link)
+
+        stalls.release(generation.connection_id)  # judged on a failed send
+        connection = link._connection  # test seam: no port ends a bare link's dial
+        generation.ref.retire_in(connection, cause="unresponsive")
+
+        assert (generation.is_settled, stalls.pending()) == (True, ())
+
+    def test_a_display_that_dies_holding_a_scene_is_charged(
+        self, display: Display
+    ) -> None:
+        link = _linked(display)
+        deaths = link.take_deaths()
+        deaths.stalls.watch()
+        generation = generation_of(link)
+        generation.send(_scene("a"))
+
+        display.peer.close()
+
+        assert generation.await_settled(3.0)
+        death = deaths.take()
+        assert death is not None
+        assert death.suspects == {SceneId("a")}
 
 
 class TestTheWriterRaisesTheDialsClosedError:
