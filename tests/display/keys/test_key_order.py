@@ -52,8 +52,9 @@ def test_modifiers_around_no_press_are_left_alone(queued: list[bool]) -> None:
     assert queued == []
 
 
-def test_watching_hooks_the_runners_window_and_keeps_the_callback(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("owns_window", [True, False])
+def test_watching_hooks_only_a_window_this_glfw_owns(
+    monkeypatch: pytest.MonkeyPatch, owns_window: bool
 ) -> None:
     hooked: list[int] = []
     callback = object()
@@ -61,6 +62,9 @@ def test_watching_hooks_the_runners_window_and_keeps_the_callback(
     class FakeWindow:
         def __init__(self, address: int) -> None:
             self._address = address
+
+        def is_current(self) -> bool:
+            return owns_window
 
         def observe_keys(self, _observe: object) -> object:
             hooked.append(self._address)
@@ -78,5 +82,5 @@ def test_watching_hooks_the_runners_window_and_keeps_the_callback(
 
     key_order.KeyOrder.watch_window()
 
-    assert hooked == [7]
-    assert kept == [callback]
+    assert hooked == ([7] if owns_window else [])
+    assert kept == ([callback] if owns_window else [])

@@ -9,6 +9,7 @@ ImGui split there, so each press is read with the modifiers it was struck with.
 
 from __future__ import annotations
 
+import logging
 from importlib import import_module
 from typing import Any, ClassVar, Self, final
 
@@ -21,6 +22,8 @@ __all__ = ["KeyOrder"]
 _GLFW_MODIFIERS = range(340, 348)  # left Shift to right Super
 _GLFW_RELEASE = 0
 _SPLIT = imgui.Key.app_back
+
+logger = logging.getLogger(__name__)
 
 
 @final
@@ -44,6 +47,10 @@ class KeyOrder:
         # The imgui_bundle stub omits get_glfw_window_address.
         runner: Any = import_module("imgui_bundle.hello_imgui")
         window = GlfwWindow(runner.get_glfw_window_address())
+        # A setter from another copy of GLFW can overwrite a different callback.
+        if not window.is_current():
+            logger.warning("keys not watched: this GLFW does not own the window")
+            return
         cls._callbacks.append(window.observe_keys(cls().observe))
 
     def observe(self, key: int, action: int) -> None:

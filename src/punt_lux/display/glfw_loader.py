@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import importlib.util
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
 if TYPE_CHECKING:
@@ -18,11 +20,11 @@ class GlfwLibrary:
     ``RTLD_NOLOAD`` returns the existing handle instead of mapping a second
     copy — a duplicate map triggers Objective-C class warnings on macOS — and
     is POSIX-only, so ``getattr`` falls back to ``0`` where the constant is
-    absent. The soname is resolved through ``ctypes.util.find_library`` so one
-    code path serves Linux and macOS; a per-platform fallback covers a stripped
-    runtime whose lookup returns ``None``. The class owns both resolution and
-    the thin ``glfwSetWindow*`` calls so the window wrapper never imports ctypes
-    resolution details.
+    absent. The copy imgui_bundle ships is the one that opens the window, so it
+    is named by path; only without it is the soname resolved through
+    ``ctypes.util.find_library``, with a per-platform fallback. The class owns
+    both resolution and the thin ``glfwSetWindow*`` calls so the window wrapper
+    never imports ctypes resolution details.
     """
 
     __slots__ = ("_lib",)
@@ -172,6 +174,11 @@ class GlfwLibrary:
 
     @classmethod
     def _soname(cls) -> str:
-        """Return libglfw's name, preferring the dynamic loader's own lookup."""
-        found = ctypes.util.find_library("glfw")
-        return found or cls._FALLBACK_SONAMES.get(sys.platform, cls._DEFAULT_SONAME)
+        """Return libglfw's path or name, preferring imgui_bundle's own copy."""
+        soname = cls._FALLBACK_SONAMES.get(sys.platform, cls._DEFAULT_SONAME)
+        bundle = importlib.util.find_spec("imgui_bundle")
+        if bundle and bundle.origin:
+            bundled = Path(bundle.origin).with_name(soname)
+            if bundled.exists():
+                return str(bundled)
+        return ctypes.util.find_library("glfw") or soname
