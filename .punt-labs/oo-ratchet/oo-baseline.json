@@ -10301,10 +10301,10 @@
   },
   "src/punt_lux/display/terminal/cursor.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.33,
+    "avg_params": 0.43,
     "max_complexity": 4.0,
     "complexity_excess": 0.0,
-    "module_size": 46.0,
+    "module_size": 49.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10434,7 +10434,7 @@
     "avg_params": 0.0,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 44.0,
+    "module_size": 50.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10444,7 +10444,7 @@
     "avg_params": 1.23,
     "max_complexity": 6.0,
     "complexity_excess": 1.0,
-    "module_size": 132.0,
+    "module_size": 129.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10501,20 +10501,30 @@
   },
   "src/punt_lux/display/terminal/painter.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.33,
+    "avg_params": 2.31,
     "max_complexity": 7.0,
     "complexity_excess": 4.0,
-    "module_size": 164.0,
+    "module_size": 177.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "src/punt_lux/display/terminal/pane_input.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.46,
+    "avg_params": 0.57,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 103.0,
+    "module_size": 100.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/terminal/pause_line.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.8,
+    "max_complexity": 4.0,
+    "complexity_excess": 0.0,
+    "module_size": 68.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10544,7 +10554,7 @@
     "avg_params": 0.81,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 202.0,
+    "module_size": 206.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10731,10 +10741,10 @@
   },
   "src/punt_lux/display/terminal/view.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.79,
+    "avg_params": 0.85,
     "max_complexity": 7.0,
     "complexity_excess": 3.0,
-    "module_size": 234.0,
+    "module_size": 239.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

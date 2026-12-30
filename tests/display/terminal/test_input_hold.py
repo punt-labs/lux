@@ -7,6 +7,8 @@ The keyboard paths are driven through real ImGui in
 from __future__ import annotations
 
 from punt_lux.display.terminal.input_hold import InputHold
+from punt_lux.display.terminal.pause_line import PauseLine
+from punt_lux.display.theme.worn_palette import WornPalette
 
 
 def test_nothing_is_held_until_something_is_lost() -> None:
@@ -27,13 +29,20 @@ def test_each_pause_is_its_own() -> None:
     assert not other.is_held
 
 
-def test_a_pause_keeps_why_it_began() -> None:
-    restarted, lost = InputHold(), InputHold()
+def test_typing_at_a_terminal_that_is_not_paused_changes_no_later_pause() -> None:
+    hold = InputHold()
 
-    restarted.restart()
-    restarted.lose()
-    lost.lose()
-    lost.restart()
+    hold.typed_at()
+    hold.lose()
 
-    assert restarted.is_restarted
-    assert not lost.is_restarted
+    assert hold.line == PauseLine.at_rest(WornPalette.current())
+
+
+def test_a_pause_typed_at_stays_so_when_more_is_lost() -> None:
+    hold = InputHold()
+    hold.lose()
+
+    hold.typed_at()
+    hold.lose()
+
+    assert hold.line == PauseLine.after_typing(WornPalette.current())

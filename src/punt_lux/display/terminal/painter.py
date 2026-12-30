@@ -9,7 +9,7 @@ painter, the mouse code and the cursor all agree on where a cell is
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import floor, pi
+from math import ceil, floor, pi
 from typing import Self
 
 from imgui_bundle import ImVec2, imgui
@@ -69,6 +69,21 @@ class CellGrid:
     def top_left(self, col: float, row: float) -> ImVec2:
         return ImVec2(
             self.origin.x + col * self.cell_w, self.origin.y + row * self.cell_h
+        )
+
+    def whole_cells(self, low: ImVec2, high: ImVec2) -> tuple[range, range]:
+        """Return the columns and the rows that lie wholly between two corners."""
+        slack = 0.01  # positions are summed in floats
+        first = self.origin
+        return (
+            range(
+                ceil((low.x - first.x) / self.cell_w - slack),
+                floor((high.x - first.x) / self.cell_w + slack),
+            ),
+            range(
+                ceil((low.y - first.y) / self.cell_h - slack),
+                floor((high.y - first.y) / self.cell_h + slack),
+            ),
         )
 
     def on_pixel(self, col: float, row: float) -> ImVec2:
