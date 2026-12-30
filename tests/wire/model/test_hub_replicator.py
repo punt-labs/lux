@@ -995,14 +995,14 @@ def test_a_dead_peer_reconnects_without_reaping() -> None:
 
 
 def test_a_dial_the_hub_retired_is_reconnected_without_blaming_the_scene() -> None:
-    # A query timeout or a reply out of order ended the dial under this send: the
+    # A reply out of order ended the dial under this send: the
     # display did not die, so no strike, no reap, no isolation; just redial and
     # repaint.
     factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, provider, lifecycle_spy = _replicator(store, factory.clients)
-    sender.arm_failure(HubRetiredError("a query timeout retired the dial"))
+    sender.arm_failure(HubRetiredError("a reply out of order retired the dial"))
     repl.start()
     try:
         repl.mark_dirty(scene)

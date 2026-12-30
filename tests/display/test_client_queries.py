@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 from punt_lux.display.client_queries import ClientQueries
 from punt_lux.display.connection.client_generation import ClientGeneration
+from punt_lux.display.query_dispatcher import QueryRouter
 from punt_lux.display.window_settings import WindowSettings
 from punt_lux.wire.model import (
     IntrospectRequest,
@@ -23,7 +24,7 @@ _GEN = ClientGeneration(5)
 def _queries(
     answers: dict[str, SimpleNamespace] | None = None,
 ) -> tuple[ClientQueries, MagicMock, MagicMock]:
-    handoff, router = MagicMock(), MagicMock()
+    handoff, router = MagicMock(), MagicMock(spec=QueryRouter)
 
     def answer_for(method: str, _params: object) -> SimpleNamespace:
         return (answers or {})[method]
@@ -104,14 +105,14 @@ class TestEveryAnswerLeavesByTheHandoff:
         assert reply.error == "boom"
 
     def test_a_generic_query_is_dispatched_by_its_method(self) -> None:
-        response = QueryResponse(method="m", result={"k": 1})
+        request = QueryRequest(id=3, method="m", params={"a": 1})
+        response = request.answered({"k": 1})
         queries, handoff, router = _queries()
-        router.handle_query.side_effect = None
-        router.handle_query.return_value = response
+        router.respond.return_value = response
 
-        queries.answer(QueryRequest(method="m", params={"a": 1}), _GEN)
+        queries.answer(request, _GEN)
 
-        router.handle_query.assert_called_once_with("m", {"a": 1})
+        router.respond.assert_called_once_with(request)
         handoff.reply.assert_called_once_with(_GEN, response)
 
 
@@ -121,16 +122,16 @@ class TestTheQuestionsThatAreNotAnswered:
     ) -> None:
         queries, handoff, router = _queries()
 
-        queries.answer(QueryRequest(method="screenshot"), _GEN)
+        queries.answer(QueryRequest(id=1, method="screenshot"), _GEN)
 
         handoff.reply.assert_not_called()
-        router.handle_query.assert_not_called()
+        router.respond.assert_not_called()
 
-    def test_a_second_screenshot_while_one_waits_is_refused_at_once(self) -> None:
+    def test_another_connections_screenshot_while_one_waits_is_refused(self) -> None:
         queries, handoff, _router = _queries()
 
-        queries.answer(QueryRequest(method="screenshot"), _GEN)
-        queries.answer(QueryRequest(method="screenshot"), _GEN)
+        queries.answer(QueryRequest(id=1, method="screenshot"), _GEN)
+        queries.answer(QueryRequest(id=1, method="screenshot"), ClientGeneration(6))
 
         ((_, busy),) = [c.args for c in handoff.reply.call_args_list]
         assert isinstance(busy, QueryResponse)

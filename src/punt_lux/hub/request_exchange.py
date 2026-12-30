@@ -2,9 +2,9 @@
 
 A request locks its kind, writes on the dial it was made for, and waits for the one
 reply that write elicits, from the dial's sink when a listener reads it and from the
-dial's socket when none does. The reply carries no request id, so what keeps replies
-and requests together is exclusion: one lock per reply kind, held across the write
-and the wait, so at most one request of a kind is in flight on a dial. The wait for
+dial's socket when none does. One lock per reply kind, held across the write and the
+wait, keeps at most one request of a kind in flight on a dial; a reply that outlived
+its wait is told apart by the stamp or number it echoes. The wait for
 the acks of what was written (``ack``) is a request of its own: it writes nothing,
 and its stamp goes unused. The locks
 belong to the link, not to any one dial or request port, so every port made for a
@@ -23,6 +23,7 @@ socket lock, then the sink's lock; a caller holds at most one request lock.
 from __future__ import annotations
 
 import contextlib
+import itertools
 import threading
 import time
 from typing import TYPE_CHECKING, Literal, Self, final
@@ -56,7 +57,15 @@ class RequestExchange:
     _budget: float
     _locks: dict[RequestKind, threading.Lock]
     _last_ts: dict[RequestKind, float]  # per kind: each rises under its own lock
-    __slots__ = ("_budget", "_connection", "_last_ts", "_locks", "_replies")
+    _query_numbers: itertools.count[int]  # drawn only under the query lock
+    __slots__ = (
+        "_budget",
+        "_connection",
+        "_last_ts",
+        "_locks",
+        "_query_numbers",
+        "_replies",
+    )
 
     def __new__(
         cls, connection: DisplayConnection, replies: DisplayReplies, budget: float
@@ -71,6 +80,7 @@ class RequestExchange:
             "ack": threading.Lock(),
         }
         self._last_ts = {"ping": 0.0, "query": 0.0, "ack": 0.0}
+        self._query_numbers = itertools.count(1)
         return self
 
     def current(self) -> DialGeneration:
@@ -104,6 +114,15 @@ class RequestExchange:
             # Interactions an inline read held run here: no request lock, no slot.
             self._replies.run_held()
 
+    @contextlib.contextmanager
+    def numbered_query(self, budget: float | None = None) -> Generator[int]:
+        """Hold the query lock and yield the number this query carries.
+
+        Raises :class:`DisplayBusyError` as :meth:`exclusive` does.
+        """
+        with self.exclusive("query", budget):
+            yield next(self._query_numbers)
+
     def answer[R: Message](
         self,
         generation: DialGeneration,
@@ -122,7 +141,3 @@ class RequestExchange:
             )
         finally:
             generation.abandon(pending)
-
-    def give_up(self, generation: DialGeneration) -> None:
-        """Retire a dial whose query timed out, if it is still the current one."""
-        self._connection.retire(generation, cause="hub")

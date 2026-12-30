@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 __all__ = [
     "IntrospectRequest",
@@ -88,21 +88,80 @@ class ListScenesResponse:
 
 @dataclass(frozen=True, slots=True)
 class QueryRequest:
-    """Generic introspection/control request."""
+    """Generic introspection/control request.
+
+    ``id`` is the number the answer echoes: it rises with every query a sender
+    writes on one connection.
+    """
 
     method: str
+    # Any: each method takes its own parameters.
     params: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
     type: Literal["query_request"] = "query_request"
+    id: int = field(kw_only=True)
+
+    def answered(self, result: dict[str, Any]) -> QueryResponse:
+        """Return the response carrying ``result`` under this query's number."""
+        return QueryResponse(id=self.id, method=self.method, result=result)
+
+    def failed(self, error: str) -> QueryResponse:
+        """Return the response reporting ``error`` under this query's number."""
+        return QueryResponse(id=self.id, method=self.method, error=error)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to the wire dict, omitting empty parameters."""
+        d: dict[str, Any] = {"type": self.type, "id": self.id, "method": self.method}
+        if self.params:
+            d["params"] = self.params
+        return d
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> Self:
+        """Rebuild from a wire dict; raises for a missing or non-integer ``id``."""
+        return cls(id=_query_number(d), method=d["method"], params=d.get("params", {}))
 
 
 @dataclass(frozen=True, slots=True)
 class QueryResponse:
-    """Generic introspection/control response."""
+    """Generic introspection/control response, under its query's ``id``."""
 
     method: str
+    # Any: each method returns its own facts.
     result: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
     type: Literal["query_response"] = "query_response"
+    # PY-TS-14: absence is success; a failure says why.
     error: str | None = None
+    id: int = field(kw_only=True)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to the wire dict, including an error only on failure."""
+        d: dict[str, Any] = {
+            "type": self.type,
+            "id": self.id,
+            "method": self.method,
+            "result": self.result,
+        }
+        if self.error is not None:
+            d["error"] = self.error
+        return d
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> Self:
+        """Rebuild from a wire dict; raises for a missing or non-integer ``id``."""
+        return cls(
+            id=_query_number(d),
+            method=d["method"],
+            result=d.get("result", {}),
+            error=d.get("error"),
+        )
+
+
+def _query_number(d: dict[str, Any]) -> int:
+    number = d["id"]
+    if type(number) is not int:  # bool is an int to isinstance
+        msg = f"{d['type']} id must be a whole number: {number!r}"
+        raise ValueError(msg)
+    return number
 
 
 def _introspect_request_to_dict(m: IntrospectRequest) -> dict[str, Any]:
@@ -124,20 +183,6 @@ def _list_scenes_request_to_dict(m: ListScenesRequest) -> dict[str, Any]:
     return {"type": m.type}
 
 
-def _query_request_to_dict(m: QueryRequest) -> dict[str, Any]:
-    d: dict[str, Any] = {"type": m.type, "method": m.method}
-    if m.params:
-        d["params"] = m.params
-    return d
-
-
-def _query_response_to_dict(m: QueryResponse) -> dict[str, Any]:
-    d: dict[str, Any] = {"type": m.type, "method": m.method, "result": m.result}
-    if m.error is not None:
-        d["error"] = m.error
-    return d
-
-
 def _introspect_request_from_dict(d: dict[str, Any]) -> IntrospectRequest:
     return IntrospectRequest(scene_id=d["scene_id"])
 
@@ -152,18 +197,6 @@ def _introspect_response_from_dict(d: dict[str, Any]) -> IntrospectResponse:
 
 def _list_scenes_request_from_dict(_d: dict[str, Any]) -> ListScenesRequest:
     return ListScenesRequest()
-
-
-def _query_request_from_dict(d: dict[str, Any]) -> QueryRequest:
-    return QueryRequest(method=d["method"], params=d.get("params", {}))
-
-
-def _query_response_from_dict(d: dict[str, Any]) -> QueryResponse:
-    return QueryResponse(
-        method=d["method"],
-        result=d.get("result", {}),
-        error=d.get("error"),
-    )
 
 
 _Register = Callable[
@@ -199,11 +232,11 @@ def register_codecs(register: _Register) -> None:
         ListScenesResponse.from_dict,
     )
     register(
-        "query_request", QueryRequest, _query_request_to_dict, _query_request_from_dict
+        "query_request", QueryRequest, QueryRequest.to_dict, QueryRequest.from_dict
     )
     register(
         "query_response",
         QueryResponse,
-        _query_response_to_dict,
-        _query_response_from_dict,
+        QueryResponse.to_dict,
+        QueryResponse.from_dict,
     )

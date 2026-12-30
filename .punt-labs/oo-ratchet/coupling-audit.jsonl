@@ -2913,3 +2913,6 @@
 {"ts":"2026-12-30T06:06:25Z","commit":"dd276b04f","source":null,"files_scored":1614,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-30T06:06:27Z","commit":"dd276b04f","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-30T06:06:28Z","commit":"dd276b04f","source":null,"files_scored":29,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-30T08:27:48Z","commit":"294d05a92","source":null,"files_scored":1614,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/connection/screenshot_encoder.py":{"efferent_coupling":[3.0,2.0]},"src/punt_lux/display/query_dispatcher.py":{"max_lcom":[0.2,0.133],"avg_lcom":[0.2,0.133]},"src/punt_lux/display/screenshot_queue.py":{"efferent_coupling":[2.0,1.0]},"src/punt_lux/hub/request_exchange.py":{"max_lcom":[0.4,0.3],"avg_lcom":[0.4,0.3]}}}
+{"ts":"2026-12-30T08:27:50Z","commit":"294d05a92","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-30T08:27:51Z","commit":"294d05a92","source":null,"files_scored":29,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

@@ -185,12 +185,12 @@ class TestPongsAreMatchedByTheirTimestamp:
         assert second.ts > first.ts
         link.close()
 
-    def test_a_query_response_with_no_query_in_flight_ends_the_dial(
+    def test_a_response_to_a_query_never_sent_ends_the_dial(
         self, display: Display
     ) -> None:
         link = _linked(display)
 
-        display.peer.send(QueryResponse(method="m"))
+        display.peer.send(QueryResponse(id=1, method="m"))
 
         assert until(lambda: not link.is_connected)
 
@@ -208,27 +208,27 @@ class TestPongsAreMatchedByTheirTimestamp:
         link.close()
 
 
-class TestAQueryThatTimesOutRetiresItsDial:
-    def test_the_connection_is_closed_and_a_late_response_answers_nothing(
+class TestARequestThatTimesOutKeepsItsDial:
+    def test_the_late_response_is_dropped_and_the_next_query_gets_its_own(
         self, display: Display
     ) -> None:
         link = _linked(display)
+        dial = generation_of(link)
 
         assert link.desk.asks().query("m", timeout=0.2) is None
-        assert not link.is_connected
-        (request,) = display.peers[0].read(1)
-        assert isinstance(request, QueryRequest)
-        with contextlib.suppress(OSError):  # the Hub hung up: a late reply has no road
-            display.peers[0].send(QueryResponse(method="m", result={"late": True}))
+        assert link.is_connected
+        (late,) = display.peer.read(1)
+        assert isinstance(late, QueryRequest)
 
-        link.connect()
-        link.connect(listen=True)
         again = Call(lambda: link.desk.asks().query("m", timeout=3.0))
-        display.peers[1].read(1)
-        display.peers[1].send(QueryResponse(method="m", result={"own": True}))
+        (request,) = display.peer.read(1)
+        assert isinstance(request, QueryRequest)
+        display.peer.send(late.answered({"late": True}))
+        display.peer.send(request.answered({"own": True}))
 
         assert again.wait()
-        assert again.result == QueryResponse(method="m", result={"own": True})
+        assert again.result == request.answered({"own": True})
+        assert generation_of(link) is dial
         link.close()
 
     def test_a_ping_that_times_out_does_not_retire_its_dial(
@@ -276,7 +276,7 @@ class TestRequestLocks:
 
         assert probe.wait(1.0)
         assert probe.result == PongMessage(ts=sent.ts)
-        display.peer.send(QueryResponse(method="slow"))
+        display.peer.send(request.answered({}))
         assert slow.wait()
         link.close()
 
@@ -409,7 +409,7 @@ class TestOneSocketOneCallerAtATime:
         probes = [Call(lambda: link.desk.asks().ping(timeout=0.3)) for _ in range(3)]
         for probe in probes:
             probe.wait()
-        display.peer.send(QueryResponse(method="slow"))
+        display.peer.send(request.answered({}))
 
         assert waiting.wait()
         assert display.sockets[0].overlaps == 0
@@ -559,19 +559,20 @@ class TestTheLockWaitAndTheReplyWaitAreSeparateBudgets:
     ) -> None:
         link = _linked(display)
         first = Call(lambda: link.desk.asks().query("first", timeout=3.0))
-        display.peer.read(1)
+        (asked,) = display.peer.read(1)
+        assert isinstance(asked, QueryRequest)
         second = Call(lambda: link.desk.asks().query("second", timeout=0.6))
         time.sleep(0.4)  # the second has waited most of its budget for the lock
 
-        display.peer.send(QueryResponse(method="first"))
+        display.peer.send(asked.answered({}))
         assert first.wait()
         (request,) = display.peer.read(1)
         assert isinstance(request, QueryRequest)
         time.sleep(0.4)  # slower than the budget the lock wait left over
-        display.peer.send(QueryResponse(method="second", result={"late": True}))
+        display.peer.send(request.answered({"late": True}))
 
         assert second.wait()
-        assert second.result == QueryResponse(method="second", result={"late": True})
+        assert second.result == request.answered({"late": True})
         assert link.is_connected, "a live display answered; nothing may retire its dial"
         link.close()
 
@@ -661,19 +662,18 @@ class TestOneReaderPerDial:
     ) -> None:
         link = _linked(display, listening=False)
         querying = Call(lambda: link.desk.asks().query("m", timeout=3.0))
-        display.peer.read(1)
+        (request,) = display.peer.read(1)
+        assert isinstance(request, QueryRequest)
         pinging = Call(lambda: link.desk.asks().ping(timeout=3.0))
         (sent,) = display.peer.read(1)
         assert isinstance(sent, PingMessage)
 
-        display.peer.send(
-            PongMessage(ts=sent.ts), QueryResponse(method="m", result={"n": 1})
-        )
+        display.peer.send(PongMessage(ts=sent.ts), request.answered({"n": 1}))
 
         assert pinging.wait()
         assert querying.wait()
         assert pinging.result == PongMessage(ts=sent.ts)
-        assert querying.result == QueryResponse(method="m", result={"n": 1})
+        assert querying.result == request.answered({"n": 1})
         assert display.sockets[0].reader_overlaps == 0
         link.close()
 
@@ -720,7 +720,8 @@ class TestInlineReadingKeepsTheSocketLockShort:
     ) -> None:
         link = _linked(display, listening=False)
         querying = Call(lambda: link.desk.asks().query("slow", timeout=5.0))
-        display.peer.read(1)
+        (request,) = display.peer.read(1)
+        assert isinstance(request, QueryRequest)
         streaming = threading.Event()
 
         def stream() -> None:
@@ -742,7 +743,7 @@ class TestInlineReadingKeepsTheSocketLockShort:
         finally:
             streaming.set()
             streamer.join(1.0)
-            display.peer.send(QueryResponse(method="slow"))
+            display.peer.send(request.answered({}))
             assert querying.wait()
             link.close()
 
@@ -751,13 +752,14 @@ class TestInlineReadingKeepsTheSocketLockShort:
     ) -> None:
         link = _linked(display, listening=False)
         querying = Call(lambda: link.desk.asks().query("slow", timeout=5.0))
-        display.peer.read(1)
+        (request,) = display.peer.read(1)
+        assert isinstance(request, QueryRequest)
 
         probe = Call(lambda: link.desk.asks().ping(timeout=3.0))
         (sent,) = display.peer.read(1, timeout=0.5)
 
         assert isinstance(sent, PingMessage), "the wait held the socket lock in select"
-        display.peer.send(PongMessage(ts=sent.ts), QueryResponse(method="slow"))
+        display.peer.send(PongMessage(ts=sent.ts), request.answered({}))
         assert probe.wait()
         assert querying.wait()
         link.close()
@@ -805,15 +807,6 @@ class TestEveryRetirementReachesTheRegistry:
         registry, link = self._registry(display)
         display.peers[0].close()
         assert until(lambda: not link.is_connected)
-
-        self._redialed(display, registry)
-
-        assert reading_of(link).has_listener
-        link.close()
-
-    def test_a_query_that_times_out(self, display: Display) -> None:
-        registry, link = self._registry(display)
-        assert link.desk.asks().query("m", timeout=0.1) is None
 
         self._redialed(display, registry)
 
@@ -894,17 +887,6 @@ class TestWhoEndedADialIsWhatARetiredSenderLearns:
             dial.send(PingMessage(ts=1.0))
         assert not isinstance(caught.value, HubRetiredError)
 
-    def test_a_dial_a_query_timeout_retired_reports_the_hub_retired_it(
-        self, display: Display
-    ) -> None:
-        link = _linked(display)
-        dial = generation_of(link)
-
-        assert link.desk.asks().query("m", timeout=0.1) is None
-
-        with pytest.raises(HubRetiredError):
-            dial.send(PingMessage(ts=1.0))
-
     def test_a_dial_a_skewed_reply_retired_reports_the_hub_retired_it(
         self, display: Display
     ) -> None:
@@ -951,25 +933,6 @@ class TestAPeerThatStopsReading:
         assert time.monotonic() - began < 5.0
         assert isinstance(showing.error, OSError)
         assert isinstance(pinging.error, OSError)
-
-
-class TestRegistryLocksAreNotHeldUnderTheModelsLocks:
-    def test_a_query_timeout_retires_without_calling_the_registry(
-        self, display: Display, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        registry = ClientRegistry()
-        link = DisplayLink(display, recv_timeout=3.0)
-        registry._client = link
-        registry.asks()
-
-        def forbidden() -> None:
-            pytest.fail("the retire went through ClientRegistry.drop() under a lock")
-
-        monkeypatch.setattr(registry, "drop", forbidden)
-
-        assert link.desk.asks().query("m", timeout=0.1) is None
-        assert not link.is_connected
-        link.close()
 
 
 class TestConnectCoordinatesTheDialAndItsListener:

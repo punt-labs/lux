@@ -23,7 +23,11 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.raw_frame import RawFrame
-    from punt_lux.wire.model import Message, RemoteEventHandlerInvocation
+    from punt_lux.wire.model import (
+        Message,
+        QueryRequest,
+        RemoteEventHandlerInvocation,
+    )
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.stream.frames import Frame
 
@@ -89,9 +93,11 @@ class Handoff:
         """Offer one interaction to the Hub that ``hub_token`` names."""
         self._outbox.post(Interaction(key, hub_token, event))
 
-    def post_screenshot(self, generation: ClientGeneration, frame: RawFrame) -> None:
-        """Hand a frame read for ``generation`` over to be encoded and sent."""
-        self._outbox.post(ScreenshotCaptured(generation, frame))
+    def post_screenshot(
+        self, generation: ClientGeneration, request: QueryRequest, frame: RawFrame
+    ) -> None:
+        """Hand the frame read for ``request`` over to be encoded and sent."""
+        self._outbox.post(ScreenshotCaptured(generation, request, frame))
 
     def want_terminal(self, hub: HubId, link_id: int, *, has_replicas: bool) -> None:
         """Ask the connection thread to dial the terminal daemon as ``link_id``."""

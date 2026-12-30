@@ -27,7 +27,12 @@ from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.display.connection.raw_frame import RawFrame
 from punt_lux.display.connection.screenshot_captured import ScreenshotCaptured
 from punt_lux.display.connection.wake_gate import WakeGate
-from punt_lux.wire.model import Message, PongMessage, RemoteEventHandlerInvocation
+from punt_lux.wire.model import (
+    Message,
+    PongMessage,
+    QueryRequest,
+    RemoteEventHandlerInvocation,
+)
 from tests.display.connection.connection_harness import (
     HUB,
 )
@@ -179,7 +184,8 @@ def test_a_terminal_request_goes_to_the_terminal_link(setup: _Setup) -> None:
 
 
 def test_a_captured_screenshot_goes_to_the_screenshot_encoder(setup: _Setup) -> None:
-    captured = ScreenshotCaptured(ClientGeneration(1), RawFrame(1, 1, bytes(4)))
+    asked = QueryRequest(id=1, method="screenshot")
+    captured = ScreenshotCaptured(ClientGeneration(1), asked, RawFrame(1, 1, bytes(4)))
     setup.outbox.post(captured)
     setup.applier.apply(0.0)
     setup.screenshots.submit.assert_called_once_with(captured)

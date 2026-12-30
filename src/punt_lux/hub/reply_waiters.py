@@ -48,7 +48,11 @@ class ReplyWaiters:
     # PY-TS-14 OK: None while no ping is in flight; at most one is, and it names it.
     _ping: Pending[float, PongMessage] | None
     # PY-TS-14 OK: None while no query is in flight.
-    _query: Pending[None, QueryResponse] | None
+    _query: Pending[int, QueryResponse] | None
+    # The first and last query numbers sent on this dial, zero until one is: an
+    # answer between them is late, any other was never asked for.
+    _first_query: int
+    _last_query: int
     # PY-TS-14 OK: None while nobody waits for the ledger to empty.
     _drained: Pending[None, AcceptedMessage] | None
     _waiting: set[object]  # tickets a caller still waits on
@@ -58,6 +62,8 @@ class ReplyWaiters:
         "_cond",
         "_drained",
         "_end",
+        "_first_query",
+        "_last_query",
         "_ping",
         "_query",
         "_waiting",
@@ -69,6 +75,8 @@ class ReplyWaiters:
         self._end = end
         self._ping = None
         self._query = None
+        self._first_query = 0
+        self._last_query = 0
         self._drained = None
         self._waiting = set()
         self._answers = {}
@@ -84,12 +92,14 @@ class ReplyWaiters:
             self._waiting.add(pending)
         return pending
 
-    def expect_query(self) -> Pending[None, QueryResponse]:
-        """Record the query in flight; the next query response answers it."""
-        pending = Pending(None, QueryResponse)
+    def expect_query(self, number: int) -> Pending[int, QueryResponse]:
+        """Record query ``number`` in flight; only its echo answers it."""
+        pending = Pending(number, QueryResponse)
         with self._cond:
             self._require_live_locked()
             self._require_free(self._query, "a query")
+            self._first_query = self._first_query or number
+            self._last_query = number
             self._query = pending
             self._waiting.add(pending)
         return pending
@@ -160,15 +170,21 @@ class ReplyWaiters:
         self._ping = None
 
     def deliver_query_locked(self, response: QueryResponse) -> None:
-        """Answer the query in flight; none in flight is a skewed stream."""
+        """Answer the query in flight if ``response`` echoes its number.
+
+        A number this dial has sent and no longer waits on is dropped; one it
+        never sent is a skewed stream.
+        """
         self._require_held()
         query = self._query
-        if query is None:
-            what = response.method
-            msg = f"query response for {what!r} arrived with none in flight"
+        if query is not None and query.key == response.id:
+            self._hand_over_locked(query, response)
+            self._query = None
+            return
+        if not 0 < self._first_query <= response.id <= self._last_query:
+            msg = f"query response {response.id} for a query this dial never sent"
             raise ReplyOutOfOrderError(msg)
-        self._hand_over_locked(query, response)
-        self._query = None
+        logger.debug("dropping the late answer to query %d", response.id)
 
     def ledger_emptied_locked(self, accepted: AcceptedMessage) -> None:
         """Answer the wait for the ledger to empty, if there is one."""
@@ -209,7 +225,7 @@ class ReplyWaiters:
     @staticmethod
     def _require_free(
         slot: Pending[float, PongMessage]
-        | Pending[None, QueryResponse]
+        | Pending[int, QueryResponse]
         | Pending[None, AcceptedMessage]
         | None,  # PY-TS-14 OK: None is a free slot
         what: str,

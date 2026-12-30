@@ -33,18 +33,22 @@ from tests.link_access import shown
 
 class TestQueryProtocol:
     def test_query_request_defaults(self) -> None:
-        msg = QueryRequest(method="get_display_info")
+        msg = QueryRequest(id=1, method="get_display_info")
         assert msg.type == "query_request"
         assert msg.method == "get_display_info"
         assert msg.params == {}
 
     def test_query_request_with_params(self) -> None:
-        msg = QueryRequest(method="inspect_scene", params={"scene_id": "s1"})
+        msg = QueryRequest(id=1, method="inspect_scene", params={"scene_id": "s1"})
         assert msg.params == {"scene_id": "s1"}
 
     def test_query_request_roundtrip(self) -> None:
-        original = QueryRequest(method="inspect_scene", params={"scene_id": "test"})
+        original = QueryRequest(
+            id=7, method="inspect_scene", params={"scene_id": "test"}
+        )
         d = message_to_dict(original)
+        assert message_from_dict(d) == original
+        assert d["id"] == 7
         assert d["type"] == "query_request"
         assert d["method"] == "inspect_scene"
         assert d["params"] == {"scene_id": "test"}
@@ -54,20 +58,32 @@ class TestQueryProtocol:
         assert restored.params == {"scene_id": "test"}
 
     def test_query_request_empty_params_omitted(self) -> None:
-        original = QueryRequest(method="list_scenes")
+        original = QueryRequest(id=1, method="list_scenes")
         d = message_to_dict(original)
         assert d["type"] == "query_request"
         assert d["method"] == "list_scenes"
         assert "params" not in d
 
     def test_query_request_from_dict_missing_params(self) -> None:
-        d: dict[str, Any] = {"type": "query_request", "method": "list_scenes"}
+        d: dict[str, Any] = {"type": "query_request", "id": 1, "method": "list_scenes"}
         msg = message_from_dict(d)
         assert isinstance(msg, QueryRequest)
         assert msg.params == {}
 
+    @pytest.mark.parametrize("kind", ["query_request", "query_response"])
+    def test_a_query_message_without_a_number_is_refused(self, kind: str) -> None:
+        with pytest.raises(KeyError, match="id"):
+            message_from_dict({"type": kind, "method": "m"})
+
+    @pytest.mark.parametrize("number", [None, "1", 1.0, True])
+    def test_a_query_number_that_is_not_a_whole_number_is_refused(
+        self, number: object
+    ) -> None:
+        with pytest.raises(ValueError, match="whole number"):
+            message_from_dict({"type": "query_request", "id": number, "method": "m"})
+
     def test_query_response_defaults(self) -> None:
-        msg = QueryResponse(method="get_display_info")
+        msg = QueryResponse(id=1, method="get_display_info")
         assert msg.type == "query_response"
         assert msg.method == "get_display_info"
         assert msg.result == {}
@@ -75,18 +91,20 @@ class TestQueryProtocol:
 
     def test_query_response_with_result(self) -> None:
         msg = QueryResponse(
+            id=1,
             method="get_display_info",
             result={"backend": "opengl3", "fps": 60.0},
         )
         assert msg.result == {"backend": "opengl3", "fps": 60.0}
 
     def test_query_response_with_error(self) -> None:
-        msg = QueryResponse(method="unknown", error="Unknown method: unknown")
+        msg = QueryResponse(id=1, method="unknown", error="Unknown method: unknown")
         assert msg.error == "Unknown method: unknown"
         assert msg.result == {}
 
     def test_query_response_roundtrip(self) -> None:
         original = QueryResponse(
+            id=1,
             method="get_display_info",
             result={"backend": "opengl3", "pid": 12345},
         )
@@ -103,7 +121,7 @@ class TestQueryProtocol:
 
     def test_query_response_error_roundtrip(self) -> None:
         original = QueryResponse(
-            method="bad_method", error="Unknown method: bad_method"
+            id=1, method="bad_method", error="Unknown method: bad_method"
         )
         d = message_to_dict(original)
         assert d["error"] == "Unknown method: bad_method"
@@ -115,6 +133,7 @@ class TestQueryProtocol:
     def test_message_from_dict_recognizes_query_request(self) -> None:
         d: dict[str, Any] = {
             "type": "query_request",
+            "id": 1,
             "method": "list_clients",
             "params": {"verbose": True},
         }
@@ -126,6 +145,7 @@ class TestQueryProtocol:
     def test_message_from_dict_recognizes_query_response(self) -> None:
         d: dict[str, Any] = {
             "type": "query_response",
+            "id": 1,
             "method": "list_clients",
             "result": {"clients": []},
         }
@@ -201,20 +221,11 @@ def _serve_queries(
         send_message(conn, AcceptedMessage(seq=seq))
         if isinstance(msg, QueryRequest):
             if msg.method == "echo":
-                resp = QueryResponse(
-                    method=msg.method,
-                    result={"echo": msg.params},
-                )
+                resp = msg.answered({"echo": msg.params})
             elif msg.method == "error_test":
-                resp = QueryResponse(
-                    method=msg.method,
-                    error="deliberate test error",
-                )
+                resp = msg.failed("deliberate test error")
             else:
-                resp = QueryResponse(
-                    method=msg.method,
-                    result={"handled": True},
-                )
+                resp = msg.answered({"handled": True})
             send_message(conn, resp)
 
 

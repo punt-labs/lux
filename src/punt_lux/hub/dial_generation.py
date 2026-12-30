@@ -263,11 +263,11 @@ class DialGeneration:
         )
 
     @trace
-    def send_query(self, request: QueryRequest) -> Pending[None, QueryResponse]:
+    def send_query(self, request: QueryRequest) -> Pending[int, QueryResponse]:
         """Register the query in flight, then write it; one step under the lock."""
         return self._writer.write(
             request,
-            self._sink.expect_query,
+            lambda: self._sink.expect_query(request.id),
             lambda pending: pending,
             waiter="request",
         )

@@ -126,7 +126,7 @@ def test_a_frame_goes_each_way_over_the_tls_dial(tls: _TlsDisplay) -> None:
         generation.send(PingMessage(ts=1.0))
         assert tls.peer.read(1) == [PingMessage(ts=1.0)]
 
-        tls.peer.send(QueryResponse(method="m", result={"n": 1}))
+        tls.peer.send(QueryResponse(id=1, method="m", result={"n": 1}))
         chunk = None
         for _ in range(30):  # a poll that finds only post-handshake records is None
             chunk = generation.poll_chunk(0.2)
@@ -135,7 +135,7 @@ def test_a_frame_goes_each_way_over_the_tls_dial(tls: _TlsDisplay) -> None:
 
         assert chunk is not None
         assert list(generation.messages(chunk)) == [
-            QueryResponse(method="m", result={"n": 1})
+            QueryResponse(id=1, method="m", result={"n": 1})
         ]
     finally:
         connection.close()
@@ -146,7 +146,8 @@ def test_a_reply_larger_than_one_tls_record_is_read_whole_inline(
 ) -> None:
     link = DisplayLink(tls, recv_timeout=5.0)
     link.connect()
-    big = QueryResponse(method="m", result={"blob": "x" * 200_000})
+    # The link numbers its queries from one, and this is its first.
+    big = QueryResponse(id=1, method="m", result={"blob": "x" * 200_000})
     querying = Call(lambda: link.desk.asks().query("m", timeout=5.0))
     assert isinstance(tls.peer.read(1)[0], QueryRequest)
 
@@ -227,7 +228,7 @@ def test_retiring_a_dial_releases_a_sender_wedged_on_a_tls_socket(
     connection = bare_connection(tls, 5.0)
     connection.open()
     generation = connection.require()
-    blob = QueryRequest(method="x", params={"blob": "x" * (15 * 1024 * 1024)})
+    blob = QueryRequest(id=1, method="x", params={"blob": "x" * (15 * 1024 * 1024)})
     outcome: list[BaseException] = []
 
     def wedge() -> None:
@@ -405,7 +406,7 @@ class TestABoundedWrite:
         _a_tls_peer_that_never_reads(generation)
 
         took, error = _ends_within(
-            _BOUND, lambda: generation.send_query(QueryRequest(method="m"))
+            _BOUND, lambda: generation.send_query(QueryRequest(id=1, method="m"))
         )
 
         assert isinstance(error, UnresponsiveError)

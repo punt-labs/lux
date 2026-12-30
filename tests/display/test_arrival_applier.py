@@ -148,7 +148,7 @@ class TestWhereEachArrivalGoes:
 
     def test_a_question_is_answered_by_the_queries(self) -> None:
         parts = _Parts()
-        request = QueryRequest(method="list_scenes")
+        request = QueryRequest(id=1, method="list_scenes")
 
         parts.applier.apply(QueryAsked(_GEN, request))
 

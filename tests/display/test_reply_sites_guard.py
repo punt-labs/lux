@@ -1,6 +1,6 @@
 """Every reply the display makes reaches ``Handoff.reply``, found structurally.
 
-The Hub matches a reply to its request by order, so a reply the render thread makes
+A Hub waits on each reply it is owed, so a reply the render thread makes
 must go to the connection thread, which sends it or ends the connection, and must
 never be built and dropped. The render thread has one door for replies,
 ``Handoff.reply``, and one for interactions, ``Handoff.offer``; it never writes a byte
@@ -19,11 +19,13 @@ pass by checking nothing.
 from __future__ import annotations
 
 import ast
+import inspect
 from pathlib import Path
 from typing import Self, final, get_args
 
 import pytest
 
+from punt_lux.wire.model import QueryRequest, QueryResponse
 from punt_lux.wire.model.messages.message_unions import DisplayMessage
 from tests.class_references import ClassReferences, aliased_constructions
 from tools.source_tree import SourceTree
@@ -50,9 +52,18 @@ def _functions(tree: ast.AST) -> list[_Func]:
     ]
 
 
+def _is_a_request(receiver: ast.expr) -> bool:
+    if isinstance(receiver, ast.Attribute):
+        return receiver.attr == "request"
+    return isinstance(receiver, ast.Name) and receiver.id == "request"
+
+
 def _callee(call: ast.Call) -> str:
     fn = call.func
     if isinstance(fn, ast.Attribute):
+        # ``answered`` and ``failed`` are common words; only a request's build a reply.
+        if fn.attr in _QUERY_BUILDERS and not _is_a_request(fn.value):
+            return ""
         return fn.attr
     return fn.id if isinstance(fn, ast.Name) else ""
 
@@ -75,6 +86,8 @@ class ReplyMakers:
     def __new__(cls, replies: frozenset[str], sources: dict[str, str]) -> Self:
         self = super().__new__(cls)
         makers = set(replies)
+        if QueryResponse.__name__ in replies:
+            makers |= _QUERY_BUILDERS
         # Each module's own spellings of a reply class count as makers in that module.
         modules = [
             (
@@ -279,6 +292,22 @@ def _constructions_of(source: str, name: str) -> int:
     return ClassReferences(source, name).constructions()
 
 
+# A query builds its own answers, so a call of one of these makes a reply too.
+_QUERY_BUILDERS = frozenset(
+    name
+    for name, member in vars(QueryRequest).items()
+    if inspect.isfunction(member)
+    and inspect.signature(member).return_annotation == QueryResponse.__name__
+)
+
+
+def _asks_a_query_to_answer(source: str) -> bool:
+    return any(
+        isinstance(n, ast.Call) and _callee(n) in _QUERY_BUILDERS
+        for n in ast.walk(ast.parse(source))
+    )
+
+
 def _reply_names(sources: dict[str, str]) -> frozenset[str]:
     wire = {cls.__name__ for cls in get_args(DisplayMessage)}
     built = {
@@ -287,6 +316,8 @@ def _reply_names(sources: dict[str, str]) -> frozenset[str]:
         for name in wire
         if _constructions_of(source, name)
     }
+    if any(_asks_a_query_to_answer(source) for source in sources.values()):
+        built.add(QueryResponse.__name__)
     events = {
         name
         for name in wire
@@ -321,6 +352,17 @@ class TestEveryReplySiteGoesThroughReplyToClient:
         ]
 
         assert offenders == []
+
+
+class TestAQueryAnswerThatIsDroppedIsFound:
+    def test_an_answer_a_request_built_and_nobody_sent(self) -> None:
+        planted = "def f(request):\n    request.answered({})\n"
+        replies = _reply_names(_display_sources(with_connection=True))
+        scan = ReplySiteScan(replies, ReplyMakers(replies, _display_sources()).names)
+
+        assert scan.violations(planted, "planted") == [
+            "planted.f: answered is made and never replied"
+        ]
 
 
 class TestTheDoorsHaveOneOwner:

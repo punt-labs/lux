@@ -216,6 +216,10 @@
   used to close them all. Lux now waits about 30 seconds, as the operating system
   does, and what you typed or clicked meanwhile arrives when the network does.
   Update the Hub and the Display.
+- A slow screenshot fails on its own. One that took longer than its limit, as on a
+  busy machine with the Lux window covered, used to break the connection to the
+  window, so every terminal and window dropped out and came back. Update the Hub
+  and the Display together for protocol 0.19.
 - `lux hub install`, `lux display install` and `lux terminal install` work when
   Lux came from Homebrew. They looked for Lux's programs only in `~/.local/bin`;
   now they look there first and then on your PATH. You need not install the
