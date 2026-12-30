@@ -62,6 +62,7 @@ stages:
     description: "Build the ratified design, test first"
     inputs_from: decide
     write_set:
+      - "DESIGN.md"
       - "{target}"
       - "tests/"
     context: >-
