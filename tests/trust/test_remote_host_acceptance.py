@@ -105,6 +105,7 @@ def _enroll(host_a_dir: Path, host_b_dir: Path, port: int) -> None:
         try:
             assert accept.stderr is not None
             assignment, _, *join = _invitation(accept.stderr)
+            assert join[2::2] == ["--ca-fingerprint", "--ca"]
             name, token = assignment.split("=", 1)
             _trust(
                 *join,

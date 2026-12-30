@@ -3,6 +3,8 @@ package enroll
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -38,7 +40,7 @@ func TestRemoteEnrollmentPreservesLocalTrust(t *testing.T) {
 	hub := NewStore(t.TempDir())
 	joined, err := hub.Join(ctx, JoinOptions{
 		Addr: net.JoinHostPort("localhost", tcpPort(t, ready.Addr)), Token: ready.Token,
-		CAFingerprint: ready.CAFingerprint, Host: "remote-hub.test",
+		CA: ready.CA, CAFingerprint: ready.CAFingerprint, Host: "remote-hub.test",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +109,7 @@ func TestRemoteEnrollmentRejectsUntrustedRequests(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			hub := NewStore(t.TempDir())
 			_, err := hub.Join(t.Context(), JoinOptions{
-				Addr: ready.Addr, Token: tc.token, CAFingerprint: tc.pin, Host: "remote-hub.test",
+				Addr: ready.Addr, Token: tc.token, CA: ready.CA, CAFingerprint: tc.pin, Host: "remote-hub.test",
 			})
 			if err == nil || !strings.Contains(err.Error(), tc.message) {
 				t.Fatalf("expected %q, got %v", tc.message, err)
@@ -123,6 +125,49 @@ func TestRemoteEnrollmentRejectsUntrustedRequests(t *testing.T) {
 	}
 	if len(approvals) != 1 || <-approvals != "remote-hub.test" {
 		t.Fatal("an unauthenticated request reached approval")
+	}
+}
+
+func TestJoinRejectsInvalidCAWithoutDialing(t *testing.T) {
+	ca, err := newAuthority("test", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := fingerprint(ca.cert.Raw)
+	for _, tc := range []struct{ name, encoded, pin, field string }{
+		{"missing", "", pin, "ca"},
+		{"invalid base64", "!", pin, "ca"},
+		{"invalid DER", "YQ==", pin, "ca"},
+		{"fingerprint mismatch", base64.StdEncoding.EncodeToString(ca.cert.Raw), fingerprint(nil), "ca-fingerprint"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := NewStore(t.TempDir()).Join(t.Context(), JoinOptions{
+				Addr: "127.0.0.1:1", Token: strings.Repeat("0", 64), CA: tc.encoded, CAFingerprint: tc.pin, Host: "hub.test",
+			})
+			var validation *ValidationError
+			if !errors.As(err, &validation) || validation.Field != tc.field {
+				t.Errorf("expected validation error for %s before dialing, got %v", tc.field, err)
+			}
+		})
+	}
+}
+
+func TestJoinChecksEnrollmentServerHostname(t *testing.T) {
+	display, _ := initDisplay(t)
+	ready, _ := startAccept(t, display, AcceptOptions{
+		Host: loopbackHost,
+		Approve: func(_, _ string) (bool, error) {
+			t.Error("request reached approval without hostname verification")
+			return false, nil
+		},
+	})
+	_, err := NewStore(t.TempDir()).Join(t.Context(), JoinOptions{
+		Addr: net.JoinHostPort("localhost", tcpPort(t, ready.Addr)), Token: ready.Token,
+		CA: ready.CA, CAFingerprint: ready.CAFingerprint, Host: "hub.test",
+	})
+	var hostname x509.HostnameError
+	if !errors.As(err, &hostname) {
+		t.Errorf("expected TLS hostname error, got %v", err)
 	}
 }
 
@@ -157,7 +202,7 @@ func TestUnapprovedEnrollmentDoesNotChangeDisplay(t *testing.T) {
 				ready, done := startAccept(t, display, opts)
 				assertUnchanged()
 				_, err := NewStore(t.TempDir()).Join(ctx, JoinOptions{
-					Addr: ready.Addr, Token: ready.Token, CAFingerprint: ready.CAFingerprint, Host: "hub.test",
+					Addr: ready.Addr, Token: ready.Token, CA: ready.CA, CAFingerprint: ready.CAFingerprint, Host: "hub.test",
 				})
 				if err == nil || !strings.Contains(err.Error(), "not approved") {
 					t.Fatalf("join did not report denial: %v", err)

@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -23,6 +24,7 @@ import (
 type JoinOptions struct {
 	Addr          string
 	Token         string
+	CA            string
 	CAFingerprint string
 	Host          string
 	Force         bool
@@ -49,6 +51,10 @@ func (s Store) Join(ctx context.Context, opts JoinOptions) (JoinResult, error) {
 		return JoinResult{}, &ValidationError{"token", "expected 64 hexadecimal digits"}
 	}
 	pin, err := normalizePin("ca-fingerprint", opts.CAFingerprint)
+	if err != nil {
+		return JoinResult{}, err
+	}
+	roots, err := enrollmentRoots(opts.CA, pin)
 	if err != nil {
 		return JoinResult{}, err
 	}
@@ -81,7 +87,7 @@ func (s Store) Join(ctx context.Context, opts JoinOptions) (JoinResult, error) {
 	if err != nil {
 		return JoinResult{}, fmt.Errorf("creating Hub CSR: %w", err)
 	}
-	reply, err := requestEnrollment(ctx, opts.Addr, target, pin, enrollmentRequest{
+	reply, err := requestEnrollment(ctx, opts.Addr, target, roots, enrollmentRequest{
 		Token: opts.Token, CSR: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csr})),
 	})
 	if err != nil {
@@ -130,14 +136,11 @@ func (s Store) checkJoinTargets(ctx context.Context, result JoinResult, force bo
 	return checkTargets(ctx, force, result.KeyPath, result.CertPath, result.CACertPath, result.ConfigPath)
 }
 
-func requestEnrollment(ctx context.Context, addr, target, pin string, message enrollmentRequest) (enrollmentReply, error) {
+func requestEnrollment(ctx context.Context, addr, target string, roots *x509.CertPool, message enrollmentRequest) (enrollmentReply, error) {
 	transport := &http.Transport{TLSClientConfig: &tls.Config{
 		MinVersion: tls.VersionTLS13,
-		// The private CA arrives in the handshake and is authenticated by the invitation pin below.
-		InsecureSkipVerify: true,
-		VerifyPeerCertificate: func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
-			return verifyEnrollmentPeer(rawCerts, target, pin)
-		},
+		RootCAs:    roots,
+		ServerName: target,
 	}}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{
@@ -176,38 +179,21 @@ func requestEnrollment(ctx context.Context, addr, target, pin string, message en
 	return reply, nil
 }
 
-func verifyEnrollmentPeer(rawCerts [][]byte, target, pin string) error {
-	if len(rawCerts) < 2 {
-		return errors.New("enrollment server did not send its certificate and CA")
+func enrollmentRoots(encoded, pin string) (*x509.CertPool, error) {
+	der, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(der) == 0 {
+		return nil, &ValidationError{"ca", "expected a base64-encoded CA certificate from the Display invitation"}
 	}
-	leaf, err := x509.ParseCertificate(rawCerts[0])
-	if err != nil {
-		return fmt.Errorf("parsing enrollment server certificate: %w", err)
+	ca, err := x509.ParseCertificate(der)
+	if err != nil || !ca.IsCA {
+		return nil, &ValidationError{"ca", "expected a DER CA certificate"}
 	}
-	roots, intermediates := x509.NewCertPool(), x509.NewCertPool()
-	pinned := false
-	for _, raw := range rawCerts[1:] {
-		cert, err := x509.ParseCertificate(raw)
-		if err != nil {
-			return fmt.Errorf("parsing enrollment server chain: %w", err)
-		}
-		if cert.IsCA && fingerprint(raw) == pin {
-			roots.AddCert(cert)
-			pinned = true
-		} else {
-			intermediates.AddCert(cert)
-		}
+	if fingerprint(der) != pin {
+		return nil, &ValidationError{"ca-fingerprint", "invitation CA fingerprint does not match the expected fingerprint"}
 	}
-	if !pinned {
-		return &ValidationError{"ca-fingerprint", "enrollment server CA fingerprint does not match"}
-	}
-	if leaf.IsCA {
-		return errors.New("enrollment server must present a leaf certificate")
-	}
-	if _, err := leaf.Verify(x509.VerifyOptions{DNSName: target, Roots: roots, Intermediates: intermediates}); err != nil {
-		return fmt.Errorf("verifying enrollment server identity: %w", err)
-	}
-	return nil
+	roots := x509.NewCertPool()
+	roots.AddCert(ca)
+	return roots, nil
 }
 
 func verifyEnrollmentReply(reply enrollmentReply, pin, host string, publicKey *ecdsa.PublicKey) (*x509.Certificate, *x509.Certificate, error) {

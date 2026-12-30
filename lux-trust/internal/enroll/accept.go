@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,7 @@ type AcceptOptions struct {
 type AcceptInfo struct {
 	Addr          string
 	Token         string
+	CA            string
 	CAFingerprint string
 	JoinCommand   string
 }
@@ -141,9 +143,10 @@ func serveEnrollment(ctx context.Context, server *http.Server, listener net.List
 		}
 		inviteAddr := net.JoinHostPort(handler.prepared.endpoint.Host, port)
 		pin := handler.prepared.caFingerprint
+		ca := base64.StdEncoding.EncodeToString(handler.prepared.ca.cert.Raw)
 		if err := ready(AcceptInfo{
-			Addr: addr, Token: handler.token, CAFingerprint: pin,
-			JoinCommand: fmt.Sprintf("LUX_TRUST_TOKEN=%s lux-trust join %q --ca-fingerprint %s", handler.token, inviteAddr, pin),
+			Addr: addr, Token: handler.token, CA: ca, CAFingerprint: pin,
+			JoinCommand: fmt.Sprintf("LUX_TRUST_TOKEN=%s lux-trust join %q --ca-fingerprint %s --ca %s", handler.token, inviteAddr, pin, ca),
 		}); err != nil {
 			return AcceptResult{}, fmt.Errorf("reporting enrollment invitation: %w", err)
 		}

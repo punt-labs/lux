@@ -71,7 +71,7 @@ func promptApproval(input io.Reader, output io.Writer, host, pin string) (bool, 
 func joinCommand(opts *options) *cobra.Command {
 	var config enroll.JoinOptions
 	cmd := &cobra.Command{
-		Use:   "join <addr> --ca-fingerprint <sha256:hex>",
+		Use:   "join <addr> --ca-fingerprint <sha256:hex> --ca <base64>",
 		Short: "Enroll this Hub using an invitation from the Display",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -95,6 +95,7 @@ func joinCommand(opts *options) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&config.Token, "token", "", "one-time token (overrides LUX_TRUST_TOKEN)")
+	cmd.Flags().StringVar(&config.CA, "ca", "", "base64-encoded DER CA certificate from the Display invitation (required)")
 	cmd.Flags().StringVar(&config.CAFingerprint, "ca-fingerprint", "", "CA fingerprint from the Display invitation (required)")
 	cmd.Flags().StringVar(&config.Host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")
 	cmd.Flags().BoolVar(&config.Force, "force", false, "replace existing remote Hub credentials")
