@@ -209,11 +209,10 @@ class DisplayConnection:
         takes the ledger, never this call. Returns whether this call recorded the end
         or made the request first.
         """
-        # One hold, so no settle can queue the death before the stall is listed.
         with self._state_lock:
             if self._current is None or self._current.generation is not generation:
                 return False
-            won = self._record_end(generation, cause)
+            won = generation.request_hub() if cause == "hub" else generation.end(cause)
         self._ask_settle(generation, cause)
         return won
 
@@ -227,7 +226,6 @@ class DisplayConnection:
             if self._current is None or self._current.generation is not generation:
                 return False
             won = generation.end_by_writer(cause)
-            self._note_stall(generation, cause, won=won)
         # The settle is asked with the cause that stands, not the writer's own when it
         # lost: a Hub request pending is the Hub's end, and nothing may record over it.
         standing = cause if won else generation.closing
@@ -236,21 +234,6 @@ class DisplayConnection:
             raise UnendedDialError(msg)
         self._ask_settle(generation, standing)
         return won
-
-    def _record_end(self, generation: DialGeneration, cause: RetireCause) -> bool:
-        """Record or request ``generation``'s end; the state lock is held."""
-        if cause == "hub":
-            return generation.request_hub()
-        won = generation.end(cause)
-        self._note_stall(generation, cause, won=won)
-        return won
-
-    def _note_stall(
-        self, generation: DialGeneration, cause: RetireCause, *, won: bool
-    ) -> None:
-        """List a dial this end gave up as silent; the state lock is held."""
-        if won and cause == "unresponsive":
-            self._stalls.note(generation.ref)
 
     def take_deaths(self) -> DeathQueue:
         """Hand over the queue of deaths not yet charged, once: its holder charges.
@@ -285,6 +268,10 @@ class DisplayConnection:
                 self._last = generation
                 is_ours = True
                 settlement = generation.mark_closed(cause)
+                # Every end passes here, whoever met it first: listed before the
+                # death is queued, so it is held until someone has judged the dial.
+                if settlement.cause == "unresponsive":
+                    self._stalls.note(generation.ref)
                 blamed = self._suspects.drop_unread(
                     settlement, generation.process, self._stalls.accepted
                 )

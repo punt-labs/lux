@@ -100,7 +100,7 @@ class DialReader:
                     if self._read_ended(exc):
                         # Recorded the moment the reader learns of it, before it
                         # drains: a Hub request arriving now cannot make it the Hub's.
-                        generation.end("display")
+                        generation.end(generation.failure_cause(exc))
                     else:
                         # A stop or a close the read raced: the settle needs a cause
                         # or a request to start from, or it has nothing to decide.
@@ -116,10 +116,10 @@ class DialReader:
         return None
 
     def _read_ended(self, exc: Exception) -> bool:
-        """Say why a read ended; whether the display ended it.
+        """Say why a read ended; whether the far end or the network ended it.
 
         A deliberate close (the Hub's own, or a dial retired under the read) is
-        not the display's doing and not a break.
+        neither, and not a break.
         """
         endpoint = self._generation.endpoint
         if self._stopping.is_set() or self._generation.is_closed:

@@ -423,6 +423,10 @@ def remote(
     """A remote Display, dialed by the registry instead of the local socket."""
     # The shortened keepalive would otherwise look like a Display refusing the Hub.
     monkeypatch.setattr("punt_lux.hub.cross_host_connector._SOON_SECONDS", 0.0)
+    # Still longer than the write deadline, so the link is judged as a direct one.
+    monkeypatch.setattr(
+        "punt_lux.kernel.connection_timing._DIRECT_PATIENCE_SECONDS", 0.5
+    )
     poison, crashes = request.param
     authority = CertificateAuthority.create()
     served = _RemoteDisplay(

@@ -1,0 +1,100 @@
+mission_id: m-2026-12-30-004
+status: escalated
+type: implement
+created_at: "2026-12-30T04:13:09Z"
+updated_at: "2026-12-30T04:14:54Z"
+closed_at: "2026-12-30T04:14:54Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-30T04:13:09Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2825
+write_set:
+    - src/punt_lux/display/connection/client_writer.py
+    - tests/display/connection/test_client_writer.py
+success_criteria:
+    - A reply that takes longer than the patience to leave on a direct link, moving all the while, is delivered whole
+    - A peer that takes nothing for the whole patience is still severed
+    - A local link sends exactly as before
+budget:
+    rounds: 1
+    reflection_after_each: false
+    minutes: 20
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2825. Worktree: <repo>/.claude/worktrees/slow-wifi, branch fix/slow-wifi-2.
+    cd there first; you start elsewhere.
+
+    ClientWriter.flush hands the socket everything it has buffered. A non-blocking TLS send reports nothing
+    until all it was given is out, so a large reply on a slow direct link shows no progress and is_stuck turns
+    true while bytes are still leaving. The Hub side had the same fault: see SocketLine.send and commit
+    aea7dd5a4, which hands TLS one 16384-byte record at a time. Reproduce it first with a real TLS socket pair
+    whose far end reads slowly, with a patience of a fraction of a second, and save the failing output. If it
+    does not reproduce, change nothing and say so. Watch one thing: after a TLS send that wanted to wait, the
+    retry must offer the same bytes again, also when append has grown the buffer in between.
+
+    If the write set lacks a file you need, submit verdict escalate and name it. Make edits only with the Edit
+    and Write tools. One commit. The commit hook needs make update-oo update-coupling staged once check-oo and
+    check-coupling are clean. CHANGELOG.md, DESIGN.md, docs/architecture/system.tex and
+    docs/guide-remote-display.md hold the leader's edits: never stage them.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

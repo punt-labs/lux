@@ -1,0 +1,81 @@
+results:
+    - mission: m-2026-12-30-002
+      round: 1
+      created_at: "2026-12-30T01:45:54Z"
+      author: rmh
+      verdict: escalate
+      confidence: 1
+      files_changed:
+        - path: tests/integration/test_slow_network_link.py
+          added: 408
+          removed: 0
+      evidence:
+        - name: 'new integration tests on unfixed code: 5 non-slow cases fail, see .tmp/wifi-before.xml'
+          status: fail
+        - name: idle 6 s pause on unfixed code redials, see .tmp/wifi-before-idle.xml
+          status: fail
+      open_questions:
+        - A Bash call running an inline Python script to apply the source edits was denied. May the same edits be made with the Edit tool?
+      prose: |
+        No source file changed and nothing is committed. The test file is untracked.
+        The design, the limits found and the doubts are in .tmp/report-wifi.md.
+        The first-commit and failing-to-passing criteria are not met.
+    - mission: m-2026-12-30-002
+      round: 2
+      created_at: "2026-12-30T03:06:17Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/kernel/connection_timing.py
+          added: 43
+          removed: 2
+        - path: src/punt_lux/display/connection/client_writer.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/connection/connection_loop.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/hub/dial_generation.py
+          added: 28
+          removed: 5
+        - path: src/punt_lux/hub/dial_socket.py
+          added: 10
+          removed: 2
+        - path: src/punt_lux/hub/dial_writer.py
+          added: 32
+          removed: 19
+        - path: src/punt_lux/hub/display_requests.py
+          added: 5
+          removed: 1
+        - path: src/punt_lux/hub/socket_line.py
+          added: 91
+          removed: 16
+        - path: tests/display/connection/test_client_writer.py
+          added: 19
+          removed: 0
+        - path: tests/hub/test_link_patience.py
+          added: 112
+          removed: 0
+        - path: tests/integration/test_slow_network_link.py
+          added: 614
+          removed: 0
+        - path: tests/wire/model/test_socket_line.py
+          added: 6
+          removed: 0
+        - path: tests/wire/model/test_tls_generation.py
+          added: 18
+          removed: 5
+      evidence:
+        - name: 'new integration and unit tests, fixed code: 20 passed, .tmp/wifi-hub-after.xml'
+          status: pass
+        - name: ruff, mypy on changed files, check-oo, check-coupling, check-suppressions
+          status: pass
+        - name: 'test_slow_display_survives.py, outside the write set: 18 hang cases fail'
+          status: fail
+      open_questions:
+        - May tests/integration/test_slow_display_survives.py be edited to switch patience off in its remote fixture?
+      prose: |
+        Commits fff9f4e90 and fe5a984b4, not pushed. The design, limits, click and
+        caller behaviour, failing and passing output and doubts are in
+        .tmp/report-wifi.md.
