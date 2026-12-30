@@ -75,8 +75,8 @@ type enrollmentHandler struct {
 
 // Accept serves one explicitly approved enrollment request over pinned TLS.
 func (s Store) Accept(ctx context.Context, opts AcceptOptions) (result AcceptResult, err error) {
-	if !validDisplayHost(opts.Host) {
-		return AcceptResult{}, &ValidationError{"host", "use an IP address or DNS hostname"}
+	if err := validateDisplayBindHost(opts.Host); err != nil {
+		return AcceptResult{}, err
 	}
 	if opts.EnrollPort != 0 && !validLocalPort(opts.EnrollPort) {
 		return AcceptResult{}, &ValidationError{"enroll-port", "use a port in 0-65535"}

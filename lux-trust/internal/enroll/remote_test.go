@@ -237,6 +237,11 @@ func TestPrepareRemoteValidatesEndpoint(t *testing.T) {
 	}{
 		{"", 0, "host"},
 		{"https://display.test", 0, "host"},
+		{"8.8.8.8", 0, "host"},
+		{"0.0.0.0", 0, "host"},
+		{"2001:4860::1", 0, "host"},
+		{"::", 0, "host"},
+		{"169.254.1.2", 0, "host"},
 		{"display.test", 65536, "port"},
 	} {
 		_, err := display.PrepareRemote(t.Context(), bad.host, bad.port)
@@ -247,6 +252,20 @@ func TestPrepareRemoteValidatesEndpoint(t *testing.T) {
 	}
 	if _, err := os.Stat(display.path(displayFile)); !os.IsNotExist(err) {
 		t.Errorf("invalid endpoint saved configuration: %v", err)
+	}
+}
+
+func TestAcceptValidatesDisplayBindHostBeforeListening(t *testing.T) {
+	display, _ := initDisplay(t)
+	_, err := display.Accept(t.Context(), AcceptOptions{Host: "0.0.0.0"})
+	var validation *ValidationError
+	if !errors.As(err, &validation) || validation.Field != "host" {
+		t.Errorf("unspecified IP must be rejected: %v", err)
+	}
+	for _, host := range []string{"127.0.0.2", "10.0.0.1", "172.31.0.1", "192.168.0.1", "100.127.0.1", "::1", "fd00::1", "display.test"} {
+		if err := validateDisplayBindHost(host); err != nil {
+			t.Errorf("allowed host %s was rejected: %v", host, err)
+		}
 	}
 }
 
