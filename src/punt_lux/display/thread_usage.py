@@ -27,12 +27,15 @@ class ThreadUsage:
     major_faults: int | None  # None: the platform does not count them per thread
 
     def since(self, earlier: ThreadUsage) -> ThreadUsage:
-        """Return what was used after ``earlier`` was read."""
-        waiting, faults = self.waiting_s, self.major_faults
-        if waiting is not None and earlier.waiting_s is not None:
-            waiting -= earlier.waiting_s
-        if faults is not None and earlier.major_faults is not None:
-            faults -= earlier.major_faults
+        """Return what was used after ``earlier`` was read.
+
+        A figure missing from either reading is missing from the change.
+        """
+        waiting, faults = None, None
+        if self.waiting_s is not None and earlier.waiting_s is not None:
+            waiting = self.waiting_s - earlier.waiting_s
+        if self.major_faults is not None and earlier.major_faults is not None:
+            faults = self.major_faults - earlier.major_faults
         return ThreadUsage(self.running_s - earlier.running_s, waiting, faults)
 
     def describe(self, span_s: float) -> str:
@@ -129,7 +132,8 @@ class ThreadUsageReader:
     def _waiting_s(self) -> float | None:  # None: the platform does not say
         try:
             running_ns, waiting_ns, _slices = self._schedstat.read_text().split()
-        except FileNotFoundError:
+        except OSError:
+            # This runs in the swap callback, where an error closes the window.
             return None
         # A kernel that keeps no scheduling figures prints zeros, and a thread
         # that is reading this has certainly run.

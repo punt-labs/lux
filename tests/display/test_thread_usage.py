@@ -43,6 +43,12 @@ class TestReading:
     ) -> None:
         assert _reader(tmp_path / "absent").read().waiting_s is None
 
+    def test_a_read_that_fails_for_any_system_reason_cannot_give_the_wait(
+        self, tmp_path: Path
+    ) -> None:
+        # A directory stands for any failure other than a missing file.
+        assert _reader(tmp_path).read().waiting_s is None
+
     def test_a_kernel_that_keeps_no_scheduling_figures_cannot_give_the_wait(
         self, tmp_path: Path
     ) -> None:
@@ -80,6 +86,12 @@ class TestTheChangeBetweenTwoReadings:
 
     def test_an_unavailable_figure_stays_unavailable(self) -> None:
         change = ThreadUsage(3.0, None, None).since(ThreadUsage(1.0, 0.5, 4))
+
+        assert change == ThreadUsage(2.0, None, None)
+
+    def test_a_figure_the_earlier_reading_lacks_is_unavailable(self) -> None:
+        # The later running total alone says nothing about the change.
+        change = ThreadUsage(3.0, 2.0, 10).since(ThreadUsage(1.0, None, None))
 
         assert change == ThreadUsage(2.0, None, None)
 

@@ -19,7 +19,7 @@ class _Thread:
 
     now: float
     running: float
-    waiting: float
+    waiting: float | None  # None: the read failed
     faults: int
     process_cpu: float
     process_faults: int
@@ -88,7 +88,7 @@ def test_a_stall_writes_one_line_once_painting_resumes(
 
     thread.now += 13.0
     thread.running += 0.5
-    thread.waiting += 2.0
+    thread.waiting = 2.5
     thread.faults += 4000
     thread.process_cpu += 3.25
     thread.process_faults += 38000
@@ -107,6 +107,21 @@ def test_a_stall_writes_one_line_once_painting_resumes(
             ),
         )
     ]
+
+
+def test_a_stall_after_a_failed_reading_says_the_wait_is_unavailable(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    thread = _Thread()
+    thread.waiting = None
+    log = StallLog(clock=thread.clock, read_usage=thread.read)
+    log.swapped()
+
+    thread.waiting = 900.0
+    thread.now += 5.0
+    log.swapped()
+
+    assert "waiting for a processor unavailable" in caplog.text
 
 
 def test_the_figures_name_the_span_they_cover_which_starts_before_the_gap(
