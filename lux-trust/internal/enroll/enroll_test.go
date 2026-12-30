@@ -27,6 +27,8 @@ func TestDefaultHostname(t *testing.T) {
 	tests := []struct {
 		name        string
 		host        string
+		goos        string
+		address     string
 		hostnameErr error
 		forwardErr  error
 		reverseErr  error
@@ -40,6 +42,13 @@ func TestDefaultHostname(t *testing.T) {
 		{name: "mixed case reverse FQDN", host: "Hub", names: []string{"Hub.Example."}, want: "hub.example", wantLookup: true},
 		{name: "canonical short name", host: "devin-box", names: []string{"localhost"}, want: "localhost", wantLookup: true},
 		{name: "mixed case reverse short name", host: "Hub", names: []string{"LocalHost"}, want: "localhost", wantLookup: true},
+		{name: "macOS loopback aliases", host: "Keble", goos: "darwin", address: "127.0.0.1", names: []string{"localhost.", "Keble."}, want: "keble", wantLookup: true},
+		{name: "macOS system resolver returns only localhost", host: "Keble", goos: "darwin", address: "127.0.0.1", names: []string{"localhost."}, want: "keble", wantLookup: true},
+		{name: "macOS IPv6 loopback", host: "Keble", goos: "darwin", address: "::1", names: []string{"localhost."}, want: "keble", wantLookup: true},
+		{name: "macOS loopback retains FQDN preference", host: "Keble", goos: "darwin", address: "127.0.0.1", names: []string{"localhost.", "keble.example."}, want: "keble.example", wantLookup: true},
+		{name: "macOS reverse zone and localhost", host: "Keble", goos: "darwin", address: "127.0.0.1", names: []string{"1.0.0.127.IN-ADDR.ARPA.", "localhost."}, want: "keble", wantLookup: true},
+		{name: "Linux loopback retains localhost", host: "Hub", goos: "linux", address: "127.0.0.1", names: []string{"localhost.", "Hub."}, want: "localhost", wantLookup: true},
+		{name: "macOS non-loopback retains canonical short name", host: "Hub", goos: "darwin", names: []string{"LocalHost."}, want: "localhost", wantLookup: true},
 		{name: "mixed case fallback", host: "Hub", forwardErr: dnsErr, want: "hub", wantLookup: true},
 		{name: "non-ASCII hostname remains invalid", host: "Kub.example", want: "Kub.example"},
 		{name: "ignore reverse zones", host: "hub", names: []string{"1.0.0.127.IN-ADDR.ARPA.", "1.ip6.arpa.", ""}, want: "hub", wantLookup: true},
@@ -50,16 +59,20 @@ func TestDefaultHostname(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			address := tt.address
+			if address == "" {
+				address = "192.0.2.10"
+			}
 			lookedUp := false
-			got, err := defaultHostname(t.Context(),
+			got, err := defaultHostname(t.Context(), tt.goos,
 				func() (string, error) { return tt.host, tt.hostnameErr },
 				func(_ context.Context, host string) ([]string, error) {
 					lookedUp = true
 					assert.Equal(t, tt.host, host)
-					return []string{"192.0.2.10"}, tt.forwardErr
+					return []string{address}, tt.forwardErr
 				},
 				func(_ context.Context, addr string) ([]string, error) {
-					assert.Equal(t, "192.0.2.10", addr)
+					assert.Equal(t, address, addr)
 					return tt.names, tt.reverseErr
 				},
 			)
@@ -71,7 +84,7 @@ func TestDefaultHostname(t *testing.T) {
 }
 
 func TestDefaultHostnameIgnoresSecondaryAddress(t *testing.T) {
-	got, err := defaultHostname(t.Context(),
+	got, err := defaultHostname(t.Context(), "linux",
 		func() (string, error) { return "hub", nil },
 		func(context.Context, string) ([]string, error) {
 			return []string{"192.0.2.10", "192.0.2.20"}, nil

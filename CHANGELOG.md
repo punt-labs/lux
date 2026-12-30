@@ -211,6 +211,8 @@
 
 ### Fixed
 
+- On Macs that resolve their own hostname to a loopback address, `lux-trust
+  request` uses the machine's name instead of enrolling the Hub as `localhost`.
 - A quickly pressed Ctrl+Shift shortcut is no longer sometimes taken for its
   last key alone, which could send Enter or an arrow to the focused shell, or
   leave a paused terminal paused. Pressing Space before both Ctrl and Shift are
