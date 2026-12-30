@@ -77,9 +77,10 @@ scope this checkout was enabled with, rebuilds it.
 | The whole backlog is stale or unranked, at any time | `groom` |
 | One iteration is ending and the next must be chosen | `iterate` |
 | How it should look or behave is undecided, and a person must see it to rule | `prototype` |
+| A mechanism is uncertain, and throwaway code must prove it before it is designed and built | `prove` |
 | Merged work is ready to publish as a version | `release` |
 | One issue is wanted but lacks acceptance criteria or an estimate, and no open question blocks writing them | `shape` |
-| A mechanism is uncertain, and throwaway code must prove it before it is designed and built | `spike` |
+| One factual question blocks an estimate or a decision, and evidence can answer it | `spike` |
 | What the Display paints is wrong, and the fault can be seen on screen | `visual` |
 | A typo or a one-line fix | none: commit it without a pipeline |
 <!-- pipeline-table:end -->

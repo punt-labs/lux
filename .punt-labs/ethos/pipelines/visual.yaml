@@ -1,7 +1,7 @@
 name: visual
 description: "Change what the Display paints, looking at the screen at every step"
 when: "What the Display paints is wrong, and the fault can be seen on screen"
-ends_with: "The fault gone from the screen, judged by someone other than the implementer"
+ends_with: "A pass or fail verdict on the screen from someone other than the implementer"
 stages:
   - name: reproduce
     archetype: investigate
@@ -43,6 +43,7 @@ stages:
     write_set:
       - ".tmp/visual/{feature}/inspection.md"
     context: >-
+      If you did the implement stage, stop: another specialist must inspect.
       Start your own second Lux from this branch with its own HOME, socket and
       port under /tmp, take your own screenshot of the probe against that
       instance and judge it as a user. Never restart, capture, click or type into
