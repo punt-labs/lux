@@ -1,5 +1,7 @@
 name: spike
 description: "Research and prove an uncertain mechanism with throwaway code before designing it"
+when: "A mechanism is uncertain, and throwaway code must prove it before it is designed and built"
+ends_with: "The proven mechanism designed, built and checked as a user would"
 stages:
   - name: research
     archetype: investigate
@@ -32,7 +34,7 @@ stages:
       - "at least one attempt to break the leading approach is recorded"
       - "every process and registration the spike made is removed"
   - name: design
-    archetype: design
+    archetype: write
     description: "Choose the approach the evidence supports"
     inputs_from: spike
     write_set:
@@ -61,7 +63,7 @@ stages:
       - "make check passes"
       - "first commit within 30 minutes"
   - name: inspect
-    archetype: report
+    archetype: review
     description: "Check the result independently, as a user would"
     inputs_from: implement
     write_set:

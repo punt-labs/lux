@@ -1,8 +1,10 @@
 name: visual
 description: "Change what the Display paints, looking at the screen at every step"
+when: "What the Display paints is wrong, and the fault can be seen on screen"
+ends_with: "The fault gone from the screen, judged by someone other than the implementer"
 stages:
   - name: reproduce
-    archetype: test
+    archetype: investigate
     description: "Capture the fault on unchanged code"
     write_set:
       - ".tmp/visual/{feature}/"
@@ -35,7 +37,7 @@ stages:
       - "make check passes"
       - "first commit within 30 minutes"
   - name: inspect
-    archetype: report
+    archetype: review
     description: "Judge the screen independently"
     inputs_from: implement
     write_set:
