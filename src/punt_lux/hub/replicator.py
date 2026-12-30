@@ -145,6 +145,7 @@ class HubReplicator:
         # death against a lingering in-window tally.
         quarantine.add_quarantine_cleared_observer(self._attribution.clear_tally)
         self._recovery = SendRecovery.pacing_respawns(clients, lifecycle, self._signal)
+        self._recovery.watch(self._sender.stalls)
         self._thread = None
         self._backoff = _BASE_BACKOFF_SECONDS
         # A second, independently-tuned pacer for the never-connected case.
@@ -229,7 +230,7 @@ class HubReplicator:
                 return
 
     def _tick_stability(self) -> None:
-        """Charge any death found while idle, then decay per-episode state.
+        """Judge stalls and charge deaths found while idle; decay per-episode state.
 
         A display that died while nothing was queued leaves its record on the dial;
         charging it here, every tick, means no redial can hide it. The tick reaches
@@ -237,6 +238,7 @@ class HubReplicator:
         the only replicator there is, lives on.
         """
         try:
+            self._recovery.judge_stalls()  # first: a late Display is never charged
             self._sender.charge_deaths()
             self._attribution.exit_isolation_if_stable()
             self._recovery.reset_backoff_if_stable()

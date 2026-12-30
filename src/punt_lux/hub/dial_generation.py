@@ -26,6 +26,7 @@ from punt_lux.hub.connection_closed import (
     UnresponsiveError,
 )
 from punt_lux.hub.dial_identity import DialIdentity
+from punt_lux.hub.dial_ref import DisplayProcess
 from punt_lux.hub.dial_socket import DialSocket, Vitals
 from punt_lux.hub.reply_sink import ReplySink
 from punt_lux.kernel.bounded_send import TornStreamError
@@ -57,7 +58,7 @@ __all__ = ["DialEnds", "DialGeneration"]
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DialEnds:
-    """How a dial reports its own breakage to whoever holds the current dial.
+    """What a dial reports to whoever holds the current dial.
 
     ``retire`` ends it for a reason of the Hub's; ``by_writer`` is a failed write's
     report, which records its cause only when nothing is ending the dial already.
@@ -66,6 +67,7 @@ class DialEnds:
 
     retire: Callable[[DialGeneration, RetireCause], bool]
     by_writer: Callable[[DialGeneration, RetireCause], bool]
+    content_accepted: Callable[[], None] = lambda: None
 
 
 @final
@@ -79,7 +81,15 @@ class DialGeneration:
     _identity: DialIdentity
     # Reports this dial's own breakage to whoever holds the current dial.
     _ends: DialEnds
-    __slots__ = ("_ends", "_identity", "_sink", "_socket", "_writer")
+    _process: DisplayProcess  # read while the socket is open, once
+    __slots__ = (
+        "_ends",
+        "_identity",
+        "_process",
+        "_sink",
+        "_socket",
+        "_writer",
+    )
 
     def __new__(
         cls,
@@ -88,7 +98,8 @@ class DialGeneration:
     ) -> Self:
         self = super().__new__(cls)
         self._ends = ends
-        self._sink = ReplySink()
+        self._process = DisplayProcess.behind(dial.sock)
+        self._sink = ReplySink(ends.content_accepted)
         self._identity = DialIdentity.for_generation(self)
         self._socket = DialSocket(dial, self._sink, require_open=self._require_open)
         self._writer = self._socket.writer(self._write_failed)
@@ -98,6 +109,11 @@ class DialGeneration:
     def connection_id(self) -> str:
         """Name this dial within this Hub process lifetime."""
         return self._identity.name
+
+    @property
+    def process(self) -> DisplayProcess:
+        """The Display process this dial reached."""
+        return self._process
 
     @property
     def unaccepted(self) -> int:

@@ -20,6 +20,7 @@ import pytest
 
 from punt_lux.hub import bounded_ask, socket_line
 from punt_lux.hub.connection_closed import UnresponsiveError
+from punt_lux.hub.dial_ref import UNNAMED, DisplayProcess
 from punt_lux.hub.display_connection import DisplayConnection
 from punt_lux.hub.display_link import DisplayLink
 from punt_lux.hub.drain_result import Drained
@@ -544,3 +545,11 @@ def _wants_to_write(monkeypatch: pytest.MonkeyPatch) -> None:
         raise ssl.SSLWantWriteError("the read needs to write first")
 
     monkeypatch.setattr(ssl.SSLSocket, "recv", recv)
+
+
+def test_a_dial_over_tcp_names_no_process() -> None:
+    with (
+        socket.create_server(("127.0.0.1", 0)) as server,
+        socket.create_connection(server.getsockname()) as client,
+    ):
+        assert DisplayProcess.behind(client) == UNNAMED

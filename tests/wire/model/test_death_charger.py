@@ -11,6 +11,7 @@ from punt_lux.hub.crash_attribution import (
     CrashAttribution,
 )
 from punt_lux.hub.death_charger import DeathCharger
+from punt_lux.hub.death_queue import StallBook
 from punt_lux.hub.dial_death import DialDeath
 from punt_lux.wire.model.ids import SceneId
 
@@ -29,6 +30,10 @@ class _Deaths:
         self = super().__new__(cls)
         self._deaths = list(deaths)
         return self
+
+    @property
+    def stalls(self) -> StallBook:
+        return StallBook()
 
     def take(self) -> DialDeath | None:
         return self._deaths.pop(0) if self._deaths else None

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
     from punt_lux.hub.crash_attribution import CrashAttribution
+    from punt_lux.hub.death_queue import StallBook
     from punt_lux.hub.dial_death import DialDeath
     from punt_lux.hub.replicator_ports import DeathQueuePort
 
@@ -37,6 +38,11 @@ class DeathCharger:
         self._attribution = attribution
         self._counted = None
         return self
+
+    @property
+    def stalls(self) -> StallBook:
+        """The dials whose deaths wait for a judgement before they are charged."""
+        return self._deaths.stalls
 
     def charge(self) -> None:
         """Attribute every death not yet charged; each dial is charged once.

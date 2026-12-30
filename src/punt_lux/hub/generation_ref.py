@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Self, final
 if TYPE_CHECKING:
     from punt_lux.hub.connection_closed import RetireCause
     from punt_lux.hub.dial_generation import DialGeneration
+    from punt_lux.hub.dial_ref import DisplayProcess
     from punt_lux.hub.display_connection import DisplayConnection
 
 __all__ = ["GenerationRef"]
@@ -54,6 +55,11 @@ class GenerationRef:
     def connection_id(self) -> str:
         """Name this dial within this Hub process lifetime."""
         return self._generation.connection_id
+
+    @property
+    def process(self) -> DisplayProcess:
+        """The Display process this dial reached."""
+        return self._generation.process
 
     def reaches_local_display(self) -> bool:
         """Whether the Display behind this dial is this host's own (not a TLS dial)."""

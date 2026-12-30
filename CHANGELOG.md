@@ -225,6 +225,11 @@
   so again every ten minutes while it lasts.
 - Closing a direct (TLS) connection can no longer let a last message leave
   unencrypted.
+- Lux no longer closes its window, or blocks what is in it, because the window
+  was busy for a few seconds. The Hub used to stop it after three slow updates in
+  a row, which could take ten seconds. It now also waits a full minute, and starts
+  again whenever the window takes an update. A window on another machine is never
+  stopped and nothing in it is blocked for being slow.
 - Double-clicking a terminal's name renames it again on a Mac whose network
   gives it no name of its own. Lux took the backwards address macOS reports
   (`1.0.0.127.in-addr.arpa`) for the Mac's name, and treated its terminals as

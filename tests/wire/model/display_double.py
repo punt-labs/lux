@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import contextlib
 import socket
+import sys
 import threading
 import time
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Self, final, overload
 
 from punt_lux.hub.handshake_outcome import HandshakeResult
 from punt_lux.wire.model import (
@@ -127,6 +128,7 @@ class Peer:
 class FlakySocket(socket.socket):
     """A socket that fails or times out its next ``send`` when told to."""
 
+    _pid: int
     _active: int
     _guard: threading.Lock
     fail_next_send: bool
@@ -136,11 +138,12 @@ class FlakySocket(socket.socket):
     _reading: int
 
     @classmethod
-    def over(cls, sock: socket.socket) -> Self:
+    def over(cls, sock: socket.socket, pid: int = 0) -> Self:
         """Take over ``sock``'s connection; ``sock`` itself is then closed."""
         timeout = sock.gettimeout()
         self = cls(sock.family, sock.type, sock.proto, fileno=sock.detach())
         self.settimeout(timeout)
+        self._pid = pid
         self._active = 0
         self._guard = threading.Lock()
         self.fail_next_send = False
@@ -149,6 +152,18 @@ class FlakySocket(socket.socket):
         self.reader_overlaps = 0
         self._reading = 0
         return self
+
+    @overload
+    def getsockopt(self, level: int, optname: int, /) -> int: ...
+    @overload
+    def getsockopt(self, level: int, optname: int, buflen: int, /) -> bytes: ...
+    def getsockopt(self, level: int, optname: int, buflen: int = 0, /) -> int | bytes:
+        """Name the Display's process, when the test gave it one."""
+        if not buflen:
+            return super().getsockopt(level, optname)
+        if self._pid:
+            return self._pid.to_bytes(4, sys.byteorder).ljust(buflen, b"\0")
+        return super().getsockopt(level, optname, buflen)
 
     def send(self, data: Buffer, flags: int = 0, /) -> int:
         """Raise once, if told to, before writing anything; else send what fits."""
@@ -193,24 +208,30 @@ class FlakySocket(socket.socket):
 
 @final
 class Display:
-    """A dialer over socket pairs: ``peers[i]`` is the display end of dial ``i``."""
+    """A dialer over socket pairs: ``peers[i]`` is the display end of dial ``i``.
+
+    Both ends of a pair live in this process, so ``pid`` says which Display the
+    next dial reaches; zero leaves the pair's own answer.
+    """
 
     peers: list[Peer]
     sockets: list[FlakySocket]
     dials: int
+    pid: int
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.peers = []
         self.sockets = []
         self.dials = 0
+        self.pid = 0
         return self
 
     def dial(self, connect_timeout: float) -> HandshakeResult:
         """Hand the Hub one end of a new pair."""
         ours, theirs = socket.socketpair()
         self.dials += 1
-        flaky = FlakySocket.over(ours)
+        flaky = FlakySocket.over(ours, self.pid)
         self.sockets.append(flaky)
         self.peers.append(Peer(theirs))
         return HandshakeResult(

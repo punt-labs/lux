@@ -1,0 +1,58 @@
+results:
+    - mission: m-2026-12-29-014
+      round: 1
+      created_at: "2026-12-29T15:48:17Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/hub/late_display_grace.py
+          added: 54
+          removed: 27
+        - path: src/punt_lux/hub/display_connection.py
+          added: 4
+          removed: 5
+        - path: src/punt_lux/hub/suspect_book.py
+          added: 8
+          removed: 3
+        - path: src/punt_lux/hub/death_queue.py
+          added: 6
+          removed: 6
+        - path: tests/hub/test_late_display_grace.py
+          added: 69
+          removed: 13
+        - path: tests/integration/test_slow_display_survives.py
+          added: 208
+          removed: 1
+      evidence:
+        - name: 'before the fix, remote TLS hang/crash tests for s1: 5 of 6 hang cases failed with [''s1'',''s2'',''s3''] quarantined; crash guard passed (.tmp/014-before.xml)'
+          status: pass
+        - name: 'after: slow-display integration, tests/hub, tests/wire/model: 6561 passed (.tmp/014-after.xml)'
+          status: pass
+        - name: 'after final format edits, touched files: 271 passed (.tmp/014-final.xml)'
+          status: pass
+        - name: 'with the forgive-on-failed-kill and accept-during-pause lines disabled: test_scenes_are_charged_once_after_a_kill_that_did_not_happen[declined/raised] and test_a_display_that_accepts_during_the_pause_saves_a_spent_run fail (.tmp/014-mutant.xml)'
+          status: pass
+        - name: ruff, mypy (hub and touched tests), check-oo, oo and coupling baselines updated by make
+          status: pass
+      open_questions:
+        - DESIGN.md, CHANGELOG and docs/specs/late_display_grace.tex still describe the old rule; they are the leader's
+        - make check, pyright, gui/e2e tests and the model check were not run
+        - a remote Display that refuses dials no longer gets the 60 s grace wait; the replicator's disconnected backoff paces the redials
+        - late_display_grace.py is at 295 of 300 lines
+        - one command of mine used env, which the contract forbids; it was denied, and I then ran the contract's TMPDIR=/tmp nice form
+      prose: |
+        Changed rows of the round 2 table (m-2026-12-29-012):
+        5-8, 13-15: apply to a local Display only.
+        13: a local Display found not running keeps its one death and the carried scenes are dropped.
+        16: a Display on another host is not judged: dial forgiven at once, no wait, kill or charge.
+        19: a kill declined or raised now forgives the death (chosen over dropping the carried
+        scenes: the Display may live on holding them). One charge per Display that actually goes down.
+        Unchanged: 17, a Display that ends the dial is charged and quarantined as before.
+
+        The accept-during-pause branch is kept: content pushed on the current dial before the stall
+        is judged can be acked during the pause. The test now pushes before the judgement instead
+        of from inside the pause.
+
+        A fake settle call in DisplayConnection made test_settlement_door fail; it is now
+        SuspectBook.drop_carried().
