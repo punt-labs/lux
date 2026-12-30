@@ -34,6 +34,14 @@ export class SceneIndex {
     return [...this.#entries.values()].map((s) => s.title)
   }
 
+  /** Local panel facts never expose a scene ID, even as an unnamed scene's fallback. */
+  get panelTitles() {
+    return [...this.#entries].map(([id, entry]) => {
+      const title = entry.title === id ? '' : entry.title
+      return title.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').trim() || 'Untitled'
+    })
+  }
+
   #changed?: () => void
   /** Subscribe before dispatch and detach when the owning session retires. */
   onChange(changed: () => void, signal?: AbortSignal) {

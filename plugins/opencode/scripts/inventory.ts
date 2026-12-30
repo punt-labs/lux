@@ -100,7 +100,7 @@ for (const [id, item] of Object.entries(catalog.harnesses)) {
     {
       claude: 'streamable-http',
       devin: 'streamable-http',
-      pi: 'native-cli',
+      pi: 'native-mcp',
       opencode: 'native-mcp',
     }[id],
   )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import shlex
 import time
 from collections.abc import Callable, Iterator
@@ -86,8 +87,17 @@ class _Restart:
         with ExitStack() as cleanup:
             for _ in range(_PEER_LIMIT - expected):
                 self.monitor(cleanup)
-            with pytest.raises((EOFError, ConnectionResetError, BrokenPipeError)):
-                self.monitor(cleanup)
+            overflow = WireClient(self.sandbox.daemon_socket)
+            cleanup.callback(overflow.close)
+            try:
+                overflow.request(HelloRequest(1, WIRE_VERSION, snapshot_version()))
+            except (EOFError, ConnectionResetError, BrokenPipeError):
+                return
+            except OSError as exc:
+                if exc.errno != errno.ENOTCONN:
+                    raise
+            else:
+                pytest.fail("daemon admitted a peer beyond its limit")
 
     def monitor(self, cleanup: ExitStack) -> WireClient:
         peer = WireClient(self.sandbox.daemon_socket)
@@ -107,6 +117,23 @@ def restart() -> Iterator[_Restart]:
         display = TunnelDisplay()
         cleanup.callback(display.close)
         yield _Restart(sandbox, daemon, display)
+
+
+def test_peer_limit_accepts_only_a_closed_overflow_socket(
+    restart: _Restart, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Darwin can report ENOTCONN on send when the daemon closes before hello.
+    request = Mock(side_effect=OSError(errno.ENOTCONN, "peer closed"))
+    monkeypatch.setattr(WireClient, "request", request)
+    restart.assert_peers(_PEER_LIMIT)
+    with pytest.raises(OSError, match="peer closed"):
+        restart.assert_peers(_PEER_LIMIT - 1)
+    request.side_effect = OSError(errno.EIO, "unrelated failure")
+    with pytest.raises(OSError, match="unrelated failure"):
+        restart.assert_peers(_PEER_LIMIT)
+    request.side_effect = None
+    with pytest.raises(pytest.fail.Exception, match="beyond its limit"):
+        restart.assert_peers(_PEER_LIMIT)
 
 
 def _pump_until(

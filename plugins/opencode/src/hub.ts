@@ -70,7 +70,7 @@ export async function connect(
     catalog(): Promise<{ tools: Tool[]; instructions?: string }>
   }
 > {
-  const client = new Client({ name: 'lux-opencode', version })
+  const client = new Client({ name: `lux-${identity?.agent ?? 'opencode'}`, version })
   // The SDK shares one fetch function across concurrent calls on this connection.
   const requests = new AsyncLocalStorage<TerminalOrigin>()
   const listener = identity && (await listen(url, identity))
