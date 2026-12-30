@@ -38,8 +38,6 @@ from tests.pty.tunnel_display import TunnelDisplay, remember_machine_name
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
-pytestmark = pytest.mark.integration
-
 
 @contextmanager
 def running_hub(
@@ -170,6 +168,7 @@ def _program(daemon: Path, code: str) -> str:
     return table.register(shlex.join([sys.executable, "-u", "-c", code]))
 
 
+@pytest.mark.integration
 def test_terminal_protocol_is_ordered_and_not_duplicated(daemon: Path) -> None:
     label = _program(
         daemon,
@@ -218,6 +217,7 @@ def _fd_count(pid: int) -> int:
     return held
 
 
+@pytest.mark.integration
 def test_each_leg_closes_and_reclaims_resources() -> None:
     with tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp") as directory:
         root = Path(directory)
@@ -332,10 +332,8 @@ def _scene_sample(
         viewer.close()
 
 
-@pytest.mark.slow
-def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
-    daemon: Path, record_property: Callable[[str, object], None]
-) -> None:
+@contextmanager
+def _flood(daemon: Path) -> Generator[Callable[[str], tuple[list[float], int]]]:
     label = _program(
         daemon,
         "import os\n"
@@ -364,15 +362,31 @@ def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
                     path = daemon if route == "direct" else display
                     return _scene_sample(http, path, session, route)
 
-                direct, relayed, direct_bytes, relay_bytes = _balanced_flood(sample)
-            record_property("direct_p95_ms", round(direct, 2))
-            record_property("relay_p95_ms", round(relayed, 2))
-            record_property("direct_bytes", direct_bytes)
-            record_property("relay_bytes", relay_bytes)
-            assert min(direct_bytes, relay_bytes) >= 256 * 1024
-            assert relayed <= min(direct + 5, 50), (direct, relayed)
+                yield sample
             relay = _Viewer(display)
             relay.hello()
             relay.request(KillRequest(3, session))
         finally:
             relay.close()
+
+
+@pytest.mark.integration
+def test_output_flood_delivers_traffic_on_both_paths(daemon: Path) -> None:
+    with _flood(daemon) as sample:
+        _, direct_bytes = sample("direct")
+        _, relay_bytes = sample("relayed")
+    assert min(direct_bytes, relay_bytes) >= 256 * 1024
+
+
+@pytest.mark.slow
+def test_output_flood_keeps_rest_scene_latency_near_direct_baseline(
+    daemon: Path, record_property: Callable[[str, object], None]
+) -> None:
+    with _flood(daemon) as sample:
+        direct, relayed, direct_bytes, relay_bytes = _balanced_flood(sample)
+    record_property("direct_p95_ms", round(direct, 2))
+    record_property("relay_p95_ms", round(relayed, 2))
+    record_property("direct_bytes", direct_bytes)
+    record_property("relay_bytes", relay_bytes)
+    assert min(direct_bytes, relay_bytes) >= 256 * 1024
+    assert relayed <= min(direct + 5, 50), (direct, relayed)
