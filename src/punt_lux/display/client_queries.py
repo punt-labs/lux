@@ -124,7 +124,6 @@ class ClientQueries:
         (:class:`ScreenshotQueue`) instead of being answered here.
         """
         if msg.method == _SCREENSHOT:
-            self._screenshots.request(generation)
+            self._screenshots.request(generation, msg)
             return
-        resp = self._query_router.handle_query(msg.method, msg.params)
-        self._handoff.reply(generation, resp)
+        self._handoff.reply(generation, self._query_router.respond(msg))

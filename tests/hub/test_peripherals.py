@@ -90,7 +90,7 @@ def test_screenshot_routes_only_through_selected_display(
     monkeypatch.setattr(composition, "peripherals", registry)
     monkeypatch.setattr(DisplayPaths, "is_running", MagicMock(return_value=True))
     query = MagicMock(
-        return_value=QueryResponse(method="screenshot", result=picture_payload())
+        return_value=QueryResponse(id=1, method="screenshot", result=picture_payload())
     )
     monkeypatch.setattr(
         display,

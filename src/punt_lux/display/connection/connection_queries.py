@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeGuard, final
 
 from punt_lux.display.connection.frame_handler import FrameDecision
 from punt_lux.display.connection.render_questions import RenderQuestions
-from punt_lux.wire.model import QueryRequest, QueryResponse
+from punt_lux.wire.model import QueryRequest
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.client_registry import ClientRegistry
     from punt_lux.display.display_log import DisplayLog
-    from punt_lux.wire.model import Message
+    from punt_lux.wire.model import Message, QueryResponse
 
 __all__ = ["ConnectionQueries"]
 
@@ -66,5 +66,5 @@ class ConnectionQueries:
         try:
             result = self._methods[request.method](**request.params)
         except ValueError as exc:  # a bad count from the caller, not a fault here
-            return QueryResponse(method=request.method, error=str(exc))
-        return QueryResponse(method=request.method, result=result)
+            return request.failed(str(exc))
+        return request.answered(result)

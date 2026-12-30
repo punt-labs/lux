@@ -163,7 +163,7 @@ def name_of(loop: RenderLoop, client: object) -> str | None:
     """Return the display name ``client`` declared, as ``list_clients`` reports it."""
     rig = _rig(loop)
     generation = rig.generation(client)
-    decision = rig.handler.handle(generation, QueryRequest(method="list_clients"))
+    decision = rig.handler.handle(generation, QueryRequest(id=1, method="list_clients"))
     (reply,) = decision.replies
     assert isinstance(reply, QueryResponse)
     rows = reply.result["clients"]

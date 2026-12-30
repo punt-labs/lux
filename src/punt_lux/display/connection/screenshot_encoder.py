@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.outbound import Reply
 from punt_lux.kernel.programmer_error import ProgrammerError
-from punt_lux.wire.model import QueryResponse
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -20,8 +19,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 __all__ = ["ScreenshotEncoder"]
-
-_METHOD = "screenshot"
 
 
 @final
@@ -61,15 +58,13 @@ class ScreenshotEncoder:
     def _encode(self, captured: ScreenshotCaptured) -> None:
         try:
             picture = captured.frame.screenshot()
-            response = QueryResponse(
-                method=_METHOD, result=picture.model_dump(exclude={"kind"})
-            )
+            response = captured.request.answered(picture.model_dump(exclude={"kind"}))
         except ProgrammerError:
             raise
         except Exception as exc:  # worker boundary: the reply carries the failure
             logger.exception("Screenshot encode failed")
             # An empty error reads as success, so a textless exception is named.
             reason = str(exc) or type(exc).__name__
-            self._record_error("error", reason, _METHOD)
-            response = QueryResponse(method=_METHOD, error=reason)
+            self._record_error("error", reason, captured.request.method)
+            response = captured.request.failed(reason)
         self._post(Reply(captured.generation, response))

@@ -209,6 +209,7 @@ class _StubClient:
         if "return" in cfg and cfg["return"] is None:
             return None
         return QueryResponse(
+            id=1,
             method=method,
             result=cfg.get("result", {}),
             error=cfg.get("error"),

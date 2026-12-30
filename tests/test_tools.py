@@ -1915,7 +1915,7 @@ class TestScreenshotTool:
         client = _mock_client()
         client.asks().connection_id = "d1"  # the dial the reply is attributed to
         client.asks().query.return_value = QueryResponse(
-            method="screenshot", result=picture_payload()
+            id=1, method="screenshot", result=picture_payload()
         )
         mock_get.return_value = client.asks()
 
@@ -1935,7 +1935,7 @@ class TestScreenshotTool:
         client = _mock_client()
         client.asks().connection_id = "d1"
         client.asks().query.return_value = QueryResponse(
-            method="screenshot", error="a screenshot is already waiting"
+            id=1, method="screenshot", error="a screenshot is already waiting"
         )
         mock_get.return_value = client.asks()
 
