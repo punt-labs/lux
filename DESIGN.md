@@ -13439,3 +13439,30 @@ answering.
 **Rejected.** *Counting a silent remote Display as a death:* it blocked innocent
 scenes whenever a window was busy. *Waiting 60 s before dropping a remote
 Display:* the outcome is the same, only later.
+
+## DES-175: Each Key Press Is Read With the Modifiers It Was Struck With
+
+**Status:** PROPOSED
+
+**Tracker:** PL-2761
+
+**Builds on:** DES-171 (decision 5, the resume chord).
+
+**Context.** ImGui reads the modifiers as they stand when a frame is drawn, and
+divides its queued input between frames only when one key changes twice. A chord
+let go within a frame therefore read as its bare key: Ctrl+Shift+Return or
+Ctrl+Shift with an arrow reached the shell as Return or the arrow. Space pressed
+before Ctrl and Shift, all in one frame, read as the resume chord.
+
+**Decision.** `KeyOrder` watches GLFW's key events ahead of ImGui's backend.
+Before the first modifier change that follows a key press, it queues the press
+and release of a key with no meaning, so ImGui takes the change in a later
+frame. Chords, the resume chord and the terminal all keep reading ImGui's state.
+
+**Rejected.** *Counting modifiers released in the press's frame:* a frame does
+not say whether Shift rose before or after Space, and it does nothing for Return
+or the arrows. *Reading chords from GLFW directly:* a second reading of the
+keyboard beside ImGui's, which every consumer would have to agree with.
+
+**Accepted limits.** Only the main window's keys are watched. A frame in which
+the watcher splits input delivers the modifier change one frame or more later.

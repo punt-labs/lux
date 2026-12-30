@@ -5,7 +5,10 @@ from __future__ import annotations
 import ctypes
 import ctypes.util
 import sys
-from typing import ClassVar, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @final
@@ -25,6 +28,15 @@ class GlfwLibrary:
     __slots__ = ("_lib",)
 
     _lib: ctypes.CDLL
+
+    _KEY_CALLBACK: ClassVar = ctypes.CFUNCTYPE(
+        None,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+    )
 
     _FALLBACK_SONAMES: ClassVar[dict[str, str]] = {"darwin": "libglfw.3.dylib"}
     _DEFAULT_SONAME: ClassVar[str] = "libglfw.so.3"
@@ -59,6 +71,29 @@ class GlfwLibrary:
             ctypes.c_int,
         ]
         self._lib.glfwSetWindowAttrib(ctypes.c_void_p(address), attrib, value)
+
+    def observe_keys(self, address: int, observe: Callable[[int, int], None]) -> object:
+        """Show ``observe`` each key and action before the callback already set.
+
+        Return the new callback, which the caller keeps alive as long as the
+        window: GLFW holds only its address.
+        """
+        previous: list[Callable[..., None]] = []
+
+        def on_key(
+            window: int, key: int, scancode: int, action: int, mods: int
+        ) -> None:
+            observe(key, action)
+            for chained in previous:
+                chained(window, key, scancode, action, mods)
+
+        callback = self._KEY_CALLBACK(on_key)
+        setter = self._lib.glfwSetKeyCallback
+        setter.argtypes = [ctypes.c_void_p, self._KEY_CALLBACK]
+        setter.restype = ctypes.c_void_p
+        if address_before := setter(ctypes.c_void_p(address), callback):
+            previous.append(self._KEY_CALLBACK(address_before))
+        return callback
 
     def set_window_opacity(self, address: int, opacity: float) -> None:
         """Set the opacity of the window at ``address`` (0.0 .. 1.0)."""

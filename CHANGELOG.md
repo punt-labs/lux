@@ -207,6 +207,10 @@
 
 ### Fixed
 
+- A quickly pressed Ctrl+Shift shortcut is no longer sometimes taken for its
+  last key alone, which could send Enter or an arrow to the focused shell, or
+  leave a paused terminal paused. Pressing Space before both Ctrl and Shift are
+  down no longer resumes a paused terminal (PL-2761).
 - `lux hub install`, `lux display install` and `lux terminal install` work when
   Lux came from Homebrew. They looked for Lux's programs only in `~/.local/bin`;
   now they look there first and then on your PATH. You need not install the

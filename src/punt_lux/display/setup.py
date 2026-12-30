@@ -154,6 +154,7 @@ class DisplaySetup:
     @staticmethod
     def post_init() -> None:
         start_as_mac_app()
+        DisplayKeys.watch_window()
 
     @staticmethod
     def background(imgui: Any) -> None:
