@@ -6721,10 +6721,10 @@
   },
   "src/punt_lux/display/frame_timing.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.0,
+    "avg_params": 1.2,
     "max_complexity": 1.0,
     "complexity_excess": 0.0,
-    "module_size": 25.0,
+    "module_size": 31.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10189,6 +10189,16 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_lux/display/stall_log.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.0,
+    "max_complexity": 5.0,
+    "complexity_excess": 0.0,
+    "module_size": 62.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/display/terminal/__init__.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 0.0,
@@ -10965,6 +10975,16 @@
     "max_complexity": 1.0,
     "complexity_excess": 0.0,
     "module_size": 13.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/thread_usage.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.64,
+    "max_complexity": 5.0,
+    "complexity_excess": 0.0,
+    "module_size": 96.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

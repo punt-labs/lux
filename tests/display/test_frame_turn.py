@@ -15,6 +15,7 @@ from punt_lux.display.paint_clock import PaintClock
 from punt_lux.display.query_dispatcher import QueryRouter
 from punt_lux.display.replica import SceneReplica
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.stall_log import StallLog
 
 if TYPE_CHECKING:
     from punt_lux.display.client_queries import ClientQueries
@@ -45,6 +46,7 @@ def _turn(
             paint_clock=cast("PaintClock", rec) if clock else PaintClock(),
             meter=meter
             or FrameMeter(idle_interval_ms=lambda: 33.3, is_idling=lambda: False),
+            stalls=StallLog.standard(),
         ),
     )
 

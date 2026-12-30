@@ -4,6 +4,11 @@
 
 ### Added
 
+- When the Lux window stops painting for more than two seconds,
+  `~/.punt-labs/lux/logs/lux.log` now says so as soon as it resumes: how long it
+  stopped, how much of that time went on Lux's own work, on waiting for a
+  processor or on anything else, and how often memory had to be read back from
+  disk.
 - The Lux installer installs a checksum-verified `lux-trust` binary on macOS
   and Linux. It does not set up or change trust on the machine.
 - A design system for applets: the look, both themes, frames, keys, elements,
