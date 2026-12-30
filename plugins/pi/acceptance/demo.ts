@@ -1,28 +1,17 @@
 /** Drive only a private demo stack's Hub. The real Pi host is tested separately in wake.test.ts. */
 import assert from 'node:assert/strict'
-import { lstat, readFile, realpath } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { lstat, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { privateStack } from './stack.ts'
 
 function record(value: unknown): Record<string, unknown> {
   assert.ok(value && typeof value === 'object' && !Array.isArray(value))
   return Object.fromEntries(Object.entries(value))
 }
 
-const requested = process.argv[2] ?? ''
-const nameOfStack = basename(requested)
-const guidance = 'Supply the private root printed by make demo-stack'
-assert.match(nameOfStack, /^lux-demo-[\w-]+$/, guidance)
-const root = join('/tmp', nameOfStack)
-assert.equal(requested, root, guidance)
-const directory = await lstat(root)
-assert.ok(
-  directory.isDirectory() && directory.uid === process.getuid?.() && (directory.mode & 0o077) === 0,
-  guidance,
-)
-const file = join(root, 'state.json')
-assert.ok((await lstat(file)).isFile(), 'Expected a regular demo state file')
-const state = record(JSON.parse(await readFile(file, 'utf8')))
+const { root, state: raw } = await privateStack('/tmp', process.argv[2] ?? '')
+const state = record(raw)
 assert.equal(state.root, root)
 const port = state.hub_port
 assert.ok(typeof port === 'number' && Number.isInteger(port) && port > 1024 && port <= 65535 && port !== 8430)

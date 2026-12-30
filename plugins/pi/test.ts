@@ -1,36 +1,34 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { privateStack } from './acceptance/stack.ts'
 import lux from './index.ts'
 
 await test('the demo refuses a symlink before reading stack state', async (): Promise<void> => {
-  const directory = await mkdtemp('/tmp/lux-demo-')
-  const link = `${directory}-redirect`
+  const directory = await mkdtemp(join(tmpdir(), 'lux-probe-'))
+  const stack = join(directory, 'lux-demo-real')
+  const link = join(directory, 'lux-demo-redirect')
   try {
-    await writeFile(join(directory, 'state.json'), 'not a stack')
-    await symlink(directory, link)
-    const script = fileURLToPath(new URL('./acceptance/demo.ts', import.meta.url))
-    // Allow inspecting the specified entry without granting a listing of /tmp.
-    const args = [
-      '--permission',
-      `--allow-fs-read=${process.cwd()}/*`,
-      `--allow-fs-read=${link}`,
-      '--experimental-strip-types',
-      script,
-      link,
-    ]
-    const result = spawnSync(process.execPath, args, {
-      encoding: 'utf8',
-      timeout: 10000,
-    })
-    assert.equal(result.status, 1)
-    assert.match(result.stderr, /Supply the private root/)
-    assert.doesNotMatch(result.stderr, /not a stack/)
+    await mkdir(stack, { mode: 0o700 })
+    await symlink(stack, link)
+    // The parent permits traversal but not directory listings.
+    await chmod(directory, 0o300)
+    // A premature stat or read through the link would fail with ENOENT instead.
+    await assert.rejects(privateStack(directory, link), /Supply the private root/)
+    const file = join(stack, 'state.json')
+    await writeFile(file, 'not a stack')
+    await assert.rejects(privateStack(directory, stack), SyntaxError)
+    await writeFile(file, JSON.stringify({ root: stack }))
+    assert.deepEqual(await privateStack(directory, stack), { root: stack, state: { root: stack } })
+    await rm(file)
+    await symlink(join(stack, 'missing'), file)
+    await assert.rejects(privateStack(directory, stack), /regular demo state file/)
+    await assert.rejects(privateStack(directory, `${directory}/./lux-demo-real`), /Supply the private root/)
+    await assert.rejects(privateStack(directory, join(directory, 'other')), /Supply the private root/)
   } finally {
-    await rm(link, { force: true })
+    await chmod(directory, 0o700)
     await rm(directory, { recursive: true })
   }
 })
