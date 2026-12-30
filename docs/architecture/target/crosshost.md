@@ -112,7 +112,7 @@ class LuxAddress:
 
 `HubId` is the value type a Hub’s own identity resolves to: what makes one Hub connection distinct from another, and, for cross-host (DES-090), distinct from a Hub on a different machine, not merely a different process on the same one.
 
-The sketch below includes the lowercase ASCII hostname normalization through `Hostname`; the complete type, including `stub()`, is in `punt_lux/wire/model/hub_id.py`.
+The sketch below includes the lowercase ASCII hostname normalization through `Hostname`; the complete type, including `stub()`, is in `punt_lux/wire/model/hub_id.py`. `MachineName` (`punt_lux/wire/model/machine_name.py`) supplies the name: the FQDN from `socket.getfqdn()`, or the plain hostname when that is not a name a Hub can declare, such as the backwards address `1.0.0.127.in-addr.arpa`. The Hub remembers the name for its next start.
 
 ```text
 @final
@@ -121,9 +121,9 @@ class HubId:
     """A Hub connection's own stable identity -- network host plus
     process.  Two independent uniqueness axes, kept as two fields
     because they are disambiguated by two different mechanisms:
-    “hostname“ distinguishes one machine from another (FQDN via
-    socket.getfqdn(), not socket.gethostname() -- a bare hostname is
-    not guaranteed unique across a network the way it is on one box);
+    “hostname“ distinguishes one machine from another (the FQDN
+    where there is one, from MachineName -- a bare hostname is not
+    guaranteed unique across a network the way it is on one box);
     “pid“ distinguishes one process from another on the same
     machine, the same shape of fix AppletIdentity already uses for two
     applets sharing one session (DES-067's #{session_pid} token).
@@ -150,7 +150,7 @@ class HubId:
     @classmethod
     def current(cls) -> Self:
         """This process's own HubId, as declared to the Display."""
-        return cls(socket.getfqdn(), os.getpid())
+        return cls(MachineName.held(), os.getpid())
 
     @property
     def wire_token(self) -> str:
