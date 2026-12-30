@@ -1,0 +1,232 @@
+package enroll
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"sync/atomic"
+	"time"
+)
+
+const (
+	invitationLifetime = 5 * time.Minute
+	messageLimit       = 64 << 10
+)
+
+type AcceptOptions struct {
+	Host       string
+	Port       int
+	ListenHost string
+	EnrollPort int
+	Token      string
+	OnReady    func(AcceptInfo) error
+	Approve    func(hostname, csrFingerprint string) (bool, error)
+}
+
+type AcceptInfo struct {
+	Addr          string
+	Token         string
+	CAFingerprint string
+	JoinCommand   string
+}
+
+type AcceptResult struct {
+	Hostname       string `json:"hostname"`
+	CSRFingerprint string `json:"csr_fingerprint"`
+	CAFingerprint  string `json:"ca_fingerprint"`
+	DisplayHost    string `json:"display_host"`
+	DisplayPort    int    `json:"display_port"`
+}
+
+type enrollmentRequest struct {
+	Token string `json:"token"`
+	CSR   string `json:"csr_pem"`
+}
+
+type enrollmentReply struct {
+	Cert        string `json:"cert_pem"`
+	CA          string `json:"ca_pem"`
+	DisplayHost string `json:"display_host"`
+	DisplayPort int    `json:"display_port"`
+}
+
+type enrollmentOutcome struct {
+	result AcceptResult
+	err    error
+}
+
+type enrollmentHandler struct {
+	prepared preparedRemote
+	token    string
+	approve  func(string, string) (bool, error)
+	done     chan enrollmentOutcome
+	claimed  atomic.Bool
+}
+
+// Accept serves one explicitly approved enrollment request over pinned TLS.
+func (s Store) Accept(ctx context.Context, opts AcceptOptions) (result AcceptResult, err error) {
+	if !validDisplayHost(opts.Host) {
+		return AcceptResult{}, &ValidationError{"host", "use an IP address or DNS hostname"}
+	}
+	if opts.EnrollPort != 0 && !validLocalPort(opts.EnrollPort) {
+		return AcceptResult{}, &ValidationError{"enroll-port", "use a port in 0-65535"}
+	}
+	if opts.Approve == nil {
+		return AcceptResult{}, &ValidationError{"approval", "provide an approval callback"}
+	}
+	token := opts.Token
+	if token == "" {
+		var data [32]byte
+		if _, err := rand.Read(data[:]); err != nil {
+			return AcceptResult{}, fmt.Errorf("generating enrollment token: %w", err)
+		}
+		token = hex.EncodeToString(data[:])
+	} else if !validToken(token) {
+		return AcceptResult{}, &ValidationError{"token", "expected 64 hexadecimal digits"}
+	}
+	listenHost := opts.ListenHost
+	if listenHost == "" {
+		listenHost = opts.Host
+	}
+	ctx, cancel := context.WithTimeout(ctx, invitationLifetime)
+	defer cancel()
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(listenHost, strconv.Itoa(opts.EnrollPort)))
+	if err != nil {
+		return AcceptResult{}, fmt.Errorf("listening for enrollment: %w", err)
+	}
+	defer func() {
+		if closeErr := listener.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			err = errors.Join(err, closeErr)
+		}
+	}()
+	prepared, err := s.PrepareRemote(ctx, opts.Host, opts.Port)
+	if err != nil {
+		return AcceptResult{}, err
+	}
+	handler := &enrollmentHandler{prepared: prepared, token: token, approve: opts.Approve, done: make(chan enrollmentOutcome, 1)}
+	mux := http.NewServeMux()
+	mux.Handle("POST /enroll", handler)
+	server := &http.Server{
+		Handler:     mux,
+		BaseContext: func(net.Listener) context.Context { return ctx },
+		TLSConfig: &tls.Config{
+			MinVersion:   tls.VersionTLS13,
+			Certificates: []tls.Certificate{prepared.identity},
+		},
+		ReadTimeout: 10 * time.Second,
+		IdleTimeout: 10 * time.Second,
+	}
+	return serveEnrollment(ctx, server, listener, handler, opts.OnReady)
+}
+
+func serveEnrollment(ctx context.Context, server *http.Server, listener net.Listener, handler *enrollmentHandler, ready func(AcceptInfo) error) (AcceptResult, error) {
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.ServeTLS(listener, "", "") }()
+	defer server.Close()
+	if ready != nil {
+		addr := listener.Addr().String()
+		_, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return AcceptResult{}, fmt.Errorf("reading enrollment listener's port: %w", err)
+		}
+		inviteAddr := net.JoinHostPort(handler.prepared.endpoint.Host, port)
+		pin := handler.prepared.caFingerprint
+		if err := ready(AcceptInfo{
+			Addr: addr, Token: handler.token, CAFingerprint: pin,
+			JoinCommand: fmt.Sprintf("lux-trust join %q --token %s --ca-fingerprint %s", inviteAddr, handler.token, pin),
+		}); err != nil {
+			return AcceptResult{}, fmt.Errorf("reporting enrollment invitation: %w", err)
+		}
+	}
+	select {
+	case outcome := <-handler.done:
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		return outcome.result, errors.Join(outcome.err, server.Shutdown(shutdownCtx))
+	case err := <-stopped:
+		return AcceptResult{}, fmt.Errorf("serving enrollment: %w", err)
+	case <-ctx.Done():
+		return AcceptResult{}, fmt.Errorf("waiting for enrollment: %w", ctx.Err())
+	}
+}
+
+func (h *enrollmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var input enrollmentRequest
+	if err := decodeMessage(http.MaxBytesReader(w, r.Body, messageLimit), &input); err != nil {
+		http.Error(w, "invalid enrollment request", http.StatusBadRequest)
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(input.Token), []byte(h.token)) != 1 {
+		http.Error(w, "invalid enrollment token", http.StatusForbidden)
+		return
+	}
+	csr, host, pub, err := parseRequest([]byte(input.CSR))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if !h.claimed.CompareAndSwap(false, true) {
+		http.Error(w, "enrollment token already used", http.StatusConflict)
+		return
+	}
+	csrPin := fingerprint(csr.Raw)
+	approved, err := h.approve(host, csrPin)
+	if err != nil || !approved {
+		http.Error(w, "Hub enrollment not approved", http.StatusForbidden)
+		h.done <- enrollmentOutcome{err: errors.Join(errors.New("hub enrollment not approved"), err)}
+		return
+	}
+	if err := r.Context().Err(); err != nil {
+		h.done <- enrollmentOutcome{err: fmt.Errorf("enrollment canceled: %w", err)}
+		return
+	}
+	ca := h.prepared.ca
+	leaf, err := ca.issue(host, nil, pub, time.Now())
+	if err != nil {
+		http.Error(w, "could not sign Hub certificate", http.StatusInternalServerError)
+		h.done <- enrollmentOutcome{err: err}
+		return
+	}
+	endpoint := h.prepared.endpoint
+	w.Header().Set("Content-Type", "application/json")
+	err = json.NewEncoder(w).Encode(enrollmentReply{
+		Cert: string(certificatePEM(leaf)), CA: string(certificatePEM(ca.cert.Raw)),
+		DisplayHost: endpoint.Host, DisplayPort: endpoint.Port,
+	})
+	h.done <- enrollmentOutcome{
+		result: AcceptResult{
+			Hostname: host, CSRFingerprint: csrPin, CAFingerprint: h.prepared.caFingerprint,
+			DisplayHost: endpoint.Host, DisplayPort: endpoint.Port,
+		},
+		err: err,
+	}
+}
+
+func validToken(token string) bool {
+	if len(token) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(token)
+	return err == nil
+}
+
+func decodeMessage[T any](body io.Reader, message *T) error {
+	decoder := json.NewDecoder(body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(message); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(json.RawMessage)); !errors.Is(err, io.EOF) {
+		return errors.New("unexpected data after enrollment message")
+	}
+	return nil
+}

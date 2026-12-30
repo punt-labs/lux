@@ -1,0 +1,98 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"net"
+	"strconv"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/punt-labs/lux/lux-trust/internal/enroll"
+)
+
+func acceptCommand(opts *options) *cobra.Command {
+	var approval bool
+	var config enroll.AcceptOptions
+	cmd := &cobra.Command{
+		Use:   "accept --host <ip-or-dns>",
+		Short: "Approve one remote Hub on this Display machine",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			store, err := opts.store(cmd)
+			if err != nil {
+				return err
+			}
+			if !cmd.Flags().Changed("port") {
+				config.Port = 0
+			} else if config.Port == 0 {
+				return &enroll.ValidationError{Field: "port", Message: "use a port in 1-65535"}
+			}
+			config.OnReady = func(info enroll.AcceptInfo) error {
+				_, err := fmt.Fprintf(cmd.ErrOrStderr(), "Run on the remote Hub within 5 minutes:\n  %s\n", info.JoinCommand)
+				return err
+			}
+			config.Approve = func(host, fp string) (bool, error) {
+				if approval {
+					return true, nil
+				}
+				return promptApproval(cmd.InOrStdin(), cmd.ErrOrStderr(), host, fp)
+			}
+			result, err := store.Accept(cmd.Context(), config)
+			if err != nil {
+				return err
+			}
+			return writeResult(cmd.OutOrStdout(), opts.json, result, fmt.Sprintf("Approved Hub %s for Display %s\n",
+				result.Hostname, net.JoinHostPort(result.DisplayHost, strconv.Itoa(result.DisplayPort))))
+		},
+	}
+	cmd.Flags().StringVar(&config.Host, "host", "", "reachable Display IP address or DNS hostname (required)")
+	cmd.Flags().IntVar(&config.Port, "port", enroll.DefaultDisplayPort, "Display TLS port (uses the local Display port when omitted)")
+	cmd.Flags().IntVar(&config.EnrollPort, "enroll-port", enroll.DefaultEnrollPort, "one-time HTTPS enrollment port (0 for an available port)")
+	cmd.Flags().BoolVar(&approval, "yes", false, "approve the first valid request presenting the invitation token without prompting")
+	return cmd
+}
+
+func promptApproval(input io.Reader, output io.Writer, host, pin string) (bool, error) {
+	if _, err := fmt.Fprintf(output, "Approve Hub %s (%s)? [y/N] ", host, pin); err != nil {
+		return false, err
+	}
+	scanner := bufio.NewScanner(input)
+	if !scanner.Scan() {
+		return false, scanner.Err()
+	}
+	answer := strings.ToLower(strings.TrimSpace(scanner.Text()))
+	return answer == "y" || answer == "yes", nil
+}
+
+func joinCommand(opts *options) *cobra.Command {
+	var config enroll.JoinOptions
+	cmd := &cobra.Command{
+		Use:   "join <addr> --token <token> --ca-fingerprint <sha256:hex>",
+		Short: "Enroll this Hub using an invitation from the Display",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			store, err := opts.store(cmd)
+			if err != nil {
+				return err
+			}
+			if cfg := cmd.Flags(); cfg.Changed("host") && config.Host == "" {
+				return &enroll.ValidationError{Field: "host", Message: "use a DNS hostname, not an IP address"}
+			}
+			config.Addr = args[0]
+			result, err := store.Join(cmd.Context(), config)
+			if err != nil {
+				return err
+			}
+			return writeResult(cmd.OutOrStdout(), opts.json, result, fmt.Sprintf("Enrolled Hub %s for Display %s\nConfiguration: %s\n",
+				result.Hostname, net.JoinHostPort(result.DisplayHost, strconv.Itoa(result.DisplayPort)), result.ConfigPath))
+		},
+	}
+	cmd.Flags().StringVar(&config.Token, "token", "", "one-time token from the Display invitation (required)")
+	cmd.Flags().StringVar(&config.CAFingerprint, "ca-fingerprint", "", "CA fingerprint from the Display invitation (required)")
+	cmd.Flags().StringVar(&config.Host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")
+	cmd.Flags().BoolVar(&config.Force, "force", false, "replace existing remote Hub credentials")
+	return cmd
+}

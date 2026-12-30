@@ -56,6 +56,10 @@ func newAuthority(cn string, now time.Time) (authority, error) {
 }
 
 func (a authority) issue(host string, ip net.IP, pub *ecdsa.PublicKey, now time.Time) ([]byte, error) {
+	return a.issueLeaf(host, ip, nil, pub, now)
+}
+
+func (a authority) issueLeaf(host string, ip, extraIP net.IP, pub *ecdsa.PublicKey, now time.Time) ([]byte, error) {
 	notBefore := now.Add(-clockSkew)
 	notAfter := notBefore.Add(leafValidity)
 	if a.cert.NotAfter.Before(notAfter) {
@@ -80,6 +84,9 @@ func (a authority) issue(host string, ip net.IP, pub *ecdsa.PublicKey, now time.
 		template.DNSNames = []string{host}
 	} else {
 		template.IPAddresses = []net.IP{ip}
+	}
+	if extraIP != nil && !extraIP.Equal(ip) {
+		template.IPAddresses = append(template.IPAddresses, extraIP)
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, a.cert, pub, a.key)
 	if err != nil {
@@ -220,6 +227,10 @@ func loadRequest(ctx context.Context, path string) (*x509.CertificateRequest, st
 	if err != nil {
 		return nil, "", nil, err
 	}
+	return parseRequest(data)
+}
+
+func parseRequest(data []byte) (*x509.CertificateRequest, string, *ecdsa.PublicKey, error) {
 	block, rest := decodeBlock(data, "CERTIFICATE REQUEST")
 	if block == nil || len(rest) != 0 {
 		return nil, "", nil, &ValidationError{"csr", "expected one PEM certificate request"}
@@ -270,6 +281,10 @@ func loadBundle(ctx context.Context, path string) (*x509.Certificate, *x509.Cert
 	if err != nil {
 		return nil, nil, err
 	}
+	return parseBundle(data)
+}
+
+func parseBundle(data []byte) (*x509.Certificate, *x509.Certificate, error) {
 	first, rest := decodeBlock(data, "CERTIFICATE")
 	second, rest := decodeBlock(rest, "CERTIFICATE")
 	if first == nil || second == nil || len(rest) != 0 {

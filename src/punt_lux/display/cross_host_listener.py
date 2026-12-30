@@ -16,21 +16,23 @@ of wall-clock time, never an unbounded block (T1's opportunistic scanner).
 from __future__ import annotations
 
 import contextlib
-import errno
 import logging
-import os
 import select
 import socket
 import ssl
 import time
 from collections.abc import Callable
-from ipaddress import ip_address
-from typing import Literal, Self, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
+from punt_lux.display.cross_host_address import CrossHostAddress
 from punt_lux.display.nonblocking import Nonblocking
+from punt_lux.display.remote_listener_slot import RemoteListenerSlot
 from punt_lux.kernel.first_report import FirstReport
 from punt_lux.kernel.tls_residue import TLS_CALL
 from punt_lux.trust.tcp_liveness import TcpLiveness
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -40,23 +42,10 @@ __all__ = ["CrossHostListener"]
 # slow-rolled peer cannot hold a pending-handshake slot indefinitely.
 _HANDSHAKE_BUDGET = 5.0
 
-# Mirrors SocketListener's own AF_UNIX backlog -- a briefly-stalled accept
-# loop must not misread a queued-but-not-yet-accepted peer as refused.
-_LISTEN_BACKLOG = 128
-
 # Caps the pending-handshake set against a burst that accumulates within one
-# _HANDSHAKE_BUDGET window (accept_pending admits at most one peer per frame,
-# but a budget of several seconds at a high frame rate still adds up): once
+# _HANDSHAKE_BUDGET window (even one peer per socket per frame adds up): once
 # full, a newly-accepted peer is refused rather than growing the set further.
 _MAX_PENDING = 64
-
-# Bind failures that clear by themselves: the address is not on this machine yet
-# (no network), or another process holds the port for now.
-_PASSING_BIND_ERRORS = frozenset(
-    {errno.EADDRNOTAVAIL, errno.EADDRINUSE, errno.ENETDOWN, errno.ENETUNREACH}
-)
-_FIRST_BIND_RETRY = 0.5
-_BIND_RETRY_LIMIT = 5.0
 
 _HandshakeOutcome = Literal["pending", "ready", "failed"]
 
@@ -119,118 +108,6 @@ class _PendingHandshake:
 
 
 @final
-class _ListenAddress:
-    """The configured address: its listening socket, or the wait for one."""
-
-    _host: str
-    _port: int
-    _sock: socket.socket | None  # PY-TS-14 OK: None until the bind succeeds
-    _waiting_on: str
-    _delay: float
-    _due: float
-    _clock: Callable[[], float]
-    __slots__ = (
-        "_clock",
-        "_delay",
-        "_due",
-        "_host",
-        "_port",
-        "_sock",
-        "_waiting_on",
-    )
-
-    def __new__(cls, host: str, port: int, clock: Callable[[], float]) -> Self:
-        self = super().__new__(cls)
-        self._host = host
-        self._port = port
-        self._sock = None
-        self._waiting_on = ""
-        self._delay = _FIRST_BIND_RETRY
-        self._due = 0.0
-        self._clock = clock
-        return self
-
-    @property
-    def sock(self) -> socket.socket | None:
-        """Return the listening socket, ``None`` while the bind is still awaited."""
-        return self._sock
-
-    def bind(self) -> None:
-        """Bind and listen, or note why not yet and when to try again.
-
-        Raises:
-            OSError: If waiting cannot help, naming the address.
-        """
-        try:
-            self._sock = self._open()
-        except OSError as exc:
-            reason = os.strerror(exc.errno) if exc.errno else str(exc)
-            if exc.errno not in _PASSING_BIND_ERRORS:
-                msg = f"cannot listen on {self._host} port {self._port}: {reason}"
-                raise OSError(exc.errno, msg) from exc
-            self._waiting_on = reason
-            self._due = self._clock() + self._delay
-            self._delay = min(self._delay * 2, _BIND_RETRY_LIMIT)
-
-    def retry(self) -> None:
-        """Try the bind again when it is due, saying so once it listens."""
-        if self._sock is not None or self._clock() < self._due:
-            return
-        previous = self._waiting_on
-        try:
-            self.bind()
-        except OSError as exc:
-            # Raising here would stop the connection thread and the local leg with it.
-            self._due = self._clock() + _BIND_RETRY_LIMIT
-            if str(exc) != previous:
-                self._waiting_on = str(exc)
-                logger.warning("%s; retrying", exc)
-            return
-        if self._sock is not None or self._waiting_on != previous:
-            self.report()
-
-    def report(self) -> None:
-        """Log where Hubs are accepted, or what the listener is waiting for."""
-        if self._sock is None:
-            logger.warning(
-                "cannot listen on %s port %d yet: %s; retrying",
-                self._host,
-                self._port,
-                self._waiting_on,
-            )
-            return
-        host, port = self._sock.getsockname()[:2]
-        logger.info("cross-host Display listening on %s port %d", host, port)
-        if ip_address(host).is_loopback:
-            logger.warning(
-                "cross-host address %s is loopback: no other machine can reach this "
-                "Display; give --display-tls-host this machine's private network "
-                "address",
-                host,
-            )
-
-    def close(self) -> None:
-        """Close the listening socket, if one is open."""
-        if self._sock is not None:
-            with contextlib.suppress(OSError):
-                self._sock.close()
-            self._sock = None
-
-    def _open(self) -> socket.socket:
-        family = socket.AF_INET6 if ":" in self._host else socket.AF_INET
-        sock = socket.socket(family, socket.SOCK_STREAM)
-        try:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            sock.bind((self._host, self._port))
-            sock.listen(_LISTEN_BACKLOG)
-            Nonblocking.set(sock)
-        except OSError:
-            sock.close()  # never leak the bound fd on a failed setup
-            raise
-        return sock
-
-
-@final
 class CrossHostListener:
     """The Display's opt-in TLS listening socket: mutual auth, bounded handshake.
 
@@ -245,7 +122,8 @@ class CrossHostListener:
     and pending sockets.
     """
 
-    _address: _ListenAddress | None  # PY-TS-14 OK: None until setup
+    _address: CrossHostAddress | None  # PY-TS-14 OK: None until setup
+    _remote: RemoteListenerSlot | None
     _ssl_context: ssl.SSLContext
     _pending: dict[int, _PendingHandshake]
     _handshake_budget: float
@@ -259,6 +137,7 @@ class CrossHostListener:
         "_max_pending",
         "_pending",
         "_refusals",
+        "_remote",
         "_ssl_context",
     )
 
@@ -278,6 +157,7 @@ class CrossHostListener:
             raise ValueError(msg)
         self = super().__new__(cls)
         self._address = None
+        self._remote = None
         self._ssl_context = ssl_context
         self._pending = {}
         self._handshake_budget = handshake_budget
@@ -307,8 +187,14 @@ class CrossHostListener:
         """
         if self._address is not None:
             self._address.close()
-        self._address = _ListenAddress(host, port, self._clock)
+        self._address = CrossHostAddress(host, port, self._clock)
         self._address.bind()
+
+    def watch_remote(self, directory: Path) -> None:
+        """Watch saved remote trust independently of the primary bind."""
+        if self._remote is not None:
+            self._remote.close()
+        self._remote = RemoteListenerSlot(directory, self._clock)
 
     def log_bound_address(self) -> None:
         """Log where the listener accepts Hubs, or why it does not yet.
@@ -322,6 +208,8 @@ class CrossHostListener:
         if self._address is None:
             raise ValueError("cross-host listener is not set up")
         self._address.report()
+        if self._remote is not None:
+            self._remote.poll(self._address.endpoint)
 
     def shutdown(self) -> None:
         """Close the listening socket and every pending (unverified) connection."""
@@ -332,6 +220,9 @@ class CrossHostListener:
         if self._address is not None:
             self._address.close()
             self._address = None
+        if self._remote is not None:
+            self._remote.close()
+            self._remote = None
 
     def accept_pending(self) -> None:
         """Accept any newly-connected peers into the pending-handshake set.
@@ -342,14 +233,19 @@ class CrossHostListener:
         explicitly, one step per frame, by :meth:`pump_ready`. A peer
         accepted once the pending set is already at :data:`_MAX_PENDING` is
         refused immediately -- admission control against a burst that
-        accumulates within one handshake-budget window, since each frame
-        admits at most one new peer but a multi-second budget still adds up.
+        accumulates within one handshake-budget window.
         """
         if self._address is None:
             return
         self._address.retry()
-        if (server := self._address.sock) is None:
-            return
+        if (server := self._address.sock) is not None:
+            self._accept_from(server, self._ssl_context)
+        if self._remote is not None:
+            self._remote.poll(self._address.endpoint)
+            if (remote := self._remote.acceptor()) is not None:
+                self._accept_from(*remote)
+
+    def _accept_from(self, server: socket.socket, context: ssl.SSLContext) -> None:
         readable, _, _ = select.select([server], [], [], 0)
         if not readable:
             return
@@ -376,7 +272,7 @@ class CrossHostListener:
             # A Hub that loses power sends no FIN, so without this its windows
             # stay up and its return looks like a second Hub.
             TcpLiveness().apply(raw)
-            tls_sock = self._ssl_context.wrap_socket(
+            tls_sock = context.wrap_socket(
                 raw, server_side=True, do_handshake_on_connect=False
             )
         except OSError as exc:
