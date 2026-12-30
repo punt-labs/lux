@@ -123,8 +123,7 @@ go-tools: ## Install the pinned, checksum-verified Go linter
 	tar -xzf "$$stage/$$archive" -C "$$stage"; \
 	mv "$$stage/$$name/golangci-lint" "$(GOLANGCI_LINT)"
 
-go-lint: ## Lint and check formatting in the standalone Go module
-	@test -x "$(GOLANGCI_LINT)" || { echo 'Run make go-tools to install the pinned golangci-lint' >&2; exit 1; }
+go-lint: go-tools ## Lint and check formatting in the standalone Go module
 	cd lux-trust && "$(GOLANGCI_LINT)" run --config ../.golangci.yml ./...
 	cd lux-trust && "$(GOLANGCI_LINT)" fmt --config ../.golangci.yml --diff
 

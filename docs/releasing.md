@@ -10,8 +10,9 @@ for publish order and partial-release recovery.
 
 ## Standalone `lux-trust` binaries
 
-`make go-tools go-lint go-test` checks the standalone Go module. `make go-test`
-writes `lux-trust/coverage.out` and prints statement coverage locally and in CI.
+`make go-lint go-test` checks the standalone Go module. `make go-lint` installs
+the pinned, checksum-verified linter if needed. `make go-test` writes
+`lux-trust/coverage.out` and prints statement coverage locally and in CI.
 `make go-build` builds a local executable. The Go module uses its own output
 directory and does not change the wheel, sdist, or PyPI publish jobs.
 
