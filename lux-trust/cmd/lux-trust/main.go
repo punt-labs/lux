@@ -50,7 +50,7 @@ func newRoot() *cobra.Command {
 	}
 	root.PersistentFlags().StringVar(&opts.dir, "dir", opts.dir, "trust directory (default: LUX_TRUST_DIR or ~/.punt-labs/lux/direct)")
 	root.PersistentFlags().BoolVar(&opts.json, "json", false, "print command results as JSON")
-	root.AddCommand(initCommand(opts), requestCommand(opts), approveCommand(opts), installCommand(opts), versionCommand(opts))
+	root.AddCommand(initCommand(opts), localCommand(opts), requestCommand(opts), approveCommand(opts), installCommand(opts), versionCommand(opts))
 	return root
 }
 
@@ -92,6 +92,46 @@ func initCommand(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&host, "host", "", "Display IP address or DNS hostname")
 	cmd.Flags().StringVar(&cn, "cn", "Lux Personal CA", "CA common name")
 	cmd.Flags().BoolVar(&force, "force", false, "replace the existing CA and Display credentials")
+	return cmd
+}
+
+func localCommand(opts *options) *cobra.Command {
+	var host, cn string
+	var port int
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "local",
+		Short: "Provision Hub and Display credentials for same-host loopback mTLS",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			store, err := opts.store(cmd)
+			if err != nil {
+				return err
+			}
+			name := host
+			if !cmd.Flags().Changed("host") {
+				name, err = enroll.DefaultHostname(cmd.Context())
+				if err != nil {
+					return fmt.Errorf("set --host: %w", err)
+				}
+			}
+			res, err := store.Local(cmd.Context(), name, port, cn, force)
+			if err != nil {
+				return err
+			}
+			action := "Reused"
+			if res.Created {
+				action = "Created"
+			}
+			return writeResult(cmd.OutOrStdout(), opts.json, res, fmt.Sprintf(
+				"%s local trust for %s at %s:%d\nCA fingerprint: %s\nConfiguration: %s\n",
+				action, res.HubHostname, res.DisplayHost, res.DisplayPort, res.CAFingerprint, res.ConfigPath))
+		},
+	}
+	cmd.Flags().StringVar(&host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")
+	cmd.Flags().IntVar(&port, "port", 18443, "Display TLS port on 127.0.0.1")
+	cmd.Flags().StringVar(&cn, "cn", "Lux Personal CA", "CA common name")
+	cmd.Flags().BoolVar(&force, "force", false, "replace the existing CA, Hub and Display credentials")
 	return cmd
 }
 
@@ -211,7 +251,7 @@ func resolveVersion() string {
 }
 
 type commandResult interface {
-	enroll.InitResult | enroll.RequestResult | enroll.ApproveResult | enroll.InstallResult | versionResult
+	enroll.InitResult | enroll.LocalResult | enroll.RequestResult | enroll.ApproveResult | enroll.InstallResult | versionResult
 }
 
 func writeResult[T commandResult](out io.Writer, jsonOutput bool, result T, summary string) error {

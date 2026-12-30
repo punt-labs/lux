@@ -33,11 +33,16 @@ class InstallerTrustAssets:
         )
         curl.chmod(0o755)
 
-    def stage(self, *names: str) -> None:
-        """Prepare a version probe and its checksum for each fixture asset."""
+    def stage(self, *names: str, local_exit: int = 0) -> None:
+        """Prepare a fixture executable and its checksum for each release asset."""
         data = (
-            '#!/bin/sh\n[ "$#" = 1 ] && [ "$1" = version ] || exit 2\n'
-            f"printf '%s\\n' 'lux-trust {self.version}'\n"
+            "#!/bin/sh\n"
+            'case "${1-}" in\n'
+            '  version) [ "$#" = 1 ] || exit 2\n'
+            f"    printf '%s\\n' 'lux-trust {self.version}' ;;\n"
+            f'  local) printf "ran: trust %s\\n" "$*"; exit {local_exit} ;;\n'
+            "  *) exit 2 ;;\n"
+            "esac\n"
         ).encode()
         digest = hashlib.sha256(data).hexdigest()
         for name in names:

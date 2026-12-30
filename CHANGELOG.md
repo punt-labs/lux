@@ -10,7 +10,8 @@
   processor or on anything else, and how often memory had to be read back from
   disk.
 - The Lux installer installs a checksum-verified `lux-trust` binary on macOS
-  and Linux. It does not set up or change trust on the machine.
+  and Linux and runs `lux-trust local` to set up loopback-only mutual TLS for
+  the local Hub and Display, with no certificate prompts on first install.
 - A design system for applets: the look, both themes, frames, keys, elements,
   patterns, and a complete applet to copy.
 - `~/.punt-labs/lux/logs/lux.log` now tells each terminal's story: which Hub

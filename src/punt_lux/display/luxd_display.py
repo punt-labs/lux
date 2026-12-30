@@ -82,7 +82,7 @@ class DisplayEntryPoint:
         )
         args = parser.parse_args()
         try:
-            tls = DisplayTlsSettings.from_args(args)
+            tls = DisplayTlsSettings.from_args(args, role="display")
             if tls is None:
                 listener = None
             else:

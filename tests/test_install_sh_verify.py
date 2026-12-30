@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,10 @@ _DISPLAY_WARNING = (
     "The Display was not restarted. Run `lux display restart` to update it."
 )
 _SETTINGS_END = 'MARKETPLACE_REPO="'
+_OPTIONS = "# --- Step 1: Prerequisites ---"
+_PREREQUISITES = 'info "Checking prerequisites..."'
+_TERMINAL = "# --- Step 5c: Update a running terminal daemon ---"
+_LOOPBACK_PLAN = "Provision loopback mTLS via lux-trust local."
 
 
 def _run_install_tail(
@@ -592,6 +597,7 @@ def test_installer_skips_lux_trust_for_v0_41_0_without_release_assets(
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Lux v0.41.0 did not ship lux-trust" in result.stdout
+    assert "ran: trust local" not in result.stdout
     if has_existing:
         assert installed.read_bytes() == b"old executable"
         assert os.access(installed, os.X_OK)
@@ -601,17 +607,52 @@ def test_installer_skips_lux_trust_for_v0_41_0_without_release_assets(
 
 
 def _run_trust_step(
-    tmp_path: Path, release: InstallerTrustAssets, system: str, machine: str
+    tmp_path: Path,
+    release: InstallerTrustAssets,
+    system: str,
+    machine: str,
+    *,
+    options: tuple[str, ...] = (),
+    hostname: str | None = "hub.example",
+    trust_dir: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    for marker in (
+        _SETTINGS_END,
+        _OPTIONS,
+        _PREREQUISITES,
+        _TRUST,
+        _SERVICES,
+        _TERMINAL,
+    ):
+        assert marker in script, f"install.sh lost the marker {marker!r}"
     preamble = script.split(_SETTINGS_END, 1)[0]
     step = script.split(_TRUST, 1)[1].split(_SERVICES, 1)[0]
+    parse_options = script.split(_OPTIONS, 1)[1].split(_PREREQUISITES, 1)[0]
+    services = ""
+    if options:
+        services = script.split(_SERVICES, 1)[1].split(_TERMINAL, 1)[0]
+    python = "return 1" if hostname is None else f"printf '%s\\n' '{hostname}'"
     program = f"""{preamble}
 VERSION=$1 bin_dir=$2
+shift 2
+TOOL_PYTHON=tool_python
+BINARY=lux
 uname() {{
     case "$1" in -s) echo {system};; -m) echo {machine};; esac
 }}
-{step}"""
+pgrep() {{ return 1; }}
+lux() {{ printf 'ran: lux %s\\n' "$*"; }}
+tool_python() {{
+    [ "$1" = -I ] && [ "$2" = -c ] || return 2
+    {python}
+}}
+{parse_options}
+{step}
+{services}"""
+    env = {"PATH": f"{release.directory}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    if trust_dir is not None:
+        env["LUX_TRUST_DIR"] = str(trust_dir)
     return subprocess.run(
         [
             "/bin/sh",
@@ -620,13 +661,169 @@ uname() {{
             "test_install_sh_verify",
             release.version,
             str(tmp_path),
+            *options,
         ],
         capture_output=True,
         text=True,
         check=False,
-        env={"PATH": f"{release.directory}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        env=env,
         timeout=10,
     )
+
+
+@pytest.mark.parametrize(
+    ("hostname", "trust_command"),
+    [
+        ("hub.example", "ran: trust local --host hub.example"),
+        ("", "ran: trust local"),
+        ("dev_box", "ran: trust local"),
+        (None, "ran: trust local"),
+    ],
+)
+def test_loopback_trust_precedes_daemon_registration(
+    tmp_path: Path, hostname: str | None, trust_command: str
+) -> None:
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.42.0"
+    )
+    release.stage("lux-trust-linux-amd64")
+
+    result = _run_trust_step(
+        tmp_path,
+        release,
+        "Linux",
+        "x86_64",
+        options=("--plugins", "claude"),
+        hostname=hostname,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [
+        line for line in result.stdout.splitlines() if line.startswith("ran: ")
+    ] == [
+        trust_command,
+        "ran: lux hub install",
+        "ran: lux display install",
+    ]
+    assert "Loopback mTLS ready" in result.stdout
+
+
+@pytest.mark.parametrize("custom_dir", [False, True])
+def test_existing_direct_trust_is_preserved_on_upgrade(
+    tmp_path: Path, custom_dir: bool
+) -> None:
+    trust = tmp_path / ("custom-trust" if custom_dir else ".punt-labs/lux/direct")
+    trust.mkdir(parents=True)
+    for name in ("ca.pem", "display.pem"):
+        (trust / name).write_text(name, encoding="utf-8")
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.42.0"
+    )
+    release.stage("lux-trust-linux-amd64", local_exit=1)
+
+    result = _run_trust_step(
+        tmp_path,
+        release,
+        "Linux",
+        "x86_64",
+        options=("--plugins", "claude"),
+        trust_dir=trust if custom_dir else None,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Existing Lux trust credentials found" in result.stdout
+    assert "ran: trust local" not in result.stdout
+    assert "ran: lux hub install" in result.stdout
+    assert "ran: lux display install" in result.stdout
+    assert not (trust / "loopback.json").exists()
+    for name in ("ca.pem", "display.pem"):
+        assert (trust / name).read_text(encoding="utf-8") == name
+
+
+def test_no_display_skips_loopback_trust(tmp_path: Path) -> None:
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.42.0"
+    )
+    release.stage("lux-trust-linux-amd64")
+
+    result = _run_trust_step(
+        tmp_path,
+        release,
+        "Linux",
+        "x86_64",
+        options=("--plugins", "claude", "--no-display"),
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "ran: trust local" not in result.stdout
+    assert "ran: lux hub install" in result.stdout
+    assert "ran: lux display install" not in result.stdout
+
+
+def test_missing_lux_trust_skips_loopback_provisioning(tmp_path: Path) -> None:
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.42.0"
+    )
+
+    result = _run_trust_step(
+        tmp_path, release, "Linux", "unsupported", options=("--plugins", "claude")
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "ran: trust local" not in result.stdout
+    assert "ran: lux hub install" in result.stdout
+
+
+def test_failed_loopback_trust_stops_before_service_registration(
+    tmp_path: Path,
+) -> None:
+    release = InstallerTrustAssets(
+        ROOT / "install.sh", tmp_path / "assets", version="0.42.0"
+    )
+    release.stage("lux-trust-linux-amd64", local_exit=1)
+
+    result = _run_trust_step(
+        tmp_path, release, "Linux", "x86_64", options=("--plugins", "claude")
+    )
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Failed to provision loopback mTLS" in result.stdout
+    assert "ran: lux" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("version", "options", "planned"),
+    [("0.42.0", [], True), ("0.42.0", ["--no-display"], False), ("0.41.0", [], False)],
+)
+def test_loopback_trust_dry_run(
+    tmp_path: Path, version: str, options: list[str], planned: bool
+) -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    script = re.sub(
+        r'^VERSION="[^"]+"$', f'VERSION="{version}"', script, count=1, flags=re.M
+    )
+    result = subprocess.run(
+        [
+            "/bin/sh",
+            "-c",
+            script,
+            "install.sh",
+            "--plugins",
+            "none",
+            "--dry-run",
+            *options,
+        ],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        check=False,
+        env={"PATH": "", "HOME": str(tmp_path), "UV_TOOL_BIN_DIR": str(tmp_path)},
+        timeout=10,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (_LOOPBACK_PLAN in result.stdout) is planned
+    assert not list(tmp_path.iterdir())
 
 
 def test_trust_install_dry_run_makes_no_writes(tmp_path: Path) -> None:

@@ -1,4 +1,4 @@
-"""Direct Display TLS is opt-in and never binds a public address."""
+"""Display TLS uses explicit or saved settings and never binds a public address."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import ssl
 from ipaddress import IPv4Address
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -92,16 +93,110 @@ def test_public_or_wildcard_bind_is_refused(host: str) -> None:
         settings.bind_address()
 
 
-def _parse(*argv: str) -> DisplayTlsSettings | None:
+def _parse(
+    *argv: str, role: Literal["hub", "display"] | None = None
+) -> DisplayTlsSettings | None:
     parser = argparse.ArgumentParser()
     DisplayTlsSettings.add_arguments(parser)
-    return DisplayTlsSettings.from_args(parser.parse_args(list(argv)))
+    return DisplayTlsSettings.from_args(parser.parse_args(list(argv)), role=role)
 
 
 def _flags(**changes: str) -> list[str]:
     values = {"host": "127.0.0.1", "port": "8431", "ca": "a", "cert": "c", "key": "k"}
     values.update(changes)
     return [f"--display-tls-{name}={value}" for name, value in values.items() if value]
+
+
+@pytest.fixture
+def trust_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    for name in ("HOST", "PORT", "CA", "CERT", "KEY"):
+        monkeypatch.delenv(f"LUX_DISPLAY_TLS_{name}", raising=False)
+    monkeypatch.setenv("LUX_TRUST_DIR", str(tmp_path))
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("role", "purpose"),
+    [("hub", ssl.Purpose.SERVER_AUTH), ("display", ssl.Purpose.CLIENT_AUTH)],
+)
+def test_saved_loopback_uses_the_daemon_credentials(
+    trust_dir: Path, role: Literal["hub", "display"], purpose: ssl.Purpose
+) -> None:
+    (trust_dir / "loopback.json").write_text('{"host":"127.0.0.1","port":18443}')
+    material = MtlsMaterial(trust_dir)
+    (trust_dir / "ca.pem").write_bytes(material.ca.trust_anchor().bundle_pem())
+    cert, key = material.write_pair(*material.issue("localhost"))
+    cert.rename(trust_dir / f"{role}.pem")
+    key.rename(trust_dir / f"{role}.key")
+
+    settings = _parse(role=role)
+
+    assert settings is not None
+    assert settings.host == "127.0.0.1"
+    assert settings.port == 18443
+    assert settings.context(purpose).verify_mode == ssl.CERT_REQUIRED
+
+
+def test_explicit_flags_win_over_saved_loopback(trust_dir: Path) -> None:
+    (trust_dir / "loopback.json").write_text("not JSON")
+    settings = _parse(*_flags(host="10.89.1.2"), role="hub")
+    assert settings is not None
+    assert settings.host == "10.89.1.2"
+    assert settings.port == 8431
+    with pytest.raises(ValueError, match="requires host"):
+        _parse("--display-tls-host=10.89.1.2", role="hub")
+
+
+def test_missing_saved_loopback_leaves_tls_disabled(trust_dir: Path) -> None:
+    assert not (trust_dir / "loopback.json").exists()
+    assert _parse(role="hub") is None
+
+
+def test_saved_loopback_is_ignored_without_a_daemon_role(trust_dir: Path) -> None:
+    (trust_dir / "loopback.json").write_text('{"host":"127.0.0.1","port":18443}')
+    assert _parse() is None
+
+
+@pytest.mark.parametrize("env_dir", [None, ""])
+def test_saved_loopback_defaults_to_the_home_directory(
+    trust_dir: Path, monkeypatch: pytest.MonkeyPatch, env_dir: str | None
+) -> None:
+    monkeypatch.setattr(Path, "home", lambda: trust_dir)
+    if env_dir is None:
+        monkeypatch.delenv("LUX_TRUST_DIR")
+    else:
+        monkeypatch.setenv("LUX_TRUST_DIR", env_dir)
+    directory = trust_dir / ".punt-labs" / "lux" / "direct"
+    directory.mkdir(parents=True)
+    (directory / "loopback.json").write_text('{"host":"127.0.0.1","port":18443}')
+
+    settings = _parse(role="hub")
+
+    assert settings is not None
+    assert settings.port == 18443
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ("{", "invalid JSON"),
+        ("[]", "expected a JSON object"),
+        ('{"port":18443}', "host"),
+        ('{"host":"","port":18443}', "host"),
+        ('{"host":1,"port":18443}', "host"),
+        ('{"host":"127.0.0.1"}', "port"),
+        ('{"host":"127.0.0.1","port":true}', "port"),
+        ('{"host":"127.0.0.1","port":"18443"}', "port"),
+        ('{"host":"127.0.0.1","port":0}', "port"),
+        ('{"host":"127.0.0.1","port":65536}', "port"),
+    ],
+)
+def test_invalid_saved_loopback_is_not_silently_ignored(
+    trust_dir: Path, data: str, message: str
+) -> None:
+    (trust_dir / "loopback.json").write_text(data)
+    with pytest.raises(ValueError, match=rf"loopback\.json.*{message}"):
+        _parse(role="hub")
 
 
 @pytest.mark.parametrize("name", ["host", "port", "ca", "cert", "key"])
