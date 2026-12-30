@@ -200,6 +200,12 @@
 
 ### Fixed
 
+- `lux hub install`, `lux display install` and `lux terminal install` work when
+  Lux came from Homebrew. They looked for Lux's programs only in `~/.local/bin`;
+  now they look there first and then on your PATH. You need not install the
+  services again after `brew upgrade`. Run `lux hub restart`, `lux display restart`
+  and `lux terminal restart` to use the new version. If a program is in neither
+  place, the error says where Lux looked and what to do.
 - On a Mac, Option works as Alt in terminals when your keyboard layout is U.S. or
   U.S. International, so Option+B moves back a word instead of typing `∫`, and
   Option+E no longer puts an accent on the next letter. On other layouts Option

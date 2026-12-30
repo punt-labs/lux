@@ -31,7 +31,6 @@ def test_it_says_why_there_is_no_census(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str, reason: str
 ) -> None:
     monkeypatch.setattr("sys.executable", _interpreter(tmp_path, body))
-    monkeypatch.setattr(TerminalReport, "TIMEOUT_S", 1.0)
 
     said = TerminalReport(tmp_path / "socket").sentence()
 

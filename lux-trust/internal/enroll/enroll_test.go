@@ -36,6 +36,7 @@ func TestDefaultHostname(t *testing.T) {
 	}{
 		{name: "already qualified", host: "hub.example", want: "hub.example"},
 		{name: "first valid FQDN", host: "hub", names: []string{"hub", "bad_name.example", "hub.example.", "later.example"}, want: "hub.example", wantLookup: true},
+		{name: "canonical short name", host: "devin-box", names: []string{"localhost"}, want: "localhost", wantLookup: true},
 		{name: "ignore reverse zones", host: "hub", names: []string{"1.0.0.127.IN-ADDR.ARPA.", "1.ip6.arpa.", ""}, want: "hub", wantLookup: true},
 		{name: "empty lookup", host: "hub", want: "hub", wantLookup: true},
 		{name: "forward lookup fails", host: "hub", forwardErr: dnsErr, want: "hub", wantLookup: true},

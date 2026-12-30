@@ -4840,3 +4840,6 @@
 {"ts":"2026-12-29T19:50:46Z","commit":"c79b0ac32","source":null,"files_scored":1610,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-29T19:50:47Z","commit":"c79b0ac32","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-29T19:50:49Z","commit":"c79b0ac32","source":null,"files_scored":29,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-29T22:55:52Z","commit":"08d0fbed3","source":null,"files_scored":1612,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/cli/hub.py":{"module_size":[93.0,101.0]}},"removed":[]}
+{"ts":"2026-12-29T22:55:54Z","commit":"08d0fbed3","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"packages/punt-service/src/punt_service/service_spec.py":{"avg_params":[0.4,0.6],"max_complexity":[2.0,3.0],"module_size":[61.0,69.0]}},"removed":[]}
+{"ts":"2026-12-29T22:55:58Z","commit":"08d0fbed3","source":null,"files_scored":29,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

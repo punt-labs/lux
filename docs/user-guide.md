@@ -685,6 +685,7 @@ already has, is listed by `lux error ls`, and that action keeps its shortcut.
 | The window is slow or jerky | `lux display perf` reports, for the last 60 seconds: frames drawn, the 50th, 95th and 99th percentile and longest time between frames, slow frames, the share of active time at or under 20 ms per frame, the share of time idle, and frames per second. `--json` prints the same as JSON. |
 | A frame shows something unexpected | Ask the agent to inspect it, or run `lux scene inspect <scene>` or `lux display screenshot`. |
 | A click seems to do nothing | `lux event ls` lists recent clicks and value changes; `lux error ls` lists recent errors. |
+| An install command says it cannot find a `luxd-hub`, `luxd-display` or `luxd-pty` binary | Lux looks in `~/.local/bin`, then on your PATH. If you installed Lux with Homebrew, check that `brew --prefix` followed by `/bin` is on your PATH, then run the command again. |
 | The window or background service is stuck | `lux display restart` or `lux hub restart`. Each waits until the new process is ready and reports why if it is not. |
 
 [PRIVACY.md](../PRIVACY.md) lists what Lux writes to its log and telemetry and

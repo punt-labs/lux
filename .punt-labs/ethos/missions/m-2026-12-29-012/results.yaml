@@ -1,0 +1,47 @@
+results:
+    - mission: m-2026-12-29-012
+      round: 1
+      created_at: "2026-12-29T22:11:16Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 3
+          removed: 3
+        - path: CHANGELOG.md
+          added: 5
+          removed: 0
+        - path: docs/user-guide.md
+          added: 1
+          removed: 0
+        - path: packages/punt-service/src/punt_service/service_spec.py
+          added: 36
+          removed: 18
+        - path: tests/service/test_homebrew_install.py
+          added: 184
+          removed: 0
+        - path: tests/service/test_service.py
+          added: 4
+          removed: 1
+      evidence:
+        - name: 'Before the fix, .tmp/pl2784-failing.txt: 11 of 12 new tests failed, RuntimeError Cannot find luxd-hub binary at HOME/.local/bin/luxd-hub (same for luxd-display and luxd-pty). The 12th, ~/.local/bin wins, passed because it guards existing behaviour'
+          status: pass
+        - name: 'After the fix, .tmp/pl2784-new-tests.txt: 12 passed in 0.56s'
+          status: pass
+        - name: 'With only the opt-path step disabled, .tmp/pl2784-without-opt-link.txt: the two tests that simulate brew upgrade fail'
+          status: pass
+        - name: 'tests/service, .tmp/pl2784-passing.txt: exit 0'
+          status: pass
+        - name: 'check-oo, check-coupling, check-suppressions, check-layers, lint, type: each exit 0, output in .tmp/pl2784-NAME.txt'
+          status: pass
+      open_questions:
+        - src/punt_lux/cli/hub.py install does not catch RuntimeError, so the message arrives with a traceback; display and terminal catch it. Outside the write set.
+        - Not tested on a real Homebrew install of Lux, nor with real launchd, systemd or the compiled Lux.app launcher.
+      prose: |
+        ServiceSpec looks in ~/.local/bin, then on the PATH. A path inside
+        PREFIX/Cellar/FORMULA/VERSION is recorded as PREFIX/opt/FORMULA.
+        Full make check and make test were not run, as instructed.
