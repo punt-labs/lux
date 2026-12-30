@@ -20,12 +20,11 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --locked --no-build --extra display
-      - run: uv run --extra display python -m spikes.mac_tls_stall
       - name: The two failing tests, ten times each
         if: always()
         run: |
-          for i in 1 2 3 4 5 6 7 8 9 10; do
-            uv run --extra display pytest -q -p no:cacheprovider \
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            uv run --extra display pytest -p no:cacheprovider \
               tests/hub/test_link_patience.py::test_a_tls_write_that_keeps_moving_outlasts_the_deadline \
               tests/display/connection/test_client_writer.py::TestTlsLink::test_a_slow_reader_gets_the_whole_reply \
               | grep -E "^FAILED|passed|failed" || true
