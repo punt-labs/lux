@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import socket
 import ssl
 from ipaddress import ip_address, ip_network
 from pathlib import Path
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Literal, Self, cast, final
 
 from punt_lux.trust.trust_anchor import TrustAnchor
 
@@ -106,7 +107,7 @@ class _CredentialFiles:
 
 @final
 class DisplayTlsSettings:
-    """An opt-in Display endpoint with all three credential paths present."""
+    """A Display endpoint with all three credential paths present."""
 
     __slots__ = ("_credentials", "_host", "_port")
     _host: str
@@ -137,11 +138,20 @@ class DisplayTlsSettings:
             )
 
     @classmethod
-    def from_args(cls, args: argparse.Namespace) -> Self | None:
-        """Return no endpoint if unconfigured, or reject a partial configuration."""
+    def from_args(
+        cls, args: argparse.Namespace, *, role: Literal["hub", "display"] | None = None
+    ) -> Self | None:
+        """Read explicit settings first, then saved settings for the daemon role.
+
+        Returns:
+            The endpoint, or None if neither source is configured.
+
+        Raises:
+            ValueError: A supplied configuration is incomplete or invalid.
+        """
         given = {name: getattr(args, f"display_tls_{name}") for name, _ in _OPTIONS}
         if all(value is None for value in given.values()):
-            return None
+            return None if role is None else cls._from_loopback(role)
         cls._require_all(given)
         try:
             port = int(given["port"])
@@ -154,6 +164,43 @@ class DisplayTlsSettings:
             cert=Path(given["cert"]),
             key=Path(given["key"]),
         )
+
+    @classmethod
+    def _from_loopback(cls, role: Literal["hub", "display"]) -> Self | None:
+        env_dir = os.environ.get("LUX_TRUST_DIR")
+        directory = (
+            Path(env_dir) if env_dir else Path.home() / ".punt-labs" / "lux" / "direct"
+        )
+        path = directory / "loopback.json"
+        fields = cls._read_loopback(path)
+        if fields is None:
+            return None
+        host, port = fields.get("host"), fields.get("port")
+        if not isinstance(host, str) or not host.strip():
+            raise ValueError(f"{path}: host must be a non-empty string")
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError(f"{path}: port must be an integer in 1-65535")
+        return cls(
+            host,
+            port,
+            ca=directory / "ca.pem",
+            cert=directory / f"{role}.pem",
+            key=directory / f"{role}.key",
+        )
+
+    @staticmethod
+    def _read_loopback(path: Path) -> dict[str, object] | None:
+        try:
+            data: object = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise ValueError(
+                f"{path}: invalid JSON; expected a UTF-8 JSON object"
+            ) from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"{path}: expected a JSON object")
+        return cast("dict[str, object]", data)
 
     @staticmethod
     def _require_all(given: dict[str, str]) -> None:
@@ -180,6 +227,15 @@ class DisplayTlsSettings:
 
     def bind_address(self) -> str:
         """Resolve to a private numeric address, rejecting wildcard or public binds."""
+        addresses = self._resolved_addresses()
+        if not addresses or not all(map(self._is_private, addresses)):
+            raise ValueError(
+                f"--display-tls-host {self._host!r}: "
+                "Display TLS requires a private or loopback address"
+            )
+        return addresses[0]
+
+    def _resolved_addresses(self) -> list[str]:
         try:
             entries = socket.getaddrinfo(
                 self._host, self._port, type=socket.SOCK_STREAM
@@ -188,18 +244,12 @@ class DisplayTlsSettings:
             raise ValueError(
                 f"cannot resolve --display-tls-host {self._host!r}: {exc.strerror}"
             ) from exc
-        addresses = [
-            address for entry in entries if isinstance(address := entry[4][0], str)
-        ]
-        if not addresses or not all(
-            any(ip_address(address) in network for network in _PRIVATE_NETWORKS)
-            for address in addresses
-        ):
-            raise ValueError(
-                f"--display-tls-host {self._host!r}: "
-                "Display TLS requires a private or loopback address"
-            )
-        return addresses[0]
+        return [address for entry in entries if isinstance(address := entry[4][0], str)]
+
+    @staticmethod
+    def _is_private(address: str) -> bool:
+        ip = ip_address(address)
+        return any(ip in network for network in _PRIVATE_NETWORKS)
 
     def context(self, purpose: ssl.Purpose) -> ssl.SSLContext:
         """Build a mutually authenticated TLS 1.3 context with this device's leaf.

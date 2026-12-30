@@ -4961,3 +4961,6 @@
 {"ts":"2026-12-30T15:35:24Z","commit":"16c8ee725","source":null,"files_scored":1617,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/stall_log.py":{"module_size":[51.0,62.0]},"src/punt_lux/display/thread_usage.py":{"avg_params":[0.71,0.64],"module_size":[72.0,96.0]}},"removed":[]}
 {"ts":"2026-12-30T15:35:25Z","commit":"16c8ee725","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-30T15:35:26Z","commit":"16c8ee725","source":null,"files_scored":29,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-30T20:25:15Z","commit":"82922dbd","source":null,"files_scored":1617,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/trust/display_tls_settings.py":{"avg_params":[1.2,1.16],"max_complexity":[8.0,7.0],"module_size":[166.0,205.0]}},"removed":[]}
+{"ts":"2026-12-30T20:25:17Z","commit":"82922dbd","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-30T20:25:18Z","commit":"82922dbd","source":null,"files_scored":29,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

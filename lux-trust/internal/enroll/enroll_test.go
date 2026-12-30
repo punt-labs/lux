@@ -195,6 +195,103 @@ func TestEnrollmentMutualTLS(t *testing.T) {
 	assert.Equal(t, []string{"hub.example"}, serverPeer.PeerCertificates[0].DNSNames)
 }
 
+func TestLocalMutualTLS(t *testing.T) {
+	dir := t.TempDir()
+	store := NewStore(dir)
+	result, err := store.Local(t.Context(), "hub.example", 18443, "", false)
+	require.NoError(t, err)
+	assert.True(t, result.Created)
+	assert.Equal(t, "127.0.0.1", result.DisplayHost)
+	assert.Equal(t, 18443, result.DisplayPort)
+	assert.Equal(t, "hub.example", result.HubHostname)
+	assert.Equal(t, fingerprint(certificate(t, result.CACertPath).Raw), result.CAFingerprint)
+	assert.Equal(t, "Lux Personal CA", certificate(t, result.CACertPath).Subject.CommonName)
+	assert.JSONEq(t, `{"host":"127.0.0.1","port":18443}`, string(read(t, result.ConfigPath)))
+	for name, path := range map[string]string{
+		"ca.key": result.CAKeyPath, "ca.pem": result.CACertPath,
+		"display.key": result.DisplayKeyPath, "display.pem": result.DisplayCertPath,
+		"hub.key": result.HubKeyPath, "hub.pem": result.HubCertPath,
+		"loopback.json": result.ConfigPath,
+	} {
+		assert.Equal(t, filepath.Join(dir, name), path)
+		info, err := os.Stat(path)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), path)
+	}
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Len(t, entries, 7)
+
+	server := tlsConfig(t, result.CACertPath, result.DisplayCertPath, result.DisplayKeyPath)
+	server.ClientAuth = tls.RequireAndVerifyClientCert
+	client := tlsConfig(t, result.CACertPath, result.HubCertPath, result.HubKeyPath)
+	client.ServerName = result.DisplayHost
+	clientPeer, serverPeer := handshake(t, client, server)
+	require.NotEmpty(t, clientPeer.VerifiedChains)
+	require.NotEmpty(t, serverPeer.VerifiedChains)
+	assert.Equal(t, []net.IP{net.IPv4(127, 0, 0, 1).To4()}, clientPeer.PeerCertificates[0].IPAddresses)
+	assert.Equal(t, []string{"hub.example"}, serverPeer.PeerCertificates[0].DNSNames)
+}
+
+func TestLocalReusesOrReplacesAllCredentials(t *testing.T) {
+	store := NewStore(t.TempDir())
+	initial, err := store.Local(t.Context(), "hub.example", 18443, "", false)
+	require.NoError(t, err)
+	before := make(map[string][]byte)
+	for _, path := range []string{
+		initial.CAKeyPath, initial.CACertPath, initial.DisplayKeyPath, initial.DisplayCertPath,
+		initial.HubKeyPath, initial.HubCertPath, initial.ConfigPath,
+	} {
+		before[path] = read(t, path)
+	}
+	saved, err := store.Local(t.Context(), "changed.example", 18444, "Changed CA", false)
+	require.NoError(t, err)
+	initial.Created = false
+	assert.Equal(t, initial, saved)
+	for path, data := range before {
+		assert.True(t, bytes.Equal(data, read(t, path)), "%s changed", path)
+	}
+
+	replaced, err := store.Local(t.Context(), "changed.example", 18444, "Changed CA", true)
+	require.NoError(t, err)
+	assert.True(t, replaced.Created)
+	assert.NotEqual(t, saved.CAFingerprint, replaced.CAFingerprint)
+	assert.Equal(t, "Changed CA", certificate(t, replaced.CACertPath).Subject.CommonName)
+	assert.Equal(t, []string{"changed.example"}, certificate(t, replaced.HubCertPath).DNSNames)
+	assert.Equal(t, 18444, replaced.DisplayPort)
+	assert.JSONEq(t, `{"host":"127.0.0.1","port":18444}`, string(read(t, replaced.ConfigPath)))
+	for path, data := range before {
+		assert.False(t, bytes.Equal(data, read(t, path)), "%s was not replaced", path)
+	}
+}
+
+func TestLocalRejectsPartialTrust(t *testing.T) {
+	store, initial := initDisplay(t)
+	before := read(t, initial.CAKeyPath)
+	_, err := store.Local(t.Context(), "hub.example", 18443, "", false)
+	require.ErrorContains(t, err, "--force")
+	assert.True(t, bytes.Equal(before, read(t, initial.CAKeyPath)))
+	assert.Equal(t, initial.CAFingerprint, fingerprint(certificate(t, initial.CACertPath).Raw))
+	entries, err := os.ReadDir(filepath.Dir(initial.CAKeyPath))
+	require.NoError(t, err)
+	assert.Len(t, entries, 4)
+}
+
+func TestLocalRejectsInvalidInputsAndSavedEndpoint(t *testing.T) {
+	store := NewStore(t.TempDir())
+	_, err := store.Local(t.Context(), "127.0.0.1", 18443, "", false)
+	validation(t, err, "host", "DNS hostname")
+	for _, port := range []int{0, 65536} {
+		_, err := store.Local(t.Context(), "hub.example", port, "", false)
+		validation(t, err, "port", "1-65535")
+	}
+	result, err := store.Local(t.Context(), "hub.example", 18443, "", false)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(result.ConfigPath, []byte(`{"host":"192.168.1.2","port":18443}`), 0o600))
+	_, err = store.Local(t.Context(), "hub.example", 18443, "", false)
+	require.ErrorContains(t, err, "loopback.json")
+}
+
 func TestApproveRejectsInvalidRequests(t *testing.T) {
 	display, _ := initDisplay(t)
 	_, original := requestHub(t)

@@ -88,7 +88,12 @@ if [ "$local_display" = 0 ]; then
 fi
 if [ "$dry" = 1 ]; then
   info "Lux $VERSION · plugins: $selection"
-  skip_legacy_lux_trust || info 'Install the matching lux-trust binary on supported platforms.'
+  if ! skip_legacy_lux_trust; then
+    info 'Install the matching lux-trust binary on supported platforms.'
+    if [ "$local_display" = 1 ]; then
+      info 'Provision loopback mTLS via lux-trust local.'
+    fi
+  fi
   info 'Dry run: no changes. Host eligibility is checked during installation.'
   exit 0
 fi
@@ -261,6 +266,25 @@ install_lux_trust() (
 )
 
 install_lux_trust
+
+provision_loopback_mtls() {
+  [ "$local_display" = 1 ] || return 0
+  if skip_legacy_lux_trust >/dev/null || [ ! -x "$bin_dir/lux-trust" ]; then
+    return 0
+  fi
+
+  set -- local
+  if hub_host=$("$TOOL_PYTHON" -I -c '
+from punt_lux.wire.model.machine_name import MachineName
+print(MachineName.resolve())
+' </dev/null 2>/dev/null) && [ -n "$hub_host" ]; then
+    set -- "$@" --host "$hub_host"
+  fi
+  "$bin_dir/lux-trust" "$@" </dev/null || fail 'Failed to provision loopback mTLS'
+  ok 'Loopback mTLS ready'
+}
+
+provision_loopback_mtls
 
 # --- Step 5: Register luxd service ---
 # 'hub install' is idempotent under launchd — it compares the plist it would

@@ -27,7 +27,7 @@ def run_hub_command(serve: _Serve) -> None:
     DisplayTlsSettings.add_arguments(parser)
     args = parser.parse_args()
     try:
-        tls = DisplayTlsSettings.from_args(args)
+        tls = DisplayTlsSettings.from_args(args, role="hub")
         remote_display = (
             None
             if tls is None

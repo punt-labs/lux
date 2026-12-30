@@ -55,6 +55,35 @@ func TestEnrollmentJSON(t *testing.T) {
 	assert.Equal(t, resolveVersion(), jsonResult(t, "version")["version"])
 }
 
+func TestLocalOutput(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("LUX_TRUST_DIR", dir)
+	out, diag, code := invoke(t, "local", "--json", "--host", "hub.example", "--port", "18444")
+	require.Zero(t, code, diag)
+	require.Empty(t, diag)
+	var result enroll.LocalResult
+	require.NoError(t, json.Unmarshal([]byte(out), &result))
+	assert.True(t, result.Created)
+	assert.Equal(t, "hub.example", result.HubHostname)
+	assert.Equal(t, "127.0.0.1", result.DisplayHost)
+	assert.Equal(t, 18444, result.DisplayPort)
+	assert.Equal(t, filepath.Join(dir, "loopback.json"), result.ConfigPath)
+
+	out, diag, code = invoke(t, "local", "--dir", dir, "--host", "hub.example")
+	require.Zero(t, code, diag)
+	require.Empty(t, diag)
+	assert.Contains(t, out, "Reused")
+	assert.Contains(t, out, "127.0.0.1:18444")
+	assert.Contains(t, out, result.CAFingerprint)
+
+	out, diag, code = invoke(t, "local", "--dir", dir, "--host", "hub.example", "--cn", "Replacement CA", "--force")
+	require.Zero(t, code, diag)
+	require.Empty(t, diag)
+	assert.Contains(t, out, "Created")
+	assert.Contains(t, out, "127.0.0.1:18443")
+	assert.NotContains(t, out, result.CAFingerprint)
+}
+
 func TestCommandBehavior(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("LUX_TRUST_DIR", "")
@@ -72,6 +101,8 @@ func TestCommandBehavior(t *testing.T) {
 		{name: "empty directory override", args: []string{"--dir=", "request"}, err: "provide a directory"},
 		{name: "missing Display host", args: []string{"init"}, err: "host"},
 		{name: "explicit empty Hub host", args: []string{"request", "--host="}, err: "host"},
+		{name: "local explicit empty host", args: []string{"local", "--host="}, err: "host"},
+		{name: "local invalid port", args: []string{"local", "--host", "hub.example", "--port", "0"}, err: "port"},
 		{name: "missing CSR pin", args: []string{"approve", "hub.csr"}, err: "fingerprint"},
 		{name: "missing CA pin", args: []string{"install", "bundle.pem"}, err: "ca-fingerprint"},
 	}
@@ -100,6 +131,13 @@ func TestDefaultDirectoryAndHostname(t *testing.T) {
 	req := jsonResult(t, "request")
 	assert.Equal(t, host, req["hostname"])
 	assert.Equal(t, filepath.Join(home, ".punt-labs", "lux", "direct", "hub.key"), req["key_path"])
+
+	out, diag, code := invoke(t, "local", "--dir", filepath.Join(home, "local"), "--json")
+	require.Zero(t, code, diag)
+	var local enroll.LocalResult
+	require.NoError(t, json.Unmarshal([]byte(out), &local))
+	assert.Equal(t, host, local.HubHostname)
+	assert.Equal(t, 18443, local.DisplayPort)
 }
 
 func TestApproveDefaultBundlePath(t *testing.T) {
