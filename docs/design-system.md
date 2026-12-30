@@ -233,6 +233,10 @@ content. Example: Vox.
 3. The most used settings, as radios and checkboxes.
 4. Less used settings, as combos.
 
+![Vox's control panel on the Dark theme: Notify and Voice as radios, then combos for Provider, Model and Speaker](assets/vox-dark.png)
+
+![The same panel on the Light theme](assets/vox-light.png)
+
 ### Browser
 
 Choose on the left, read on the right. Tiled. A filter above the list, with Enter

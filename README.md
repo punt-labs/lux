@@ -100,7 +100,7 @@ lux ping
 
 *Other programs draw their own controls in Lux. vox, a text-to-speech tool, shows its voice settings and a music player. z-spec shows a tutorial with one lesson per tab.*
 
-![Voice control panel with notification, mic, and voice settings](docs/assets/vox-panel.png)
+![Vox control panel with Notify, Voice and voice engine settings](docs/assets/vox-dark.png)
 
 ![Music player with play controls and a list of albums](docs/assets/music-player.png)
 
