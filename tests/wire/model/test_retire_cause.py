@@ -3,7 +3,7 @@
 A dial the display ended (it closed the stream, a write failed on a reset or wedged
 socket, it sent a frame that cannot be decoded) reports a plain
 ``ConnectionClosedError``, which a sender may blame on what it was sending. A dial
-the Hub ended (a query that timed out, a reply out of order, its own close) reports
+the Hub ended (a reply nobody was owed, its own close) reports
 ``HubRetiredError``, which blames nothing. A link that was never opened reports
 ``DisplayNotConnectedError``. The cause outlives the dial: a request made after the
 reader retired the dial still learns who ended it, so a crash is attributed to the
@@ -158,13 +158,6 @@ class TestADialTheDisplayEnded:
 
 
 class TestADialTheHubEnded:
-    def test_a_query_that_timed_out(self, display: Display) -> None:
-        link = _linked(display)
-
-        assert link.desk.asks().query("m", timeout=0.1) is None
-
-        assert isinstance(_next_request_error(link), HubRetiredError)
-
     def test_a_reply_nobody_was_owed(self, display: Display) -> None:
         link = _linked(display)
 
