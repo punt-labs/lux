@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import signal
-import time
 from typing import Self
 from unittest.mock import patch
 
 from punt_lux.pty.process_retirement import ProcessRetirement
 from punt_lux.pty.terminal_child import TerminalChild
+from tests.pty.waited_time import WaitedTime
+
+# One budget for the whole of shutdown, and the one short sleep that crosses its end.
+_BUDGET_S = ProcessRetirement.BUDGET_S + 0.02
 
 
 class _ChildPort:
@@ -36,12 +39,11 @@ def test_close_finishes_within_its_budget_for_groups_that_never_show_an_exit() -
     with (
         patch("punt_lux.pty.leader_status.os.waitid", return_value=None),
         patch("punt_lux.pty.process_group.os.killpg", side_effect=PermissionError),
+        WaitedTime.measured() as clock,
     ):
-        started = time.monotonic()
         failures = retirement.close()
-        elapsed = time.monotonic() - started
     assert failures  # the groups could not be ended, and say so
-    assert elapsed < 1.2  # the 0.7 s budget, not 3 x 1 s waits before it starts
+    assert clock.waited <= _BUDGET_S  # not a 1 s wait for each group first
 
 
 def _refuse_sigkill(_pgid: int, sig: int) -> None:
@@ -56,9 +58,8 @@ def test_close_finishes_within_its_budget_when_only_sigkill_is_refused() -> None
     with (
         patch("punt_lux.pty.leader_status.os.waitid", return_value=None),
         patch("punt_lux.pty.process_group.os.killpg", side_effect=_refuse_sigkill),
+        WaitedTime.measured() as clock,
     ):
-        started = time.monotonic()
         failures = retirement.close()
-        elapsed = time.monotonic() - started
     assert failures
-    assert elapsed < 1.2  # the SIGKILL wait keeps the deadline too
+    assert clock.waited <= _BUDGET_S  # the SIGKILL wait keeps the deadline too

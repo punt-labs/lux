@@ -265,7 +265,7 @@ def test_a_query_behind_a_full_ledger_is_refused_soon_and_the_dial_kept(
         dial.send(PingMessage(ts=1.0))
 
     with pytest.raises(DisplayBusyError):
-        dial.send_query(QueryRequest(method="get_display_info", params={}))
+        dial.send_query(QueryRequest(id=1, method="get_display_info", params={}))
 
     assert ended == []
 

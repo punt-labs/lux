@@ -600,17 +600,23 @@ are dropped, not replayed.
 
 If anything you type is dropped this way, is typed or pasted at a terminal whose
 program has exited, or a connection is lost before the shell answered your last input, Lux pauses every terminal, so the rest of a
-half-sent command cannot run. Each terminal says **Paused**, and why. Once a
-terminal is back, click it and press **Ctrl+Shift+Space** (Control, not Command,
-on a Mac too), then check the command line before you type: part of a command you
-began before the connection was lost may still be there. The chord resumes only
-the terminal you are in.
+half-sent command cannot run. A paused terminal shows one line over the last row
+you can see:
+**Typing paused** on the left and **Ctrl+Shift+Space to resume** on the right.
+When the cursor is on that row, the line is at the top instead, so it never hides
+what you were typing. The line takes no space, so the program does not notice it.
+Keys you press meanwhile are thrown away, and the line gets brighter to say so.
+
+Once a terminal is back, click it and press **Ctrl+Shift+Space** (Control, not
+Command, on a Mac too). The chord resumes only the terminal you are in. Then check
+the command line before you press Enter: part of a command you began before the
+connection was lost may still be there.
 
 When the window starts, every terminal that was already running is paused, even
 if you typed nothing: Lux cannot know what you pressed while the window was not
 there. That includes the first start on another machine or with a new profile.
-Each terminal is resumed on its own: click it, check the line, then press
-**Ctrl+Shift+Space**. A terminal you open afterwards is not paused.
+Each terminal is resumed on its own: click it, press **Ctrl+Shift+Space**, then
+check the command line. A terminal you open afterwards is not paused.
 
 A Hub restart by itself pauses nothing: a terminal you had resumed stays
 resumed, and a paused one stays paused.

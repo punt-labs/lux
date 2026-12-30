@@ -594,7 +594,7 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.18}
+The Hub-to-Display protocol version is \texttt{0.19}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
@@ -822,7 +822,7 @@ registry without touching the module default.
 \msg{CallbackMenuMessage} & Replicate callback menu entries. \\
 \msg{ThemeMessage}  & Apply a theme by name. \\
 \msg{QueryRequest}  & A control or introspection request the display
-  answers.  Fields: \field{method}, \field{params}. \\
+  answers.  Fields: \field{id}, \field{method}, \field{params}. \\
 \msg{IntrospectRequest}, \msg{ListScenesRequest} & Read the Display's
   replica of one scene, or list its scenes. \\
 \bottomrule
@@ -858,7 +858,7 @@ registry without touching the module default.
   Subscribe/Publish path: \field{topic} + \field{payload}. \\
 \msg{PongMessage}        & Ping response. \\
 \msg{QueryResponse}      & A control or introspection response:
-  \field{method}, \field{result}, optional \field{error}. \\
+  \field{id} (the request's), \field{method}, \field{result}, optional \field{error}. \\
 \bottomrule
 \end{tabular}
 \end{center}

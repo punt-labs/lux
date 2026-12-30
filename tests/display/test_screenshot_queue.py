@@ -11,6 +11,7 @@ from OpenGL.error import GLError
 from punt_lux.display.connection.client_generation import ClientGeneration
 from punt_lux.display.connection.raw_frame import RawFrame
 from punt_lux.display.screenshot_queue import ScreenshotQueue
+from punt_lux.wire.model import QueryRequest
 
 if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorSeverity
@@ -22,6 +23,10 @@ _READ = "punt_lux.display.screenshot_queue.FramebufferCapture.read_frame"
 _GL_STATE = "punt_lux.display.framebuffer_capture.imgui.get_io"
 
 type _Recorded = tuple[ErrorSeverity, str, str]
+
+
+def _asked(number: int = 1) -> QueryRequest:
+    return QueryRequest(id=number, method="screenshot")
 
 
 def _frame() -> RawFrame:
@@ -50,14 +55,14 @@ def test_nothing_is_read_or_posted_while_nobody_waits() -> None:
 
 def test_the_frame_is_read_before_the_swap_and_handed_off_unencoded() -> None:
     queue, handoff, _ = _queue()
-    queue.request(_A)
+    queue.request(_A, _asked())
     frame = _frame()
 
     with patch(_READ, return_value=frame) as read:
         queue.before_swap()
 
     read.assert_called_once()
-    handoff.post_screenshot.assert_called_once_with(_A, frame)
+    handoff.post_screenshot.assert_called_once_with(_A, _asked(), frame)
     handoff.reply.assert_not_called()
 
 
@@ -67,7 +72,7 @@ def test_the_queue_has_nothing_to_do_after_the_swap() -> None:
 
 def test_a_read_that_fails_is_answered_at_once() -> None:
     queue, handoff, recorded = _queue()
-    queue.request(_A)
+    queue.request(_A, _asked(4))
 
     with patch(_GL_STATE, side_effect=RuntimeError("no GL context")):
         queue.before_swap()
@@ -75,7 +80,7 @@ def test_a_read_that_fails_is_answered_at_once() -> None:
     ((sock, reply),) = [tuple(c.args) for c in handoff.reply.call_args_list]
     assert sock is _A
     said = "the screen could not be read (RuntimeError)"
-    assert reply.error == said
+    assert (reply.id, reply.error) == (4, said)
     assert recorded == [("error", said, "screenshot")]
     handoff.post_screenshot.assert_not_called()
 
@@ -94,7 +99,7 @@ def test_a_failed_read_never_repeats_what_the_error_held(
     failure: Exception, said: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     queue, handoff, recorded = _queue()
-    queue.request(_A)
+    queue.request(_A, _asked())
 
     with patch(_GL_STATE, side_effect=failure):
         queue.before_swap()
@@ -108,10 +113,10 @@ def test_a_failed_read_never_repeats_what_the_error_held(
 
 def test_a_request_arriving_after_the_read_waits_for_the_next_frame() -> None:
     queue, handoff, _ = _queue()
-    queue.request(_A)
+    queue.request(_A, _asked())
     with patch(_READ, return_value=_frame()) as read:
         queue.before_swap()
-        queue.request(_B)
+        queue.request(_B, _asked())
         assert handoff.post_screenshot.call_count == 1
 
         queue.before_swap()
@@ -119,12 +124,26 @@ def test_a_request_arriving_after_the_read_waits_for_the_next_frame() -> None:
     assert [c.args[0] for c in handoff.post_screenshot.call_args_list] == [_A, _B]
 
 
-def test_a_second_request_while_one_waits_is_refused_at_once() -> None:
+def test_another_connections_request_while_one_waits_is_refused_at_once() -> None:
     queue, handoff, _ = _queue()
-    queue.request(_A)
+    queue.request(_A, _asked())
 
-    queue.request(_B)
+    queue.request(_B, _asked(9))
 
     ((sock, busy),) = [tuple(c.args) for c in handoff.reply.call_args_list]
     assert sock is _B
+    assert busy.id == 9
     assert busy.error is not None
+
+
+def test_a_second_request_from_the_waiting_connection_takes_its_place() -> None:
+    queue, handoff, _ = _queue()
+    frame = _frame()
+    queue.request(_A, _asked(1))
+
+    queue.request(_A, _asked(2))
+    with patch(_READ, return_value=frame):
+        queue.before_swap()
+
+    handoff.reply.assert_not_called()
+    handoff.post_screenshot.assert_called_once_with(_A, _asked(2), frame)

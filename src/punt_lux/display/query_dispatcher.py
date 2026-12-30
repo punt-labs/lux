@@ -9,14 +9,17 @@ from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.scene_reports import SceneReports
 from punt_lux.kernel.programmer_error import ProgrammerError
-from punt_lux.wire.model import QueryResponse
+from punt_lux.wire.model import QueryRequest
 
 if TYPE_CHECKING:
     from punt_lux.display.display_log import DisplayLog, ErrorSeverity
     from punt_lux.display.replica import SceneReplica
+    from punt_lux.wire.model import QueryResponse
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 logger = logging.getLogger(__name__)
+
+_UNSENT = 0  # a peer numbers its queries from one
 
 
 @final
@@ -55,19 +58,25 @@ class QueryRouter:
         self._query_handlers[method] = handler
 
     def handle_query(self, method: str, params: dict[str, Any] | None) -> QueryResponse:
-        """Dispatch a query to the registered handler and return a response."""
+        """Answer a query the Display raises itself, which no peer numbered."""
+        return self.respond(
+            QueryRequest(id=_UNSENT, method=method, params=params or {})
+        )
+
+    def respond(self, request: QueryRequest) -> QueryResponse:
+        """Dispatch ``request`` to its registered handler and return the response."""
+        method = request.method
         handler = self._query_handlers.get(method)
         if handler is None:
-            return QueryResponse(method=method, error=f"Unknown method: {method}")
+            return request.failed(f"Unknown method: {method}")
         try:
-            result = handler(**(params or {}))
-            return QueryResponse(method=method, result=result)
+            return request.answered(handler(**request.params))
         except ProgrammerError:
             raise
         except Exception as exc:  # noqa: BLE001
             logger.warning("Query handler %s failed: %s", method, exc)
             self._log.record_error("error", str(exc), f"query:{method}")
-            return QueryResponse(method=method, error=str(exc))
+            return request.failed(str(exc))
 
     def record_event(self, event: dict[str, Any]) -> None:
         """Append an event dict to the log for introspection."""

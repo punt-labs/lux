@@ -7801,8 +7801,8 @@ session's listed entries (below), and a second take of the write surface is a
 
 ## DES-102: A Display Dial Is a Generation — Replies Reach Only the Dial That Asked
 
-**Status:** PARTLY SUPERSEDED by DES-123 (the per-scene receipt rules);
-otherwise ACCEPTED (operator-ruled 2026-10-23, Option A; models accepted by jra:
+**Status:** PARTLY SUPERSEDED by DES-123 (the per-scene receipt rules) and
+DES-177 (a query timeout no longer retires a dial); otherwise ACCEPTED (operator-ruled 2026-10-23, Option A; models accepted by jra:
 mission m-2026-10-23-024 for `docs/specs/listener_lifecycle.tex`, mission
 m-2026-10-24-010 for `docs/specs/listener_locks.tex`). Implementation mission
 m-2026-10-24-009 (worker rmh, evaluator gvr). Bead `lux-ghhf`. Builds on
@@ -8531,7 +8531,9 @@ Two further problems surfaced in the same discussion.
 ## DES-104: In-Process Screenshot Works — DES-028 Mis-Diagnosed a Scale Bug as Render-Loop Timing
 
 **Status:** SHIPPED. DES-163 amends points 2, 3 and 4 and the scope: the
-reply carries the picture, and the Display writes no file.
+reply carries the picture, and the Display writes no file. DES-177 amends
+point 3: a reply is matched by its number, and a second request from the same
+connection replaces the first.
 **Date:** 2026-11-22
 **Topic:** Why `lux display screenshot` never produced an image, and the one-line
 cause; the `screenshot` query answered a frame late instead of a dedicated
@@ -13524,3 +13526,38 @@ like any other and counts against the scenes it had not answered (DES-173).
 notice. *A setting:* no user can know the right number. *No limit of Lux's at all:*
 a Display whose program hangs keeps its kernel answering, so the operating system
 never ends that link.
+
+## DES-177: A Query That Times Out Costs Its Caller, Not the Connection
+
+**Status:** ACCEPTED (PL-2770, operator-ruled 2026-12-29). Replaces one rule of
+DES-102, that a query timeout retires its dial, and that entry's rejected
+alternative (b), a request id on the wire. Amends point 3 of DES-104. Builds on
+DES-163 and DES-176.
+
+**Problem.** A response named only its method, so the Hub could not tell a late
+answer from the next query's. DES-102 ended the dial on a timeout to be safe. A
+screenshot of a covered window, which paints once a second or less on a busy
+machine, then closed the connection every terminal and scene was using.
+
+**Decision.**
+
+- Each query carries a number, `id`, and its response echoes it. Numbers rise for
+  as long as the Hub runs and are drawn under the query lock. Protocol 0.19.
+- A query that times out ends nothing. Its caller gets the timeout. The late
+  response is dropped when it comes.
+- A response numbered for a query the dial never sent is still skew and ends the
+  dial. The Hub keeps the first and last number sent on the dial, not a list.
+- One query is still in flight at a time, so a second screenshot from the same
+  connection means the first was given up on. It takes the first one's place. A
+  screenshot from another connection is refused at once, as before.
+
+A Display that has stopped answering is still dropped by the liveness checks, within
+the same limits (DES-102, DES-176).
+
+**Accepted limits.** `docs/specs/listener_lifecycle.tex` and
+`docs/specs/listener_locks.tex` still model the earlier rule and were not checked
+again. The coverage note of the first says so.
+
+**Rejected.** *A longer wait for a screenshot:* any limit can be passed on a busy
+machine, and the connection would still pay. *Matching by method:* two screenshots
+in a row have the same method.

@@ -37,7 +37,10 @@ from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.terminal.colours import TerminalColours
 from punt_lux.terminal.ffi import Terminal, lib, string_value
 
-__all__ = ["TerminalView"]
+__all__ = ["Overlay", "TerminalView"]
+
+# Paints over a screen just painted, inside its window.
+type Overlay = Callable[[RenderState, CellGrid], None]
 
 MIN_COLS, MIN_ROWS = 10, 3
 MAX_COLS, MAX_ROWS = 1024, 512
@@ -146,11 +149,15 @@ class TerminalView:
 
     # -- frame ---------------------------------------------------------------
     def render_in_child(
-        self, str_id: str = "terminal", size: ImVec2 | None = None
+        self,
+        str_id: str = "terminal",
+        size: ImVec2 | None = None,
+        overlay: Overlay = lambda _screen, _grid: None,
     ) -> bool:
         """Render inside a child window (the recommended embedding).
 
-        Return whether the keyboard was read for the program.
+        ``overlay`` paints over the screen and takes no room from it. Return
+        whether the keyboard was read for the program.
         """
         # no_nav_inputs: ImGui's built-in Tab focus-cycling runs even without
         # NavEnableKeyboard, and would take Tab (shell completion) away from
@@ -162,14 +169,14 @@ class TerminalView:
             | imgui.WindowFlags_.no_nav_inputs
         )
         if imgui.begin_child(str_id, size or ImVec2(0, 0), 0, flags):
-            has_keys = self.render()
+            has_keys = self.render(overlay)
         else:
             has_keys = False
             self._buffer.input.leave_keyboard()
         imgui.end_child()
         return has_keys
 
-    def render(self) -> bool:
+    def render(self, overlay: Overlay = lambda _screen, _grid: None) -> bool:
         """Fit, handle input, update and paint; return whether keys were read."""
         started = time.perf_counter()
         grid = CellGrid.for_current_font(imgui.get_cursor_screen_pos())
@@ -192,6 +199,7 @@ class TerminalView:
         )
         OptionKey.shared().note_terminal(takes_next_key=takes_next)
         self._painter.paint(self._buffer.state, grid, focused=reached)
+        overlay(self._buffer.state, grid)
         imgui.dummy(
             ImVec2(
                 self._sizing.actual[0] * grid.cell_w,

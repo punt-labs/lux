@@ -64,7 +64,7 @@ class _Dialer:
         return HandshakeResult(sock=ours, endpoint="pair", ready=self.ready)
 
 
-_BIG = QueryRequest(method="x", params={"blob": "x" * (8 * 1024 * 1024)})
+_BIG = QueryRequest(id=1, method="x", params={"blob": "x" * (8 * 1024 * 1024)})
 
 
 def _opened() -> tuple[DisplayConnection, _Dialer]:
@@ -397,7 +397,9 @@ class TestShutdown:
         def wedge() -> None:
             try:
                 generation.send(
-                    QueryRequest(method="x", params={"blob": "x" * (8 * 1024 * 1024)})
+                    QueryRequest(
+                        id=1, method="x", params={"blob": "x" * (8 * 1024 * 1024)}
+                    )
                 )
             except OSError as exc:
                 outcome.append(exc)

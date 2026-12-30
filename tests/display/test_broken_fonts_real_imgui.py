@@ -17,12 +17,15 @@ from punt_lux.display.settings import SettingsStore
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.terminal.font import TerminalFont
 from punt_lux.display.typeface import FaceFiles
+from tests.display.terminal.live_font import kept_font
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
     from punt_lux.display.display_log import ErrorSeverity
+
+__all__ = ["kept_font"]
 
 _INTER = InterfaceFace.named("inter").files.regular.path
 _STYLES = ("Regular.ttf", "Bold.ttf", "Italic.ttf", "BoldItalic.ttf")
@@ -60,10 +63,9 @@ def reports() -> list[_Report]:
 
 @pytest.fixture
 def font(
-    monkeypatch: pytest.MonkeyPatch, reports: list[_Report]
+    monkeypatch: pytest.MonkeyPatch, kept_font: None, reports: list[_Report]
 ) -> Iterator[InterfaceFont]:
     """An interface font over an empty atlas, not loaded yet."""
-    monkeypatch.setattr(TerminalFont, "font", None)
     for held in ("face", "code", "size"):
         monkeypatch.setattr(FontLoader, held, getattr(FontLoader, held))
     context = imgui.create_context()
@@ -71,6 +73,7 @@ def font(
     io.set_ini_filename("")
     io.display_size = imgui.ImVec2(800, 600)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    TerminalFont.clear()
     made = InterfaceFont.from_store(SettingsStore())
     made.report_to(lambda severity, text, _context: reports.append((severity, text)))
     yield made

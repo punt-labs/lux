@@ -314,17 +314,18 @@ class TestQueries:
     def test_list_clients_is_answered_on_the_spot(self, peers: _Setup) -> None:
         peers.admit(_A)
         peers.connect(_A)
-        decision = peers.handler.handle(_A, QueryRequest(method="list_clients"))
+        decision = peers.handler.handle(_A, QueryRequest(id=8, method="list_clients"))
         assert decision.arrivals == ()
         (reply,) = decision.replies
         assert isinstance(reply, QueryResponse)
+        assert reply.id == 8
         assert reply.result["clients"] == [
             {"connection_id": 1, "name": "luxd", "connected_seconds": 10.0}
         ]
 
     def test_list_errors_reports_what_was_recorded(self, peers: _Setup) -> None:
         peers.log.record_error("error", "boom", "ctx")
-        decision = peers.handler.handle(_A, QueryRequest(method="list_errors"))
+        decision = peers.handler.handle(_A, QueryRequest(id=1, method="list_errors"))
         (reply,) = decision.replies
         assert isinstance(reply, QueryResponse)
         assert reply.result["errors"][0]["message"] == "boom"
@@ -332,7 +333,7 @@ class TestQueries:
     def test_list_recent_events_reports_what_was_recorded(self, peers: _Setup) -> None:
         peers.log.record_event({"element_id": "b"})
         decision = peers.handler.handle(
-            _A, QueryRequest(method="list_recent_events", params={"count": 1})
+            _A, QueryRequest(id=1, method="list_recent_events", params={"count": 1})
         )
         (reply,) = decision.replies
         assert isinstance(reply, QueryResponse)
@@ -342,10 +343,11 @@ class TestQueries:
         self, peers: _Setup
     ) -> None:
         decision = peers.handler.handle(
-            _A, QueryRequest(method="list_errors", params={"count": -1})
+            _A, QueryRequest(id=9, method="list_errors", params={"count": -1})
         )
         (reply,) = decision.replies
         assert isinstance(reply, QueryResponse)
+        assert reply.id == 9
         assert reply.error is not None
 
     @pytest.mark.parametrize(
@@ -353,7 +355,7 @@ class TestQueries:
         [
             IntrospectRequest(scene_id="s1"),
             ListScenesRequest(),
-            QueryRequest(method="screenshot"),
+            QueryRequest(id=1, method="screenshot"),
         ],
     )
     def test_every_other_query_waits_for_the_render_thread(

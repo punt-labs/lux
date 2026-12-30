@@ -150,6 +150,10 @@
 
 ### Changed
 
+- A paused terminal now shows one quiet line, "Typing paused" and
+  "Ctrl+Shift+Space to resume", instead of a two-line orange message. It covers
+  the last row you can see, or the first when the cursor is on the last, and gets
+  brighter if you type while paused. Pausing and resuming no longer resize the program.
 - A screenshot now reaches the agent as a picture, wherever the Display runs. An
   agent on another machine used to get a path it could not open. A screen too large
   to send is shrunk, and the reply says so. `lux display screenshot` saves the PNG
@@ -216,6 +220,10 @@
   used to close them all. Lux now waits about 30 seconds, as the operating system
   does, and what you typed or clicked meanwhile arrives when the network does.
   Update the Hub and the Display.
+- A slow screenshot fails on its own. One that took longer than its limit, as on a
+  busy machine with the Lux window covered, used to break the connection to the
+  window, so every terminal and window dropped out and came back. Update the Hub
+  and the Display together for protocol 0.19.
 - `lux hub install`, `lux display install` and `lux terminal install` work when
   Lux came from Homebrew. They looked for Lux's programs only in `~/.local/bin`;
   now they look there first and then on your PATH. You need not install the

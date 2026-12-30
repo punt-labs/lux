@@ -55,6 +55,7 @@ class TestTheHubRefusesWhatNoReplyCouldCarry:
     def test_the_deepest_accepted_scene_s_inspection_reply_is_decoded(self) -> None:
         tree = _deepest_within_the_cap()
         reply = QueryResponse(
+            id=1,
             method="inspect_scene",
             result=SceneInspection.from_scene("s", [tree]).to_dict(),
         )
@@ -107,6 +108,7 @@ class TestTheEnvelopeIsPinnedToTheDeepestRealReply:
     def _envelope(element: GroupElement | TreeElement) -> int:
         """Brackets the reply adds around ``element``'s own wire form."""
         reply = QueryResponse(
+            id=1,
             method="inspect_scene",
             result=SceneInspection.from_scene("s", [element]).to_dict(),
         )
@@ -120,6 +122,7 @@ class TestTheEnvelopeIsPinnedToTheDeepestRealReply:
 
         for element in elements:
             reply = QueryResponse(
+                id=1,
                 method="inspect_scene",
                 result=SceneInspection.from_scene("s", [element]).to_dict(),
             )

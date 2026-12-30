@@ -16,7 +16,7 @@ from punt_lux.display.connection.outbound import Reply
 from punt_lux.display.connection.raw_frame import RawFrame
 from punt_lux.display.connection.screenshot_captured import ScreenshotCaptured
 from punt_lux.display.connection.screenshot_encoder import ScreenshotEncoder
-from punt_lux.wire.model import QueryResponse
+from punt_lux.wire.model import QueryRequest, QueryResponse
 from punt_lux.wire.operations.display_probe import Screenshot
 
 if TYPE_CHECKING:
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorSeverity
 
 _A = ClientGeneration(1)
+_ASKED = QueryRequest(id=6, method="screenshot")
 _RED, _BLUE = bytes([255, 0, 0, 255]), bytes([0, 0, 255, 255])
 
 type _Recorded = tuple[ErrorSeverity, str, str]
@@ -31,7 +32,7 @@ type _Recorded = tuple[ErrorSeverity, str, str]
 
 def _captured() -> ScreenshotCaptured:
     # glReadPixels delivers the bottom row first: blue is the bottom, red the top.
-    return ScreenshotCaptured(_A, RawFrame(4, 2, _BLUE * 4 + _RED * 4))
+    return ScreenshotCaptured(_A, _ASKED, RawFrame(4, 2, _BLUE * 4 + _RED * 4))
 
 
 def _noise(width: int, height: int) -> RawFrame:
@@ -65,7 +66,7 @@ def test_the_requester_is_sent_the_png_top_row_first() -> None:
     encoder.close()
 
     response = _response(posted)
-    assert response.error is None
+    assert (response.id, response.error) == (6, None)
     shot = Screenshot.model_validate(response.result)
     with Image.open(io.BytesIO(shot.data)) as image:
         rgba = image.convert("RGBA")
@@ -95,10 +96,11 @@ def test_the_encode_runs_on_the_encoders_own_thread() -> None:
 def test_a_frame_that_cannot_be_encoded_is_answered_with_its_error() -> None:
     encoder, posted, recorded = _encoder()
 
-    encoder.submit(ScreenshotCaptured(_A, RawFrame(4, 2, b"short")))
+    encoder.submit(ScreenshotCaptured(_A, _ASKED, RawFrame(4, 2, b"short")))
     encoder.close()
 
     response = _response(posted)
+    assert response.id == 6
     assert response.error is not None
     assert recorded == [("error", response.error, "screenshot")]
 

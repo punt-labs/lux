@@ -815,7 +815,7 @@ class TestTheWriter:
         sends = {
             "scene": lambda: generation.send(_scene("a")),
             "ping": lambda: generation.send_ping(1.0),
-            "query": lambda: generation.send_query(QueryRequest(method="m")),
+            "query": lambda: generation.send_query(QueryRequest(id=1, method="m")),
         }
         writing = Call(sends[kind])
         assert entered.wait(3.0)  # the frame is written; the entry is not yet made
@@ -1412,7 +1412,7 @@ class TestABoundedWrite:
             waiting = Call(
                 (lambda: generation.send_ping(1.0))
                 if what == "ping"
-                else (lambda: generation.send_query(QueryRequest(method="m")))
+                else (lambda: generation.send_query(QueryRequest(id=1, method="m")))
             )
             assert waiting.wait(5.0), "the wait for the socket lock did not end"
             took = time.monotonic() - began
