@@ -18,16 +18,20 @@ func defaultHostname(ctx context.Context, hostname func() (string, error), looku
 	if err != nil {
 		return "", fmt.Errorf("reading system hostname: %w", err)
 	}
+	fallback := host
+	if validDNS(host) {
+		fallback = strings.ToLower(host)
+	}
 	if strings.Contains(host, ".") {
-		return host, nil
+		return fallback, nil
 	}
 	addresses, err := lookupHost(ctx, host)
 	if err != nil || len(addresses) == 0 {
-		return host, nil
+		return fallback, nil
 	}
 	names, err := lookupAddr(ctx, addresses[0])
 	if err != nil {
-		return host, nil
+		return fallback, nil
 	}
 	canonical := ""
 	for _, name := range names {
@@ -37,14 +41,14 @@ func defaultHostname(ctx context.Context, hostname func() (string, error), looku
 			continue
 		}
 		if strings.Contains(name, ".") {
-			return name, nil
+			return lower, nil
 		}
 		if canonical == "" {
-			canonical = name
+			canonical = lower
 		}
 	}
 	if canonical != "" {
 		return canonical, nil
 	}
-	return host, nil
+	return fallback, nil
 }
