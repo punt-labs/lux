@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Literal, Self
 
+from punt_lux.display.terminal.viewport import Viewport
 from punt_lux.terminal.ffi import Terminal, ffi, handle, init_sized, lib
 
 __all__ = ["Selection"]
@@ -21,12 +22,14 @@ class Selection:
     """Drag, word and line selection for one terminal."""
 
     _term: Terminal
+    _viewport: Viewport
     _anchor: Cell | None  # None outside a drag
     _has_left: bool  # whether this drag has been outside its first cell
 
     def __new__(cls, term: Terminal) -> Self:
         self = super().__new__(cls)
         self._term = term
+        self._viewport = Viewport(term)
         self._anchor = None  # screen coordinates: survive scrolling
         self._has_left = False
         return self
@@ -50,7 +53,8 @@ class Selection:
             return
         self._has_left = self._has_left or has_moved
         if self._has_left:  # back at the start, the selection is that one cell
-            self._set(self._anchor, to_screen, "screen")
+            start, end = map(self._viewport.nearest, (self._anchor, to_screen))
+            self._set(start, end, "screen")
 
     def end_drag(self) -> bool:
         """End any drag; true if it selected something."""
@@ -90,6 +94,8 @@ class Selection:
         )
 
     def _select_unit(self, kind: Literal["Word", "Line"], at: Cell) -> bool:
+        if not self._viewport.holds(at):
+            return False
         sel = init_sized("GhosttySelection")
         ref = self._term.ref(*at, "viewport")[0]
         if kind == "Word":

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from typing import Self, final
 from unittest.mock import Mock
 
@@ -12,7 +13,7 @@ from imgui_bundle import ImVec2, imgui
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.view import TerminalView
 
-__all__ = ["Screen", "numbered", "screen"]
+__all__ = ["Screen", "numbered", "screen", "shown"]
 
 
 @final
@@ -43,9 +44,15 @@ class Screen:
             imgui.end()
             imgui.render()
 
+    @property
+    def grid(self) -> CellGrid:
+        """Where the cells were last painted."""
+        grid: CellGrid = self._paint.call_args.args[1]
+        return grid
+
     def point(self, col: int, row: int = 0, *, dx: float = 0.5) -> None:
         """Move the pointer to ``dx`` of the way across a cell."""
-        grid: CellGrid = self._paint.call_args.args[1]
+        grid = self.grid
         imgui.get_io().add_mouse_pos_event(
             grid.origin.x + (col + dx) * grid.cell_w,
             grid.origin.y + (row + 0.5) * grid.cell_h,
@@ -54,7 +61,7 @@ class Screen:
 
     def point_below(self, col: int, by: float) -> None:
         """Move the pointer ``by`` pixels under the last row."""
-        grid: CellGrid = self._paint.call_args.args[1]
+        grid = self.grid
         imgui.get_io().add_mouse_pos_event(
             grid.origin.x + (col + 0.5) * grid.cell_w,
             grid.origin.y + self.view.rows * grid.cell_h + by,
@@ -96,8 +103,11 @@ class Screen:
             self.button(down=False)
 
 
-@pytest.fixture
-def screen(monkeypatch: pytest.MonkeyPatch) -> Iterator[Screen]:
+@contextmanager
+def shown(
+    monkeypatch: pytest.MonkeyPatch, view: TerminalView | None = None
+) -> Generator[Screen]:
+    """Show ``view``, or a new terminal, in a real ImGui window."""
     imgui.create_context()
     io = imgui.get_io()
     io.set_ini_filename(None)
@@ -105,7 +115,7 @@ def screen(monkeypatch: pytest.MonkeyPatch) -> Iterator[Screen]:
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     paint = Mock()
     monkeypatch.setattr(Painter, "paint", paint)
-    view = TerminalView()
+    view = view or TerminalView()
     screen = Screen(view, paint)
     monkeypatch.setattr(imgui, "set_clipboard_text", screen.clipboard.append)
     screen.frame()
@@ -116,6 +126,12 @@ def screen(monkeypatch: pytest.MonkeyPatch) -> Iterator[Screen]:
     finally:
         view.close()
         imgui.destroy_context()
+
+
+@pytest.fixture
+def screen(monkeypatch: pytest.MonkeyPatch) -> Iterator[Screen]:
+    with shown(monkeypatch) as opened:
+        yield opened
 
 
 def numbered(first: int, last: int) -> bytes:

@@ -8,6 +8,7 @@ painter, the mouse code and the cursor all agree on where a cell is
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from math import ceil, floor, pi
 from typing import Self
@@ -200,6 +201,23 @@ class Painter:
                 self._cell_text.draw(dl, grid.cell_w, at, rgba(run.fg), run)
                 self._underline(dl, grid, run, y)
         self._cursor(dl, state, grid, focused=focused)
+
+    @staticmethod
+    def underline_cells(
+        grid: CellGrid, rows: Sequence[Row], spans: Iterable[tuple[int, int, int]]
+    ) -> None:
+        """Underline each ``(row, first, last)`` span in the colour of its text."""
+        for row, first, last in spans:
+            if not 0 <= row < len(rows):
+                continue
+            dl = imgui.get_window_draw_list()
+            base = grid.top_left(0, row + 1).y - 1
+            for run in rows[row].runs:
+                low, high = max(run.x, first), min(run.x + run.ncells, last + 1)
+                if low < high:
+                    left, right = grid.top_left(low, row), grid.top_left(high, row)
+                    ends = ImVec2(left.x, base), ImVec2(right.x, base)
+                    dl.add_line(*ends, rgba(run.fg))
 
     @staticmethod
     def _underline(dl: imgui.ImDrawList, grid: CellGrid, run: Run, row: int) -> None:
