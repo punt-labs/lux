@@ -1,0 +1,23 @@
+results:
+    - mission: m-2026-12-31-008
+      round: 1
+      created_at: "2026-12-31T03:31:27Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/handler_decoder.py
+          added: 53
+          removed: 48
+        - path: tests/wire/model/test_handler_decoder.py
+          added: 88
+          removed: 0
+      evidence:
+        - name: 'test_handler_decoder.py: 34 passed on the old code and on the new (.tmp/handler-spec/decoder-before.txt, decoder-after.txt)'
+          status: pass
+        - name: tests/wire/model and tests/test_abc_registry.py exit 0 before and after (pytest-before.txt, pytest-after.txt)
+          status: pass
+        - name: check-coupling, check-suppressions, check-layers, check-docstrings, check-comments, lint, type exit 0 (checks-after.txt, lint-type-after.txt)
+          status: pass
+        - name: check-oo still exits 1 for the out-of-date baseline; 'no metric improved' is gone (check-oo-after.txt)
+          status: fail

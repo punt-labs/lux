@@ -1,0 +1,86 @@
+mission_id: m-2026-12-31-008
+status: closed
+type: implement
+created_at: "2026-12-31T03:10:36Z"
+updated_at: "2026-12-31T03:43:21Z"
+closed_at: "2026-12-31T03:43:21Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-31T03:10:36Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2769
+write_set:
+    - packages/punt-lux-client/src/punt_lux/wire/model/handler_decoder.py
+    - tests/wire/model/test_handler_decoder.py
+success_criteria:
+    - HandlerSpec reads each written form of a handler in its own place, and from_wire reads as the choice between them
+    - Every input that was accepted gives the same handler, and every input that was refused gives the same message
+    - Each refusal message has a test
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/files-at-line, branch
+    feat/files-at-line-2. You start in another folder: use absolute paths, git -C and uv run --directory.
+
+    The branch holds a finished feature as STAGED, uncommitted work on top of main. Leave it as it is. Edit
+    the working tree only: do not stage, commit, stash, reset, restore, checkout or clean. The leader commits.
+
+    WHY. HandlerSpec.from_wire in handler_decoder.py is one function of about 70 lines. It checks the event,
+    reads the short form (publish), refuses a mix of forms, reads the long form (factory and wrap), checks each
+    wrap entry, and picks out the factory's parameters. Someone changing one form has to read them all.
+
+    WHAT. Split it by those responsibilities, all still on HandlerSpec, so from_wire reads as: the event, then
+    which form this is, then that form's own reader. Decide the split yourself. Keep the public names, the
+    module and the wording of every message, and the order in which faults are found, since a spec with two
+    faults must still report the same one. No behaviour changes, so no protocol change.
+    First write down today's behaviour: tests for every refusal message and for the spec that mixes forms,
+    passing on the present code, before you move anything. Add only those that are missing.
+
+    PROVE. Save output under the worktree's .tmp/. Run tests/wire/model/test_handler_decoder.py,
+    tests/test_abc_registry.py and tests/wire/model before and after. Then make check-oo check-coupling
+    check-suppressions check-layers check-docstrings check-comments lint type. check-oo will still say
+    "baseline out of date": expected, the leader updates it. "no metric improved" must be gone.
+
+    RULES.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c, no env prefix, no make -C.
+      If a command is denied, do not redo it another way; report it.
+    - Run Python and make as: TMPDIR=/tmp nice uv run --directory <worktree> --frozen --extra display ...
+    - Edits only with Edit and Write. Call the biff plan tool once before the first edit; the hook needs it.
+    - Never touch the operator's real Lux, ~/.punt-labs, real services or uv tools. Never print the environment.
+    - Never run tests marked gui. No model checker.
+    - Read .claude/rules/python-*.md. Classes own data and behaviour; every | None is justified on its line;
+      constructors are __new__; comments say why, never history or issue numbers.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`, and here not by those either: the leader runs them.
+    Running `rebaseline --file` (a bless) at all. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools other than the biff plan tool.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Cite the saved output. The leader and the evaluator re-run it; a report that
+    disagrees with their run rejects the work.

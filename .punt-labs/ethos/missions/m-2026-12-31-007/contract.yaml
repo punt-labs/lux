@@ -1,0 +1,96 @@
+mission_id: m-2026-12-31-007
+status: closed
+type: implement
+created_at: "2026-12-31T02:54:27Z"
+updated_at: "2026-12-31T03:43:20Z"
+closed_at: "2026-12-31T03:43:20Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-31T02:54:27Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2769
+write_set:
+    - src/punt_lux/display/markdown_body.py
+    - src/punt_lux/display/markdown_contents_tip.py
+    - tests/display/test_markdown_contents_tip.py
+    - tests/display/test_markdown_options.py
+success_criteria:
+    - The two classes that read a drawn contents list live in their own module, and markdown_body.py only paints the block's text
+    - Nothing a person sees changes, and no old name or alias is left behind
+    - The new module has its own test file, moved from where its behaviour is tested now
+    - No suppression, inline import or per-file lint exception is added
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Worktree: <repo>/.claude/worktrees/files-at-line, branch
+    feat/files-at-line-2. You start in another folder: use absolute paths, git -C and uv run --directory.
+
+    The branch holds a finished feature as STAGED, uncommitted work on top of main. Leave it as it is. Edit
+    the working tree only: do not stage, commit, stash, reset, restore, checkout or clean. The leader commits.
+
+    WHY. src/punt_lux/display/markdown_body.py paints a markdown block's text. More than half of it is two
+    other classes, DrawnList and ContentsTip, which read the vertices of a drawn contents list to show the
+    whole of a heading its row cuts off. They share nothing with MarkdownBody except one call. That is a
+    second responsibility, and it belongs in its own module.
+
+    WHAT. Move DrawnList and ContentsTip, with the _Vertices type and the imports only they use, to
+    src/punt_lux/display/markdown_contents_tip.py. MarkdownBody imports ContentsTip from there. Behaviour is
+    identical, comments included. The new module already needs imgui_bundle at import time, so import what
+    it uses at the top of the file, not inside a method. __all__ in each module names only what is used
+    elsewhere. Move the contents tooltip tests out of tests/display/test_markdown_options.py into
+    tests/display/test_markdown_contents_tip.py, with whatever helper they need; do not copy a helper both
+    files use, import it or put it where the tests already share helpers and report that.
+
+    Two of those tooltip tests fail when run after some other markdown tests, on main too, probably because
+    an earlier test leaves the process-wide font Scale changed. If the cause shows itself in ten minutes,
+    fix it in the test file. If not, report what you saw.
+
+    PROVE. Save output under the worktree's .tmp/. Run tests/display/test_markdown_options.py and the new
+    file before and after, together and in both orders. Count the collected tests before and after: none may
+    be lost. Then make check-oo check-coupling check-suppressions check-layers lint type. check-oo will still
+    say "baseline out of date": that is expected and the leader updates it. What must be gone is
+    "no metric improved on any touched file".
+
+    RULES.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c, no env prefix, no make -C.
+      If a command is denied, do not redo it another way; report it.
+    - Run Python and make as: TMPDIR=/tmp nice uv run --directory <worktree> --frozen --extra display ...
+    - Edits only with Edit and Write. Call the biff plan tool once before the first edit; the hook needs it.
+    - Never touch the operator's real Lux, ~/.punt-labs, real services or uv tools. Never print the environment.
+    - Never run tests marked gui. No model checker.
+    - Read .claude/rules/python-*.md. Classes own data and behaviour; every | None is justified on its line;
+      constructors are __new__; comments say why, never history or issue numbers.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`, and here not by those either: the leader runs them.
+    Running `rebaseline --file` (a bless) at all. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools other than the biff plan tool.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Cite the saved output. The leader and the evaluator re-run it; a report that
+    disagrees with their run rejects the work.
