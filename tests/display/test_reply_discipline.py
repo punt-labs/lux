@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
     from punt_lux.wire.model import Message
 
-_READ = "punt_lux.display.screenshot_queue.FramebufferCapture.read_frame"
+_READ = "punt_lux.display.screenshot_queue.ScreenshotQueue._capture"
 
 _STUB = HubId.stub().wire_token
 _WAIT_SECONDS = 3.0
@@ -141,8 +141,8 @@ class TestAScreenshotTheHubGaveUpOn:
         self, display: RenderedDisplay
     ) -> None:
         peer = display.hub()
-        peer.send(QueryRequest(id=1, method="screenshot"))
-        peer.send(QueryRequest(id=2, method="screenshot"))
+        peer.send(QueryRequest(id=1, method="screenshot", params={"room_id": "blue"}))
+        peer.send(QueryRequest(id=2, method="screenshot", params={"room_id": "blue"}))
         early = display.settle(peer)  # nothing is painted, so nothing is answered
 
         with patch(_READ, return_value=RawFrame(4, 2, bytes(32))):
