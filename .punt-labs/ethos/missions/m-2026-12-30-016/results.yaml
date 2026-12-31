@@ -1,0 +1,143 @@
+results:
+    - mission: m-2026-12-30-016
+      round: 1
+      created_at: "2026-12-30T21:03:18Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/browser_opener.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/display/render_loop.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/activity.py
+          added: 10
+          removed: 2
+        - path: src/punt_lux/display/terminal/link_gesture.py
+          added: 143
+          removed: 0
+        - path: src/punt_lux/display/terminal/painter.py
+          added: 18
+          removed: 0
+        - path: src/punt_lux/display/terminal/screen_link.py
+          added: 187
+          removed: 0
+        - path: src/punt_lux/display/terminal/view.py
+          added: 25
+          removed: 5
+        - path: src/punt_lux/terminal/ffi_screen_cells.py
+          added: 161
+          removed: 0
+        - path: tests/display/terminal/imgui_screen.py
+          added: 23
+          removed: 7
+        - path: tests/display/terminal/test_link_gesture.py
+          added: 288
+          removed: 0
+        - path: tests/display/terminal/test_screen_link.py
+          added: 158
+          removed: 0
+        - path: tests/display/test_browser_opener.py
+          added: 11
+          removed: 0
+      evidence:
+        - name: 'before: test_screen_link.py ModuleNotFoundError screen_link; test_link_gesture.py TypeError unexpected keyword opener; detached AttributeError (.tmp/links-failing.txt)'
+          status: pass
+        - name: 'after: 2845 passed, 1 deselected in 71.96s (.tmp/links-passing.xml)'
+          status: pass
+        - name: with take_mouse disabled, 11 gesture tests fail
+          status: pass
+        - name: ruff, ruff format, mypy, pyright on touched files, check-oo, check-coupling, check-suppressions
+          status: pass
+        - name: real X Ctrl+click on a TerminalView under Xvfb with a fake browser; screenshots in .tmp/shots
+          status: pass
+        - name: coupling-audit.jsonl holds one fail line from a refused update on an uncommitted version of link_gesture.py
+          status: fail
+      open_questions:
+        - Leader to rule on the fail line in coupling-audit.jsonl (commit 924b95d6d)
+        - Holding the modifier over a link costs about 0.3 ms per frame; cache the lookup or accept it
+      prose: |
+        Full report in .tmp/report.md. Modifier-up paint median 251 us before, 250 us after;
+        held over a link 243 before, 552 after.
+    - mission: m-2026-12-30-016
+      round: 2
+      created_at: "2026-12-30T22:01:44Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.88
+      files_changed:
+        - path: src/punt_lux/display/terminal/buffer.py
+          added: 9
+          removed: 0
+        - path: src/punt_lux/display/terminal/link_gesture.py
+          added: 11
+          removed: 18
+        - path: src/punt_lux/display/terminal/screen_link.py
+          added: 89
+          removed: 31
+        - path: src/punt_lux/display/terminal/view.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/terminal/ffi_screen_cells.py
+          added: 8
+          removed: 1
+        - path: tests/display/terminal/test_link_lookup.py
+          added: 126
+          removed: 0
+        - path: tests/display/terminal/test_screen_link.py
+          added: 32
+          removed: 0
+      evidence:
+        - name: 'before the fix, test_screen_link.py and test_link_lookup.py: 16 failed, 54 passed in 0.53s (not saved to a file)'
+          status: pass
+        - name: 'after: 2875 passed, 1 deselected in 44.28s (.tmp/links-passing-2.xml)'
+          status: pass
+        - name: 'ruff, ruff format, mypy src/ tests/, pyright on touched files: clean'
+          status: pass
+        - name: check-coupling, check-oo, check-suppressions, check-comments, check-docstrings; update-oo and update-coupling run once, all appended audit lines pass
+          status: pass
+        - name: real X Ctrl+click under Xvfb with a fake browser opened the pull request address on plain, wrapped and bracketed text
+          status: pass
+      open_questions:
+        - The first frame on a new cell of a 2000-character address still costs 14 ms; moving along it pays that once per cell
+      prose: |
+        Frame times in ms, first/following, before then after. Link 29 cells 0.66/0.66
+        to 0.59/0.18; 300 chars 2.94/2.97 to 2.44/0.18; 2000 chars 16.19/16.50 to
+        14.30/0.23; 80-char rule 0.77/0.76 to 0.34/0.18; 200-dash rule 1.56/1.56 to
+        0.32/0.17; 4000 unbroken 29.62/29.47 to 0.40/0.23; 10000 unbroken 34.34/32.37
+        to 0.70/0.45. Modifier up 0.16 to 0.41.
+    - mission: m-2026-12-30-016
+      round: 3
+      created_at: "2026-12-30T22:30:29Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: src/punt_lux/display/terminal/screen_link.py
+          added: 7
+          removed: 1
+        - path: src/punt_lux/terminal/ffi_screen_cells.py
+          added: 5
+          removed: 0
+        - path: tests/display/terminal/test_link_bounds.py
+          added: 90
+          removed: 0
+      evidence:
+        - name: 'with the fix taken out of the source: 8 failed, 2 passed, GhosttyError grid_ref screen 0,23 among them (.tmp/links-round3-failing.xml)'
+          status: pass
+        - name: 'with the fix: 2885 passed, 1 deselected in 37.89s (.tmp/links-round3-passing.xml)'
+          status: pass
+        - name: '/tmp/gvr-links/crash2.py: 97x23: no error'
+          status: pass
+        - name: 'one-off sweep of 1000 seeds of the random writer, every cell looked up: no error'
+          status: pass
+        - name: ruff, ruff format, mypy, pyright, check-coupling, check-oo, check-suppressions, check-comments, check-docstrings; update targets once, every appended audit line passes
+          status: pass
+      open_questions:
+        - Untracked plugins/pi/coverage/ is in the worktree; rmh ran nothing that writes it and left it
+      prose: |
+        Two reads went out of range: the walk past a last row flagged as wrapped, and a
+        cell beyond a screen the program had shrunk (DECCOLM) before the view knew.
+        Both are now bounded by the terminal's own size; nothing is caught.

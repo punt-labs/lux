@@ -95,7 +95,6 @@ class RenderLoop:
         handoff = Handoff.detached() if handoff is None else handoff
         lifecycle = NoLifecycle() if lifecycle is None else lifecycle
         popups = PopupLedger()
-        terminals = TerminalActivity.install(handoff)
         self._scenes = SceneReplica(
             popups=popups,
             on_scene_replaced=lambda retired: self._outbox.drain_elements(retired),
@@ -105,6 +104,7 @@ class RenderLoop:
         self._query_router = QueryRouter(
             self._scenes, handoff.log, lambda key: self._tiles.room_of(key)
         )
+        terminals = TerminalActivity.install(handoff, self._query_router.record_error)
         delivery = InteractionDelivery(handoff=handoff, scenes=self._scenes)
         pending = PendingInteractions() if pending is None else pending
         self._outbox = InteractionOutbox(
