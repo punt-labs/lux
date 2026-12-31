@@ -68,5 +68,5 @@ namespace. `make update-suppressions` writes the Lux snapshot and only checks
 `punt_service`, so it never overwrites that snapshot. Both checks compare live
 source at the Git base, not snapshot totals.
 
-The development ratchet is pinned to the published `punt-oo-ratchet==0.15.0`
+The development ratchet is pinned to the published `punt-oo-ratchet==0.19.0`
 release from PyPI.
