@@ -133,6 +133,20 @@ everything an agent can ask Lux to do.
 
 ## Setup
 
+**Optional: live test results.** Install the standalone `lux-test` applet on
+the machine that runs the tests (from this workspace: `uv sync --extra display`;
+outside the workspace, install a built `punt-lux-test` wheel). It is not part of
+the core Lux install. Pytest is the first supported runner and must be on PATH.
+From a Lux terminal, run `lux-test -- tests/` to see live results in the same
+Room. If the terminal belongs to a connected remote Hub, the tests and reruns
+run on that machine. Click **Rerun** beside a failed test, **Rerun Failed**, or
+**Rerun All**. Each terminal gets its own results frame unless you override the
+ID with `--frame-id`. Targeted reruns replace the original test paths with the
+displayed pytest node IDs and keep pytest options. For plugin options that take
+a value, use the single-token form (for example, `--cov=src`). **Rerun All**
+repeats the original arguments. Press Ctrl+C in the terminal to stop accepting
+reruns, or add `--once` before `--` to exit with pytest's status after one run.
+
 ### Choose Your Harness
 
 You can run any shell in a Lux terminal. The integration available to an

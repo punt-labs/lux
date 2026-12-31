@@ -7,11 +7,12 @@ import re
 import tomllib
 from pathlib import Path
 
-_MEMBERS = ("punt-lux-client", "punt-lux-files", "punt-service")
+_MEMBERS = ("punt-lux-client", "punt-lux-files", "punt-lux-test", "punt-service")
 # The pins each manifest carries, by project directory ("" is the root).
 _PINS = {
     "": ("punt-lux-client", "punt-service"),
     "punt-lux-files": ("punt-lux-client", "punt-service"),
+    "punt-lux-test": ("punt-lux-client",),
 }
 
 
