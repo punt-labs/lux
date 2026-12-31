@@ -8,6 +8,7 @@ from typing import Self
 from punt_lux.display.terminal.clipboard import ClipboardActions
 from punt_lux.display.terminal.input import Input, MouseFrame
 from punt_lux.display.terminal.render_state import RenderState
+from punt_lux.display.terminal.screen_link import ScreenLinks
 from punt_lux.display.terminal.screen_text import ScreenText
 from punt_lux.display.terminal.selection import Selection
 from punt_lux.display.terminal.viewport import Viewport
@@ -31,6 +32,7 @@ class TerminalBuffer:
     _state: RenderState
     _input: Input
     _screen: ScreenText
+    _links: ScreenLinks
     _closed: bool
 
     def __new__(
@@ -47,6 +49,7 @@ class TerminalBuffer:
         selection = Selection(term)
         clipboard = ClipboardActions(self._input, selection)
         self._screen = ScreenText(selection, Viewport(term), clipboard)
+        self._links = ScreenLinks(term)
         # Per buffer, so a replica replaced on attach still hears the program.
         self._io.on_clipboard_write(clipboard.put)
         self._closed = False
@@ -82,14 +85,20 @@ class TerminalBuffer:
         return self._screen
 
     @property
+    def links(self) -> ScreenLinks:
+        return self._links
+
+    @property
     def size(self) -> tuple[int, int]:
         return self._io.size
 
     def feed(self, data: bytes) -> None:
         self._io.feed(data)
+        self._links.forget()
 
     def resize(self, cols: int, rows: int) -> None:
         self._io.resize(cols, rows)
+        self._links.forget()
 
     def close(self) -> None:
         if not self._closed:

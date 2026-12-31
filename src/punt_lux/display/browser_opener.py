@@ -52,6 +52,15 @@ class BrowserOpener:
         """Return an opener over the desktop's default browser."""
         return cls(webbrowser.open, record_error, cls.on_daemon_thread)
 
+    @classmethod
+    def detached(cls) -> Self:
+        """Return an opener that opens and records nothing."""
+        return cls(
+            lambda _url: False,
+            lambda _level, _message, _context: None,
+            lambda _work: None,
+        )
+
     def open(self, url: str, context: str) -> None:
         """Open ``url`` in the background; ``context`` labels a recorded failure."""
         try:

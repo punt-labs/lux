@@ -31,9 +31,9 @@ from punt_lux.display.terminal.buffer import (
     ScreenText,
     TerminalBuffer,
 )
+from punt_lux.display.terminal.link_gesture import LinkGesture
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.sizing import ViewSizing
-from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.terminal.colours import TerminalColours
 from punt_lux.terminal.ffi import Terminal, lib, string_value
 
@@ -56,6 +56,7 @@ class TerminalView:
     _sizing: ViewSizing
     _painter: Painter
     _colours: TerminalColours
+    _links: LinkGesture
     _render_ms: float
     _closed: bool
     _has_typed: bool
@@ -70,7 +71,7 @@ class TerminalView:
         colours: TerminalColours | None = None,  # PY-TS-14 OK: None is the default
     ) -> Self:
         self = super().__new__(cls)
-        self._colours = colours or LuxTheme.dark().terminal
+        self._colours = colours or TerminalColours.dark()
         self._buffer = TerminalBuffer.local(
             (cols, rows), scrollback, self._send, self._colours
         )
@@ -78,6 +79,7 @@ class TerminalView:
         self._on_resize = lambda _cols, _rows: None
         self._sizing = ViewSizing((cols, rows), fixed=fixed_size)
         self._painter = Painter(self._colours)
+        self._links = LinkGesture()
         self._render_ms = 0.0  # Python time of the last render(), for diagnostics
         self._closed = self._has_typed = False
         return self
@@ -187,9 +189,7 @@ class TerminalView:
         focused = imgui.is_window_focused()
         self._buffer.screen.end_missed_drag()  # before any key or wheel can scroll
         has_keys = self._read_keyboard(focused=focused, hovered=hovered)
-        captured = self._buffer.input.mouse_captured
-        if any((hovered, self._buffer.screen.dragging, captured)):
-            self._handle_mouse(grid, hovered=hovered)
+        self._route_mouse(grid, hovered=hovered)
         self._buffer.state.update()
         # The cursor is filled while typing would reach this terminal, whether
         # it has the focus or a click left that on a frame that takes no keys.
@@ -199,6 +199,8 @@ class TerminalView:
         )
         OptionKey.shared().note_terminal(takes_next_key=takes_next)
         self._painter.paint(self._buffer.state, grid, focused=reached)
+        underlined = self._links.underlined(self._buffer.term)
+        self._painter.underline_cells(grid, self._buffer.state.rows, underlined)
         overlay(self._buffer.state, grid)
         imgui.dummy(
             ImVec2(
@@ -252,6 +254,20 @@ class TerminalView:
             self._buffer.screen.typed()
 
     # -- mouse ---------------------------------------------------------------
+    def _route_mouse(self, grid: CellGrid, *, hovered: bool) -> None:
+        """Offer the mouse to a link, then to the program or the selection."""
+        captured = self._buffer.input.mouse_captured
+        under_way = self._buffer.screen.dragging or captured
+        if self._links.take_mouse(
+            self._buffer.links,
+            grid,
+            self.size,
+            is_free=hovered and not under_way,
+        ):
+            return
+        if hovered or under_way:
+            self._handle_mouse(grid, hovered=hovered)
+
     def _handle_mouse(self, grid: CellGrid, *, hovered: bool) -> None:
         # A drag begun here is ours until the button comes up, Shift held or not.
         if not self._buffer.screen.dragging and (
@@ -294,6 +310,10 @@ class TerminalView:
     @property
     def screen(self) -> ScreenText:
         return self._buffer.screen
+
+    @property
+    def links(self) -> LinkGesture:
+        return self._links
 
     @property
     def on_input(self) -> Callable[[bytes], None]:

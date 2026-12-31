@@ -4,6 +4,10 @@
 
 ### Added
 
+- Open web links from a terminal. Hold Ctrl (Cmd on macOS) and point at an
+  address to underline it; click to open it in your browser. It works inside
+  programs that take the mouse, such as Claude Code, and for links a program
+  marks itself. Every other click does what it did before.
 - When the Lux window stops painting for more than two seconds,
   `~/.punt-labs/lux/logs/lux.log` now says so as soon as it resumes: how long it
   stopped, how much of that time went on Lux's own work, on waiting for a
@@ -217,6 +221,8 @@
 
 ### Fixed
 
+- Double-clicking or dragging past the edge of a terminal that a program had made
+  narrower no longer ends the Lux window.
 - On Macs that resolve their own hostname to a loopback address, `lux-trust
   request` uses the machine's name instead of enrolling the Hub as `localhost`.
 - A quickly pressed Ctrl+Shift shortcut is no longer sometimes taken for its

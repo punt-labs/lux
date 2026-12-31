@@ -503,6 +503,13 @@ tmux settings. When a program such as tmux takes the mouse, hold Shift to select
 with Lux instead. Programs can set your clipboard but never read it, and one
 program's copy holds at most 1 MiB.
 
+Hold Ctrl (Cmd on macOS) and point at a web address to underline it, then click
+to open it in your browser. It works the same inside programs that take the
+mouse, such as Claude Code; a Ctrl+click anywhere else still goes to the program.
+Links a program marks itself open too, when they lead to the web; the address
+such a link opens can differ from the text you see. When a program breaks a long
+address into lines itself, only its first line opens.
+
 On a Mac, Option is Alt in a terminal when your keyboard layout is Apple's
 **U.S.** or **U.S. International**: Option+B and Option+F move by a word in the
 shell, and Option+E is Alt+E, not the start of an accent. On every other layout,
