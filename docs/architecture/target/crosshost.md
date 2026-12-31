@@ -128,13 +128,10 @@ class HubId:
     machine, the same shape of fix AppletIdentity already uses for two
     applets sharing one session (DES-067's #{session_pid} token).
     “pid“ is not network-meaningful and only ever breaks a tie
-    within one already-identified host.  Self-reporting its own FQDN is
-    as far as this class goes, and it is trustworthy on the AF_UNIX
-    leg only because the socket directory's 0700 permission already
-    bounds who can open a connection to declare a HubId in the first
-    place -- that argument does not carry across a network, which is
-    exactly why cross-host needs mTLS (see Cross-Host Transport and
-    Trust)."""
+    within one already-identified host.  HubId itself only carries a
+    self-report. On mTLS, including loopback, the listener checks the
+    declared hostname against the peer certificate. The legacy AF_UNIX
+    listener instead relies on its same-user socket permissions."""
     _hostname: str
     pid: int
 
@@ -165,7 +162,13 @@ Same-host duplicates keep the DES-064-style `(n)` numbering: two Hubs sharing on
 
 A Hub declares its identity in a dedicated `ConnectMessage.hub_id` field (DES-089). `name` keeps its existing, narrower meaning — “what a human calls this connection,” the string a frame title or a menu already attributes content to — and does not also carry the Hub’s own machine-and-process identity.
 
-**`hub_id` is required, and every connecting kind populates it.** A `kind="test"` connection is a stand-in for a Hub on this leg — it runs the identical accept path, the identical `ReadyMessage`/`ConnectMessage` exchange, and the identical `AddressBook` bookkeeping a real Hub does — so it should present a `HubId` exactly as a real Hub does, not decline to. “This leg” is the same-host `AF_UNIX` leg specifically, the only leg `kind="test"` is ever sent on; “Cross-Host Transport and Trust” rejects `kind="test"` outright on the cross-host listener. A *stub* `HubId` (a synthetic localhost/test token, built the same way “Value Types” already builds a real one) satisfies the identical contract. No connection on the same-host `AF_UNIX` socket legitimately lacks one, so the field is not optional. The message is defined in `punt_lux/wire/model/messages/connect_message.py`; codecs are omitted here:
+**`hub_id` is required, and every connecting kind populates it.** A
+`kind="test"` connection stands in for a Hub on the Unix listener during
+local development. It follows the same `ReadyMessage`/`ConnectMessage`
+exchange and supplies a stub `HubId` for the same `AddressBook` bookkeeping.
+The TLS listener rejects `kind="test"` even on loopback. The message is
+defined in `punt_lux/wire/model/messages/connect_message.py`; codecs are
+omitted here:
 
 ```text
 @dataclass(frozen=True, slots=True)
@@ -174,9 +177,8 @@ class ConnectMessage:
     display attribution -- unchanged, still the string frame titles
     and menu namespaces read.  “hub_id“ is a separate concern: this
     connection's own HubId.wire_token.  Every kind populates it,
-    including "test" -- a test connection is a same-host-only stand-in
-    for a Hub on the AF_UNIX leg and carries a stub HubId, never an
-    absence of one.  The cross-host listener never accepts kind="test"."""
+    including "test", which carries a stub HubId on the Unix listener.
+    The TLS listener never accepts kind="test", including on loopback."""
     name: str
     kind: Literal["hub", "test"]
     hub_id: str
@@ -345,7 +347,7 @@ loopback-only by default.
 | T3     | Inject content attributed to a real, already-connected Hub                                 | No — cannot present that Hub’s private key                                                                                                               | No — a stolen credential impersonates only the credential’s own Hub |
 | T4     | Cause a collision in the Display’s per-`HubId` stores by claiming an already-live hostname | No — hostname is cert-verified, not self-reported (“Resolving the Trust Fork”) | Only the same machine the credential was issued to                  |
 | T5     | Bypass DES-086’s per-connection read/write scoping once connected as a legitimate Hub      | No — DES-086 is transport-agnostic                                                                                                                       | No — credential theft grants that Hub’s own scope only              |
-| T6     | Downgrade the connection to an unauthenticated or unencrypted one                          | No — the cross-host listener never accepts `kind="test"` and never falls back to plaintext                                                               | N/A                                                                 |
+| T6     | Downgrade the connection to an unauthenticated or unencrypted one                          | No — the TLS listener never accepts `kind="test"`, and failed TLS connections do not fall back to plaintext                                              | N/A                                                                 |
 
 **Consequences of credential loss.** A stolen private key for one enrolled machine lets the attacker act as that machine’s Hub — read and write exactly the content the real Hub would have, until the credential is revoked. This is symmetric with SSH: a stolen host key compromises that host’s identity, not the whole fleet’s. This design accepts coarse, whole-CA revocation as a proportionate trade-off for a personal, small-N deployment (“Rejected Alternatives”).
 
@@ -440,11 +442,19 @@ The wire protocol itself does not change. A Hub process’s own connection code 
 
 ### Discovery and Connection Lifecycle
 
-**Endpoint discovery is pragmatic, with no registry.** The Hub is the connecting party, and the instruction is not to over-engineer discovery. There is no Hub registry, no broadcast, no service-discovery protocol, and no rendezvous server. A remote Hub’s machine holds a small, per-user config file naming the Display’s `host:port` and the fingerprint of the trust anchor it should trust (“Trust Anchor Providers”) — the network equivalent of the Display’s socket path being one well-known filesystem location per user. Populating that file is part of enrollment (“Authentication and Enrollment”), a one-time, explicit, user-driven step, not a live discovery protocol. If the Display’s reachable address changes (a DHCP lease renews, a public IP rotates), the remote Hub’s config goes stale until updated, or until superseded by whatever stable-addressing mechanism the user already relies on (a static LAN reservation, a VPN mesh, dynamic DNS) — Lux does not attempt to solve address stability itself.
+**Endpoint discovery is pragmatic, with no registry.** There is no Hub
+registry, broadcast, service discovery, or rendezvous server. Enrollment
+records the Display's `host:port` and trust settings on the Hub host. The
+address is loopback on one host and a reachable private address across
+hosts. If a remote Display address changes, update the Hub's configuration
+or use stable addressing such as a LAN reservation, VPN mesh, or dynamic DNS.
 
-**Who initiates, and why that direction is kept.** The Hub dials the Display in both cases, the same direction the `AF_UNIX` leg already uses. If the Display initiated connections to Hubs instead, it would need to discover Hub endpoints itself — reintroducing the registry excluded above — and it would need Hub-side listeners bound and reachable, multiplying the number of network-facing accept loops from one to one per Hub. Keeping the Display as the sole listener keeps network exposure to exactly one opt-in, authenticated port, everywhere.
+**Who initiates, and why.** The Hub dials the Display on loopback and across
+hosts, as it does on the legacy Unix path. The Display does not need to
+discover Hub endpoints or require each Hub to expose a listener for this
+traffic.
 
-**Connect, cross-host:**
+**Connect over mTLS, including loopback:**
 
 1. The Hub opens a TCP connection to the Display’s configured `host:port`.
 
@@ -454,11 +464,13 @@ The wire protocol itself does not change. A Hub process’s own connection code 
 
 4. The Hub responds with `ConnectMessage(kind="hub", hub_id=...)`, the identical second frame, unchanged.
 
-5. The Display extracts the verified hostname from the peer certificate’s SAN, compares it against the `hostname` half of the self-reported `hub_id`, and rejects (closes the connection, logs server-side) on any mismatch. On a match, `HubId` is verified and enters `AddressBook`’s live set exactly as the same-host case does.
+5. The Display extracts the verified hostname from the peer certificate’s SAN, compares it against the `hostname` half of the self-reported `hub_id`, and rejects (closes the connection, logs server-side) on any mismatch. On a match, `HubId` is verified and enters `AddressBook`’s live set.
 
-6. From this point forward, everything in “Identity, Addressing, and Multi-Hub Topology”’s model applies identically to this connection and to a same-host one.
+6. From this point forward, “Identity, Addressing, and Multi-Hub Topology” applies regardless of transport or host placement.
 
-**A cross-host connection never declares `kind="test"`.** The test-kind backdoor exists for local development, and its safety rests on the same `0700`-socket trust the rest of the `AF_UNIX` leg relies on. The cross-host listener refuses `kind="test"` outright — closing the connection rather than accepting a read-only backdoor whose entire safety argument does not carry across a network (T6).
+**TLS connections cannot declare `kind="test"`.** The local development
+peer relies on the Unix listener's same-user socket permissions. The TLS
+listener rejects this kind on loopback and across hosts (T6).
 
 **Reconnect.** A dropped TCP connection (network blip, process restart) reconnects through the identical connect sequence above. `hostname` is stable across any reconnect, including a full process restart, because the enrolled certificate lives on disk on the Hub’s machine and does not change between runs. `pid` does not survive a genuine OS process restart — a crash-respawn gets a new pid, a property of `HubId`’s own field choice (“Value Types”), not a defect this design introduces. The same-host-duplicate path already handles it correctly (`pembroke`, `pembroke (2)`, re-eliding once the stale entry is reaped).
 
@@ -552,9 +564,11 @@ Stated precisely, so the implementation and its tests have a checkable target:
 
 2. **At most one live connection per `HubId`.** With preemption keyed on `HubId` (above), a second connection presenting the identical verified `HubId` evicts the first, never coexists with it — the same single-owner guarantee DES-068 already established for a single same-host Hub, generalized to N verified Hubs.
 
-3. **Hostname verification is fail-closed.** A SAN/`hub_id` mismatch, an untrusted or expired certificate, or a `kind="test"` declaration on the cross-host listener all result in connection rejection, never a degraded-trust fallback.
+3. **TLS verification is fail-closed.** A SAN/`hub_id` mismatch, an untrusted or expired certificate, or a `kind="test"` declaration on the TLS listener all result in connection rejection, even on loopback.
 
-4. **The `AF_UNIX` leg’s trust argument is untouched.** Nothing in this design weakens, bypasses, or shares state with the local socket’s `0700`-permission trust boundary.
+4. **The Unix compatibility listener is not a TLS fallback.** It retains its
+   separate same-user socket permission checks. An enrolled Hub does not
+   switch to it when its loopback or remote TLS connection fails.
 
 **All four invariants hold identically under either trust-anchor provider** (“Trust Anchor Providers”). None of the four is stated in terms of who signed a certificate — they are stated in terms of the TLS handshake, the SAN/`hub_id` cross-check, and connection state, all of which are provider-agnostic by construction. An AWS-issued leaf satisfies Invariant 1 and Invariant 3 by the identical verification code path a self-signed leaf does; Invariant 2’s `HubId`-keyed preemption and Invariant 4’s untouched `AF_UNIX` boundary do not reference the certificate provider at all. Only certificate *provenance* and the *enrollment* flow that produced the leaf differ between providers — never the mechanism these invariants govern.
 
@@ -574,4 +588,8 @@ DES-086 (scene inspection is a per-connection security boundary) is preserved ve
 
 This design satisfies, point for point, the five requirements “Identity, Addressing, and Multi-Hub Topology” states for the cross-host transport layer: authenticate before content (Invariants, above, and the connect sequence); the addressing layer performs no authentication of its own and trusts `HubId` once delivered; `HubId` stability across reconnects (the hostname-stable/pid-unstable distinction, stated precisely); the transport owns endpoint resolution and connection initiation; and `hub_id` frame ordering (step 4 of the connect sequence).
 
-**Unidentified connections carry no content.** An fd that has sent no `ConnectMessage` has no `HubId`, so a store keyed by `HubId` has nowhere to put its content. On the `AF_UNIX` leg the `0700` permission bounds such an fd to a same-user process; across a network nothing does. **Cross-host requires it**: every content-bearing message handler must reject a message from any fd where `kind_of(fd) is None`, not only one where `kind_of(fd) == "test"`, uniformly across both transports.
+**Unidentified connections carry no content.** An fd that has sent no
+`ConnectMessage` has no `HubId`, so a store keyed by `HubId` has nowhere
+to put its content. Every content-bearing handler must reject messages
+from unidentified peers on both transports, even when the TLS handshake
+or the Unix permission check has already admitted the connection.
