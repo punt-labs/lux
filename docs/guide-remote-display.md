@@ -52,6 +52,18 @@ Use an SSH destination or alias that already works noninteractively. If
 `--remote-bin /path/to/lux-trust`. Make sure B can reach A on the one-time
 enrollment port (`18444` by default) and on the Display TLS port.
 
+For a clean host with SSH already working, install and pair from A in one command:
+
+```bash
+lux-trust accept --host 192.168.1.20 --ssh user@machine-b --install
+```
+
+This runs the installer from the matching Lux release tag, without a remote
+Display or agent plugins. It reuses an existing `lux-trust`; if only `lux` is
+installed, upgrade explicitly before pairing. For development builds, pass
+`--installer` with a trusted, matching script (an HTTPS URL or a file on A).
+The script runs on B with the SSH user's permissions.
+
 Approve the Hub name and fingerprint once on A. The CA key stays on A and the
 Hub generates its own key on B. The system SSH client (`/usr/bin/ssh`) runs the
 enrollment command and sends the one-time token on encrypted standard input,

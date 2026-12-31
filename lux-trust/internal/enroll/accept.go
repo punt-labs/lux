@@ -48,6 +48,7 @@ type AcceptResult struct {
 	CAFingerprint  string `json:"ca_fingerprint"`
 	DisplayHost    string `json:"display_host"`
 	DisplayPort    int    `json:"display_port"`
+	Install        string `json:"install,omitempty"`
 }
 
 type enrollmentRequest struct {
@@ -82,6 +83,9 @@ func (s Store) Accept(ctx context.Context, opts AcceptOptions) (result AcceptRes
 	if err := validateDisplayBindHost(opts.Host); err != nil {
 		return AcceptResult{}, err
 	}
+	if opts.Port != 0 && !validLocalPort(opts.Port) {
+		return AcceptResult{}, &ValidationError{"port", "use a port in 1-65535"}
+	}
 	if opts.EnrollPort != 0 && !validLocalPort(opts.EnrollPort) {
 		return AcceptResult{}, &ValidationError{"enroll-port", "use a port in 0-65535"}
 	}
@@ -100,6 +104,13 @@ func (s Store) Accept(ctx context.Context, opts AcceptOptions) (result AcceptRes
 		token = hex.EncodeToString(data[:])
 	} else if !validToken(token) {
 		return AcceptResult{}, &ValidationError{"token", "expected 64 hexadecimal digits"}
+	}
+	var installStatus string
+	if opts.SSH.Destination != "" && opts.SSH.Install {
+		installStatus, err = opts.SSH.ensureInstalled(ctx)
+		if err != nil {
+			return AcceptResult{}, err
+		}
 	}
 	listenHost := opts.ListenHost
 	if listenHost == "" {
@@ -133,7 +144,9 @@ func (s Store) Accept(ctx context.Context, opts AcceptOptions) (result AcceptRes
 		ReadTimeout: 10 * time.Second,
 		IdleTimeout: 10 * time.Second,
 	}
-	return serveEnrollment(ctx, server, listener, handler, opts)
+	result, err = serveEnrollment(ctx, server, listener, handler, opts)
+	result.Install = installStatus
+	return result, err
 }
 
 func serveEnrollment(ctx context.Context, server *http.Server, listener net.Listener, handler *enrollmentHandler, opts AcceptOptions) (AcceptResult, error) {

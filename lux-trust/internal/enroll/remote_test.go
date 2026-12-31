@@ -24,12 +24,18 @@ import (
 func TestSSHEnrollment(t *testing.T) {
 	for _, tt := range []struct {
 		name, answer, failure, wantErr string
+		probe, installErr, wantInstall string
 	}{
 		{name: "approved", answer: "y\n"},
 		{name: "rejected", answer: "n\n", wantErr: "hub enrollment not approved"},
 		{name: "failed before joining", failure: "connection refused", wantErr: "connection refused"},
 		{name: "exited without joining", failure: "success", wantErr: "SSH exited before completing Hub enrollment"},
 		{name: "failed after signing", answer: "y\n", failure: "remote install failed", wantErr: "remote install failed"},
+		{name: "clean host", probe: "absent", answer: "y\n", wantInstall: "installed"},
+		{name: "reused host", probe: "present", answer: "y\n", wantInstall: "reused"},
+		{name: "legacy Lux only", probe: "lux-only", wantErr: "upgrade it explicitly"},
+		{name: "unexpected probe", probe: "unexpected", wantErr: "unexpected response"},
+		{name: "failed installer", probe: "absent", installErr: "installer failure detail", wantErr: "installer failure detail"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -39,44 +45,109 @@ func TestSSHEnrollment(t *testing.T) {
 				t.Fatal(err)
 			}
 			const token = "1111111111111111111111111111111111111111111111111111111111111111"
+			const script = "#!/bin/sh\nprintf '%s\\n' \"$@\"\n"
 			approvals := 0
+			var calls []string
 			result, err := display.Accept(ctx, AcceptOptions{
 				Host: loopbackHost, Token: token,
 				Approve: func(host, _ string) (bool, error) {
 					approvals++
 					return host == "remote.test" && strings.TrimSpace(tt.answer) == "y", nil
 				},
-				SSH: SSHOptions{Destination: "hub", run: func(ctx context.Context, args []string, input io.Reader, _ io.Writer) ([]byte, error) {
-					for _, arg := range args {
-						if strings.Contains(arg, token) {
-							t.Error("SSH arguments contain the enrollment token")
+				SSH: SSHOptions{Destination: "hub", Install: tt.probe != "", Version: "v0.42.0",
+					ConfigFile: "/ssh config", Options: []string{"Port=2222"},
+					fetch: func(_ context.Context, source string) ([]byte, error) {
+						calls = append(calls, "fetch")
+						if source != "https://raw.githubusercontent.com/punt-labs/lux/v0.42.0/install.sh" {
+							t.Errorf("installer URL = %q", source)
 						}
-					}
-					stdin, err := io.ReadAll(input)
-					if err != nil || string(stdin) != token+"\n" {
-						t.Error("SSH stdin did not receive the token line")
-					}
-					if tt.answer == "" {
-						if tt.failure == "success" {
+						return []byte(script), nil
+					},
+					run: func(ctx context.Context, args []string, input io.Reader, output io.Writer) ([]byte, error) {
+						command := args[len(args)-1]
+						stdinNull := "no"
+						if strings.Contains(command, "echo absent") {
+							stdinNull = "yes"
+						}
+						wantArgs := []string{"-T", "-o", "ClearAllForwardings=yes", "-o", "ControlPath=none", "-o", "BatchMode=yes", "-o", "StdinNull=" + stdinNull,
+							"-F", "/ssh config", "-o", "Port=2222", "--", "hub"}
+						if !reflect.DeepEqual(args[:len(args)-1], wantArgs) {
+							t.Errorf("SSH arguments = %q, want %q", args[:len(args)-1], wantArgs)
+						}
+						switch {
+						case stdinNull == "yes":
+							calls = append(calls, "probe")
+							if input != nil {
+								t.Error("probe received stdin")
+							}
+							_, err := io.WriteString(output, tt.probe+"\n")
+							return nil, err
+						case command == "/bin/sh -s -- --no-display --plugins none --non-interactive":
+							calls = append(calls, "install")
+							got, err := io.ReadAll(input)
+							if err != nil || string(got) != script {
+								t.Errorf("installer stdin = %q, %v", got, err)
+							}
+							if tt.installErr != "" {
+								if _, err := io.WriteString(output, tt.installErr); err != nil {
+									return nil, err
+								}
+								return []byte("installer stderr detail"), errors.New("exit status 1")
+							}
 							return nil, nil
 						}
-						return []byte(tt.failure + " " + token), errors.New("exit status 255")
-					}
-					_, join, ok := strings.Cut(args[len(args)-1], " join ")
-					fields := strings.Fields(strings.ReplaceAll(join, "'", ""))
-					if !ok || len(fields) != 6 {
-						t.Errorf("unexpected remote join command: %q", args[len(args)-1])
-						return nil, errors.New("cannot decode remote join command")
-					}
-					_, err = hub.Join(ctx, JoinOptions{
-						Addr: fields[0], CAFingerprint: fields[3], CA: fields[5], Token: strings.TrimSpace(string(stdin)), Host: "remote.test",
-					})
-					if err == nil && tt.failure != "" {
-						return []byte(tt.failure), errors.New("exit status 1")
-					}
-					return nil, err
-				}},
+						calls = append(calls, "join")
+						for _, arg := range args {
+							if strings.Contains(arg, token) {
+								t.Error("SSH arguments contain the enrollment token")
+							}
+						}
+						stdin, err := io.ReadAll(input)
+						if err != nil || string(stdin) != token+"\n" {
+							t.Error("SSH stdin did not receive the token line")
+						}
+						if tt.answer == "" {
+							if tt.failure == "success" {
+								return nil, nil
+							}
+							return []byte(tt.failure + " " + token), errors.New("exit status 255")
+						}
+						_, join, ok := strings.Cut(args[len(args)-1], " join ")
+						fields := strings.Fields(strings.ReplaceAll(join, "'", ""))
+						if !ok || len(fields) != 6 {
+							t.Errorf("unexpected remote join command: %q", args[len(args)-1])
+							return nil, errors.New("cannot decode remote join command")
+						}
+						_, err = hub.Join(ctx, JoinOptions{
+							Addr: fields[0], CAFingerprint: fields[3], CA: fields[5], Token: strings.TrimSpace(string(stdin)), Host: "remote.test",
+						})
+						if err == nil && tt.failure != "" {
+							return []byte(tt.failure), errors.New("exit status 1")
+						}
+						return nil, err
+					}},
 			})
+			wantCalls := []string{"join"}
+			switch tt.probe {
+			case "absent":
+				wantCalls = []string{"probe", "fetch", "install"}
+				if tt.installErr == "" {
+					wantCalls = append(wantCalls, "join")
+				}
+			case "present":
+				wantCalls = []string{"probe", "join"}
+			case "lux-only", "unexpected":
+				wantCalls = []string{"probe"}
+			}
+			if !reflect.DeepEqual(calls, wantCalls) {
+				t.Errorf("calls = %q, want %q", calls, wantCalls)
+			}
+			if result.Install != tt.wantInstall {
+				t.Errorf("install status = %q, want %q", result.Install, tt.wantInstall)
+			}
+			if tt.installErr != "" && (err == nil || !strings.Contains(err.Error(), "installer stderr detail")) {
+				t.Errorf("installer stderr missing from %v", err)
+			}
 			if tt.wantErr == "" {
 				if err != nil || result.Hostname != "remote.test" {
 					t.Fatalf("accept = %+v, %v", result, err)
@@ -95,6 +166,65 @@ func TestSSHEnrollment(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSSHInstallProbe(t *testing.T) {
+	for _, tt := range []struct {
+		name, trust, lux, installed, want string
+	}{
+		{name: "absent", want: "absent"},
+		{name: "default trust", installed: "lux-trust", want: "present"},
+		{name: "default Lux", installed: "lux", want: "lux-only"},
+		{name: "custom trust path", trust: "a path/lux'trust", installed: "a path/lux'trust", want: "present"},
+		{name: "custom Lux path", lux: "a path/lux's", installed: "a path/lux's", want: "lux-only"},
+		{name: "default Lux despite missing override", lux: "missing", installed: "lux", want: "lux-only"},
+		{name: "default trust despite missing override", trust: "missing", installed: "lux-trust", want: "different-trust"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			bin := filepath.Join(home, ".local", "bin")
+			if tt.installed != "" {
+				path := filepath.Join(bin, tt.installed)
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", (SSHOptions{RemoteBin: tt.trust, RemoteLuxBin: tt.lux}).installProbe())
+			cmd.Dir = bin
+			if tt.installed == "" {
+				cmd.Dir = home
+			}
+			cmd.Env = []string{"HOME=" + home, "PATH=/empty"}
+			got, err := cmd.CombinedOutput()
+			if err != nil || strings.TrimSpace(string(got)) != tt.want {
+				t.Fatalf("probe = %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoadInstallerOverride(t *testing.T) {
+	const source = "https://example.com/install.sh"
+	const script = "#!/bin/sh\n"
+	path := filepath.Join(t.TempDir(), "installer with spaces.sh")
+	if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, installer := range []string{path, source} {
+		opts := SSHOptions{Installer: installer, fetch: func(_ context.Context, url string) ([]byte, error) {
+			if url != source {
+				t.Fatalf("unexpected installer URL %q", url)
+			}
+			return []byte(script), nil
+		}}
+		got, err := opts.loadInstaller(t.Context())
+		if err != nil || string(got) != script {
+			t.Fatalf("loader = %q, %v", got, err)
+		}
 	}
 }
 

@@ -22,8 +22,12 @@ type SSHOptions struct {
 	NoTerminal   bool
 	ConfigFile   string
 	Options      []string
+	Install      bool
+	Installer    string
+	Version      string
 	Report       io.Writer
 	run          func(context.Context, []string, io.Reader, io.Writer) ([]byte, error)
+	fetch        func(context.Context, string) ([]byte, error)
 }
 
 func (opts SSHOptions) validate() error {
@@ -38,19 +42,15 @@ func (opts SSHOptions) validate() error {
 			return &ValidationError{"ssh-option", "use key=value"}
 		}
 	}
-	return nil
+	return opts.validateInstaller()
 }
 
 func (opts SSHOptions) start(ctx context.Context, addr string, info AcceptInfo) (<-chan error, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)
-	run := opts.run
 	var output bytes.Buffer
-	if run == nil {
-		run = runSSH
-	}
 	go func() {
-		stderr, err := run(ctx, opts.args(addr, info.CAFingerprint, info.CA), strings.NewReader(info.Token+"\n"), &output)
+		stderr, err := opts.runner()(ctx, opts.args(addr, info.CAFingerprint, info.CA), strings.NewReader(info.Token+"\n"), &output)
 		if err != nil {
 			msg := strings.TrimSpace(strings.ReplaceAll(string(stderr), info.Token, "[redacted]"))
 			if msg != "" {
@@ -71,17 +71,12 @@ func (opts SSHOptions) start(ctx context.Context, addr string, info AcceptInfo) 
 }
 
 func (opts SSHOptions) args(addr, caFingerprint, ca string) []string {
-	args := []string{"-T", "-o", "ClearAllForwardings=yes", "-o", "ControlPath=none", "-o", "BatchMode=yes", "-o", "StdinNull=no"}
-	if opts.ConfigFile != "" {
-		args = append(args, "-F", opts.ConfigFile)
-	}
-	for _, option := range opts.Options {
-		args = append(args, "-o", option)
-	}
 	bin := opts.RemoteBin
 	var command []string
 	if bin == "" || bin == "lux-trust" {
 		command = []string{"/bin/sh", "-c", shellQuote(`PATH="${PATH:+$PATH:}$HOME/.local/bin" exec lux-trust "$@"`), "sh"}
+	} else if opts.Install && !strings.Contains(bin, "/") {
+		command = []string{"/bin/sh", "-c", shellQuote(`PATH="${PATH:+$PATH:}$HOME/.local/bin" exec "$@"`), "sh", shellQuote(bin)}
 	} else {
 		command = []string{shellQuote(bin)}
 	}
@@ -104,7 +99,25 @@ func (opts SSHOptions) args(addr, caFingerprint, ca string) []string {
 	if opts.RemoteLuxBin != "" {
 		command = append(command, "--lux-bin", shellQuote(opts.RemoteLuxBin))
 	}
-	return append(args, "--", opts.Destination, strings.Join(command, " "))
+	return opts.commandArgs("no", strings.Join(command, " "))
+}
+
+func (opts SSHOptions) commandArgs(stdinNull, command string) []string {
+	args := []string{"-T", "-o", "ClearAllForwardings=yes", "-o", "ControlPath=none", "-o", "BatchMode=yes", "-o", "StdinNull=" + stdinNull}
+	if opts.ConfigFile != "" {
+		args = append(args, "-F", opts.ConfigFile)
+	}
+	for _, option := range opts.Options {
+		args = append(args, "-o", option)
+	}
+	return append(args, "--", opts.Destination, command)
+}
+
+func (opts SSHOptions) runner() func(context.Context, []string, io.Reader, io.Writer) ([]byte, error) {
+	if opts.run != nil {
+		return opts.run
+	}
+	return runSSH
 }
 
 func shellQuote(value string) string {
