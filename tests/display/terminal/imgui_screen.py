@@ -111,6 +111,8 @@ def shown(
     imgui.create_context()
     io = imgui.get_io()
     io.set_ini_filename(None)
+    # ImGui swaps Ctrl and Cmd on a Mac; a test of that turns it on itself.
+    io.config_mac_osx_behaviors = False
     io.display_size = ImVec2(800, 700)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     paint = Mock()
