@@ -415,6 +415,10 @@ The wire protocol itself does not change. A Hub process’s own connection code 
 
 ### Discovery and Connection Lifecycle
 
+The discovery and listener rules here apply to Hub-to-Display traffic.
+For [Room peering](room-mesh.md) the Display introduces consenting Hubs,
+each with its own private listener (DES-182).
+
 **Endpoint discovery is pragmatic, with no registry.** The Hub is the connecting party, and the instruction is not to over-engineer discovery. There is no Hub registry, no broadcast, no service-discovery protocol, and no rendezvous server. A remote Hub’s machine holds a small, per-user config file naming the Display’s `host:port` and the fingerprint of the trust anchor it should trust (“Trust Anchor Providers”) — the network equivalent of the Display’s socket path being one well-known filesystem location per user. Populating that file is part of enrollment (“Authentication and Enrollment”), a one-time, explicit, user-driven step, not a live discovery protocol. If the Display’s reachable address changes (a DHCP lease renews, a public IP rotates), the remote Hub’s config goes stale until updated, or until superseded by whatever stable-addressing mechanism the user already relies on (a static LAN reservation, a VPN mesh, dynamic DNS) — Lux does not attempt to solve address stability itself.
 
 **Who initiates, and why that direction is kept.** The Hub dials the Display in both cases, the same direction the `AF_UNIX` leg already uses. If the Display initiated connections to Hubs instead, it would need to discover Hub endpoints itself — reintroducing the registry excluded above — and it would need Hub-side listeners bound and reachable, multiplying the number of network-facing accept loops from one to one per Hub. Keeping the Display as the sole listener keeps network exposure to exactly one opt-in, authenticated port, everywhere.

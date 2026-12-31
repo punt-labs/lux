@@ -13771,3 +13771,39 @@ flow for setups where assisted enrollment is not available.
 **Alternatives not adopted.** Tying Rooms to machines, treating a prototype
 broker as a required dependency, or moving existing daemons solely to follow
 the policy for new ones.
+
+## DES-182: Hubs share Room notes directly after the Display introduces them
+
+**Status:** ACCEPTED direction, 2026-12-31. Room transport (PL-2882).
+Target design; implementation and runtime verification remain pending.
+
+**Jim's decision.** Jim approved direct Hub gossip. He suggested that the
+Display include the list of enrolled Hubs in its responses to each Hub.
+
+**Implementation choice.** Adopt that suggestion for discovery. Use one
+private opt-in listener per participating Hub and one direct, mutually
+authenticated TLS 1.3 connection per pair. Each Hub periodically compares
+its own notes with each peer's copies and supplies missing rows. The
+Display introduces peers; closing it interrupts neither repair nor reads.
+The [Room mesh contract](docs/architecture/target/room-mesh.md) specifies
+consent, identity, recovery, limits and tests. These details are design
+choices, not additional operator rulings.
+
+**Trust and cost.** Participation shares every Room's notes in one layout
+with every participating Hub. Each enrolled host is trusted to represent
+its pinned stores and enforce local membership. Each pair needs direct
+reachability. A disconnected origin delays repair even when another Hub
+has a copy. A cached roster cannot convey an unseen removal.
+
+**Alternatives.** Display forwarding (DES-107 §5) stops when the Display
+closes. A broker adds another required service. Manual peer lists duplicate
+the Display's enrollment knowledge. Random gossip through intermediaries
+would require verification of third-party authorship and a different test
+for complete repair. Direct comparison costs one link per pair but makes
+each missing origin visible.
+
+**Scope.** Extends DES-090's listener policy only for Room peers. Retains
+DES-089 addressing, DES-164 terminal ownership and DES-179/180 transport
+and enrollment. Builds on DES-181's logical Rooms. Shared placement amends
+the Display-only assumptions of DES-144/147 while retaining DES-145/146
+layout and naming. No new daemon, approval dialog or general operation log.
