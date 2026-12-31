@@ -457,8 +457,10 @@ Claude Code asks before running:
 - `lux hub install` and `uninstall`
 - `lux display install`, `uninstall`, and `serve`
 
-Turning Lux on or off never asks: `lux enable`, `lux disable`, `/lux enable`,
-`/lux disable` and the Lux MCP `enablement` tool run without a prompt.
+Lux adds no rule that asks before turning Lux on or off. Once Lux is enabled,
+`lux enable`, `lux disable`, `/lux enable`, `/lux disable` and the Lux MCP
+`enablement` tool run without a prompt. Before the first enable, and after a
+disable, Claude Code's own permission mode decides.
 
 `lux hub` and `lux display` `start`, `stop`, `restart`, and `doctor` run without
 a prompt, and so does `lux display mode`.
