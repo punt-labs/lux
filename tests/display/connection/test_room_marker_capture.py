@@ -101,13 +101,13 @@ def test_single_foreign_pixel_in_decoded_bottom_right_corner_fails() -> None:
     fails exactly: the failure isolates contamination, not a missing marker.
     """
     rows = _rows(NEUTRAL)
-    rows[0][0] = MARKER
+    rows[1][2] = MARKER
     rows[HEIGHT - 1][WIDTH - 1] = FOREIGN
     frame = RawFrame(width=WIDTH, height=HEIGHT, pixels=_frame_bytes(rows))
     shot = frame.screenshot()
     with Image.open(io.BytesIO(shot.data)) as img:
         assert _pixel(img, WIDTH - 1, HEIGHT - 1) == (*FOREIGN, 255)
-        assert _pixel(img, 0, 0) == (*MARKER, 255)
+        assert _pixel(img, 2, 1) == (*MARKER, 255)
     with pytest.raises(AssertionError, match="expected=1 foreign=1"):
         MARKERS.assert_only_expected(shot.data)
 
