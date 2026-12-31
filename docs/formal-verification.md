@@ -44,7 +44,7 @@ not the real mechanism.
 5. `z-spec:partition` + `z-spec:audit` — derive the test partitions from the
    spec and audit which our tests actually cover. Fill every gap. A passing test
    that stubs the mechanism is a gap, not coverage.
-6. Commit the spec (`docs/<name>.tex`) as a **regression artifact**; re-run
+6. Commit the spec (`docs/specs/<name>.tex`) as a **regression artifact**; re-run
    `fuzz` + the model-check whenever the modeled code changes.
 
 Purely sequential logic, single-element rendering, a data-format tweak do **not**

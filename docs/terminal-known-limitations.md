@@ -19,7 +19,7 @@ terminal; P2 is polish.
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
-| 1.1 | No way to list or end sessions from the command line | P1 | missing | `lux terminal` has `install`, `uninstall`, `restart` and `status` only. The daemon can list, watch and kill sessions, but nothing in the CLI or a menu exposes it. |
+| 1.1 | No way to list or end individual sessions from the command line | P1 | missing | `lux terminal` has `install`, `uninstall`, `restart`, `status` and `launcher`. The latter manages Terminals menu launchers, not running sessions. |
 | 1.2 | Who may start a shell is not gated | P0 | partial | A `new` request carries no command line, so it can start only the login shell or a program the user listed in `terminals.toml`, and a scene element can name only a session the daemon issued. Any process of the same user that reaches the daemon's socket can still send `new`; there is no consent check. |
 | 1.3 | No restart action on an exited terminal | P1 | missing | A shell's frame closes when it exits, and a failed launcher's frame stays until closed. Click the menu entry again for another. |
 | 1.4 | No environment or shell choice | P1 | partial | A launcher in `terminals.toml` sets a program and its directory. **New terminal** is always the login shell in the home directory, and neither can set environment variables or another shell. |

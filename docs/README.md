@@ -23,8 +23,6 @@ what the code does today, read
   Hub from an unreleased build over a private network.
 - [Remote Display Reference](./guide-remote-display.md) — transport details
   and troubleshooting for SSH socket tunnels and direct links.
-- [library.md](./library.md) — the Python library: `LuxClient`, the persistent
-  `LuxHubClient` listener, and `luxd`'s MCP endpoint.
 - [../PRIVACY.md](../PRIVACY.md) — what Lux records in its telemetry and log.
 
 ## Guides for contributors
@@ -46,8 +44,13 @@ what the code does today, read
 - [demo-stack.md](./demo-stack.md) — `make demo-stack`: an isolated Hub and
   Display on a virtual X screen, for checking a branch's pixels and driving
   its interactions.
-- [workspace.md](./workspace.md) — the three published distributions, how
-  they build, and how their versions are released.
+- [workspace.md](./workspace.md) — the four published distributions and the
+  unpublished `punt-lux-test` applet, how they build, and how their versions
+  are released.
+- [library.md](./library.md) — the Python library: `LuxClient`, the persistent
+  `LuxHubClient` listener, and the Hub's MCP endpoint.
+- [Three in a row example](../examples/three-in-a-row/README.md) — the native Lux
+  and Textual versions of the same game.
 - [service-lifecycle.md](./service-lifecycle.md) — restart readiness checks,
   launchd recovery and terminal service wiring.
 - [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) — the code of conduct.
@@ -59,6 +62,10 @@ what the code does today, read
 - [api-reference/index.md](./api-reference/index.md) — the Python API
   reference for the client and its accessors, built by `make build-api-docs`
   from [../mkdocs.yml](../mkdocs.yml).
+- [Plugin sources](../plugins/README.md) — where to edit, build, and check
+  the Claude Code, Devin, OpenCode, and Pi integrations.
+- [OpenCode plugin](../plugins/opencode/README.md) and
+  [Pi extension](../plugins/pi/README.md) — host commands and verification.
 - [terminal-known-limitations.md](./terminal-known-limitations.md) — what the
   terminal does not do.
 - [imgui/primitive-catalog.md](./imgui/primitive-catalog.md) — Dear ImGui and
@@ -145,9 +152,10 @@ Each model is a Z specification in [specs/](./specs/), type-checked with
   fidelity variants
   of `commit_on_idle_reconciliation.tex` kept as patches.
 
-`make check-models` runs the checks that have a script: readiness, display
-lifecycle, peripheral registry, frame visibility, terminal, client calls,
-retry tokens, late-Display grace and commit-on-idle. Re-run a model's checks
+`make check-models` checks readiness, Display lifecycle, peripheral registry,
+frame visibility, terminal lifecycle, terminal relay, terminal tunnel, terminal
+input hold, client calls, retry tokens, late-Display grace, commit-on-idle,
+OpenCode sessions, inbox notices, and OpenCode wake. Re-run a model's checks
 whenever the code it models changes.
 
 Display and Hub lifecycle:

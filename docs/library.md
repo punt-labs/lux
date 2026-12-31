@@ -29,7 +29,8 @@ same validation, typing, and identity handling every other client does. It
 imports without the `[display]` extra (no ImGui/OpenGL pulled in).
 
 Every operation lives under a **noun-grouped accessor** — `client.scene.*`,
-`client.frame.*`, `client.menu.*`, `client.session.*`, `client.callback.*`, `client.service.*`,
+`client.frame.*`, `client.menu.*`, `client.session.*`, `client.callback.*`,
+`client.files.*`, `client.service.*`, `client.terminal.launcher.*`,
 `client.display.*`, `client.event.*`, `client.error.*` — matching the
 vocabulary the CLI, MCP tools, and REST routes use. IDE completion on
 `client.scene.` shows the noun's verbs; the same shape appears on
@@ -72,7 +73,7 @@ the CLI and MCP tools use.
 
 ### Accessors
 
-The library facade exposes nine accessors:
+The library facade exposes eleven noun accessors:
 
 | Accessor | Verbs |
 |----------|-------|
@@ -81,10 +82,16 @@ The library facade exposes nine accessors:
 | `client.menu` | `ls`, `set` |
 | `client.session` | `ls`, `identify` |
 | `client.callback` | `register`, `unregister` |
+| `client.files` | `open` |
 | `client.service` | `register`, `ls` |
+| `client.terminal` | `launcher.add`, `launcher.ls`, `launcher.remove` |
 | `client.display` | `info`, `get_theme`, `get_window`, `get_mode`, `get_state`, `screenshot`, `perf` |
 | `client.event` | `ls` |
 | `client.error` | `ls` |
+
+`client.files.open(path)` asks the Files applet to open a file or folder for
+an identified caller. The launcher accessor adds, lists, and removes programs
+in the Terminals menu. It does not start or end terminal sessions.
 
 Top-level (no noun grouping):
 

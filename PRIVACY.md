@@ -6,13 +6,17 @@ Lux keeps two kinds of records, both on the machine that made them.
 
 ## Usage Telemetry
 
-Lux records exactly two measurements, as histograms, in
+Lux records these histograms and counters in
 `~/.punt-labs/lux/telemetry.db`:
 
 | Measurement | Recorded with it |
 |---|---|
 | How long a background-service operation took, in milliseconds | The operation's name, one of `render`, `update`, `clear`, `clear_scene`, `render_table`, `frame_ls`, `remove_frame`, `end_frame`, `show_outcome`, `set_menu`, `register_callback`, `show_client_details`, and whether it ended `ok` or `error` |
 | How long the window took to first draw new content, in milliseconds | Nothing else |
+| How long a terminal took to attach or reply, in milliseconds (separate histograms) | Nothing else |
+| How long terminal input was paused before it resumed, in milliseconds | Nothing else |
+| How many times terminal input was paused | Cause: `restarted`, `link_lost`, or `unseen_keys` |
+| How many terminal inputs were dropped | Reason: `paused`, `screen_not_shown`, or `not_attached` |
 
 Nothing an agent or program sends is recorded: no scene, element, text,
 frame name, or session. Records are kept for 90 days. They are never sent over

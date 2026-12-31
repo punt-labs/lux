@@ -12,7 +12,7 @@ menu; the [user guide](user-guide.md) explains that and how Lux works.
 | `/lux enable [local\|project]` | `lux enable [--scope local\|project]` | Turns Lux on for this checkout (`local`, the default) or for everyone in the repository (`project`), and grants its [permission rules](user-guide.md#permission-rules). |
 | `/lux disable [local\|project]` | `lux disable [--scope local\|project]` | Turns Lux off in that scope. |
 | --- | `lux display mode on\|off --repo <path>` | Turns your own display preference on or off. Changes nothing for the repository and starts or stops no service. |
-| --- | `lux doctor` | Checks the installation: Python, the window packages, fonts, the window's socket, the Claude Code plugin, and this checkout's Lux state. Exits 1 only when Python is older than 3.13; the other checks are advisory. |
+| --- | `lux doctor [--host claude\|opencode\|pi\|both\|none]` | Checks the local installation and the selected host. Defaults to Claude Code; `both` checks Claude Code and OpenCode, and `none` skips host checks. Exits 1 if any required check fails, including required host checks. |
 | --- | `sh install.sh --plugins opencode`, `lux uninstall --plugins opencode` | Install or upgrade Lux for OpenCode, or remove its managed registration. See [host selection](setup-one-host.md#opencode). |
 | --- | `lux version` | Prints the version. |
 
@@ -64,7 +64,7 @@ command.
 | `/lux:session-ls` | `lux session ls` | Lists the sessions connected to the background service. |
 | `/lux:display-info` | `lux display info` | Shows the window's backend, size, frame rate, process, and uptime. |
 | `/lux:ping` | `lux ping` | Measures the round trip to the window. |
-| --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. The window's **Help ▸ Performance** menu entry shows the same figures; see [The Performance Window](user-guide.md#the-performance-window). |
+| --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. The window's **Help ▸ Performance** menu entry shows the same figures; see [The Performance Panel](user-guide.md#the-performance-panel). |
 
 <details>
 <summary>More display readings</summary>
@@ -159,6 +159,12 @@ Agents call MCP tools at `luxd`'s endpoint, `http://127.0.0.1:8430/mcp`; the
 plugin connects Claude Code to it. Programs and scripts reach the same
 operations with `lux` commands or the [Python library](library.md).
 
+The Hub also serves REST on the same address. Open
+`http://127.0.0.1:8430/docs` on a running local Hub to browse the routes, or
+read `/openapi.json` for the schema. For example, `POST /files/open` takes a
+`path` and requires an identified caller. Python programs can use
+`client.files.open(path)` instead of building the request and identity headers.
+
 <details>
 <summary>How lux commands take JSON and identity</summary>
 
@@ -238,6 +244,12 @@ These tools return what the matching commands in
 [See What Is on Screen](#see-what-is-on-screen) print: `display_info(part)` (`meta`, `window`, `theme`, `state`, `link`, or
 `mode` with `repo`), `display_screenshot`,
 `event_ls(count)`, `error_ls(count)`, `session_ls`, `menu_ls`, and `ping`.
+
+| MCP tool | What it does |
+|---|---|
+| `files_open(path)` | Opens a file or folder in Files for an identified session. Accepts the same heading and line suffixes as `lux-files open`. |
+| `status(repo)` | Takes an absolute checkout path and reports its Lux integration and personal display preference. Unlike `lux status`, it takes the target checkout as an MCP argument. |
+| `enablement(repo, action, scope)` | Enables or disables integration for an absolute checkout path. Scope defaults to `local`; `project` changes the team's policy. Also accepts the applicable refresh and opt-out flags and an integration selector. |
 
 ### Element Kinds
 
@@ -361,7 +373,7 @@ noun verb  ::= "scene"    ( "show" <scene> [body] | "table" <scene> [body]
                           | "inspect" <scene> [ "--geometry" ] | "ls" )
              | "frame"    ( "remove" | "end" ) <frame>
              | "menu"     ( "set" [body] | "ls" )
-             | "callback" "register" <id> <label>
+             | "callback" ( "register" <id> <label> | "unregister" <id> )
              | "service"  ( "register" <service> | "ls" )
              | "session"  ( "ls" | "inspect" <connection> | "identify" )
              | "display"  ( "info" | "theme" | "window" | "state" | "perf"
@@ -371,14 +383,20 @@ noun verb  ::= "scene"    ( "show" <scene> [body] | "table" <scene> [body]
              | "event"    "ls" [ "--count" <n> ]
              | "error"    "ls" [ "--count" <n> ]
              | "hub"      lifecycle
-             | "terminal" ( "install" | "uninstall" | "restart" | "status" )
+             | "terminal" ( "install" | "uninstall" | "status"
+                          | "restart" [ "--end-programs" ]
+                          | "launcher" launcher )
+
+launcher   ::= ( "add" <name> <command> [ "--cwd" <path> ]
+               | "ls" | "remove" <name> ) [ "--host" <host> ]
 
 lifecycle  ::= "install" | "uninstall" | "start" | "stop" | "restart"
              | "status" | "doctor" [ "--fix" ]
 
 setup      ::= "enable" [ "--scope" scope ] [ "--refresh" ] [ "--clear-opt-out" ]
              | "disable" [ "--scope" scope ] [ "--opt-out" ]
-             | "status" | "doctor" | "install" | "uninstall" | "version"
+             | "status" | "doctor" [ "--host" ( "claude" | "opencode" | "pi" | "both" | "none" ) ]
+             | "install" | "uninstall" | "version"
              | "ping" [ "--timeout" <seconds> ]
 
 body       ::= <json> | "--from" <file>          ; or JSON on stdin
@@ -391,6 +409,8 @@ kind       ::= "cli" | "mcp-session" | "applet" | "app"
 
 MCP tool   ::= noun "_" verb                ; e.g. scene_show, frame_remove
              | "display_info"               ; one tool, part=meta|window|theme|state|link|mode
+             | "files_open"
+             | "enablement" | "status"
              | "show_outcome"               ; no CLI counterpart
 slash      ::= "/lux:" word { "-" word } [operands]  ; e.g. scene-show, status, ping
 ```
