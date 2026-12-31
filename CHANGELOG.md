@@ -4,6 +4,9 @@
 
 ### Added
 
+- `lux build` shows live pytest results beside the Lux terminal running the
+  tests. Rerun one failure, all failures, or the original run from the frame.
+
 - When the Lux window stops painting for more than two seconds,
   `~/.punt-labs/lux/logs/lux.log` now says so as soon as it resumes: how long it
   stopped, how much of that time went on Lux's own work, on waiting for a

@@ -133,6 +133,14 @@ everything an agent can ask Lux to do.
 
 ## Setup
 
+From a Lux terminal in a project with `pytest` on its PATH, run
+`lux build -- tests/` to see live test results in a separate frame in the same
+Room. If the terminal belongs to a connected remote Hub, the tests and reruns
+run on that machine. Click **Rerun** beside a failed test, **Rerun Failed**, or
+**Rerun All**. Targeted reruns use the displayed pytest node IDs; **Rerun All**
+repeats the original arguments. Press Ctrl+C in the terminal to stop accepting
+reruns, or add `--once` before `--` to exit with pytest's status after one run.
+
 ### Choose Your Harness
 
 You can run any shell in a Lux terminal. The integration available to an

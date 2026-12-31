@@ -5189,6 +5189,46 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_lux/build/__init__.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.0,
+    "max_complexity": 0.0,
+    "complexity_excess": 0.0,
+    "module_size": 1.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/build/results.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.54,
+    "max_complexity": 7.0,
+    "complexity_excess": 2.0,
+    "module_size": 103.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/build/runner.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.8,
+    "max_complexity": 8.0,
+    "complexity_excess": 3.0,
+    "module_size": 122.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/build/scene.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 2.11,
+    "max_complexity": 8.0,
+    "complexity_excess": 4.0,
+    "module_size": 114.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/cli/__init__.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 0.0,
@@ -5235,6 +5275,16 @@
     "max_complexity": 6.0,
     "complexity_excess": 1.0,
     "module_size": 196.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/cli/build.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 4.0,
+    "max_complexity": 3.0,
+    "complexity_excess": 0.0,
+    "module_size": 21.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -5374,7 +5424,7 @@
     "avg_params": 0.5,
     "max_complexity": 1.0,
     "complexity_excess": 0.0,
-    "module_size": 41.0,
+    "module_size": 43.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
