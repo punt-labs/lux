@@ -83,7 +83,7 @@ This separation means: protocol bugs break agents. Rendering bugs break the disp
 - **`luxd-display`** — ImGui renderer. Receives element objects from the Hub, wraps their handlers in a `RemoteDispatchGroup` (`wire/model/handlers/remote_dispatch.py`), renders every frame. A connection thread owns the sockets and answers the Hub between painted frames. Native dependencies (`imgui-bundle`, `numpy`, `Pillow`) live here behind the `[display]` optional extra.
 - **`luxd-hub`** — Session hub. Fronts everything through the typed `Operations` facade; owns scenes, menus and client sessions; and serves MCP (streamable HTTP), REST and the WebSocket listen leg. It sends replicas to the Display and dispatches interactions back to their owners.
 - **`luxd-pty`** — Owns shells and scrollback independently of the Hub. Its terminal helper is a Hub client; the Hub relays the Display's terminal stream over a separate local Unix socket to the daemon. `lux terminal restart` preserves shells on a successful handover unless given `--end-programs`.
-- **`lux-trust`** — Go provisioning CLI, not a daemon. The matching installer uses it to set up loopback trust; `accept` and `join` pair remote hosts. The Hub opens both its content and terminal connections to the Display over the selected transport: loopback or remote mTLS when configured, Unix socket (including the published legacy SSH-forwarded socket) otherwise.
+- **`lux-trust`** — Go provisioning CLI, not a daemon. The matching installer uses `lux-trust local` to set up loopback trust; `accept` and `join` pair additional hosts.
 - **Lux applets** — Standalone library clients (REST and WebSocket) that own menu entries and service clicks. These include the Files daemon and optional workspace-only `lux-test` applet. Other tools can ship their own, such as Vox's music player and z-spec's on-demand renderer.
 
 Claude Code calls the Hub's MCP tools directly and uses a separate notice
@@ -91,6 +91,13 @@ proxy for wake. OpenCode and native Pi have packaged integrations; the
 published Pi installer path is skills-only. Devin's plugin archive bundles
 its manifest, MCP configuration and the shared Lux skill. See the
 [plugin catalog and packaging notes](../../plugins/README.md).
+
+Direct mTLS is the same Hub-to-Display path on one host and across hosts
+(DES-179). Each Hub dials separate content and terminal connections; a
+Hub with a configured TLS endpoint does not fall back to Unix if that
+endpoint is unreachable. The unconfigured and published legacy paths
+can still use Unix sockets, including the published SSH socket tunnel.
+That tunnel is distinct from using SSH only to enroll a Hub (DES-180).
 
 If an interruption may have left a partial terminal input line, the
 Display shows a quiet pause line and waits for Ctrl+Shift+Space to resume.

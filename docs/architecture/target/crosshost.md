@@ -318,7 +318,8 @@ DES-088 (visibility is the Display’s own axis) is orthogonal: `LuxAddress` ans
 
 ## Cross-Host Transport and Trust
 
-> DES-090. Companion to “Identity, Addressing, and Multi-Hub Topology” (DES-089), which states the five-point contract this design satisfies.
+> DES-090, as amended by DES-179 and DES-180. Companion to “Identity,
+> Addressing, and Multi-Hub Topology” (DES-089).
 
 **One transport for an enrolled Hub.** Lux is distributed even on one host.
 Use the same mutually authenticated TLS path for the Hub's content and
@@ -413,6 +414,10 @@ setup does not expose it off-host; pairing requires an explicit reachable
 address. The published legacy SSH socket tunnel is a compatibility path,
 not the target transport for enrolled Hubs.
 
+The Python runtime prefers complete explicit TLS settings, then saved
+enrollment for the daemon's role. Once a Hub selects a TLS endpoint, losing
+that endpoint does not trigger a fallback to the Unix socket.
+
 Both legs feed the same socket-listener machinery: `ssl.SSLSocket` is a subtype of `socket.socket`, so `select`, `recv`, and `send` behave identically once the TLS handshake has completed, and every fd-keyed dict in the socket server needs no change. The one change is in the accept path: it must poll a second listening socket and must not hand a freshly-accepted TLS connection to the ordinary accept path until the handshake — including client-certificate verification — has fully completed.
 
 **The handshake must not block rendering or existing connections.** The
@@ -475,8 +480,9 @@ runtime loads endpoint settings and verifies the authenticated peer.
 - On one host, a matching installer runs `lux-trust local` to provision
   separate Hub and Display credentials and a loopback endpoint.
 - On a LAN or private network, `lux-trust accept` on the Display host
-  authorizes a remote `lux-trust join`. Use a console or `--ssh` to run
-  setup on that host. It is not an SSH tunnel: content and terminal
+  authorizes a remote `lux-trust join`. Use a console or SSM shell to run
+  `join` manually, or pass `--ssh` to `accept`. None of these carries
+  ongoing Lux traffic: content and terminal
   traffic use direct mTLS. Tailscale is an optional network path.
 - Pairing can activate or restart the remote Hub and ensure its terminal
   service is running. Installation on a clean host is opt-in via
@@ -487,7 +493,8 @@ and [Tailscale](../../setup-tailscale.md) setup guides.
 
 **Manual certificate mechanism.** The following is the underlying
 personal-CA model and manual exchange, not a required handoff in
-`accept`/`join`.
+`accept`/`join`. The offline `init`, `request`, `approve`, and `install`
+commands remain available.
 
 1. **CA creation (once, on the Display’s machine).** The first time cross-host is enabled, the Display generates a small personal Certificate Authority — a private key and self-signed root certificate — stored under `~/.punt-labs/lux/ca/` with the same discipline the socket directory already uses (`0700` directory, `0600` private key). This CA signs only Lux’s own leaf certificates; it is never installed into the OS or browser trust store. The private key should additionally be passphrase-protected at rest, and the CA directory kept out of any dotfile-sync or cloud-backup tool the operator runs elsewhere.
 
