@@ -91,7 +91,7 @@ dev = [
     "httpx>=0.28,<1",
     # Installed for development; the published punt-lux does not depend on it.
     "punt-lux-files",
-    "punt-oo-ratchet==0.15.0",
+    "punt-oo-ratchet==0.19.0",
     "ruff>=0.13.0",
     "mypy>=1.18.1",
     "pyright>=1.1.400",
@@ -159,6 +159,9 @@ stateless-values = "any"
 # number of concerns and their inputs.
 "src/punt_lux/operations/operations_deps.py" = { efferent_coupling = 17 }
 "src/punt_lux/tools/subscribe_tools.py" = { efferent_coupling = 20 }
+# The ctypes bindings share state through inherited members, which the cohesion
+# score does not follow, so it reads the class as sharing none.
+"src/punt_lux/terminal/ffi.py" = { max_lcom = 1.0, avg_lcom = 1.0 }
 # The package exports the tool functions the characterization corpus exercises
 # by name, so its public names track the tool count.
 "src/punt_lux/tools/__init__.py" = { public_names = 40 }

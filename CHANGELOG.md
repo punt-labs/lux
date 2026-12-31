@@ -162,6 +162,10 @@
 
 ### Changed
 
+- For contributors: the code-quality gates run `punt-oo-ratchet` 0.19.0. The OO
+  baseline is rewritten once, with no source change: `max_params`, the longest
+  signature, replaces the average, and `complexity_excess` is counted for each
+  100 code lines.
 - A paused terminal now shows one quiet line, "Typing paused" and
   "Ctrl+Shift+Space to resume", instead of a two-line orange message. It covers
   the last row you can see, or the first when the cursor is on the last, and gets
