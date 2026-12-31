@@ -76,8 +76,8 @@ for persistent tunnels and troubleshooting.
 
    This puts `lux-trust` in `lux-trust/dist/`. Use that binary with the
    matching Lux build. Start the Display on A and put `lux-trust` on PATH on
-   both hosts, including B's noninteractive SSH PATH. B runs the Hub, not a
-   Display. If B is a clean host, you can instead
+   A. On B, put it on the user's noninteractive SSH PATH or in
+   `~/.local/bin`. B runs the Hub, not a Display. If B is a clean host, you can instead
    [install while pairing](#optional-install-during-pairing).
 
 2. On A, if the Display does not already use local trust, initialize it:
@@ -87,7 +87,8 @@ for persistent tunnels and troubleshooting.
    ```
 
 3. Make sure A can SSH to B noninteractively and B can reach A's LAN IP on
-   TCP **18444** for enrollment and **18443** for the ongoing Display link.
+   TCP **18444** for enrollment and the configured Display TLS port
+   (**18443** by default) for the ongoing link.
    Restrict access to the intended hosts. On A, replace the example LAN
    address and SSH destination with yours:
 

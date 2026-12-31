@@ -1,18 +1,22 @@
 # Privacy
 
 Lux runs only on machines you own. There is no hosted service and no account.
-Connections between your machines use mutual TLS with certificates you issue.
+Direct connections between your machines use mutual TLS with certificates you
+issue. You can also connect through an SSH tunnel.
 Lux keeps two kinds of records, both on the machine that made them.
 
 ## Usage Telemetry
 
-Lux records exactly two measurements, as histograms, in
+Lux records the following histograms and counts in
 `~/.punt-labs/lux/telemetry.db`:
 
 | Measurement | Recorded with it |
 |---|---|
 | How long a background-service operation took, in milliseconds | The operation's name, one of `render`, `update`, `clear`, `clear_scene`, `render_table`, `frame_ls`, `remove_frame`, `end_frame`, `show_outcome`, `set_menu`, `register_callback`, `show_client_details`, and whether it ended `ok` or `error` |
 | How long the window took to first draw new content, in milliseconds | Nothing else |
+| How long terminal attach, reply, and input pauses took, in milliseconds | Nothing else |
+| How many terminal input pauses occurred | The cause: `restarted`, `link_lost`, or `unseen_keys` |
+| How many terminal inputs were dropped | The reason: `paused`, `screen_not_shown`, or `not_attached` |
 
 Nothing an agent or program sends is recorded: no scene, element, text,
 frame name, or session. Records are kept for 90 days. They are never sent over

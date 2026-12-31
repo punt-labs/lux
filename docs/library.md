@@ -29,8 +29,9 @@ same validation, typing, and identity handling every other client does. It
 imports without the `[display]` extra (no ImGui/OpenGL pulled in).
 
 Every operation lives under a **noun-grouped accessor** — `client.scene.*`,
-`client.frame.*`, `client.menu.*`, `client.session.*`, `client.callback.*`, `client.service.*`,
-`client.display.*`, `client.event.*`, `client.error.*` — matching the
+`client.frame.*`, `client.menu.*`, `client.session.*`, `client.callback.*`, `client.files.*`,
+`client.service.*`, `client.terminal.*`, `client.display.*`, `client.event.*`,
+`client.error.*` — matching the
 vocabulary the CLI, MCP tools, and REST routes use. IDE completion on
 `client.scene.` shows the noun's verbs; the same shape appears on
 `lux scene <verb>` (CLI), `scene_<verb>` (MCP), and `/scenes` (REST).
@@ -72,7 +73,7 @@ the CLI and MCP tools use.
 
 ### Accessors
 
-The library facade exposes nine accessors:
+The library facade exposes eleven accessors:
 
 | Accessor | Verbs |
 |----------|-------|
@@ -81,7 +82,9 @@ The library facade exposes nine accessors:
 | `client.menu` | `ls`, `set` |
 | `client.session` | `ls`, `identify` |
 | `client.callback` | `register`, `unregister` |
+| `client.files` | `open` |
 | `client.service` | `register`, `ls` |
+| `client.terminal.launcher` | `add`, `ls`, `remove` |
 | `client.display` | `info`, `get_theme`, `get_window`, `get_mode`, `get_state`, `screenshot`, `perf` |
 | `client.event` | `ls` |
 | `client.error` | `ls` |
@@ -111,7 +114,9 @@ menu callbacks the user clicked — holds one WebSocket to `luxd` through
 built it, so a callback the daemon registered through `client.callback.register`
 is delivered on this stream. The receive loop renews the lease on every
 contact and reconnects on a dropped connection, re-subscribing automatically;
-the Hub buffers any clicks missed during a gap and drains them on reconnect.
+the Hub buffers clicks missed during a gap and drains them on reconnect. If
+the buffer fills, the oldest clicks are dropped. Pending clicks are discarded
+when the session expires.
 
 Re-subscribing restores topics, but a menu callback lives on the session's
 lease, which lapses during a long outage — so register it (and re-push scenes)
@@ -244,9 +249,10 @@ with nothing added.
 
 ## Connecting to `luxd`'s MCP endpoint directly
 
-This is how the plugin connects, and a session configured by hand connects the
-same way: straight to `luxd`'s HTTP endpoint (`http://127.0.0.1:8430/mcp`), with
-no per-session process in the path. A copy-paste example is in
+The Claude Code plugin sends tool calls straight to the Hub's HTTP endpoint
+(`http://127.0.0.1:8430/mcp`). Its separate notices helper is for wake, not
+tool calls. A session configured by hand can also use direct HTTP. A
+copy-paste example is in
 [`plugin/.claude-plugin/mcp-http.example.json`](../plugin/.claude-plugin/mcp-http.example.json).
 
 After identifying, such a session can own agent-menu entries through `menu_set`.

@@ -160,5 +160,6 @@ project that has a `tests/` directory:
 lux-test -- tests/
 ```
 
-The results frame offers **Rerun**, **Rerun Failed**, and **Rerun All**. Press
+After a run finishes, the results frame offers **Rerun All**. If tests failed,
+it also offers **Rerun Failed** and **Rerun** for individual failures. Press
 Ctrl+C in the terminal to stop accepting reruns.
