@@ -6,10 +6,9 @@ with libghostty-vt (see [the ADRs](adr/README.md) and
 terminal still needs and does not have.
 
 Each Hub opens a terminal connection to the Display and forwards it to its own
-`luxd-pty`. A remote Hub connects over direct mutual TLS or an SSH-forwarded
-Display socket. The Hub stores the scenes that name the sessions, handles
-rename requests for its own terminals, and copies terminal bytes without
-reading them.
+`luxd-pty`. A remote Hub depends on the SSH-forwarded Display socket, and its
+terminals cannot be renamed from the Display. The Hub stores the scenes that name the sessions and
+copies terminal bytes without reading them.
 
 **Priority:** P0 blocks wider use; P1 is expected by users of any good
 terminal; P2 is polish.
@@ -20,16 +19,17 @@ terminal; P2 is polish.
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
-| 1.1 | No way to list or end sessions from the command line | P1 | missing | `lux terminal` has service commands and `launcher add`, `launcher ls` and `launcher remove`. The daemon can list, watch and kill sessions, but the CLI does not expose these actions for live sessions. |
+| 1.1 | No way to list or end sessions from the command line | P1 | missing | `lux terminal` has `install`, `uninstall`, `restart` and `status` only. The daemon can list, watch and kill sessions, but nothing in the CLI or a menu exposes it. |
 | 1.2 | Who may start a shell is not gated | P0 | partial | A `new` request carries no command line, so it can start only the login shell or a program the user listed in `terminals.toml`, and a scene element can name only a session the daemon issued. Any process of the same user that reaches the daemon's socket can still send `new`; there is no consent check. |
 | 1.3 | No restart action on an exited terminal | P1 | missing | A shell's frame closes when it exits, and a failed launcher's frame stays until closed. Click the menu entry again for another. |
 | 1.4 | No environment or shell choice | P1 | partial | A launcher in `terminals.toml` sets a program and its directory. **New terminal** is always the login shell in the home directory, and neither can set environment variables or another shell. |
 | 1.5 | Agents aren't told a program's exit status | P2 | partial | A failed launcher's frame shows it. No interaction event carries it to an agent. |
 | 1.6 | No agent API to read the screen or send input | P1 | missing | The daemon holds an authoritative copy of each screen, so "what's on screen" and "is it waiting for input" are answerable without a Display; nothing exposes them. |
-| 1.7 | A shell may load secrets from its directory's `.envrc` | P1 | missing | Lux starts a login shell. Whether it loads `.envrc` depends on the shell and the user's direnv setup. A terminal that agents can start (1.2) should account for it. |
-| 1.8 | Some restarts of the daemon still end every shell | P2 | partial | `lux terminal restart` keeps the shells (ADR-0011). A crash, a logout, or `--end-programs` can end them, and new sessions get new ids. If an upgrade changes the Ghostty version, the handover is refused and the old shells keep running unless you restart with `--end-programs`. |
-| 1.9 | One daemon per user, 16 sessions | P2 | partial | Each machine has a Terminals submenu under Services with **New terminal** and any configured launchers. There is no terminal manager scene, and each Hub reaches only its own machine's daemon. |
+| 1.7 | The shell inherits secrets from its directory's `.envrc` | P1 | missing | direnv exports API keys and tokens into the terminal, same as in kitty. A terminal that agents can start (1.2) should account for it. |
+| 1.8 | Some restarts of the daemon still end every shell | P2 | partial | `lux terminal restart` keeps the shells (ADR-0011). A crash, a logout, `--end-programs`, a daemon from Lux 0.41 or earlier, and an upgrade that changes the Ghostty version end them, and new sessions get new ids. |
+| 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item under Services, its machine, Terminals; each machine has its own submenu, even with one machine. There is no terminal manager scene, and each Hub reaches only its own machine's daemon. |
 | 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
+| 1.11 | A terminal on another machine cannot be renamed from this window | P2 | missing | The rename field opens only for terminals of the local terminal service. Rename is limited to the Display's own machine. |
 | 1.12 | Terminal input is dropped during a Hub outage | P1 | partial | The Display shows a disconnected banner, then restores, once the Hub reconnects, the same shell's scrollback and output from a full checkpoint (PL-2664). Input typed while disconnected is deliberately not buffered or replayed, and pauses every terminal; each is resumed on its own with Ctrl+Shift+Space (DES-171). Input already sent when a link drops is detected only if no output followed it. A new Display process pauses every terminal already running; a terminal service that cannot report a session's age has all its terminals paused. |
 | 1.13 | An unavailable terminal may stand for a shell that has ended | P2 | partial | A terminal whose Hub is gone stays on screen, reading no input (DES-166). If the Hub restarted and the shell ended meanwhile, nothing says so; close the window. |
 
@@ -62,7 +62,7 @@ terminal; P2 is polish.
 | 3.10 | Underline styles | P2 | partial | Only a straight underline; Ghostty reports curly, dotted, dashed and double, plus underline colour. |
 | 3.11 | Cursor blink and styles | P2 | partial | Block, bar, underline and hollow are drawn; blinking isn't. |
 | 3.12 | Strikethrough, overline, faint, hidden | P2 | partial | Hidden works; the others aren't drawn. |
-| 3.13 | Web links need a modifier | P2 | partial | Ctrl+click (Cmd+click on macOS) opens plain web URLs and OSC 8 web links. |
+| 3.13 | Hyperlinks (OSC 8) and clickable URLs | P2 | missing | Ghostty tracks hyperlinks; nothing opens them. |
 | 3.14 | Inline images (kitty graphics, sixel) | P2 | missing | Ghostty decodes kitty graphics; nothing draws them. |
 | 3.15 | No padding or margin around the grid | P2 | missing | |
 | 3.16 | Bell | P2 | missing | No visual or sound bell. |
