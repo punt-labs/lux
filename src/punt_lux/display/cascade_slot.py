@@ -357,5 +357,7 @@ class WindowHold:
         self._window.state_storage.set_int(self._key("owner"), owner)
 
     def _key(self, name: str) -> int:
-        # The window's own, so it is the same before the window begins and after.
-        return int(self._window.get_id(f"##lux_hold_{name}"))
+        # What the window's ``get_id`` returns, worked out without the ID stack:
+        # ImGui frees that while a window goes unseen, until it next begins.
+        hashed = self._imgui.internal.im_hash_str
+        return int(hashed(f"##lux_hold_{name}", 0, self._window.id_))
