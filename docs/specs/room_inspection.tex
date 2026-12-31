@@ -1,0 +1,189 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Lux Rooms: reading a frame and its origin}
+\author{Structured reads and screenshots}
+\date{}
+\maketitle
+\section{A test result in Blue}
+Bob wants the failing tests from Alice's panel. Both are in Blue.
+Bob lists frames with \texttt{frame\_ls}. He calls \texttt{frame\_inspect} with the ID
+of Alice's frame. He gets the table directly. He needs neither a picture
+nor Alice's permission. He cannot edit Alice's panel. If the user moves
+either Bob or the panel to Gold before delivery, discard the result.
+If a frame is absent, unplaced, or outside the caller's Room, disclose
+neither its existence nor its origin. The access and request models cover
+requests in flight. The checks here take place at delivery.
+
+\paragraph{Example inspection result.} This is a target JSON shape.
+The list uses the same frame ID, title, minimized flag and provenance
+without the element trees. Inspection includes the frame's ordered scenes,
+element IDs, kinds, children, resolved public properties and readable
+values. Omit secrets, private handler state, callbacks and update tokens.
+\begin{verbatim}
+{
+  "frame_id": "f21", "title": "Test results", "minimized": false,
+  "provenance": {
+    "host": "okinos", "client": "Alice", "project": "lux",
+    "passive": false
+  },
+  "scenes": [{"scene_id": "results", "elements": [{
+    "id": "failures", "kind": "table", "children": [],
+    "resolved_props": {"columns": ["Test"], "rows": [["test_save"]]}
+  }]}]
+}
+\end{verbatim}
+
+\paragraph{Provenance.} The originating Hub records the source when it
+accepts a frame. Preserve it through placement, renewal and recovery.
+A reused frame ID must never inherit a previous lifetime's source. Use
+the client identity and host from the publishing context, with the
+project omitted when unknown. The Hub determines the passive flag.
+Never derive these fields from the displayed text. Attribution does not
+make text trustworthy or confer permission to execute instructions.
+
+\paragraph{Display.} Put a small, muted source mark beside the frame
+title. Hover or focus reveals the same details available through JSON,
+including the words ``Passive publication'' when applicable. Provide an
+accessible label. Keep the existing title bar height. No banner or prompt.
+
+\section{One reader and two frames}
+The first frame belongs to another resident. The second is an external
+report. A source tuple represents the host, client, optional project and
+publication type. The payload symbols stand for complete public JSON
+trees. A screenshot is represented by the set of frames it paints.
+An empty reader set is None. A missing placement is the unassigned dock
+inbox. A minimized output retains its placement. Display availability is
+independent of the user's current view and of the reader's membership.
+\begin{zed}
+  ROOM ::= blue | gold
+\end{zed}
+\begin{zed}
+  FRAME ::= tests | sales
+\end{zed}
+\begin{zed}
+  HOST ::= okinos | pembroke
+\end{zed}
+\begin{zed}
+  CLIENT ::= alice | cron
+\end{zed}
+\begin{zed}
+  PROJECT ::= lux | unspecified
+\end{zed}
+\begin{zed}
+  KIND ::= active | passive
+\end{zed}
+\begin{zed}
+  TREE ::= results | totals | updated
+\end{zed}
+\begin{zed}
+  ORIGIN == (HOST \cross CLIENT) \cross (PROJECT \cross KIND)
+\end{zed}
+\begin{schema}{Inspection}
+  reader : \power ROOM \\ place : FRAME \pfun ROOM \\
+  minimized : \power FRAME \\ display : 0 \upto 1 \\
+  origin : FRAME \fun ORIGIN \\ payload : FRAME \fun TREE \\
+  bad : 0 \upto 1
+\where
+  \# reader \leq 1 \land minimized \subseteq \dom place
+\end{schema}
+\begin{schema}{Init}
+  Inspection'
+\where
+  reader' = \emptyset \land place' = \emptyset \\
+  minimized' = \emptyset \land display' = 1 \land bad' = 0 \\
+  origin' = \{tests \mapsto ((okinos,alice),(lux,active)), \\
+  \quad~ sales \mapsto ((pembroke,cron),(unspecified,passive))\} \\
+  payload' = \{tests \mapsto results,sales \mapsto totals\}
+\end{schema}
+\section{Changes outside the read operations}
+The user places frames and the reader. Refresh represents an already
+accepted body change by the publisher. These transitions cannot transfer
+ownership to the reader.
+\begin{schema}{Seat}
+  \Delta Inspection \\ r? : ROOM
+\where
+  reader' = \{r?\} \land place' = place \land minimized' = minimized \\
+  display' = display \land origin' = origin \land payload' = payload \\
+  bad' = bad
+\end{schema}
+\begin{schema}{Leave}
+  \Delta Inspection
+\where
+  reader \neq \emptyset \land reader' = \emptyset \\
+  place' = place \land minimized' = minimized \land display' = display \\
+  origin' = origin \land payload' = payload \land bad' = bad
+\end{schema}
+\begin{schema}{Place}
+  \Delta Inspection \\ f? : FRAME \\ r? : ROOM
+\where
+  place' = place \oplus \{f? \mapsto r?\} \\
+  minimized' = minimized \setminus \{f?\} \land reader' = reader \\
+  display' = display \land origin' = origin \land payload' = payload \\
+  bad' = bad
+\end{schema}
+\begin{schema}{Minimize}
+  \Delta Inspection \\ f? : FRAME
+\where
+  f? \in \dom place \land minimized' = minimized \cup \{f?\} \\
+  place' = place \land reader' = reader \land display' = display \\
+  origin' = origin \land payload' = payload \land bad' = bad
+\end{schema}
+\begin{schema}{ToggleDisplay}
+  \Delta Inspection
+\where
+  display' = 1 - display \land reader' = reader \\
+  place' = place \land minimized' = minimized \\
+  origin' = origin \land payload' = payload \land bad' = bad
+\end{schema}
+\begin{schema}{Refresh}
+  \Delta Inspection
+\where
+  payload' = payload \oplus \{sales \mapsto updated\} \\
+  reader' = reader \land place' = place \land minimized' = minimized \\
+  display' = display \land origin' = origin \\
+  bad' = \IF origin' = origin \THEN bad \ELSE 1
+\end{schema}
+\section{Three ways to read the same Room}
+Only the test monitor $bad$ can change during a read. No operation
+requires ownership. None accepts a caller-selected destination Room.
+\begin{schema}{FrameList}
+  \Delta Inspection \\ sources! : FRAME \pfun ORIGIN
+\where
+  reader \neq \emptyset \\
+  sources! = (\dom (place \rres reader)) \dres origin \\
+  bad' = \IF \dom sources! = \dom (place \rres reader) \\
+  \quad~ \land sources! \subseteq origin \THEN bad \ELSE 1 \\
+  reader' = reader \land place' = place \land minimized' = minimized \\
+  display' = display \land origin' = origin \land payload' = payload
+\end{schema}
+\begin{schema}{FrameInspect}
+  \Delta Inspection \\ f? : FRAME \\ content! : TREE \\ source! : ORIGIN
+\where
+  f? \in \dom (place \rres reader) \\
+  content! = payload~f? \land source! = origin~f? \\
+  bad' = \IF f? \in \dom place \land reader = \{place~f?\} \\
+  \quad~ \land content! = payload~f? \land source! = origin~f? \\
+  \quad~ \THEN bad \ELSE 1 \\
+  reader' = reader \land place' = place \land minimized' = minimized \\
+  display' = display \land origin' = origin \land payload' = payload
+\end{schema}
+\begin{schema}{Screenshot}
+  \Delta Inspection \\ pixels! : \power FRAME
+\where
+  reader \neq \emptyset \land display = 1 \\
+  pixels! = (\dom (place \rres reader)) \setminus minimized \\
+  bad' = \IF pixels! \cap minimized = \emptyset \\
+  \quad~ \land pixels! = (\dom (place \rres reader)) \setminus minimized \\
+  \quad~ \THEN bad \ELSE 1 \\
+  reader' = reader \land place' = place \land minimized' = minimized \\
+  display' = display \land origin' = origin \land payload' = payload
+\end{schema}
+\begin{verbatim}
+probcli room_inspection.tex -model_check -goal 'bad=1'
+\end{verbatim}
+Removing the Room restriction from inspection must expose a foreign
+frame. Actual serialization, redaction, view composition, source marks
+and network availability require separate implementation tests.
+\end{document}

@@ -18,6 +18,9 @@ replay() {
   cat > "$LOG_DIR/$name.trace"
   (cd "$LOG_DIR" && "$PROBCLI" "$name.tex" -t) > "$LOG_DIR/$name.trace.log" 2>&1 ||
     fail "$name trace" "$LOG_DIR/$name.trace.log"
+  if grep -Eq 'safe_read|error occurred|Total Errors: [1-9]' "$LOG_DIR/$name.trace.log"; then
+    fail "$name malformed trace" "$LOG_DIR/$name.trace.log"
+  fi
   grep -q 'Trace checking successful' "$LOG_DIR/$name.trace.log" ||
     fail "$name replay" "$LOG_DIR/$name.trace.log"
   echo "PASS: $name replay"
@@ -36,6 +39,55 @@ reject() {
   echo "PASS: refused $tag"
 }
 
+replay inspection <<'TRACE'
+machine('inspection').
+'$initialise_machine'.
+'Place'(tests,blue).
+'Seat'(blue).
+'Minimize'(tests).
+'Screenshot' --> [[]].
+'ToggleDisplay'.
+'FrameInspect'(tests) --> [results,((okinos,alice),(lux,active))].
+'Place'(sales,blue).
+'Refresh'.
+'FrameInspect'(sales) --> [updated,((pembroke,cron),(unspecified,passive))].
+TRACE
+
+reject FrameInspect foreign-frame inspection <<'TRACE'
+machine('refuse').
+'$initialise_machine'.
+'Seat'(blue).
+'Place'(tests,blue).
+'Place'(tests,gold).
+'FrameInspect'(tests) --> [results,((okinos,alice),(lux,active))].
+TRACE
+
+reject FrameInspect unplaced-reader inspection <<'TRACE'
+machine('refuse').
+'$initialise_machine'.
+'Place'(tests,blue).
+'FrameInspect'(tests) --> [results,((okinos,alice),(lux,active))].
+TRACE
+
+reject Expire stale-deadline publications <<'TRACE'
+machine('refuse').
+'$initialise_machine'.
+'Submit'(report) --> [sales,alpha].
+'Age'(sales).
+'Refresh'(revised,sales,alpha).
+'Expire'(sales).
+TRACE
+
+reject Refresh expired-publication publications <<'TRACE'
+machine('refuse').
+'$initialise_machine'.
+'Submit'(report) --> [sales,alpha].
+'Age'(sales).
+'Expire'(sales).
+'Submit'(report) --> [sales,beta].
+'Refresh'(revised,sales,alpha).
+TRACE
+
 replay publications <<'TRACE'
 machine('publications').
 '$initialise_machine'.
@@ -46,6 +98,7 @@ machine('publications').
 'UserMinimize'(sales).
 'Refresh'(revised,sales,alpha).
 'UserPlace'(sales,gold).
+'Age'(sales).
 'Refresh'(report,sales,alpha).
 'UserClose'(sales).
 TRACE
@@ -205,6 +258,7 @@ verify() {
   PROB_EXTRA=()
 }
 
+verify inspection 'bad=1' 's/f? \\in \\dom (place \\rres reader)/f? \\in \\dom place/'
 verify publications 'bad=1 or interactive:ran(body) or (dom(place) \/ dock) /= dom(body) or card(ran(grant)) /= card(dom(grant))' \
   '/^  (f? .*key?) .*in grant /d'
 verify requests 'bad=1' '/^  id? .*in pending /d'

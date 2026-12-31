@@ -12,9 +12,9 @@
 \item \textbf{Placement.} Every client operation has a Room context:
 one Room or None. Only the user can change an existing assignment.
 Switching the visible Room in the Display does not modify Room membership.
-\item \textbf{Read.} A client can read the contents of its Room.
-With no Room it can read no Room contents. Basic system checks such as
-ping do not require a Room.
+\item \textbf{Read.} A client can list and inspect frames in its Room
+as JSON, including their origin, or request a screenshot. With no Room
+it can read no Room contents. Basic checks such as ping remain available.
 \item \textbf{Write.} Any participant can create an object in its Room.
 The object inherits that Room automatically. A client can update its own
 mutable objects there and can always close its own windows. An outside
@@ -73,7 +73,8 @@ lux scene show sales --from sales.json
 The report arrives docked, with no Room. The dock serves as an inbox.
 You undock it in Blue. Tomorrow the same command refreshes the report in
 Blue. Move it to Gold and the next refresh follows it. The script never
-learns which Room you chose. Close the report and refreshes stop.
+learns which Room you chose. A refresh renews the report's lifetime.
+Close the report or let it expire and refreshes stop.
 
 \subsection*{What happens to existing windows?}
 \begin{itemize}
@@ -109,6 +110,24 @@ reconnection. Never replay clicks. A Room has no single owning Hub.
 
 \newpage
 \section{What can a client see?}
+For example, a client in Blue can read another client's test results
+in Blue directly as JSON. It can ask for a screenshot to check how the
+table looks. Neither operation requires a switch to Blue. The Hub can
+serve stored content while the Display is closed.
+
+\begin{itemize}
+\item \texttt{frame\_ls} lists frames in the caller's Room with origin.
+\item \texttt{frame\_inspect} returns a frame's structured content and
+origin, including its element tree, public properties and values.
+\item \texttt{display\_screenshot} returns the rendered Room. Minimized
+output panels retain their Room and remain readable as JSON, but are
+absent from the picture. No Display means no picture.
+\end{itemize}
+The Hub records the originating host, client, project if known and
+whether the frame is a passive publication. A small muted source mark
+in the title bar reveals these details on hover or keyboard focus. No
+extra row, banner or dialog. See \texttt{room\_inspection.tex}.
+
 An OpenCode conversation can own no scenes and still occupy the Room of
 its terminal. A file browser can serve several Rooms without giving a
 caller access to any of its other windows. A board can remain in a Room

@@ -17,6 +17,21 @@ contents in place. Only the user decides where the frame lives.
 Minimizing an already placed report retains its Room. Closing it revokes
 the token. A late cron run cannot recreate it.
 
+\paragraph{Lifetime.} A cron invocation exits normally after publishing.
+Use a detached frame with a finite renewable lifetime under the existing
+frame expiry mechanism (DES-056, DES-109). Pick a lifetime longer than
+the intended refresh interval, including scheduling delay. A daily report
+must survive until the next scheduled run. Do not apply the connected
+owner grace period (DES-114) to the interval between jobs. That grace
+period continues to apply to owned frames that lose their live owner.
+
+An accepted refresh replaces content and renews the deadline atomically.
+Rejected updates, reads, placement, minimizing and restart never extend
+it. Persist the deadline. Expiry removes the frame and revokes its token
+together, just like close. A stale timer cannot remove a renewed frame.
+The Hub records provenance at submission. Replacing the body cannot
+change the origin or grant the publisher access to the Room.
+
 \paragraph{The token.} The Hub issues an opaque, unguessable token for
 one frame lifetime. The CLI saves the frame ID and token in private local
 storage keyed by Hub identity, local publisher profile and publication
@@ -48,6 +63,9 @@ a closed slot. The third token is never issued. The Hub chooses a free
 slot and a fresh token. Each refresh checks its binding at commit time.
 The caller remains unplaced throughout. The access model's membership
 relation is unchanged by every operation here.
+Each frame has two abstract intervals. Age advances a fresh frame to
+its last interval. Expire ends that interval. A refresh resets it. The
+actual clock and sweep are modeled in \texttt{frame\_expiry.tex}.
 \begin{zed}
   FRAME ::= sales | costs
 \end{zed}
@@ -65,17 +83,19 @@ relation is unchanged by every operation here.
   grant : FRAME \pfun TOKEN \\
   issued : \power TOKEN \\
   place : FRAME \pfun ROOM \\
-  dock : \power FRAME \\
+  dock, aging : \power FRAME \\
   bad : 0 \upto 1
 \where
   \dom body = \dom grant \\
-  \dom place \subseteq \dom body \land dock \subseteq \dom body
+  \dom place \subseteq \dom body \land dock \subseteq \dom body \\
+  aging \subseteq \dom body
 \end{schema}
 \begin{schema}{Init}
   Publications'
 \where
   body' = \emptyset \land grant' = \emptyset \land issued' = \emptyset \\
-  place' = \emptyset \land dock' = \emptyset \land bad' = 0
+  place' = \emptyset \land dock' = \emptyset \land bad' = 0 \\
+  aging' = \emptyset
 \end{schema}
 \begin{schema}{Submit}
   \Delta Publications \\ data? : BODY \\ frame! : FRAME \\ token! : TOKEN
@@ -86,6 +106,7 @@ relation is unchanged by every operation here.
   grant' = grant \cup \{frame! \mapsto token!\} \\
   issued' = issued \cup \{token!\} \\
   place' = place \land dock' = dock \cup \{frame!\} \\
+  aging' = aging \\
   bad' = \IF frame! \in dock' \land frame! \notin \dom place' \\
   \quad~ \land token! \notin issued \THEN bad \ELSE 1
 \end{schema}
@@ -97,7 +118,9 @@ relation is unchanged by every operation here.
   body' = body \oplus \{f? \mapsto data?\} \\
   grant' = grant \land issued' = issued \\
   place' = place \land dock' = dock \\
+  aging' = aging \setminus \{f?\} \\
   bad' = \IF (f? \mapsto key?) \in grant \land place' = place \\
+  \quad~ \land f? \notin aging' \\
   \quad~ \land dock' = dock \land grant' = grant \\
   \quad~ \land (\{f?\} \ndres body') = (\{f?\} \ndres body) \\
   \quad~ \THEN bad \ELSE 1
@@ -110,6 +133,7 @@ and minimization. Closing removes the live grant but keeps its ID spent.
 \where
   f? \in \dom body \land place' = place \oplus \{f? \mapsto r?\} \\
   dock' = dock \setminus \{f?\} \land body' = body \\
+  aging' = aging \\
   grant' = grant \land issued' = issued \land bad' = bad
 \end{schema}
 \begin{schema}{UserMinimize}
@@ -117,14 +141,34 @@ and minimization. Closing removes the live grant but keeps its ID spent.
 \where
   f? \in \dom place \land f? \notin dock \\
   dock' = dock \cup \{f?\} \land place' = place \land body' = body \\
+  aging' = aging \\
   grant' = grant \land issued' = issued \land bad' = bad
 \end{schema}
 \begin{schema}{UserClose}
   \Delta Publications \\ f? : FRAME
 \where
   f? \in \dom body \land body' = \{f?\} \ndres body \\
+  aging' = aging \setminus \{f?\} \\
   place' = \{f?\} \ndres place \land dock' = dock \setminus \{f?\} \\
   grant' = \{f?\} \ndres grant \land issued' = issued \land bad' = bad
+\end{schema}
+\section{Time passing at the Hub}
+\begin{schema}{Age}
+  \Delta Publications \\ f? : FRAME
+\where
+  f? \in \dom body \setminus aging \land aging' = aging \cup \{f?\} \\
+  body' = body \land place' = place \land dock' = dock \\
+  grant' = grant \land issued' = issued \land bad' = bad
+\end{schema}
+\begin{schema}{Expire}
+  \Delta Publications \\ f? : FRAME
+\where
+  f? \in aging \land aging' = aging \setminus \{f?\} \\
+  body' = \{f?\} \ndres body \land place' = \{f?\} \ndres place \\
+  dock' = dock \setminus \{f?\} \land issued' = issued \\
+  grant' = \{f?\} \ndres grant \\
+  bad' = \IF f? \notin \dom grant' \land f? \notin \dom body' \\
+  \quad~ \THEN bad \ELSE 1
 \end{schema}
 \section{Checks and limits}
 The verifier removes the binding check to demonstrate an unauthorized
