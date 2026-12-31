@@ -10,6 +10,7 @@ import pytest
 from punt_lux.client._rest_scenes import _SceneRestOps
 from punt_lux.client.end_server import EndServer
 from punt_lux.client.facade import LuxClient
+from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange
 from punt_lux.pty.listed_session import ListedSession
@@ -48,7 +49,7 @@ def _server() -> EndServer:
 
 
 def test_a_client_of_the_helper_shows_an_owner_ended_window() -> None:
-    client = TerminalClients(_server()).client()
+    client = TerminalClients(_server(), LuxHome.resolve().pty_socket).client()
     result = asyncio.run(client.scene.show(_window()))  # type: ignore[arg-type]
     assert isinstance(result, SceneShown)
 
