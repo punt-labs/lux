@@ -62,9 +62,14 @@ func TestSSHEnrollment(t *testing.T) {
 						}
 						return []byte(tt.failure + " " + token), errors.New("exit status 255")
 					}
-					fields := strings.Fields(strings.ReplaceAll(args[len(args)-1], "'", ""))
+					_, join, ok := strings.Cut(args[len(args)-1], " join ")
+					fields := strings.Fields(strings.ReplaceAll(join, "'", ""))
+					if !ok || len(fields) != 6 {
+						t.Errorf("unexpected remote join command: %q", args[len(args)-1])
+						return nil, errors.New("cannot decode remote join command")
+					}
 					_, err = hub.Join(ctx, JoinOptions{
-						Addr: fields[2], CAFingerprint: fields[5], CA: fields[7], Token: strings.TrimSpace(string(stdin)), Host: "remote.test",
+						Addr: fields[0], CAFingerprint: fields[3], CA: fields[5], Token: strings.TrimSpace(string(stdin)), Host: "remote.test",
 					})
 					if err == nil && tt.failure != "" {
 						return []byte(tt.failure), errors.New("exit status 1")
@@ -136,9 +141,44 @@ func TestSSHArgumentsForwardServiceOptions(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			args := tt.opts.args("display.test:443", "sha256:pin", "ca+value=")
-			const join = "'lux-trust' join 'display.test:443' --token-stdin --ca-fingerprint 'sha256:pin' --ca 'ca+value='"
+			const join = `PATH="${PATH:+$PATH:}$HOME/.local/bin" 'lux-trust' join 'display.test:443' --token-stdin --ca-fingerprint 'sha256:pin' --ca 'ca+value='`
 			if got := args[len(args)-1]; got != join+tt.want {
 				t.Fatalf("remote command = %q, want %q", got, join+tt.want)
+			}
+		})
+	}
+}
+
+func TestSSHRemoteBinLookup(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home with spaces")
+	local := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(local, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	script := []byte("#!/bin/sh\nprintf '%s\\n' \"$0\" \"$PATH\"\n")
+	installed := filepath.Join(local, "lux-trust")
+	override := filepath.Join(home, "custom lux'trust")
+	for _, path := range []string{installed, override} {
+		if err := os.WriteFile(path, script, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const path = "/no-lux-in-path"
+	for _, tt := range []struct {
+		name, remoteBin, path, wantBin, wantPath string
+	}{
+		{"empty uses fallback", "", path, installed, path + ":" + local},
+		{"CLI default uses fallback", "lux-trust", path, installed, path + ":" + local},
+		{"empty PATH uses fallback without current directory", "lux-trust", "", installed, local},
+		{"explicit override keeps PATH", override, path, override, path},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			args := (SSHOptions{RemoteBin: tt.remoteBin}).args("display.test:443", "sha256:pin", "ca+value=")
+			cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", args[len(args)-1])
+			cmd.Env = []string{"HOME=" + home, "PATH=" + tt.path}
+			got, err := cmd.CombinedOutput()
+			if want := tt.wantBin + "\n" + tt.wantPath + "\n"; err != nil || string(got) != want {
+				t.Fatalf("remote executable = %q, %v; want %q", got, err, want)
 			}
 		})
 	}

@@ -79,13 +79,15 @@ func (opts SSHOptions) args(addr, caFingerprint, ca string) []string {
 		args = append(args, "-o", option)
 	}
 	bin := opts.RemoteBin
-	if bin == "" {
+	var command []string
+	if bin == "" || bin == "lux-trust" {
 		bin = "lux-trust"
+		command = append(command, `PATH="${PATH:+$PATH:}$HOME/.local/bin"`)
 	}
-	command := []string{
+	command = append(command,
 		shellQuote(bin), "join", shellQuote(addr), "--token-stdin",
 		"--ca-fingerprint", shellQuote(caFingerprint), "--ca", shellQuote(ca),
-	}
+	)
 	if opts.RemoteDir != "" {
 		command = append(command, "--dir", shellQuote(opts.RemoteDir))
 	}
