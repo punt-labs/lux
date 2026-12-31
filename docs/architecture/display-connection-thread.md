@@ -174,7 +174,7 @@ redial under the existing expiry.
 
 ## 6. Every Hub message is accepted, once, by sequence number
 
-Wire version 0.19 (`PROTOCOL_VERSION`,
+Wire version 0.20 (`PROTOCOL_VERSION`,
 `wire/model/messages/lifecycle.py`). The rule covers every message the Hub
 sends the Display: scenes, menus, callback menus, theme, the manifest,
 `ConnectMessage`, pings and queries.
@@ -209,8 +209,8 @@ sends the Display: scenes, menus, callback menus, theme, the manifest,
 A hidden window that idles at 1 fps accepts within one pass of the connection
 loop, so the stuck rule does not depend on frame rate.
 
-**An old peer.** A 0.19 Hub refuses a 0.18 Display at `ReadyHandshake`
-(`hub/ready_handshake.py`), and a 0.18 Hub refuses a 0.19 Display the same way.
+**An old peer.** A 0.20 Hub refuses a 0.19 Display at `ReadyHandshake`
+(`hub/ready_handshake.py`), and a 0.19 Hub refuses a 0.20 Display the same way.
 Version 0.13 adds the `region_selected` handler bucket and checks the canvas
 showing and region revision before dispatch. A 0.12 Display cannot install
 that bucket. Version 0.14 adds the side-by-side split, a tree's `filter`, a
@@ -221,6 +221,7 @@ carries the picture instead of a path (DES-163). Version 0.16 adds the
 adds a drawing's `marks`, `marked`, `pick_mark` and `picked` (DES-167). Version 0.18
 adds a scene's `worth_a_look` and a markdown document's `start_at` (DES-168).
 Version 0.19 numbers each query, and its reply echoes the number (DES-177).
+Version 0.20 adds a code listing's `start_line` (DES-178).
 Nothing is negotiated; update both peers and restart the older one as directed by the
 handshake diagnostic. The terminal protocol is unchanged.
 
@@ -336,8 +337,8 @@ sequenceDiagram
     Note over RT: window hidden, idling near 1 fps
     HEL->>HLT: start replicator and keepalive
     HLT->>CT: dial the Unix socket
-    CT->>HLT: Ready, protocol 0.19
-    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.19
+    CT->>HLT: Ready, protocol 0.20
+    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.20
     CT->>HLT: Accepted seq 1
     CT->>CT: identify the peer, check identity gates
     CT->>RT: inbox ClientIdentified, wake the loop

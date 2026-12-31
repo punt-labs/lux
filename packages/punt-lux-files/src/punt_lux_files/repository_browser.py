@@ -18,7 +18,7 @@ from .folder_tree import FolderTree
 from .history import History
 from .link_target import LinkTarget
 from .open_refused import OpenRefusedError
-from .open_target import Arrival, OpenTarget
+from .open_target import STAY, Arrival, Landing, OpenTarget
 from .page import Page, Place
 from .remembered_view import RememberedView
 from .screen_text import ScreenText
@@ -164,7 +164,7 @@ class RepositoryBrowser:
             return Arrival(not_shown=self._tree.why_empty)
         if withheld := page.withheld:
             return Arrival(not_shown=withheld.removesuffix("."))
-        return Arrival(heading=target.heading)
+        return Arrival(page.landing(target.heading, target.line))
 
     def release(self) -> None:
         """Forget that this root was opened by path."""
@@ -185,10 +185,10 @@ class RepositoryBrowser:
         except OpenRefusedError as refusal:
             self._refusal = str(refusal)
 
-    def follow(self, document: str, href: str) -> str:
+    def follow(self, document: str, href: str) -> Landing:
         """Open what ``href``, a link in ``document``, names.
 
-        Return the heading the page is to open at, or empty.
+        Return where the page is to open.
         """
         self._ready()
         self._relist()
@@ -201,8 +201,8 @@ class RepositoryBrowser:
                 self._show_linked(file.path)
         except OpenRefusedError as refusal:
             self._refusal = str(refusal)
-            return ""
-        return "" if target.is_folder else target.heading
+            return STAY
+        return STAY if target.is_folder else Landing(target.heading)
 
     def back(self) -> None:
         """Return to the nearest earlier file that still opens."""
@@ -224,11 +224,15 @@ class RepositoryBrowser:
         self._memory.flush()
 
     def request(
-        self, *, heading: str = "", is_worth_a_look: bool = False
+        # None: nothing asked for, so the page stays where it is.
+        self,
+        *,
+        landing: Landing | None = None,
+        is_worth_a_look: bool = False,
     ) -> RenderRequest:
         """Return the request that shows the frame as it now stands.
 
-        ``heading`` scrolls the document there and ``is_worth_a_look`` dots the
+        ``landing`` scrolls the page there and ``is_worth_a_look`` dots the
         window, each for this one request only: a later one must do neither.
         """
         self._ready()
@@ -244,7 +248,7 @@ class RepositoryBrowser:
             can_back=view.history.can_back,
             can_forward=view.history.can_forward,
             can_remove=self._is_removable,
-            heading=heading,
+            landing=landing or STAY,
         )
         return RenderRequest(
             scene_id=self.scene_id,

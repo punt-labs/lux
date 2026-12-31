@@ -14,15 +14,32 @@ class FilesOpened(BaseModel):
 
     path: str
     heading: str = ""  # the slug the page was asked to start at; empty: none
+    line: int = 0  # the line shown, counted from 1; 0: none
+    no_heading: bool = False  # a line was asked for and no heading is above it
     not_shown: str = ""  # why a notice stands in place of the file; empty: shown
 
     def told(self) -> str:
         """Return the words for the person or agent who asked."""
         if self.not_shown:
             return f"opened in Files, but not shown ({self.not_shown}): {self.path}"
-        if self.heading:  # Files does not know a document's headings
+        if self.no_heading:
+            return (
+                f"shown in Files: {self.path}, at the top; "
+                "it has no heading on or above the line asked for"
+            )
+        # Files does not know which headings the page draws.
+        unsure = "(the top if there is no such heading)"
+        if self.line and self.heading:
             return (
                 f"shown in Files: {self.path}, asked to start at #{self.heading} "
-                "(the top if there is no such heading)"
+                f"on line {self.line}, the nearest heading at or above the line "
+                f"asked for {unsure}"
+            )
+        if self.line:
+            return f"shown in Files: {self.path}, at line {self.line}"
+        if self.heading:
+            return (
+                f"shown in Files: {self.path}, asked to start at "
+                f"#{self.heading} {unsure}"
             )
         return f"shown in Files: {self.path}"

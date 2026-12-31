@@ -6,9 +6,8 @@ this module turns that description into a typed ``Handler[E]`` ready for
 
 1. **Sugar canonicalisation.** Recognised sugar keys (``"publish"``) are
    rewritten into the long-form ``{"factory": "noop", "wrap": [...]}``
-   shape before any dispatch happens. The long form is the single
-   downstream code path; future sugar keys plug in by registering a
-   canonicaliser.
+   shape before any dispatch happens, so the long form is the single
+   downstream code path.
 2. **Inner factory dispatch.** A per-Element ``FactoryRegistry`` maps
    wire factory names (``"noop"``, ``"call_model"``) to builders that
    consume the remaining wire keys and return a typed ``Handler[E]``.
@@ -99,7 +98,7 @@ class HandlerSpec:
     Sugar shapes (``{"event": "click", "publish": [...]}``) are rewritten
     into a ``HandlerSpec`` before dispatch, so the dispatch path is
     single-shape. ``HandlerSpec.from_wire`` is the only public construction
-    site; it owns the sugar-recognition table.
+    site; it chooses the reader for the form the spec is written in.
     """
 
     _event: str
@@ -130,67 +129,73 @@ class HandlerSpec:
         "wrap": [...]}`` shape before construction. The single downstream
         code path then sees the same record whether the agent wrote
         long form or sugar.
+
+        Raises:
+            PatchValueError: The spec is malformed or mixes the two forms.
         """
+        event = cls._read_event(raw)
+        if "publish" in raw:
+            return cls._from_publish(event, raw)
+        return cls._from_long_form(event, raw)
+
+    @staticmethod
+    def _read_event(raw: Mapping[str, object]) -> str:
+        """Return the event name, which every form of spec carries."""
         event = raw.get("event")
         if not isinstance(event, str) or not event:
             msg = f"handler spec requires 'event' string: {raw!r}"
             raise PatchValueError(msg)
-        # Sugar table — each recognised key produces one decorator entry
-        # and forces the inner factory to ``noop``.
-        sugar_entries: list[Mapping[str, object]] = []
-        if "publish" in raw:
-            topics_raw = raw["publish"]
-            if not isinstance(topics_raw, list):
-                msg = (
-                    f"'publish' sugar requires a list of topics, got "
-                    f"{type(topics_raw).__name__}"
-                )
-                raise PatchValueError(msg)
-            topics_list = cast("list[object]", topics_raw)
-            sugar_entries.append({"decorator": "publish", "topics": topics_list})
-        if sugar_entries:
-            # Sugar form: enforce that the agent did not also write the
-            # long-form factory keys for the same event.
-            if "factory" in raw or "wrap" in raw:
-                msg = (
-                    f"handler spec mixes sugar and long form: {raw!r}; "
-                    f"use one or the other"
-                )
-                raise PatchValueError(msg)
-            return cls(
-                event=event,
-                factory="noop",
-                factory_params={},
-                wrap=tuple(sugar_entries),
+        return event
+
+    @classmethod
+    def _from_publish(cls, event: str, raw: Mapping[str, object]) -> Self:
+        """Read the ``publish`` sugar: a ``noop`` wrapped in one publisher."""
+        topics = raw["publish"]
+        if not isinstance(topics, list):
+            msg = (
+                f"'publish' sugar requires a list of topics, got "
+                f"{type(topics).__name__}"
             )
-        # Long form: factory is required, wrap is optional, all remaining
-        # keys are passed to the factory builder as its params.
+            raise PatchValueError(msg)
+        # The sugar chooses the factory and the chain, so either long-form
+        # key beside it would be silently ignored.
+        if "factory" in raw or "wrap" in raw:
+            msg = (
+                f"handler spec mixes sugar and long form: {raw!r}; use one or the other"
+            )
+            raise PatchValueError(msg)
+        publisher = {"decorator": "publish", "topics": cast("list[object]", topics)}
+        return cls(event=event, factory="noop", factory_params={}, wrap=(publisher,))
+
+    @classmethod
+    def _from_long_form(cls, event: str, raw: Mapping[str, object]) -> Self:
+        """Read ``factory``, ``wrap``, and the factory's own params."""
         factory = raw.get("factory")
         if not isinstance(factory, str) or not factory:
             msg = f"handler spec requires 'factory' string: {raw!r}"
             raise PatchValueError(msg)
-        wrap_raw = raw.get("wrap", [])
-        if not isinstance(wrap_raw, list):
-            msg = f"handler 'wrap' must be a list, got {type(wrap_raw).__name__}"
+        wrap = cls._read_wrap(raw)
+        # Every unreserved key goes to the builder, which picks what it needs.
+        reserved = {"event", "factory", "wrap"}
+        params = {k: v for k, v in raw.items() if k not in reserved}
+        return cls(event=event, factory=factory, factory_params=params, wrap=wrap)
+
+    @staticmethod
+    def _read_wrap(raw: Mapping[str, object]) -> tuple[Mapping[str, object], ...]:
+        """Return the optional decorator chain, each entry checked as a mapping."""
+        wrap = raw.get("wrap", [])
+        if not isinstance(wrap, list):
+            msg = f"handler 'wrap' must be a list, got {type(wrap).__name__}"
             raise PatchValueError(msg)
-        wrap_entries: list[Mapping[str, object]] = []
-        for i, entry in enumerate(cast("list[object]", wrap_raw)):
+        entries: list[Mapping[str, object]] = []
+        for i, entry in enumerate(cast("list[object]", wrap)):
             if not isinstance(entry, Mapping):
                 msg = (
                     f"handler 'wrap[{i}]' must be a mapping, got {type(entry).__name__}"
                 )
                 raise PatchValueError(msg)
-            wrap_entries.append(cast("Mapping[str, object]", entry))
-        # Factory params are every key except the reserved ones; the
-        # builder decides which subset it needs.
-        reserved = {"event", "factory", "wrap"}
-        params = {k: v for k, v in raw.items() if k not in reserved}
-        return cls(
-            event=event,
-            factory=factory,
-            factory_params=params,
-            wrap=tuple(wrap_entries),
-        )
+            entries.append(cast("Mapping[str, object]", entry))
+        return tuple(entries)
 
     @property
     def event(self) -> str:

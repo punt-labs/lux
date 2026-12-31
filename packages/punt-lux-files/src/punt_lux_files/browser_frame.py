@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Final
 
 from punt_lux.wire.model.elements.button import ButtonElement
@@ -12,6 +12,7 @@ from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.elements.tree_node import TreeNode
 
+from .open_target import STAY, Landing
 from .page import PageElement
 from .topics import Topic
 
@@ -35,7 +36,7 @@ class BrowserFrame:
     can_back: bool
     can_forward: bool
     can_remove: bool = False  # listed on the menu only because it was opened by path
-    heading: str = ""  # the slug a document page is to open at; empty: none
+    landing: Landing = STAY  # where the page is to open
 
     def elements(self) -> list[dict[str, object]]:
         """Return the frame's element tree in wire form."""
@@ -88,10 +89,7 @@ class BrowserFrame:
             return self.page.to_dict()
         link = self._publishing("link_clicked", Topic.LINK)
         wire = self.page.to_dict() | {"handlers": [link]}
-        document = self.page.features.document
-        if self.heading and document is not None:
-            wire["document"] = replace(document, start_at=self.heading).to_dict()
-        return wire
+        return self.landing.onto(wire, self.page.features.document)
 
     def _button(
         self, id_: str, label: str, topic: Topic, *, enabled: bool

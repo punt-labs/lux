@@ -170,6 +170,7 @@ alone in a `scene_update`; it replaces that group and leaves the others.
 | ```` ```csv ```` / ```` ```tsv ```` blocks as tables | `fenced` |
 | Text the user cannot select | `selectable: false` |
 | One long code listing that scrolls by itself in its pane | `fill: true`, with `content` that is a single fenced block |
+| That listing opened at a line, which is marked | `start_line`: the line, counted from 1 (needs `fill`; `0` names none and leaves a mark already shown) |
 
 ```json
 {"kind": "markdown", "id": "doc", "content": "# Notes\n\nH~2~O and x^2^, see [[Release plan]].",
@@ -225,7 +226,8 @@ folded.
 ### Changing an element
 
 `scene_update` takes the same keys you sent: `content`, `tooltip`, `dialect`,
-`document`, `fold`, `sources`, `fenced`, `selectable`, `sizes`. Each replaces
+`document`, `fold`, `sources`, `fenced`, `selectable`, `fill`, `start_line`,
+`sizes`. Each replaces
 that group whole. `document` and `fold` accept `null` to clear them.
 
 ```json

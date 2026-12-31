@@ -1,0 +1,153 @@
+mission_id: m-2026-12-30-017
+status: closed
+type: implement
+created_at: "2026-12-30T20:25:26Z"
+updated_at: "2026-12-30T23:24:54Z"
+closed_at: "2026-12-30T23:24:54Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-30T20:25:26Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2769
+write_set:
+    - packages/punt-lux-files/src/punt_lux_files/
+    - tests/files/
+    - packages/punt-lux-client/src/punt_lux/wire/model/elements/
+    - packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+    - packages/punt-lux-client/src/punt_lux/wire/operations/files_results.py
+    - src/punt_lux/commands/files_open.py
+    - src/punt_lux/tools/files_tools.py
+    - src/punt_lux/display/markdown_body.py
+    - src/punt_lux/display/markdown_source_view.py
+    - src/punt_lux/display/heading_arrival.py
+    - src/punt_lux/display/line_arrival.py
+    - src/punt_lux/display/replica/widget_state.py
+    - tests/display/test_line_arrival.py
+    - tests/display/test_source_line_real_imgui.py
+    - tests/test_protocol.py
+    - tests/hub/test_ready_handshake.py
+    - tests/hub/test_handshake_connector.py
+    - tests/wire/model/test_display_link.py
+    - tests/wire/model/test_markdown_features.py
+    - tests/test_files_open_doors.py
+success_criteria:
+    - lux-files open and files_open accept path:12 and show that line, marked, in a source file
+    - The line is honoured once and the person can then scroll freely, also after going back and after a reconnect
+    - A markdown file opens at the nearest heading at or above the line
+    - A file whose real name ends in a colon and digits still opens by its name
+    - The protocol version says that an older Display cannot take part
+    - Each behaviour has a test that fails without it
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: 01d2c694801f337545b4af1965e87d87
+          round: 1
+          created_at: "2026-12-30T22:15:27Z"
+          author: claude
+          recommendation: continue
+        - id: d4c99815034e65332591393e7cbf3724
+          round: 2
+          created_at: "2026-12-30T22:47:53Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2769. Worktree: <repo>/.claude/worktrees/files-at-line, branch
+    feat/files-at-line. cd there first; you start elsewhere.
+
+    READ FIRST in DESIGN.md: DES-168 (opening any file, and start_at), DES-126 (markdown), DES-111, DES-102,
+    and docs/architecture/repo-files.md.
+
+    APPROVED BY THE OPERATOR. Files can open a file at a line: lux-files open src/app.py:12 and the MCP
+    tool files_open with the same path show the file with that line in view, and the line marked so
+    the eye finds it. Today x.md:12 is refused. The next unit will send clicked terminal paths this way.
+
+    WHAT IS WANTED.
+    - path:12 and path:12:5 (the column is accepted and not used) name line 12. A file whose real name
+      ends that way still opens by its own name, as a name holding # does now.
+    - The line is asked for once, as a heading is by start_at: after that the person scrolls freely, and
+      going back, reopening or a reconnect does not jump there again.
+    - A line past the end shows the end. Line 0 is line 1. The reply says which line was shown, as it
+      says which heading.
+    - A markdown file is shown as a page, not as its lines, so for one it opens at the nearest heading at
+      or above that line. Mind fenced code, where # is no heading. No heading above: the top.
+    - A picture or a folder ignores the line.
+
+    WHAT IS KNOWN.
+    - OpenTarget._split already separates a heading. Page._source makes code a fenced listing
+      that fills the frame, drawn by MarkdownSourceView over imgui_color_text_edit. Look in the installed
+      imgui_bundle at what that editor offers for scrolling to and marking a line; check, do not recall.
+      It may need a frame or two before it can scroll: HeadingArrival shows how a heading copes.
+    - A new option on the wire means an older Display refuses it, so PROTOCOL_VERSION goes from 0.19 to
+      0.20, as DES-168 did for start_at. Follow every place and test that names the version.
+      Two tests pin the wire: a new option must also be in what the markdown element says about itself.
+
+    LOOK. Run the demo stack from the worktree, show a real source file of a few hundred lines at a line in
+    the middle, in Dark and in Light, and read the pictures. No path or name of this machine may be visible
+    in them, since they go on a public page.
+
+    HOW. Write the failing tests first and save their output under .tmp/. If the write set lacks a file
+    you need, submit verdict escalate and name it. First commit within 30 minutes. Write your report to
+    .tmp/report.md as your last act.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

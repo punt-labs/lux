@@ -145,7 +145,7 @@ restarts after a crash.
 
 | Shell | What it does |
 |---|---|
-| `lux-files open <path>` | Opens a file or folder in Files. End a markdown path with `#heading` to start there. |
+| `lux-files open <path>` | Opens a file or folder in Files. End a markdown path with `#heading` to start there, or a text file's path with `:12` to start at that line. |
 | `lux-files install` | Starts the file browser now and at login, and turns it back on after an uninstall. |
 | `lux-files uninstall` | Stops it, removes its menu entries and frames, and keeps it off when Lux is upgraded. |
 | `lux-files restart` | Moves a running Files to the installed version. Never starts a stopped one. |

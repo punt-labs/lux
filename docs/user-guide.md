@@ -356,13 +356,16 @@ Ask an agent to open a file or folder, or do it yourself in a terminal:
 ```bash
 lux-files open docs/user-guide.md
 lux-files open docs/user-guide.md#the-performance-panel
+lux-files open src/app.py:12
 lux-files open ~/Downloads/report
 ```
 
 A path in a git checkout opens that checkout's frame with the file selected. Any
 other folder gets a frame of its own, bound to that folder. It lists up to 5,000
 files and leaves out hidden ones. End a markdown path with `#heading` to start
-there. Files does not open your home folder itself, or a file directly in it.
+there, or any text file's path with `:12` to start at line 12, which is marked.
+A formatted document has no lines on screen, so it opens at the heading on or
+above that line. Files does not open your home folder itself, or a file directly in it.
 
 A folder opened this way stays in the **Files** menu. **Remove from menu** in its
 frame takes it off; closing the frame does not.

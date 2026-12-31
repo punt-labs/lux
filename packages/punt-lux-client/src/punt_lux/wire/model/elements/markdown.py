@@ -124,6 +124,10 @@ class MarkdownElement(MarkdownClickHost, Element):
         """Replace the ``fill`` feature (used by ``Element.apply_patch``)."""
         self._shown = self._shown.with_fill(value)
 
+    def _set_start_line(self, value: object) -> None:
+        """Replace the ``start_line`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_start_line(value)
+
     def _set_sizes(self, value: object) -> None:
         """Replace the ``sizes`` feature (used by ``Element.apply_patch``)."""
         self._shown = self._shown.with_sizes(value)
@@ -135,6 +139,10 @@ class MarkdownElement(MarkdownClickHost, Element):
     def _set_tooltip(self, value: object) -> None:
         """Replace the tooltip text (used by ``Element.apply_patch``)."""
         self._shown = self._shown.with_tooltip(value)
+
+    def _final_state_errors(self) -> tuple[str, ...]:
+        """Refuse a patch that leaves features which cannot be shown together."""
+        return (*super()._final_state_errors(), *self._shown.features.errors())
 
     def to_dict(self) -> dict[str, object]:
         """Return the JSON-compatible wire representation."""

@@ -11,6 +11,10 @@
   address to underline it; click to open it in your browser. It works inside
   programs that take the mouse, such as Claude Code, and for links a program
   marks itself. Every other click does what it did before.
+- Open a file at a line: `lux-files open src/app.py:12`, or an agent's
+  `files_open` with the same path. The line is brought into view and marked. A
+  markdown document opens at the heading on or above the line. Update the Hub
+  and Display together for protocol 0.20.
 - When the Lux window stops painting for more than two seconds,
   `~/.punt-labs/lux/logs/lux.log` now says so as soon as it resumes: how long it
   stopped, how much of that time went on Lux's own work, on waiting for a

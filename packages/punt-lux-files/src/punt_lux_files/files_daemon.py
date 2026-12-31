@@ -28,7 +28,7 @@ from .trouble_log import TroubleLog
 
 if TYPE_CHECKING:
     from .checkout_entry import CheckoutEntry
-    from .open_target import Arrival, OpenTarget
+    from .open_target import Arrival, Landing, OpenTarget
 
 __all__ = ["FilesDaemon"]
 
@@ -247,11 +247,11 @@ class FilesDaemon:
         browser: RepositoryBrowser,
         origin: TerminalOrigin | None = None,
         *,
-        heading: str = "",
+        landing: Landing | None = None,  # None: the page stays where it is
         is_worth_a_look: bool = False,
     ) -> None:
         request = await asyncio.to_thread(
-            browser.request, heading=heading, is_worth_a_look=is_worth_a_look
+            browser.request, landing=landing, is_worth_a_look=is_worth_a_look
         )
         await self._hub.show(request, origin)
 
@@ -299,7 +299,7 @@ class FilesDaemon:
             await self._hub.forget(scene_id)
         # The Display dots a new window itself; one already there needs asking.
         await self._show(
-            browser, origin, heading=arrival.heading, is_worth_a_look=is_on_screen
+            browser, origin, landing=arrival.landing, is_worth_a_look=is_on_screen
         )
         return arrival
 
@@ -335,12 +335,12 @@ class FilesDaemon:
             await self._remove(press.scene_id, browser)
             return
         before = await asyncio.to_thread(browser.place)
-        heading = await asyncio.to_thread(press.apply, browser)
+        landing = await asyncio.to_thread(press.apply, browser)
         await asyncio.to_thread(browser.hold)
-        if heading is None:
+        if landing is None:
             return
         try:
-            await self._show(browser, heading=heading)
+            await self._show(browser, landing=landing)
         except HubRefusedError:
             await asyncio.to_thread(browser.return_to, before)
             await self._show_again(browser)

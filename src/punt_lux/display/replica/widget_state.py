@@ -28,11 +28,14 @@ class WidgetState:
     # The axis limits the producer last configured on a plot (``PlotViewport``),
     # kept across a re-push so a changed limit is seen as a change.
     PLOT_CONFIGURED_SUFFIX: ClassVar[str] = ":plot_configured"
+    # Set while the scene as it now stands was pushed asking to be looked at.
+    LOOK_ASKED_SUFFIX: ClassVar[str] = ":look_asked"
     _SESSION_SUFFIXES: ClassVar[tuple[str, ...]] = (
         HONOURED_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
         NODE_OPEN_SENT_SUFFIX,
+        LOOK_ASKED_SUFFIX,
     )
 
     # A continuous-edit widget's commit-echo slots, kept across a re-push.
@@ -107,6 +110,7 @@ class WidgetState:
         TREE_FILTER_SUFFIX,  # view state, never on the wire
         STACKED_SUFFIX,  # frame composition, not the user's doing
         ARRIVAL_SUFFIX,  # view state, never on the wire
+        LOOK_ASKED_SUFFIX,  # the push's doing, not the user's
     )
     # The commit queue's bookkeeping (pending carriers, expected Hub value, idle
     # count, replaced count, drop-announced flag): durable across a re-push but
@@ -188,8 +192,14 @@ class WidgetState:
         for suffix in ("", *self._ALL_SUFFIXES):
             self._state.pop(f"{element_id}{suffix}", None)
 
+    @property
+    def is_asked_for_a_look(self) -> bool:
+        """Report whether the last push asked for the scene to be looked at."""
+        return f"scene{self.LOOK_ASKED_SUFFIX}" in self._state
+
     def forget_arrivals(self) -> None:
-        """Forget which headings were gone to, so each document goes again."""
+        """Note the ask for a look: each document goes to its heading again."""
+        self._state[f"scene{self.LOOK_ASKED_SUFFIX}"] = True
         for key in [k for k in self._state if k.endswith(self.ARRIVAL_SUFFIX)]:
             del self._state[key]
 

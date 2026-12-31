@@ -51,7 +51,7 @@ class OpenService:
         if not isinstance(path := payload.get("path"), str):
             raise RequestRefusedError("invalid_request", "a path is needed")
         origin = RequestServer.current_origin()
-        replies: list[dict[str, str]] = []
+        replies: list[dict[str, object]] = []
 
         async def job() -> None:
             target = await asyncio.to_thread(OpenTarget.of, path)
@@ -61,5 +61,5 @@ class OpenService:
         try:
             await self._queue.put(job)
         except OpenRefusedError as refusal:
-            raise RequestRefusedError("rejected", str(refusal)) from refusal
+            raise RequestRefusedError(refusal.code, str(refusal)) from refusal
         return replies[0]

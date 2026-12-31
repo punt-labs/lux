@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Self
 
+import pytest
+
 from punt_lux.wire.model.event_protocol import Handler
 from punt_lux.wire.model.handler_decoder import (
     FactoryRegistry,
@@ -21,6 +23,7 @@ from punt_lux.wire.model.handler_decoder import (
 from punt_lux.wire.model.handlers import ButtonHandlers, DecoratorRegistry
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ButtonClicked
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 
 def _make_click() -> ButtonClicked:
@@ -166,6 +169,91 @@ def test_sugar_and_long_form_in_one_spec_is_rejected() -> None:
     else:
         msg = "expected ValueError for mixed sugar + long form"
         raise AssertionError(msg)
+
+
+# ---------------------------------------------------------------------------
+# HandlerSpec.from_wire — the exact wording of each refusal
+
+
+def _mixed(raw: Mapping[str, object]) -> str:
+    return f"handler spec mixes sugar and long form: {raw!r}; use one or the other"
+
+
+def _no_event(raw: Mapping[str, object]) -> str:
+    return f"handler spec requires 'event' string: {raw!r}"
+
+
+def _no_factory(raw: Mapping[str, object]) -> str:
+    return f"handler spec requires 'factory' string: {raw!r}"
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        pytest.param(raw, message, id=name)
+        for name, raw, message in (
+            ("event-missing", {"factory": "noop"}, _no_event({"factory": "noop"})),
+            ("event-empty", {"event": ""}, _no_event({"event": ""})),
+            ("event-not-str", {"event": 3}, _no_event({"event": 3})),
+            (
+                "publish-not-list",
+                {"event": "click", "publish": "x"},
+                "'publish' sugar requires a list of topics, got str",
+            ),
+            (
+                "mixed-factory",
+                {"event": "click", "publish": [], "factory": "noop"},
+                _mixed({"event": "click", "publish": [], "factory": "noop"}),
+            ),
+            (
+                "mixed-wrap",
+                {"event": "click", "publish": [], "wrap": []},
+                _mixed({"event": "click", "publish": [], "wrap": []}),
+            ),
+            ("factory-missing", {"event": "click"}, _no_factory({"event": "click"})),
+            (
+                "factory-empty",
+                {"event": "click", "factory": ""},
+                _no_factory({"event": "click", "factory": ""}),
+            ),
+            (
+                "factory-not-str",
+                {"event": "click", "factory": 3},
+                _no_factory({"event": "click", "factory": 3}),
+            ),
+            (
+                "wrap-not-list",
+                {"event": "click", "factory": "noop", "wrap": None},
+                "handler 'wrap' must be a list, got NoneType",
+            ),
+            (
+                "wrap-entry-not-mapping",
+                {"event": "click", "factory": "noop", "wrap": [{}, 3]},
+                "handler 'wrap[1]' must be a mapping, got int",
+            ),
+            # Two faults in one spec: the first one found is the one reported.
+            (
+                "event-before-publish",
+                {"publish": "x"},
+                _no_event({"publish": "x"}),
+            ),
+            (
+                "publish-type-before-mix",
+                {"event": "click", "publish": "x", "factory": "noop"},
+                "'publish' sugar requires a list of topics, got str",
+            ),
+            (
+                "factory-before-wrap",
+                {"event": "click", "wrap": "x"},
+                _no_factory({"event": "click", "wrap": "x"}),
+            ),
+        )
+    ],
+)
+def test_refusal_says_exactly(raw: Mapping[str, object], message: str) -> None:
+    with pytest.raises(PatchValueError) as caught:
+        HandlerSpec.from_wire(raw)
+    assert str(caught.value) == message
 
 
 # ---------------------------------------------------------------------------

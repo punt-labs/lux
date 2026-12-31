@@ -40,21 +40,30 @@ absolute.
 ```python
 files_open(path="/home/me/shop/docs/design.md")
 files_open(path="/home/me/shop/docs/design.md#open-questions")
+files_open(path="/home/me/shop/src/cart.py:42")
 files_open(path="/home/me/shop/docs")
 ```
 
 End a markdown path with `#heading` to open it at that heading. Write the heading
 as GitHub does: lower case, spaces as hyphens, punctuation dropped.
 
+End the path of code or other text with `:42` to open it at that line, which is
+marked. Do this whenever you point the user at a line. A markdown document is
+shown formatted, so it opens at the heading on or above the line instead.
+
 The reply names what was shown. Tell the user in one line what you opened. Do not
 paste the document as well.
 
-Two replies need more care:
+Four replies need more care:
 
 - `opened in Files, but not shown (…)`: the file is too large or is not text. The
   window names it, but the user cannot read it there. Say so, with the reason.
-- `…, asked to start at #heading (the top if there is no such heading)`: if the
-  heading may be wrong, check it in the file.
+- `…, asked to start at #heading … (the top if there is no such heading)`: if you
+  wrote the heading and it may be wrong, check it in the file.
+- `…, at line 20`, when you asked for a later line: the file ends there, so your
+  line number is out of date.
+- `…, at the top; it has no heading on or above the line asked for`: your line
+  number may be right, but the user has to scroll. Tell them what to look for.
 
 ## What the User Sees
 
