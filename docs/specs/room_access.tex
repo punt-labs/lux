@@ -17,7 +17,9 @@ With no Room it can read no Room contents. Basic system checks such as
 ping do not require a Room.
 \item \textbf{Write.} Any participant can create an object in its Room.
 The object inherits that Room automatically. A client can update its own
-mutable objects there and can always close its own windows.
+mutable objects there and can always close its own windows. An outside
+publisher can submit passive content to the dock and refresh only that
+publication.
 \end{enumerate}
 
 \paragraph{Why minimize a writer and a panel differently?}
@@ -62,9 +64,16 @@ window in Blue. Its other windows keep their own assignments.
 \end{itemize}
 \textbf{When a client acts on its own,} the Hub uses the client's Room.
 A client in Blue creates its panel in Blue even while you are looking at
-Gold. An unplaced client, such as a script in an outside shell, gets
-``No Room assigned. Place this client in a Room or launch it from a Room
-participant.'' The Hub never substitutes the Room on screen.
+Gold. A client without a Room cannot use the Room on screen.
+
+\paragraph{A report from cron.} An outside script runs
+\begin{verbatim}
+lux scene show sales --from sales.json
+\end{verbatim}
+The report arrives docked, with no Room. The dock serves as an inbox.
+You undock it in Blue. Tomorrow the same command refreshes the report in
+Blue. Move it to Gold and the next refresh follows it. The script never
+learns which Room you chose. Close the report and refreshes stop.
 
 \subsection*{What happens to existing windows?}
 \begin{itemize}
@@ -83,8 +92,9 @@ through restart. Restoring it elsewhere changes that assignment.
 An owner can always close its own window. The user's close request still
 reaches the responsible process, including when the window is docked.
 \item Files, Music and terminal helpers can refresh, restore and close
-their own existing windows in place without a click. A new window needs
-a Room from a user action or a resident. Maintenance grants no Room reads.
+their own existing windows in place without a click. A new interactive
+window needs a Room from a user action or a resident. Maintenance grants
+no Room reads.
 \item When Hubs lose contact, show readers that some updates may be
 missing. Keep accepting reads, writes and moves locally. A distant Hub
 can still accept a final note from someone it believes is present.
@@ -150,11 +160,14 @@ Host and repository names confer no authority. A shared service operates
 on behalf of the specific actor for that request. The client parameter
 comes from the connection and its resolved origin. Resolve a terminal
 reference against the current local session. Unknown or stale references
-give no membership. No new credentials or approval flow are required.
+give no membership. Membership requires no new credentials or prompts.
 
 Blue and Gold are permanent Room identities. The waiting area (Room 0)
 is the absence of a seat. Two waiting clients share no Room. There is no
 Room 0 object store, screenshot, roster or event stream.
+An unplaced publication is a docked object. Its update token cannot
+issue a Room request. A resident's panel never becomes a passive
+publication when its owner leaves.
 
 \begin{schema}{Rooms}
   live : \power CLIENT \\
@@ -409,6 +422,9 @@ restart, the terminal helper restores surviving windows without a click.
 Verify offline close reaches the same lifetime once and never a replacement.
 \item Connect two outside clients. Neither can enumerate the other or
 open a Room request. An unknown terminal ID changes nothing.
+\item Run the sales command from separate cron processes before and after
+placement. Check one frame, no focus change, and no Room membership.
+Reject interactive content, a wrong token and refresh after close.
 \item Place Alice in Gold with no scenes while the human views Blue.
 Alice's screenshot must show Gold and leave Blue on screen. Closing the
 Display prevents capture but permits board access.
@@ -423,12 +439,12 @@ then rejoin it and verify the fact survives.
 \end{enumerate}
 
 \section{Checks and limits}
-See \texttt{room\_frames.tex} for owner operations,
-\texttt{room\_rows.tex} for immutable rows, \texttt{room\_board.tex}
-for two writers and \texttt{room\_moves.tex} for the optional Lamport
-stress case of two writers moving one frame.
+The dock inbox is in \texttt{room\_publications.tex}. Owner operations
+are in \texttt{room\_frames.tex}. For immutable rows and two writers see
+\texttt{room\_rows.tex} and \texttt{room\_board.tex}. Competing moves are
+an optional Lamport stress case in \texttt{room\_moves.tex}.
 
-Run all four models and their counterexamples from the checkout root:
+Run the models and their counterexamples from the checkout root:
 \begin{verbatim}
 bash scripts/verify_rooms_model.sh
 \end{verbatim}
@@ -452,5 +468,5 @@ reconnects. Neither impersonation nor compromise of a Hub is modeled.
 Request identity and real terminal binding are implementation obligations.
 The board and move checks compose local placement with reads, writes and
 repair. They abstract actual network traffic and do not prove a running
-implementation or every interleaving of all four models together.
+implementation or every interleaving of the models together.
 \end{document}

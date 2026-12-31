@@ -36,6 +36,44 @@ reject() {
   echo "PASS: refused $tag"
 }
 
+replay publications <<'TRACE'
+machine('publications').
+'$initialise_machine'.
+'Submit'(report) --> [sales,alpha].
+'Refresh'(revised,sales,alpha).
+'UserPlace'(sales,blue).
+'Refresh'(report,sales,alpha).
+'UserMinimize'(sales).
+'Refresh'(revised,sales,alpha).
+'UserPlace'(sales,gold).
+'Refresh'(report,sales,alpha).
+'UserClose'(sales).
+TRACE
+
+reject Refresh wrong-frame publications <<'TRACE'
+machine('refuse').
+'$initialise_machine'.
+'Submit'(report) --> [sales,alpha].
+'Submit'(report) --> [costs,beta].
+'Refresh'(revised,costs,alpha).
+TRACE
+
+reject Refresh revoked-token publications <<'TRACE'
+machine('refuse').
+'$initialise_machine'.
+'Submit'(report) --> [sales,alpha].
+'UserClose'(sales).
+'Submit'(report) --> [sales,beta].
+'Refresh'(revised,sales,alpha).
+TRACE
+
+reject Refresh interactive-refresh publications <<'TRACE'
+machine('refuse').
+'$initialise_machine'.
+'Submit'(report) --> [sales,alpha].
+'Refresh'(interactive,sales,alpha).
+TRACE
+
 reject Consume delayed-reply requests <<'TRACE'
 machine('refuse').
 '$initialise_machine'.
@@ -167,6 +205,8 @@ verify() {
   PROB_EXTRA=()
 }
 
+verify publications 'bad=1 or interactive:ran(body) or (dom(place) \/ dock) /= dom(body) or card(ran(grant)) /= card(dom(grant))' \
+  '/^  (f? .*key?) .*in grant /d'
 verify requests 'bad=1' '/^  id? .*in pending /d'
 # Permit a changed payload or author at an existing ID. Identical retries
 # still go through Retry, so only a real overwrite can witness the defect.
