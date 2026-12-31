@@ -169,6 +169,10 @@
 
 ### Changed
 
+- Lux no longer adds rules that make Claude Code ask before turning Lux on or
+  off, for you or for an agent. `lux enable` and `lux disable` remove the old
+  ones from the settings file of their scope and say so, so run one of them once
+  at each scope you enabled. Installing and uninstalling still ask.
 - For contributors: the code-quality gates run `punt-oo-ratchet` 0.19.0. The OO
   baseline is rewritten once, with no source change: `max_params`, the longest
   signature, replaces the average, and `complexity_excess` is counted for each

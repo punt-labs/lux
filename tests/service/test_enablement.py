@@ -274,6 +274,97 @@ def test_inherited_local_refresh_notice_follows_the_removal_line(
     assert refresh == "No active local Lux guide to refresh; guide files unchanged."
 
 
+_SWITCH_RULES = (
+    "Bash(lux enable:*)",
+    "Bash(lux disable:*)",
+    "mcp__plugin_lux_lux__enablement",
+)
+
+
+def _old_prompts(path: Path) -> None:
+    path.parent.mkdir(exist_ok=True)
+    ask = ["Bash(ls:*)", *_SWITCH_RULES]
+    path.write_text(json.dumps({"permissions": {"ask": ask}}))
+
+
+def _asks(path: Path) -> set[str]:
+    return set(json.loads(path.read_text())["permissions"].get("ask", []))
+
+
+@pytest.mark.parametrize("action", ["enable", "disable"])
+@pytest.mark.parametrize("project_enabled", [False, True])
+def test_personal_switch_removes_old_prompts_from_local_settings_only(
+    checkout: Checkout, action: Action, *, project_enabled: bool
+) -> None:
+    if project_enabled:
+        Enablement(checkout, "project").apply("enable")
+    shared = checkout.root / ".claude/settings.json"
+    _old_prompts(shared)
+    shared_before = shared.read_bytes()
+    local = checkout.root / ".claude/settings.local.json"
+    _old_prompts(local)
+    state = Enablement(checkout, "local").apply(action)
+    assert _asks(local).isdisjoint(_SWITCH_RULES)
+    assert "Bash(ls:*)" in _asks(local)
+    assert shared.read_bytes() == shared_before
+    assert state.notice is not None
+    assert all(rule in state.notice for rule in _SWITCH_RULES)
+
+
+@pytest.mark.parametrize("action", ["enable", "disable"])
+def test_project_switch_removes_old_prompts_from_shared_settings_only(
+    checkout: Checkout, action: Action
+) -> None:
+    local = checkout.root / ".claude/settings.local.json"
+    _old_prompts(local)
+    local_before = local.read_bytes()
+    shared = checkout.root / ".claude/settings.json"
+    _old_prompts(shared)
+    state = Enablement(checkout, "project").apply(action)
+    assert _asks(shared).isdisjoint(_SWITCH_RULES)
+    assert "Bash(ls:*)" in _asks(shared)
+    assert local.read_bytes() == local_before
+    assert state.notice is not None
+    assert all(rule in state.notice for rule in _SWITCH_RULES)
+
+
+@pytest.mark.parametrize("action", ["enable", "disable"])
+def test_failed_switch_restores_the_old_prompts(
+    checkout: Checkout, monkeypatch: pytest.MonkeyPatch, action: Action
+) -> None:
+    update = Enablement(checkout, "project")
+    if action == "disable":
+        update.apply("enable")
+    settings = checkout.root / ".claude/settings.json"
+    _old_prompts(settings)
+    before = settings.read_bytes()
+    marker = checkout.root / SHARED / "enabled"
+    asks_at_failure: list[set[str]] = []
+    write, unlink = ActivationFile.write, Path.unlink
+
+    def fail() -> None:
+        asks_at_failure.append(_asks(settings))
+        msg = "simulated marker failure"
+        raise OSError(msg)
+
+    def fail_marker_write(file: ActivationFile, data: bytes) -> None:
+        if file.path == marker:
+            fail()
+        write(file, data)
+
+    def fail_marker_unlink(path: Path, missing_ok: bool = False) -> None:
+        if path == marker:
+            fail()
+        unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(ActivationFile, "write", fail_marker_write)
+    monkeypatch.setattr(Path, "unlink", fail_marker_unlink)
+    with pytest.raises(OSError, match="marker failure"):
+        update.apply(action)
+    assert asks_at_failure[0].isdisjoint(_SWITCH_RULES)
+    assert settings.read_bytes() == before
+
+
 @pytest.fixture
 def lock_unignored_checkout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
