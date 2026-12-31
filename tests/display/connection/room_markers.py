@@ -20,6 +20,8 @@ from typing import TYPE_CHECKING
 from PIL import Image
 
 if TYPE_CHECKING:
+    from typing import Self
+
     from punt_lux.wire.operations.display_probe import Screenshot
 
 RGB = tuple[int, int, int]
@@ -44,9 +46,45 @@ class RoomMarkers:
     yields raw pixel data, not a PNG).
     """
 
-    def __init__(self, expected: RGB, foreign: RGB) -> None:
-        self.expected = expected
-        self.foreign = foreign
+    __slots__ = ("_expected", "_foreign")
+
+    _expected: RGB
+    _foreign: RGB
+
+    def __new__(cls, expected: RGB, foreign: RGB) -> Self:
+        """Create markers, refusing degenerate or out-of-range pairs.
+
+        Parameters:
+            expected: the RGB colour of the marker we expect to find.
+            foreign: the RGB colour that must not appear anywhere.
+
+        Raises:
+            ValueError: when a colour is not three ints in 0..255, or when
+                ``expected`` and ``foreign`` are equal — an identical pair
+                would make the foreign branch of the count unreachable and
+                silently pass.
+        """
+        for label, color in (("expected", expected), ("foreign", foreign)):
+            if len(color) != 3 or any(not 0 <= component <= 255 for component in color):
+                msg = f"{label} must be three ints in 0..255, got {color!r}"
+                raise ValueError(msg)
+        if expected == foreign:
+            msg = f"expected and foreign must differ, both are {expected!r}"
+            raise ValueError(msg)
+        self = super().__new__(cls)
+        self._expected = expected
+        self._foreign = foreign
+        return self
+
+    @property
+    def expected(self) -> RGB:
+        """The RGB colour of the marker we expect to find."""
+        return self._expected
+
+    @property
+    def foreign(self) -> RGB:
+        """The RGB colour that must not appear anywhere in the image."""
+        return self._foreign
 
     def assert_only_expected(self, png: bytes) -> None:
         """Decode *png* and assert ``expected > 0`` and ``foreign == 0``.
@@ -73,9 +111,9 @@ class RoomMarkers:
 
         for offset in range(0, len(raw), 3):
             pixel = (raw[offset], raw[offset + 1], raw[offset + 2])
-            if pixel == self.expected:
+            if pixel == self._expected:
                 expected_count += 1
-            elif pixel == self.foreign:
+            elif pixel == self._foreign:
                 foreign_count += 1
 
         if expected_count == 0 or foreign_count > 0:

@@ -125,6 +125,9 @@ def test_near_miss_pixels_are_not_counted() -> None:
 NATIVE_WIDTH = 320
 NATIVE_HEIGHT = 160
 SHRINK_LIMIT = 500
+TINY_LIMIT = 200
+SPLIT_WIDTH = 64
+SPLIT_HEIGHT = 64
 
 
 def _native_frame(one_gold_corner: bool) -> RawFrame:
@@ -176,3 +179,58 @@ def test_assert_native_rejects_scaled_contaminated() -> None:
     assert shot.width < shot.captured_width
     with pytest.raises(AssertionError, match="scaled"):
         BLUE_MARKER.assert_native(shot)
+
+
+def test_assert_native_reports_width_only_scaling_with_both_sizes() -> None:
+    """An 8192x1 frame shrinks in width only; the error names both sizes."""
+    frame = RawFrame(width=8192, height=1, pixels=bytes((*FOREIGN, 255)) * 8192)
+    shot = frame.screenshot(limit=TINY_LIMIT)
+    assert shot.height == shot.captured_height == 1
+    assert shot.width < shot.captured_width
+    with pytest.raises(AssertionError) as excinfo:
+        BLUE_MARKER.assert_native(shot)
+    message = str(excinfo.value)
+    assert f"{shot.captured_width}x{shot.captured_height}" in message
+    assert f"{shot.width}x{shot.height}" in message
+
+
+def test_assert_native_reports_height_only_scaling_with_both_sizes() -> None:
+    """A 1x8192 frame shrinks in height only; the error names both sizes."""
+    frame = RawFrame(width=1, height=8192, pixels=bytes((*FOREIGN, 255)) * 8192)
+    shot = frame.screenshot(limit=TINY_LIMIT)
+    assert shot.width == shot.captured_width == 1
+    assert shot.height < shot.captured_height
+    with pytest.raises(AssertionError) as excinfo:
+        BLUE_MARKER.assert_native(shot)
+    message = str(excinfo.value)
+    assert f"{shot.captured_width}x{shot.captured_height}" in message
+    assert f"{shot.width}x{shot.height}" in message
+
+
+def _split_rows(
+    left: tuple[int, int, int], right: tuple[int, int, int]
+) -> list[list[tuple[int, int, int]]]:
+    """Build SPLIT_HEIGHT rows of SPLIT_WIDTH: *left* half, then *right* half."""
+    half = SPLIT_WIDTH // 2
+    return [[left] * half + [right] * half for _ in range(SPLIT_HEIGHT)]
+
+
+def test_scaled_half_contaminated_reports_scaling_error_first() -> None:
+    """Half gold/half blue contamination survives scaling; refuse on size first.
+
+    Both colors stay exact in the shrunk picture, so counting alone would
+    also fail — but assert_native must raise the scaling error before it
+    ever counts.
+    """
+    rows = _split_rows(MARKER, FOREIGN)
+    frame = RawFrame(width=SPLIT_WIDTH, height=SPLIT_HEIGHT, pixels=_frame_bytes(rows))
+    shot = frame.screenshot(limit=TINY_LIMIT)
+    assert shot.width < shot.captured_width
+    with Image.open(io.BytesIO(shot.data)) as img:
+        colors = {
+            img.getpixel((x, y)) for x in range(shot.width) for y in range(shot.height)
+        }
+    assert (*MARKER, 255) in colors
+    assert (*FOREIGN, 255) in colors
+    with pytest.raises(AssertionError, match="scaled"):
+        MARKERS.assert_native(shot)

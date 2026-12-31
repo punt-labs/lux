@@ -86,3 +86,23 @@ class TestMarkersConvenienceFunctions:
         png = _png_2x2("RGB", [GOLD] * 4)
         with pytest.raises(AssertionError, match="expected=0 foreign=4"):
             BLUE_MARKER.assert_only_expected(png)
+
+
+class TestRoomMarkersConstruction:
+    """Construction refuses degenerate or invalid marker pairs."""
+
+    def test_equal_expected_and_foreign_rejected(self) -> None:
+        """Identical expected/foreign cannot be constructed.
+
+        Previously such a pair constructed and silently passed: the foreign
+        branch of the count loop is unreachable when the colors are equal.
+        """
+        with pytest.raises(ValueError, match="must differ"):
+            RoomMarkers(expected=BLUE, foreign=BLUE)
+
+    def test_out_of_range_rgb_rejected(self) -> None:
+        """RGB components outside 0..255 are refused at construction."""
+        with pytest.raises(ValueError, match=r"0\.\.255"):
+            RoomMarkers(expected=(256, 0, 0), foreign=BLUE)
+        with pytest.raises(ValueError, match=r"0\.\.255"):
+            RoomMarkers(expected=GOLD, foreign=(0, -1, 255))
