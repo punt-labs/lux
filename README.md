@@ -38,7 +38,7 @@ on PATH. For [Claude Code](docs/setup-one-host.md#claude-code), run
 [OpenCode](docs/setup-one-host.md#opencode), run `/lux/enable` in the
 conversation. Then ask your agent to show a table in Lux.
 
-For [Pi](plugins/pi/README.md) and [Devin](plugins/README.md), see the
+For [Pi](docs/setup-one-host.md#pi) and [Devin](plugins/README.md), see the
 plugin guides for what your Lux build supports and how to connect.
 
 <details>
