@@ -15,8 +15,10 @@ from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux_test.cli import app
+from punt_lux_test.harness import TestHarness as Harness
 from punt_lux_test.pytest_command import PytestCommand
-from punt_lux_test.results import BuildState, PytestLineParser, TestRecord as Record
+from punt_lux_test.pytest_harness import PytestHarness
+from punt_lux_test.results import BuildState, TestRecord as Record
 from punt_lux_test.runner import BuildRunner
 from punt_lux_test.scene import BuildScene
 
@@ -38,7 +40,8 @@ def test_reads_verbose_results_and_collection_errors() -> None:
         "FAILED tests/test_example.py::test_bad[id with spaces] - assert False",
         "ERROR tests/test_import.py - ModuleNotFoundError",
     ]
-    assert list(PytestLineParser.records(lines)) == [
+    harness = PytestHarness(())
+    assert [record for line in lines if (record := harness.parse_line(line))] == [
         Record("tests/test_example.py::test_ok", "passed"),
         Record("tests/test_example.py::test_bad[id with spaces]", "failed"),
         Record("tests/test_example.py::test_fixture", "error"),
@@ -51,7 +54,7 @@ def test_reads_verbose_results_and_collection_errors() -> None:
 
 
 def test_targeted_rerun_leaves_other_failures_in_place() -> None:
-    state = BuildState()
+    state = BuildState(PytestHarness(()))
     state.begin(("pytest",), selective=False)
     assert state.apply("test_file.py::test_a FAILED")
     assert not state.apply("test_file.py::test_a FAILED")
@@ -69,7 +72,7 @@ def test_targeted_rerun_leaves_other_failures_in_place() -> None:
 
 
 def test_scene_offers_repeatable_reruns_and_rejects_stale_clicks() -> None:
-    state = BuildState()
+    state = BuildState(PytestHarness(()))
     state.begin(("pytest",), selective=False)
     state.apply("test_file.py::test_a FAILED")
     state.finish(1)
@@ -116,7 +119,7 @@ def test_scene_offers_repeatable_reruns_and_rejects_stale_clicks() -> None:
 
 
 def test_empty_run_reports_pytest_exit_without_test_rows() -> None:
-    state = BuildState()
+    state = BuildState(PytestHarness(()))
     state.begin(("pytest",), selective=False)
     state.finish(5)
     assert state.records == ()
@@ -137,8 +140,9 @@ def test_build_cli_passes_arguments_and_preserves_exit_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class Runner:
-        def __init__(self, frame_id: str, title: str, args: tuple[str, ...]) -> None:
-            assert (frame_id, title, args) == ("custom", "Tests", ("-k", "example"))
+        def __init__(self, frame_id: str, title: str, harness: Harness) -> None:
+            assert (frame_id, title) == ("custom", "Tests")
+            assert harness.command_for(())[-2:] == ("-k", "example")
 
         async def run(self, *, once: bool) -> int:
             assert once
@@ -182,9 +186,17 @@ def test_quiet_pytest_config_still_publishes_live_outcomes(
             live.append(self._state.records)
 
     monkeypatch.setattr(BuildRunner, "_publish", publish)
-    runner = BuildRunner("results", "Build Results", ("test_fixture.py",))
+    runner = BuildRunner(
+        "results", "Build Results", PytestHarness(("test_fixture.py",))
+    )
     assert asyncio.run(runner.run(once=True)) == 1
-    assert runner._state.command == ("pytest", "-vv", "--tb=short", "test_fixture.py")
+    assert runner._state.command == (
+        "pytest",
+        "-vv",
+        "--tb=short",
+        "--color=no",
+        "test_fixture.py",
+    )
     assert live[:3] == [
         (),
         (Record("test_fixture.py::test_ok", "passed"),),
@@ -216,14 +228,16 @@ def test_default_build_identity_and_frame_are_scoped_to_the_terminal(
         strict=True,
     ):
         monkeypatch.setenv("LUX_TERM_SESSION", session)
-        request = BuildRunner(override, "Build Results", ())._scene.render(
-            interactive=True
-        )
+        request = BuildRunner(
+            override, "Build Results", PytestHarness(())
+        )._scene.render(interactive=True)
         assert request.frame is not None
         assert request.scene_id == request.frame.frame_id == frame
         assert clients[-1] == (frame, session)
     monkeypatch.delenv("LUX_TERM_SESSION")
-    request = BuildRunner(None, "Build Results", ())._scene.render(interactive=True)
+    request = BuildRunner(None, "Build Results", PytestHarness(()))._scene.render(
+        interactive=True
+    )
     assert request.scene_id == f"build-results-pid-{os.getpid()}"
     assert clients[-1] == (request.scene_id, "")
 
@@ -242,12 +256,13 @@ def test_targeted_command_preserves_configuration_and_replaces_targets() -> None
         "another.py",
     )
     command = PytestCommand(args)
-    assert command.argv(()) == ("pytest", "-vv", "--tb=short", *args)
+    assert command.argv(()) == ("pytest", "-vv", "--tb=short", "--color=no", *args)
     selected = ("test_new.py::test_a", "test_new.py::test_b")
     assert command.argv(selected) == (
         "pytest",
         "-vv",
         "--tb=short",
+        "--color=no",
         "-c",
         "custom.ini",
         "--strict-markers",
@@ -262,6 +277,61 @@ def test_targeted_command_preserves_configuration_and_replaces_targets() -> None
         "pytest",
         "-vv",
         "--tb=short",
+        "--color=no",
         "--",
         *selected,
     )
+
+
+def test_fake_harness_runs_and_reruns_a_selected_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeHarness:
+        name = "fixture harness"
+
+        def command_for(self, node_ids: tuple[str, ...]) -> tuple[str, ...]:
+            script = (
+                "import sys; print('OK repair') if sys.argv[1:] == ['repair'] "
+                "else (print('noise'), print('OK checkout'), "
+                "print('BAD repair'), sys.exit(7))"
+            )
+            return (sys.executable, "-c", script, *node_ids)
+
+        def parse_line(self, line: str) -> Record | None:
+            outcome, _, node = line.strip().partition(" ")
+            if outcome in ("OK", "BAD"):
+                return Record(node, "passed" if outcome == "OK" else "failed")
+            return None
+
+    async def publish(self: BuildRunner, *, interactive: bool) -> None:
+        assert interactive
+
+    async def exercise(runner: BuildRunner) -> None:
+        assert await runner._run_tests((), interactive=True) == 7
+        state = runner._state
+        assert state.failed_nodes == ("repair",)
+        assert state.detail == "fixture harness exited with status 7."
+        runner._receive(
+            runner._scene.topic,
+            {
+                "kind": "button_clicked",
+                "scene_id": "results",
+                "revision": state.revision,
+                "element_id": "rerun-1",
+            },
+        )
+        assert not runner._requests.empty()
+        selected = runner._requests.get_nowait()
+        assert selected == ("repair",)
+        assert await runner._run_tests(selected, interactive=True) == 0
+        assert state.records == (
+            Record("checkout", "passed"),
+            Record("repair", "passed"),
+        )
+        assert not state.detail
+
+    monkeypatch.setattr(HubPaths, "read_port", _read_hub_port)
+    monkeypatch.setattr(BuildRunner, "_publish", publish)
+    harness = FakeHarness()
+    assert isinstance(harness, Harness)
+    asyncio.run(exercise(BuildRunner("results", "Results", harness)))

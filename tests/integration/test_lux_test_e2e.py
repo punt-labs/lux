@@ -32,6 +32,7 @@ from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations.inspect_scope import HUB_ONLY
 from punt_lux.wire.operations.query_inspection import SceneInspection
+from punt_lux_test.pytest_harness import PytestHarness
 from punt_lux_test.results import BuildState
 from punt_lux_test.scene import BuildScene
 from tests.client.test_ws_e2e import _running_luxd
@@ -169,7 +170,7 @@ def test_remote_build_tiles_with_its_terminal_and_offers_click_to_its_hub(
     tiles.apply(MoveToRoom(2))
     tiles.apply(SwitchRoom(1))
 
-    state = BuildState()
+    state = BuildState(PytestHarness(()))
     state.begin(("pytest",), selective=False)
     state.apply("test_build_fixture.py::test_repair FAILED")
     state.finish(1)

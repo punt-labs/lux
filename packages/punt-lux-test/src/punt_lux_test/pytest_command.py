@@ -77,7 +77,7 @@ class PytestCommand:
     def argv(self, selectors: tuple[str, ...]) -> tuple[str, ...]:
         """Return argv for the full run or just the selected pytest node IDs."""
         args = (*self._options(), "--", *selectors) if selectors else self._args
-        return ("pytest", "-vv", "--tb=short", *args)
+        return ("pytest", "-vv", "--tb=short", "--color=no", *args)
 
     def _options(self) -> tuple[str, ...]:
         options: list[str] = []

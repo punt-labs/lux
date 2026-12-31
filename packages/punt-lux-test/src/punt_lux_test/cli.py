@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux_test.pytest_harness import PytestHarness
 from punt_lux_test.runner import BuildDisplayError, BuildRunner
 
 app = typer.Typer(add_completion=False)
@@ -25,7 +26,8 @@ def run(
 ) -> None:
     """Run pytest here and show its live results. Put pytest arguments after --."""
     try:
-        code = asyncio.run(BuildRunner(frame_id, title, tuple(ctx.args)).run(once=once))
+        harness = PytestHarness(tuple(ctx.args))
+        code = asyncio.run(BuildRunner(frame_id, title, harness).run(once=once))
     except (BuildDisplayError, HubUnavailableError) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
