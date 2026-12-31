@@ -3324,7 +3324,7 @@
     "max_params": 1.0,
     "max_complexity": 1.0,
     "complexity_excess": 0.0,
-    "module_size": 45.0,
+    "module_size": 46.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -3332,9 +3332,9 @@
   "packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py": {
     "encapsulation_ratio": 1.0,
     "max_params": 2.0,
-    "max_complexity": 7.0,
-    "complexity_excess": 1.57,
-    "module_size": 127.0,
+    "max_complexity": 8.0,
+    "complexity_excess": 2.29,
+    "module_size": 131.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -3614,7 +3614,7 @@
     "max_params": 5.0,
     "max_complexity": 2.0,
     "complexity_excess": 0.0,
-    "module_size": 85.0,
+    "module_size": 87.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10064,7 +10064,7 @@
     "max_params": 3.0,
     "max_complexity": 7.0,
     "complexity_excess": 2.0,
-    "module_size": 83.0,
+    "module_size": 88.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11163,8 +11163,8 @@
     "encapsulation_ratio": 1.0,
     "max_params": 5.0,
     "max_complexity": 8.0,
-    "complexity_excess": 1.49,
-    "module_size": 201.0,
+    "complexity_excess": 1.47,
+    "module_size": 204.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11234,7 +11234,7 @@
     "max_params": 3.0,
     "max_complexity": 1.0,
     "complexity_excess": 0.0,
-    "module_size": 36.0,
+    "module_size": 38.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11403,8 +11403,8 @@
     "encapsulation_ratio": 1.0,
     "max_params": 5.0,
     "max_complexity": 7.0,
-    "complexity_excess": 1.33,
-    "module_size": 377.0,
+    "complexity_excess": 1.56,
+    "module_size": 384.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

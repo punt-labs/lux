@@ -164,6 +164,11 @@ class TiledFrames:
         return frame in self._layout.unlooked
 
     @property
+    def current_room_id(self) -> str:
+        """Return the permanent identity of the Room visible at this instant."""
+        return self._layout.rooms.current.id
+
+    @property
     def current_room(self) -> int:
         """Return the number of the Room on screen."""
         return self._layout.rooms.current.number

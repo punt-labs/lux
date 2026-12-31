@@ -70,6 +70,13 @@ class ReplicaFramePort(FramePort):
         lone_picture = FrameContents(held.scenes.values()).holds_only_picture
         return held.hints.flags.get("floating", lone_picture)
 
+    def launch_room(self, frame: HubScopedKey) -> str:
+        """Return the initial Room supplied by the Hub, if any."""
+        held = self._scenes.frame(frame.local, frame.hub)
+        if held is None:
+            return ""
+        return next((s.launch_room for s in held.scenes.values() if s.launch_room), "")
+
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         """Return the frames showing the terminal ``frame`` was sent from."""
         held = self._scenes.frame(frame.local, frame.hub)

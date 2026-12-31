@@ -74,6 +74,7 @@ class ScenePresentation:
     origin: TerminalOrigin = _NO_ORIGIN
     # This show asks the person to look. It is an event: sent once, never kept.
     worth_a_look: bool = False
+    launch_room: str = ""
 
     def scoped(self, owner: ConnectionId) -> Self:
         """Return this presentation with its frame id namespaced to `owner`."""
@@ -112,6 +113,7 @@ class ScenePresentation:
             frame_owner_facts=ownership.rows,
             frame_scope_label=ownership.scope_label,
             frame_origin=self.origin,
+            launch_room=self.launch_room,
             worth_a_look=self.worth_a_look,
         )
 

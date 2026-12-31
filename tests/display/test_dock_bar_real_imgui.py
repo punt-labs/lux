@@ -42,6 +42,9 @@ class _Port:
     def can_end(self, frame: HubScopedKey) -> bool:
         return False
 
+    def launch_room(self, frame: HubScopedKey) -> str:
+        return ""
+
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         return ()
 

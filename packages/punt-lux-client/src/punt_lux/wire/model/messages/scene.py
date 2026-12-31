@@ -61,6 +61,7 @@ class SceneMessage:
     frame_origin: TerminalOrigin = field(default_factory=TerminalOrigin.none)
     # The show asks the person to look at its frame.
     worth_a_look: bool = False
+    launch_room: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the wire dict (delegates to :class:`SceneCodec`)."""

@@ -15,6 +15,7 @@ from punt_lux.wire.model import SceneMessage, TextElement
 from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 _HUB = HubId.stub()
@@ -106,6 +107,42 @@ def test_a_frame_from_a_terminal_opens_in_that_terminals_room() -> None:
     desk.go(2)
     desk.send("table", origin=_SESSION)
     assert desk.room("table") == 1
+
+
+def test_files_keeps_the_click_room_across_a_delayed_first_paint() -> None:
+    desk = _Desk()
+    blue = desk.tiles.current_room_id
+    desk.send("other")
+    desk.tiles.raised(_key("term"))
+    desk.tiles.apply(MoveToRoom(3))
+    desk.go(2)
+    message = ScenePresentation(
+        frame_id="files", origin=TerminalOrigin(_SESSION), launch_room=blue
+    ).message("s-files", [TextElement(id="path", content="readme")])
+    wire = message.to_dict()
+    assert wire["launch_room"] == blue
+    desk.scenes.handle_framed_scene(SceneMessage.from_dict(wire), owner_fd=1, hub=_HUB)
+    desk.render()
+    assert (desk.room("files"), desk.room("term"), desk.tiles.current_room) == (1, 3, 2)
+    desk.go(1)
+    desk.tiles.raised(_key("files"))
+    desk.tiles.apply(MoveToRoom(4))
+    desk.scenes.handle_framed_scene(message, owner_fd=1, hub=_HUB)
+    desk.render()
+    assert desk.room("files") == 4
+
+
+def test_a_retired_launch_room_does_not_open_in_the_current_room() -> None:
+    desk = _Desk()
+    scene = SceneMessage(
+        id="lost",
+        frame_id="lost",
+        launch_room="f" * 32,
+        elements=[TextElement(id="text", content="output")],
+    )
+    desk.scenes.handle_framed_scene(scene, owner_fd=1, hub=_HUB)
+    desk.render()
+    assert [frame.frame_id for frame in desk.scenes.docked_frames()] == ["lost"]
 
 
 def test_a_frame_from_another_room_leaves_view_selection_and_keys() -> None:

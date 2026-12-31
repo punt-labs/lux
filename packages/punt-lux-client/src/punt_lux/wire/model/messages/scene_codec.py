@@ -61,6 +61,7 @@ class SceneCodec:
                 ),
                 "frame_scope_label": msg.frame_scope_label,
                 "frame_origin": msg.frame_origin.session or None,
+                "launch_room": msg.launch_room or None,
                 "worth_a_look": msg.worth_a_look or None,
             }
         )
@@ -88,6 +89,9 @@ class SceneCodec:
             frame_owner_facts=cls._parse_owner_facts(d.get("frame_owner_facts")),
             frame_scope_label=cls._parse_scope_label(d.get("frame_scope_label")),
             frame_origin=TerminalOrigin.parse(d.get("frame_origin")),
+            launch_room=cls._require_str(d, "launch_room")
+            if "launch_room" in d
+            else "",
             worth_a_look=d.get("worth_a_look") is True,
         )
 

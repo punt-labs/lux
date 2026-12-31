@@ -286,7 +286,13 @@ class TileLayout:
                 continue
             if not self._memory.holds(frame):
                 undocked = frame in was_docked
-                room = self._room_for(frame, undocked=undocked)
+                try:
+                    room = self._room_for(frame, undocked=undocked)
+                except KeyError:
+                    # A retired Room's number may now belong to someone else.
+                    self._port.dock(frame)
+                    redocked.append(frame)
+                    continue
                 self._arrive(frame, room, chosen=undocked or frame in heirs)
             elif self._return(frame):
                 redocked.append(frame)
@@ -307,6 +313,8 @@ class TileLayout:
         """Return the Room an arriving ``frame`` with no kept place joins."""
         if undocked:  # the user's act: it opens where the user is
             return self._rooms.current
+        if target := self._port.launch_room(frame):
+            return self._rooms.by_id(target)
         return self._rooms.beside(self._port.origin_hosts(frame))
 
     def apply(self, action: LayoutAction) -> None:

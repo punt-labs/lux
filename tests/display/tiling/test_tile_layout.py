@@ -55,6 +55,9 @@ class FakePort:
     def dock(self, frame: HubScopedKey) -> None:
         self.docked.append(frame)
 
+    def launch_room(self, frame: HubScopedKey) -> str:
+        return ""
+
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         return ()
 
