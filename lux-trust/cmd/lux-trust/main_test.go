@@ -202,6 +202,25 @@ func TestPromptApprovalDefaultsToNo(t *testing.T) {
 	}
 }
 
+func TestJoinTokenStdin(t *testing.T) {
+	t.Setenv("LUX_TRUST_TOKEN", strings.Repeat("b", 64))
+	for _, tt := range []struct {
+		name, input, want string
+		extra             []string
+	}{
+		{name: "valid token reaches pin validation", input: " " + strings.Repeat("a", 64) + " \r\nignored\n", want: "ca-fingerprint"},
+		{name: "empty does not fall back to environment", want: "expected 64 hexadecimal digits"},
+		{name: "conflicting flags", extra: []string{"--token="}, want: "cannot be combined with --token"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := newRoot()
+			cmd.SetArgs(append([]string{"join", "127.0.0.1:12345", "--token-stdin"}, tt.extra...))
+			cmd.SetIn(strings.NewReader(tt.input))
+			require.ErrorContains(t, cmd.ExecuteContext(t.Context()), tt.want)
+		})
+	}
+}
+
 func TestDefaultDirectoryAndHostname(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

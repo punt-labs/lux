@@ -89,6 +89,7 @@ func promptApproval(input io.Reader, output io.Writer, host, pin string) (bool, 
 
 func joinCommand(opts *options) *cobra.Command {
 	var config enroll.JoinOptions
+	var tokenStdin bool
 	cmd := &cobra.Command{
 		Use:   "join <addr> --ca-fingerprint <sha256:hex> --ca <base64>",
 		Short: "Enroll this Hub using an invitation from the Display",
@@ -102,7 +103,17 @@ func joinCommand(opts *options) *cobra.Command {
 				return &enroll.ValidationError{Field: "host", Message: "use a DNS hostname, not an IP address"}
 			}
 			config.Addr = args[0]
-			if !cmd.Flags().Changed("token") {
+			if tokenStdin {
+				if cmd.Flags().Changed("token") {
+					return &enroll.ValidationError{Field: "token-stdin", Message: "cannot be combined with --token"}
+				}
+				line := bufio.NewScanner(cmd.InOrStdin())
+				if line.Scan() {
+					config.Token = strings.TrimSpace(line.Text())
+				} else if err := line.Err(); err != nil {
+					return fmt.Errorf("reading enrollment token: %w", err)
+				}
+			} else if !cmd.Flags().Changed("token") {
 				config.Token = os.Getenv("LUX_TRUST_TOKEN")
 			}
 			result, err := store.Join(cmd.Context(), config)
@@ -114,6 +125,7 @@ func joinCommand(opts *options) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&config.Token, "token", "", "one-time token (overrides LUX_TRUST_TOKEN)")
+	cmd.Flags().BoolVar(&tokenStdin, "token-stdin", false, "read the one-time token from standard input")
 	cmd.Flags().StringVar(&config.CA, "ca", "", "base64-encoded DER CA certificate from the Display invitation (required)")
 	cmd.Flags().StringVar(&config.CAFingerprint, "ca-fingerprint", "", "CA fingerprint from the Display invitation (required)")
 	cmd.Flags().StringVar(&config.Host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")

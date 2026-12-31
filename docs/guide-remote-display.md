@@ -53,7 +53,8 @@ Use an SSH destination or alias that already works noninteractively. If
 enrollment port (`18444` by default) and on the Display TLS port.
 
 Approve the Hub name and fingerprint once on A. The CA key stays on A and the
-Hub generates its own key on B. SSH only runs the enrollment command; Lux
+Hub generates its own key on B. SSH runs the enrollment command and sends the
+one-time token on encrypted standard input, not in the command line. Lux
 connects directly over mutual TLS. Start or restart the Hub to pick up its new
 trust settings. Without SSH access, run `lux-trust accept --host 192.168.1.20`
 and run the invitation it prints on B.

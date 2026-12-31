@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -44,7 +45,16 @@ func TestSSHEnrollment(t *testing.T) {
 					approvals++
 					return host == "remote.test" && strings.TrimSpace(tt.answer) == "y", nil
 				},
-				SSH: SSHOptions{Destination: "hub", run: func(ctx context.Context, args []string) ([]byte, error) {
+				SSH: SSHOptions{Destination: "hub", run: func(ctx context.Context, args []string, input io.Reader) ([]byte, error) {
+					for _, arg := range args {
+						if strings.Contains(arg, token) {
+							t.Error("SSH arguments contain the enrollment token")
+						}
+					}
+					stdin, err := io.ReadAll(input)
+					if err != nil || string(stdin) != token+"\n" {
+						t.Error("SSH stdin did not receive the token line")
+					}
 					if tt.answer == "" {
 						if tt.failure == "success" {
 							return nil, nil
@@ -52,8 +62,8 @@ func TestSSHEnrollment(t *testing.T) {
 						return []byte(tt.failure + " " + token), errors.New("exit status 255")
 					}
 					fields := strings.Fields(strings.ReplaceAll(args[len(args)-1], "'", ""))
-					_, err := hub.Join(ctx, JoinOptions{
-						Addr: fields[3], CAFingerprint: fields[5], CA: fields[7], Token: token, Host: "remote.test",
+					_, err = hub.Join(ctx, JoinOptions{
+						Addr: fields[2], CAFingerprint: fields[5], CA: fields[7], Token: strings.TrimSpace(string(stdin)), Host: "remote.test",
 					})
 					if err == nil && tt.failure != "" {
 						return []byte(tt.failure), errors.New("exit status 1")
@@ -88,10 +98,8 @@ func TestSSHArgumentsQuoteRemoteCommand(t *testing.T) {
 		RemoteDir: "/some dir/$(echo no)", RemoteHost: "remote.test",
 		ConfigFile: "/dev/null", Options: []string{"Port=2222", "IdentityFile=a,b"},
 	}
-	args := opts.args("display.test:443", AcceptInfo{
-		Token: "test'token", CAFingerprint: "sha256:pin", CA: "ca+value=",
-	})
-	want := []string{"-n", "-T", "-o", "ClearAllForwardings=yes", "-o", "ControlPath=none", "-o", "BatchMode=yes",
+	args := opts.args("display.test:443", "sha256:pin", "ca+value=")
+	want := []string{"-T", "-o", "ClearAllForwardings=yes", "-o", "ControlPath=none", "-o", "BatchMode=yes", "-o", "StdinNull=no",
 		"-F", "/dev/null", "-o", "Port=2222", "-o", "IdentityFile=a,b", "--", "user@hub"}
 	if !reflect.DeepEqual(args[:len(args)-1], want) {
 		t.Fatalf("SSH arguments = %q", args[:len(args)-1])
@@ -100,11 +108,11 @@ func TestSSHArgumentsQuoteRemoteCommand(t *testing.T) {
 	command := args[len(args)-1]
 	command = strings.Replace(command, shellQuote(opts.RemoteBin), "inspect "+shellQuote(opts.RemoteBin), 1)
 	output, err := exec.CommandContext(t.Context(), "sh", "-c",
-		"inspect() { printf '%s\\n' \"$LUX_TRUST_TOKEN\" \"$@\"; }; "+command).Output()
+		"inspect() { printf '%s\\n' \"$@\"; }; "+command).Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = []string{"test'token", opts.RemoteBin, "join", "display.test:443", "--ca-fingerprint", "sha256:pin",
+	want = []string{opts.RemoteBin, "join", "display.test:443", "--token-stdin", "--ca-fingerprint", "sha256:pin",
 		"--ca", "ca+value=", "--dir", opts.RemoteDir, "--host", opts.RemoteHost}
 	if got := strings.Split(strings.TrimSuffix(string(output), "\n"), "\n"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("remote arguments = %q", got)

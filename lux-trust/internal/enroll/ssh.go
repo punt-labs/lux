@@ -3,6 +3,7 @@ package enroll
 import (
 	"context"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"time"
@@ -16,7 +17,7 @@ type SSHOptions struct {
 	RemoteHost  string
 	ConfigFile  string
 	Options     []string
-	run         func(context.Context, []string) ([]byte, error)
+	run         func(context.Context, []string, io.Reader) ([]byte, error)
 }
 
 func (opts SSHOptions) validate() error {
@@ -42,7 +43,7 @@ func (opts SSHOptions) start(ctx context.Context, addr string, info AcceptInfo) 
 		run = runSSH
 	}
 	go func() {
-		stderr, err := run(ctx, opts.args(addr, info))
+		stderr, err := run(ctx, opts.args(addr, info.CAFingerprint, info.CA), strings.NewReader(info.Token+"\n"))
 		if err != nil {
 			msg := strings.TrimSpace(strings.ReplaceAll(string(stderr), info.Token, "[redacted]"))
 			if msg != "" {
@@ -56,8 +57,8 @@ func (opts SSHOptions) start(ctx context.Context, addr string, info AcceptInfo) 
 	return done, cancel
 }
 
-func (opts SSHOptions) args(addr string, info AcceptInfo) []string {
-	args := []string{"-n", "-T", "-o", "ClearAllForwardings=yes", "-o", "ControlPath=none", "-o", "BatchMode=yes"}
+func (opts SSHOptions) args(addr, caFingerprint, ca string) []string {
+	args := []string{"-T", "-o", "ClearAllForwardings=yes", "-o", "ControlPath=none", "-o", "BatchMode=yes", "-o", "StdinNull=no"}
 	if opts.ConfigFile != "" {
 		args = append(args, "-F", opts.ConfigFile)
 	}
@@ -69,8 +70,8 @@ func (opts SSHOptions) args(addr string, info AcceptInfo) []string {
 		bin = "lux-trust"
 	}
 	command := []string{
-		"LUX_TRUST_TOKEN=" + shellQuote(info.Token), shellQuote(bin), "join", shellQuote(addr),
-		"--ca-fingerprint", shellQuote(info.CAFingerprint), "--ca", shellQuote(info.CA),
+		shellQuote(bin), "join", shellQuote(addr), "--token-stdin",
+		"--ca-fingerprint", shellQuote(caFingerprint), "--ca", shellQuote(ca),
 	}
 	if opts.RemoteDir != "" {
 		command = append(command, "--dir", shellQuote(opts.RemoteDir))
@@ -85,8 +86,9 @@ func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
 }
 
-func runSSH(ctx context.Context, args []string) ([]byte, error) {
+func runSSH(ctx context.Context, args []string, input io.Reader) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "ssh", args...)
+	cmd.Stdin = input
 	cmd.WaitDelay = time.Second
 	_, err := cmd.Output()
 	if exit, ok := err.(*exec.ExitError); ok {
