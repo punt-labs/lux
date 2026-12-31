@@ -45,17 +45,32 @@ conflict resolution never pause for approval. Show status inline.
 Rooms organize collaboration; they do not guarantee security isolation.
 \newpage
 \section{Examples and implementation responsibilities}
+\subsection*{Who supplies the Room for a new window?}
+When you click a menu command to open a new window, the Display sends
+the Room visible at the time of your click with the request. Two commands
+in the same Projects menu can do different things:
 \begin{itemize}
-\item A menu entry, connected repository or outside shell has no Room.
-It cannot put a window in whichever Room you happen to be viewing.
-This includes unplaced agents in tmux, external terminals and scripts.
-Return a direct error to the caller: ``No Room assigned. Place this
-client in a Room or launch it from a Room participant.''
-\item Launching Files or Music from a menu places its frame in the
-chosen Room. The applet acts for the window that received the click.
-Its other windows gain nothing. Docking takes that window out;
-undocking into another Room places it there. Switching your view alone
-changes nothing.
+\item \textbf{Start a program.} In Blue, you choose Projects $\to$ lux
+$\to$ OpenCode on Okinos. This is a launcher. No OpenCode process needs
+to be running. The Okinos Hub asks \texttt{luxd-pty} to start OpenCode
+in a new terminal. The terminal opens in Blue, even if you switch to Gold
+before it appears. OpenCode inherits Blue from the terminal.
+\item \textbf{Ask a running client.} Z-Spec Browser is already connected
+to the Hub and has registered a command under Projects. Registration alone
+gives it no Room. Click the command in Blue and the client opens a new
+window in Blue. Its other windows keep their own assignments.
+\end{itemize}
+\textbf{When a client acts on its own,} the Hub uses the client's Room.
+A client in Blue creates its panel in Blue even while you are looking at
+Gold. An unplaced client, such as a script in an outside shell, gets
+``No Room assigned. Place this client in a Room or launch it from a Room
+participant.'' The Hub never substitutes the Room on screen.
+
+\subsection*{What happens to existing windows?}
+\begin{itemize}
+\item A Files or Music window supplies the Room for interaction with
+that window. Dock it and that context becomes None. Undock it in Gold
+and its context becomes Gold.
 \item Dock a terminal and its agent leaves. Move it and the agent moves.
 Its separate windows, drawings, sticky notes and blackboard entries stay
 where they were. A live progress
