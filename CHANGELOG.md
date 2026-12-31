@@ -240,6 +240,10 @@
 
 ### Fixed
 
+- Starting or stopping a second terminal service or a second Hub under your
+  account no longer closes your terminal windows or removes the first Hub's port
+  file. A second terminal service on its own socket is listed apart, as
+  **Terminals (2)**.
 - The Lux window no longer closes and restarts when a floating window comes back
   after more than a minute out of sight, for example in another Room.
 - Double-clicking or dragging past the edge of a terminal that a program had made

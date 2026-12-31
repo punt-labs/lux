@@ -124,3 +124,39 @@ For an isolated foreground instance with its own socket, run:
 ```bash
 uv run --extra terminal luxd-pty --socket /tmp/private-lux-pty/p.sock
 ```
+
+## A Second Lux Under One Account
+
+To run a Lux that shares nothing with your installed one, such as a branch build,
+give it its own home folder and Display socket, and give its Hub its own port.
+From a checkout with its `.venv` built:
+
+```bash
+bin=$PWD/.venv/bin
+mkdir -m 700 /tmp/lux-second /tmp/lux-second/home
+export HOME=/tmp/lux-second/home
+export LUX_SOCKET=/tmp/lux-second/display.sock
+unset LUX_PTY_SOCKET
+
+"$bin"/luxd-hub --port 8499 &
+"$bin"/luxd-pty &
+"$bin"/luxd-display &
+```
+
+| Setting | What it separates |
+|---|---|
+| `HOME` | State under `~/.punt-labs/lux/`: the `hub.port` and `hub.pid` files, `logs/lux.log`, the terminal service's socket, saved window and Room state, and telemetry |
+| `LUX_SOCKET` | The Display's socket, and the pid and lock files beside it |
+| `--port` | The Hub's loopback port; 8430, the default, is your installed Hub's |
+| `unset LUX_PTY_SOCKET` | A shell in a Lux terminal has it set to the installed terminal service, which the second Hub would then forward to |
+
+Run `lux` commands with the same settings. `"$bin"/lux hub status`,
+`"$bin"/lux status`, `"$bin"/lux ping` and `"$bin"/lux terminal status` then
+report the second Lux. Stop it by ending the three processes you started. Do not
+use the `install`, `start`, `stop`, `restart` or `uninstall` commands of
+`lux hub`, `lux display` or `lux terminal` here: they manage your account's one
+set of system services.
+
+A Hub that starts while another Hub with the same `HOME` is running leaves
+`hub.port` and `hub.pid` alone, serves only on its own port, and says so once in
+`lux.log`. Files left by a Hub that crashed are replaced.

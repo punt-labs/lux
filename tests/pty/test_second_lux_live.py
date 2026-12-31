@@ -7,6 +7,7 @@ the second is given a socket of its own.
 
 from __future__ import annotations
 
+import os
 import socket
 from collections.abc import Iterator
 
@@ -102,3 +103,23 @@ def test_a_second_hub_leaves_the_first_hubs_files(
     assert now == published
     log = (state / "logs" / "lux.log").read_text()
     assert log.count("another Hub is running") == 1
+
+
+def test_a_hub_replaces_the_files_a_killed_hub_left(sandbox: Sandbox) -> None:
+    state = sandbox.home / ".punt-labs" / "lux"
+    crashed = HubProcess.with_production_grace(sandbox)
+    crashed.wait_listening()
+    crashed.kill()
+    assert (state / "hub.port").is_file(), "a killed Hub removes nothing"
+    # The system has given the dead Hub's pid to a program that is not a Hub.
+    (state / "hub.pid").write_text(str(os.getpid()))
+    port = _free_port()
+    restarted = HubProcess(sandbox, {}, port=port, label="hub-restarted")
+    try:
+        assert wait_until(
+            lambda: (state / "hub.pid").read_text() == str(restarted.pid),
+            _WINDOWS_SHOWN_S,
+        ), "the new Hub did not publish over the dead one's files"
+        assert (state / "hub.port").read_text() == str(port)
+    finally:
+        restarted.stop()

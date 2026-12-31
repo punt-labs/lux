@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 import os
+import socket
+from collections.abc import Generator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from unittest.mock import patch
+
+import pytest
 
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.kernel.hub_paths import HubPaths
@@ -63,3 +70,70 @@ class TestIsRunning:
             with patch("punt_lux.kernel.hub_paths.os.kill") as kill:
                 assert paths.is_running() is False
             kill.assert_not_called()
+
+
+_HUB_HEALTH = b'{"status": "ok", "sessions": 0}'
+
+
+@contextmanager
+def _answering(body: bytes) -> Generator[int]:
+    """Serve ``body`` to every GET on a loopback port, and yield the port."""
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), _Handler) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            yield server.server_port
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def _published(root: Path, port: int, pid: int) -> HubPaths:
+    paths = HubPaths(root)
+    paths.port_path.write_text(str(port))
+    paths.pid_path.write_text(str(pid))
+    return paths
+
+
+class TestAnotherHubServes:
+    def test_a_live_pid_whose_port_answers_as_a_hub_is_one(self, tmp_path: Path):
+        with _answering(_HUB_HEALTH) as port:
+            paths = _published(tmp_path, port, os.getpid())
+            assert paths.another_hub_serves(1)
+
+    def test_a_live_pid_with_nothing_on_the_port_is_not(self, tmp_path: Path):
+        """The crashed Hub's pid now belongs to another program."""
+        with socket.socket() as unused:
+            unused.bind(("127.0.0.1", 0))  # bound, never listening
+            paths = _published(tmp_path, unused.getsockname()[1], os.getppid())
+            assert not paths.another_hub_serves(1)
+
+    @pytest.mark.parametrize("body", [b"hello", b"[]", b'{"status": "ok"}'])
+    def test_a_port_another_program_took_is_not(self, tmp_path: Path, body: bytes):
+        with _answering(body) as port:
+            paths = _published(tmp_path, port, os.getppid())
+            assert not paths.another_hub_serves(1)
+
+    def test_a_dead_pid_is_not(self, tmp_path: Path):
+        with _answering(_HUB_HEALTH) as port:
+            assert not _published(tmp_path, port, 999999999).another_hub_serves(1)
+
+    def test_the_callers_own_port_is_not(self, tmp_path: Path):
+        with _answering(_HUB_HEALTH) as port:
+            paths = _published(tmp_path, port, os.getpid())
+            assert not paths.another_hub_serves(port)
+
+    def test_a_number_that_is_no_port_is_not(self, tmp_path: Path):
+        paths = _published(tmp_path, 10**20, os.getpid())
+        assert not paths.another_hub_serves(1)
+
+    def test_nothing_published_is_not(self, tmp_path: Path):
+        assert not HubPaths(tmp_path).another_hub_serves(1)
