@@ -46,8 +46,8 @@ what the code does today, read
 - [demo-stack.md](./demo-stack.md) — `make demo-stack`: an isolated Hub and
   Display on a virtual X screen, for checking a branch's pixels and driving
   its interactions.
-- [workspace.md](./workspace.md) — the five Python distributions, including
-  the Files daemon and optional workspace-only test applet; four are published.
+- [workspace.md](./workspace.md) — the three published distributions, how
+  they build, and how their versions are released.
 - [service-lifecycle.md](./service-lifecycle.md) — restart readiness checks,
   launchd recovery and terminal service wiring.
 - [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) — the code of conduct.
@@ -99,7 +99,7 @@ Current — what the code does:
   — the Display's connection thread, which answers the Hub between painted
   frames (PL-2239).
 - [architecture/owned-frame-lifecycle.md](./architecture/owned-frame-lifecycle.md)
-  — the implemented lifecycle of a frame its owner ends.
+  — the proposed lifecycle of a frame its owner ends (PL-2244).
 - [architecture/terminal-lifecycle.md](./architecture/terminal-lifecycle.md) —
   the terminal session lifecycle, namespace and menu.
 - [architecture/claude-wake.md](./architecture/claude-wake.md) — how a click
@@ -110,7 +110,7 @@ Current — what the code does:
   [pdf](./architecture/display-server.pdf) — a Z model of the Display's frame
   handling; refinement tests hold the Display code to it.
 - [architecture/navigation-mockup.html](./architecture/navigation-mockup.html)
-  — a historical mockup of three ways to find a window.
+  — three ways to find a window in the terminal menus.
 - [architecture/workspace-extraction.json](./architecture/workspace-extraction.json)
   — module and import-edge counts for the split into the service and client
   packages.
