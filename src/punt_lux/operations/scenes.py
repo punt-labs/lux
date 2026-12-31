@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.operations.ports import DirtyMarker
+    from punt_lux.operations.room_access import RoomAccess, RoomRequest
     from punt_lux.operations.scene_deps import SceneOperationsDeps
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.patches import UpdateRequest
@@ -57,6 +58,7 @@ class SceneOperations:
     _decoder: WireTreeDecoder
     _installer: SceneInstaller
     _clearer: SceneClearer
+    _rooms: RoomAccess | None
     __slots__ = (
         "_clearer",
         "_decoder",
@@ -64,10 +66,14 @@ class SceneOperations:
         "_hub",
         "_installer",
         "_replicator",
+        "_rooms",
     )
 
-    def __new__(cls, deps: SceneOperationsDeps) -> Self:
+    def __new__(
+        cls, deps: SceneOperationsDeps, rooms: RoomAccess | None = None
+    ) -> Self:
         self = super().__new__(cls)
+        self._rooms = rooms
         self._display = deps.display
         self._replicator = deps.replicator
         self._hub = deps.hub
@@ -93,10 +99,17 @@ class SceneOperations:
 
     def _render(self, request: RenderRequest, scope: Scope) -> SceneShown | OpError:
         """Decode and install ``request`` in the caller's scope."""
+        ticket = self._rooms.begin(scope) if self._rooms else None
+        if isinstance(ticket, OpError):
+            return ticket
         elements = self._decoder.decode(request.elements, scope.connection_id)
         if isinstance(elements, OpError):
-            return elements
-        return self.install(
+            return (
+                ticket.commit(ticket.request_id, lambda: elements)
+                if ticket
+                else elements
+            )
+        return self._install(
             SceneSubmission.of(
                 elements,
                 request.scene_id,
@@ -105,6 +118,7 @@ class SceneOperations:
                 request.show_request(),
             ).pushed(request.push_number()),
             scope=scope,
+            ticket=ticket,
         )
 
     def install(
@@ -118,8 +132,24 @@ class SceneOperations:
         lease: a client that only ever shows is still a client, and stays one for
         as long as it keeps showing.
         """
-        with self._display.arriving_as(scope):
-            return self._installer.install(submission, owner=scope)
+        ticket = self._rooms.begin(scope) if self._rooms else None
+        if isinstance(ticket, OpError):
+            return ticket
+        return self._install(submission, scope, ticket)
+
+    def _install(
+        self, submission: SceneSubmission, scope: Scope, ticket: RoomRequest | None
+    ) -> SceneShown | OpError:
+        def show() -> SceneShown | OpError:
+            with self._display.arriving_as(scope):
+                return self._installer.install(submission, owner=scope)
+
+        rooms = self._rooms
+        if rooms is None or ticket is None:
+            return show()
+        return ticket.commit(
+            ticket.request_id, lambda: rooms.install(scope, submission, show)
+        )
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope
@@ -159,7 +189,9 @@ class SceneOperations:
             return sid
         record: QuarantineRecord | None
         with self._display.write_lock():
-            if not self._display.scene_roots(sid):
+            if not self._display.scene_roots(sid) or (
+                self._rooms and not self._rooms.readable(scope, sid)
+            ):
                 return OpError(
                     code="not_found", reason=f"scene {scene_id!r} is not shown"
                 )

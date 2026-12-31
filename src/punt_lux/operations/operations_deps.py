@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.menu_registry import HubMenuRegistry
     from punt_lux.operations.display_link import ReplicatorLink
     from punt_lux.operations.ports import HubPorts
+    from punt_lux.operations.room_access import RoomAccess
 
 __all__ = ["OperationsDeps"]
 
@@ -55,6 +56,7 @@ class OperationsDeps:
     callback_router: CallbackRouter
     callback_menus: CallbackMenuSource
     ports: HubPorts
+    rooms: RoomAccess | None = None
 
     def concerns(self) -> OperationsConcerns:
         """Wire every concern from injected collaborators, with no singletons."""
@@ -64,7 +66,7 @@ class OperationsDeps:
         deps = SceneOperationsDeps(
             self.display, self.replicator, self.ports.element_factory, self.hub
         )
-        scenes = SceneOperations(deps)
+        scenes = SceneOperations(deps, self.rooms)
         callbacks = CallbackOperations(
             self.lifecycle, self.callback_router, self.replicator
         )
@@ -74,7 +76,9 @@ class OperationsDeps:
         listing = ClientListing(
             self.display, self.clients, self.hub, self.ports.inbox_depth
         )
-        queries = QueryOperations(self.display, self.ports.display_port, listing)
+        queries = QueryOperations(
+            self.display, self.ports.display_port, listing, self.rooms
+        )
         services = ServiceOperations(self.lifecycle, self.clients)
         return OperationsConcerns(
             scenes=scenes,

@@ -26,6 +26,7 @@ from punt_lux.wire.operations.query_scenes import SceneList
 if TYPE_CHECKING:
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.operations.display_port import DisplayPort
+    from punt_lux.operations.room_access import RoomAccess
     from punt_lux.wire.model import Element as WireElement
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
@@ -42,10 +43,15 @@ class QueryOperations:
     _facts: DisplayFactProxy
     _scenes: SceneListing
     _clients: ClientListing
-    __slots__ = ("_clients", "_display", "_facts", "_port", "_scenes")
+    _rooms: RoomAccess | None
+    __slots__ = ("_clients", "_display", "_facts", "_port", "_rooms", "_scenes")
 
     def __new__(
-        cls, display: HubDisplay, port: DisplayPort, clients: ClientListing
+        cls,
+        display: HubDisplay,
+        port: DisplayPort,
+        clients: ClientListing,
+        rooms: RoomAccess | None = None,
     ) -> Self:
         self = super().__new__(cls)
         self._display = display
@@ -53,6 +59,7 @@ class QueryOperations:
         self._facts = DisplayFactProxy(port)
         self._scenes = SceneListing(display, FrameVisibilityProxy(port))
         self._clients = clients
+        self._rooms = rooms
         return self
 
     def inspect_scene(
@@ -64,20 +71,50 @@ class QueryOperations:
         )
         if isinstance(sid, OpError):
             return sid
-        if sid not in self._display.all_scene_ids():
-            return OpError(code="not_found", reason=f"scene {scene_id!r} not found")
+        rooms = self._rooms
+        ticket = rooms.begin(scope) if rooms else None
+        if isinstance(ticket, OpError):
+            return ticket
+        missing = OpError(code="not_found", reason=f"scene {scene_id!r} not found")
+        with self._display.write_lock():
+            if sid not in self._display.all_scene_ids() or (
+                rooms and not rooms.readable(scope, sid)
+            ):
+                return missing
+        geometry = self._facts.facts(str(sid), facts)
+
+        def inspect() -> SceneInspection | OpError:
+            if rooms and not rooms.readable(scope, sid):
+                return missing
+            return SceneInspection(
+                scene_id=scene_id,
+                elements=self._elements(sid),
+                geometry=geometry,
+                quarantine=self._scenes.quarantine_info(sid),
+            )
+
+        return ticket.commit(ticket.request_id, inspect) if ticket else inspect()
+
+    def _elements(self, sid: SceneId) -> list[InspectedElement]:
         # Domain elements are structurally the wire Element (PY-TS-12 bridge).
-        elements = [
+        return [
             self._inspect(cast("WireElement", root))
             for root in self._display.scene_roots(sid)
         ]
-        geometry = self._facts.facts(str(sid), facts)
-        return SceneInspection(
-            scene_id=scene_id,
-            elements=elements,
-            geometry=geometry,
-            quarantine=self._scenes.quarantine_info(sid),
-        )
+
+    def scenes_for(
+        self, scope: Scope | None, facts: InspectScope
+    ) -> SceneList | OpError:
+        """Read only frames still assigned to the caller's Room at delivery."""
+        rooms = self._rooms
+        if rooms is None:
+            return self.list_scenes(facts)
+        if scope is None:
+            return OpError(code="rejected", reason="Room access unavailable")
+        ticket = rooms.begin(scope)
+        if isinstance(ticket, OpError):
+            return ticket
+        return self._scenes.in_room(facts, ticket, rooms, scope)
 
     def list_scenes(self, facts: InspectScope = HUB_ONLY) -> SceneList:
         """List every scene and frame; delegates to :class:`SceneListing`."""
@@ -108,7 +145,7 @@ class QueryOperations:
 
     def display_state(self, scope: Scope) -> DisplayStateSnapshot | OpError:
         """Return the caller's own widget/frame state, proxied over one connection."""
-        return DisplayStateProxy(self._port).snapshot(scope)
+        return DisplayStateProxy(self._port, self._rooms).snapshot(scope)
 
     def _inspect(self, element: WireElement) -> InspectedElement:
         """Return an element's resolved state and recurse into its children."""

@@ -244,9 +244,11 @@ class Operations:
         """Return the caller's own scene tree; ``facts`` adds proxied geometry."""
         return self._queries.inspect_scene(scene_id, scope, facts)
 
-    def list_scenes(self, facts: InspectScope = HUB_ONLY) -> SceneList:
-        """List every live scene and frame; ``facts`` adds proxied visibility."""
-        return self._queries.list_scenes(facts)
+    def list_scenes(
+        self, facts: InspectScope = HUB_ONLY, *, scope: Scope | None = None
+    ) -> SceneList | OpError:
+        """List scenes visible to a transport caller."""
+        return self._queries.scenes_for(scope, facts)
 
     def list_clients(self) -> ClientList:
         """List the Hub's sessions and their scopes."""

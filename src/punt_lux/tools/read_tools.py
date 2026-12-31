@@ -102,14 +102,16 @@ def inspect_scene(
 
 
 @mcp.tool(name="scene_ls")
-def list_scenes(*, want_visibility: bool = False) -> SceneList:
-    """List all active scenes and frames in the Hub's store: scenes (scene_id,
+def list_scenes(*, want_visibility: bool = False) -> SceneList | OpError:
+    """List accessible scenes and frames in the Hub's store: scenes (scene_id,
     element_count, frame_id, owners) and frames (frame_id, title, scene_count,
     scene_ids, layout). Set want_visibility to also report whether the display shows
     each frame on_screen or docked (minimized); that costs a display round trip, so
     otherwise each frame reads not_requested.
     """
-    return _core.OPERATIONS.list_scenes(InspectScope(want_visibility=want_visibility))
+    return _core.OPERATIONS.list_scenes(
+        InspectScope(want_visibility=want_visibility), scope=_core.scope()
+    )
 
 
 @mcp.tool(name="frame_ls")

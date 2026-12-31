@@ -20,13 +20,12 @@ from punt_lux.commands import (
     scene_clear as scene_clear_command,
     scene_clear_all as scene_clear_all_command,
     scene_inspect as scene_inspect_command,
-    scene_ls as scene_ls_command,
     scene_show as scene_show_command,
     scene_table as scene_table_command,
     scene_update as scene_update_command,
     session_ls as session_ls_command,
 )
-from punt_lux.rest.identity import CallerIdentity, OwningScope
+from punt_lux.rest.identity import CallerIdentity, OwningScope, ReadingScope
 from punt_lux.wire.operations import (
     Cleared,
     ClientList,
@@ -196,10 +195,9 @@ class SceneRoutes:
         )
         return self._errors.respond(result)
 
-    def list_scenes(self, identity: CallerIdentity) -> SceneList:
-        """List every live scene and frame from the authoritative store."""
-        result = asyncio.run(scene_ls_command.execute(self._ctx(identity)))
-        return self._errors.respond(result)
+    def list_scenes(self, scope: ReadingScope) -> SceneList:
+        """List scenes and frames visible to this reader."""
+        return self._errors.respond(self._ops.list_scenes(scope=scope))
 
     def inspect_scene(
         self,
