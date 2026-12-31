@@ -80,7 +80,10 @@ class FrameExpiry:
         concurrent re-show from racing the decision.
         """
         now = self._now()
-        return frozenset(fid for fid, dl in self._deadlines.items() if dl <= now)
+        return frozenset(filter(self._due_at(now), self._deadlines))
+
+    def _due_at(self, now: float) -> Callable[[str], bool]:
+        return lambda frame_id: self._deadlines[frame_id] <= now
 
     def seconds_until_next(self) -> float | None:
         """Return the wait until the soonest deadline, or None when none are armed.
