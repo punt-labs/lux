@@ -453,10 +453,12 @@ Allowed without a prompt:
 
 Claude Code asks before running:
 
-- `lux install`, `uninstall`, `enable`, `disable`, and `hook`
+- `lux install`, `uninstall`, and `hook`
 - `lux hub install` and `uninstall`
 - `lux display install`, `uninstall`, and `serve`
-- the Lux MCP `enablement` tool
+
+Turning Lux on or off never asks: `lux enable`, `lux disable`, `/lux enable`,
+`/lux disable` and the Lux MCP `enablement` tool run without a prompt.
 
 `lux hub` and `lux display` `start`, `stop`, `restart`, and `doctor` run without
 a prompt, and so does `lux display mode`.
@@ -466,8 +468,9 @@ Each command is written as a `Bash(<command>:*)` rule, for example
 `lux --version`, does not prompt.
 
 `lux enable` and `lux disable` also remove rules Lux no longer grants:
-`Bash(lux -*)`, `Bash(lux display mode:*)`, and the ask rules for `lux hub` and
-`lux display` `start`, `stop`, `restart` and `doctor`. They act on the settings
+`Bash(lux -*)`, `Bash(lux display mode:*)`, `Bash(lux enable:*)`,
+`Bash(lux disable:*)`, `mcp__plugin_lux_lux__enablement`, and the ask rules for
+`lux hub` and `lux display` `start`, `stop`, `restart` and `doctor`. They act on the settings
 file of the scope they run for (`.claude/settings.local.json` by default,
 `.claude/settings.json` with `--scope project`) and print the rules they
 removed.

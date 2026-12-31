@@ -167,6 +167,10 @@
 
 ### Changed
 
+- Turning Lux on or off no longer makes Claude Code ask for permission, for you
+  or for an agent. If a project still has the old prompts, the next
+  `lux enable` or `lux disable` there removes them and says so. Installing and
+  uninstalling still ask.
 - For contributors: the code-quality gates run `punt-oo-ratchet` 0.19.0. The OO
   baseline is rewritten once, with no source change: `max_params`, the longest
   signature, replaces the average, and `complexity_excess` is counted for each
