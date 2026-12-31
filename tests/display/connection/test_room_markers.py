@@ -1,8 +1,8 @@
 """Tests for RoomMarkers: count exact RGB marker pixels in synthetic PNGs.
 
-Tests cover RGB and opaque RGBA PNGs, neutral background, both markers pass,
-foreign-only failure, and the corner case of expected-plus-exactly-one-foreign
-at the last corner.
+Covers RGB and opaque RGBA PNGs across four scenarios: expected plus
+neutral background, neither marker, foreign only, and exactly one foreign
+pixel in the final corner.  Failure cases assert both counts.
 """
 
 from __future__ import annotations
@@ -14,104 +14,75 @@ from PIL import Image
 
 from tests.display.connection.room_markers import BLUE_MARKER, GOLD_MARKER, RoomMarkers
 
+GOLD = (255, 215, 0)
+BLUE = (0, 0, 255)
+NEUTRAL = (128, 128, 128)
 
-def _png_from_rgba(rgba_tuple: tuple[int, int, int, int]) -> bytes:
-    """Create a minimal opaque PNG from an RGBA tuple and return its bytes."""
-    img = Image.new("RGBA", (1, 1), rgba_tuple)
+
+def _png_2x2(mode: str, pixels: list[tuple[int, int, int]]) -> bytes:
+    """Create a 2x2 opaque PNG from four RGB tuples in the given mode."""
+    img = Image.new(mode, (2, 2))
+    for idx, rgb in enumerate(pixels):
+        color = (*rgb, 255) if mode == "RGBA" else rgb
+        img.putpixel((idx % 2, idx // 2), color)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
 
 
-def _rgb_png_from_rgb(rgb_tuple: tuple[int, int, int]) -> bytes:
-    """Create a minimal opaque RGB PNG from an RGB tuple and return its bytes."""
-    img = Image.new("RGB", (1, 1), rgb_tuple)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue()
+@pytest.mark.parametrize("mode", ["RGB", "RGBA"])
+class TestRoomMarkers:
+    """Scenario tests run against both RGB and opaque RGBA PNGs."""
 
+    def test_expected_plus_neutral_passes(self, mode: str) -> None:
+        """One gold pixel on neutral background passes in both modes."""
+        markers = RoomMarkers(expected=GOLD, foreign=BLUE)
+        png = _png_2x2(mode, [GOLD, NEUTRAL, NEUTRAL, NEUTRAL])
+        markers.assert_only_expected(png)
 
-class TestRoomMarkersRGB:
-    """Tests with pure RGB mode PNGs."""
+    def test_neither_marker_fails(self, mode: str) -> None:
+        """Neutral-only image fails with both counts zero."""
+        markers = RoomMarkers(expected=GOLD, foreign=BLUE)
+        png = _png_2x2(mode, [NEUTRAL] * 4)
+        with pytest.raises(AssertionError, match="expected=0 foreign=0"):
+            markers.assert_only_expected(png)
 
-    def test_expected_plus_neutral_background_passes(self) -> None:
-        """One expected gold pixel on neutral background should pass."""
-        markers = RoomMarkers(expected=(255, 215, 0), foreign=(0, 0, 255))
-        png = _rgb_png_from_rgb((255, 215, 0))  # pure gold
-        markers.assert_only_expected(png)  # should succeed
+    def test_foreign_only_fails(self, mode: str) -> None:
+        """Foreign-only image fails with expected=0 and foreign=4."""
+        markers = RoomMarkers(expected=GOLD, foreign=BLUE)
+        png = _png_2x2(mode, [BLUE] * 4)
+        with pytest.raises(AssertionError, match="expected=0 foreign=4"):
+            markers.assert_only_expected(png)
 
-    def test_foreign_only_fails(self) -> None:
-        """A blue pixel with no expected gold should fail."""
-        markers = RoomMarkers(expected=(255, 215, 0), foreign=(0, 0, 255))
-        png = _rgb_png_from_rgb((0, 0, 255))  # pure blue only
-        with pytest.raises(AssertionError, match="foreign=1"):
-            markers.assert_only_expected(png)  # should fail
-
-    def test_expected_plus_one_foreign_at_last_corner_fails(self) -> None:
-        """Expected=1 + foreign=1 should fail (foreign is not allowed)."""
-        markers = RoomMarkers(expected=(255, 215, 0), foreign=(0, 0, 255))
-        # 2x2 image: 3 gold + 1 blue in last corner
-        img = Image.new("RGB", (2, 2), (255, 215, 0))  # fill with gold
-        # replace last corner (pixel 3) with blue
-        data = list(img.getdata())
-        data[3] = (0, 0, 255)
-        img.putdata(data)
-        buf = io.BytesIO()
-        img.save(buf, format="PNG")
-        png = buf.getvalue()
-        with pytest.raises(AssertionError, match="foreign=1"):
-            markers.assert_only_expected(png)  # should fail
-
-
-class TestRoomMarkersRGBA:
-    """Tests with RGBA mode PNGs (alpha channel is ignored / treated as opaque)."""
-
-    def test_opaque_rgba_with_expected_passes(self) -> None:
-        """One expected gold pixel with full alpha should pass."""
-        markers = RoomMarkers(expected=(255, 215, 0), foreign=(0, 0, 255))
-        png = _png_from_rgba((255, 215, 0, 255))  # gold with full alpha
-        markers.assert_only_expected(png)  # should succeed
-
-    def test_rgba_foreign_only_fails(self) -> None:
-        """A blue pixel with full alpha, no expected gold, should fail."""
-        markers = RoomMarkers(expected=(255, 215, 0), foreign=(0, 0, 255))
-        png = _png_from_rgba((0, 0, 255, 255))  # blue with full alpha
-        with pytest.raises(AssertionError, match="foreign=1"):
-            markers.assert_only_expected(png)  # should fail
-
-    def test_rgba_expected_plus_neutral_passes(self) -> None:
-        """Gold pixel with alpha on neutral background should pass."""
-        markers = RoomMarkers(expected=(255, 215, 0), foreign=(0, 0, 255))
-        # Neutral grey with alpha
-        png = _png_from_rgba((128, 128, 128, 255))
-        # But we need at least one expected pixel; this test just verifies
-        # the RGBA path doesn't crash.  The assert_only_expected will fail
-        # on expected=0, which is expected behaviour for this minimal setup.
-        with pytest.raises(AssertionError, match="expected=0"):
-            markers.assert_only_expected(png)  # expected=0 as no gold pixel
+    def test_one_foreign_in_final_corner_fails(self, mode: str) -> None:
+        """Three gold plus one foreign in the final corner fails."""
+        markers = RoomMarkers(expected=GOLD, foreign=BLUE)
+        png = _png_2x2(mode, [GOLD, GOLD, GOLD, BLUE])
+        with pytest.raises(AssertionError, match="expected=3 foreign=1"):
+            markers.assert_only_expected(png)
 
 
 class TestMarkersConvenienceFunctions:
     """Tests for the pre-defined GOLD_MARKER and BLUE_MARKER helpers."""
 
     def test_gold_marker_detects_gold(self) -> None:
-        """GOLD_MARKERS should accept a gold-only PNG."""
-        png = _rgb_png_from_rgb((255, 215, 0))
-        GOLD_MARKER.assert_only_expected(png)  # should succeed
+        """GOLD_MARKER accepts a gold-only PNG."""
+        png = _png_2x2("RGB", [GOLD] * 4)
+        GOLD_MARKER.assert_only_expected(png)
 
     def test_blue_marker_detects_blue(self) -> None:
-        """BLUE_MARKER should accept a blue-only PNG."""
-        png = _rgb_png_from_rgb((0, 0, 255))
-        BLUE_MARKER.assert_only_expected(png)  # should succeed
+        """BLUE_MARKER accepts a blue-only PNG."""
+        png = _png_2x2("RGB", [BLUE] * 4)
+        BLUE_MARKER.assert_only_expected(png)
 
     def test_gold_marker_foreign_blue_fails(self) -> None:
-        """GOLD_MARKER should reject a blue-only PNG."""
-        png = _rgb_png_from_rgb((0, 0, 255))
-        with pytest.raises(AssertionError, match="foreign=1"):
-            GOLD_MARKER.assert_only_expected(png)  # should fail
+        """GOLD_MARKER rejects a blue-only PNG."""
+        png = _png_2x2("RGB", [BLUE] * 4)
+        with pytest.raises(AssertionError, match="expected=0 foreign=4"):
+            GOLD_MARKER.assert_only_expected(png)
 
     def test_blue_marker_foreign_gold_fails(self) -> None:
-        """BLUE_MARKER should reject a gold-only PNG."""
-        png = _rgb_png_from_rgb((255, 215, 0))
-        with pytest.raises(AssertionError, match="foreign=1"):
-            BLUE_MARKER.assert_only_expected(png)  # should fail
+        """BLUE_MARKER rejects a gold-only PNG."""
+        png = _png_2x2("RGB", [GOLD] * 4)
+        with pytest.raises(AssertionError, match="expected=0 foreign=4"):
+            BLUE_MARKER.assert_only_expected(png)

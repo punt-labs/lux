@@ -32,11 +32,12 @@ class RoomMarkers:
         markers.assert_only_expected(png_bytes)
 
     On success the method returns normally (no return value).
-    On failure it raises ``AssertionError`` with both counts, e.g.
-    ``AssertionError(expected=12, foreign=1)``.
+    On failure it raises ``AssertionError`` whose message carries both
+    counts, e.g. ``expected=12 foreign=1``.
 
     Tiny PNGs can be generated in memory with ``PIL.Image.new`` and
-    ``.tobytes()``.
+    ``Image.save`` into a ``BytesIO`` buffer (``Image.tobytes`` alone
+    yields raw pixel data, not a PNG).
     """
 
     def __init__(self, expected: RGB, foreign: RGB) -> None:
@@ -48,8 +49,7 @@ class RoomMarkers:
 
         Parameters:
             png: raw PNG bytes (RGBA or RGB), produced e.g. by
-                 ``PIL.Image.tobytes()`` or ``PIL.Image.save`` into a
-                 ``BytesIO`` buffer.
+                 ``PIL.Image.save`` into a ``BytesIO`` buffer.
 
         Raises:
             AssertionError: with message
@@ -59,16 +59,19 @@ class RoomMarkers:
         img = Image.open(io.BytesIO(png))
         # Work in RGB so we ignore alpha channel differences.
         rgb_img = img.convert("RGB")
-        data = rgb_img.getdata()  # type: ignore[attr.defined]
+        # ``tobytes`` on an RGB image yields raw R,G,B bytes, three per
+        # pixel in row-major order.  Iterating those avoids the deprecated
+        # ``Image.getdata`` API and keeps the loop fully typed.
+        raw = rgb_img.tobytes()
 
         expected_count = 0
         foreign_count = 0
 
-        for pixel in data:
-            r, g, b = pixel[:3]
-            if (r, g, b) == self.expected:
+        for offset in range(0, len(raw), 3):
+            pixel = (raw[offset], raw[offset + 1], raw[offset + 2])
+            if pixel == self.expected:
                 expected_count += 1
-            elif (r, g, b) == self.foreign:
+            elif pixel == self.foreign:
                 foreign_count += 1
 
         if expected_count == 0 or foreign_count > 0:
