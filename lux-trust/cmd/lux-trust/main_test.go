@@ -111,6 +111,15 @@ func TestCommandBehavior(t *testing.T) {
 		{name: "missing CA pin", args: []string{"install", "bundle.pem"}, err: "ca-fingerprint"},
 		{name: "accept requires host", args: []string{"accept"}, err: "host"},
 		{name: "accept rejects zero data port", args: []string{"accept", "--host", "127.0.0.1", "--port", "0"}, err: "port"},
+		{name: "accept rejects empty SSH destination", args: []string{"accept", "--ssh="}, err: "provide an SSH destination"},
+		{name: "accept rejects leading hyphen in SSH destination", args: []string{"accept", "--host", "127.0.0.1", "--ssh=-V"}, err: "use an SSH destination"},
+		{name: "accept rejects newline in SSH destination", args: []string{"accept", "--host", "127.0.0.1", "--ssh=hub\nother"}, err: "use an SSH destination"},
+		{name: "accept rejects invalid SSH option", args: []string{"accept", "--host", "127.0.0.1", "--ssh=hub", "--ssh-option=Port"}, err: "use key=value"},
+		{name: "accept remote binary requires SSH", args: []string{"accept", "--remote-bin=lux-trust"}, err: "requires --ssh"},
+		{name: "accept remote directory requires SSH", args: []string{"accept", "--remote-dir="}, err: "requires --ssh"},
+		{name: "accept remote host requires SSH", args: []string{"accept", "--remote-host=hub.test"}, err: "requires --ssh"},
+		{name: "accept SSH config requires SSH", args: []string{"accept", "--ssh-config=/dev/null"}, err: "requires --ssh"},
+		{name: "accept extra SSH option requires SSH", args: []string{"accept", "--ssh-option=Port=22"}, err: "requires --ssh"},
 		{name: "join requires token", args: []string{"join", "127.0.0.1:12345"}, err: "token"},
 	}
 	for _, tt := range tests {
@@ -190,6 +199,25 @@ func TestPromptApprovalDefaultsToNo(t *testing.T) {
 		approved, err := promptApproval(strings.NewReader(input), io.Discard, "hub.test", "sha256:test")
 		require.NoError(t, err)
 		assert.False(t, approved)
+	}
+}
+
+func TestJoinTokenStdin(t *testing.T) {
+	t.Setenv("LUX_TRUST_TOKEN", strings.Repeat("b", 64))
+	for _, tt := range []struct {
+		name, input, want string
+		extra             []string
+	}{
+		{name: "valid token reaches pin validation", input: " " + strings.Repeat("a", 64) + " \r\nignored\n", want: "ca-fingerprint"},
+		{name: "empty does not fall back to environment", want: "expected 64 hexadecimal digits"},
+		{name: "conflicting flags", extra: []string{"--token="}, want: "cannot be combined with --token"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := newRoot()
+			cmd.SetArgs(append([]string{"join", "127.0.0.1:12345", "--token-stdin"}, tt.extra...))
+			cmd.SetIn(strings.NewReader(tt.input))
+			require.ErrorContains(t, cmd.ExecuteContext(t.Context()), tt.want)
+		})
 	}
 }
 

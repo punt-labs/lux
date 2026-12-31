@@ -31,6 +31,7 @@ type AcceptOptions struct {
 	Token      string
 	OnReady    func(AcceptInfo) error
 	Approve    func(hostname, csrFingerprint string) (bool, error)
+	SSH        SSHOptions
 }
 
 type AcceptInfo struct {
@@ -72,6 +73,7 @@ type enrollmentHandler struct {
 	token    string
 	approve  func(string, string) (bool, error)
 	done     chan enrollmentOutcome
+	replying atomic.Bool
 	claimed  atomic.Bool
 }
 
@@ -85,6 +87,9 @@ func (s Store) Accept(ctx context.Context, opts AcceptOptions) (result AcceptRes
 	}
 	if opts.Approve == nil {
 		return AcceptResult{}, &ValidationError{"approval", "provide an approval callback"}
+	}
+	if err := opts.SSH.validate(); err != nil {
+		return AcceptResult{}, err
 	}
 	token := opts.Token
 	if token == "" {
@@ -128,14 +133,16 @@ func (s Store) Accept(ctx context.Context, opts AcceptOptions) (result AcceptRes
 		ReadTimeout: 10 * time.Second,
 		IdleTimeout: 10 * time.Second,
 	}
-	return serveEnrollment(ctx, server, listener, handler, opts.OnReady)
+	return serveEnrollment(ctx, server, listener, handler, opts)
 }
 
-func serveEnrollment(ctx context.Context, server *http.Server, listener net.Listener, handler *enrollmentHandler, ready func(AcceptInfo) error) (AcceptResult, error) {
+func serveEnrollment(ctx context.Context, server *http.Server, listener net.Listener, handler *enrollmentHandler, opts AcceptOptions) (AcceptResult, error) {
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.ServeTLS(listener, "", "") }()
 	defer server.Close()
-	if ready != nil {
+	var sshDone <-chan error
+	var stopSSH context.CancelFunc
+	if opts.OnReady != nil || opts.SSH.Destination != "" {
 		addr := listener.Addr().String()
 		_, port, err := net.SplitHostPort(addr)
 		if err != nil {
@@ -144,23 +151,54 @@ func serveEnrollment(ctx context.Context, server *http.Server, listener net.List
 		inviteAddr := net.JoinHostPort(handler.prepared.endpoint.Host, port)
 		pin := handler.prepared.caFingerprint
 		ca := base64.StdEncoding.EncodeToString(handler.prepared.ca.cert.Raw)
-		if err := ready(AcceptInfo{
-			Addr: addr, Token: handler.token, CA: ca, CAFingerprint: pin,
-			JoinCommand: fmt.Sprintf("LUX_TRUST_TOKEN=%s lux-trust join %q --ca-fingerprint %s --ca %s", handler.token, inviteAddr, pin, ca),
-		}); err != nil {
-			return AcceptResult{}, fmt.Errorf("reporting enrollment invitation: %w", err)
+		info := AcceptInfo{Addr: addr, Token: handler.token, CA: ca, CAFingerprint: pin}
+		if opts.SSH.Destination != "" {
+			sshDone, stopSSH = opts.SSH.start(ctx, inviteAddr, info)
+			defer func() {
+				stopSSH()
+				if sshDone != nil {
+					<-sshDone
+				}
+			}()
+		} else {
+			info.JoinCommand = fmt.Sprintf("LUX_TRUST_TOKEN=%s lux-trust join %q --ca-fingerprint %s --ca %s", handler.token, inviteAddr, pin, ca)
+			if err := opts.OnReady(info); err != nil {
+				return AcceptResult{}, fmt.Errorf("reporting enrollment invitation: %w", err)
+			}
 		}
 	}
+	var outcome enrollmentOutcome
+	var sshErr error
 	select {
-	case outcome := <-handler.done:
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		return outcome.result, errors.Join(outcome.err, server.Shutdown(shutdownCtx))
+	case outcome = <-handler.done:
+	case sshErr = <-sshDone:
+		sshDone = nil
+		if !handler.replying.Load() {
+			if sshErr == nil {
+				sshErr = errors.New("SSH exited before completing Hub enrollment")
+			}
+			return AcceptResult{}, sshErr
+		}
+		select {
+		case outcome = <-handler.done:
+		case <-ctx.Done():
+			return AcceptResult{}, errors.Join(sshErr, ctx.Err())
+		}
 	case err := <-stopped:
 		return AcceptResult{}, fmt.Errorf("serving enrollment: %w", err)
 	case <-ctx.Done():
 		return AcceptResult{}, fmt.Errorf("waiting for enrollment: %w", ctx.Err())
 	}
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := errors.Join(outcome.err, server.Shutdown(shutdownCtx)); err != nil {
+		return outcome.result, err
+	}
+	if sshDone != nil {
+		sshErr = <-sshDone
+		sshDone = nil
+	}
+	return outcome.result, sshErr
 }
 
 func (h *enrollmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -185,8 +223,9 @@ func (h *enrollmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	csrPin := fingerprint(csr.Raw)
 	approved, err := h.approve(host, csrPin)
 	if err != nil || !approved {
-		http.Error(w, "Hub enrollment not approved", http.StatusForbidden)
+		h.replying.Store(true)
 		h.done <- enrollmentOutcome{err: errors.Join(errors.New("hub enrollment not approved"), err)}
+		http.Error(w, "Hub enrollment not approved", http.StatusForbidden)
 		return
 	}
 	if err := r.Context().Err(); err != nil {
@@ -196,17 +235,20 @@ func (h *enrollmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ca := h.prepared.ca
 	leaf, err := ca.issue(host, nil, pub, time.Now())
 	if err != nil {
+		h.replying.Store(true)
 		http.Error(w, "could not sign Hub certificate", http.StatusInternalServerError)
 		h.done <- enrollmentOutcome{err: err}
 		return
 	}
 	if err := h.store.publishRemote(r.Context(), h.prepared); err != nil {
+		h.replying.Store(true)
 		http.Error(w, "could not save the Display endpoint", http.StatusInternalServerError)
 		h.done <- enrollmentOutcome{err: err}
 		return
 	}
 	endpoint := h.prepared.endpoint
 	w.Header().Set("Content-Type", "application/json")
+	h.replying.Store(true)
 	err = json.NewEncoder(w).Encode(enrollmentReply{
 		Cert: string(certificatePEM(leaf)), CA: string(certificatePEM(ca.cert.Raw)),
 		DisplayHost: endpoint.Host, DisplayPort: endpoint.Port,

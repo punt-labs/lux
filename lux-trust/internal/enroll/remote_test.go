@@ -8,14 +8,116 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestSSHEnrollment(t *testing.T) {
+	for _, tt := range []struct {
+		name, answer, failure, wantErr string
+	}{
+		{name: "approved", answer: "y\n"},
+		{name: "rejected", answer: "n\n", wantErr: "hub enrollment not approved"},
+		{name: "failed before joining", failure: "connection refused", wantErr: "connection refused"},
+		{name: "exited without joining", failure: "success", wantErr: "SSH exited before completing Hub enrollment"},
+		{name: "failed after signing", answer: "y\n", failure: "remote install failed", wantErr: "remote install failed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			display, hub := NewStore(t.TempDir()), NewStore(t.TempDir())
+			if _, err := display.Local(ctx, "local.test", 19443, "", false); err != nil {
+				t.Fatal(err)
+			}
+			const token = "1111111111111111111111111111111111111111111111111111111111111111"
+			approvals := 0
+			result, err := display.Accept(ctx, AcceptOptions{
+				Host: loopbackHost, Token: token,
+				Approve: func(host, _ string) (bool, error) {
+					approvals++
+					return host == "remote.test" && strings.TrimSpace(tt.answer) == "y", nil
+				},
+				SSH: SSHOptions{Destination: "hub", run: func(ctx context.Context, args []string, input io.Reader) ([]byte, error) {
+					for _, arg := range args {
+						if strings.Contains(arg, token) {
+							t.Error("SSH arguments contain the enrollment token")
+						}
+					}
+					stdin, err := io.ReadAll(input)
+					if err != nil || string(stdin) != token+"\n" {
+						t.Error("SSH stdin did not receive the token line")
+					}
+					if tt.answer == "" {
+						if tt.failure == "success" {
+							return nil, nil
+						}
+						return []byte(tt.failure + " " + token), errors.New("exit status 255")
+					}
+					fields := strings.Fields(strings.ReplaceAll(args[len(args)-1], "'", ""))
+					_, err = hub.Join(ctx, JoinOptions{
+						Addr: fields[2], CAFingerprint: fields[5], CA: fields[7], Token: strings.TrimSpace(string(stdin)), Host: "remote.test",
+					})
+					if err == nil && tt.failure != "" {
+						return []byte(tt.failure), errors.New("exit status 1")
+					}
+					return nil, err
+				}},
+			})
+			if tt.wantErr == "" {
+				if err != nil || result.Hostname != "remote.test" {
+					t.Fatalf("accept = %+v, %v", result, err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tt.wantErr) || strings.Contains(err.Error(), token) {
+				t.Fatalf("did not get expected SSH failure %q or diagnostics contained the invitation token", tt.wantErr)
+			}
+			if tt.answer != "" && approvals != 1 || tt.answer == "" && approvals != 0 {
+				t.Errorf("got %d approvals", approvals)
+			}
+			if tt.answer == "n\n" {
+				for _, name := range []string{hubKey, hubCert, displayFile} {
+					if _, err := os.Stat(hub.path(name)); !os.IsNotExist(err) {
+						t.Errorf("unexpected %s after rejection: %v", name, err)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestSSHArgumentsQuoteRemoteCommand(t *testing.T) {
+	opts := SSHOptions{
+		Destination: "user@hub", RemoteBin: "/with space/lux'trust",
+		RemoteDir: "/some dir/$(echo no)", RemoteHost: "remote.test",
+		ConfigFile: "/dev/null", Options: []string{"Port=2222", "IdentityFile=a,b"},
+	}
+	args := opts.args("display.test:443", "sha256:pin", "ca+value=")
+	want := []string{"-T", "-o", "ClearAllForwardings=yes", "-o", "ControlPath=none", "-o", "BatchMode=yes", "-o", "StdinNull=no",
+		"-F", "/dev/null", "-o", "Port=2222", "-o", "IdentityFile=a,b", "--", "user@hub"}
+	if !reflect.DeepEqual(args[:len(args)-1], want) {
+		t.Fatalf("SSH arguments = %q", args[:len(args)-1])
+	}
+	// Decode the generated command without executing the supplied binary.
+	command := args[len(args)-1]
+	command = strings.Replace(command, shellQuote(opts.RemoteBin), "inspect "+shellQuote(opts.RemoteBin), 1)
+	output, err := exec.CommandContext(t.Context(), "sh", "-c",
+		"inspect() { printf '%s\\n' \"$@\"; }; "+command).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []string{opts.RemoteBin, "join", "display.test:443", "--token-stdin", "--ca-fingerprint", "sha256:pin",
+		"--ca", "ca+value=", "--dir", opts.RemoteDir, "--host", opts.RemoteHost}
+	if got := strings.Split(strings.TrimSuffix(string(output), "\n"), "\n"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("remote arguments = %q", got)
+	}
+}
 
 func TestRemoteEnrollmentPreservesLocalTrust(t *testing.T) {
 	ctx := t.Context()

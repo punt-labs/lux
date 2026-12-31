@@ -1,0 +1,91 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[landscape,margin=15mm]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{SSH enrollment lifecycle}
+\maketitle
+
+The HTTPS handler sends at most one outcome. SSH may exit before a
+request, while the approval callback is waiting, or after a reply
+starts but before the handler publishes its outcome. Model the reply
+marker and observable outcomes, not TLS or OpenSSH internals.
+
+\begin{zed}
+REPLY ::= none | approved | rejected \\
+PROCESS ::= running | exitedok | exitederror \\
+RESULT ::= waiting | success | failure | rejection
+\end{zed}
+
+\begin{zed}
+WAITFORREPLY == 1
+\end{zed}
+
+\begin{schema}{Enrollment}
+reply, delivered : REPLY \\
+ssh : PROCESS \\
+result : RESULT
+\where
+delivered \neq none \implies delivered = reply \\
+result \neq waiting \implies ssh \neq running \\
+result = success \implies delivered = approved \land ssh = exitedok \\
+result = rejection \implies delivered = rejected
+\end{schema}
+
+\begin{schema}{Init}
+Enrollment'
+\where
+reply' = none \land delivered' = none \\
+ssh' = running \land result' = waiting
+\end{schema}
+
+\begin{schema}{StartReply}
+\Delta Enrollment \\
+decision? : REPLY
+\where
+result = waiting \land ssh = running \land reply = none \\
+decision? \neq none \land reply' = decision? \\
+delivered' = delivered \land ssh' = ssh \land result' = result
+\end{schema}
+
+\begin{schema}{Deliver}
+\Delta Enrollment
+\where
+result = waiting \land reply \neq none \land delivered = none \\
+delivered' = reply \land reply' = reply \\
+ssh' = ssh \land result' = result
+\end{schema}
+
+\begin{schema}{ExitSSH}
+\Delta Enrollment \\
+status? : PROCESS
+\where
+ssh = running \land status? \neq running \\
+ssh' = status? \land result' = result \\
+reply' = reply \land delivered' = delivered
+\end{schema}
+
+\begin{schema}{Finish}
+\Delta Enrollment
+\where
+result = waiting \\
+reply' = reply \land delivered' = delivered \\
+(delivered = rejected \land result' = rejection \land ssh' = exitederror) \\
+\lor (delivered = approved \land ssh \neq running \land ssh' = ssh \land
+  ((ssh = exitedok \land result' = success) \lor
+   (ssh = exitederror \land result' = failure))) \\
+\lor (delivered = none \land ssh \neq running \land ssh' = ssh \land
+  (reply = none \lor WAITFORREPLY = 0) \land result' = failure)
+\end{schema}
+
+\begin{schema}{Done}
+\Xi Enrollment
+\where
+result \neq waiting
+\end{schema}
+
+With the marker ignored, the witness is an approved reply followed by
+a successful SSH exit before delivery, incorrectly yielding failure.
+Terminal outcomes stutter. The external process may exit or be killed;
+the model does not prove liveness of an external SSH server.
+
+\end{document}

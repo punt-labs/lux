@@ -4,6 +4,8 @@
 
 ### Added
 
+- Pair a remote Hub from the Display with `lux-trust accept --ssh`: no
+  invitation copy or window switch, one approval, and no SSH tunnel.
 - The optional `lux-test` applet shows live test results beside the Lux terminal.
   Its first runner is pytest. Rerun one failure, all failures, or the original
   run from the results frame.

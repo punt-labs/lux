@@ -22,6 +22,17 @@ func acceptCommand(opts *options) *cobra.Command {
 		Short: "Approve one remote Hub on this Display machine",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			flags := cmd.Flags()
+			if config.SSH.Destination == "" {
+				if flags.Changed("ssh") {
+					return &enroll.ValidationError{Field: "ssh", Message: "provide an SSH destination"}
+				}
+				for _, name := range []string{"remote-bin", "remote-dir", "remote-host", "ssh-config", "ssh-option"} {
+					if flags.Changed(name) {
+						return &enroll.ValidationError{Field: name, Message: "requires --ssh"}
+					}
+				}
+			}
 			store, err := opts.store(cmd)
 			if err != nil {
 				return err
@@ -31,9 +42,11 @@ func acceptCommand(opts *options) *cobra.Command {
 			} else if config.Port == 0 {
 				return &enroll.ValidationError{Field: "port", Message: "use a port in 1-65535"}
 			}
-			config.OnReady = func(info enroll.AcceptInfo) error {
-				_, err := fmt.Fprintf(cmd.ErrOrStderr(), "Run on the remote Hub within 5 minutes:\n  %s\n", info.JoinCommand)
-				return err
+			if config.SSH.Destination == "" {
+				config.OnReady = func(info enroll.AcceptInfo) error {
+					_, err := fmt.Fprintf(cmd.ErrOrStderr(), "Run on the remote Hub within 5 minutes:\n  %s\n", info.JoinCommand)
+					return err
+				}
 			}
 			config.Approve = func(host, fp string) (bool, error) {
 				if approval {
@@ -52,6 +65,12 @@ func acceptCommand(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&config.Host, "host", "", "reachable Display IP address or DNS hostname (required)")
 	cmd.Flags().IntVar(&config.Port, "port", enroll.DefaultDisplayPort, "Display TLS port (uses the local Display port when omitted)")
 	cmd.Flags().IntVar(&config.EnrollPort, "enroll-port", enroll.DefaultEnrollPort, "one-time HTTPS enrollment port (0 for an available port)")
+	cmd.Flags().StringVar(&config.SSH.Destination, "ssh", "", "run join on a Hub reachable by SSH (user@host or alias)")
+	cmd.Flags().StringVar(&config.SSH.RemoteBin, "remote-bin", "lux-trust", "lux-trust executable on the SSH host")
+	cmd.Flags().StringVar(&config.SSH.RemoteDir, "remote-dir", "", "trust directory on the SSH host")
+	cmd.Flags().StringVar(&config.SSH.RemoteHost, "remote-host", "", "Hub DNS hostname on the SSH host")
+	cmd.Flags().StringVar(&config.SSH.ConfigFile, "ssh-config", "", "alternative OpenSSH configuration file")
+	cmd.Flags().StringArrayVar(&config.SSH.Options, "ssh-option", nil, "additional OpenSSH -o key=value option (repeatable)")
 	cmd.Flags().BoolVar(&approval, "yes", false, "approve the first valid request presenting the invitation token without prompting")
 	return cmd
 }
@@ -70,6 +89,7 @@ func promptApproval(input io.Reader, output io.Writer, host, pin string) (bool, 
 
 func joinCommand(opts *options) *cobra.Command {
 	var config enroll.JoinOptions
+	var tokenStdin bool
 	cmd := &cobra.Command{
 		Use:   "join <addr> --ca-fingerprint <sha256:hex> --ca <base64>",
 		Short: "Enroll this Hub using an invitation from the Display",
@@ -83,7 +103,17 @@ func joinCommand(opts *options) *cobra.Command {
 				return &enroll.ValidationError{Field: "host", Message: "use a DNS hostname, not an IP address"}
 			}
 			config.Addr = args[0]
-			if !cmd.Flags().Changed("token") {
+			if tokenStdin {
+				if cmd.Flags().Changed("token") {
+					return &enroll.ValidationError{Field: "token-stdin", Message: "cannot be combined with --token"}
+				}
+				line := bufio.NewScanner(cmd.InOrStdin())
+				if line.Scan() {
+					config.Token = strings.TrimSpace(line.Text())
+				} else if err := line.Err(); err != nil {
+					return fmt.Errorf("reading enrollment token: %w", err)
+				}
+			} else if !cmd.Flags().Changed("token") {
 				config.Token = os.Getenv("LUX_TRUST_TOKEN")
 			}
 			result, err := store.Join(cmd.Context(), config)
@@ -95,6 +125,7 @@ func joinCommand(opts *options) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&config.Token, "token", "", "one-time token (overrides LUX_TRUST_TOKEN)")
+	cmd.Flags().BoolVar(&tokenStdin, "token-stdin", false, "read the one-time token from standard input")
 	cmd.Flags().StringVar(&config.CA, "ca", "", "base64-encoded DER CA certificate from the Display invitation (required)")
 	cmd.Flags().StringVar(&config.CAFingerprint, "ca-fingerprint", "", "CA fingerprint from the Display invitation (required)")
 	cmd.Flags().StringVar(&config.Host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")
