@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -45,7 +46,7 @@ func TestSSHEnrollment(t *testing.T) {
 					approvals++
 					return host == "remote.test" && strings.TrimSpace(tt.answer) == "y", nil
 				},
-				SSH: SSHOptions{Destination: "hub", run: func(ctx context.Context, args []string, input io.Reader) ([]byte, error) {
+				SSH: SSHOptions{Destination: "hub", run: func(ctx context.Context, args []string, input io.Reader, _ io.Writer) ([]byte, error) {
 					for _, arg := range args {
 						if strings.Contains(arg, token) {
 							t.Error("SSH arguments contain the enrollment token")
@@ -116,6 +117,52 @@ func TestSSHArgumentsQuoteRemoteCommand(t *testing.T) {
 		"--ca", "ca+value=", "--dir", opts.RemoteDir, "--host", opts.RemoteHost}
 	if got := strings.Split(strings.TrimSuffix(string(output), "\n"), "\n"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("remote arguments = %q", got)
+	}
+}
+
+func TestSSHArgumentsForwardServiceOptions(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		opts SSHOptions
+		want string
+	}{
+		{name: "no services", opts: SSHOptions{NoServices: true}, want: " --no-services"},
+		{name: "no terminal", opts: SSHOptions{NoTerminal: true}, want: " --no-terminal"},
+		{
+			name: "both opt-outs and quoted Lux path",
+			opts: SSHOptions{NoServices: true, NoTerminal: true, RemoteLuxBin: "/some dir/lux's"},
+			want: " --no-services --no-terminal --lux-bin '/some dir/lux'\"'\"'s'",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			args := tt.opts.args("display.test:443", "sha256:pin", "ca+value=")
+			const join = "'lux-trust' join 'display.test:443' --token-stdin --ca-fingerprint 'sha256:pin' --ca 'ca+value='"
+			if got := args[len(args)-1]; got != join+tt.want {
+				t.Fatalf("remote command = %q, want %q", got, join+tt.want)
+			}
+		})
+	}
+}
+
+func TestSSHReportsRemoteServiceStatus(t *testing.T) {
+	const token = "test-invitation"
+	var output bytes.Buffer
+	opts := SSHOptions{
+		Destination: "hub",
+		Report:      &output,
+		run: func(_ context.Context, _ []string, _ io.Reader, output io.Writer) ([]byte, error) {
+			_, err := io.WriteString(output, "Hub service: skipped (active scenes)\nTerminal service: already running\n"+token+"\n")
+			return nil, err
+		},
+	}
+	done, stop := opts.start(t.Context(), "127.0.0.1:12345", AcceptInfo{Token: token})
+	defer stop()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	const want = "Hub service: skipped (active scenes)\nTerminal service: already running\n[redacted]\n"
+	if got := output.String(); got != want {
+		t.Errorf("SSH report = %q, want %q", got, want)
 	}
 }
 

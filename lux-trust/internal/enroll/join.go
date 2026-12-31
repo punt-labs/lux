@@ -32,9 +32,15 @@ type JoinOptions struct {
 
 type JoinResult struct {
 	InstallResult
-	DisplayHost string `json:"display_host"`
-	DisplayPort int    `json:"display_port"`
-	ConfigPath  string `json:"config_path"`
+	DisplayHost string             `json:"display_host"`
+	DisplayPort int                `json:"display_port"`
+	ConfigPath  string             `json:"config_path"`
+	Services    *ServiceActivation `json:"services,omitempty"`
+}
+
+type ServiceActivation struct {
+	Hub      string `json:"hub"`
+	Terminal string `json:"terminal"`
 }
 
 // Join generates a Hub identity locally and installs it only after verification.

@@ -118,9 +118,14 @@ func TestCommandBehavior(t *testing.T) {
 		{name: "accept remote binary requires SSH", args: []string{"accept", "--remote-bin=lux-trust"}, err: "requires --ssh"},
 		{name: "accept remote directory requires SSH", args: []string{"accept", "--remote-dir="}, err: "requires --ssh"},
 		{name: "accept remote host requires SSH", args: []string{"accept", "--remote-host=hub.test"}, err: "requires --ssh"},
+		{name: "accept no services requires SSH", args: []string{"accept", "--no-services"}, err: "no-services: requires --ssh"},
+		{name: "accept no terminal requires SSH", args: []string{"accept", "--no-terminal"}, err: "no-terminal: requires --ssh"},
+		{name: "accept remote Lux binary requires SSH", args: []string{"accept", "--remote-lux-bin=/some/lux"}, err: "remote-lux-bin: requires --ssh"},
+		{name: "accept rejects empty remote Lux binary", args: []string{"accept", "--ssh=hub", "--remote-lux-bin="}, err: "remote-lux-bin: provide a Lux executable"},
 		{name: "accept SSH config requires SSH", args: []string{"accept", "--ssh-config=/dev/null"}, err: "requires --ssh"},
 		{name: "accept extra SSH option requires SSH", args: []string{"accept", "--ssh-option=Port=22"}, err: "requires --ssh"},
 		{name: "join requires token", args: []string{"join", "127.0.0.1:12345"}, err: "token"},
+		{name: "join rejects empty Lux binary", args: []string{"join", "127.0.0.1:12345", "--lux-bin="}, err: "lux-bin: provide a Lux executable"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

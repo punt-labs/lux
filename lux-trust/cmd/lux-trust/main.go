@@ -45,6 +45,10 @@ type options struct {
 }
 
 func newRoot() *cobra.Command {
+	return newRootWithServiceRunner(runServiceCommand)
+}
+
+func newRootWithServiceRunner(runService serviceRunner) *cobra.Command {
 	opts := &options{dir: os.Getenv("LUX_TRUST_DIR")}
 	root := &cobra.Command{
 		Use:           "lux-trust",
@@ -55,7 +59,7 @@ func newRoot() *cobra.Command {
 	root.PersistentFlags().StringVar(&opts.dir, "dir", opts.dir, "trust directory (default: LUX_TRUST_DIR or ~/.punt-labs/lux/direct)")
 	root.PersistentFlags().BoolVar(&opts.json, "json", false, "print command results as JSON")
 	root.AddCommand(initCommand(opts), localCommand(opts), requestCommand(opts), approveCommand(opts), installCommand(opts), versionCommand(opts))
-	root.AddCommand(acceptCommand(opts), joinCommand(opts))
+	root.AddCommand(acceptCommand(opts), joinCommand(opts, runService))
 	return root
 }
 
