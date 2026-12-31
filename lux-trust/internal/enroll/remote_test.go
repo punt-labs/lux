@@ -141,7 +141,7 @@ func TestSSHArgumentsForwardServiceOptions(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			args := tt.opts.args("display.test:443", "sha256:pin", "ca+value=")
-			const join = `PATH="${PATH:+$PATH:}$HOME/.local/bin" 'lux-trust' join 'display.test:443' --token-stdin --ca-fingerprint 'sha256:pin' --ca 'ca+value='`
+			const join = `/bin/sh -c 'PATH="${PATH:+$PATH:}$HOME/.local/bin" exec lux-trust "$@"' sh join 'display.test:443' --token-stdin --ca-fingerprint 'sha256:pin' --ca 'ca+value='`
 			if got := args[len(args)-1]; got != join+tt.want {
 				t.Fatalf("remote command = %q, want %q", got, join+tt.want)
 			}
@@ -155,7 +155,7 @@ func TestSSHRemoteBinLookup(t *testing.T) {
 	if err := os.MkdirAll(local, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	script := []byte("#!/bin/sh\nprintf '%s\\n' \"$0\" \"$PATH\"\n")
+	script := []byte("#!/bin/sh\nprintf '%s\\n' \"$0\" \"$PATH\" \"$@\"\n")
 	installed := filepath.Join(local, "lux-trust")
 	override := filepath.Join(home, "custom lux'trust")
 	for _, path := range []string{installed, override} {
@@ -164,21 +164,34 @@ func TestSSHRemoteBinLookup(t *testing.T) {
 		}
 	}
 	const path = "/no-lux-in-path"
-	for _, tt := range []struct {
+	cases := []struct {
 		name, remoteBin, path, wantBin, wantPath string
 	}{
 		{"empty uses fallback", "", path, installed, path + ":" + local},
 		{"CLI default uses fallback", "lux-trust", path, installed, path + ":" + local},
 		{"empty PATH uses fallback without current directory", "lux-trust", "", installed, local},
 		{"explicit override keeps PATH", override, path, override, path},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			args := (SSHOptions{RemoteBin: tt.remoteBin}).args("display.test:443", "sha256:pin", "ca+value=")
-			cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", args[len(args)-1])
-			cmd.Env = []string{"HOME=" + home, "PATH=" + tt.path}
-			got, err := cmd.CombinedOutput()
-			if want := tt.wantBin + "\n" + tt.wantPath + "\n"; err != nil || string(got) != want {
-				t.Fatalf("remote executable = %q, %v; want %q", got, err, want)
+	}
+	for _, shell := range []string{"sh", "fish"} {
+		t.Run(shell, func(t *testing.T) {
+			bin, err := exec.LookPath(shell)
+			if err != nil {
+				t.Skipf("%s not installed: %v", shell, err)
+			}
+			for _, tt := range cases {
+				if shell == "fish" && tt.path == "" {
+					continue
+				}
+				t.Run(tt.name, func(t *testing.T) {
+					args := (SSHOptions{RemoteBin: tt.remoteBin}).args("display.test:443", "sha256:pin", "ca+value=")
+					cmd := exec.CommandContext(t.Context(), bin, "-c", args[len(args)-1])
+					cmd.Env = []string{"HOME=" + home, "PATH=" + tt.path, "XDG_CONFIG_HOME=" + home}
+					got, err := cmd.CombinedOutput()
+					want := tt.wantBin + "\n" + tt.wantPath + "\njoin\ndisplay.test:443\n--token-stdin\n--ca-fingerprint\nsha256:pin\n--ca\nca+value=\n"
+					if err != nil || string(got) != want {
+						t.Fatalf("remote executable = %q, %v; want %q", got, err, want)
+					}
+				})
 			}
 		})
 	}

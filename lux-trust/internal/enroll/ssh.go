@@ -81,11 +81,12 @@ func (opts SSHOptions) args(addr, caFingerprint, ca string) []string {
 	bin := opts.RemoteBin
 	var command []string
 	if bin == "" || bin == "lux-trust" {
-		bin = "lux-trust"
-		command = append(command, `PATH="${PATH:+$PATH:}$HOME/.local/bin"`)
+		command = []string{"/bin/sh", "-c", shellQuote(`PATH="${PATH:+$PATH:}$HOME/.local/bin" exec lux-trust "$@"`), "sh"}
+	} else {
+		command = []string{shellQuote(bin)}
 	}
 	command = append(command,
-		shellQuote(bin), "join", shellQuote(addr), "--token-stdin",
+		"join", shellQuote(addr), "--token-stdin",
 		"--ca-fingerprint", shellQuote(caFingerprint), "--ca", shellQuote(ca),
 	)
 	if opts.RemoteDir != "" {
