@@ -10,15 +10,15 @@ from typing import TYPE_CHECKING
 
 from typer.testing import CliRunner
 
-from punt_lux.build.pytest_command import PytestCommand
-from punt_lux.build.results import BuildState, PytestLineParser, TestRecord as Record
-from punt_lux.build.runner import BuildRunner
-from punt_lux.build.scene import BuildScene
-from punt_lux.cli.__main__ import app
 from punt_lux.client.facade import LuxClient
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
+from punt_lux_test.cli import app
+from punt_lux_test.pytest_command import PytestCommand
+from punt_lux_test.results import BuildState, PytestLineParser, TestRecord as Record
+from punt_lux_test.runner import BuildRunner
+from punt_lux_test.scene import BuildScene
 
 if TYPE_CHECKING:
     import pytest
@@ -144,11 +144,10 @@ def test_build_cli_passes_arguments_and_preserves_exit_status(
             assert once
             return 5
 
-    monkeypatch.setattr("punt_lux.cli.build.BuildRunner", Runner)
+    monkeypatch.setattr("punt_lux_test.cli.BuildRunner", Runner)
     result = CliRunner().invoke(
         app,
         [
-            "build",
             "--frame-id",
             "custom",
             "--title",

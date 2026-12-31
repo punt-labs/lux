@@ -6,15 +6,11 @@ import asyncio
 import os
 import shutil
 import sys
-from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from punt_lux.build.results import BuildState
-from punt_lux.build.runner import BuildRunner
-from punt_lux.build.scene import BuildScene
 from punt_lux.client.facade import LuxClient
 from punt_lux.display import RenderLoop
 from punt_lux.display.connection.outbound import Interaction
@@ -36,6 +32,8 @@ from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations.inspect_scope import HUB_ONLY
 from punt_lux.wire.operations.query_inspection import SceneInspection
+from punt_lux_test.results import BuildState
+from punt_lux_test.scene import BuildScene
 from tests.client.test_ws_e2e import _running_luxd
 from tests.display.inline_connections import feed, identify
 from tests.display.test_frame_origin_rooms import _Imgui
@@ -105,19 +103,17 @@ def test_repair():
     paths = HubPaths()
     paths.prepare()
     with _running_luxd() as port:
-
-        def read_port(_paths: HubPaths) -> int:
-            return port
-
-        monkeypatch.setattr(HubPaths, "read_port", read_port)
+        paths.port_path.write_text(str(port))
         client = LuxClient.for_identity(
             ClientIdentity(kind="app", name=_FRAME, friendly="Build Results")
         )
         rig = InProcessLoop.start()
-        task = asyncio.create_task(
-            BuildRunner(_FRAME, "Build Results", ("test_build_fixture.py",)).run(
-                once=False
-            )
+        applet = await asyncio.create_subprocess_exec(
+            str(scripts / "lux-test"),
+            "--frame-id",
+            _FRAME,
+            "--",
+            "test_build_fixture.py",
         )
         try:
             await _wait_for_summary(client, "RUNNING  |  1 passed")
@@ -141,9 +137,9 @@ def test_repair():
             assert scene_id in hub_display.live_scene_ids()
             assert rig.holds_frame(scene_id)
         finally:
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+            if applet.returncode is None:
+                applet.kill()
+            await applet.wait()
             await client.scene.clear(_FRAME)
             rig.close()
 

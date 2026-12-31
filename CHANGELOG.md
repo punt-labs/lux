@@ -4,8 +4,9 @@
 
 ### Added
 
-- `lux build` shows live pytest results beside the Lux terminal running the
-  tests. Rerun one failure, all failures, or the original run from the frame.
+- The optional `lux-test` applet shows live test results beside the Lux terminal.
+  Its first runner is pytest. Rerun one failure, all failures, or the original
+  run from the results frame.
 - Open web links from a terminal. Hold Ctrl (Cmd on macOS) and point at an
   address to underline it; click to open it in your browser. It works inside
   programs that take the mouse, such as Claude Code, and for links a program

@@ -5,11 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.operations.render import FrameFlags, FrameSpec, RenderRequest
+from punt_lux_test.results import BuildState, TestRecord
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-
-    from punt_lux.build.results import BuildState, TestRecord
 
 type Element = dict[str, object]
 

@@ -66,7 +66,12 @@ def _manifests(root: Path) -> list[Path]:
         root / "pyproject.toml",
         *(
             root / "packages" / name / "pyproject.toml"
-            for name in ("punt-lux-client", "punt-service", "punt-lux-files")
+            for name in (
+                "punt-lux-client",
+                "punt-service",
+                "punt-lux-files",
+                "punt-lux-test",
+            )
         ),
     ]
     for index, path in enumerate(paths):
@@ -74,6 +79,8 @@ def _manifests(root: Path) -> list[Path]:
         text = '[project]\nversion = "1.2.3"\n'
         if index in (0, 3):
             text += 'dependencies = ["punt-lux-client==1.2.3", "punt-service==1.2.3"]\n'
+        elif index == 4:
+            text += 'dependencies = ["punt-lux-client==1.2.3"]\n'
         path.write_text(text)
     return paths
 

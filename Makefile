@@ -2,6 +2,7 @@ LUX_SOURCES = --namespace punt_lux src/punt_lux packages/punt-lux-client/src/pun
 SERVICE_ROOT = packages/punt-service/src/punt_service
 SERVICE_SOURCES = --namespace punt_service $(SERVICE_ROOT)
 FILES_SOURCES = --namespace punt_lux_files packages/punt-lux-files/src/punt_lux_files
+TEST_APPLET_SOURCES = --namespace punt_lux_test packages/punt-lux-test/src/punt_lux_test
 PYTHON_SOURCES = src packages
 
 .PHONY: sync-workspace-version
@@ -220,21 +221,25 @@ check-oo: ## OO ratchet — must improve over baseline, never regress
 	uv run --extra display oo-ratchet oo check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 	uv run --extra display oo-ratchet oo check $(SERVICE_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 	uv run --extra display oo-ratchet oo check $(FILES_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet oo check $(TEST_APPLET_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 
 update-oo: ## Update OO baseline after improvements (stage .punt-labs/oo-ratchet/oo-baseline.json and .punt-labs/oo-ratchet/oo-audit.jsonl)
 	uv run --extra display oo-ratchet oo update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet oo update $(SERVICE_SOURCES)
 	uv run --extra display oo-ratchet oo update $(FILES_SOURCES)
+	uv run --extra display oo-ratchet oo update $(TEST_APPLET_SOURCES)
 
 check-suppressions: ## Suppression ratchet — count must not increase
 	uv run --extra display oo-ratchet suppressions check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 	uv run --extra display oo-ratchet suppressions check $(FILES_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet suppressions check $(TEST_APPLET_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 
 update-suppressions: ## Update suppression baseline
 	uv run --extra display oo-ratchet suppressions update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
 	uv run --extra display oo-ratchet suppressions check $(FILES_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(TEST_APPLET_SOURCES)
 
 check-plugin-surface: ## Verify the plugin/ surface resolves entirely inside itself
 	scripts/check-plugin-surface.sh
@@ -264,11 +269,13 @@ check-coupling: ## Coupling ratchet — must not regress against .punt-labs/oo-r
 	uv run --extra display oo-ratchet coupling check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 	uv run --extra display oo-ratchet coupling check $(SERVICE_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 	uv run --extra display oo-ratchet coupling check $(FILES_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
+	uv run --extra display oo-ratchet coupling check $(TEST_APPLET_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 
 update-coupling: ## Update coupling baseline
 	uv run --extra display oo-ratchet coupling update $(LUX_SOURCES)
 	uv run --extra display oo-ratchet coupling update $(SERVICE_SOURCES)
 	uv run --extra display oo-ratchet coupling update $(FILES_SOURCES)
+	uv run --extra display oo-ratchet coupling update $(TEST_APPLET_SOURCES)
 
 export FILES REASON
 bless-coupling: override FILES := $(value FILES)
@@ -279,6 +286,7 @@ bless-coupling: ## Bounded coupling bless (FILES=src/punt_lux/a.py,src/punt_lux/
 		case "/$$file" in \
 			*/$(SERVICE_ROOT)/*) set -- $(SERVICE_SOURCES) ;; \
 			*/packages/punt-lux-files/*) set -- $(FILES_SOURCES) ;; \
+			*/packages/punt-lux-test/*) set -- $(TEST_APPLET_SOURCES) ;; \
 			*) set -- $(LUX_SOURCES) ;; \
 		esac; \
 		uv run --extra display oo-ratchet coupling rebaseline "$$@" --file "$$file" --reason "$$REASON" || status=1; \

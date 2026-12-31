@@ -133,8 +133,11 @@ everything an agent can ask Lux to do.
 
 ## Setup
 
-From a Lux terminal in a project with `pytest` on its PATH, run
-`lux build -- tests/` to see live test results in a separate frame in the same
+**Optional: live test results.** Install the standalone `lux-test` applet on
+the machine that runs the tests (from this workspace: `uv sync --extra display`;
+outside the workspace, install a built `punt-lux-test` wheel). It is not part of
+the core Lux install. Pytest is the first supported runner and must be on PATH.
+From a Lux terminal, run `lux-test -- tests/` to see live results in the same
 Room. If the terminal belongs to a connected remote Hub, the tests and reruns
 run on that machine. Click **Rerun** beside a failed test, **Rerun Failed**, or
 **Rerun All**. Each terminal gets its own results frame unless you override the

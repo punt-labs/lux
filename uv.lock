@@ -14,6 +14,7 @@ members = [
     "punt-lux",
     "punt-lux-client",
     "punt-lux-files",
+    "punt-lux-test",
     "punt-service",
 ]
 
@@ -1640,6 +1641,7 @@ dev = [
     { name = "markdown" },
     { name = "mypy" },
     { name = "punt-lux-files" },
+    { name = "punt-lux-test" },
     { name = "punt-oo-ratchet" },
     { name = "pyright" },
     { name = "pytest" },
@@ -1695,6 +1697,7 @@ dev = [
     { name = "markdown", specifier = "==3.11.4" },
     { name = "mypy", specifier = ">=1.18.1" },
     { name = "punt-lux-files", editable = "packages/punt-lux-files" },
+    { name = "punt-lux-test", editable = "packages/punt-lux-test" },
     { name = "punt-oo-ratchet", specifier = "==0.19.0" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pytest", specifier = ">=8.4.2" },
@@ -1741,6 +1744,21 @@ dependencies = [
 requires-dist = [
     { name = "punt-lux-client", editable = "packages/punt-lux-client" },
     { name = "punt-service", editable = "packages/punt-service" },
+]
+
+[[package]]
+name = "punt-lux-test"
+version = "0.41.0"
+source = { editable = "packages/punt-lux-test" }
+dependencies = [
+    { name = "punt-lux-client" },
+    { name = "typer" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "punt-lux-client", editable = "packages/punt-lux-client" },
+    { name = "typer", specifier = ">=0.15.0,<1" },
 ]
 
 [[package]]

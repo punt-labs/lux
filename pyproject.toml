@@ -91,6 +91,7 @@ dev = [
     "httpx>=0.28,<1",
     # Installed for development; the published punt-lux does not depend on it.
     "punt-lux-files",
+    "punt-lux-test",
     "punt-oo-ratchet==0.19.0",
     "ruff>=0.13.0",
     "mypy>=1.18.1",
@@ -140,12 +141,14 @@ namespace = true
 members = [
     "packages/punt-lux-client",
     "packages/punt-lux-files",
+    "packages/punt-lux-test",
     "packages/punt-service",
 ]
 
 [tool.uv.sources]
 punt-lux-client = { workspace = true }
 punt-lux-files = { workspace = true }
+punt-lux-test = { workspace = true }
 punt-service = { workspace = true }
 
 [tool.oo-ratchet.coupling]
@@ -303,7 +306,7 @@ skip-magic-trailing-comma = false
 line-ending = "auto"
 
 [tool.ruff.lint.isort]
-known-first-party = ["punt_lux", "punt_lux_files", "punt_service"]
+known-first-party = ["punt_lux", "punt_lux_files", "punt_lux_test", "punt_service"]
 combine-as-imports = true
 
 [tool.mypy]
@@ -312,6 +315,7 @@ mypy_path = [
     "src",
     "packages/punt-lux-client/src",
     "packages/punt-lux-files/src",
+    "packages/punt-lux-test/src",
     "packages/punt-service/src",
 ]
 explicit_package_bases = true
@@ -373,6 +377,7 @@ extraPaths = [
     "src",
     "packages/punt-lux-client/src",
     "packages/punt-lux-files/src",
+    "packages/punt-lux-test/src",
     "packages/punt-service/src",
 ]
 reportMissingTypeStubs = false

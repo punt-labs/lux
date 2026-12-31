@@ -7,11 +7,14 @@ from typing import Annotated
 
 import typer
 
-from punt_lux.build.runner import BuildDisplayError, BuildRunner
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux_test.runner import BuildDisplayError, BuildRunner
+
+app = typer.Typer(add_completion=False)
 
 
-def build(
+@app.command(context_settings={"allow_extra_args": True})
+def run(
     ctx: typer.Context,
     *,
     frame_id: Annotated[
@@ -29,3 +32,8 @@ def build(
     except KeyboardInterrupt as exc:
         raise typer.Exit(code=130) from exc
     raise typer.Exit(code=code)
+
+
+def main() -> None:
+    """Start the standalone test-results applet."""
+    app()

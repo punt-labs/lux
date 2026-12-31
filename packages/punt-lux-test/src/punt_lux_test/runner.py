@@ -7,14 +7,14 @@ import os
 from contextlib import suppress
 from typing import TYPE_CHECKING, Self, cast, final
 
-from punt_lux.build.pytest_command import PytestCommand
-from punt_lux.build.results import BuildState
-from punt_lux.build.scene import BuildScene
 from punt_lux.client.facade import LuxClient
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.patches import UpdateRequest
+from punt_lux_test.pytest_command import PytestCommand
+from punt_lux_test.results import BuildState
+from punt_lux_test.scene import BuildScene
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
