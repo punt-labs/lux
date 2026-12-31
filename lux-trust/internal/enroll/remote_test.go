@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -45,7 +46,7 @@ func TestSSHEnrollment(t *testing.T) {
 					approvals++
 					return host == "remote.test" && strings.TrimSpace(tt.answer) == "y", nil
 				},
-				SSH: SSHOptions{Destination: "hub", run: func(ctx context.Context, args []string, input io.Reader) ([]byte, error) {
+				SSH: SSHOptions{Destination: "hub", run: func(ctx context.Context, args []string, input io.Reader, _ io.Writer) ([]byte, error) {
 					for _, arg := range args {
 						if strings.Contains(arg, token) {
 							t.Error("SSH arguments contain the enrollment token")
@@ -61,9 +62,14 @@ func TestSSHEnrollment(t *testing.T) {
 						}
 						return []byte(tt.failure + " " + token), errors.New("exit status 255")
 					}
-					fields := strings.Fields(strings.ReplaceAll(args[len(args)-1], "'", ""))
+					_, join, ok := strings.Cut(args[len(args)-1], " join ")
+					fields := strings.Fields(strings.ReplaceAll(join, "'", ""))
+					if !ok || len(fields) != 6 {
+						t.Errorf("unexpected remote join command: %q", args[len(args)-1])
+						return nil, errors.New("cannot decode remote join command")
+					}
 					_, err = hub.Join(ctx, JoinOptions{
-						Addr: fields[2], CAFingerprint: fields[5], CA: fields[7], Token: strings.TrimSpace(string(stdin)), Host: "remote.test",
+						Addr: fields[0], CAFingerprint: fields[3], CA: fields[5], Token: strings.TrimSpace(string(stdin)), Host: "remote.test",
 					})
 					if err == nil && tt.failure != "" {
 						return []byte(tt.failure), errors.New("exit status 1")
@@ -116,6 +122,100 @@ func TestSSHArgumentsQuoteRemoteCommand(t *testing.T) {
 		"--ca", "ca+value=", "--dir", opts.RemoteDir, "--host", opts.RemoteHost}
 	if got := strings.Split(strings.TrimSuffix(string(output), "\n"), "\n"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("remote arguments = %q", got)
+	}
+}
+
+func TestSSHArgumentsForwardServiceOptions(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		opts SSHOptions
+		want string
+	}{
+		{name: "no services", opts: SSHOptions{NoServices: true}, want: " --no-services"},
+		{name: "no terminal", opts: SSHOptions{NoTerminal: true}, want: " --no-terminal"},
+		{
+			name: "both opt-outs and quoted Lux path",
+			opts: SSHOptions{NoServices: true, NoTerminal: true, RemoteLuxBin: "/some dir/lux's"},
+			want: " --no-services --no-terminal --lux-bin '/some dir/lux'\"'\"'s'",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			args := tt.opts.args("display.test:443", "sha256:pin", "ca+value=")
+			const join = `/bin/sh -c 'PATH="${PATH:+$PATH:}$HOME/.local/bin" exec lux-trust "$@"' sh join 'display.test:443' --token-stdin --ca-fingerprint 'sha256:pin' --ca 'ca+value='`
+			if got := args[len(args)-1]; got != join+tt.want {
+				t.Fatalf("remote command = %q, want %q", got, join+tt.want)
+			}
+		})
+	}
+}
+
+func TestSSHRemoteBinLookup(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home with spaces")
+	local := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(local, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	script := []byte("#!/bin/sh\nprintf '%s\\n' \"$0\" \"$PATH\" \"$@\"\n")
+	installed := filepath.Join(local, "lux-trust")
+	override := filepath.Join(home, "custom lux'trust")
+	for _, path := range []string{installed, override} {
+		if err := os.WriteFile(path, script, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const path = "/no-lux-in-path"
+	cases := []struct {
+		name, remoteBin, path, wantBin, wantPath string
+	}{
+		{"empty uses fallback", "", path, installed, path + ":" + local},
+		{"CLI default uses fallback", "lux-trust", path, installed, path + ":" + local},
+		{"empty PATH uses fallback without current directory", "lux-trust", "", installed, local},
+		{"explicit override keeps PATH", override, path, override, path},
+	}
+	for _, shell := range []string{"sh", "fish"} {
+		t.Run(shell, func(t *testing.T) {
+			bin, err := exec.LookPath(shell)
+			if err != nil {
+				t.Skipf("%s not installed: %v", shell, err)
+			}
+			for _, tt := range cases {
+				if shell == "fish" && tt.path == "" {
+					continue
+				}
+				t.Run(tt.name, func(t *testing.T) {
+					args := (SSHOptions{RemoteBin: tt.remoteBin}).args("display.test:443", "sha256:pin", "ca+value=")
+					cmd := exec.CommandContext(t.Context(), bin, "-c", args[len(args)-1])
+					cmd.Env = []string{"HOME=" + home, "PATH=" + tt.path, "XDG_CONFIG_HOME=" + home}
+					got, err := cmd.CombinedOutput()
+					want := tt.wantBin + "\n" + tt.wantPath + "\njoin\ndisplay.test:443\n--token-stdin\n--ca-fingerprint\nsha256:pin\n--ca\nca+value=\n"
+					if err != nil || string(got) != want {
+						t.Fatalf("remote executable = %q, %v; want %q", got, err, want)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestSSHReportsRemoteServiceStatus(t *testing.T) {
+	const token = "test-invitation"
+	var output bytes.Buffer
+	opts := SSHOptions{
+		Destination: "hub",
+		Report:      &output,
+		run: func(_ context.Context, _ []string, _ io.Reader, output io.Writer) ([]byte, error) {
+			_, err := io.WriteString(output, "Hub service: skipped (active scenes)\nTerminal service: already running\n"+token+"\n")
+			return nil, err
+		},
+	}
+	done, stop := opts.start(t.Context(), "127.0.0.1:12345", AcceptInfo{Token: token})
+	defer stop()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	const want = "Hub service: skipped (active scenes)\nTerminal service: already running\n[redacted]\n"
+	if got := output.String(); got != want {
+		t.Errorf("SSH report = %q, want %q", got, want)
 	}
 }
 

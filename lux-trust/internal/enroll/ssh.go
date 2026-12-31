@@ -1,7 +1,9 @@
 package enroll
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -11,13 +13,17 @@ import (
 )
 
 type SSHOptions struct {
-	Destination string
-	RemoteBin   string
-	RemoteDir   string
-	RemoteHost  string
-	ConfigFile  string
-	Options     []string
-	run         func(context.Context, []string, io.Reader) ([]byte, error)
+	Destination  string
+	RemoteBin    string
+	RemoteDir    string
+	RemoteHost   string
+	RemoteLuxBin string
+	NoServices   bool
+	NoTerminal   bool
+	ConfigFile   string
+	Options      []string
+	Report       io.Writer
+	run          func(context.Context, []string, io.Reader, io.Writer) ([]byte, error)
 }
 
 func (opts SSHOptions) validate() error {
@@ -39,17 +45,24 @@ func (opts SSHOptions) start(ctx context.Context, addr string, info AcceptInfo) 
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)
 	run := opts.run
+	var output bytes.Buffer
 	if run == nil {
 		run = runSSH
 	}
 	go func() {
-		stderr, err := run(ctx, opts.args(addr, info.CAFingerprint, info.CA), strings.NewReader(info.Token+"\n"))
+		stderr, err := run(ctx, opts.args(addr, info.CAFingerprint, info.CA), strings.NewReader(info.Token+"\n"), &output)
 		if err != nil {
 			msg := strings.TrimSpace(strings.ReplaceAll(string(stderr), info.Token, "[redacted]"))
 			if msg != "" {
 				err = fmt.Errorf("SSH enrollment failed: %w: %s", err, msg)
 			} else {
 				err = fmt.Errorf("SSH enrollment failed: %w", err)
+			}
+		}
+		if opts.Report != nil && output.Len() != 0 {
+			report := strings.ReplaceAll(output.String(), info.Token, "[redacted]")
+			if _, writeErr := io.WriteString(opts.Report, report); writeErr != nil {
+				err = errors.Join(err, fmt.Errorf("reporting SSH enrollment result: %w", writeErr))
 			}
 		}
 		done <- err
@@ -66,18 +79,30 @@ func (opts SSHOptions) args(addr, caFingerprint, ca string) []string {
 		args = append(args, "-o", option)
 	}
 	bin := opts.RemoteBin
-	if bin == "" {
-		bin = "lux-trust"
+	var command []string
+	if bin == "" || bin == "lux-trust" {
+		command = []string{"/bin/sh", "-c", shellQuote(`PATH="${PATH:+$PATH:}$HOME/.local/bin" exec lux-trust "$@"`), "sh"}
+	} else {
+		command = []string{shellQuote(bin)}
 	}
-	command := []string{
-		shellQuote(bin), "join", shellQuote(addr), "--token-stdin",
+	command = append(command,
+		"join", shellQuote(addr), "--token-stdin",
 		"--ca-fingerprint", shellQuote(caFingerprint), "--ca", shellQuote(ca),
-	}
+	)
 	if opts.RemoteDir != "" {
 		command = append(command, "--dir", shellQuote(opts.RemoteDir))
 	}
 	if opts.RemoteHost != "" {
 		command = append(command, "--host", shellQuote(opts.RemoteHost))
+	}
+	if opts.NoServices {
+		command = append(command, "--no-services")
+	}
+	if opts.NoTerminal {
+		command = append(command, "--no-terminal")
+	}
+	if opts.RemoteLuxBin != "" {
+		command = append(command, "--lux-bin", shellQuote(opts.RemoteLuxBin))
 	}
 	return append(args, "--", opts.Destination, strings.Join(command, " "))
 }
@@ -86,13 +111,16 @@ func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
 }
 
-func runSSH(ctx context.Context, args []string, input io.Reader) ([]byte, error) {
+func runSSH(ctx context.Context, args []string, input io.Reader, output io.Writer) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", args...)
 	cmd.Stdin = input
+	cmd.Stdout = output
 	cmd.WaitDelay = time.Second
-	_, err := cmd.Output()
+	stderr := new(bytes.Buffer)
+	cmd.Stderr = stderr
+	err := cmd.Run()
 	if exit, ok := err.(*exec.ExitError); ok {
-		return exit.Stderr, err
+		return stderr.Bytes(), exit
 	}
 	return nil, err
 }

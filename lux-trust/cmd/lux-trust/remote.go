@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -27,11 +29,14 @@ func acceptCommand(opts *options) *cobra.Command {
 				if flags.Changed("ssh") {
 					return &enroll.ValidationError{Field: "ssh", Message: "provide an SSH destination"}
 				}
-				for _, name := range []string{"remote-bin", "remote-dir", "remote-host", "ssh-config", "ssh-option"} {
+				for _, name := range []string{"remote-bin", "remote-dir", "remote-host", "ssh-config", "ssh-option", "no-services", "no-terminal", "remote-lux-bin"} {
 					if flags.Changed(name) {
 						return &enroll.ValidationError{Field: name, Message: "requires --ssh"}
 					}
 				}
+			}
+			if flags.Changed("remote-lux-bin") && config.SSH.RemoteLuxBin == "" {
+				return &enroll.ValidationError{Field: "remote-lux-bin", Message: "provide a Lux executable"}
 			}
 			store, err := opts.store(cmd)
 			if err != nil {
@@ -42,11 +47,14 @@ func acceptCommand(opts *options) *cobra.Command {
 			} else if config.Port == 0 {
 				return &enroll.ValidationError{Field: "port", Message: "use a port in 1-65535"}
 			}
+			var remoteOutput bytes.Buffer
 			if config.SSH.Destination == "" {
 				config.OnReady = func(info enroll.AcceptInfo) error {
 					_, err := fmt.Fprintf(cmd.ErrOrStderr(), "Run on the remote Hub within 5 minutes:\n  %s\n", info.JoinCommand)
 					return err
 				}
+			} else {
+				config.SSH.Report = &remoteOutput
 			}
 			config.Approve = func(host, fp string) (bool, error) {
 				if approval {
@@ -55,6 +63,9 @@ func acceptCommand(opts *options) *cobra.Command {
 				return promptApproval(cmd.InOrStdin(), cmd.ErrOrStderr(), host, fp)
 			}
 			result, err := store.Accept(cmd.Context(), config)
+			if _, writeErr := remoteOutput.WriteTo(cmd.ErrOrStderr()); writeErr != nil {
+				return errors.Join(err, fmt.Errorf("reporting remote service status: %w", writeErr))
+			}
 			if err != nil {
 				return err
 			}
@@ -69,6 +80,9 @@ func acceptCommand(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&config.SSH.RemoteBin, "remote-bin", "lux-trust", "lux-trust executable on the SSH host")
 	cmd.Flags().StringVar(&config.SSH.RemoteDir, "remote-dir", "", "trust directory on the SSH host")
 	cmd.Flags().StringVar(&config.SSH.RemoteHost, "remote-host", "", "Hub DNS hostname on the SSH host")
+	cmd.Flags().BoolVar(&config.SSH.NoServices, "no-services", false, "leave the SSH host's services unchanged")
+	cmd.Flags().BoolVar(&config.SSH.NoTerminal, "no-terminal", false, "skip installing the terminal service on the SSH host")
+	cmd.Flags().StringVar(&config.SSH.RemoteLuxBin, "remote-lux-bin", "", "lux executable on the SSH host")
 	cmd.Flags().StringVar(&config.SSH.ConfigFile, "ssh-config", "", "alternative OpenSSH configuration file")
 	cmd.Flags().StringArrayVar(&config.SSH.Options, "ssh-option", nil, "additional OpenSSH -o key=value option (repeatable)")
 	cmd.Flags().BoolVar(&approval, "yes", false, "approve the first valid request presenting the invitation token without prompting")
@@ -87,12 +101,13 @@ func promptApproval(input io.Reader, output io.Writer, host, pin string) (bool, 
 	return answer == "y" || answer == "yes", nil
 }
 
-func joinCommand(opts *options) *cobra.Command {
+func joinCommand(opts *options, runService serviceRunner) *cobra.Command {
 	var config enroll.JoinOptions
+	var services joinServices
 	var tokenStdin bool
 	cmd := &cobra.Command{
 		Use:   "join <addr> --ca-fingerprint <sha256:hex> --ca <base64>",
-		Short: "Enroll this Hub using an invitation from the Display",
+		Short: "Enroll this Hub and activate its services when safe",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			store, err := opts.store(cmd)
@@ -101,6 +116,9 @@ func joinCommand(opts *options) *cobra.Command {
 			}
 			if cfg := cmd.Flags(); cfg.Changed("host") && config.Host == "" {
 				return &enroll.ValidationError{Field: "host", Message: "use a DNS hostname, not an IP address"}
+			}
+			if services.luxBin == "" {
+				return &enroll.ValidationError{Field: "lux-bin", Message: "provide a Lux executable"}
 			}
 			config.Addr = args[0]
 			if tokenStdin {
@@ -120,8 +138,14 @@ func joinCommand(opts *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return writeResult(cmd.OutOrStdout(), opts.json, result, fmt.Sprintf("Enrolled Hub %s for Display %s\nConfiguration: %s\n",
-				result.Hostname, net.JoinHostPort(result.DisplayHost, strconv.Itoa(result.DisplayPort)), result.ConfigPath))
+			status, activationErr := services.activate(cmd.Context(), opts.dir != "" && !cmd.Flags().Changed("lux-bin"), runService)
+			result.Services = &status
+			if err := writeResult(cmd.OutOrStdout(), opts.json, result, fmt.Sprintf(
+				"Enrolled Hub %s for Display %s\nConfiguration: %s\nHub service: %s\nTerminal service: %s\n",
+				result.Hostname, net.JoinHostPort(result.DisplayHost, strconv.Itoa(result.DisplayPort)), result.ConfigPath, status.Hub, status.Terminal)); err != nil {
+				return err
+			}
+			return activationErr
 		},
 	}
 	cmd.Flags().StringVar(&config.Token, "token", "", "one-time token (overrides LUX_TRUST_TOKEN)")
@@ -130,5 +154,8 @@ func joinCommand(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&config.CAFingerprint, "ca-fingerprint", "", "CA fingerprint from the Display invitation (required)")
 	cmd.Flags().StringVar(&config.Host, "host", "", "Hub DNS hostname (default: machine FQDN or short hostname)")
 	cmd.Flags().BoolVar(&config.Force, "force", false, "replace existing remote Hub credentials")
+	cmd.Flags().BoolVar(&services.noServices, "no-services", false, "leave Hub and terminal services unchanged (env: LUX_NO_SERVICES=1)")
+	cmd.Flags().BoolVar(&services.noTerminal, "no-terminal", false, "skip installing the terminal service (env: LUX_NO_TERMINAL=1)")
+	cmd.Flags().StringVar(&services.luxBin, "lux-bin", "lux", "lux executable; an explicit value allows activation with a custom trust directory")
 	return cmd
 }
