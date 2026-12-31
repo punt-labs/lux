@@ -14,7 +14,9 @@ from punt_lux.client.rest_transport import HubUnavailableError
 def build(
     ctx: typer.Context,
     *,
-    frame_id: Annotated[str, typer.Option(help="Results frame ID.")] = "build-results",
+    frame_id: Annotated[
+        str | None, typer.Option(help="Override the results frame ID.")
+    ] = None,
     title: Annotated[str, typer.Option(help="Results frame title.")] = "Build Results",
     once: Annotated[bool, typer.Option(help="Exit after pytest finishes.")] = False,
 ) -> None:

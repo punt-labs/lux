@@ -7,6 +7,7 @@ import os
 from contextlib import suppress
 from typing import TYPE_CHECKING, Self, cast, final
 
+from punt_lux.build.pytest_command import PytestCommand
 from punt_lux.build.results import BuildState
 from punt_lux.build.scene import BuildScene
 from punt_lux.client.facade import LuxClient
@@ -29,26 +30,28 @@ class BuildDisplayError(RuntimeError):
 class BuildRunner:
     """Own the results frame and run one local pytest command at a time."""
 
-    __slots__ = ("_args", "_client", "_published", "_requests", "_scene", "_state")
-    _args: tuple[str, ...]
+    __slots__ = ("_client", "_command", "_published", "_requests", "_scene", "_state")
     _client: LuxClient
+    _command: PytestCommand
     _published: RenderRequest | None
     _requests: asyncio.Queue[tuple[str, ...]]
     _scene: BuildScene
     _state: BuildState
 
-    def __new__(cls, frame_id: str, title: str, args: tuple[str, ...]) -> Self:
+    def __new__(cls, frame_id: str | None, title: str, args: tuple[str, ...]) -> Self:
         """Set up the result scene and the matching REST and listen identity."""
         self = super().__new__(cls)
-        self._args = args
+        origin = TerminalOrigin.from_environment(os.environ)
+        if frame_id is None:
+            scope = origin.session or f"pid-{os.getpid()}"
+            frame_id = f"build-results-{scope}"
+        self._command = PytestCommand(args)
         self._state = BuildState()
         self._scene = BuildScene(frame_id, title, self._state)
         self._published = None
         self._requests = asyncio.Queue(maxsize=1)
         identity = ClientIdentity(kind="app", name=frame_id, friendly=title)
-        self._client = LuxClient.for_identity(
-            identity, origin=TerminalOrigin.from_environment(os.environ)
-        )
+        self._client = LuxClient.for_identity(identity, origin=origin)
         return self
 
     async def run(self, *, once: bool) -> int:
@@ -84,12 +87,7 @@ class BuildRunner:
                 self._requests.put_nowait(selectors)
 
     async def _run_tests(self, selectors: tuple[str, ...], *, interactive: bool) -> int:
-        command = (
-            "pytest",
-            "-v",
-            "--tb=short",
-            *(("--", *selectors) if selectors else self._args),
-        )
+        command = self._command.argv(selectors)
         self._state.begin(command, selective=bool(selectors))
         await self._publish(interactive=interactive)
         try:

@@ -137,7 +137,10 @@ From a Lux terminal in a project with `pytest` on its PATH, run
 `lux build -- tests/` to see live test results in a separate frame in the same
 Room. If the terminal belongs to a connected remote Hub, the tests and reruns
 run on that machine. Click **Rerun** beside a failed test, **Rerun Failed**, or
-**Rerun All**. Targeted reruns use the displayed pytest node IDs; **Rerun All**
+**Rerun All**. Each terminal gets its own results frame unless you override the
+ID with `--frame-id`. Targeted reruns replace the original test paths with the
+displayed pytest node IDs and keep pytest options. For plugin options that take
+a value, use the single-token form (for example, `--cov=src`). **Rerun All**
 repeats the original arguments. Press Ctrl+C in the terminal to stop accepting
 reruns, or add `--once` before `--` to exit with pytest's status after one run.
 
