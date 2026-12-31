@@ -2,3 +2,4 @@ agent: claude
 team: lux
 checks: python-oo
 resolution: repo-only
+tracker: "Linear: team Punt Labs (PL), label repo:lux"
