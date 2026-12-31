@@ -225,9 +225,10 @@ open source under the MIT license.
   interactive panels alongside them and gives developers one place to
   answer work blocked on their judgment. Unlike an agent dashboard tied
   to a hosted runtime, Lux is a workspace for agents running on the
-  developer's own mix of machines. Its numbered Rooms, fluid frames, and
-  keyboard-first tiling take their cues from Omarchy and
-  Hyprland\cite{omarchy,hyprland}, rather than Rex or the Mac OS X desktop.
+  developer's own mix of machines. Lux shares Superlogical Rex's goal of
+  making remote work feel local. Its numbered Rooms, fluid frames, and
+  keyboard-first tiling draw more from Omarchy and
+  Hyprland\cite{omarchy,hyprland} than from Rex or the Mac OS X desktop.
 \end{faqpair}
 
 \begin{faqpair}{What makes this one product?}
@@ -242,10 +243,12 @@ open source under the MIT license.
 \begin{faqpair}{How does a local Display show work from several machines?}
   Each Hub owns the UI state and handlers for its connected clients. A
   native Dear~ImGui Display\cite{imgui2025} renders replicas from multiple
-  Hubs and routes interactions to the owning Hub. Local links use Unix
-  sockets; cross-host links use authenticated TLS. UI state and events
-  cross the links, not GPU rendering calls. The terminal processes and
-  build jobs stay on their execution hosts, including AWS hosts.
+  Hubs and routes interactions to the owning Hub. The Display--Hub link
+  uses the same direct mutual TLS (mTLS) path over loopback and across
+  hosts, separate from the link between the Hub and its terminal daemon
+  (PTY). UI state and events cross the Display--Hub link, not GPU
+  rendering calls. Terminal processes and build jobs stay on their
+  execution hosts, including AWS hosts.
 \end{faqpair}
 
 \begin{faqpair}{What belongs in the core?}
@@ -279,6 +282,7 @@ open source under the MIT license.
 \section*{Risk Assessment}
 
 \renewcommand{\arraystretch}{1.4}
+\noindent
 \begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}X @{}}
 \toprule
 \textbf{Risk} & \textbf{What we test} \\
@@ -295,7 +299,7 @@ Viability & Does bringing voice, presence, and visual work together
 give developers a reason to keep using Lux without making Punt Labs
 the operator of their workloads? \\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par
 \renewcommand{\arraystretch}{1.0}
 
 \section*{Feature Appendix}
