@@ -280,7 +280,8 @@ and snapshots over a second connection that the terminal's own Hub opens to the
 Display. The Display never connects directly to the terminal daemon. That Hub
 forwards the stream to its machine's `luxd-pty` daemon, which owns the shell
 processes. Pair an SSH-accessible Hub with `lux-trust accept --ssh` for a
-[direct connection](docs/guide-remote-display.md#pair-a-hub-you-can-already-reach-over-ssh).
+[direct connection](docs/guide-remote-display.md#pair-a-hub-you-can-already-reach-over-ssh),
+or add `--install` if Lux is not installed on the remote host.
 See the [remote display guide](docs/guide-remote-display.md) for other setups.
 If the Hub restarts, the terminal shows as disconnected and
 drops keystrokes until it reconnects to the same shell and recovers its history.

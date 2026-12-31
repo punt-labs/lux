@@ -124,6 +124,11 @@ func TestCommandBehavior(t *testing.T) {
 		{name: "accept rejects empty remote Lux binary", args: []string{"accept", "--ssh=hub", "--remote-lux-bin="}, err: "remote-lux-bin: provide a Lux executable"},
 		{name: "accept SSH config requires SSH", args: []string{"accept", "--ssh-config=/dev/null"}, err: "requires --ssh"},
 		{name: "accept extra SSH option requires SSH", args: []string{"accept", "--ssh-option=Port=22"}, err: "requires --ssh"},
+		{name: "accept install requires SSH", args: []string{"accept", "--install"}, err: "install: requires --ssh"},
+		{name: "accept installer requires SSH", args: []string{"accept", "--installer=installer.sh"}, err: "installer: requires --ssh"},
+		{name: "accept installer requires install", args: []string{"accept", "--host=127.0.0.1", "--ssh=hub", "--installer=installer.sh"}, err: "installer: requires --install"},
+		{name: "accept rejects HTTP installer", args: []string{"accept", "--host=127.0.0.1", "--ssh=hub", "--install", "--installer=http://example.com/install.sh"}, err: "installer: use an https:// URL or local file path"},
+		{name: "accept dev install requires a source", args: []string{"accept", "--host=127.0.0.1", "--ssh=hub", "--install"}, err: "installer: development build has no release installer"},
 		{name: "join requires token", args: []string{"join", "127.0.0.1:12345"}, err: "token"},
 		{name: "join rejects empty Lux binary", args: []string{"join", "127.0.0.1:12345", "--lux-bin="}, err: "lux-bin: provide a Lux executable"},
 	}
@@ -140,6 +145,29 @@ func TestCommandBehavior(t *testing.T) {
 			assert.Empty(t, diag)
 			assert.Contains(t, out, tt.output)
 		})
+	}
+}
+
+func TestAcceptInstallOutput(t *testing.T) {
+	for _, status := range []string{"", "installed", "reused"} {
+		result := enroll.AcceptResult{Hostname: "hub.test", DisplayHost: "display.test", DisplayPort: 18443, Install: status}
+		var out bytes.Buffer
+		require.NoError(t, writeResult(&out, false, result, acceptSummary(result)))
+		summary := "Approved Hub hub.test for Display display.test:18443\n"
+		if status != "" {
+			summary += "Remote install: " + status + "\n"
+		}
+		assert.Equal(t, summary, out.String())
+
+		out.Reset()
+		require.NoError(t, writeResult(&out, true, result, acceptSummary(result)))
+		var obj map[string]any
+		require.NoError(t, json.Unmarshal(out.Bytes(), &obj))
+		if status == "" {
+			assert.NotContains(t, obj, "install")
+		} else {
+			assert.Equal(t, status, obj["install"])
+		}
 	}
 }
 

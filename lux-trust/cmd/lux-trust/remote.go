@@ -29,12 +29,16 @@ func acceptCommand(opts *options) *cobra.Command {
 				if flags.Changed("ssh") {
 					return &enroll.ValidationError{Field: "ssh", Message: "provide an SSH destination"}
 				}
-				for _, name := range []string{"remote-bin", "remote-dir", "remote-host", "ssh-config", "ssh-option", "no-services", "no-terminal", "remote-lux-bin"} {
+				for _, name := range []string{"install", "installer", "remote-bin", "remote-dir", "remote-host", "ssh-config", "ssh-option", "no-services", "no-terminal", "remote-lux-bin"} {
 					if flags.Changed(name) {
 						return &enroll.ValidationError{Field: name, Message: "requires --ssh"}
 					}
 				}
 			}
+			if flags.Changed("installer") && !config.SSH.Install {
+				return &enroll.ValidationError{Field: "installer", Message: "requires --install"}
+			}
+			config.SSH.Version = resolveVersion()
 			if flags.Changed("remote-lux-bin") && config.SSH.RemoteLuxBin == "" {
 				return &enroll.ValidationError{Field: "remote-lux-bin", Message: "provide a Lux executable"}
 			}
@@ -69,14 +73,15 @@ func acceptCommand(opts *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return writeResult(cmd.OutOrStdout(), opts.json, result, fmt.Sprintf("Approved Hub %s for Display %s\n",
-				result.Hostname, net.JoinHostPort(result.DisplayHost, strconv.Itoa(result.DisplayPort))))
+			return writeResult(cmd.OutOrStdout(), opts.json, result, acceptSummary(result))
 		},
 	}
 	cmd.Flags().StringVar(&config.Host, "host", "", "reachable Display IP address or DNS hostname (required)")
 	cmd.Flags().IntVar(&config.Port, "port", enroll.DefaultDisplayPort, "Display TLS port (uses the local Display port when omitted)")
 	cmd.Flags().IntVar(&config.EnrollPort, "enroll-port", enroll.DefaultEnrollPort, "one-time HTTPS enrollment port (0 for an available port)")
 	cmd.Flags().StringVar(&config.SSH.Destination, "ssh", "", "run join on a Hub reachable by SSH (user@host or alias)")
+	cmd.Flags().BoolVar(&config.SSH.Install, "install", false, "install Lux on a clean SSH host before pairing (never upgrades existing installs)")
+	cmd.Flags().StringVar(&config.SSH.Installer, "installer", "", "installer https:// URL or local path on this Display (requires --install)")
 	cmd.Flags().StringVar(&config.SSH.RemoteBin, "remote-bin", "lux-trust", "lux-trust executable on the SSH host")
 	cmd.Flags().StringVar(&config.SSH.RemoteDir, "remote-dir", "", "trust directory on the SSH host")
 	cmd.Flags().StringVar(&config.SSH.RemoteHost, "remote-host", "", "Hub DNS hostname on the SSH host")
@@ -87,6 +92,15 @@ func acceptCommand(opts *options) *cobra.Command {
 	cmd.Flags().StringArrayVar(&config.SSH.Options, "ssh-option", nil, "additional OpenSSH -o key=value option (repeatable)")
 	cmd.Flags().BoolVar(&approval, "yes", false, "approve the first valid request presenting the invitation token without prompting")
 	return cmd
+}
+
+func acceptSummary(result enroll.AcceptResult) string {
+	summary := fmt.Sprintf("Approved Hub %s for Display %s\n",
+		result.Hostname, net.JoinHostPort(result.DisplayHost, strconv.Itoa(result.DisplayPort)))
+	if result.Install != "" {
+		summary += fmt.Sprintf("Remote install: %s\n", result.Install)
+	}
+	return summary
 }
 
 func promptApproval(input io.Reader, output io.Writer, host, pin string) (bool, error) {

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Add `--install` to `lux-trust accept --ssh` to install Lux on a clean
+  SSH-ready host before pairing. Existing Lux installs are not upgraded.
 - Pair a remote Hub from the Display with `lux-trust accept --ssh`: no
   invitation copy or window switch, one approval, and no SSH tunnel.
 - The optional `lux-test` applet shows live test results beside the Lux terminal.
