@@ -7,18 +7,22 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 const script = fileURLToPath(new URL('../../install.sh', import.meta.url))
-await test('README gives each harness a setup path and keeps developer builds separate', () => {
-  const guide = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
-  for (const name of ['Claude Code', 'OpenCode', 'Pi', 'Devin']) {
-    assert.ok(guide.includes(`| ${name} |`), `Missing ${name} guidance`)
+await test('README links to supported harness setup and keeps developer builds separate', () => {
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+  const setup = readFileSync(new URL('../../docs/setup-one-host.md', import.meta.url), 'utf8')
+  for (const [name, section] of [['Claude Code', 'claude-code'], ['OpenCode', 'opencode'], ['Pi', 'pi']]) {
+    assert.ok(readme.includes(`[${name}](docs/setup-one-host.md#${section})`), `Missing ${name} setup link`)
+    assert.ok(setup.split('\n').includes(`### ${name}`), `Missing ${name} guidance`)
   }
-  assert.doesNotMatch(guide, /uv build|uv tool install|make install|brew install/)
-  for (const block of guide.matchAll(/```(?:bash|sh)\n([\s\S]*?)\n```/g)) {
-    assert.equal(block[1]?.split('\n').length, 1)
+  assert.doesNotMatch(readme, /uv build|uv tool install|make install|brew install/)
+  for (const guide of [readme, setup]) {
+    for (const block of guide.matchAll(/```(?:bash|sh)\n([\s\S]*?)\n```/g)) {
+      assert.equal(block[1]?.split('\n').length, 1)
+    }
   }
 })
 await test('user guides and diagnostics use the same OpenCode installer command', () => {
-  for (const path of ['README.md', 'plugins/opencode/README.md', 'docs/opencode-doctor.md']) {
+  for (const path of ['docs/setup-one-host.md', 'plugins/opencode/README.md', 'docs/opencode-doctor.md']) {
     const guide = readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
     assert.match(guide, /sh install\.sh --plugins opencode\b/, path)
     assert.doesNotMatch(guide, /\b(?:make install-opencode|lux install --plugins)\b/, path)

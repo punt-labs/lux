@@ -19,7 +19,8 @@ the agents and Display can run on different machines.
 
 ![Dark Lux workspace with a Bash terminal, build-duration chart, searchable checks table, and run-options form](docs/assets/overview.png)
 
-Current source build: a live terminal beside scenes using example CI data.
+Current source build: real shell output beside sample CI content. The chart,
+checks table, and run-options form are not connected to a CI service.
 
 ## Quick Start
 
@@ -27,9 +28,10 @@ Current source build: a live terminal beside scenes using example CI data.
 curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/2445fe36/install.sh | sh
 ```
 
-Run this on the computer with your screen. The installer detects supported
-agent hosts on PATH. To choose a plugin or set up the Display without an
-agent plugin, follow the [one-host guide](docs/setup-one-host.md).
+Run this on the computer with your screen. The installer detects agent hosts
+on PATH. The [one-host guide](docs/setup-one-host.md) covers
+[Claude Code](docs/setup-one-host.md#claude-code), [OpenCode](docs/setup-one-host.md#opencode),
+and [Pi](docs/setup-one-host.md#pi).
 
 <details>
 <summary>Manual Install</summary>
@@ -53,12 +55,22 @@ sh install.sh
 <details>
 <summary>Verify the Installation</summary>
 
+If the installer detected no agent host, it installed the Hub but skipped the
+Display. From your graphical desktop session, install the Display before
+running the checks:
+
+```bash
+lux display install
+```
+
 Check the installation. The default also checks Claude Code; use the
 [host-specific checks](docs/setup-one-host.md#verify-lux) for other setups.
 
 ```bash
 lux doctor
 ```
+
+If you just installed the Display, wait for the window to open before pinging.
 
 ```bash
 lux ping
@@ -83,11 +95,12 @@ lux scene show hello-lux '{"title":"Hello from Lux","elements":[{"kind":"text","
 
 ## What It Looks Like
 
-A live Bash session running project checks beside an example build-duration chart:
+A live Bash session showing real Git and pytest output beside a chart of
+sample CI data:
 
 ![Focused Lux terminal showing Git status and seven passing pytest checks beside a bar chart](docs/assets/terminal.png)
 
-Light theme applies to the terminal, chart, table, and form:
+Light theme applies to the live terminal and the sample chart, table, and form:
 
 ![Light Lux workspace with a live terminal and three tiled scenes](docs/assets/light-theme.png)
 

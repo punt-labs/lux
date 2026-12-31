@@ -18,6 +18,12 @@ the same Lux build on A and B; don't mix published and source builds.
    curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/2445fe36/install.sh | sh -s -- --plugins claude --no-display
    ```
 
+   To install just the Hub and CLI on B, use this instead:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/2445fe36/install.sh | sh -s -- --plugins none --no-display
+   ```
+
    B must not run its own Display. If B already has one registered, stop
    using it and remove the registration **before** opening the tunnel:
 

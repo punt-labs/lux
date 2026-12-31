@@ -20,8 +20,9 @@ If you only want the CLI, scenes, and terminals, select no agent plugin:
 sh install.sh --plugins none
 ```
 
-This skips automatic Display setup. In your graphical desktop session,
-register the Display separately:
+The installer skips automatic Display setup when no agent host is detected
+or when you select no plugin. In either case, register the Display separately
+in your graphical desktop session:
 
 ```bash
 lux display install
@@ -127,7 +128,8 @@ Without an agent plugin:
 lux doctor --host none
 ```
 
-Then check the Display and open a scene, regardless of your plugin selection:
+Once the Display window opens, check it and show a scene, regardless of your
+plugin selection:
 
 ```bash
 lux ping
