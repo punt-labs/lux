@@ -14,6 +14,7 @@ from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.terminal.link_gesture import LinkGesture
 from punt_lux.display.terminal.painter import Painter
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
+from punt_lux.display.terminal.screen_link import ScreenLinks
 from tests.display.terminal.imgui_screen import Screen, numbered, shown
 
 _URL = "https://example.com/pr/915"
@@ -311,3 +312,53 @@ def test_the_displays_terminals_open_links_in_the_desktop_browser(
         desktop.hold()
         desktop.click(_ON)
     assert opened == [_URL]
+
+
+_PATH_LINE = "\r\nsee src/app.py:12 now"  # on row 2
+_PATH_SPAN = (2, 4, 16)
+
+
+def _show_path(desktop: _Desktop, *, is_heard: bool = True) -> None:
+    desktop.screen.view.feed(_PATH_LINE.encode())
+    desktop.screen.view.links.offer_paths(is_heard=is_heard)
+    desktop.screen.frame()
+    desktop.hold()
+
+
+def test_the_modifier_underlines_a_path(desktop: _Desktop) -> None:
+    _show_path(desktop)
+    desktop.screen.point(9, 2)
+    assert desktop.underlined == (_PATH_SPAN,)
+
+
+def test_a_path_nothing_answers_is_not_underlined(desktop: _Desktop) -> None:
+    _show_path(desktop, is_heard=False)
+    desktop.screen.point(9, 2)
+    assert desktop.underlined == ()
+
+
+def test_a_clicked_path_is_taken_once_and_opens_no_browser(
+    desktop: _Desktop,
+) -> None:
+    _show_path(desktop)
+    desktop.click(9, 2)
+    links = desktop.screen.view.links
+    assert (links.take_path(), links.take_path()) == ("src/app.py:12", "")
+    assert desktop.opened == []
+
+
+def test_a_web_address_still_goes_to_the_browser(desktop: _Desktop) -> None:
+    _show_path(desktop)
+    desktop.click(_ON)
+    assert (desktop.opened, desktop.screen.view.links.take_path()) == ([_URL], "")
+
+
+def test_a_frame_with_the_modifier_up_reads_no_screen(
+    desktop: _Desktop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desktop.screen.view.feed(_PATH_LINE.encode())
+    desktop.screen.view.links.offer_paths(is_heard=True)
+    looked = Mock(return_value=None)
+    monkeypatch.setattr(ScreenLinks, "at", looked)
+    desktop.screen.point(9, 2)
+    assert looked.call_count == 0

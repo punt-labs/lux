@@ -28,6 +28,7 @@ from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
 from punt_lux.wire.model.link_interaction import LinkClicked
 from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.node_toggle_interaction import NodeToggled
+from punt_lux.wire.model.path_interaction import PathClicked
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.wikilink_interaction import WikilinkClicked
 from punt_lux.wire.model.wire_event import WireEvent
@@ -111,6 +112,17 @@ _EVENTS_AND_PAYLOADS: list[tuple[WireEvent, dict[str, object]]] = [
             "element_id": "elem-1",
             "node_id": "src",
             "open": True,
+        },
+    ),
+    (
+        PathClicked(
+            scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER, path="a/b.py:2"
+        ),
+        {
+            "kind": "path_clicked",
+            "scene_id": "scene-1",
+            "element_id": "elem-1",
+            "path": "a/b.py:2",
         },
     ),
     (

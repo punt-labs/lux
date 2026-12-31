@@ -13570,10 +13570,6 @@ DES-155 and DES-168.
 **Problem.** Programs and agents print paths and addresses all day. Opening one
 meant selecting it, copying it and typing a command.
 
-**Built so far.** Web addresses, links a program marks itself, and opening a file at
-a line through `files_open` and `lux-files open`. Ctrl+click on a path is decided
-here and not built: Lux does not underline a path yet.
-
 **Decision.**
 
 - **The gesture.** Hold Ctrl (Cmd on macOS) to underline the link under the pointer,
