@@ -29,7 +29,15 @@ __all__ = ["PathServices", "TerminalPathOpening"]
 logger = logging.getLogger(__name__)
 
 _NO_OWNER = "No agent owns this terminal: nothing opened"
+_NO_ANSWER = "The terminal service did not answer; click again"
 _NO_FOLDER = "Can't tell which folder that is"
+_TERMINAL_WORDS = {
+    # A helper from before this operation.
+    "not_found": "Restart the terminal service to open this",
+    "provider_unavailable": "Can't reach the terminal service",
+    "timeout": "The terminal service is slow; click again",
+    "provider_lost": _NO_ANSWER,
+}
 _NOT_THERE = "That path is not there"
 # Files' own words may quote the path, and a message is there for anyone who
 # inspects the scene to read.
@@ -135,17 +143,11 @@ class TerminalPathOpening:
 
     @staticmethod
     def _terminal_words(error: OpError) -> str:
-        match error.code:
-            case "not_found":  # a helper from before this operation
-                return "Restart the terminal service to open this"
-            case "provider_unavailable":
-                return "Can't reach the terminal service"
-            case "timeout":
-                return "The terminal service is slow; click again"
-            case "rejected" if error.reason.startswith("provider busy"):
-                return "The terminal service is busy; click again"
-            case _:
-                return _NO_FOLDER
+        if error.code == "rejected" and error.reason.startswith("provider busy"):
+            return "The terminal service is busy; click again"
+        if error.code == "fault" and error.retryable:
+            return _NO_ANSWER  # the helper gave up on a stalled daemon
+        return _TERMINAL_WORDS.get(error.code, _NO_FOLDER)
 
     @staticmethod
     def _files_words(error: OpError) -> str:

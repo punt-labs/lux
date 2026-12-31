@@ -125,6 +125,14 @@ def test_each_folder_problem_has_its_words(problem: str, words: str) -> None:
             "The terminal service is busy; click again",
         ),
         (
+            OpError(code="fault", reason="r", retryable=True),
+            "The terminal service did not answer; click again",
+        ),
+        (
+            OpError(code="provider_lost", reason="r"),
+            "The terminal service did not answer; click again",
+        ),
+        (
             OpError(code="fault", reason="r"),
             "Can't tell which folder that is",
         ),

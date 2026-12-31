@@ -5091,3 +5091,8 @@
 {"ts":"2026-12-31T23:21:19Z","commit":"3550807eb","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-31T23:21:20Z","commit":"3550807eb","source":null,"files_scored":31,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-31T23:21:23Z","commit":"3550807eb","source":null,"files_scored":8,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-31T23:27:11Z","commit":"0be851190","source":null,"files_scored":1645,"files_improved":0,"files_regressed":1,"verdict":"fail","deltas":{},"removed":[]}
+{"ts":"2026-12-31T23:29:26Z","commit":"0be851190","source":null,"files_scored":1645,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/operations/terminal_paths.py":{"complexity_excess":[4.27,2.54],"module_size":[117.0,118.0]}},"removed":[]}
+{"ts":"2026-12-31T23:29:28Z","commit":"0be851190","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-31T23:29:30Z","commit":"0be851190","source":null,"files_scored":31,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-31T23:29:31Z","commit":"0be851190","source":null,"files_scored":8,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
