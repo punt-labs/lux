@@ -1,6 +1,6 @@
 # Lux
 
-> An opinionated, Hyprland-inspired distributed display system that integrates distributed hosts, applications, and agents into collaborative Rooms with shared blackboards.
+> An opinionated, Hyprland inspired display system that integrates distributed hosts, applications, and agents into collaborative Rooms with shared blackboards.
 
 [![License](https://img.shields.io/github/license/punt-labs/lux)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/punt-labs/lux/test.yml?label=CI)](https://github.com/punt-labs/lux/actions/workflows/test.yml)
