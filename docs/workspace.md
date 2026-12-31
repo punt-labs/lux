@@ -1,10 +1,11 @@
-# Published workspace
+# Python workspace
 
-The root project is `punt-lux`; the other published members are
+The workspace contains five Python distributions, all built with `uv_build`.
+The four release targets are the root project `punt-lux`,
 `packages/punt-lux-client`, `packages/punt-service` and
-`packages/punt-lux-files` (the file browser). All use `uv_build`.
-`packages/punt-lux-test` is the optional `lux-test` applet. It has a separate
-wheel and is not installed by the normal Lux tool install.
+`packages/punt-lux-files` (the file browser).
+`packages/punt-lux-test` is the optional workspace-only `lux-test` applet.
+It has a separate wheel and is not installed by the normal Lux tool install.
 `uv sync --locked --extra display` installs all five editable distributions.
 `make build` builds all five wheels and source distributions
 (`uv build --all-packages`) and runs `twine check` on them. `punt_lux` is a
@@ -33,10 +34,9 @@ closed: synchronize, commit the mirrors, then resume `punt release run` with
 perform the five-manifest version change as one operation. Plugin, installer
 and changelog mirrors remain the shared Phase 2's responsibility.
 
-Release CI uploads artifacts for the four distributions it publishes.
-`punt-lux-test` can be built from the workspace but is not yet published by
-release CI.
-Each index publishes `punt-service`, `punt-lux-client`,
+Release CI uploads artifacts for the four release targets. It does not
+publish `punt-lux-test`.
+The workflow targets `punt-service`, `punt-lux-client`,
 `punt-lux-files` and `punt-lux` in that order, using `testpypi` on TestPyPI and
 `release` on PyPI. Each package needs its own Trusted Publisher on both indexes
 before its first release; without one its publish job fails.
