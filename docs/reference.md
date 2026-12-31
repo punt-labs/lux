@@ -74,7 +74,7 @@ command.
 | `lux display theme` | Shows the active theme and the available ones. You choose the theme from the window's menu. |
 | `lux display window` | Shows the window settings: opacity, font scale, decoration, idle frame rate. |
 | `lux display state` | Shows the widget and frame state the window holds for your scenes. |
-| `lux display link` | Shows whether a window is connected and, if not, how much the background service is holding for it. |
+| `lux display link` | Shows the link state and Hub identity, and the retry delay if disconnected. |
 | `lux display mode [on\|off] --repo <path>` | Shows or sets whether Lux display mode is on for a project. |
 | `lux session inspect <connection>` | Shows one session, by the connection ID `lux session ls` prints. |
 
@@ -94,9 +94,9 @@ In the window, the close button (×) on a frame ends its content, and the dash
 
 ## Run the Services
 
-Each machine runs a background service (`luxd`). A machine that shows the
+Each machine runs a Hub (`luxd-hub`). A machine that shows the
 window also runs the window service, and the terminal service runs shells. The
-installer sets up the background service and the window. Each service is
+installer sets up the Hub and Display and also manages the Files service. Each service is
 registered with launchd on macOS or systemd on Linux, starts at login, and
 restarts after a crash.
 
@@ -105,10 +105,10 @@ restarts after a crash.
 
 | Shell | What it does |
 |---|---|
-| `lux hub install`, `uninstall` | Registers and starts `luxd`, or removes it. |
-| `lux hub start`, `stop` | Starts or stops `luxd`; stop keeps the registration. |
-| `lux hub restart` | Restarts `luxd` and returns once the new one answers. |
-| `lux hub status` | Shows whether `luxd` runs, its port, and its session count. |
+| `lux hub install`, `uninstall` | Registers and starts the Hub, or removes it. |
+| `lux hub start`, `stop` | Starts or stops the Hub; stop keeps the registration. |
+| `lux hub restart` | Restarts the Hub and returns once the new one answers. |
+| `lux hub status` | Shows whether the Hub runs, its port, and its session count. |
 | `lux hub doctor [--fix]` | Finds old registrations and port conflicts; `--fix` repairs them. |
 
 </details>
@@ -155,7 +155,7 @@ restarts after a crash.
 
 ## For Agents and Programs
 
-Agents call MCP tools at `luxd`'s endpoint, `http://127.0.0.1:8430/mcp`; the
+Agents call MCP tools at the Hub's endpoint, `http://127.0.0.1:8430/mcp`; the
 plugin connects Claude Code to it. Programs and scripts reach the same
 operations with `lux` commands or the [Python library](library.md).
 
@@ -209,7 +209,8 @@ these mean.
 | `frame_end_action` | What × (and `lux frame end`) does: `hub_remove` (the default) removes the content; `owner` tells the frame's owner, and needs `owned`: an agent's frame is removed at once and the agent gets a `lux.frame` event, while a connected program is asked to end its own content; `none` draws no × and refuses `lux frame end`. |
 
 `scene_table` takes the same settings in one `frame`
-object: `frame_id`, `frame_title`, `lifetime`, `end_action`. A frame's first
+object: `frame_id`, `frame_title`, `size`, `flags`, `layout`, `ttl_seconds`,
+`lifetime`, and `end_action`. A frame's first
 show fixes its lifetime and end action; a later show that declares different
 ones is refused.
 
@@ -217,8 +218,9 @@ ones is refused.
 
 ### Menus, Clicks, and Topics
 
-Clicks and topic events wait in a queue until the agent reads them, and only
-an applet can own a menu entry or a service; see
+Clicks and topic events wait in a queue until the agent reads them. An
+identified agent session can own menu entries with `menu_set`. Registering
+a callback or a service requires a persistent listener; see
 [Sessions, Applets, and the Projects Menu](user-guide.md#sessions-applets-and-the-projects-menu).
 
 | MCP tool | Shell | Slash | What it does |
@@ -264,8 +266,9 @@ These tools return what the matching commands in
 | Terminal | `terminal` (attaches to a shell the terminal service already holds) |
 
 Every element with an `id` accepts an optional `tooltip`, shown on hover.
-Windows, tab bars, groups, and collapsing headers can hold any element, to any
-depth.
+Windows, tab bars, groups, and collapsing headers can hold nested elements.
+The Hub limits each element's JSON nesting depth to 48, counting objects and
+arrays rather than container widgets.
 
 ### Example Tool Calls
 

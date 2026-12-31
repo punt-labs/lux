@@ -118,7 +118,8 @@ menu callbacks the user clicked — holds one WebSocket to `luxd` through
 built it, so a callback the daemon registered through `client.callback.register`
 is delivered on this stream. The receive loop renews the lease on every
 contact and reconnects on a dropped connection, re-subscribing automatically;
-the Hub buffers any clicks missed during a gap and drains them on reconnect.
+the Hub buffers missed clicks and drains them on reconnect. If the buffer fills,
+the oldest clicks are dropped. Pending clicks are discarded when the session expires.
 
 Re-subscribing restores topics, but a menu callback lives on the session's
 lease, which lapses during a long outage — so register it (and re-push scenes)
@@ -251,9 +252,10 @@ with nothing added.
 
 ## Connecting to `luxd`'s MCP endpoint directly
 
-This is how the plugin connects, and a session configured by hand connects the
-same way: straight to `luxd`'s HTTP endpoint (`http://127.0.0.1:8430/mcp`), with
-no per-session process in the path. A copy-paste example is in
+The Claude Code plugin sends tool calls directly to the Hub's HTTP endpoint
+(`http://127.0.0.1:8430/mcp`). Its separate notices helper wakes the session
+but does not proxy tool calls. A session configured by hand can also use
+direct HTTP. See
 [`plugin/.claude-plugin/mcp-http.example.json`](../plugin/.claude-plugin/mcp-http.example.json).
 
 After identifying, such a session can own agent-menu entries through `menu_set`.
