@@ -37,6 +37,29 @@ The window on A listens on one private address, and only a `luxd` holding a
 certificate you signed can connect. The examples use `192.168.1.20` for A's
 address and port `18443`. Give A a fixed address in your router.
 
+### Pair a Hub you can already reach over SSH
+
+With matching Lux versions and `lux-trust` installed on both machines, run
+this on the Display machine (A). If A has no local trust yet, run
+`lux-trust local` there first.
+
+```bash
+lux-trust accept --host 192.168.1.20 --ssh user@machine-b
+```
+
+Use an SSH destination or alias that already works noninteractively. If
+`lux-trust` isn't on that user's remote command path, pass
+`--remote-bin /path/to/lux-trust`. Make sure B can reach A on the one-time
+enrollment port (`18444` by default) and on the Display TLS port.
+
+Approve the Hub name and fingerprint once on A. The CA key stays on A and the
+Hub generates its own key on B. SSH only runs the enrollment command; Lux
+connects directly over mutual TLS. Start or restart the Hub to pick up its new
+trust settings. Without SSH access, run `lux-trust accept --host 192.168.1.20`
+and run the invitation it prints on B.
+
+### Set up certificates manually
+
 **1. On A, make a certificate authority and the window's certificate:**
 
 ```bash
