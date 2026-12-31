@@ -15,8 +15,12 @@ nowhere in the image.  ``assert_only_expected`` succeeds only when
 from __future__ import annotations
 
 import io
+from typing import TYPE_CHECKING
 
 from PIL import Image
+
+if TYPE_CHECKING:
+    from punt_lux.wire.operations.display_probe import Screenshot
 
 RGB = tuple[int, int, int]
 
@@ -76,6 +80,30 @@ class RoomMarkers:
 
         if expected_count == 0 or foreign_count > 0:
             raise AssertionError(f"expected={expected_count} foreign={foreign_count}")
+
+    def assert_native(self, screenshot: Screenshot) -> None:
+        """Assert *screenshot* is native size, then verify its marker pixels.
+
+        Parameters:
+            screenshot: the capture to verify.
+
+        Raises:
+            AssertionError: when either dimension changed — the picture was
+                scaled to fit a limit — with a message naming both sizes,
+                or when the marker contract fails on the PNG data (see
+                :meth:`assert_only_expected`).
+        """
+        if (screenshot.width, screenshot.height) != (
+            screenshot.captured_width,
+            screenshot.captured_height,
+        ):
+            msg = (
+                f"screenshot scaled from {screenshot.captured_width}x"
+                f"{screenshot.captured_height} to {screenshot.width}x"
+                f"{screenshot.height}"
+            )
+            raise AssertionError(msg)
+        self.assert_only_expected(screenshot.data)
 
 
 # Convenient pre-defined markers for common test scenarios.

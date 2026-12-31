@@ -14,7 +14,7 @@ import pytest
 from PIL import Image
 
 from punt_lux.display.connection.raw_frame import RawFrame
-from tests.display.connection.room_markers import RoomMarkers
+from tests.display.connection.room_markers import BLUE_MARKER, RoomMarkers
 
 WIDTH = 4
 HEIGHT = 3
@@ -120,3 +120,59 @@ def test_near_miss_pixels_are_not_counted() -> None:
     frame = RawFrame(width=WIDTH, height=HEIGHT, pixels=_frame_bytes(rows))
     with pytest.raises(AssertionError, match="expected=0 foreign=0"):
         MARKERS.assert_only_expected(frame.screenshot().data)
+
+
+NATIVE_WIDTH = 320
+NATIVE_HEIGHT = 160
+SHRINK_LIMIT = 500
+
+
+def _native_frame(one_gold_corner: bool) -> RawFrame:
+    """Build a 320x160 opaque blue frame, optionally with one gold top-left pixel.
+
+    Parameters:
+        one_gold_corner: when true, the display's top-left pixel is MARKER
+            gold instead of the blue screen color.
+
+    Returns:
+        A RawFrame in glReadPixels bottom-row-first order.
+    """
+    row = bytes((*FOREIGN, 255)) * NATIVE_WIDTH
+    pixels = bytearray(row * NATIVE_HEIGHT)
+    if one_gold_corner:
+        # Bottom-row-first: the display's top row is the buffer's last row.
+        offset = (NATIVE_HEIGHT - 1) * NATIVE_WIDTH * 4
+        pixels[offset : offset + 4] = bytes((*MARKER, 255))
+    return RawFrame(width=NATIVE_WIDTH, height=NATIVE_HEIGHT, pixels=bytes(pixels))
+
+
+def test_assert_native_clean_passes() -> None:
+    """A native-size clean blue screenshot passes assert_native."""
+    frame = _native_frame(one_gold_corner=False)
+    BLUE_MARKER.assert_native(frame.screenshot())
+
+
+def test_assert_native_contaminated_fails_with_exact_counts() -> None:
+    """One gold pixel on a native blue screen fails with exact counts."""
+    frame = _native_frame(one_gold_corner=True)
+    expected = NATIVE_WIDTH * NATIVE_HEIGHT - 1
+    with pytest.raises(AssertionError, match=f"expected={expected} foreign=1"):
+        BLUE_MARKER.assert_native(frame.screenshot())
+
+
+def test_assert_native_rejects_scaled_clean() -> None:
+    """A shrunk clean screenshot is refused for its changed dimensions."""
+    frame = _native_frame(one_gold_corner=False)
+    shot = frame.screenshot(limit=SHRINK_LIMIT)
+    assert shot.width < shot.captured_width
+    with pytest.raises(AssertionError, match="scaled"):
+        BLUE_MARKER.assert_native(shot)
+
+
+def test_assert_native_rejects_scaled_contaminated() -> None:
+    """A shrunk contaminated screenshot is refused before counting."""
+    frame = _native_frame(one_gold_corner=True)
+    shot = frame.screenshot(limit=SHRINK_LIMIT)
+    assert shot.width < shot.captured_width
+    with pytest.raises(AssertionError, match="scaled"):
+        BLUE_MARKER.assert_native(shot)
