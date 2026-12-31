@@ -13561,3 +13561,47 @@ again. The coverage note of the first says so.
 **Rejected.** *A longer wait for a screenshot:* any limit can be passed on a busy
 machine, and the connection would still pay. *Matching by method:* two screenshots
 in a row have the same method.
+
+## DES-178: What a Terminal Prints Can Be Opened With Ctrl+Click
+
+**Status:** ACCEPTED (PL-2769, operator-ruled 2026-12-30). Builds on DES-107,
+DES-155 and DES-168.
+
+**Problem.** Programs and agents print paths and addresses all day. Opening one
+meant selecting it, copying it and typing a command.
+
+**Built so far.** Web addresses, links a program marks itself, and opening a file at
+a line through `files_open` and `lux-files open`. Ctrl+click on a path is decided
+here and not built: Lux does not underline a path yet.
+
+**Decision.**
+
+- **The gesture.** Hold Ctrl (Cmd on macOS) to underline the link under the pointer,
+  and click to open it. It works inside programs that take the mouse. A Ctrl+click
+  that is not on a link still reaches the program, and a plain click still selects.
+- **What is a link.** A web address, a link the program marks itself (OSC 8), and
+  text that looks like a path, with or without a line number. Lux underlines a path
+  before it knows whether the file exists; a wrong guess says so in a short message.
+- **A web address** goes from the Display to the desktop's browser, as a web link in
+  a document does. Only `http` and `https` do.
+- **A path** goes to the Hub, whose handler asks Files on the terminal's own machine
+  to open it. A short path starts from the folder of the running program. The window
+  lands in the terminal's Room, at the line when one was given.
+- **A line.** Files takes `path:12`, `path:12:5` and `path:12:`. It sends a code
+  listing with a `start_line`; the Display brings that line into view and paints a
+  band behind it. A formatted document has no lines on screen, so it opens at the
+  heading on or above the line. Protocol 0.20.
+
+The band is the editor's own line marker. It lives with the listing: Back and a
+change of theme keep it, and opening the file without a line, or closing the window,
+ends it.
+
+**Accepted limits.** Inside tmux only full paths work, because Lux sees tmux and not
+the program in it. A path printed over ssh is looked up on the machine that runs the
+terminal. An address a program breaks with its own newline opens its first row only.
+After a Display restart a listing opened at a line returns to that line.
+
+**Rejected.** *A plain click:* it already selects text. *Looking the file up before
+underlining:* every pointer move would ask another process, perhaps on another
+machine. *Colouring the marked line's number too:* the editor offers no colour for
+one number, and painting over it leaked outside the listing.

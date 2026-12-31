@@ -79,11 +79,16 @@ not.
 | Ignored, hidden or empty folder of a checkout | That folder, in a frame of its own |
 | Any other folder, or a file in one | That folder, in a frame of its own |
 | `guide.md#terminals` | The document at that heading |
+| `app.py:12`, `app.py:12:5` or `app.py:12:` | The file with line 12 in view and marked; the last line when 12 is past the end. The column is not used |
+| `guide.md:12` | The document at the heading on or above line 12, else its top |
 | The home folder, or a file directly in it | Nothing: refused |
 
 - The frame lands in the Room of the terminal that asked, else the Room on screen.
 - A frame already open changes its page and gets a dot. It is not moved, undocked,
   raised or focused.
+- A name that is on disk as written wins: `take:3` opens the file `take:3`.
+- The mark stays through Back and a change of theme. It goes when the file is
+  opened again without a line, or its window closes.
 - A folder outside git is listed by walking it: at most 5,000 files, no hidden
   names. The tree says when it stops.
 - The folder joins the menu. **Remove from menu** in its frame takes it off;

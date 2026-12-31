@@ -23,10 +23,18 @@ class OpenRefusedError(Exception):
         return str(self.args[0])
 
     @property
-    def reason(self) -> ReadReason | Literal["unsupported_link", "unsendable"]:
+    def reason(
+        self,
+    ) -> ReadReason | Literal["unsupported_link", "unsendable", "no_readme"]:
         """Return which rule refused."""
-        reason: ReadReason | Literal["unsupported_link", "unsendable"] = self.args[1]
+        reason: ReadReason | Literal["unsupported_link", "unsendable", "no_readme"]
+        reason = self.args[1]
         return reason
+
+    @property
+    def code(self) -> Literal["not_found", "rejected"]:
+        """Return the code a relayed request is answered with."""
+        return "not_found" if self.reason == "missing" else "rejected"
 
     @classmethod
     def from_read(cls, refusal: ReadRefusalError) -> Self:
@@ -57,7 +65,7 @@ class OpenRefusedError(Exception):
     @classmethod
     def no_readme(cls) -> Self:
         """Say a linked folder has nothing to show."""
-        return cls("Not opened: that folder has no README.", "missing")
+        return cls("Not opened: that folder has no README.", "no_readme")
 
     @classmethod
     def unshown(cls) -> Self:

@@ -137,6 +137,32 @@ def test_an_unreadable_folder_is_refused(rig: FilesRig) -> None:
     assert "permission denied" in said.stderr
 
 
+def _code(rig: FilesRig, path: Path) -> str:
+    """Return the code a client of the Hub is given for asking to open ``path``."""
+    script = (
+        "import asyncio, sys\n"
+        "from punt_lux.client.facade import LuxClient\n"
+        "print(asyncio.run(LuxClient.connect().files.open(sys.argv[1])).code)\n"
+    )
+    asked = subprocess.run(
+        [sys.executable, "-c", script, str(path)],
+        env=child_environment(HOME=str(rig.repo.parent)),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    return asked.stdout.strip()
+
+
+def test_a_client_can_tell_a_path_that_is_not_there(rig: FilesRig) -> None:
+    home = rig.repo.parent
+
+    assert _code(rig, home / "nowhere") == "not_found"
+    assert _code(rig, home / "nowhere.py:12") == "not_found"
+    assert _code(rig, home) == "rejected"
+
+
 def test_files_not_running_is_said(rig: FilesRig) -> None:
     rig.stop()
 
@@ -486,3 +512,111 @@ def test_the_reply_says_which_heading_was_asked_for(rig: FilesRig) -> None:
     (answer,) = told.content
     assert isinstance(answer, TextContent)
     assert answer.text == words
+
+
+def _source(rig: FilesRig) -> Path:
+    path = rig.repo / "app.py"
+    path.write_text("".join(f"x{n} = {n}\n" for n in range(1, 41)))
+    return path
+
+
+@pytest.mark.parametrize(
+    ("asked", "line"), [("app.py:12", 12), ("app.py:12:5", 12), ("app.py:999", 40)]
+)
+def test_a_source_file_opens_at_the_line_and_says_which(
+    rig: FilesRig, asked: str, line: int
+) -> None:
+    path = _source(rig)
+
+    said = _open(rig, f"demo-repo/{asked}")
+
+    assert said.returncode == 0, said.stderr + rig.log()
+    assert said.stdout == f"shown in Files: {path}, at line {line}\n"
+    assert rig.start_line("app.py") == line
+
+
+def test_the_tool_opens_a_source_file_at_a_line(rig: FilesRig) -> None:
+    path = _source(rig)
+
+    result = _call_tool(rig, f"{path}:7")
+
+    assert not result.is_error, result.content
+    assert rig.start_line("app.py") == 7
+
+
+def test_the_line_is_asked_for_once(rig: FilesRig) -> None:
+    _source(rig)
+    assert _open(rig, "demo-repo/app.py:12").returncode == 0
+    assert _open(rig, "demo-repo/docs/user-guide.md").returncode == 0
+
+    rig.click("back")
+    until(lambda: rig.shows("page:app.py"))
+
+    assert rig.start_line("app.py") == 0
+
+
+@pytest.mark.parametrize(
+    ("line", "slug", "words"),
+    [
+        (6, "rooms", "asked to start at #rooms on line 5, the nearest heading"),
+        (2, "guide", "asked to start at #guide on line 1, the nearest heading"),
+    ],
+)
+def test_a_document_opens_at_the_heading_above_the_line(
+    rig: FilesRig, line: int, slug: str, words: str
+) -> None:
+    path = _guide(rig)
+
+    said = _open(rig, f"demo-repo/guide.md:{line}")
+
+    assert said.stdout.startswith(f"shown in Files: {path}, {words}"), said.stderr
+    assert said.stdout.endswith("(the top if there is no such heading)\n")
+    assert rig.start_at("guide.md") == slug
+
+
+def test_a_document_with_no_heading_above_the_line_opens_at_the_top(
+    rig: FilesRig,
+) -> None:
+    path = rig.repo / "notes.md"
+    path.write_text("words\n\n# Later\n")
+
+    said = _open(rig, "demo-repo/notes.md:2")
+
+    assert said.stdout == _at_top(path), said.stderr
+    assert rig.start_at("notes.md") not in ("", "later")
+
+
+@pytest.mark.parametrize("line", [2, 5])
+def test_a_line_in_or_just_below_front_matter_opens_at_the_top(
+    rig: FilesRig, line: int
+) -> None:
+    path = rig.repo / "skill.md"
+    path.write_text("---\nname: x\ndescription: y\n---\n\n# Real\n")
+
+    said = _open(rig, f"demo-repo/skill.md:{line}")
+
+    assert said.stdout == _at_top(path), said.stderr
+    assert rig.start_at("skill.md") == "#"
+
+
+def _at_top(path: Path) -> str:
+    """Return the reply for a line of a document with no heading to go to."""
+    return (
+        f"shown in Files: {path}, at the top; "
+        "it has no heading on or above the line asked for\n"
+    )
+
+
+def test_a_folder_and_a_picture_ignore_the_line(rig: FilesRig) -> None:
+    root = _music(rig)
+    (root / "blue/cover.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 20)
+
+    folder = _open(rig, "music/blue:3")
+    picture = _open(rig, "music/blue/cover.png:3")
+
+    assert folder.stdout == f"shown in Files: {root / 'blue'}\n", folder.stderr
+    assert picture.stdout == f"shown in Files: {root / 'blue/cover.png'}\n"
+
+
+def test_the_tool_says_a_path_may_name_a_line() -> None:
+    assert "path:12" in (FilesTools.open.__doc__ or "")

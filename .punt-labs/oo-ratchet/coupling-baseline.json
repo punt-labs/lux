@@ -1319,8 +1319,8 @@
     "efferent_coupling": 8.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.301,
-    "avg_lcom": 0.301
+    "max_lcom": 0.274,
+    "avg_lcom": 0.274
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/markdown_click_host.py": {
     "efferent_coupling": 4.0,
@@ -3283,7 +3283,7 @@
     "avg_lcom": 0.0
   },
   "packages/punt-lux-files/src/punt_lux_files/browser_frame.py": {
-    "efferent_coupling": 2.0,
+    "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -3359,6 +3359,20 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "packages/punt-lux-files/src/punt_lux_files/heading_lines.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-files/src/punt_lux_files/headings.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "packages/punt-lux-files/src/punt_lux_files/history.py": {
     "efferent_coupling": 0.0,
     "public_names": 1.0,
@@ -3396,13 +3410,13 @@
   },
   "packages/punt-lux-files/src/punt_lux_files/open_target.py": {
     "efferent_coupling": 3.0,
-    "public_names": 2.0,
+    "public_names": 4.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
   "packages/punt-lux-files/src/punt_lux_files/page.py": {
-    "efferent_coupling": 2.0,
+    "efferent_coupling": 4.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
     "max_lcom": 0.5,
@@ -3416,7 +3430,7 @@
     "avg_lcom": 0.0
   },
   "packages/punt-lux-files/src/punt_lux_files/press.py": {
-    "efferent_coupling": 2.0,
+    "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -3470,6 +3484,62 @@
     "circular_imports": 0.0,
     "max_lcom": 0.167,
     "avg_lcom": 0.167
+  },
+  "packages/punt-lux-test/src/punt_lux_test/__init__.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 0.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-test/src/punt_lux_test/cli.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 3.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-test/src/punt_lux_test/harness.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-test/src/punt_lux_test/pytest_command.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-test/src/punt_lux_test/pytest_harness.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.833,
+    "avg_lcom": 0.833
+  },
+  "packages/punt-lux-test/src/punt_lux_test/results.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.436,
+    "avg_lcom": 0.436
+  },
+  "packages/punt-lux-test/src/punt_lux_test/runner.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-test/src/punt_lux_test/scene.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.286,
+    "avg_lcom": 0.286
   },
   "packages/punt-service/src/punt_service/__init__.py": {
     "efferent_coupling": 12.0,
@@ -5200,6 +5270,13 @@
     "max_lcom": 0.127,
     "avg_lcom": 0.127
   },
+  "src/punt_lux/display/line_arrival.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 3.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.333,
+    "avg_lcom": 0.167
+  },
   "src/punt_lux/display/link_target.py": {
     "efferent_coupling": 0.0,
     "public_names": 1.0,
@@ -5236,11 +5313,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/markdown_body.py": {
-    "efferent_coupling": 6.0,
-    "public_names": 2.0,
+    "efferent_coupling": 8.0,
+    "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.167,
-    "avg_lcom": 0.1
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/display/markdown_cell_ends.py": {
     "efferent_coupling": 0.0,
@@ -5262,6 +5339,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/markdown_contents_tip.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.167,
+    "avg_lcom": 0.15
   },
   "src/punt_lux/display/markdown_contexts.py": {
     "efferent_coupling": 3.0,
@@ -5334,7 +5418,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/markdown_source_view.py": {
-    "efferent_coupling": 3.0,
+    "efferent_coupling": 4.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -6933,8 +7017,8 @@
     "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.152,
-    "avg_lcom": 0.152
+    "max_lcom": 0.141,
+    "avg_lcom": 0.141
   },
   "src/punt_lux/display/replica/widget_state_store.py": {
     "efferent_coupling": 5.0,

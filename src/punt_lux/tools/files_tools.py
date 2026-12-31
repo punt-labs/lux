@@ -26,10 +26,10 @@ class FilesTools:
     def open(path: str) -> str:
         """Show the user a folder or file of this machine in the Lux Files window:
         a tree of the folder beside a preview. path is a full path, or one starting
-        with ~; a markdown file may end in #heading, its GitHub-style slug. A git
-        checkout opens whole with the file selected; the folder stays on the menu
-        until the user removes it. Call session_identify first. Returns what was
-        shown. A tool error says why not: unidentified session, path missing,
+        with ~; path:12 shows that line, and a markdown file may end in #heading,
+        its GitHub slug. A git checkout opens whole with the file selected; the
+        folder stays on the menu until the user removes it. Call session_identify
+        first. Returns what was shown. Errors: unidentified session, path missing,
         unreadable or in the home folder, or Files not running.
         """
         ctx: CommandCtx[FilesOps] = CommandCtx(

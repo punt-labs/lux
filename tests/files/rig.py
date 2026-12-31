@@ -292,6 +292,14 @@ class FilesRig:
         assert document is not None
         return document.start_at
 
+    def start_line(self, path: str) -> int:
+        """Return the line the listing of ``path`` is to open at, or 0."""
+        scene = self.scene()
+        assert scene is not None
+        element = hub_display.resolve(scene, ElementId(f"page:{path}"))
+        assert isinstance(element, MarkdownElement)
+        return element.features.start_line
+
     def close_window(self) -> None:
         """Press the frame's close button."""
         scene = self.scene()

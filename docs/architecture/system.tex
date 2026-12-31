@@ -594,7 +594,7 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.19}
+The Hub-to-Display protocol version is \texttt{0.20}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
@@ -886,7 +886,10 @@ with one menu entry and one frame for each enabled checkout.  It reads the disk;
 the Hub and the Display do not.  \texttt{lux-files open} and the MCP tool
 \tool{files\_open} ask it, over the Hub's relay (DES-107), to open any path on its
 machine; the Hub adds the asking terminal to every relayed request, so the frame
-lands in that terminal's Room (DES-168).  A frame already open is dotted, not
+lands in that terminal's Room (DES-168).  A path may end in a line number:
+Files sends the listing with a \field{start\_line}, and the Display brings
+that line into view and marks it; a formatted document opens at the heading on
+or above the line (DES-178).  A frame already open is dotted, not
 raised.  Its design is in
 \path{docs/architecture/repo-files.md}.
 

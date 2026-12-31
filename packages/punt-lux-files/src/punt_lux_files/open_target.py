@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import chain
 from pathlib import Path
-from typing import Self
+from typing import TYPE_CHECKING, Final, Self
 
 from punt_lux.kernel.read_refusal import ReadRefusalError
 
@@ -16,7 +17,20 @@ from .folder_tree import FolderTree
 from .open_refused import OpenRefusedError
 from .screen_text import ScreenText
 
-__all__ = ["Arrival", "OpenTarget"]
+if TYPE_CHECKING:
+    from punt_lux.wire.model.elements.markdown_option_groups import MarkdownDocument
+
+__all__ = ["STAY", "Arrival", "Landing", "OpenTarget"]
+
+# A line, or a line and a column, after the path, with the colon that grep and
+# compilers print after either; the shorter reading comes first.
+_LINES: Final = (
+    re.compile(r"(.+):([0-9]+):?", re.DOTALL),
+    re.compile(r"(.+):([0-9]+):[0-9]+:?", re.DOTALL),
+)
+_PAST_ANY_END: Final = 10**9  # what a longer number is read as
+# No heading is spelled this way, so a document asked for it goes to its top.
+_TOP: Final = "#"
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +47,7 @@ class OpenTarget:
     path: str  # from the root; empty for the root itself
     is_folder: bool
     heading: str = ""  # the slug written after ``#``; empty: none
+    line: int = 0  # written after ``:``, counted from 1; 0: none
 
     @property
     def full(self) -> Path:
@@ -43,13 +58,18 @@ class OpenTarget:
     def of(cls, asked: str) -> Self:
         """Look up ``asked``, a full path or one starting with ``~``.
 
-        It may end in ``#`` and a heading's slug.
+        It may end in ``#`` and a heading's slug, or in ``:`` and a line
+        number, with or without ``:`` and a column, which is not used.
 
         Raises:
             OpenRefusedError: it is missing, unreadable, in the home folder, or
                 not a file or folder.
         """
-        asked, heading = cls._split(asked)
+        # A line on the whole name wins over a heading on a shorter one.
+        heading = ""
+        asked, line = cls._split_line(asked)
+        if not line:
+            asked, heading = cls._split(asked)
         heading = str(ScreenText(heading))  # the reply repeats it
         name = str(ScreenText(asked))
         found = cls._found(asked, name)
@@ -60,7 +80,7 @@ class OpenTarget:
         root = next(cls._checkouts(folder, home), folder)
         path = found.relative_to(root).as_posix()
         path = "" if path == "." else path
-        return cls(root, path, is_folder, heading)._as_listed()
+        return cls(root, path, is_folder, heading, line)._as_listed()
 
     @staticmethod
     def _require_allowed(found: Path, home: Path) -> None:
@@ -78,7 +98,7 @@ class OpenTarget:
             return self
         if FolderTree.of(self.root).lists(self.path):
             return self
-        return type(self)(self.full, "", self.is_folder)
+        return type(self)(self.full, "", self.is_folder, line=self.line)
 
     @classmethod
     def _split(cls, asked: str) -> tuple[str, str]:
@@ -86,6 +106,25 @@ class OpenTarget:
         path, mark, heading = asked.rpartition("#")
         is_heading = bool(mark) and not cls._is_there(asked) and cls._is_there(path)
         return (path, heading) if is_heading else (asked, "")
+
+    @classmethod
+    def _split_line(cls, asked: str) -> tuple[str, int]:
+        """Return the path and line, 0 for none; a name that is there stays whole.
+
+        ``path:12:5`` is line 12, unless ``path:12`` is itself a file.
+        """
+        if not cls._is_there(asked):
+            for pattern in _LINES:
+                found = pattern.fullmatch(asked)
+                if found is not None and cls._is_there(found[1]):
+                    return found[1], cls._counted(found[2])
+        return asked, 0
+
+    @staticmethod
+    def _counted(number: str) -> int:
+        """Return the line ``number`` names; 0 is the first line."""
+        digits = number.lstrip("0")
+        return _PAST_ANY_END if len(digits) > 9 else int(digits or "1")
 
     @staticmethod
     def _is_there(asked: str) -> bool:
@@ -131,12 +170,41 @@ class OpenTarget:
 
 
 @dataclass(frozen=True, slots=True)
+class Landing:
+    """A heading of a document, or a line of a file; neither leaves it where it is."""
+
+    heading: str = ""  # the slug; empty: none
+    line: int = 0  # counted from 1; 0: none
+    no_heading: bool = False  # a line was asked for and no heading is above it
+
+    def onto(
+        # None: a listing has no document settings.
+        self,
+        wire: dict[str, object],
+        document: MarkdownDocument | None,
+    ) -> dict[str, object]:
+        """Return a markdown element's ``wire`` form, asking it to open here.
+
+        ``document`` is None for a source listing, which goes to a line.
+        """
+        if self == STAY:
+            return wire
+        if document is None:
+            return wire | {"start_line": self.line}
+        started = replace(document, start_at=self.heading or _TOP)
+        return wire | {"document": started.to_dict()}
+
+
+STAY: Final = Landing()  # nothing asked for: the page stays where it is
+
+
+@dataclass(frozen=True, slots=True)
 class Arrival:
     """How the window came up for the file or folder that was named."""
 
-    heading: str = ""  # the slug the page was asked to start at; empty: none
+    landing: Landing = STAY  # where the page was asked to open
     not_shown: str = ""  # why a notice stands in place of the file; empty: shown
 
-    def reply(self, full: Path) -> dict[str, str]:
+    def reply(self, full: Path) -> dict[str, object]:
         """Return the reply to a request to open ``full``."""
-        return {"path": str(full), **asdict(self)}
+        return {"path": str(full), **asdict(self.landing), "not_shown": self.not_shown}

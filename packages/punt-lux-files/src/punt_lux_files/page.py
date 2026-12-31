@@ -20,7 +20,9 @@ from punt_lux.wire.model.elements.markdown_option_groups import (
 )
 from punt_lux.wire.model.elements.text import TextElement
 
+from .headings import MarkdownHeadings
 from .open_refused import OpenRefusedError
+from .open_target import Landing
 from .screen_text import ScreenText
 
 if TYPE_CHECKING:
@@ -115,6 +117,30 @@ class Page:
     def element(self) -> PageElement:
         """Return the element; its id follows the path, so each keeps its place."""
         return self._element
+
+    def landing(self, heading: str, line: int) -> Landing:
+        """Return where the page opens when ``heading`` and ``line`` are asked for.
+
+        A line is one of a source file, the last when it is past the end. A
+        document goes to the heading at or above it. Only a source file or a
+        document has lines.
+        """
+        element = self._element
+        if not line or not isinstance(element, MarkdownElement):
+            return Landing(heading)
+        if element.features.document is None:
+            # A listing is its file between two fence lines.
+            last = max(1, element.content.count("\n") - 1)
+            return Landing(line=min(line, last))
+        return self._under(element.content, line)
+
+    @staticmethod
+    def _under(content: str, line: int) -> Landing:
+        """Return the heading at or above ``line``, or the top of the document."""
+        above = MarkdownHeadings.of(content).at_or_above(line)
+        if above is None:
+            return Landing(no_heading=True)
+        return Landing(above.slug, above.line)
 
     @classmethod
     def _picture(

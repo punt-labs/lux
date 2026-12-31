@@ -10,10 +10,12 @@ import imgui_bundle
 from imgui_bundle import imgui
 
 from punt_lux.display.element_cache import ElementCache
+from punt_lux.display.line_arrival import MarkedEditor
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.theme.worn_palette import WornPalette
 
 if TYPE_CHECKING:
+    from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["FencedListing", "MarkdownSourceView"]
@@ -50,7 +52,7 @@ class FencedListing:
 class MarkdownSourceView:
     """Keep an editor per listing, so each holds its scroll and selection."""
 
-    _editors: ElementCache[imgui_bundle.imgui_color_text_edit.TextEditor]
+    _editors: ElementCache[MarkedEditor[imgui_bundle.imgui_color_text_edit.TextEditor]]
     __slots__ = ("_editors",)
 
     LIMIT: ClassVar[int] = 32
@@ -63,9 +65,19 @@ class MarkdownSourceView:
         self._editors = ElementCache(cls.LIMIT)
         return self
 
-    def draw(self, listing: FencedListing, elem_id: str, scene: HubScopedKey) -> None:
-        """Draw ``listing`` to the bottom of the window being built."""
-        editor = self._editor(listing, (elem_id, repr(scene)))
+    def draw(
+        self,
+        listing: FencedListing,
+        elem_id: str,
+        scene: HubScopedKey,
+        state: WidgetState,
+    ) -> MarkedEditor[imgui_bundle.imgui_color_text_edit.TextEditor]:
+        """Draw ``listing`` to the bottom of the window being built.
+
+        ``state`` is the scene's. Return the editor that drew it.
+        """
+        marked = self._marked(listing, (elem_id, repr(scene)), state)
+        editor = marked.editor
         text_editor = imgui_bundle.imgui_color_text_edit.TextEditor
         editor.set_palette(
             text_editor.get_light_palette()
@@ -85,12 +97,14 @@ class MarkdownSourceView:
             editor.render(f"##listing-{elem_id}", imgui.ImVec2(0.0, height))
         finally:
             imgui.pop_font()
+        return marked
 
-    def _editor(
-        self, listing: FencedListing, owner: tuple[str, str]
-    ) -> imgui_bundle.imgui_color_text_edit.TextEditor:
+    def _marked(
+        self, listing: FencedListing, owner: tuple[str, str], state: WidgetState
+    ) -> MarkedEditor[imgui_bundle.imgui_color_text_edit.TextEditor]:
         key = (*owner, listing.language, listing.code)
-        if key not in self._editors:
+        # A window closed and opened again starts with a new editor, unmarked.
+        if key not in self._editors or not self._editors[key].belongs_to(state):
             text_editor = imgui_bundle.imgui_color_text_edit.TextEditor
             editor = text_editor()
             editor.set_text(listing.code)
@@ -101,5 +115,5 @@ class MarkdownSourceView:
             found = text_editor.lookup_language_by_extension(f".{suffix}")
             if found is not None:
                 editor.set_language(found)
-            self._editors.put(key, editor)
+            self._editors.put(key, MarkedEditor(editor, state))
         return self._editors[key]

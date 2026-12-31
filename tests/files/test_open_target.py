@@ -126,3 +126,73 @@ def test_a_name_with_an_emoji_presentation_selector_opens(home: Path) -> None:
     path = _file(home / "music/done \u2714\ufe0f.txt")
 
     assert OpenTarget.of(str(path)).full == path
+
+
+@pytest.mark.parametrize(
+    ("asked", "line"),
+    [
+        ("a.py", 0),
+        ("a.py:12", 12),
+        ("a.py:12:5", 12),
+        ("a.py:12:", 12),
+        ("a.py:12:5:", 12),
+        ("a.py:0", 1),
+        ("a.py:" + "9" * 40, 10**9),
+    ],
+    ids=["none", "line", "column", "grep", "compiler", "zero", "huge"],
+)
+def test_a_line_after_a_colon_is_split_off(home: Path, asked: str, line: int) -> None:
+    _file(home / "src/a.py")
+
+    target = OpenTarget.of(str(home / "src" / asked))
+
+    assert (target.path, target.line) == ("a.py", line)
+
+
+@pytest.mark.parametrize(
+    ("asked", "path", "line"),
+    [("log:12", "log:12", 0), ("log:12:5", "log:12", 5), ("log", "log", 0)],
+)
+def test_a_name_that_ends_like_a_line_opens_by_its_name(
+    home: Path, asked: str, path: str, line: int
+) -> None:
+    _file(home / "src/log")
+    _file(home / "src/log:12")
+
+    target = OpenTarget.of(str(home / "src" / asked))
+
+    assert (target.path, target.line) == (path, line)
+
+
+@pytest.mark.parametrize("name", ["log:12:", "log:12:5:"])
+def test_a_name_that_ends_like_a_printed_line_opens_by_its_name(
+    home: Path, name: str
+) -> None:
+    _file(home / "src/log")
+    _file(home / "src" / name)
+
+    target = OpenTarget.of(str(home / "src" / name))
+
+    assert (target.path, target.line) == (name, 0)
+
+
+def test_a_line_on_a_name_that_holds_a_hash(home: Path) -> None:
+    _file(home / "music/take#2.txt")
+
+    target = OpenTarget.of(str(home / "music/take#2.txt:3"))
+
+    assert (target.path, target.heading, target.line) == ("take#2.txt", "", 3)
+
+
+def test_a_line_wins_over_a_heading_of_a_shorter_name(home: Path) -> None:
+    _file(home / "music/take")
+    _file(home / "music/take#2.txt")
+
+    target = OpenTarget.of(str(home / "music/take#2.txt:3"))
+
+    assert (target.path, target.heading, target.line) == ("take#2.txt", "", 3)
+
+
+def test_a_line_on_a_missing_file_is_refused(home: Path) -> None:
+    with pytest.raises(OpenRefusedError, match="does not exist"):
+        OpenTarget.of("~/x.md:12")

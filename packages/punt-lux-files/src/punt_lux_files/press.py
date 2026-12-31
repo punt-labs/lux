@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Self, cast
 
+from .open_target import STAY, Landing
 from .repository_browser import RepositoryBrowser
 from .topics import Topic
 
@@ -29,12 +30,12 @@ class Press:
         """Return the scene clicked in."""
         return str(self.event.get("scene_id"))
 
-    # None: the frame stands as shown, so there is no heading to speak of.
-    def apply(self, browser: RepositoryBrowser) -> str | None:
+    # None: the frame stands as shown, so there is nowhere to open.
+    def apply(self, browser: RepositoryBrowser) -> Landing | None:
         """Act on ``browser``.
 
-        Return None when its frame needs no new show, else the heading the new
-        page is to open at, empty for none.
+        Return None when its frame needs no new show, else where the new page is
+        to open.
         """
         match self.topic:
             case Topic.TOGGLED:
@@ -51,9 +52,9 @@ class Press:
                 browser.forward()
             case Topic.REMOVE:
                 return None  # the daemon takes the whole frame down
-        return ""
+        return STAY
 
-    def _follow(self, browser: RepositoryBrowser) -> str | None:
+    def _follow(self, browser: RepositoryBrowser) -> Landing | None:
         href = str(self.event["href"])
         if href.startswith("#"):
             return None  # a heading the Display scrolls to itself

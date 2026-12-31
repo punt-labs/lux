@@ -41,6 +41,12 @@ class HeadingArrival:
         self._key = f"{elem_id}{state.ARRIVAL_SUFFIX}"
         return self
 
+    @property
+    def is_spent(self) -> bool:
+        """Report whether the frame just asked about was the request's last."""
+        last: _Request | None = self._state.get(self._key)  # None: nothing asked
+        return last is not None and not last.frames
+
     def is_due(self, start_at: str, text: str) -> bool:
         """Report whether the document is to be scrolled to ``start_at`` now.
 
