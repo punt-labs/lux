@@ -3,6 +3,15 @@
 Show what agents on a remote machine draw in the Lux window on the machine in
 front of you, over a direct encrypted link or through an SSH tunnel.
 
+- [LAN With SSH](setup-lan-ssh.md) covers the published SSH socket tunnel
+  and direct enrollment from matching source builds.
+- [Tailscale With SSH or Console](setup-tailscale.md) covers private
+  networking and both SSH and console enrollment.
+
+Use the [SSH socket tunnel](#ssh-tunnel) with the published installer.
+The [direct mTLS link](#direct-link), including `lux-trust` enrollment,
+requires matching unreleased builds from `main`.
+
 ## When you need this
 
 You sit at machine A (with a screen) and SSH to machine B (a headless server,
@@ -14,15 +23,15 @@ shows a scene, you want to see it in the Lux window on A.
 | Machine | Runs | Does not run |
 |---|---|---|
 | A (screen) | The window, `luxd-display` | — |
-| B (agents) | The background service, `luxd` | The window |
+| B (agents) | The background service, `luxd-hub`, and optionally `luxd-pty` | The window |
 
-Agents on B talk to `luxd` on B, as they always do. `luxd` on B reaches the
+Agents on B talk to their local Hub. The Hub on B reaches the
 window on A in one of two ways. Clicks travel back the same way.
 
 | Way | Use it when |
 |---|---|
-| [Direct link](#direct-link) (mutual TLS) | B can reach A's address: the same home or office network, or a VPN |
-| [SSH tunnel](#ssh-tunnel) | Only A can reach B, as with most cloud machines |
+| [Direct link](#direct-link) (unreleased mutual TLS) | B can reach A's address: the same home or office network, or a VPN |
+| [SSH tunnel](#ssh-tunnel) (published) | A can SSH to B, even when B cannot reach A's address |
 
 The direct link needs certificates once, then reconnects by itself. The tunnel needs
 no certificates, but B's windows go when it drops.
@@ -67,9 +76,11 @@ The script runs on B with the SSH user's permissions.
 Approve the Hub name and fingerprint once on A. The CA key stays on A and the
 Hub generates its own key on B. The system SSH client (`/usr/bin/ssh`) runs the
 enrollment command and sends the one-time token on encrypted standard input,
-not in the command line. Lux connects directly over mutual TLS. Start or restart
-the Hub to pick up its new trust settings. Without SSH access, run
-`lux-trust accept --host 192.168.1.20` and run the invitation it prints on B.
+not in the command line. Lux connects directly over mutual TLS. Enrollment
+restarts the Hub only if safe and installs the terminal service if needed
+and safe. Check the service report. If activation was skipped or failed,
+follow the reported recovery steps only when safe. For pairing without SSH,
+see the [console or AWS SSM path](setup-tailscale.md#path-b-tailscale-with-console-or-aws-ssm).
 
 ### Set up certificates manually
 
@@ -177,7 +188,8 @@ or at `/tmp/lux-$USER/display.sock` when `XDG_RUNTIME_DIR` is not set.
 `LUX_SOCKET`, when set, names the socket instead. The tunnel puts A's socket at
 that path on B.
 
-The one forward carries B's windows and its terminals, and needs no other.
+The one forward carries B's windows and its terminals. It needs no extra
+Lux TCP listener beyond the SSH connection.
 
 | Hop | Carried by |
 |---|---|
@@ -206,10 +218,11 @@ on Linux.
 
 ### On machine B (agents)
 
-**1. Install Lux and its background service, without a window:**
+**1. Install Lux and its background service without a window.** Use
+`--no-display` on B as in the [published tunnel guide](setup-lan-ssh.md#published-ssh-socket-tunnel).
+If B already has a Lux Display registration, remove it before forwarding:
 
 ```bash
-lux hub install
 lux display uninstall
 ```
 

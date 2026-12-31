@@ -23,7 +23,7 @@ Display uses the Room on screen. Older Hubs ignore these placement hints.
 
 ## Install and upgrade
 
-Use the [Lux installer](../../README.md#select-local-hosts) from a release
+Use the [Lux installer](../../docs/setup-one-host.md#opencode) from a release
 that includes OpenCode. The pinned Claude-only release lacks this integration.
 For a fresh install or an upgrade, run `sh install.sh --plugins opencode`.
 This installs the CLI and plugin together, registers the Hub and Display,
