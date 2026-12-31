@@ -87,7 +87,7 @@ func shellQuote(value string) string {
 }
 
 func runSSH(ctx context.Context, args []string, input io.Reader) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "ssh", args...)
+	cmd := exec.CommandContext(ctx, "/usr/bin/ssh", args...)
 	cmd.Stdin = input
 	cmd.WaitDelay = time.Second
 	_, err := cmd.Output()
