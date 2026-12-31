@@ -1,6 +1,6 @@
-# lux
+# Lux
 
-> Terminals, charts, tables, and controls for coding agents in one window.
+> A workspace where coding agents use a blackboard to collaborate with you.
 
 [![License](https://img.shields.io/github/license/punt-labs/lux)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/punt-labs/lux/test.yml?label=CI)](https://github.com/punt-labs/lux/actions/workflows/test.yml)
@@ -8,19 +8,21 @@
 [![Python](https://img.shields.io/pypi/pyversions/punt-lux)](https://pypi.org/project/punt-lux/)
 [![Working Backwards](https://img.shields.io/badge/Working_Backwards-hypothesis-lightgrey)](prfaq.pdf)
 
-Lux is a desktop window for people working with coding agents. It shows
-terminals beside the charts, tables, and forms that agents and other programs
-send to it. Controls can send input back to the program that drew them, and
-the agents and Display can run on different machines.
+Lux is a desktop workspace that puts coding agent terminals, files, and
+tools together in Rooms. Agents can use Lux as a blackboard: they can show
+you plans, charts, or tables and use interactive controls to get your input.
+The agents and the Lux Display can run on the same machine or on different
+machines.
 
 **Platforms:** macOS, Linux
 
 **Stage:** alpha
 
-![Dark Lux workspace with a Bash terminal, build-duration chart, searchable checks table, and run-options form](docs/assets/overview.png)
+![Dark Lux Development Room with Claude Code and OpenCode above Lux Files and a two-column pull request board](docs/assets/overview.png)
 
-Current source build: real shell output beside sample CI content. The chart,
-checks table, and run-options form are not connected to a CI service.
+In the Development Room, Claude Code and OpenCode inspect Lux code while
+Lux Files shows the repository and a board groups real Lux pull requests
+into **Open** and **Merged** columns.
 
 ## Quick Start
 
@@ -95,14 +97,16 @@ lux scene show hello-lux '{"title":"Hello from Lux","elements":[{"kind":"text","
 
 ## What It Looks Like
 
-A live Bash session showing real Git and pytest output beside a chart of
-sample CI data:
+The Tools Room in the same workspace runs `btop` and `lazygit` side by side.
+The Vox Music Player floats over `lazygit` and shows the current album
+and track list during playback.
 
-![Focused Lux terminal showing Git status and seven passing pytest checks beside a bar chart](docs/assets/terminal.png)
+![Dark Lux Tools Room with btop on the left, lazygit on the right, and the floating Vox player showing Night Drive and its track list](docs/assets/terminal.png)
 
-Light theme applies to the live terminal and the sample chart, table, and form:
+The Development Room in Light, with both agent terminals, Lux Files, and the
+pull request board.
 
-![Light Lux workspace with a live terminal and three tiled scenes](docs/assets/light-theme.png)
+![Light Lux Development Room with Claude Code and OpenCode above Lux Files and the Open and Merged pull request columns](docs/assets/light-theme.png)
 
 Other tools can draw their own scenes. For example, [Vox](https://github.com/punt-labs/vox)
 can show voice settings, and [z-spec](https://github.com/punt-labs/z-spec) can show a tutorial.
