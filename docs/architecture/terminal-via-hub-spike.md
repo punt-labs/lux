@@ -62,7 +62,11 @@ section says otherwise, the numbers were measured on a shared, loaded machine
 
 ## What was built
 
-All code is throwaway, on branch `docs/pty-hub-connection`.
+The paths below refer to the throwaway experiment on branch
+`docs/pty-hub-connection`, not to runnable harness files on `main`.
+The later [production terminal tunnel](../../src/punt_lux/hub/terminal_tunnel.py)
+implements the ruling: the Hub dials the Display and pipes the terminal
+stream to its local daemon.
 
 | File | What it does |
 |------|--------------|
@@ -526,7 +530,7 @@ The operator ruled on 2026-12-24:
 - Authentication of the network leg is required in any case and is tracked as
   the mutual TLS work.
 
-## Recommendation
+## Recommendation at the time of the spike
 
 Route terminal bytes through the Hub, and drop the direct socket for the Display
 once the Hub's network leg authenticates its peer (mutual TLS). Until then the

@@ -273,7 +273,8 @@ class HubScopedStore[V]:
 
 #### Per-Connection Mechanisms the Model Reuses
 
-The same-host Hub-to-Display leg is a Unix domain socket (mode `0700`), and the Display is a multi-connection server accepting any number of client fds. These mechanisms are written against “a connection” in the abstract, so they carry over to multi-Hub and to a network transport:
+The Display accepts connections from multiple Hubs. These ownership and
+dispatch mechanisms do not depend on the transport or on co-location:
 
 - **Per-connection scene ownership.** `FrameBook.scene_to_owner` maps `scene_id` to an fd, and interaction delivery routes a scene-bearing interaction to its owning fd, not to whichever connection happens to be “the” Hub. It is per-connection because of DES-068’s reconnect and purge rules.
 
@@ -289,15 +290,19 @@ The same-host Hub-to-Display leg is a Unix domain socket (mode `0700`), and the 
 
 4. **Manifest purge is scoped by the sending Hub.** A purge rule that disowns any scene that is neither owned by the identifying fd nor named in the sending manifest sweeps an orphan left by a *prior* connection’s death, but under multi-Hub the same predicate also disowns a *second, live* Hub’s own scenes: Hub B’s manifest names only Hub B’s scenes, so every scene Hub A owns is, from Hub B’s manifest handling’s point of view, “neither owned by the identifying fd nor named in the manifest” — a cross-Hub data-loss hazard. **The purge predicate is scoped by the sending Hub’s own `HubId`: a manifest disowns only scenes that Hub owned and does not name, never another live Hub’s.** `ManifestPurge` (`punt_lux/display/replica/manifest_purge.py`) computes the candidates — the sending Hub’s scenes its manifest omits, plus every scene owned by a Hub that is no longer live — and `PurgeSweep` (`punt_lux/display/replica/purge_sweep.py`) removes each one from the frame that still holds it.
 
-5. **Connect, same-host: no new logic.** A new same-host Hub process opens a new socket connection and sends its own `ConnectMessage`; the accept loop requires no change. Connect, cross-host, is out of this section’s scope — “Cross-Host Transport and Trust”. Once a remote Hub’s connection is established and authenticated there, points 1–3 and the per-kind treatment above apply identically; there is no second version of the addressing model for the cross-host case.
+5. **Connect.** A new Hub opens its own connection and sends its own
+   `ConnectMessage`. The addressing model is the same for loopback and
+   remote Hubs. See “Cross-Host Transport and Trust” for authentication.
 
 6. **Disconnect** needs no new logic beyond dropping the departed `HubId` from `AddressBook`’s live set, so a solo survivor’s rung re-elides. Every other disconnect concern — per-fd scene reaping, lease sweep — is already fd-scoped.
 
 7. **Elision churn under connect/disconnect is an accepted trade-off**, not a defect: because ambiguity is recomputed live, a title that was bare a moment ago can gain a `hub ::` prefix the instant an unrelated second Hub connects, and lose it again the instant that Hub disconnects. `LuxAddress.title()` is always accurate for the Hubs connected at that moment; a mitigation (a sticky prefix, a transient highlight) would add complexity for a rare case.
 
-#### Discovery, Same-Host
+#### Finding the Display
 
-There is no Hub registry, no discovery protocol, no broadcast, and no new authentication handshake for the same-host case. A Hub connects to the Display’s published Unix socket path. “Discovery” is opening a door that is already open: a second `luxd` process finds and connects to the identical socket the first one did, because nothing about the socket path is Hub-specific. Discovery and connection establishment for the cross-host case are delegated to “Cross-Host Transport and Trust”.
+There is no Hub registry, discovery protocol or broadcast. The Hub uses
+the Display endpoint configured at enrollment, or the well-known Unix
+socket when unconfigured. See “Cross-Host Transport and Trust”.
 
 ### Governing Invariant
 
@@ -315,7 +320,13 @@ DES-088 (visibility is the Display’s own axis) is orthogonal: `LuxAddress` ans
 
 > DES-090. Companion to “Identity, Addressing, and Multi-Hub Topology” (DES-089), which states the five-point contract this design satisfies.
 
-The same-host Hub-to-Display leg is a single mechanism doing two jobs at once: `AF_UNIX`, mode `0700`, one well-known path per user. The socket’s filesystem permission *is* the entire trust model — anything that can open the path is, by construction, a process the same OS user already controls. the loopback policy in `system.tex` (Transport and Process)’s loopback policy states the analogous refusal explicitly for luxd’s other leg (MCP/REST); the same-host Hub-to-Display leg needs no equivalent policy. Cross-host does: a single user’s Display may aggregate Hubs running on other machines (DES-090), which breaks the one assumption the whole trust model rests on. A network socket has no equivalent free lunch — anyone who can route a packet to the Display’s port can attempt to speak the Hub protocol to it.
+**One transport for an enrolled Hub.** Lux is distributed even on one host.
+Use the same mutually authenticated TLS path for the Hub's content and
+terminal connections to the Display: loopback on one host, a reachable
+private address across hosts. The host boundary and trust boundary are
+different things. The Hub can still reach its own `luxd-pty` over a
+same-user Unix socket. The Hub's separate MCP/REST front door remains
+loopback-only by default.
 
 **Scope boundary.** This design owns the network transport, who initiates a connection and how the endpoint is known, the authentication and trust mechanism, and how connect/reconnect/disconnect map onto the Display’s existing fd-scoped ownership and preemption machinery. It does *not* own the addressing model (“Identity, Addressing, and Multi-Hub Topology”), and it does not own DES-086’s connection-scoped read/write security boundary — it extends that boundary to a new transport, it does not alter it.
 
@@ -385,31 +396,40 @@ Any implementation satisfying both obligations is a valid trust-anchor provider.
 
 **Two providers ship with this design:**
 
-- **Provider 1 (default): self-managed personal CA.** Exactly what “Authentication and Enrollment” specifies: free, the CA’s private key never leaves the Display’s own machine, enrollment is a manual offline CSR exchange, and revocation is coarse — whole-CA regeneration and re-enrollment (“Rejected Alternatives”). Zero external dependency, single-machine key custody: the correct default for the deployment this design targets, a handful of machines one person owns.
+- **Provider 1 (default): self-managed personal CA.** The CA’s private key
+  stays on the Display’s machine. Enrollment can use `lux-trust` or a
+  manual CSR exchange; revocation remains whole-CA regeneration and
+  re-enrollment. This is the default for a handful of machines one person owns.
 
 - **Provider 2 (optional): AWS Private CA (managed).** The Display trusts the AWS Private CA root, or an intermediate issued under it, instead of a locally-generated root. A Hub obtains its leaf certificate through ACM Private CA issuance — an API call the operator can gate with IAM policy — rather than an offline CSR exchange, and revocation is proper CRL/OCSP rather than whole-CA regeneration. The trade-off is explicit, not hidden: paid and managed, with an AWS account and IAM as a new external dependency, in exchange for issuance and revocation that scale cleanly to an organization with many machines and users. This suits an enterprise adopter, not the single-user default this design otherwise targets; consult AWS Private CA’s current pricing before adopting it — it is an enterprise-tier, monthly-per-CA-plus-per-certificate cost, and this design pins no specific figure that would go stale.
 
 **This is not the rejected public CA.** “Rejected Alternatives” and the Transport Specification table above reject a *public*, domain-validated web-PKI CA (Let’s Encrypt-style) for needing public DNS and inbound internet exposure. AWS Private CA is a managed *private* CA — its root is never in any browser or OS trust store, exactly like Provider 1’s self-signed root, and it requires no public DNS or inbound exposure. The two are different animals answering different questions; “Rejected Alternatives” keeps them distinct explicitly.
 
-### Coexistence with the Local Fast Path
+### Coexistence with the Legacy Unix Socket
 
-The `AF_UNIX` leg is unchanged and stays the default. Cross-host is additive and opt-in: the Display gains a second listening socket, bound only when the operator explicitly enables it, mirroring the loopback policy’s fail-closed default — no network listener exists until asked for, and an unconfigured bind stays loopback-only, so “enabled but misconfigured” degrades to “still local,” never to “silently reachable from the network.”
+An unconfigured or legacy installation can still use `AF_UNIX`. The TLS
+listener comes up when configured, including by loopback enrollment. A local
+setup does not expose it off-host; pairing requires an explicit reachable
+address. The published legacy SSH socket tunnel is a compatibility path,
+not the target transport for enrolled Hubs.
 
 Both legs feed the same socket-listener machinery: `ssl.SSLSocket` is a subtype of `socket.socket`, so `select`, `recv`, and `send` behave identically once the TLS handshake has completed, and every fd-keyed dict in the socket server needs no change. The one change is in the accept path: it must poll a second listening socket and must not hand a freshly-accepted TLS connection to the ordinary accept path until the handshake — including client-certificate verification — has fully completed.
 
-**The handshake itself must never block the render thread.** Accept and poll both already run synchronously inline on the single render thread, once per frame — the reason the socket listener already carries a per-frame deadline bounding every other network wait it performs. A blocking `do_handshake()` call has no such bound: a peer that completes the TCP handshake and then stalls or trickles its `ClientHello` would hang that call for as long as it likes, freezing rendering *and* the same-host `AF_UNIX` leg for every Hub, with no credential required — exactly T1’s opportunistic scanner, and exactly the render-loop-freezing denial of service this threat model rules out. Fail closed, not hung.
+**The handshake must not block rendering or existing connections.** The
+[Display connection thread](../display-connection-thread.md) owns the
+listeners and advances pending handshakes independently of rendering.
 
-The implementation must instead drive the TLS handshake **non-blocking, pumped through the existing accept/poll cadence, under a bounded per-connection deadline**, mirroring the existing per-frame deadline pattern rather than inventing a new one:
+The connection thread advances nonblocking TLS handshakes on its polling
+cadence, with a bounded deadline per connection:
 
 1. Wrap each newly-accepted `AF_INET`/`AF_INET6` socket in the server’s `ssl.SSLContext` with `do_handshake_on_connect=False`, set it non-blocking, and hold it in a new pending-handshake set keyed by fd — kept separate from the client/reader dicts, so no fd reaches either before its handshake is verified complete. Record a deadline (a small constant, on the order of a few seconds) alongside the pending entry.
 
-2. Each frame, the accept path calls `do_handshake()` once per pending connection. `ssl.SSLWantReadError`/`ssl.SSLWantWriteError` are the expected non-blocking retry signals; any other `ssl.SSLError` (untrusted CA, bad cert, protocol failure) closes the socket and drops it immediately.
+2. Each connection-loop pass advances pending handshakes. Read and write
+   readiness can defer a handshake; a TLS failure closes the socket.
 
 3. A pending connection whose deadline has passed is closed and dropped unconditionally, mid-handshake if need be — the fail-closed backstop.
 
 4. **Two distinct gates, not one.** *Gate 1:* once `do_handshake()` returns successfully, the fd leaves the pending-handshake set and enters the ordinary reader set, where it can exchange `ConnectMessage`/`ReadyMessage` like any other connection — TLS-verified, but not `HubId`-verified. *Gate 2:* only once the SAN/`hub_id` cross-check (“Resolving the Trust Fork”) passes, after `ConnectMessage` has arrived, is the connection’s content accepted and its `HubId` entered into `AddressBook`’s live set. A connection sits between the two gates — readable, but not content-trusted — for exactly the span of the connect sequence below; no `SceneMessage` or other content-bearing message is honored from it until Gate 2 passes (Invariant 1, “Invariants”).
-
-This keeps the entire cross-host listener on the same single render thread as everything else in the socket layer — no new thread, no lock, no cross-thread handoff of any render-thread-owned state. A bounded background thread performing accept-plus-handshake off-thread was considered and rejected: it would be the first thread ever introduced into the socket listener’s otherwise single-threaded, lock-free design, and the queue handoff becomes a second interleaving point needing its own correctness argument, for a problem the existing per-frame-budget pattern already solves without one. Minimizing new concurrent machinery is the security argument here, not a style preference: fewer interleavings means less to reason about, model, and get wrong.
 
 The wire protocol itself does not change. A Hub process’s own connection code differs only in which socket family and `ssl` wrapping it uses to reach the Display, not in what it sends once connected.
 
@@ -447,9 +467,27 @@ The wire protocol itself does not change. A Hub process’s own connection code 
 
 #### Provider 1 (Default): Self-Managed Personal CA
 
-**The trust root is the user, not a service.** The person enrolling a second machine already has authenticated access to both machines — they are not proving their identity to Lux, they are telling Lux “these two machines are both mine.” Enrollment is a manual, explicit, out-of-band act, not a live network protocol Lux implements and must then defend on its own. This mirrors SSH’s own `known_hosts` model more than a corporate PKI’s.
+**The trust root is the user, not a service.** The person enrolling a
+second machine authorizes which machines belong to their Lux setup. The
+Go `lux-trust` executable provisions trust; the Python `punt_lux.trust`
+runtime loads endpoint settings and verifies the authenticated peer.
 
-**Mechanism.**
+- On one host, a matching installer runs `lux-trust local` to provision
+  separate Hub and Display credentials and a loopback endpoint.
+- On a LAN or private network, `lux-trust accept` on the Display host
+  authorizes a remote `lux-trust join`. Use a console or `--ssh` to run
+  setup on that host. It is not an SSH tunnel: content and terminal
+  traffic use direct mTLS. Tailscale is an optional network path.
+- Pairing can activate or restart the remote Hub and ensure its terminal
+  service is running. Installation on a clean host is opt-in via
+  `--ssh` with `--install`; it does not upgrade an existing installation.
+
+See the [LAN](../../setup-lan-ssh.md#unreleased-direct-mtls-enrollment)
+and [Tailscale](../../setup-tailscale.md) setup guides.
+
+**Manual certificate mechanism.** The following is the underlying
+personal-CA model and manual exchange, not a required handoff in
+`accept`/`join`.
 
 1. **CA creation (once, on the Display’s machine).** The first time cross-host is enabled, the Display generates a small personal Certificate Authority — a private key and self-signed root certificate — stored under `~/.punt-labs/lux/ca/` with the same discipline the socket directory already uses (`0700` directory, `0600` private key). This CA signs only Lux’s own leaf certificates; it is never installed into the OS or browser trust store. The private key should additionally be passphrase-protected at rest, and the CA directory kept out of any dotfile-sync or cloud-backup tool the operator runs elsewhere.
 
@@ -461,7 +499,9 @@ The wire protocol itself does not change. A Hub process’s own connection code 
 
 **Implementation.** `CertificateAuthority` (`punt_lux/trust/`) implements steps 1–2 above (`create`/`save`/`load`, `issue_leaf` for the same-machine case); `EnrollmentRequest` and `EnrolledIdentity` (`punt_lux/trust/`) implement step 3’s two-machine round trip. Keys are ECDSA P-256 (`cryptography.hazmat.primitives.asymmetric.ec.SECP256R1`), the default curve for TLS leaf and CA material. **Key passphrases.** `KeyPair.to_pem` serializes with `serialization.NoEncryption()`, relying on the `0600` file permission stated above. The target adds passphrase protection in the enrollment command, which collects operator input; the `punt_lux/trust/` value classes have no prompt to collect one from.
 
-A friendlier enrollment flow — a short-lived pairing code exchanged over the LAN, closer to a device-pairing UX — is a real usability improvement over copy/paste CSR signing, but it is its own protocol with its own threat model (a pairing code is a bearer credential with a race between generation and use) and is deliberately out of scope for this design, noted as a rejected alternative rather than a gap.
+The supported Go pairing flow automates that exchange using a bounded
+enrollment window and separate trust bootstrap; it does not change the
+runtime peer verification rules.
 
 **Certificate lifetime, expiry, and rotation.** The CA’s self-signed root is issued with a long validity (10 years), regenerated only on a full re-enrollment event, not on a schedule. Each leaf certificate is issued with a much shorter validity (1 year), bounding the damage window of a leaked leaf key without adding the operational cost of a leaked CA key. An expired leaf fails the TLS handshake with a certificate-verification error on both sides — correct, fail-closed behavior, no different in kind from any other handshake rejection. Diagnosis matters: a reconnect loop that treats every connection failure alike makes an expired leaf look identical to “Display unreachable” or “wrong endpoint configured.” The target closes that gap: the Display’s server-side log must record the specific rejection reason (never shown to an unauthenticated peer, to avoid an oracle), and the Hub-side client, which does hold a legitimate identity, should show a distinct, actionable message (“certificate expired — re-enroll this machine”) rather than a generic connection-failure retry loop.
 
