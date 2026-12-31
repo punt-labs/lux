@@ -4,15 +4,17 @@
 
 [![License](https://img.shields.io/github/license/punt-labs/lux)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/punt-labs/lux/test.yml?label=CI)](https://github.com/punt-labs/lux/actions/workflows/test.yml)
+[![SonarQube Quality Gate](https://sonarqube.us/api/project_badges/measure?project=punt-labs_lux&metric=alert_status)](https://sonarqube.us/dashboard?id=punt-labs_lux)
 [![PyPI](https://img.shields.io/pypi/v/punt-lux)](https://pypi.org/project/punt-lux/)
 [![Python](https://img.shields.io/pypi/pyversions/punt-lux)](https://pypi.org/project/punt-lux/)
+[![Go 1.26.1](https://img.shields.io/badge/Go-1.26.1-00ADD8?logo=go)](lux-trust/go.mod)
 [![Working Backwards](https://img.shields.io/badge/Working_Backwards-hypothesis-lightgrey)](prfaq.pdf)
 
-Lux is a desktop workspace that puts coding agent terminals, files, and
-tools together in Rooms. Agents can use Lux as a blackboard: they can show
-you plans, charts, or tables and use interactive controls to get your input.
-The agents and the Lux Display can run on the same machine or on different
-machines.
+Lux puts coding agents, shells, files, and apps together in Rooms in one
+graphical window. An agent can put a plan, table, or chart on the blackboard,
+then ask you to make a choice or fill out a form there. Agents can run on
+your desktop or on other machines; their work can appear in the same Lux
+Display.
 
 **Platforms:** macOS, Linux
 
@@ -31,9 +33,13 @@ curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/2445fe36/install.sh |
 ```
 
 Run this on the computer with your screen. The installer detects agent hosts
-on PATH. The [one-host guide](docs/setup-one-host.md) covers
-[Claude Code](docs/setup-one-host.md#claude-code), [OpenCode](docs/setup-one-host.md#opencode),
-and [Pi](docs/setup-one-host.md#pi).
+on PATH. For [Claude Code](docs/setup-one-host.md#claude-code), run
+`lux enable` in your project and open Claude Code there. For
+[OpenCode](docs/setup-one-host.md#opencode), run `/lux/enable` in the
+conversation. Then ask your agent to show a table in Lux.
+
+For [Pi](plugins/pi/README.md) and [Devin](plugins/README.md), see the
+plugin guides for what your Lux build supports and how to connect.
 
 <details>
 <summary>Manual Install</summary>
@@ -57,9 +63,9 @@ sh install.sh
 <details>
 <summary>Verify the Installation</summary>
 
-If the installer detected no agent host, it installed the Hub but skipped the
-Display. From your graphical desktop session, install the Display before
-running the checks:
+If the installer detected no agent host, or you chose `--plugins none`,
+it installed the Hub but skipped the Display. From your graphical desktop
+session, install the Display before running the checks:
 
 ```bash
 lux display install
@@ -92,7 +98,8 @@ lux scene show hello-lux '{"title":"Hello from Lux","elements":[{"kind":"text","
 - **Live scenes** --- show charts, Markdown, tables, and forms that programs can update.
 - **Interactive controls** --- send button clicks, form input, and row selections back to clients.
 - **Searchable tables** --- filter rows and open row details when the scene includes them.
-- **Tiled frames** --- arrange scenes and terminals without overlapping them.
+- **Rooms and frames** --- switch between named workspaces. Tile, float, or dock frames, and move them between Rooms.
+- **Applets** --- browse repositories with Lux Files or use tools such as the Vox player without involving an agent.
 - **Themes** --- use Dark or Light across scenes and terminals.
 
 ## What It Looks Like
@@ -120,7 +127,7 @@ can show voice settings, and [z-spec](https://github.com/punt-labs/z-spec) can s
 | `lux display link` | Reports whether the Hub is connected to a Display. |
 | `lux scene show` | Sends a scene to the Hub for the Display to draw. |
 | `lux terminal install` | Registers and starts the terminal service so you can open shells from the Display. |
-| `lux enable` / `lux disable` | Enables or disables Lux for the current project. |
+| `lux enable` / `lux disable` | Turns Lux on or off for the current checkout by default. |
 
 See the [command and tool reference](docs/reference.md) for arguments and examples.
 
@@ -132,6 +139,10 @@ See the [command and tool reference](docs/reference.md) for arguments and exampl
 | LAN with SSH | Display on your desktop; agents on the second host. Use a published SSH socket tunnel or evaluate direct enrollment from matching source builds. | [LAN With SSH](docs/setup-lan-ssh.md) |
 | Tailscale | Display and agents on separate tailnet devices. The direct enrollment guide uses matching source builds and covers SSH and console access. | [Tailscale With SSH or Console](docs/setup-tailscale.md) |
 
+The pinned installer does not include `lux-trust`, the Go tool used to pair
+hosts for direct Hub-to-Display connections. The LAN guide explains how to
+build it from source.
+
 ## How It Works
 
 ```text
@@ -141,17 +152,38 @@ Agents and applets <-> Lux Hub <-> Lux Display (your screen)
                     Terminal service
 ```
 
-The Hub runs on the machine where agents and shells run. The Display draws
-their scenes and routes input back through the Hub. A single Display can
-connect to more than one Hub, and the terminal service keeps shells running
-independently of the Display.
+The Hub (`luxd-hub`) owns the scenes sent by agents and apps on its host. The
+Display (`luxd-display`) draws them and sends input back to the owning Hub.
+The terminal service (`luxd-pty`) keeps shells running even when the Display
+closes. The `lux` CLI talks to the Hub.
+
+One Display can show work from several Hubs. Multiple Displays are supported;
+running two full Lux installations under the same OS user account is not.
+See the [remote Display guide](docs/guide-remote-display.md) for connection
+options.
+
+## Build With Lux
+
+- **Agents** use the Hub's MCP endpoint at `http://127.0.0.1:8430/mcp`.
+  For tools such as `scene_show` and `scene_update`, see the
+  [command and tool reference](docs/reference.md#for-agents-and-programs).
+- **Programs** can use the Hub's HTTP API (such as `/scenes`) or the
+  [Python client](docs/library.md) from `punt-lux-client`. Applets keep a
+  connection open to receive interactions without waiting for an agent turn.
+
+The [Python workspace](docs/workspace.md) includes `punt-lux` (CLI and
+daemons), `punt-lux-client` (headless SDK), `punt-service` (service
+management), and `punt-lux-files` (the repository browser, `lux-files`).
+The optional `lux-test` applet is available from source.
 
 ## How Lux Compares
 
-[herdr](https://github.com/ogulcancelik/herdr) arranges agents in terminal panes
-and shows when they are working or waiting. It works from a terminal over SSH.
-Lux requires a graphical desktop for its Display and puts charts, tables,
-and controls beside its terminal panes.
+[Superlogical Rex](https://www.superlogical.com/rex) is a terminal for working
+across machines, and [herdr](https://github.com/ogulcancelik/herdr) organizes
+agent sessions in terminal panes. Lux also runs terminals, but its graphical
+Display brings terminals and interactive agent output from multiple hosts
+into the same Rooms. Its keyboard-driven tiling takes its cues from
+[Omarchy](https://omarchy.org/) and [Hyprland](https://hypr.land/).
 
 [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/)
 embed interactive web interfaces in a compatible agent host. Lux instead
@@ -170,6 +202,7 @@ Lux draws with [Dear ImGui](https://github.com/ocornut/imgui) through
 [Tailscale Setup](docs/setup-tailscale.md) |
 [User Guide](docs/user-guide.md) |
 [Command and Tool Reference](docs/reference.md) |
+[Python Library Guide](docs/library.md) |
 [Docs Guide](docs/README.md) |
 [Privacy](PRIVACY.md) |
 [Contributing](CONTRIBUTING.md) |
@@ -177,4 +210,4 @@ Lux draws with [Dear ImGui](https://github.com/ocornut/imgui) through
 
 ## License
 
-MIT
+[MIT](LICENSE)
