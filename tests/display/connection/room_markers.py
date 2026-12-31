@@ -1,0 +1,80 @@
+"""Room marker detection: count exact RGB pixel matches in PNG screenshots.
+
+When we capture Blue while Gold is visible, we need to detect even one Gold
+marker pixel.  This module provides a typed helper that decodes a PNG, counts
+exact RGB matches across the whole image, and reports both the expected matches
+and any foreign (unexpected) pixels.
+
+The RoomMarkers class takes two distinct RGB tuples: ``expected`` is the
+marker colour we are looking for, and ``foreign`` is the colour we expect
+nowhere in the image.  ``assert_only_expected`` succeeds only when
+``expected > 0`` (at least one expected marker pixel) and ``foreign == 0``
+(no unexpected pixels).
+"""
+
+from __future__ import annotations
+
+import io
+
+from PIL import Image
+
+RGB = tuple[int, int, int]
+
+
+class RoomMarkers:
+    """Helper for counting marker pixels in room display screenshots.
+
+    Parameters:
+        expected: the RGB colour of the marker we expect to find.
+        foreign: the RGB colour that must not appear anywhere in the image.
+
+    Use :meth:`assert_only_expected` to verify a PNG screenshot:
+        markers.assert_only_expected(png_bytes)
+
+    On success the method returns normally (no return value).
+    On failure it raises ``AssertionError`` with both counts, e.g.
+    ``AssertionError(expected=12, foreign=1)``.
+
+    Tiny PNGs can be generated in memory with ``PIL.Image.new`` and
+    ``.tobytes()``.
+    """
+
+    def __init__(self, expected: RGB, foreign: RGB) -> None:
+        self.expected = expected
+        self.foreign = foreign
+
+    def assert_only_expected(self, png: bytes) -> None:
+        """Decode *png* and assert ``expected > 0`` and ``foreign == 0``.
+
+        Parameters:
+            png: raw PNG bytes (RGBA or RGB), produced e.g. by
+                 ``PIL.Image.tobytes()`` or ``PIL.Image.save`` into a
+                 ``BytesIO`` buffer.
+
+        Raises:
+            AssertionError: with message
+                ``f"expected={expected_count} foreign={foreign_count}"``
+                when the counts do not match the contract.
+        """
+        img = Image.open(io.BytesIO(png))
+        # Work in RGB so we ignore alpha channel differences.
+        rgb_img = img.convert("RGB")
+        data = rgb_img.getdata()  # type: ignore[attr.defined]
+
+        expected_count = 0
+        foreign_count = 0
+
+        for pixel in data:
+            r, g, b = pixel[:3]
+            if (r, g, b) == self.expected:
+                expected_count += 1
+            elif (r, g, b) == self.foreign:
+                foreign_count += 1
+
+        if expected_count == 0 or foreign_count > 0:
+            raise AssertionError(f"expected={expected_count} foreign={foreign_count}")
+
+
+# Convenient pre-defined markers for common test scenarios.
+GOLD_MARKER = RoomMarkers(expected=(255, 215, 0), foreign=(0, 0, 255))  # gold vs blue
+BLUE_MARKER = RoomMarkers(expected=(0, 0, 255), foreign=(255, 215, 0))  # blue vs gold
