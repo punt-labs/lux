@@ -172,6 +172,13 @@ same terminal. The Display knows it by the host and by the persistent instance I
 keeps in its state directory and declares on connect, so another Hub on the same
 host cannot take its place (DES-166).
 
+If input may have been lost, the Display pauses typing rather than sending
+more keys into a shell that may contain only part of a line. It overlays a
+quiet “Typing paused” line without resizing the terminal. Inspect the
+terminal, then use Ctrl+Shift+Space to resume it explicitly. A Hub restart
+preserves that terminal's pause state; a new Display pauses terminals that
+were already running.
+
 A docked frame keeps its replica attached, so a live session keeps streaming
 and keeps its scrollback.
 
@@ -179,8 +186,10 @@ and keeps its scrollback.
 
 `lux terminal install | uninstall | restart | status` manage the daemon on this
 machine. `install` registers and starts it with the supervisor; `uninstall`
-stops it and ends its shells; `restart` ends its shells; `status` reads state
-and starts nothing. There is no command to list or end single sessions.
+stops it and ends its shells; `restart` preserves sessions on a successful
+handover unless `--end-programs` is given; `status` reads state and starts
+nothing. The daemon management CLI does not list or end individual sessions;
+those are operations of the terminal stream protocol.
 
 ## 7. Formal model
 
@@ -191,7 +200,7 @@ been run on it. The goals, variants and results in this section describe what it
 checks, not what has been checked. The held-session goals are listed in
 [`terminal_lifecycle_coverage.md`](../specs/terminal_lifecycle_coverage.md).
 
-The checks are `scripts/verify_terminal_model.sh` from the repo root (it runs fuzz
+The checks are `scripts/models/verify_terminal_model.sh` from the repo root (it runs fuzz
 on the lifecycle files, then
 `probcli FILE -model_check -nodead -p DEFAULT_SETSIZE 2 -goal '<predicate>'`;
 a plain `-model_check` passes on the buggy variants too, because they violate
@@ -291,7 +300,7 @@ cancelled-attach memory (`terminal_release_attach_buggy.tex`), and a late reply
 that closes the channel but does not remember it as released
 (`terminal_release_late_reply_buggy.tex`). The daemon queues snapshot data
 behind the attach reply, so those frames reach the Display after a late reply
-was consumed. Reproduce with `scripts/verify_terminal_model.sh`.
+was consumed. Reproduce with `scripts/models/verify_terminal_model.sh`.
 
 [`docs/specs/terminal_reopen.tex`](../specs/terminal_reopen.tex) adds the attach request
 queue, the daemon's one-viewer-per-session rule (`ViewerBindings.add`

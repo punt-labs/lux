@@ -42,8 +42,7 @@ Display
 
 The diagram above draws one Hub for clarity. A Display may aggregate
 replicas from more than one Hub at once — see
-[system.tex](../system.tex) §"Identity, Addressing, and Multi-Hub
-Topology" (DES-089) for how the Display keeps each Hub's content distinct
+[crosshost.md](./crosshost.md) (DES-089) for how the Display keeps each Hub's content distinct
 once more than one is connected.
 
 ### Hub-local peripheral composition
@@ -101,7 +100,7 @@ The Hub owns:
 - handler execution
 - application-level publish/subscribe
 - scene/app aggregation
-- the connection to one or more Displays
+  - the connection to its configured Display
 
 The Hub may host UIs from:
 
@@ -181,15 +180,46 @@ That can be added later only if needed.
 
 ## Deployment
 
-The Hub and Display may run on the same machine or on different machines.
+### C4 container and deployment view
 
-Typical cases:
+```text
+Host A (screen and optionally shells)         Host B (agents and shells)
+  Agent / app / CLI                             Agent / app / CLI
+     | MCP / REST / WebSocket                      | MCP / REST / WebSocket
+  luxd-hub A --- local Unix --- luxd-pty A       luxd-hub B --- local Unix --- luxd-pty B
+     |                                             |
+     | loopback mTLS: content + terminal           | LAN / private network mTLS:
+     v                                             | content + terminal
+  luxd-display <-----------------------------------+
+```
 
-- local Hub + local Display
-- remote agents or apps connecting to a local Hub
-- remote Hub with a local Display
+Each Hub dials the Display on two separate connections: one for content and
+interactions, one for terminal bytes. Both use the same mutual TLS path, on
+loopback or across hosts. Co-location does not erase the trust boundary.
+The Hub's connection to its own `luxd-pty` can be a same-user Unix socket.
+Many client processes can use one Hub, and one Display can aggregate many
+Hubs, including Hubs on the same host. The service lifecycle guide shows how
+to run [a second, isolated foreground Lux](../../service-lifecycle.md#a-second-lux-under-one-account)
+with its own home, Display socket, and Hub port. That setup does not add a
+second set of managed services under the account; full multi-instance support
+remains open ([PL-2858](https://linear.app/punt-labs/issue/PL-2858)).
 
-The architecture should not depend on co-location.
+| Setup | How the Display and Hub meet |
+| --- | --- |
+| [One host](../../setup-one-host.md) | A matching installer provisions loopback trust with `lux-trust local`. The legacy published installer uses the Unix socket. |
+| [LAN with SSH](../../setup-lan-ssh.md) | Pair with `lux-trust accept` and `join`. SSH can run the setup command or explicitly install Lux on a clean host; Lux traffic then goes directly over mTLS. The guide also covers the published SSH socket tunnel, a separate legacy path. |
+| [Tailscale with SSH or console](../../setup-tailscale.md) | Pair the same way over a reachable private address. Tailscale provides reachability, not Lux enrollment. |
+
+A Room is a logical Display workspace, not a host, endpoint, or trust
+boundary. It can show local and remote terminals side by side. The Display
+owns Room names, layout and frame placement (DES-144 through DES-147,
+[ADR-0010](../../adr/0010-rooms-and-terminal-names.md)); the Hub does not
+track Rooms in the current implementation. The separate
+[Room placement and access specification](../../specs/room_access.tex)
+defines the target behavior for client membership, window placement, and
+the shared blackboard. The [Room mesh design](room-mesh.md) defines how
+consenting Hubs discover and communicate with peers. Neither describes
+shipped Room sharing.
 
 ## Design Constraints
 
@@ -198,9 +228,8 @@ The architecture should not depend on co-location.
 - The Display is a full replica, not an incremental state owner.
 - Full-tree resend is acceptable until proven otherwise.
 - A single Hub may aggregate many independent clients.
-- A Display may aggregate 1..n Hubs; see [system.tex](../system.tex)
-  §"Identity, Addressing, and Multi-Hub Topology" for how content from
-  each stays distinct.
+- A Display may aggregate many Hubs; see [crosshost.md](./crosshost.md)
+  for how content from each stays distinct.
 
 ## Related Target Docs
 

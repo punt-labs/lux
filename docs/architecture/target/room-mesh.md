@@ -72,7 +72,7 @@ both client and server authentication usages. Verify exactly one DNS
 subject alternative name against the pinned hostname and declared name
 on both ends. No wildcard, common-name fallback, public roots, plaintext
 or test traffic. Verify the DNS name even when dialing a private IP.
-The [Go issuer](../../../lux-trust/internal/enroll/certificates.go) and
+The [Go issuer](../../../packages/lux-trust/internal/enroll/certificates.go) and
 [Python issuer](../../../src/punt_lux/trust/certificate_authority.py)
 specify both roles. Reissue client-only credentials through existing
 enrollment before enabling peering. Never transfer private keys.

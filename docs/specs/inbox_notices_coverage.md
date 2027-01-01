@@ -37,7 +37,7 @@ within the lease or by an explicit check. No automatic turn is authorized.
 
 ## Test partitions
 
-Run `scripts/verify_inbox_notices.sh` with `fuzz` and ProB. The bounded model
+Run `scripts/models/verify_inbox_notices.sh` with `fuzz` and ProB. The bounded model
 uses two nonempty intervals, one competing peer, and a socket replacement.
 It abstracts the queue to an availability flag; `topic_recv_wait.tex` covers
 ordering, handoff and cancellation. The check explores all reachable states,

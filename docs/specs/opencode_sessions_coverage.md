@@ -5,7 +5,7 @@ delivery and lifecycle races (PL-2390, PL-2391, PL-2388). Run from the
 repository root whenever the plugin's admission or cleanup logic changes:
 
 ```sh
-scripts/verify_opencode_sessions_model.sh
+scripts/models/verify_opencode_sessions_model.sh
 make check-models
 ```
 

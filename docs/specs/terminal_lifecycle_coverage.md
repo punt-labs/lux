@@ -29,7 +29,7 @@ probcli docs/specs/terminal_lifecycle.tex -model_check -nodead -p DEFAULT_SETSIZ
 | I1 | `#n.(n:dom(scene) & sync=synced & not(n:dom(daemon) & daemon(n)=scene(n) & dstate(n)/=exited) & (n\|->scene(n)) /: endedEv)` |
 | I6 | `#n.(n:dom(scene) & n:dom(daemon) & daemon(n)=scene(n) & dstate(n)/=exited & #s.(s:SHELL & (n\|->s):dom(replica) & s/=scene(n)))` |
 | I7 | `sync=synced & createdEv={} & endedEv={} & #n.(n:dom(daemon) & dstate(n)/=exited & not(n:dom(scene) & scene(n)=daemon(n)))` |
-| I2, I3, I8 | as in `scripts/verify_terminal_model.sh` |
+| I2, I3, I8 | as in `scripts/models/verify_terminal_model.sh` |
 | H1 | `#n.(n:dom(daemon) & dstate(n)=held & (n /: launched or outcome(n)=stInterrupt or outcome(n)=stClean))` |
 | H2 | `dom(tag)/=dom(daemon) or card(daemon)>maxSessions or #(a,b).(a:dom(tag) & b:dom(tag) & a/=b & tag(a)=tag(b))` |
 | H3 | `stranded/={}` |

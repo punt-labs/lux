@@ -92,7 +92,7 @@ Spec operation to code:
 
 ## Fidelity
 
-The fidelity harness is `scripts/verify_commit_on_idle_model.sh`. It runs `fuzz -t`
+The fidelity harness is `scripts/models/verify_commit_on_idle_model.sh`. It runs `fuzz -t`
 and ProB on the corrected model at set sizes 2 and 3 (every invariant not found, the
 `STUCK` reachability witness found, no deadlock, the drain and closed-window formulas true), then on eleven buggy
 variants, each a patch of the model in `docs/specs/commit_on_idle_variants/`: no

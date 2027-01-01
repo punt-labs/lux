@@ -50,7 +50,7 @@ text about a quarter smaller than the same 13 in Ghostty.
   pixels.
 
 - **Bundle the icons of Nerd Fonts**, as a subset of Symbols Nerd Font Mono
-  3.5.1 made by `scripts/subset-nerd-symbols.sh`. It is the first fallback face,
+  3.5.1 made by `scripts/fonts/subset-nerd-symbols.sh`. It is the first fallback face,
   because some system faces draw glyphs of their own at the same private-use
   characters. It holds private-use characters only: ordinary symbols keep coming
   from the faces that drew them.
