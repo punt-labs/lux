@@ -65,9 +65,11 @@ class ClientLifecycle:
     _presence: MenuPresence
     _services: ServiceDirectory
     _frames: OwnerPresencePort
+    _disconnected: Callable[[ConnectionId], None]
     __slots__ = (
         "_cascade",
         "_clients",
+        "_disconnected",
         "_frames",
         "_lock",
         "_owners",
@@ -93,7 +95,13 @@ class ClientLifecycle:
         self._lock = lock
         self._presence = MenuPresence.silent()
         self._frames = NoOwnedFrames()
+        self._disconnected = lambda _owner: None
         return self
+
+    def watch_disconnects(self, notify: Callable[[ConnectionId], None]) -> None:
+        """Invalidate pending requests before a caller can return under the same id."""
+        with self._lock.write():
+            self._disconnected = notify
 
     def exclusive(self) -> AbstractContextManager[bool]:
         """Hold the store lock across a door step and the Hub step beside it.
@@ -168,6 +176,7 @@ class ClientLifecycle:
             attachment = self._writes.attach(connection_id, identity, listener, host)
             self._frames.owner_returned(Owner(connection_id, identity))
             if attachment.displaced is not None:
+                self._disconnected(connection_id)
                 self._end_calls_of(attachment.displaced)
                 self._services.withdraw(connection_id)
             self._announce(connection_id, attachment.presence)
@@ -279,6 +288,7 @@ class ClientLifecycle:
         with self._lock.write():
             detachment = self._writes.detach(connection_id, listener)
             if detachment.outcome != "kept":
+                self._disconnected(connection_id)
                 self._services.withdraw(connection_id)
                 if ListenerSlot(listener).takes_end_requests:
                     self._frames.owner_left(connection_id)
@@ -303,6 +313,7 @@ class ClientLifecycle:
         """
         with self._lock.write():
             departure = self._writes.discard(connection_id)
+            self._disconnected(connection_id)
             self._services.withdraw(connection_id)
             self._frames.owner_left(connection_id)
             if departure.leg is not None:
@@ -318,6 +329,7 @@ class ClientLifecycle:
         with self._lock.write():
             reaped = self._writes.reap_lapsed(exclude)
             for connection_id in reaped.lapsed:
+                self._disconnected(connection_id)
                 self._services.withdraw(connection_id)
                 self._frames.owner_left(connection_id)
             for leg in reaped.legs:
@@ -339,6 +351,8 @@ class ClientLifecycle:
 
     def _settle(self, connection_id: ConnectionId, write: SessionWrite) -> None:
         """Pay what a registry write owes: the menu, and a resend if it restated."""
+        if write.revived:
+            self._disconnected(connection_id)
         self._presence.announce(write.presence, connection_id, self._cascade)
         if write.restated:
             self._presence.retitle_scenes(self._owners.scenes_of((connection_id,)))

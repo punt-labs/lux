@@ -17,6 +17,7 @@ class RoomPlacement(BaseModel):
     serial: int = Field(gt=0)
     room: str = Field(pattern=r"^([0-9a-f]{32})?$")
     minimized: bool
+    user_placed: bool = False
 
     def matches(
         self, generation: FrameGeneration, room: str, *, minimized: bool

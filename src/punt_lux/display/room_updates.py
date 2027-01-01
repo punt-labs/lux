@@ -47,22 +47,29 @@ class RoomUpdates:
                 continue
             key = HubScopedKey(frame.hub, frame.frame_id)
             room = memory.assigned(key)
-            live[key] = self._publish(key, frame, room)
+            live[key] = self._publish(key, frame, room, manual=memory.user_placed(key))
         self._sent = live
 
-    def _publish(self, key: HubScopedKey, frame: Frame, room: str) -> RoomPlacement:
+    def _publish(
+        self, key: HubScopedKey, frame: Frame, room: str, *, manual: bool
+    ) -> RoomPlacement:
         scene = frame.scenes[frame.scene_order[0]]
         generation = scene.frame_generation
         if frame.is_docked and FrameContents.of(frame).holds_terminal:
             room = ""
         prior = self._sent.get(key)
-        if prior and prior.matches(generation, room, minimized=frame.is_docked):
+        if (
+            prior
+            and prior.user_placed == manual
+            and prior.matches(generation, room, minimized=frame.is_docked)
+        ):
             return prior
         decision = RoomPlacement(
             generation=generation,
-            serial=time.time_ns(),
+            serial=time.monotonic_ns(),
             room=room,
             minimized=frame.is_docked,
+            user_placed=manual,
         )
         self._emit(decision.event(key.local, scene.id, key.hub.wire_token))
         return decision

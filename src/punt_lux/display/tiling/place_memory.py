@@ -36,6 +36,7 @@ class PlaceMemory:
     _ring: FocusRing
     _docked: tuple[HubScopedKey, ...]  # in the dock at the last pass
     _homes: dict[PlaceKey, str]
+    _manual: set[PlaceKey]
     _dock_order: list[PlaceKey]  # docked frames, here or away, left to right
     # By Room id, the absent frame that takes the selection when it returns.
     _awaited: dict[str, PlaceKey]
@@ -46,6 +47,7 @@ class PlaceMemory:
         "_docked",
         "_floats",
         "_homes",
+        "_manual",
         "_ring",
         "_rooms",
     )
@@ -58,6 +60,7 @@ class PlaceMemory:
         self._ring = ring
         self._docked = ()
         self._homes = {}
+        self._manual = set()
         self._dock_order = []
         self._awaited = {}
         return self
@@ -76,6 +79,14 @@ class PlaceMemory:
         if frame in self._rooms:
             return self._rooms.holding(frame).id
         return self._homes.get(PlaceKey.of(frame), "")
+
+    def moved(self, frame: HubScopedKey) -> None:
+        """Record a direct user move, including undock."""
+        self._manual.add(PlaceKey.of(frame))
+
+    def user_placed(self, frame: HubScopedKey) -> bool:
+        """Return whether the user has directed this window's placement."""
+        return PlaceKey.of(frame) in self._manual
 
     @property
     def docked(self) -> tuple[HubScopedKey, ...]:
@@ -147,6 +158,7 @@ class PlaceMemory:
         """Give up everything kept for a closed frame."""
         place = PlaceKey.of(frame)
         self._homes.pop(place, None)
+        self._manual.discard(place)
         self._absent.drop(place)
         self._hold_rooms()
         self._give_up(place)
@@ -192,17 +204,20 @@ class PlaceMemory:
         return LayoutSnapshot(
             self._rooms.current.number,
             tuple(self._saved(room) for room in rooms),
-            (*map(self._ranked, self._absent), *here),
+            tuple(self._saved_place(p) for p in (*self._absent, *here)),
         )
 
-    def _ranked(self, absent: AbsentPlace) -> AbsentPlace:
+    def _saved_place(self, absent: AbsentPlace) -> AbsentPlace:
         """Give a docked place its position among the dock's places now."""
+        if absent.place in self._manual:
+            absent = replace(absent, user_placed=True)
         if absent.kind != "docked" or absent.place not in self._dock_order:
             return absent
         return replace(absent, rank=self._dock_order.index(absent.place))
 
     def restore(self, saved: LayoutSnapshot) -> None:
         """Take a saved arrangement, every frame in it away."""
+        saved = saved.permanent_ids()
         for entry in saved.rooms:
             room = self._rooms.adopt(entry)
             for chosen in entry.selected[:1]:
@@ -212,6 +227,8 @@ class PlaceMemory:
         )
         self._dock_order = [p.place for p in docked]
         for place in saved.places:
+            if place.user_placed:
+                self._manual.add(place.place)
             self._keep(place)
         self._rooms.switch(saved.current)
 
@@ -219,6 +236,7 @@ class PlaceMemory:
         dropped_places = self._absent.keep(absent)
         self._hold_rooms()
         for dropped in dropped_places:
+            self._manual.discard(dropped.place)
             self._give_up(dropped.place)
 
     def _hold_rooms(self) -> None:

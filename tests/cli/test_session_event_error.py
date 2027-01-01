@@ -18,6 +18,7 @@ from punt_lux.wire.operations import (
     RecentEvents,
 )
 from punt_lux.wire.operations.query_clients import HubClient
+from punt_lux.wire.operations.room_status import RoomStatus
 
 runner = CliRunner()
 
@@ -43,6 +44,9 @@ _IDENTITY = ClientIdentity(kind="cli", name="mdm-test")
 
 
 class _SessionClient:
+    def room_status(self, *, scope: object) -> RoomStatus:
+        return RoomStatus(room_id="a" * 32, local=("mdm-test",))
+
     @property
     def sync(self) -> _SessionClient:
         return self
@@ -92,6 +96,15 @@ class _EventErrorClient:
 
 
 class TestSessionLs:
+    def test_room_reports_local_roster(self) -> None:
+        with patch(
+            "punt_lux.client.facade.LuxClient.for_identity",
+            return_value=_SessionClient(),
+        ):
+            result = runner.invoke(app, ["session", "room"])
+        assert result.exit_code == 0, result.output
+        assert "Local: mdm-test" in result.output
+
     def test_ls_reports_session_count(self) -> None:
         client = _SessionClient()
         with patch(

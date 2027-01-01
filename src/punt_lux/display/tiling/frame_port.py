@@ -22,6 +22,9 @@ class PlacementSink(Protocol):
     def reconcile(self, memory: PlaceMemory) -> None:
         """Publish the current decisions."""
 
+    def initial_room(self, frame: HubScopedKey) -> str | None:
+        """Return the Hub's creation-time assignment for an arriving window."""
+
 
 class FramePort(Protocol):
     """The frames behind the layout's keys: their keyboard needs and end actions."""

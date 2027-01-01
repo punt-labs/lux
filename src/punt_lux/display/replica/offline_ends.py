@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Self, final
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from punt_lux.display.settings.rooms_file import RoomsFile
 from punt_lux.display.settings.save_retry import SaveRetry
@@ -68,14 +68,16 @@ class OfflineEnds:
     _file: RoomsFile | None
     _report: ErrorRecorder
     _retry: SaveRetry
-    __slots__ = ("_closed", "_file", "_report", "_retry", "_sent")
+    _loaded: bool
+    __slots__ = ("_closed", "_file", "_loaded", "_report", "_retry", "_sent")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._closed = set()
         self._sent = {}
         self._file = None
-        self._report = lambda *_: None
+        self._loaded = False
+        self._report = lambda _severity, _message, _context: None
         self._retry = SaveRetry(time.monotonic)
         return self
 
@@ -89,19 +91,28 @@ class OfflineEnds:
     def open(self, file: RoomsFile, report: ErrorRecorder) -> None:
         """Read the requests before admitting any returning frames."""
         self._report = report
+        self._file = file
+        try:
+            self._load(file)
+        except OSError:
+            self._failed(file)
+
+    def _load(self, file: RoomsFile) -> None:
+        """Merge pending closes with the saved set before the first write."""
         try:
             rows = TypeAdapter(list[ClosedShell]).validate_python(
                 file.read().get("closed", [])
             )
-        except (OSError, ValidationError, ValueError):
-            report(
+        except ValueError:
+            moved = file.set_aside()
+            self._report(
                 "warning",
-                "Cannot read offline terminal closes; keeping the saved file.",
-                str(file.path),
+                "Invalid saved terminal closes; moved the unreadable file aside.",
+                str(moved),
             )
-            return
-        self._file = file
-        self._closed.update(rows)
+        else:
+            self._closed.update(rows)
+        self._loaded = True
 
     def close(self, frame: Frame) -> None:
         """Remember an offline close immediately, even when saving fails."""
@@ -118,17 +129,22 @@ class OfflineEnds:
         if self._file is None:
             return
         try:
+            if not self._loaded:
+                self._load(self._file)
             self._file.write({"closed": [shell.model_dump() for shell in self._closed]})
         except OSError:
-            if self._retry.failed():
-                self._report(
-                    "warning",
-                    "Cannot save terminal closes. Retrying; restarting now may "
-                    "restore a closed window.",
-                    str(self._file.path),
-                )
+            self._failed(self._file)
         else:
             self._retry.succeeded()
+
+    def _failed(self, file: RoomsFile) -> None:
+        if self._retry.failed():
+            self._report(
+                "warning",
+                "Cannot persist terminal closes. Retrying; restarting now may "
+                "restore a closed window.",
+                str(file.path),
+            )
 
     def reconcile(
         self, frame: Frame, emit: Callable[[RemoteEventHandlerInvocation], None]

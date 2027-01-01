@@ -55,6 +55,13 @@ class ReplicaFramePort(FramePort):
         """Notify each Hub of its windows' placement changes."""
         self._updates.reconcile(memory)
 
+    def initial_room(self, frame: HubScopedKey) -> str | None:
+        """Return the assignment copied when the Hub created a child panel."""
+        held = self._scenes.frame(frame.local, frame.hub)
+        if held and held.scene_order:
+            return held.scenes[held.scene_order[0]].frame_room
+        return None
+
     def accepts_keys(self, frame: HubScopedKey) -> bool:
         """Return whether the frame holds an element that reads typed keys."""
         held = self._scenes.frame(frame.local, frame.hub)

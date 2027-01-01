@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.hub.child_index import ChildIndex
@@ -189,6 +189,8 @@ class HubDisplay:
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)
         self._reads = HubReads(self._index, self._owners, self._lock)
         self._rooms = RoomPlacements(self, self._clients)
+        self._updates.when_empty(self._rooms.removed)
+        self._lifecycle.watch_disconnects(self._rooms.disconnected)
         return self
 
     @property
@@ -422,6 +424,9 @@ class HubDisplay:
                 presentation.frame_id, sequence.push
             )
             framed = self._frame_lifecycle.framed_from(presentation, scope.origin)
+            framed = replace(
+                framed, initial_room=self._rooms.initial(scope, framed.frame_id)
+            )
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
             if not admitted:
                 return generation

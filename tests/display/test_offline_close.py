@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from punt_lux.display.replica import PopupLedger, SceneReplica
 from punt_lux.display.settings.rooms_file import RoomsFile
 from punt_lux.wire.model.elements.terminal import TerminalElement
@@ -19,7 +21,8 @@ if TYPE_CHECKING:
     )
 
 
-def test_close_is_for_one_shell_only(tmp_path: Path) -> None:
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_close_is_for_one_shell_only(tmp_path: Path, unreadable: bool) -> None:
     file = RoomsFile(tmp_path / "closed.json")
     events: list[RemoteEventHandlerInvocation] = []
     name = "pty\x1fterminal-0a1b2c3d.1"
@@ -35,14 +38,24 @@ def test_close_is_for_one_shell_only(tmp_path: Path) -> None:
         scenes.handle_framed_scene(msg, owner_fd=pid, hub=HubId("host", pid))
 
     before = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _: None)
-    before.departure.ends.open(file, lambda *_: None)
+    if unreadable:
+        file.path.write_text("invalid", encoding="utf-8")
+    warnings: list[str] = []
+    before.departure.ends.open(
+        file, lambda _severity, message, _context: warnings.append(message)
+    )
     arrive(before, 1, "0a1b2c3d.1")
     before.departure.sweep.depart(HubId("host", 1))
     (frame,) = before.all_frames()
     before.departure.of_close(frame, events.append)
     assert not before.all_frames() and not events
+    if unreadable:
+        assert warnings
+        assert (tmp_path / "closed.json.unread").read_text(
+            encoding="utf-8"
+        ) == "invalid"
     after = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _: None)
-    after.departure.ends.open(file, lambda *_: None)
+    after.departure.ends.open(file, lambda _severity, _message, _context: None)
     arrive(after, 2, "0a1b2c3d.2")
     (other,) = after.all_frames()
     assert not after.departure.ends.reconcile(other, events.append)
@@ -54,3 +67,14 @@ def test_close_is_for_one_shell_only(tmp_path: Path) -> None:
     (end,) = events
     assert end.action == "frame_end"
     assert end.value == {"boot": "2", "serial": 1}
+    after.handle_framed_scene(
+        SceneMessage(
+            id=name,
+            frame_id=name,
+            elements=[],
+            frame_generation=FrameGeneration(boot="2", serial=1),
+        ),
+        owner_fd=2,
+        hub=HubId("host", 2),
+    )
+    assert file.read() == {"closed": []}

@@ -6,8 +6,10 @@ keyed by the id.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal, Self, final
+from uuid import uuid4
 
 from punt_lux.display.tiling.json_shape import JsonShape
 from punt_lux.display.tiling.place_key import PlaceKey
@@ -26,9 +28,14 @@ class AbsentPlace:
 
     place: PlaceKey
     kind: PlaceKind
-    room: str  # the Room's id; empty for a docked frame, which is in none
+    room: str  # durable assignment; empty for a window never placed
     floated: bool = False  # a docked frame's: did it float before?
     rank: int = 0  # a docked frame's position in the dock
+    user_placed: bool = False
+
+    def belongs_to(self, ids: set[str]) -> bool:
+        """Allow only a known Room or an unassigned dock entry."""
+        return self.room in ids or (not self.room and self.kind == "docked")
 
     def to_dict(self) -> dict[str, object]:
         """Return the file's form."""
@@ -38,6 +45,7 @@ class AbsentPlace:
             "room": self.room,
             "floated": self.floated,
             "rank": self.rank,
+            **({"user_placed": True} if self.user_placed else {}),
         }
 
     @classmethod
@@ -56,7 +64,8 @@ class AbsentPlace:
                 "rank": int(rank),
             }:
                 place = PlaceKey.from_wire(frame)
-                return cls(place, cls._kind(word), room, floated, rank)
+                manual = JsonShape.mapping(raw).get("user_placed") is True
+                return cls(place, cls._kind(word), room, floated, rank, manual)
             case _:
                 msg = f"not a frame's place: {raw!r}"
                 raise ValueError(msg)
@@ -170,6 +179,23 @@ class LayoutSnapshot:
                 msg = "not a saved layout"
                 raise ValueError(msg)
 
+    def permanent_ids(self) -> Self:
+        """Issue permanent IDs once for legacy labels and migrate their references."""
+        migrated = {
+            r.id: uuid4().hex
+            for r in self.rooms
+            if not re.fullmatch("[a-f0-9]{32}", r.id)
+        }
+        if not migrated:
+            return self
+        return replace(
+            self,
+            rooms=tuple(replace(r, id=migrated.get(r.id, r.id)) for r in self.rooms),
+            places=tuple(
+                replace(p, room=migrated.get(p.room, p.room)) for p in self.places
+            ),
+        )
+
     def _require_known_rooms(self) -> None:
         """Refuse a current Room that cannot be, or a place in a Room not saved.
 
@@ -177,10 +203,16 @@ class LayoutSnapshot:
             ValueError: either is found.
         """
         ids = {room.id for room in self.rooms}
-        lost = [p for p in self.places if p.kind != "docked" and p.room not in ids]
+        self._require_unique(ids)
+        lost = [p for p in self.places if not p.belongs_to(ids)]
         if lost or not 1 <= self.current <= SavedRoom.MAX_NUMBER:
             msg = f"no such room: current {self.current}, places {lost!r}"
             raise ValueError(msg)
+
+    def _require_unique(self, ids: set[str]) -> None:
+        numbers = {room.number for room in self.rooms}
+        if "" in ids or len(ids) != len(self.rooms) or len(numbers) != len(self.rooms):
+            raise ValueError("empty or duplicate room identity or number")
 
     @staticmethod
     def _id_of(room: object) -> str:

@@ -293,6 +293,10 @@ class TileLayout:
             if not self._memory.holds(frame):
                 undocked = frame in was_docked
                 room = self._room_for(frame, undocked=undocked)
+                if room is None:
+                    self._port.dock(frame)
+                    redocked.append(frame)
+                    continue
                 self._arrive(frame, room, chosen=undocked or frame in heirs)
             elif self._return(frame):
                 redocked.append(frame)
@@ -310,10 +314,15 @@ class TileLayout:
             self._memory.lose(gone, was_selected=was_selected)
         self._forget(gone)
 
-    def _room_for(self, frame: HubScopedKey, *, undocked: bool) -> Room:
+    def _room_for(self, frame: HubScopedKey, *, undocked: bool) -> Room | None:
         """Return the Room an arriving ``frame`` with no kept place joins."""
         if undocked:  # the user's act: it opens where the user is
+            self._memory.moved(frame)
             return self._rooms.current
+        if isinstance(self._port, PlacementSink):
+            ident = self._port.initial_room(frame)
+            if ident is not None:
+                return next((r for r in self._rooms.all() if r.id == ident), None)
         return self._rooms.beside(self._port.origin_hosts(frame))
 
     def apply(self, action: LayoutAction) -> None:
@@ -415,6 +424,7 @@ class TileLayout:
             target.area.insert(frame, self._ring.history)
         self._ring.defer(frame)
         self._rooms.move(frame, target)
+        self._memory.moved(frame)
         self._focus_request = self.selected
 
     def _apply_to_selected(self, action: TileAction) -> None:
