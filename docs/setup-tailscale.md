@@ -20,9 +20,9 @@ tailnet address as the SSH destination.
    ```
 
    In the examples below, replace `100.64.0.10` with that address.
-2. Allow B to reach A on TCP **18444** during enrollment and **18443** for
-   the ongoing Display link. Check both tailnet access rules and A's
-   firewall. No public port forwarding is needed.
+2. Allow B to reach A on TCP **18444** during enrollment and the configured
+   Display TLS port (**18443** by default) for the ongoing link. Check both
+   tailnet access rules and A's firewall. No public port forwarding is needed.
 3. Install matching source builds on both hosts, including `lux-trust`. See
    [source build prerequisites](setup-lan-ssh.md#unreleased-direct-mtls-enrollment).
    Start the Display on A. If it does not already use local trust, initialize
@@ -36,7 +36,7 @@ tailnet address as the SSH destination.
 
 1. Confirm A can SSH to B as the user who runs the Hub, without an
    interactive login prompt. Use B's tailnet hostname or IP as the SSH
-   destination. Make sure `lux-trust` is on that user's SSH PATH.
+   destination. Put `lux-trust` on that user's SSH PATH or in `~/.local/bin`.
 2. On A, start enrollment with A's Tailscale IP and B's SSH destination:
 
    ```bash
