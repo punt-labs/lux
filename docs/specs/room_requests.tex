@@ -1,0 +1,65 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Lux Rooms: delayed replies after leaving and returning}
+\author{Request identity for one client}
+\date{}
+\maketitle
+The access model compares request IDs before completing work. This
+projection supplies actual IDs. The Hub binds each new request to a
+fresh ID and its local Room. A move, departure or cancellation retires
+the pending ID. Even a return to the same Room cannot revive it.
+The two IDs bound the experiment. A real implementation must avoid reuse
+across reconnects and restarts, for example with a session generation
+and an increasing request number.
+\begin{zed}
+  ID ::= older | newer
+\end{zed}
+\begin{zed}
+  PLACE ::= blue | gold | absent
+\end{zed}
+\begin{schema}{Requests}
+  here : PLACE \\
+  issued : ID \pfun PLACE \\
+  pending : \power ID \\
+  bad : 0 \upto 1
+\where
+  \# pending \leq 1 \land pending \subseteq \dom issued
+\end{schema}
+\begin{schema}{Init}
+  Requests'
+\where
+  here' = absent \land issued' = \emptyset \\
+  pending' = \emptyset \land bad' = 0
+\end{schema}
+\begin{schema}{Relocate}
+  \Delta Requests \\ dest? : PLACE
+\where
+  dest? \neq here \land here' = dest? \land pending' = \emptyset \\
+  issued' = issued \land bad' = bad
+\end{schema}
+\begin{schema}{BeginRequest}
+  \Delta Requests \\ id? : ID
+\where
+  here \neq absent \land pending = \emptyset \land id? \notin \dom issued \\
+  pending' = \{id?\} \land issued' = issued \cup \{id? \mapsto here\} \\
+  here' = here \land bad' = bad
+\end{schema}
+The following operation covers read delivery, write commit and cancel.
+An unmatched event has no effect. The access model checks the specific
+effect only after this comparison returns the same request.
+\begin{schema}{Consume}
+  \Delta Requests \\ id? : ID
+\where
+  pending \neq \emptyset \land (id? \mapsto here) \in issued \\
+  id? \in pending \\
+  pending' = \emptyset \land here' = here \land issued' = issued \\
+  bad' = \IF pending = \{id?\} \THEN bad \ELSE 1
+\end{schema}
+\begin{verbatim}
+probcli room_requests.tex -model_check -goal 'bad=1'
+\end{verbatim}
+Without the pending-ID check an old reply can consume a new request
+in the same Room. The verifier requires this defect to be reachable.
+\end{document}
