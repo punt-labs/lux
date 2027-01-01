@@ -9,19 +9,48 @@ attempts grows instead of looping.
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Protocol, Self, final
 
 from punt_lux.client.request_server import RequestServer
+from punt_lux.wire.model.messages.end_notices import OwedEnd
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from punt_lux.client.request_server import RequestHandler
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.messages.relay_frames import RequestFrame
 
-__all__ = ["EndLeg", "Sender"]
+__all__ = ["EndLeg", "OwnerClose", "Sender"]
 
 # The wait after a handshake whose owed end failed doubles from the first to the cap.
 _BASE_RETRY_SECONDS = 0.1
 _MAX_RETRY_SECONDS = 5.0
+
+
+@final
+class OwnerClose:
+    """Limit a handler's removals to the showing it was asked to end."""
+
+    _current: ContextVar[OwedEnd | None] = ContextVar("owner_close", default=None)
+
+    @classmethod
+    @contextmanager
+    def serving(cls, frame: str, generation: FrameGeneration) -> Generator[None]:
+        """Restore the previous context on completion, failure or cancellation."""
+        token = cls._current.set(OwedEnd(frame_id=frame, generation=generation))
+        try:
+            yield
+        finally:
+            cls._current.reset(token)
+
+    @classmethod
+    def current(cls) -> OwedEnd | None:
+        """Return the condition inherited by this handler's REST workers."""
+        return cls._current.get()
 
 
 class Sender(Protocol):
@@ -38,11 +67,13 @@ class EndLeg:
 
     _requests: RequestServer
     _failures: int
-    __slots__ = ("_failures", "_requests")
+    _starting: dict[asyncio.Task[None], asyncio.Future[None]]
+    __slots__ = ("_failures", "_requests", "_starting")
 
     def __new__(cls, serve: RequestHandler) -> Self:
         self = super().__new__(cls)
         self._requests = RequestServer(serve)
+        self._starting = {}
         self._failures = 0
         return self
 
@@ -50,9 +81,24 @@ class EndLeg:
         """Answer on ``connection`` from now on; each session binds its own."""
         self._requests.bind(connection)
 
-    def start(self, frame: RequestFrame) -> None:
-        """Serve one relayed end request as a task; the receive loop goes on."""
-        self._requests.start(frame)
+    def start(self, frame: RequestFrame) -> asyncio.Future[None]:
+        """Signal when this request starts its handler or finishes without one."""
+        started = asyncio.get_running_loop().create_future()
+        task = self._requests.start(frame)
+        self._starting[task] = started
+        task.add_done_callback(self._release)
+        return started
+
+    def starting_handler(self) -> None:
+        """Wake waiting clicks on the next loop turn, after async handler entry."""
+        task = asyncio.current_task()
+        if task is not None:
+            self._release(task)
+
+    def _release(self, task: asyncio.Task[None]) -> None:
+        started = self._starting.pop(task, None)
+        if started is not None and not started.done():
+            started.set_result(None)
 
     def cancel_all(self) -> None:
         """Cancel the requests still in flight when the session ends."""

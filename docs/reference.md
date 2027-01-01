@@ -169,6 +169,16 @@ The PNG shows Room 2. Switching the visible Room leaves the assignment intact.
 In the window, the close button (×) on a frame ends its content, and the dash
 (–) docks it, as does a double-click on a floating frame's title bar.
 
+In a Python SDK close handler, use `client.frame.remove(frame_id)` or
+`client.scene.clear(scene_id)` for the window being closed. The Hub checks
+that the window still belongs to that opening. It refuses cleanup of a
+replacement window and refuses `client.scene.clear_all()` inside the handler.
+
+On the same listener, menu clicks for that window wait behind its pending
+close and run in arrival order. If the listener disconnects while a click
+is waiting, the SDK logs the cancellation count. Click again after reconnecting;
+the SDK never replays the cancelled click.
+
 ## Run the Services
 
 Each machine runs a Hub (`luxd-hub`). A machine that shows the
@@ -324,6 +334,11 @@ These tools return what the matching commands in
 [See What Is on Screen](#see-what-is-on-screen) print: `display_info(part)` (`meta`, `window`, `theme`, `state`, `link`, or
 `mode` with `repo`), `display_screenshot`,
 `event_ls(count)`, `error_ls(count)`, `session_ls`, `menu_ls`, and `ping`.
+
+In a Room, `session_ls(own_only=true)` returns your own connection's
+subscriptions and inbox depth. It omits scene names and other connections.
+OpenCode uses this read for the topic picker, queue display and wake checks.
+The global inventory remains unavailable.
 
 | MCP tool | What it does |
 |---|---|

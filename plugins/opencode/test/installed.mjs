@@ -1,27 +1,24 @@
 import { executable } from '../scripts/executable.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import { listing, packed, roster } from './probe-data.mjs'
 import { withControl } from './host/control.mjs'
-import { inspectScene, rectangle } from './host/inspection.mjs'
+import { afterShow, inspectScene, rectangle } from './host/inspection.mjs'
 import { withClaude } from './host/claude.mjs'
 import { withHost } from './host/open-code.mjs'
 import { visualSkills } from './host/visual-skills.mjs'
 import { readiness } from './host/readiness.mjs'
+import { load, observe, origin, start, stop } from './host/room.mjs'
+import { connect } from '../src/hub.ts'
 
 /** @import { OpenCodeHost } from './host/open-code.mjs' */
 /** @import { Control } from './host/control.mjs' */
 /** @typedef {'raw' | 'direct' | 'code' | 'terminal' | 'skills'} Mode */
 
-const stack = z.object({
-  root: z.string().min(1),
-  display: z.string().min(1),
-  hub_port: z.int().positive().max(65535),
-})
 /** @typedef {Awaited<ReturnType<typeof inspect>>} PaintedForm */
 
 const repo = resolve(import.meta.dirname, '../../..')
@@ -113,6 +110,7 @@ async function raw({ session, version }) {
     ),
   )
   assert.match(await a.call('scene_show', form('Alpha')), /shown:report/)
+  await inspect(a, 'Alpha', 'pending')
   assert.match(await b.call('scene_show', form('Beta')), /shown:report/)
   const tree = await inspect(a, 'Beta', 'pending')
   demo('screenshot', join(artifacts, 'raw.png'))
@@ -138,46 +136,22 @@ function click(tree, id = 'submit') {
   )
 }
 
-// Lux cascades new windows. Drag each exposed title bar clear of its peers
-// before capturing pixels or clicking controls. Use only the private X server.
+// Rooms tile the forms. Verify that none of their click targets overlap.
 /** @param {PaintedForm[]} trees */
-function arrange(trees) {
-  const { display } = stack.parse(JSON.parse(readFileSync(state, 'utf8')))
-  /** @param {...(string | number)} args */
-  const x = (...args) =>
-    execFileSync(executable('xdotool'), args.map(String), {
-      env: { HOME: home, PATH: process.env.PATH, DISPLAY: display },
-      encoding: 'utf8',
-      timeout: 5000,
-    }).trim()
-  const window = x('search', '--onlyvisible', '--name', 'Lux')
-  assert.match(window, /^\d+$/)
-  for (const [i, tree] of trees.entries()) {
-    const rect = rectangle(tree.targets, 'status')
-    x(
-      'mousemove',
-      '--window',
-      window,
-      Math.round(rect.x + 56),
-      Math.round(rect.y - 18),
-      'sleep',
-      '0.15',
-      'mousedown',
-      '1',
-      'sleep',
-      '0.15',
-      'mousemove',
-      '--window',
-      window,
-      130 + i * 350,
-      290,
-      'sleep',
-      '0.15',
-      'mouseup',
-      '1',
-      'sleep',
-      '0.15',
-    )
+function checkTiles(trees) {
+  const targets = trees.flatMap((tree) =>
+    ['approved', 'submit'].map((id) => rectangle(tree.targets, id)),
+  )
+  for (const [i, a] of targets.entries()) {
+    for (const b of targets.slice(i + 1)) {
+      assert.ok(
+        a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.height <= b.y ||
+          b.y + b.height <= a.y,
+        'Overlapping form controls',
+      )
+    }
   }
 }
 
@@ -187,8 +161,8 @@ function arrange(trees) {
 async function inspect(s, owner, state = 'ready') {
   const deadline = Date.now() + 8000
   do {
-    const text = await s.call('scene_inspect', { ...scene, want_geometry: true })
-    assert.ok(text.includes(`${owner} ${state}`), `Expected ${owner}'s ${state} form`)
+    const text = await afterShow(s, scene.scene_id)
+    assert.ok(text.includes(`${owner} ${state}`), `Expected ${owner}'s ${state} form: ${text}`)
     const { elements, geometry } = inspectScene(text)
     const targets = geometry?.elements
     if (targets?.submit && targets.approved) {
@@ -205,6 +179,11 @@ async function inspect(s, owner, state = 'ready') {
 async function native({ session, markers, cwd, version }, url, mode) {
   const control = process.argv.includes('--claude') ? withClaude : withControl
   await control(url, cwd, async (c) => {
+    const { root } = load(state)
+    const scenesForControl = async () => listing.parse(JSON.parse(await c.call('scene_ls')))
+    const titles = async () => (await scenesForControl()).frames.map((f) => f.title).sort()
+    const baseline = await titles()
+    assert.deepEqual(baseline, ['Demo client', 'Terminal'])
     const [a, b] = await Promise.all([session('Alpha'), session('Beta')])
     assert.notEqual(a.id, b.id)
     /** @type {[Control, string][]} */
@@ -223,14 +202,24 @@ async function native({ session, markers, cwd, version }, url, mode) {
           await s.call('scene_show', { ...form(owner), frame_lifetime: lifetime }),
           /shown:report/,
         )
+        await inspect(s, owner, 'pending')
         const patches = [{ id: 'status', set: { content: `${owner} ready` } }]
         assert.match(await s.call('scene_update', { ...scene, patches }), /shown:report/)
       }),
     )
-    const scenesForControl = async () => listing.parse(JSON.parse(await c.call('scene_ls')))
-    const frames = async () => (await scenesForControl()).frames.map((f) => f.title).sort()
+    const frames = async () => {
+      const current = await titles()
+      for (const title of baseline) {
+        assert.ok(current.includes(title))
+        current.splice(current.indexOf(title), 1)
+      }
+      return current
+    }
     assert.deepEqual(await frames(), ['Alpha review', 'Beta review', 'Claude review'])
-    const menus = await c.call('menu_ls')
+    for (const name of ['menu_ls', 'session_ls']) {
+      assert.match(await c.call(name), /Global inventory unavailable/)
+    }
+    const { menus } = await observe(root)
     assert.match(menus, /OpenCode · Alpha/)
     assert.match(menus, /OpenCode · Beta/)
     for (const [, name] of participants) {
@@ -241,7 +230,7 @@ async function native({ session, markers, cwd, version }, url, mode) {
     for (const [s, owner] of participants) {
       trees.push(await inspect(s, owner))
     }
-    arrange(trees)
+    checkTiles(trees)
     const alpha = await inspect(a, 'Alpha')
     assert.match(await a.call('display_screenshot'), /Lux, \d+ x \d+/)
     demo('screenshot', join(artifacts, `${mode}.png`))
@@ -263,8 +252,7 @@ async function native({ session, markers, cwd, version }, url, mode) {
     demo('screenshot', join(artifacts, `${mode}-submitted.png`))
     // Leave Alpha's owned frame on screen. Closing the conversation must
     // remove it without an explicit scene_clear, preserving both siblings.
-    const clientsForControl = async () =>
-      roster.parse(JSON.parse(await c.call('session_ls'))).clients
+    const clientsForControl = async () => (await observe(root)).clients
     /** @param {z.infer<typeof roster>['clients']} clients */
     const subscribed = (clients) =>
       clients
@@ -297,7 +285,7 @@ async function native({ session, markers, cwd, version }, url, mode) {
       await delay(100)
     }
     assert.deepEqual(await frames(), ['Beta review', 'Claude review'])
-    const survivingMenus = await c.call('menu_ls')
+    const { menus: survivingMenus } = await observe(root)
     assert.ok(
       !survivingMenus.includes('Alpha') &&
         survivingMenus.includes('Beta') &&
@@ -324,10 +312,27 @@ async function native({ session, markers, cwd, version }, url, mode) {
 
 /** @param {Mode} mode @param {string} [plugin] */
 async function exercise(mode, plugin) {
-  demo('start')
+  const { url, root } = start(state)
   try {
-    const { hub_port, root } = stack.parse(JSON.parse(readFileSync(state, 'utf8')))
-    const url = `http://127.0.0.1:${hub_port}/mcp`
+    if (mode === 'raw') {
+      for (const source of [
+        { terminal: '', pane: '' },
+        { ...origin, pane: '%0' },
+      ]) {
+        const unplaced = await connect(new URL(url), undefined, source)
+        try {
+          const result = await unplaced.call(
+            'topic_subscribe',
+            { topic },
+            AbortSignal.timeout(5000),
+          )
+          assert.equal(result.isError, true)
+          assert.match(JSON.stringify(result.content), /Room access unavailable/)
+        } finally {
+          await unplaced.close()
+        }
+      }
+    }
     if (mode === 'terminal') {
       execFileSync(process.execPath, ['--experimental-strip-types', 'test/policy.mjs', '--tui'], {
         cwd: join(repo, 'plugins/opencode'),
@@ -342,6 +347,7 @@ async function exercise(mode, plugin) {
           UV_CACHE_DIR: process.env.UV_CACHE_DIR,
           UV_OFFLINE: process.env.UV_OFFLINE,
           LUX_OPENCODE_URL: url,
+          LUX_TEST_STACK: state,
           LUX_TEST_SOCKET: join(root, 'run/display.sock'),
         },
       })
@@ -361,7 +367,7 @@ async function exercise(mode, plugin) {
           : raw,
     )
   } finally {
-    demo('stop')
+    stop(state)
   }
 }
 

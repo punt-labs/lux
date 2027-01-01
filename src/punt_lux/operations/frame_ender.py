@@ -87,7 +87,11 @@ class FrameEnder:
         with rooms.store.write_lock():
             target = self._resolve(frame, scope.connection_id)
             rights = WindowRights(rooms.store, scope)
-            if scope.files_session or not rights.frame(target):
+            if (
+                scope.files_session
+                or not rights.matches_end(target)
+                or not rights.frame(target)
+            ):
                 return OpError(code="not_found", reason="no such frame")
             if not rights.owns(target) and not rooms.contains(scope, target):
                 return OpError(code="not_found", reason="no such frame")

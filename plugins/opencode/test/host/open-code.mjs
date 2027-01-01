@@ -10,6 +10,8 @@ import { OpenCode } from '@opencode/client'
 import { z } from 'zod'
 import { providerURL, requestBody, toolOutput } from './provider.mjs'
 import { installProduct } from './installer.mjs'
+import { Lux } from '../../src/rpc.ts'
+import { headers, origin } from './room.mjs'
 
 /** @import { Args } from '../../src/hub.ts' */
 /** @typedef {ReturnType<typeof OpenCode.make>} Client */
@@ -210,7 +212,14 @@ export async function withHost({ root, url, plugin, direct }, run) {
         : {
             mcp: {
               servers: {
-                lux: { type: 'remote', url, oauth: false, protocol: 'legacy', codemode: !direct },
+                lux: {
+                  type: 'remote',
+                  url,
+                  headers,
+                  oauth: false,
+                  protocol: 'legacy',
+                  codemode: !direct,
+                },
               },
             },
           }
@@ -280,6 +289,9 @@ export async function withHost({ root, url, plugin, direct }, run) {
         { title, location, permissions },
         { signal: AbortSignal.timeout(90000) },
       )
+      if (plugin) {
+        await client.rpc(Lux).sidebar({ sessionID: id, origin, selected: true }, { location })
+      }
       /**
        * @overload
        * @param {string} tool

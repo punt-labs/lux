@@ -177,6 +177,11 @@ You can work with the Display closed.
 
 ```sh
 lux board append '{"request_id":"ci-run-42","kind":"failure","payload":{"test":"test_parser"}}'
+```
+
+Read the Room's entries:
+
+```sh
 lux board read
 ```
 

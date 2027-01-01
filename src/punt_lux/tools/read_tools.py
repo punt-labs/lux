@@ -154,10 +154,12 @@ def room_status() -> RoomStatus:
 
 
 @mcp.tool(name="session_ls")
-def list_clients() -> ClientList | OpError:
-    """List the Hub's active connections and their scopes. The result covers Hub
-    sessions, not display frames.
+def list_clients(*, own_only: bool = False) -> ClientList | OpError:
+    """Read your subscriptions and inbox depth with own_only=true in a Room.
+    Global session inventory is unavailable to Room clients.
     """
+    if own_only:
+        return _core.OPERATIONS.own_session(scope=_core.scope())
     ctx: CommandCtx[SessionOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
     )

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict
 
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.header_value import HeaderValue
 
 __all__ = ["AckEndFrame", "OwedEnd"]
 
@@ -23,6 +24,16 @@ class OwedEnd(BaseModel):
 
     frame_id: str
     generation: FrameGeneration
+    HEADER: ClassVar[str] = "X-Lux-Owner-End"
+
+    def to_headers(self) -> dict[str, str]:
+        """Encode the exact showing as a removal condition, never a grant."""
+        return {self.HEADER: HeaderValue.sent(self.model_dump_json())}
+
+    @classmethod
+    def from_header(cls, value: str) -> OwedEnd:
+        """Reject malformed conditions rather than treating them as absent."""
+        return cls.model_validate_json(HeaderValue.declared(value), strict=True)
 
 
 class AckEndFrame(BaseModel):

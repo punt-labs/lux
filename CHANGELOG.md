@@ -29,6 +29,12 @@
   their public contents as JSON, including minimized output. The same reads
   are available through MCP, REST and Python. Passive reports keep their
   original publisher attribution across refreshes and Hub restarts.
+- Hover over the information mark beside a frame title or focus it with Tab
+  to see its host, client, project when known, and passive publication status.
+- A screenshot shows the caller's assigned Room even while a different Room
+  is visible. Without a Room, clients cannot read or interact with Room
+  contents. Global session, menu, event and error lists are unavailable to
+  Room clients. Use `lux session room` and `lux frame ls` for scoped results.
 - Add `--install` to `lux-trust accept --ssh` to install Lux on a clean
   SSH-ready host before pairing. Existing Lux installs are not upgraded.
 - Pair a remote Hub from the Display with `lux-trust accept --ssh`: no
@@ -281,6 +287,13 @@
 
 ### Fixed
 
+- Reopening a window while its previous close is pending keeps the new window
+  safe from delayed cleanup. The Python SDK preserves menu click order for
+  that window and logs clicks cancelled on disconnect.
+- Pairing another machine with `lux-trust accept` no longer stops the Display
+  machine's own Hub from starting. That Hub keeps its local connection to the
+  Display. A machine that joined another Display still reports a missing key.
+  At startup, `~/.punt-labs/lux/logs/lux.log` says which connection the Hub uses.
 - Starting or stopping a second terminal service or a second Hub under your
   account no longer closes your terminal windows. A second Hub on another port
   leaves the running Hub's port file alone, while your installed Hub, on port

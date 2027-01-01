@@ -152,6 +152,17 @@ class QueryOperations:
         """Record a named participant even if it never submits a scene."""
         self._display.rooms.observe(scope)
 
+    def own_session(self, scope: Scope) -> ClientList | OpError:
+        """Recheck placement when returning the caller's delivery state."""
+        if self._rooms is None:
+            return self._clients.delivery(scope.connection_id)
+        ticket = self._rooms.begin(scope)
+        if isinstance(ticket, OpError):
+            return ticket
+        return ticket.commit(
+            ticket.request_id, lambda: self._clients.delivery(scope.connection_id)
+        )
+
     def list_clients(self) -> ClientList:
         """List Hub sessions with each declared identity and age."""
         return self._clients.read()

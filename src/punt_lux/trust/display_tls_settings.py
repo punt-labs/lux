@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import os
 import socket
 import ssl
 from ipaddress import ip_address, ip_network
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Self, cast, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.trust.display_tls_credentials import DisplayTlsCredentials
+from punt_lux.trust.trust_directory import TrustDirectory
 
 if TYPE_CHECKING:
     import argparse
@@ -86,10 +86,7 @@ class DisplayTlsSettings:
         if all(value is None for value in given.values()):
             if role is None:
                 return None
-            directory = cls.trust_directory()
-            return cls._from_saved(
-                directory / "loopback.json", role
-            ) or cls._from_saved(directory / "display.json", role)
+            return cls._saved_for(TrustDirectory(cls.trust_directory()), role)
         return cls._from_explicit(cls._require_all(given))
 
     @staticmethod
@@ -132,42 +129,37 @@ class DisplayTlsSettings:
     @classmethod
     def remote_display_settings(cls, *, directory: Path | None = None) -> Self | None:
         """Load the saved remote Display bind for callers in auto-trust mode."""
-        return cls._from_saved(
-            (directory or cls.trust_directory()) / "display.json", "display"
-        )
+        folder = TrustDirectory(directory or cls.trust_directory())
+        return cls._from_saved(folder, "display.json", "display")
 
     @classmethod
-    def _from_saved(cls, path: Path, role: Literal["hub", "display"]) -> Self | None:
-        fields = cls._read_endpoint(path)
-        if fields is None:
+    def _saved_for(
+        cls, folder: TrustDirectory, role: Literal["hub", "display"]
+    ) -> Self | None:
+        if loopback := cls._from_saved(folder, "loopback.json", role):
+            return loopback
+        remote = cls._from_saved(folder, "display.json", role)
+        if role == "hub" and folder.is_display_without_hub():
             return None
-        host, port = fields.get("host"), fields.get("port")
-        if not isinstance(host, str) or not host.strip():
-            raise ValueError(f"{path}: host must be a non-empty string")
-        if type(port) is not int or not 1 <= port <= 65535:
-            raise ValueError(f"{path}: port must be an integer in 1-65535")
-        directory = path.parent
+        return remote
+
+    @classmethod
+    def _from_saved(
+        cls,
+        folder: TrustDirectory,
+        name: Literal["loopback.json", "display.json"],
+        role: Literal["hub", "display"],
+    ) -> Self | None:
+        if (endpoint := folder.endpoint(name)) is None:
+            return None
+        host, port = endpoint
         return cls(
             host,
             port,
-            ca=directory / "ca.pem",
-            cert=directory / f"{role}.pem",
-            key=directory / f"{role}.key",
+            ca=folder.path / "ca.pem",
+            cert=folder.path / f"{role}.pem",
+            key=folder.path / f"{role}.key",
         )
-
-    @staticmethod
-    def _read_endpoint(path: Path) -> dict[str, object] | None:
-        try:
-            data: object = json.loads(path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return None
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise ValueError(
-                f"{path}: invalid JSON; expected a UTF-8 JSON object"
-            ) from exc
-        if not isinstance(data, dict):
-            raise ValueError(f"{path}: expected a JSON object")
-        return cast("dict[str, object]", data)
 
     @staticmethod
     def _require_all(given: dict[str, str | None]) -> dict[str, str]:

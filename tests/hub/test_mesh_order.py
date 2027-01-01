@@ -107,7 +107,7 @@ def test_cancelled_write_stays_serialized(
             offline.handoff.configure(
                 MeshDeclaration("withdraw", offline.local, "layout", 2)
             )
-            worker.cancel()
+            worker.cancel("shutdown")
             await asyncio.sleep(0)
             worker.cancel()
             await asyncio.sleep(0)
@@ -117,7 +117,7 @@ def test_cancelled_write_stays_serialized(
             assert not worker.done()
         finally:
             release.set()
-        with pytest.raises(asyncio.CancelledError):
+        with pytest.raises(asyncio.CancelledError, match="shutdown"):
             await worker
         await change
 

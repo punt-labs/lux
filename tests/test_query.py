@@ -480,6 +480,19 @@ class TestTier1DisplayTools:
 class TestTier1ClientMenuTools:
     """The Hub keeps its inventory even when residents cannot enumerate it."""
 
+    def test_only_the_placed_callers_own_delivery_state_is_available(self) -> None:
+        from punt_lux.tools import list_clients
+        from tests.placed_caller import unplaced_caller
+
+        with unplaced_caller():
+            assert isinstance(list_clients(own_only=True), OpError)
+        with placed_caller("other"), placed_caller("reader"):
+            result = list_clients(own_only=True)
+            assert isinstance(result, ClientList)
+            assert [row.connection_id for row in result.clients] == ["reader"]
+            assert result.clients[0].owned_scenes == []
+            assert isinstance(list_clients(), OpError)
+
     @placed_caller()
     def test_global_clients_stay_on_the_hub(self) -> None:
         from punt_lux.hub import hub, hub_clients, hub_display

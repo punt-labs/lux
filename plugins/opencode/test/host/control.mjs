@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { headers } from './room.mjs'
 import { pathToFileURL } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
@@ -26,7 +27,7 @@ export async function withControl(url, cwd, run) {
   client.setRequestHandler(ListRootsRequestSchema, () => ({
     roots: [{ uri: pathToFileURL(cwd).href }],
   }))
-  const transport = new StreamableHTTPClientTransport(new URL(url))
+  const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } })
   /** @type {Control['call']} */
   const call = async (name, args = {}) => {
     const result = CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))

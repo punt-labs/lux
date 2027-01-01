@@ -33,6 +33,7 @@ from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.operations.identity import IdentityOperations
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_headers import ClientHeaders
+from punt_lux.wire.model.messages.end_notices import OwedEnd
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
@@ -155,6 +156,12 @@ class RestCaller:
             .from_socket(request.scope)
             .with_window_keys(request.headers.get("X-Lux-Window-Key", ""))
         )
+        if values := request.headers.getlist(OwedEnd.HEADER):
+            try:
+                (value,) = values
+                scope = scope.ending(OwedEnd.from_header(value))
+            except ValueError as exc:
+                raise HTTPException(422, "Invalid owner end condition") from exc
         ctx: CommandCtx[SessionOps] = CommandCtx(ops=self._ops, identity=ANONYMOUS_REST)
         outcome: Identified | OpError = asyncio.run(
             session_identify_command.execute(ctx, declaration, scope=scope)

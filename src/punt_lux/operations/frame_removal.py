@@ -47,7 +47,8 @@ class FrameRemover:
                 bound and files.authentic(scope)
             ):
                 return OpError(code="not_found", reason="no such Files frame")
-            if frame and not WindowRights(self._display, scope).frame(frame):
+            rights = WindowRights(self._display, scope)
+            if frame and not (rights.matches_end(frame) and rights.frame(frame)):
                 return OpError(code="not_found", reason="Window unavailable")
             return self.remove(local_id, scope.connection_id)
 

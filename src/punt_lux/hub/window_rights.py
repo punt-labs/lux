@@ -105,18 +105,40 @@ class WindowRights:
             for scene in self.store.frames.scenes_in_frame(frame)
         )
 
+    def matches_end(self, frame: str) -> bool:
+        """Check a close condition under the same store lock as the removal."""
+        notice = self.scope.owner_end
+        if notice is None:
+            return True
+        try:
+            target = ConnectionScopedId.compose(
+                self.scope.connection_id, notice.frame_id
+            )
+        except ValueError:
+            return False
+        return (
+            target == frame
+            and self.store.frames.generation_of(frame) == notice.generation
+        )
+
     def frame(self, frame: str) -> bool:
         """Authorize a frame operation only when every showing is covered."""
         return all(self.allows(sid) for sid in self.store.frames.scenes_in_frame(frame))
 
     def clear(self, target: SceneId | None) -> bool:
         """Check all affected windows before clearing any of them."""
-        if target is not None:
-            # The authenticated helper has already checked its canonical window
-            # under this lock. Its menu launch never issues an app patch key.
-            if TerminalMaintenance.permits(self.scope.connection_id):
-                return self.owns(self.store.frames.presentation_for(target).frame_id)
-            return self.allows(target)
+        if target is None:
+            return self.scope.owner_end is None and self._clear_all()
+        frame = self.store.frames.presentation_for(target).frame_id
+        if not self.matches_end(frame):
+            return False
+        # The authenticated helper has already checked its canonical window
+        # under this lock. Its menu launch never issues an app patch key.
+        if TerminalMaintenance.permits(self.scope.connection_id):
+            return self.owns(frame)
+        return self.allows(target)
+
+    def _clear_all(self) -> bool:
         return all(
             self.allows(sid)
             for sid in self.store.live_scene_ids()

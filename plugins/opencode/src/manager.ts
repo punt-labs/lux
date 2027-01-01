@@ -332,7 +332,7 @@ export async function registerManager(
       if (!key) {
         throw new Refusal('Lux connection unavailable.')
       }
-      const listing = await sessions.call(sessionID, 'session_ls', {}, signal, true)
+      const listing = await sessions.call(sessionID, 'session_ls', { own_only: true }, signal, true)
       if (listing.isError || sessions.connection(sessionID) !== key) {
         throw new Refusal('Lux session changed.')
       }
@@ -392,7 +392,7 @@ export async function registerManager(
         const reply = await sessions.call(
           sessionID,
           kind === 'topic' ? 'session_ls' : 'scene_ls',
-          {},
+          kind === 'topic' ? { own_only: true } : {},
           signal,
           true,
         )

@@ -80,13 +80,95 @@ _RENEW_INTERVAL_SECONDS = 15.0
 
 
 @final
+class _MenuCallbacks:
+    """Order clicks behind earlier closes of their frame on this listener only."""
+
+    _ends: EndServer
+    _handler: CallbackHandler
+    _starting: dict[asyncio.Future[None], str]
+    _waiting: dict[asyncio.Task[None], str]
+    __slots__ = ("_ends", "_handler", "_starting", "_waiting")
+
+    def __new__(cls, ends: EndServer, handler: CallbackHandler) -> Self:
+        self = super().__new__(cls)
+        self._ends = ends
+        self._handler = handler
+        self._starting = {}
+        self._waiting = {}
+        return self
+
+    def close(self, frame: RequestFrame) -> None:
+        """Register before the receive loop can read another buffered message."""
+        started = self._ends.start(frame)
+        frame_id = frame.payload.get("frame_id")
+        if isinstance(frame_id, str):
+            self._starting[started] = frame_id
+            started.add_done_callback(self._forget)
+
+    def _forget(self, started: asyncio.Future[None]) -> None:
+        self._starting.pop(started, None)
+
+    async def dispatch(self, frame: CallbackFrame) -> None:
+        """Keep ordinary clicks inline. Only a click overtaking a close waits."""
+        target = self._ends.entry_frame(frame.callback_id)
+        if target is None:
+            await self._click(frame)
+            return
+        earlier = tuple(
+            start
+            for start, key in self._starting.items()
+            if key == target and not start.done()
+        )
+        previous = next(
+            (task for task in reversed(self._waiting) if self._waiting[task] == target),
+            None,
+        )
+        if previous is not None and not previous.done():
+            earlier = (*earlier, previous)
+        if not earlier:
+            await self._click(frame)
+            return
+
+        async def deferred() -> None:
+            await asyncio.wait(earlier)
+            await self._click(frame)
+
+        task = asyncio.create_task(deferred())
+        self._waiting[task] = target
+        task.add_done_callback(self._finished)
+
+    async def _click(self, frame: CallbackFrame) -> None:
+        with WindowLaunch(frame.launch).serving():
+            self._ends.clicked(frame.callback_id)
+            result = self._handler(frame.callback_id)
+            if result is not None:
+                await result
+
+    def _finished(self, task: asyncio.Task[None]) -> None:
+        self._waiting.pop(task, None)
+        if not task.cancelled() and (error := task.exception()) is not None:
+            logger.error("deferred menu callback failed", exc_info=error)
+
+    def cancel_all(self) -> None:
+        """Cancel queued clicks when their original listener disconnects."""
+        self._starting.clear()
+        cancelled = sum(task.cancel() for task in tuple(self._waiting))
+        if cancelled:
+            logger.warning(
+                "Disconnect: cancelled %d deferred menu callback(s); no replay",
+                cancelled,
+            )
+        self._waiting.clear()
+
+
+@final
 class LuxHubClient:
     """Maintain a daemon's connection to luxd and dispatch pushed events."""
 
     _url: str
     _reresolve: bool
     _headers: dict[str, str]
-    _on_callback: CallbackHandler
+    _menu: _MenuCallbacks
     _on_event: EventHandler
     # A receive-only client can rely on topic re-subscription.
     _on_connect: ConnectHandler | None
@@ -102,7 +184,7 @@ class LuxHubClient:
         "_ends",
         "_files_session",
         "_headers",
-        "_on_callback",
+        "_menu",
         "_on_connect",
         "_on_event",
         "_renew_interval",
@@ -135,11 +217,11 @@ class LuxHubClient:
         self._url = url
         self._reresolve = reresolve
         self._headers = ClientHeaders.of_process(identity, os.environ)
-        self._on_callback = on_callback
         self._on_event = on_event
         self._on_connect = on_connect
         self._requests = RequestServer(on_request)
         self._ends = EndServer(None) if ends is None else ends
+        self._menu = _MenuCallbacks(self._ends, on_callback)
         self._renew_interval = renew_interval
         self._topics = set()
         self._stopped = asyncio.Event()
@@ -307,6 +389,7 @@ class LuxHubClient:
             async for raw in connection:
                 await self._dispatch(raw)
         finally:
+            self._menu.cancel_all()
             self._requests.cancel_all()
             self._ends.cancel_all()
             renew.cancel()
@@ -359,14 +442,14 @@ class LuxHubClient:
         """Route one server frame to its handler; a stray ready frame is ignored."""
         frame = ServerFrames.validate_json(raw)
         if isinstance(frame, CallbackFrame):
-            with WindowLaunch(frame.launch).serving():
-                self._ends.clicked(frame.callback_id)
-                await self._await_maybe(self._on_callback(frame.callback_id))
+            await self._menu.dispatch(frame)
         elif isinstance(frame, EventFrame):
             await self._await_maybe(self._on_event(frame.topic, frame.payload))
         elif isinstance(frame, RequestFrame):
-            served = self._ends if frame.service == END_SERVICE else self._requests
-            served.start(frame)
+            if frame.service == END_SERVICE:
+                self._menu.close(frame)
+            else:
+                self._requests.start(frame)
 
     async def _renew_loop(self, connection: ClientConnection) -> None:
         """Send a keepalive each interval so a quiet app's lease never lapses."""

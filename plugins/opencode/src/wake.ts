@@ -63,7 +63,14 @@ export function delivery(ctx: Plugin.Context, sessions: Sessions) {
         continue
       }
       await sessions.authorizeWake(sessionID, signal)
-      const result = await sessions.call(sessionID, 'session_ls', {}, signal, true, true)
+      const result = await sessions.call(
+        sessionID,
+        'session_ls',
+        { own_only: true },
+        signal,
+        true,
+        true,
+      )
       if (result.isError) {
         return
       }

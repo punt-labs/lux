@@ -291,6 +291,10 @@ class Operations:
         """Return this caller's Room and the local roster."""
         return self._queries.room_status(scope)
 
+    def own_session(self, *, scope: Scope) -> ClientList | OpError:
+        """Return the caller's delivery state without exposing global inventory."""
+        return self._queries.own_session(scope)
+
     def list_clients(self) -> ClientList | OpError:
         """List the Hub's sessions and their scopes."""
         return self._queries.global_read(self._queries.list_clients)

@@ -30,6 +30,22 @@ def test_headless_origin_and_canonical_row(tmp_path: Path) -> None:
     assert board.read(ALICE) == (row,)
 
 
+@pytest.mark.parametrize("replacement", ["invalid", "b" * 32])
+def test_identity_fault_cannot_append_or_consume_a_sequence(
+    tmp_path: Path, replacement: str
+) -> None:
+    board = RoomBoard(tmp_path / "board.db")
+    first = board.append(ALICE, FAILURE)
+    identity = tmp_path / "hub-instance-id"
+    identity.write_text(replacement)
+    second = BoardPost(request_id="r2", kind="note", payload={"status": "ready"})
+    with pytest.raises(OSError, match="Hub identity unavailable"):
+        board.append(ALICE, second)
+    identity.write_text(first.hub_id)
+    assert board.read(ALICE) == (first,)
+    assert board.append(ALICE, second).sequence == 2
+
+
 @pytest.mark.parametrize(
     "value",
     [2**53, -(2**53), "x" * (4 * 1024 * 1024)],

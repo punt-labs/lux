@@ -48,6 +48,7 @@ export async function installProduct(wheels, home, endpoint, socket) {
   symlinkSync(realpathSync(join(repo, '.venv/bin/python')), join(bin, 'python3'))
   symlinkSync(process.execPath, join(bin, 'node'))
   symlinkSync(executable('git'), join(bin, 'git'))
+  symlinkSync('/usr/bin/grep', join(bin, 'grep'))
   symlinkSync(executable('sleep'), join(bin, 'sleep'))
   symlinkSync(executable('opencode'), join(bin, 'opencode'))
   // Make the first health probe miss so the real installer must retry.

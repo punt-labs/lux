@@ -12,14 +12,17 @@ import { fileURLToPath } from 'node:url'
 import { OpenCode } from '@opencode/client'
 import { connect, endpoint } from '../src/hub.ts'
 import { Lux } from '../src/rpc.ts'
-import { listing, roster } from './probe-data.mjs'
+import { listing } from './probe-data.mjs'
 import { installProduct } from './host/installer.mjs'
+import { load, observe, origin, start, stop } from './host/room.mjs'
 
-const url = endpoint(process.env.LUX_OPENCODE_URL)
-assert.equal(url.hostname, '127.0.0.1')
-assert.ok(url.port && url.port !== '8430', 'Set LUX_OPENCODE_URL to the private demo stack')
 const parent = tmpdir().startsWith('/tmp/') ? tmpdir() : '/tmp'
 const root = await realpath(await mkdtemp(join(parent, 'lux-policy-')))
+const state = join(root, 'stack.json')
+const stack = process.env.LUX_TEST_STACK ? load(process.env.LUX_TEST_STACK) : start(state)
+const url = endpoint(stack.url)
+assert.equal(url.hostname, '127.0.0.1')
+assert.ok(url.port && url.port !== '8430', 'Use a private demo stack')
 const home = join(root, 'home')
 const repo = join(root, 'checkout')
 const other = join(root, 'linked')
@@ -34,6 +37,7 @@ const env = {
   OPENCODE_DISABLE_MODELS_FETCH: '1',
   PROBE_API_KEY: 'local-only',
   LUX_OPENCODE_URL: url.href,
+  LUX_TERM_SESSION: origin.terminal,
   PUNT_TELEMETRY: 'off',
 }
 if (process.env.LUX_TEST_SOCKET) {
@@ -42,7 +46,7 @@ if (process.env.LUX_TEST_SOCKET) {
 /** @param {...string} args */
 const git = (...args) => execFileSync(executable('git'), args, { env, cwd: root })
 
-const hub = await connect(url)
+const hub = await connect(url, undefined, origin)
 
 /** Keep the first successful observation so callers need not sample a changing screen twice.
  * @template T
@@ -61,7 +65,7 @@ async function until(probe, label) {
   throw Error(`Timed out waiting for ${label}`)
 }
 
-/** @param {'session_ls' | 'scene_ls'} name @returns {Promise<unknown>} */
+/** @param {'session_ls' | 'scene_ls' | 'room_status'} name @returns {Promise<unknown>} */
 async function query(name) {
   const result = await hub.call(name, {}, AbortSignal.timeout(15000))
   const block = result.content[0]
@@ -72,7 +76,7 @@ async function query(name) {
 }
 
 async function owners() {
-  const { clients } = roster.parse(await query('session_ls'))
+  const { clients } = await observe(stack.root)
   return clients
     .filter((row) => row.identity?.repo === repo && row.identity.agent === 'opencode')
     .map((row) => row.connection_id)
@@ -90,7 +94,20 @@ async function terminal(id) {
       encoding: 'utf8',
     })
   const screen = () => tmux('capture-pane', '-p')
-  tmux('new-session', '-d', '-x', '150', '-y', '40', 'opencode', '--standalone', '--session', id)
+  // tmux only captures the screen and sends keystrokes. Give OpenCode a
+  // separate PTY and its own launch environment, as a Lux terminal would.
+  const standalone = [
+    '/usr/bin/env',
+    '-i',
+    ...Object.entries(env).map(([name, value]) => `${name}=${value}`),
+    'TERM=xterm-256color',
+    `PROBE_SESSION=${id}`,
+    '/usr/bin/script',
+    '-qefc',
+    'exec opencode --standalone --session "$PROBE_SESSION"',
+    '/dev/null',
+  ]
+  tmux('new-session', '-d', '-x', '150', '-y', '40', ...standalone)
   try {
     await until(
       () => screen().includes('ctrl+p') && screen().includes('Connected'),
@@ -169,12 +186,14 @@ async function terminal(id) {
       console.log(`Native /lux/${name}:`, result.trim())
     }
     const scenes = async () => listing.parse(await query('scene_ls')).scenes
+    assert.match(JSON.stringify(await query('room_status')), /OpenCode /, 'TUI has no placement')
     await picker()
     tmux('send-keys', 'Enter')
-    await until(
-      () => screen().includes('Display ready') && screen().includes('0 pending'),
-      'authorized refresh',
-    )
+    await until(() => {
+      const pane = screen()
+      assert.doesNotMatch(pane, /Check Lux activation and permissions for ping and session_ls/)
+      return pane.includes('Display ready') && pane.includes('0 pending')
+    }, 'authorized refresh')
     await picker()
     tmux('send-keys', 'Down', 'Enter')
     await until(() => screen().includes('Wait up to 30 seconds'), 'delivery options')
@@ -241,7 +260,7 @@ async function terminal(id) {
       await installProduct(wheel, home, url.href, env.LUX_SOCKET)
       assert.notEqual(await readFile(receipt, 'utf8'), old)
       assert.deepEqual(await readFile(config), before)
-      tmux('respawn-pane', '-k', 'opencode', '--standalone', '--session', id)
+      tmux('respawn-pane', '-k', ...standalone)
       await until(async () => {
         const now = await owners()
         return screen().includes('No scenes') && now.length === 1 && now[0] !== prior[0]
@@ -280,7 +299,7 @@ async function terminal(id) {
     await until(() => screen().includes('Wake on'), 'reload restores wake')
     console.log('Reload kept Lux connected and restored wake')
     const reloaded = await owners()
-    tmux('respawn-pane', '-k', 'opencode', '--standalone', '--session', id)
+    tmux('respawn-pane', '-k', ...standalone)
     await until(async () => {
       const now = await owners()
       return screen().includes('No scenes') && now.length === 1 && now[0] !== reloaded[0]
@@ -442,7 +461,7 @@ async function exercise(client) {
     /** @type {import('../src/rpc.ts').Action} */
     const action = verb === 'disable' || verb === 'enable' ? { verb, scope: 'local' } : { verb }
     const reply = await rpc
-      .run({ sessionID, action }, { location: where, signal: AbortSignal.timeout(60000) })
+      .run({ sessionID, action, origin }, { location: where, signal: AbortSignal.timeout(60000) })
       .catch(
         /** @param {unknown} error */ (error) => {
           throw Error(`${verb} in ${where.directory}: ${String(error)}`, { cause: error })
@@ -521,6 +540,7 @@ async function exercise(client) {
 /** @type {import('node:child_process').ChildProcessWithoutNullStreams | undefined} */
 let child
 try {
+  assert.match(JSON.stringify(await query('session_ls')), /Global inventory unavailable/)
   await mkdir(join(home, '.config/opencode'), { recursive: true })
   await writeFile(
     join(home, '.config/opencode/opencode.json'),
@@ -598,6 +618,9 @@ try {
     await exit
   }
   await hub.close()
+  if (!process.env.LUX_TEST_STACK) {
+    stop(state)
+  }
   // The standalone TUI can finish writing its state after tmux exits.
   await rm(root, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 })
 }

@@ -66,6 +66,13 @@ def _files_scenes(person: LuxClient) -> int:
     return sum(scene.local_id.startswith("files-") for scene in listed.scenes)
 
 
+def _open_from_menu(person: LuxClient, hub: subprocess.Popen[bytes]) -> None:
+    assert _files_scenes(person) == 0
+    assert hub.stdin is not None
+    hub.stdin.write(b"open\n")
+    hub.stdin.close()
+
+
 def _until_shown(rig: FilesRig, hub: subprocess.Popen[bytes]) -> None:
     """Wait for the frame; if it never comes, fail with what was logged."""
     home = rig.repo.parent
@@ -74,10 +81,7 @@ def _until_shown(rig: FilesRig, hub: subprocess.Popen[bytes]) -> None:
         until(lambda: path.exists() and path.read_text().strip().isdigit())
         person = rig.person()
         until((home / "menu-ready").exists)
-        assert _files_scenes(person) == 0
-        assert hub.stdin is not None
-        hub.stdin.write(b"open\n")
-        hub.stdin.close()
+        _open_from_menu(person, hub)
         until(lambda: _files_scenes(person) == 1)
         until((home / "page-ready").exists)
     except AssertionError as error:
@@ -86,7 +90,8 @@ def _until_shown(rig: FilesRig, hub: subprocess.Popen[bytes]) -> None:
         said = "\n".join(
             log.read_text(errors="replace") for log in logs if log.exists()
         )
-        raise AssertionError(f"no Files frame on the Hub:\n{said}") from error
+        error.add_note(f"Files restart logs:\n{said}")
+        raise
 
 
 def test_after_a_hub_restart_a_click_restores_the_saved_page() -> None:

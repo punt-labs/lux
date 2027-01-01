@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
 from pydantic import ValidationError
 
-from punt_lux.client.end_leg import EndLeg
+from punt_lux.client.end_leg import EndLeg, OwnerClose
 from punt_lux.client.owned_frames import OwnedFrames
 from punt_lux.client.owner_sequence import OwnerSequence
 from punt_lux.client.push_replay import NoPushes
@@ -89,12 +89,13 @@ async def _run_handler(
     a player, killing a shell) cannot stall event delivery or lease renewal.
     """
     try:
-        if inspect.iscoroutinefunction(handler):
-            await handler(frame_id, generation)
-        else:
-            result = await asyncio.to_thread(handler, frame_id, generation)
-            if inspect.isawaitable(result):
-                await result
+        with OwnerClose.serving(frame_id, generation):
+            if inspect.iscoroutinefunction(handler):
+                await handler(frame_id, generation)
+            else:
+                result = await asyncio.to_thread(handler, frame_id, generation)
+                if inspect.isawaitable(result):
+                    await result
     except ProgrammerError:
         raise
     except Exception:
@@ -103,10 +104,8 @@ async def _run_handler(
     return True
 
 
-def _frame_id_of(request: object) -> str | None:
-    """Return the frame id a show request names, or None if it is not one."""
-    if not isinstance(request, _Showing):
-        return None
+def _frame_id_of(request: _Showing) -> str:
+    """Return the target frame, including the implicit scene-id default."""
     frame = request.frame
     return request.scene_id if frame is None else frame.frame_id_for(request.scene_id)
 
@@ -164,9 +163,9 @@ class EndServer:
         self._is_settled = False
         self._leg.bind(connection)
 
-    def start(self, frame: RequestFrame) -> None:
-        """Serve the Hub's relayed end request as a task; the receive loop goes on."""
-        self._leg.start(frame)
+    def start(self, frame: RequestFrame) -> asyncio.Future[None]:
+        """Serve the request and signal when a later click may proceed."""
+        return self._leg.start(frame)
 
     def cancel_all(self) -> None:
         """Cancel the end requests still in flight when the session ends."""
@@ -226,6 +225,15 @@ class EndServer:
             return request.pushed(self._sequence.next_push())
         return request.showing(self._sequence.next_request())
 
+    def show[T: _Showing](
+        self, request: T, send: Callable[[T], SceneShown | OpError]
+    ) -> SceneShown | OpError:
+        """Publish the Hub's answer before a racing end checks this frame."""
+        with self._frames.showing(_frame_id_of(request)):
+            result = send(request)
+            self.note_shown(request, result)
+            return result
+
     def note_shown(self, request: object, result: object) -> None:
         """Record what the Hub answered a scene: its generation, or that it is gone.
 
@@ -236,9 +244,9 @@ class EndServer:
         Hub may owe an end for a window the person closed, and a show would open
         it again.
         """
-        frame_id = _frame_id_of(request)
-        if frame_id is None:
+        if not isinstance(request, _Showing):
             return
+        frame_id = _frame_id_of(request)
         if isinstance(result, SceneShown) and result.frame_generation is not None:
             self._frames.remember(frame_id, result.frame_generation)
         elif self._is_settled and isinstance(result, OpError) and result.frame_gone():
@@ -274,6 +282,10 @@ class EndServer:
         """Record the frame the owner's menu entry ``callback_id`` asks for."""
         self._frames.bind_entry(callback_id, frame_id)
 
+    def entry_frame(self, callback_id: str) -> str | None:
+        """Return the frame requested by this entry, if any."""
+        return self._frames.entry_frame(callback_id)
+
     def clicked(self, callback_id: str) -> None:
         """Make the next scene for a clicked entry's frame a show.
 
@@ -297,8 +309,20 @@ class EndServer:
             raise RequestRefusedError.coded(
                 "not_found", "this client has no end handler", retryable=False
             )
-        replaced = self._frames.replaced(frame_id, generation)
-        if not replaced and not await _run_handler(self._handler, frame_id, generation):
+        try:
+            replaced = await self._frames.replaced(frame_id, generation)
+        except TimeoutError as exc:
+            raise RequestRefusedError.coded(
+                "fault", "frame show still pending", retryable=True
+            ) from exc
+        if replaced:
+            self._leg.starting_handler()
+            return {}
+        # Async handlers enter before the next loop turn. A synchronous handler
+        # may still be queued in the executor, so keep its click waiting.
+        if inspect.iscoroutinefunction(self._handler):
+            self._leg.starting_handler()
+        if not await _run_handler(self._handler, frame_id, generation):
             raise RequestRefusedError.coded(
                 "fault", "the end handler failed", retryable=True
             )
@@ -311,8 +335,8 @@ class EndServer:
         A push buffered for an ended frame must never replay: it would show again
         what the user closed.
         """
-        self._frames.ended(frame_id, generation)
-        self._pushes.forget(frame_id)
+        if self._frames.ended(frame_id, generation):
+            self._pushes.forget(frame_id)
 
     async def handle(self, frame_id: str, generation: FrameGeneration) -> bool:
         """Run the end handler for one owed end, then acknowledge it.
@@ -325,7 +349,12 @@ class EndServer:
         raised: that is a failure the owner retries. A client with no handler warns
         and leaves the end owed, but is not failing, so it still connects.
         """
-        if self._frames.replaced(frame_id, generation):
+        try:
+            replaced = await self._frames.replaced(frame_id, generation)
+        except TimeoutError:
+            logger.warning("Frame show still pending; leaving the end owed")
+            return False
+        if replaced:
             logger.info("end of %s skipped: replaced or already ended", frame_id)
         elif self._handler is None:
             logger.warning(

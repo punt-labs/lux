@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Literal, Protocol, Self, final, runtime_checkable
@@ -171,18 +172,19 @@ class _ExpectedPeers:
         # A cancelled waiter cannot stop the thread. Hold the reporting lock
         # through repeated cancellation until the write has actually finished.
         worker = asyncio.get_running_loop().run_in_executor(None, write)
-        cancelled = False
-        while not worker.done():
-            try:
-                await asyncio.wait({worker})
-            except asyncio.CancelledError:
-                cancelled = True
-        if cancelled:
+        try:
+            await asyncio.wait({worker})
+        except asyncio.CancelledError:
+            # Keep the original cancellation and its reason. Further cancellation
+            # requests must not let a later withdrawal overtake this write.
+            while not worker.done():
+                with suppress(asyncio.CancelledError):
+                    await asyncio.wait({worker})
             if error := worker.exception():
                 _log.warning(
                     "Room coverage write failed during cancellation", exc_info=error
                 )
-            raise asyncio.CancelledError
+            raise
         worker.result()
 
 

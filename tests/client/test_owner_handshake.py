@@ -168,6 +168,23 @@ def _replaying(
     )
 
 
+def test_stale_relay_keeps_replacement_key_and_pending_update() -> None:
+    events: list[str] = []
+    buffer = _buffered("board")
+    buffer.remember_patch_key("board", SceneShown(scene_id="board", patch_key="new"))
+    ends = EndServer(lambda _frame, _generation: events.append("closed"))
+    ends.replay_through(_Held(buffer, events, None))
+    ends.note_generation("board", FrameGeneration(boot=_BOOT, serial=2))
+
+    async def reconnect() -> None:
+        payload = {"frame_id": "board", "generation": {"boot": _BOOT, "serial": 1}}
+        assert await ends.serve_request("frame", "end", payload) == {}
+        await ends.settled(())
+
+    asyncio.run(reconnect())
+    assert (buffer.patch_key("board"), events) == ("new", ["replay:board"])
+
+
 def test_reconnect_replays_latest_attempted_scene_without_app_change() -> None:
     events: list[str] = []
 

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.ids import ElementId, SceneId
+    from punt_lux.wire.model.messages.end_notices import OwedEnd
 
 __all__ = ["ClickedWindow", "Provenance", "Scope"]
 
@@ -73,6 +74,11 @@ class Scope:
     reader_identity: ClientIdentity | None = field(
         compare=False, repr=False, default=None
     )
+    owner_end: OwedEnd | None = field(compare=False, repr=False, default=None)
+
+    def ending(self, notice: OwedEnd) -> Self:
+        """Restrict cleanup to one owner-local frame and its exact generation."""
+        return replace(self, owner_end=notice)
 
     @classmethod
     def reader(cls, identity: ClientIdentity, host: ClientHost) -> Self:

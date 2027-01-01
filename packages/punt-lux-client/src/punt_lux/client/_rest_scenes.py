@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 from urllib.parse import quote, urlencode
 
+from punt_lux.client.end_leg import OwnerClose
 from punt_lux.client.push_buffer import PushBuffer
 from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_reply import RestReply
@@ -123,6 +124,17 @@ class _SceneRestOps:
         key = self._pushes.patch_key(scene)
         return {**self._headers, "X-Lux-Window-Key": key} if key else self._headers
 
+    @staticmethod
+    def closing() -> bool:
+        """Leave a handler's credential cleanup to EndServer at completion."""
+        return OwnerClose.current() is not None
+
+    @staticmethod
+    def removal_headers(headers: dict[str, str]) -> dict[str, str]:
+        """Attach the condition without modifying shared client headers."""
+        close = OwnerClose.current()
+        return headers if close is None else headers | close.to_headers()
+
     def _write(self, request: RenderRequest) -> SceneShown | OpError:
         """Send ``request`` through ``PUT /scenes/{scene_id}``."""
         path = self._path(request.scene_id)
@@ -174,7 +186,8 @@ class _SceneRestOps:
     def clear(self, *, scope: Scope) -> Cleared | OpError:
         """Clear every scene this identity owns through ``DELETE /scenes``."""
         del scope
-        call = HttpCall.delete("/scenes", self.window_headers(None))
+        headers = self.removal_headers(self.window_headers(None))
+        call = HttpCall.delete("/scenes", headers)
         return RestReply(self._transport.request(call)).read(Cleared)
 
     def clear_scene(self, *, scope: Scope, scene_id: str) -> Cleared | OpError:
@@ -183,7 +196,8 @@ class _SceneRestOps:
         path = self._path(scene_id)
         if isinstance(path, OpError):
             return path
-        call = HttpCall.delete(path, self._scene_headers(scene_id))
+        headers = self.removal_headers(self._scene_headers(scene_id))
+        call = HttpCall.delete(path, headers)
         return RestReply(self._transport.request(call)).read(Cleared)
 
     def list_frames(self) -> RoomFrames | OpError:

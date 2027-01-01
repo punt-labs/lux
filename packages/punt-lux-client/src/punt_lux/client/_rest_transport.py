@@ -99,12 +99,6 @@ def _require_served(request: object, ends: EndServer | None) -> None:
         frame.require_served(served=_can_end(ends))
 
 
-def _note_shown(request: object, result: object, ends: EndServer | None) -> None:
-    """Teach the owner's end server the generation a show returned."""
-    if ends is not None:
-        ends.note_shown(request, result)
-
-
 @final
 class _RestTransport:
     """The REST transport :class:`~punt_lux.client.facade.LuxClient` composes.
@@ -236,9 +230,13 @@ class _RestTransport:
                 was built without an end handler.
         """
         _require_served(request, self._ends)
-        sent = request if self._ends is None else self._ends.stamped(request)
+        if self._ends is None or isinstance(request, OpError):
+            return self._scenes.render(request, scope=scope)
+        sent = self._ends.stamped(request)
+        if isinstance(sent, RenderRequest) and sent.push_number() is None:
+            return self._ends.show(sent, self._scenes.render)
         shown = self._scenes.render(sent, scope=scope)
-        _note_shown(sent, shown, self._ends)
+        self._ends.note_shown(sent, shown)
         return shown
 
     def render_table(
@@ -246,9 +244,9 @@ class _RestTransport:
     ) -> SceneShown | OpError:
         """Install a composed table scene through ``PUT /scenes/{scene_id}/table``."""
         _require_served(request, self._ends)
-        shown = self._scenes.render_table(request, scope=scope)
-        _note_shown(request, shown, self._ends)
-        return shown
+        if self._ends is None or isinstance(request, OpError):
+            return self._scenes.render_table(request, scope=scope)
+        return self._ends.show(request, self._scenes.render_table)
 
     def register_callback(
         self,
@@ -304,14 +302,14 @@ class _RestTransport:
     def clear(self, *, scope: Scope) -> Cleared | OpError:
         """Clear every scene this identity owns through ``DELETE /scenes``."""
         cleared = self._scenes.clear(scope=scope)
-        if self._ends is not None:
+        if self._ends is not None and not self._scenes.closing():
             self._ends.note_cleared_all(cleared)
         return cleared
 
     def clear_scene(self, scene_id: str, *, scope: Scope) -> Cleared | OpError:
         """Clear one scene through ``DELETE /scenes/{scene_id}``."""
         cleared = self._scenes.clear_scene(scope=scope, scene_id=scene_id)
-        if self._ends is not None:
+        if self._ends is not None and not self._scenes.closing():
             self._ends.note_scene_cleared(scene_id, cleared)
         return cleared
 
@@ -345,10 +343,11 @@ class _RestTransport:
         del scope  # REST composes scope from headers, same as identify()
         segment = quote(frame_id, safe="")
         call = HttpCall.command(
-            f"/display/frames/{segment}/remove", self._scenes.window_headers(frame_id)
+            f"/display/frames/{segment}/remove",
+            self._scenes.removal_headers(self._scenes.window_headers(frame_id)),
         )
         removed = RestReply(self._transport.request(call)).read(Ok)
-        if self._ends is not None:
+        if self._ends is not None and not self._scenes.closing():
             self._ends.note_removed(frame_id, removed)
         return removed
 
@@ -357,7 +356,8 @@ class _RestTransport:
         del scope  # REST composes scope from headers, same as identify()
         segment = quote(frame_id, safe="")
         call = HttpCall.command(
-            f"/display/frames/{segment}/end", self._scenes.window_headers(frame_id)
+            f"/display/frames/{segment}/end",
+            self._scenes.removal_headers(self._scenes.window_headers(frame_id)),
         )
         return RestReply(self._transport.request(call)).read(FrameEndResult)
 

@@ -36,22 +36,31 @@ def place(room: str, *, serial: int) -> None:
 
 
 @contextmanager
-def placed_terminal() -> Generator[None]:
+def terminal_window(*, lease_ttl: float = 30, title: str = "") -> Generator[None]:
     """Install the daemon's window before clients connect, then retire it."""
-    owner = _DAEMON.connection_id
-    hub_lifecycle.identify(owner, _DAEMON, UNOBSERVED)
+    daemon = ClientIdentity.terminal_daemon(lease_ttl)
+    owner = daemon.connection_id
+    assert owner == _DAEMON.connection_id
+    hub_lifecycle.identify(owner, daemon, UNOBSERVED)
     try:
         hub_display.show_scene(
             Scope.in_process(owner),
             SceneId(_FRAME),
             [TerminalElement(id="shell", session=ORIGIN.session)],
-            ScenePresentation(_FRAME, "Terminal"),
+            ScenePresentation(_FRAME, "Terminal", frame_title=title),
         )
-        place(ROOM, serial=1)
         yield
     finally:
         hub_display.frames.remove_frame(_FRAME)
         hub_lifecycle.depart(owner)
+
+
+@contextmanager
+def placed_terminal(*, lease_ttl: float = 30) -> Generator[None]:
+    """Supply a Display decision only for headless tests."""
+    with terminal_window(lease_ttl=lease_ttl):
+        place(ROOM, serial=1)
+        yield
 
 
 if __name__ == "__main__":
