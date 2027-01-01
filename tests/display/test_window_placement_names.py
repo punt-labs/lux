@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.geometry import Rect
@@ -93,16 +94,21 @@ class _NoFits:
 def _frame() -> Frame:
     return cast(
         "Frame",
-        SimpleNamespace(hub=_HUB, frame_id="f1", hints=SimpleNamespace(flags={})),
+        SimpleNamespace(
+            hub=_HUB, frame_id="f1", key=_KEY, hints=SimpleNamespace(flags={})
+        ),
     )
 
 
 def _placement(mode: Mode, *, shows_names: bool) -> WindowPlacement:
     return WindowPlacement.for_pass(
-        SimpleNamespace(x=2000.0, y=1000.0),
+        free=FreeWindow.within(
+            SimpleNamespace(x=2000.0, y=1000.0),
+            Rect(0.0, 0.0, 0.0, 0.0),
+            cast("ContentFits", _NoFits()),
+        ),
         placements={_KEY: Placement(mode, Rect(0, 0, 400, 300))},
         frames=(),
-        fits=cast("ContentFits", _NoFits()),
         shows_names=shows_names,
     )
 
@@ -137,10 +143,13 @@ def test_a_float_a_room_switch_brought_back_does_not_take_focus(
     revealed: set[HubScopedKey], quiet: bool
 ) -> None:
     placement = WindowPlacement.for_pass(
-        imgui.ImVec2(2000.0, 1000.0),
+        free=FreeWindow.within(
+            imgui.ImVec2(2000.0, 1000.0),
+            Rect(0.0, 0.0, 0.0, 0.0),
+            cast("ContentFits", _NoFits()),
+        ),
         placements={_KEY: Placement(Mode.FLOATING, Rect(0, 0, 400, 300))},
         frames=(),
-        fits=cast("ContentFits", _NoFits()),
         revealed=frozenset(revealed),
     )
     fake = MagicMock()

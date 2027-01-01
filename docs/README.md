@@ -23,8 +23,6 @@ what the code does today, read
   Hub from an unreleased build over a private network.
 - [Remote Display Reference](./guide-remote-display.md) — transport details
   and troubleshooting for SSH socket tunnels and direct links.
-- [library.md](./library.md) — the Python library: `LuxClient`, the persistent
-  `LuxHubClient` listener, and `luxd`'s MCP endpoint.
 - [../PRIVACY.md](../PRIVACY.md) — what Lux records in its telemetry and log.
 
 ## Guides for contributors
@@ -46,8 +44,13 @@ what the code does today, read
 - [demo-stack.md](./demo-stack.md) — `make demo-stack`: an isolated Hub and
   Display on a virtual X screen, for checking a branch's pixels and driving
   its interactions.
-- [workspace.md](./workspace.md) — the three published distributions, how
-  they build, and how their versions are released.
+- [workspace.md](./workspace.md) — five Python distributions: four release
+  targets (including Files) and the optional workspace-only `punt-lux-test`
+  applet.
+- [library.md](./library.md) — the Python library: `LuxClient`, the persistent
+  `LuxHubClient` listener, and the Hub's MCP endpoint.
+- [Three in a row example](../examples/three-in-a-row/README.md) — the native Lux
+  and Textual versions of the same game.
 - [service-lifecycle.md](./service-lifecycle.md) — restart readiness checks,
   launchd recovery and terminal service wiring.
 - [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) — the code of conduct.
@@ -59,6 +62,10 @@ what the code does today, read
 - [api-reference/index.md](./api-reference/index.md) — the Python API
   reference for the client and its accessors, built by `make build-api-docs`
   from [../mkdocs.yml](../mkdocs.yml).
+- [Plugin sources](../plugins/README.md) — where to edit, build, and check
+  the Claude Code, Devin, OpenCode, and Pi integrations.
+- [OpenCode plugin](../plugins/opencode/README.md) and
+  [Pi extension](../plugins/pi/README.md) — host commands and verification.
 - [terminal-known-limitations.md](./terminal-known-limitations.md) — what the
   terminal does not do.
 - [imgui/primitive-catalog.md](./imgui/primitive-catalog.md) — Dear ImGui and
@@ -99,7 +106,7 @@ Current — what the code does:
   — the Display's connection thread, which answers the Hub between painted
   frames (PL-2239).
 - [architecture/owned-frame-lifecycle.md](./architecture/owned-frame-lifecycle.md)
-  — the proposed lifecycle of a frame its owner ends (PL-2244).
+  — the implemented lifecycle of owner-ended frames (PL-2244).
 - [architecture/terminal-lifecycle.md](./architecture/terminal-lifecycle.md) —
   the terminal session lifecycle, namespace and menu.
 - [architecture/claude-wake.md](./architecture/claude-wake.md) — how a click
@@ -110,7 +117,7 @@ Current — what the code does:
   [pdf](./architecture/display-server.pdf) — a Z model of the Display's frame
   handling; refinement tests hold the Display code to it.
 - [architecture/navigation-mockup.html](./architecture/navigation-mockup.html)
-  — three ways to find a window in the terminal menus.
+  — a historical mockup of three ways to find a window in the terminal menus.
 - [architecture/workspace-extraction.json](./architecture/workspace-extraction.json)
   — module and import-edge counts for the split into the service and client
   packages.
@@ -145,9 +152,10 @@ Each model is a Z specification in [specs/](./specs/), type-checked with
   fidelity variants
   of `commit_on_idle_reconciliation.tex` kept as patches.
 
-`make check-models` runs the checks that have a script: readiness, display
-lifecycle, peripheral registry, frame visibility, terminal, client calls,
-retry tokens, late-Display grace and commit-on-idle. Re-run a model's checks
+`make check-models` checks readiness, Display lifecycle, peripheral registry,
+frame visibility, terminal lifecycle, terminal relay, terminal tunnel, terminal
+input hold, client calls, retry tokens, late-Display grace, commit-on-idle,
+OpenCode sessions, inbox notices, and OpenCode wake. Re-run a model's checks
 whenever the code it models changes.
 
 Display and Hub lifecycle:
@@ -241,11 +249,10 @@ Terminals:
 
 ## Decision records
 
-- [../DESIGN.md](../DESIGN.md) — the ADR log (`DES-NNN`), appended in order.
+- [../DESIGN.md](../DESIGN.md) — the append-only ADR log (`DES-NNN`).
   Consult it before proposing a design.
-- [adr/README.md](./adr/README.md) — terminal decision records `0001`–`0005`,
-  `0007` and `0008`: engine, binding, row decode, input encoders, cell
-  geometry, independent owner, and the New terminal launcher.
+- [adr/README.md](./adr/README.md) — the complete index of terminal
+  decision records.
 
 ## Product
 

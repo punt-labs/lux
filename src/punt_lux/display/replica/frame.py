@@ -10,6 +10,7 @@ from punt_lux.display.replica.frame_placement import FramePlacement
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.window_hints import NO_FLAGS, WindowHints
 from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 _NO_ORIGIN = TerminalOrigin.none()
@@ -95,6 +96,11 @@ class Frame:
     @property
     def frame_id(self) -> str:
         return self._frame_id
+
+    @property
+    def key(self) -> HubScopedKey:
+        """Return what names this frame among every Hub's frames."""
+        return HubScopedKey(self._hub, self._frame_id)
 
     @property
     def cascade_index(self) -> int:

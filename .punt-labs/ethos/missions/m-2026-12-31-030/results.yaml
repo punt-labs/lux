@@ -1,0 +1,171 @@
+results:
+    - mission: m-2026-12-31-030
+      round: 1
+      created_at: "2027-01-01T00:16:14Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/float_stack.py
+          added: 152
+          removed: 0
+        - path: src/punt_lux/display/kept_layout.py
+          added: 12
+          removed: 3
+        - path: src/punt_lux/display/settings/rooms_content.py
+          added: 9
+          removed: 1
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 24
+          removed: 3
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/window_placement.py
+          added: 34
+          removed: 14
+        - path: tests/display/test_float_order.py
+          added: 137
+          removed: 0
+        - path: tests/display/test_float_order_real_imgui.py
+          added: 185
+          removed: 0
+      evidence:
+        - name: 'failing on unfixed code: assert [''fa'', ''fc'', ''fb''] == [''fa'', ''fb'', ''fc''] (.tmp/order-failing.txt)'
+          status: pass
+        - name: 'two new test files on final code: 56 passed'
+          status: pass
+        - name: 'display suite: 7941 passed, 1 skipped, 1 monitor test timed out under load; 4 passed alone'
+          status: pass
+        - name: ruff, mypy, pyright on changed files, comment, docstring and suppression checks
+          status: pass
+        - name: 'demo stack: order kept in 4 of 4 Display-only restarts (.tmp/shot-final-*.png)'
+          status: pass
+        - name: 'paint time vs main: no measurable difference (.tmp/bench.py)'
+          status: pass
+        - name: 'make check-oo: float_stack complexity_excess 9 over cap 5; window_placement max_params 14'
+          status: fail
+        - name: 'make check-coupling: tiled_frames efferent 12, window_placement 11, cap 10'
+          status: fail
+      open_questions:
+        - Ratchets are over cap. Split float_stack.py and bless coupling and max_params, or another design? See .tmp/report.md
+        - Titles lost the owner prefix after the 3rd and 4th Display restart; cause unknown, no Hub code changed
+    - mission: m-2026-12-31-030
+      round: 2
+      created_at: "2027-01-01T00:35:35Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/float_stack.py
+          added: 137
+          removed: 0
+        - path: src/punt_lux/display/float_windows.py
+          added: 65
+          removed: 0
+        - path: src/punt_lux/display/kept_layout.py
+          added: 12
+          removed: 3
+        - path: src/punt_lux/display/settings/rooms_content.py
+          added: 9
+          removed: 1
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 26
+          removed: 4
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/window_placement.py
+          added: 34
+          removed: 14
+        - path: tests/display/test_float_order.py
+          added: 138
+          removed: 0
+        - path: tests/display/test_float_order_real_imgui.py
+          added: 187
+          removed: 0
+      evidence:
+        - name: 'lost window fails on main: assert [''fb'', ''fc'', ''fa''] == [''fa'', ''fb'', ''fc'']'
+          status: pass
+        - name: 'Move to Room fails with its lifts removed: assert [''fb'', ''fc'', ''fa''] == [''fb'', ''fa'', ''fc'']'
+          status: pass
+        - name: 'two new test files: 56 passed in 11.38s'
+          status: pass
+        - name: 'tests/display: 7906 passed, 1 skipped, 1 dial test failed; its file alone 2 passed'
+          status: pass
+        - name: ruff, mypy, pyright on changed files, comment, docstring and suppression checks
+          status: pass
+        - name: demo stack before and after one Display restart (.tmp/shot-r2-*.png)
+          status: pass
+        - name: 'paint time vs main, 5 pairs: no measurable difference'
+          status: pass
+        - name: title prefix lost on unchanged main after the 90 s lease and one restart
+          status: pass
+        - name: 'make check-coupling: tiled_frames and window_placement efferent 12, cap 10'
+          status: fail
+      open_questions:
+        - Coupling 12 over cap 10 in tiled_frames.py and window_placement.py needs the leader bless
+        - On main a restarted Display loses the owner prefix once the show client lease lapses; needs its own ticket
+    - mission: m-2026-12-31-030
+      round: 3
+      created_at: "2027-01-01T01:11:12Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/float_geometry.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/float_stack.py
+          added: 137
+          removed: 0
+        - path: src/punt_lux/display/float_windows.py
+          added: 148
+          removed: 0
+        - path: src/punt_lux/display/kept_layout.py
+          added: 12
+          removed: 3
+        - path: src/punt_lux/display/render_loop.py
+          added: 0
+          removed: 3
+        - path: src/punt_lux/display/replica/frame.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/settings/rooms_content.py
+          added: 9
+          removed: 1
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 40
+          removed: 32
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 23
+          removed: 10
+        - path: src/punt_lux/display/window_placement.py
+          added: 15
+          removed: 56
+        - path: tests/display/test_float_order.py
+          added: 153
+          removed: 0
+        - path: tests/display/test_float_order_real_imgui.py
+          added: 187
+          removed: 0
+        - path: tests/display/tiling/test_rooms.py
+          added: 10
+          removed: 0
+      evidence:
+        - name: tiled_frames.py and window_placement.py at 10 imports; coupling check PASS
+          status: pass
+        - name: 'tests/display, tests/render and placement files: 8756 passed, 1 skipped'
+          status: pass
+        - name: 'window placement test with the replacement lines: 22 passed'
+          status: pass
+        - name: ruff, format, mypy, pyright, comment, docstring style and suppression checks
+          status: pass
+        - name: demo stack order kept over one Display restart (.tmp/shot-r3-*.png)
+          status: pass
+        - name: changed per-pass calls profile the same as main
+          status: pass
+      open_questions:
+        - tests/test_window_placement.py needs the replacement lines in .tmp/report.md
+        - TiledFrames.paint_over calls FloatWindows, not the render loop, which cannot take another import
+        - Wall-clock timing for 3 windows was noisy under load; rerun on an idle machine to settle it

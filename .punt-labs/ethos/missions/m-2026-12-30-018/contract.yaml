@@ -1,0 +1,162 @@
+mission_id: m-2026-12-30-018
+status: closed
+type: implement
+created_at: "2026-12-30T23:39:46Z"
+updated_at: "2026-12-31T02:34:51Z"
+closed_at: "2026-12-31T02:34:51Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-30T23:39:46Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2769
+write_set:
+    - src/punt_lux/display/terminal/
+    - src/punt_lux/display/renderers/imgui/terminal.py
+    - src/punt_lux/display/renderers/imgui/bindings.py
+    - src/punt_lux/terminal/
+    - src/punt_lux/hub/
+    - src/punt_lux/operations/
+    - src/punt_lux/pty/
+    - packages/punt-lux-client/src/punt_lux/wire/model/
+    - packages/punt-lux-client/src/punt_lux/wire/operations/
+    - packages/punt-lux-client/src/punt_lux/wire/stream/
+    - tests/display/terminal/
+    - tests/terminal/
+    - tests/hub/
+    - tests/pty/
+    - tests/operations/
+    - tests/wire/
+    - tests/e2e/
+    - tests/test_protocol.py
+success_criteria:
+    - .tmp/design.md is written and accepted by the leader before any code
+    - Ctrl+click on a full or relative path in a terminal opens that file in Files, in the terminal's Room, at its line
+    - A relative path starts from the folder of the running program, also after the program changes folder
+    - A path that is not there, tmux, and Files not running each say so in the terminal in a few plain words
+    - The Hub goes on answering other clicks and calls while Files is slow
+    - Plain words are not underlined, and a frame with the modifier up costs nothing measurable more
+    - Each behaviour has a test that fails without it, and one test crosses the real Hub and terminal service
+budget:
+    rounds: 3
+    reflection_after_each: true
+    minutes: 120
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 80346f8cd1d9bb2a0fccf8fc5d9d050b
+          round: 1
+          created_at: "2026-12-31T01:31:29Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2769. Worktree: <repo>/.claude/worktrees/terminal-paths, branch
+    feat/terminal-paths. cd there first; you start elsewhere.
+
+    READ FIRST: DES-178 in <repo>/.claude/worktrees/files-at-line/DESIGN.md (the decision this unit finishes). In your own DESIGN.md:
+    DES-107 (the relay), DES-111 (scenes as JSON, remote handlers), DES-153, DES-155 and DES-167 (a drawing
+    remembers its pick: a handler in the Hub), DES-168 (Files opens a path), DES-166. And tests/CLAUDE.md.
+
+    APPROVED BY THE OPERATOR. In a Lux terminal, Ctrl (Cmd on macOS) over text that looks like a path
+    underlines it, and a click opens it in Files on the machine the terminal runs on, in that terminal's
+    Room, at the line when one is written (src/app.py:12). Lux underlines before it knows the file exists.
+    A wrong guess shows a short message. A path that is not full starts from the folder of the program
+    running in the terminal. Inside tmux only full paths work. The operator's binding rulings: the handler
+    runs in the Hub, as for a checkbox; no handler in the Display; no round trip through topics; an open
+    window is dotted, never raised; nothing may slow Lux; nothing novel without asking the leader.
+
+    WHAT EXISTS.
+    - The web link half is in your tree: display/terminal/screen_link.py (finds an address under a cell,
+      cached until the screen changes), link_gesture.py (takes the mouse before the program and the
+      selection), terminal/ffi_screen_cells.py. A path is a second kind of link there. A web address wins.
+    - TerminalElement (wire/model/elements/terminal.py) fires no event today. MarkdownClickHost and
+      LinkClicked show how a click crosses to the Hub; hub_interaction_dispatch.py fires it on the Hub's
+      copy, UNDER THE STORE'S WRITE LOCK. A relay waits for another process, so it must not run there or
+      on any thread the Hub needs to go on answering.
+    - FilesOperations.open_files relays to Files; the Hub adds an origin so the window lands in the
+      asking terminal's Room. Here the origin is the clicked terminal itself.
+    - RelayedRequest (pty/relayed_request.py) lists what the terminal service answers. Nothing answers
+      with the running program's folder. ForegroundProgram.of(master) knows its pid: /proc/<pid>/cwd on
+      Linux, proc_pidinfo with PROC_PIDVNODEPATHINFO on macOS. The daemon already talks to a holder
+      process that owns the pty; find who may read it and say so.
+    - The next branch, <repo>/.claude/worktrees/files-at-line, teaches Files path:12, path:12:5 and path:12:. Send the text; do not parse
+      lines a second time. Read it, do not edit it.
+    - Protocol 0.20 is taken by that branch and both are installed together, so this unit uses 0.20 too.
+
+    DESIGN FIRST. Before any code, write .tmp/design.md, at most 120 lines, and hand back to the leader.
+    Wait for the answer. Say, with file and class names:
+    1. What text counts as a path, as a rule and as a table of 25 examples with the verdict of each: full,
+       ~/, ./, ../, src/app.py, README.md, app.py:12, app.py:12:5:, a/b (a git ref or a fraction),
+       and/or, 3/4, 12:30, v1.2, example.com, user@host:path, --file=src/a.py, "src/a b.py", 'a.py', (a.py),
+       a.py, with a trailing comma, src/, .gitignore, Makefile, /, //, @scope/package, a diff's a/src/x.py and
+       b/src/x.py. Plain words must not be underlined. Prefer missing a rare path to underlining prose.
+    2. The event, its payload and its bound, and which object handles it in the Hub and on which thread.
+    3. How the Hub learns the program's folder and builds the full path, and what happens for tmux, for a
+       program that has gone, for a folder that has been deleted, and for a terminal of another machine.
+    4. How a refusal reaches the person: which words, where in the terminal, for how long, and what clears
+       it. pause_line.py is the nearest thing. It must not cover what is being typed.
+    5. What the Hub does when ten clicks arrive at once, and when Files is not running or is slow.
+    6. What is logged. A path is private: never log it above DEBUG, nor the text of the screen.
+    7. The files you will add or change, and the tests.
+
+    HOW. Write the failing tests first and save their output under .tmp/. If the write set lacks a file
+    you need, submit verdict escalate and name it. First commit within 30 minutes. Write your report to
+    .tmp/report.md as your last act.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

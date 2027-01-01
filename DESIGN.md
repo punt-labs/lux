@@ -144,10 +144,68 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-125 | The Markdown Element Renders Through `rich_md` | ACCEPTED, amended by DES-127 |
 | DES-126 | The Markdown Element Exposes What `rich_md` Exposes | ACCEPTED |
 | DES-127 | One Typeface and Size for the Interface and the Markdown Body | ACCEPTED |
+| DES-128 | One Lux owner per OpenCode conversation | SHIPPED; implementation and proof are recorded in the entry |
+| DES-129 | The Display Tiles Its Frames the Way Omarchy Does, Driven From the Keyboard | ACCEPTED |
+| DES-130 | A Frame May Declare Itself Floating by Default | ACCEPTED |
+| DES-131 | A Keymap File Changes Any Display Shortcut; Defaults Differ by Operating System | ACCEPTED |
+| DES-132 | A Floating Frame Opens at the Size Its Content Needs | ACCEPTED |
+| DES-133 | Services Lists Each Host, Then Each Daemon Under the Name It Declares; Terminals Moves Under It | ACCEPTED |
+| DES-134 | A Tile Names Itself in Its Top Border; Frame Names Is a Switch Under Lux > Settings | ACCEPTED |
+| DES-135 | The Keys Panel Lists Every Shortcut; Keys Leave the Windows Menu | ACCEPTED |
+| DES-136 | One Noun for the Box on Screen: A Frame; the Windows Menu Becomes Frames | ACCEPTED |
+| DES-137 | A Frame Name Uses the Friendly Name Its Owner Declares | ACCEPTED |
+| DES-138 | Two Themes, and Terminals Are Part of the Theme | ACCEPTED |
+| DES-139 | Terminal Launchers: the Daemon Owns One List, Runs Each Through the User's Shell and Holds a Failed Frame | ACCEPTED |
+| DES-140 | Light and Dark, Lux's Own Themes | ACCEPTED |
+| DES-141 | The Display Keeps the Person's Settings in One File | ACCEPTED |
+| DES-142 | A Panel Starts a Terminal on a Chosen Host | ACCEPTED |
+| DES-143 | Two Keys Dock a Frame and Bring the Last One Back | ACCEPTED |
+| DES-144 | Rooms | ACCEPTED |
+| DES-145 | The layout survives a Display restart | ACCEPTED |
+| DES-146 | Rooms can be named | ACCEPTED |
+| DES-147 | An agent's frames open in its Room, and Move to Room is Alt+Shift | ACCEPTED |
+| DES-148 | A terminal's name follows the program in it | ACCEPTED |
+| DES-149 | A floating frame docks by the same dash as a tile | ACCEPTED |
+| DES-150 | A terminal is renamed where its name is shown | ACCEPTED |
+| DES-151 | More ratchet scores are judged only against their limit | ACCEPTED |
+| DES-152 | A Fonts menu chooses the interface's face and size | ACCEPTED |
+| DES-153 | Selecting copies, and programs may write the clipboard but not read it | ACCEPTED |
+| DES-154 | A picture opens in a viewer | ACCEPTED |
+| DES-155 | Size a button or select a region on a canvas | ACCEPTED |
+| DES-156 | Typing goes to the frame that takes it, after a click too | ACCEPTED |
+| DES-157 | A launcher's frame closes when its program succeeds | ACCEPTED |
+| DES-158 | A Click on a Menu Entry Asks for Its Frame | ACCEPTED |
+| DES-159 | A Hub Remembers Its Machine's Name | ACCEPTED |
+| DES-160 | An Earlier `font_scale` Sets the Interface Size | SHIPPED; amends DES-152 |
+| DES-161 | Panes Side by Side, and a Tree That Finds | ACCEPTED |
+| DES-162 | A Click Wakes the Claude Code Session That Showed It | ACCEPTED |
+| DES-163 | A Screenshot Is the Picture, Not a Path | ACCEPTED |
+| DES-164 | Each Hub Opens Its Own Terminal Stream to the Display | ACCEPTED; transport amended by DES-169 and DES-179 |
+| DES-165 | A Drawing's Column Is as Wide as the Drawing | ACCEPTED |
+| DES-166 | A Terminal Whose Hub Is Gone Keeps Its Space and Its Keys | ACCEPTED; input handling amended by DES-171 and transport by DES-179 |
+| DES-167 | A Drawing Remembers Its Pick, and an Agent's Window Tells It When Closed | ACCEPTED |
+| DES-168 | Open Any File or Folder, and a Dot Instead of a Raised Window | ACCEPTED |
+| DES-169 | A Hub on Another Machine Connects Straight to the Display | ACCEPTED; amended by DES-179 and DES-180 |
+| DES-170 | On macOS the Display Runs as Lux.app | ACCEPTED |
+| DES-171 | A Terminal That May Hold Part of a Line Pauses Until the User Resumes It | SHIPPED in [#895](https://github.com/punt-labs/lux/pull/895); entry records the proposal |
+| DES-172 | A Failed TLS Call Clears Its Error Before the Thread Serves Another Link | ACCEPTED |
+| DES-173 | A Slow Display Is Waited Out, and One on Another Machine Is Never Blamed for Being Slow | ACCEPTED; direct-link timing amended by DES-176 |
+| DES-174 | Standalone Go Enrollment CLI (lux-trust) as a Companion to Python Trust | ACCEPTED; enrollment and packaging amended by DES-180 |
+| DES-175 | Each Key Press Is Read With the Modifiers It Was Struck With | SHIPPED in [#908](https://github.com/punt-labs/lux/pull/908); entry records the proposal |
+| DES-176 | A Direct Link Outlasts a Pause in the Network | ACCEPTED |
+| DES-177 | A Query That Times Out Costs Its Caller, Not the Connection | ACCEPTED |
+| DES-178 | What a Terminal Prints Can Be Opened With Ctrl+Click | ACCEPTED |
+| DES-179 | The Hub and Display Use Direct mTLS Even on One Host | ACCEPTED |
+| DES-180 | One Enrollment Tool for Local and Remote Lux Hosts | ACCEPTED |
+| DES-181 | New Daemons, Logical Rooms, and Shared-Service Reachability | ACCEPTED |
 
 ---
 
 ## System Architecture
+
+> Historical diagram: this shows the original Unix-socket Hub–Display path.
+> See [DES-179](#des-179-the-hub-and-display-use-direct-mtls-even-on-one-host)
+> for the current transport decision and compatibility paths.
 
 ```text
 Claude Code plugin -- MCP streamable HTTP /mcp --+
@@ -11997,6 +12055,10 @@ unit of [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
 
 - A layout fault can outlive a restart. Deleting `rooms.json` resets it.
 - Full screen is not saved.
+- Floating windows keep their front-to-back order the same way (2026-12-31,
+  PL-2801). A returning window takes its old level and never rises above one the
+  person has clicked, or one that opened, since. A docked window gives up its
+  level and comes back in front.
 
 ## DES-146: Rooms can be named
 
@@ -13570,10 +13632,6 @@ DES-155 and DES-168.
 **Problem.** Programs and agents print paths and addresses all day. Opening one
 meant selecting it, copying it and typing a command.
 
-**Built so far.** Web addresses, links a program marks itself, and opening a file at
-a line through `files_open` and `lux-files open`. Ctrl+click on a path is decided
-here and not built: Lux does not underline a path yet.
-
 **Decision.**
 
 - **The gesture.** Hold Ctrl (Cmd on macOS) to underline the link under the pointer,
@@ -13605,3 +13663,150 @@ After a Display restart a listing opened at a line returns to that line.
 underlining:* every pointer move would ask another process, perhaps on another
 machine. *Colouring the marked line's number too:* the editor offers no colour for
 one number, and painting over it leaked outside the listing.
+
+## DES-179: The Hub and Display Use Direct mTLS Even on One Host
+
+**Status:** ACCEPTED. Amends DES-002, DES-089, DES-090, DES-164, DES-166 and
+DES-169 where they describe Hub–Display transport and trust.
+
+**Context.** Lux is distributed even when its processes run on one host.
+Keeping separate local and remote trust models makes placement change the
+security boundary and leaves two paths to maintain.
+
+**Decision.** The target is the same direct, mutually authenticated TLS path
+from Hub to Display on loopback and across hosts. Co-location does not make
+them one trust boundary. Many processes can use one Hub and a host can run
+many Hubs. One Display can show shells from local and remote Hubs side by
+side. Each Hub dials it for scenes and for a separate terminal stream. Remote
+terminal traffic still goes through the owning Hub, not straight to the
+terminal daemon. The local Hub-to-`luxd-pty` leg may still use Unix IPC.
+
+**Implementation on `main`.** [#916](https://github.com/punt-labs/lux/pull/916)
+provisions loopback mTLS on first install with `lux-trust local`.
+`DisplayTlsSettings.from_args` reads complete explicit flags or environment
+settings first; without those it can load saved enrollment for the daemon's
+role. The legacy Unix path remains for setups without direct TLS configuration.
+An enrolled Hub does not switch to a local socket when its configured Display
+is unreachable.
+
+**Published compatibility.** The pinned published installer documented in
+the [LAN setup guide](docs/setup-lan-ssh.md) still supports SSH forwarding of
+the Display's Unix socket. It is a compatibility path, not part of direct
+enrollment or the target. See DES-180 for the setup distinction.
+
+**Alternative rejected.** Trust the local Hub solely because it shares the
+Display's host. Using mTLS in both cases keeps one target trust model.
+
+## DES-180: One Enrollment Tool for Local and Remote Lux Hosts
+
+**Status:** ACCEPTED. Supersedes DES-169's manual-only certificate setup and
+DES-174's offline-only workflow and exclusion of release integration.
+
+**Decision.** Keep the standalone Go CLI `lux-trust`; defer moving these
+verbs to `lux-admin trust`. New CLI names use the `lux-` prefix.
+The first host can be enrolled automatically with `local`. To add a host,
+start `accept` on the Display host and run `join` on the Hub host, or let
+`accept --ssh` run enrollment over existing SSH access. SSM or a console can
+provide the shell for a manual `join`. The SSH route installs Lux on the
+other host only when explicitly asked with `--install`. Keep the offline
+`init`, `request`, `approve`, and `install` flow as a manual fallback.
+
+SSH and SSM run setup commands; they do not carry ongoing Lux traffic on
+this path. After enrollment the Hub dials the Display directly over mTLS.
+Tailscale, when needed to make the endpoint reachable, is independent of
+enrollment. Keys stay on the machines where they were generated.
+
+**What landed on `main`.** [#904](https://github.com/punt-labs/lux/pull/904)
+integrated Go checks, release assets and installer verification;
+[#916](https://github.com/punt-labs/lux/pull/916) automated loopback enrollment;
+[#917](https://github.com/punt-labs/lux/pull/917) added `accept` and `join`;
+[#924](https://github.com/punt-labs/lux/pull/924) added SSH assistance;
+[#926](https://github.com/punt-labs/lux/pull/926) made enrolled services
+shell-ready; [#928](https://github.com/punt-labs/lux/pull/928) added explicit
+installation during SSH pairing. The Python daemons still enforce mTLS.
+
+**Setup evidence.** Count the user's steps to a working shell on the first
+host, on each added host, and when returning. Keep the scenarios separate:
+
+- **One host:** [published setup guide](docs/setup-one-host.md); the
+  [loopback acceptance test](tests/trust/test_loopback_mtls_acceptance.py)
+  covers first-install mTLS on `main`.
+- **LAN:** [published tunnel and direct enrollment guide](docs/setup-lan-ssh.md);
+  the [direct enrollment test](tests/trust/test_remote_host_acceptance.py)
+  covers reconnect after restart, and the
+  [SSH enrollment test](tests/trust/test_ssh_remote_host_acceptance.py)
+  covers subsequent direct mTLS.
+- **Tailnet:** [SSH and console/SSM setup guide](docs/setup-tailscale.md).
+  These instructions depend on an already reachable private network. The
+  [spike findings](docs/architecture/spikes.md#what-remains-unproven) record
+  what the lab runs did not prove about WAN connectivity.
+
+**Alternatives rejected.** Requiring hand-carried credentials for every
+host, or keeping SSH open to carry the enrolled connection. Keep the manual
+flow for setups where assisted enrollment is not available.
+
+## DES-181: New Daemons, Logical Rooms, and Shared-Service Reachability
+
+**Status:** ACCEPTED. Builds on DES-089 and DES-144 through DES-147.
+
+**Decision.**
+
+- Write new Lux daemons in Go or Rust, not Python. This is not a decision
+  to rewrite existing Python daemons. The Go `lux-trust` executable is an
+  enrollment CLI, not a daemon.
+- Rooms are logical workspaces, not network nodes or trust boundaries. The
+  current Rooms belong to the Display, as recorded in DES-144 through
+  DES-147 and [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
+  [PR #927](https://github.com/punt-labs/lux/pull/927) /
+  [PL-2889](https://linear.app/punt-labs/issue/PL-2889) is a separate future
+  Room-sharing spec; it does not describe current behavior.
+- Do not call a network role a “Seat.” This does not change the Hub's
+  internal `WriteSeat` in `src/punt_lux/hub/display_writer.py`, which
+  controls writers on a link rather than naming a topology role.
+- A required shared service must be reachable by all parties that use it.
+  Choosing a technology is separate from deciding where it runs. The
+  [NATS and JetStream spikes](docs/architecture/network-connectivity-spikes.md#2-nats-leaf-nodes-and-jetstream)
+  do not select either technology as a Lux requirement or settle placement.
+
+**Alternatives not adopted.** Tying Rooms to machines, treating a prototype
+broker as a required dependency, or moving existing daemons solely to follow
+the policy for new ones.
+
+## DES-182: Hubs share Room notes directly after the Display introduces them
+
+**Status:** ACCEPTED direction, 2026-12-31. Room transport (PL-2882).
+Target design; implementation and runtime verification remain pending.
+
+**Jim's decision.** Jim approved direct Hub gossip. He suggested that the
+Display include the list of enrolled Hubs in its responses to each Hub.
+
+**Implementation choice.** Adopt that suggestion for discovery. Each Hub
+instance serves exactly one persistent mesh store through its own private
+opt-in listener. One host can run several such instances, each with a
+distinct store ID, state directory and endpoint. Each pair of Hub instances
+uses one direct, mutually authenticated TLS 1.3 connection, even on the
+same DNS host. The lower store ID dials. Each Hub periodically compares
+its own notes with each peer's copies and supplies missing rows. The
+Display introduces peers; closing it interrupts neither repair nor reads.
+The [Room mesh contract](docs/architecture/target/room-mesh.md) specifies
+consent, identity, recovery, limits and tests. These details are design
+choices, not additional operator rulings.
+
+**Trust and cost.** Participation shares every Room's notes in one layout
+with every participating Hub. The enrolled host vouches for each instance's
+pinned store ID. Each instance enforces local membership. Each pair needs direct
+reachability. A disconnected origin delays repair even when another Hub
+has a copy. A cached roster cannot convey an unseen removal.
+
+**Alternatives.** Display forwarding (DES-107 §5) stops when the Display
+closes. A broker adds another required service. Manual peer lists duplicate
+the Display's enrollment knowledge. Random gossip through intermediaries
+would require verification of third-party authorship and a different test
+for complete repair. Direct comparison costs one link per pair but makes
+each missing origin visible.
+
+**Scope.** Extends DES-090's listener policy only for Room peers. Retains
+DES-089 addressing, DES-164 terminal ownership and DES-179/180 transport
+and enrollment. Builds on DES-181's logical Rooms. Shared placement amends
+the Display-only assumptions of DES-144/147 while retaining DES-145/146
+layout and naming. No new daemon, approval dialog or general operation log.

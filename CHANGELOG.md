@@ -4,6 +4,7 @@
 
 ### Added
 
+- Document the target for direct Room sharing between Hubs (DES-182).
 - Add `--install` to `lux-trust accept --ssh` to install Lux on a clean
   SSH-ready host before pairing. Existing Lux installs are not upgraded.
 - Pair a remote Hub from the Display with `lux-trust accept --ssh`: no
@@ -11,10 +12,19 @@
 - The optional `lux-test` applet shows live test results beside the Lux terminal.
   Its first runner is pytest. Rerun one failure, all failures, or the original
   run from the results frame.
+- Executable Z specifications for Room membership, frame ownership,
+  disconnected placement and shared blackboards. Run the design checks
+  with `bash scripts/verify_rooms_model.sh`.
 - Open web links from a terminal. Hold Ctrl (Cmd on macOS) and point at an
   address to underline it; click to open it in your browser. It works inside
   programs that take the mouse, such as Claude Code, and for links a program
   marks itself. Every other click does what it did before.
+- Open a file named in a terminal. Hold Ctrl (Cmd on macOS) and point at a path
+  such as `src/app.py:12` to underline it; click to open it in Files, at that
+  line, in the terminal's Room. The file is opened on the machine the terminal
+  runs on, and a short path starts from the running program's folder. When it
+  cannot be opened, the terminal says why. Update every Hub, Display and
+  terminal service together.
 - Open a file at a line: `lux-files open src/app.py:12`, or an agent's
   `files_open` with the same path. The line is brought into view and marked. A
   markdown document opens at the heading on or above the line. Update the Hub
@@ -240,6 +250,12 @@
 
 ### Fixed
 
+- Starting or stopping a second terminal service or a second Hub under your
+  account no longer closes your terminal windows. A second Hub on another port
+  leaves the running Hub's port file alone, while your installed Hub, on port
+  8430, always writes it. A second terminal service on its own socket is listed
+  apart, as **Terminals (2)**, but its terminals open only under a Hub of its own.
+- Floating windows keep their front-to-back order when the Display restarts.
 - The Lux window no longer closes and restarts when a floating window comes back
   after more than a minute out of sight, for example in another Room.
 - Double-clicking or dragging past the edge of a terminal that a program had made
