@@ -1,0 +1,30 @@
+mission_id: m-2026-12-31-039
+status: closed
+type: implement
+created_at: "2026-12-31T23:45:33Z"
+updated_at: "2027-01-01T02:57:34Z"
+closed_at: "2027-01-01T02:57:34Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: rmh
+    pinned_at: "2026-12-31T23:45:33Z"
+    hash: 136239bc638e8bac4acb8bc9ce38b35b457b525291976893ac067f0d29f71d0b
+inputs:
+    ticket: PL-2881
+write_set:
+    - .tmp/rooms-placement/src/punt_lux
+    - .tmp/rooms-placement/packages/punt-lux-client/src/punt_lux
+    - .tmp/rooms-placement/tests
+    - .tmp/rooms-placement/.punt-labs/oo-ratchet
+success_criteria:
+    - First commit within 30 minutes. Trusted Hub placement and durable Display updates with real isolated controls, tests and gates.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Worktree paths relative to lux root. Python only; PY-OO-5 data owns behavior e.g. placement.to_dict() instead of encode(placement); runtime_checkable Protocol families, PY-IC-1 composition, Literal states, reduce optional fields.

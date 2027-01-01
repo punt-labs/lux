@@ -1,0 +1,128 @@
+results:
+    - mission: m-2027-01-01-029
+      round: 1
+      created_at: "2027-01-01T02:38:39Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/rooms-placement-lifetime/.punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 16
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/.punt-labs/oo-ratchet/oo-baseline.json
+          added: 52
+          removed: 32
+        - path: .tmp/rooms-placement-lifetime/CHANGELOG.md
+          added: 10
+          removed: 1
+        - path: .tmp/rooms-placement-lifetime/README.md
+          added: 33
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/packages/punt-lux-client/src/punt_lux/wire/model/messages/remote_invocation.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/packages/punt-lux-client/src/punt_lux/wire/model/room_placement.py
+          added: 9
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/packages/punt-lux-client/src/punt_lux/wire/model/scope.py
+          added: 19
+          removed: 1
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/display/room_updates.py
+          added: 16
+          removed: 6
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/display/settings/saved_rooms.py
+          added: 37
+          removed: 1
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/display/tiling/layout_snapshot.py
+          added: 12
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/display/tiling/place_memory.py
+          added: 11
+          removed: 1
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/clients.py
+          added: 3
+          removed: 1
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/display_link.py
+          added: 4
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/hub_display.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/hub_interaction_dispatch.py
+          added: 9
+          removed: 2
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/inbound_router.py
+          added: 3
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/layout_authority.py
+          added: 92
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/mcp_session_scope.py
+          added: 15
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/room_placement.py
+          added: 104
+          removed: 19
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/room_visits.py
+          added: 4
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/hub/room_writer.py
+          added: 166
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/rest/identity.py
+          added: 8
+          removed: 3
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/tools/server.py
+          added: 5
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/src/punt_lux/tools/tools.py
+          added: 9
+          removed: 2
+        - path: .tmp/rooms-placement-lifetime/tests/display/settings/test_layout_authority.py
+          added: 59
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/display/settings/test_saved_rooms.py
+          added: 3
+          removed: 1
+        - path: .tmp/rooms-placement-lifetime/tests/display/test_room_updates.py
+          added: 13
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/hub/test_layout_authority.py
+          added: 93
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/hub/test_mcp_transport.py
+          added: 4
+          removed: 1
+        - path: .tmp/rooms-placement-lifetime/tests/hub/test_outside_clients.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/hub/test_room_inheritance.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/hub/test_room_placement.py
+          added: 71
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/hub/test_room_writer.py
+          added: 126
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/hub/test_room_writer_transport.py
+          added: 128
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/wire/model/test_inbound_router.py
+          added: 15
+          removed: 0
+        - path: .tmp/rooms-placement-lifetime/tests/wire/model/test_room_placement.py
+          added: 6
+          removed: 1
+      evidence:
+        - name: First local commit ec0c5162 at 17:34 PST. Latest local commit 5bc12e30686b71fdfdb2d4d060d80af17afe04ba. No push or PR.
+          status: pass
+        - name: 'Real private CLI, SDK, PTY, Display and Hub: move, dock, Display restart, stable layout_id and undock verified.'
+          status: pass
+        - name: 'Linux socket ownership: same process through REST and MCP, distinct writers for two different processes sharing one declared client. 17 integration tests, 99 focused regressions.'
+          status: pass
+        - name: Mesh layout identity and BoardSeat(*seat) SQLite integration at 574fd6ce7, including cross-layout isolation.
+          status: pass
+        - name: Ruff, mypy, Pyright, markdownlint and regular git commit checks passed.
+          status: pass
+      prose: Normal Git hooks, all focused checks serialized under rooms-gates.lock. Linux process attribution verified. Darwin kernel calls need a macOS run. Parent handles integration and full gates. Kept everything local; no rollout or release.
