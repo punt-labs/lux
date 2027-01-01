@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
+from dataclasses import replace
 from typing import TYPE_CHECKING, ClassVar, Self, final
+from uuid import uuid4
 
 from punt_lux.display.settings.rooms_content import RoomsContent
 from punt_lux.display.settings.save_retry import SaveRetry
@@ -16,6 +19,7 @@ if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.display.settings.rooms_file import RoomsFile
     from punt_lux.display.settings.stop_guard import StopGuard
+    from punt_lux.display.tiling.place_key import PlaceKey
 
 logger = logging.getLogger(__name__)
 
@@ -39,16 +43,22 @@ class SavedRooms:
     _guard: StopGuard
     _held: RoomsContent  # what the file should hold
     _is_unsaved: bool
+    _layout_id: str
+    _persisted: bool
+    _confirmed: dict[PlaceKey, tuple[str, bool, bool]]
     _record_error: ErrorRecorder
     _retry: SaveRetry
     _unread: str  # why the file was never read in; empty once it has been
     __slots__ = (
         "_changed_at",
         "_clock",
+        "_confirmed",
         "_file",
         "_guard",
         "_held",
         "_is_unsaved",
+        "_layout_id",
+        "_persisted",
         "_record_error",
         "_retry",
         "_unread",
@@ -66,6 +76,9 @@ class SavedRooms:
         self._guard = guard or Unguarded()
         self._held = RoomsContent()
         self._is_unsaved = False
+        self._layout_id = uuid4().hex
+        self._persisted = False
+        self._confirmed = {}
         self._record_error = lambda _severity, _message, _context: None
         self._retry = SaveRetry(clock)
         self._unread = ""
@@ -97,7 +110,44 @@ class SavedRooms:
                 self._move_aside(file)
             except OSError as error:
                 self._report(f"{self._unread} or move it ({error})")
-        return self._held
+            else:
+                self._identify(None)
+        else:
+            self._identify(raw.get("layout_id"))
+        return replace(
+            self._held, layout=replace(self._held.layout, confirmed=self.confirmed)
+        )
+
+    @property
+    def layout_id(self) -> str:
+        """Return the durable identity only after a successful read or save."""
+        if not self._persisted or self._unread or self._retry.is_owed:
+            return ""
+        return self._layout_id
+
+    def confirmed(self, place: PlaceKey, assignment: tuple[str, bool, bool]) -> str:
+        """Withhold authority while placement differs from its durable record."""
+        if self._confirmed.get(place) != assignment:
+            return ""
+        return self.layout_id
+
+    def _confirm(self) -> None:
+        self._persisted = True
+        self._confirmed = {
+            p.place: (p.room, p.kind == "docked", p.user_placed)
+            for p in self._held.layout.places
+        }
+
+    def _identify(self, raw: object) -> None:
+        """Persist the layout identity before frames arrive or a move is made."""
+        if isinstance(raw, str) and re.fullmatch("[0-9a-f]{32}", raw):
+            self._layout_id = raw
+            self._confirm()
+            return
+        if raw is not None:
+            self._report("Invalid layout ID; assigning a new ID for this layout.")
+        self._is_unsaved = True
+        self._save()
 
     def hold(self, content: RoomsContent) -> None:
         """Save ``content`` once it is still, or when a retry is due."""
@@ -149,6 +199,7 @@ class SavedRooms:
                 )
             return
         self._is_unsaved = False
+        self._confirm()
         if self._retry.succeeded():
             logger.info("layout saved after failing")
 
@@ -163,13 +214,19 @@ class SavedRooms:
             try:
                 on_disk = file.read()
                 if on_disk:
+                    if self._persisted and on_disk.get("layout_id") != self._layout_id:
+                        raise OSError(
+                            "layout identity changed on disk; reopen the Display"
+                        )
                     RoomsContent.from_dict(on_disk)
             except ValueError as exc:
                 self._unread = f"cannot read the layout file ({exc})"
                 on_disk = {}
         if self._unread:
             self._move_aside(file)
-        file.write(self._held.over(on_disk))
+        if self._held.layout.ambiguous:
+            raise OSError("two windows claim one saved placement")
+        file.write(self._held.over(on_disk) | {"layout_id": self._layout_id})
 
     def _move_aside(self, file: RoomsFile) -> None:
         """Move the file that was never read in out of the way.

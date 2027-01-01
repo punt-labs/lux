@@ -125,11 +125,44 @@ can show voice settings, and [z-spec](https://github.com/punt-labs/z-spec) can s
 | `lux doctor` | Checks the installation and the selected agent integration. |
 | `lux ping` | Checks whether the Display responds. |
 | `lux display link` | Reports whether the Hub is connected to a Display. |
+| `lux session room` | Shows your Room and the participants known to your local Hub. |
 | `lux scene show` | Sends a scene to the Hub for the Display to draw. |
 | `lux terminal install` | Registers and starts the terminal service so you can open shells from the Display. |
 | `lux enable` / `lux disable` | Turns Lux on or off for the current checkout by default. |
 
 See the [command and tool reference](docs/reference.md) for arguments and examples.
+
+### Check your Room
+
+Run `lux session room` from a Lux terminal, even before you open a panel.
+For JSON, use `lux session room --json`. Programs can call `GET /room` with
+their usual Lux identity headers or use `await client.session.room()`.
+Agents can call the `room_status` MCP tool. The `local` list covers the Hub
+you contacted. A client outside a Room gets `room_id: null` and an empty list.
+
+Moving a terminal moves its writer. Switching the Room on screen only
+changes your view. Dock the terminal and the writer leaves the Room. Dock
+just an output panel and the panel keeps its Room. An outside client's
+window gains a place when you explicitly move or undock it. Each Files
+window has its own context.
+
+The Display saves permanent Room IDs and a separate `layout_id` in
+`~/.punt-labs/lux/rooms.json`. A Room number is a shortcut. Reusing the
+number cannot restore another Room's records. If the Hub disconnects, you
+can still move or dock a retained terminal. The latest placement applies
+when the Hub returns. Closing that terminal requests the end of that exact
+shell on reconnect. Dock it instead if you want to keep the shell running.
+
+If a placement cannot be saved, Room access pauses until the Display
+confirms the save. Check disk space and write access to the Lux directory.
+If you replaced the layout file while Lux was running, reopen the Display
+to load it. For writing shared content the Hub must also identify the
+process that owns the local connection. It uses `lsof` and the process
+start time. An unavailable or ambiguous process identity prevents a write.
+
+These changes use **Hub/Display protocol 0.21**. All Hubs connected to a
+Display need matching builds. The changes are unreleased. No deployment or
+upgrade is part of this change.
 
 ## Setup
 

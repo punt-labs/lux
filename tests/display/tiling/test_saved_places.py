@@ -119,6 +119,20 @@ def test_a_lost_frame_keeps_its_place() -> None:
     assert layout.rects == rects
 
 
+def test_a_minimized_panel_keeps_its_room_through_restart() -> None:
+    layout = layout_of(A)
+    blue = layout.rooms.current.id
+    layout.sync([], REGION, docked=[A])
+    layout.apply(SwitchRoom(2))
+    assert layout.snapshot().places[0].room == blue
+    after = restarted(layout)
+    after.sync([A], REGION)
+    assert after.snapshot().places[0].room == blue
+    assert after.snapshot().places[0].kind == "docked"
+    after.sync([A], REGION)
+    assert after.rooms.holding(A).id != blue
+
+
 def test_a_closed_frame_is_forgotten() -> None:
     layout = three_tiles()
     layout.sync([A, C], REGION, closed={B})

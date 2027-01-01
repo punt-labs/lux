@@ -63,6 +63,7 @@ _EXPECTED_TOOLS = frozenset(
         "menu_ls",
         "menu_set",
         "ping",
+        "room_status",
         "scene_clear",
         "scene_clear_all",
         "scene_inspect",
@@ -89,7 +90,9 @@ _EXPECTED_TOOLS = frozenset(
 @contextmanager
 def _running_luxd() -> Generator[int]:
     """Serve the assembled app on an ephemeral loopback port; yield the port."""
-    config = uvicorn.Config(build_app(), host="127.0.0.1", port=0, log_level="warning")
+    config = uvicorn.Config(
+        build_app(), host="127.0.0.1", port=0, log_level="warning", proxy_headers=False
+    )
     server = uvicorn.Server(config)
     thread = threading.Thread(target=lambda: anyio.run(server.serve), daemon=True)
     thread.start()
@@ -122,6 +125,9 @@ def test_full_session_capabilities_over_streamable_http() -> None:
             await session.initialize()
             tools = await session.list_tools()
             scenes = await session.call_tool("scene_ls", {})
+            room = await session.call_tool("room_status", {})
+            assert not room.is_error
+            assert room.structured_content == {"room_id": None, "local": []}
             await session.call_tool("topic_subscribe", {"topic": "itest.topic"})
             await session.call_tool(
                 "topic_publish", {"topic": "itest.topic", "payload": {"n": 1}}

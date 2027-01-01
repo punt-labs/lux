@@ -96,6 +96,7 @@ def test_a_click_on_a_checkbox_in_a_tile_that_is_not_the_input_owner_toggles_it(
     display.click_in("fb", dx=20, dy=18)
 
     assert [e.element_id for e in display.queued] == ["fb-box"]
+    assert [e.element_id for e in display.placements] == ["fa", "fb"]
 
 
 def test_a_frame_hidden_behind_a_full_screen_frame_is_not_begun(

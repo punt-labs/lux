@@ -41,6 +41,7 @@ def test_a_close_names_the_scene_of_its_popup_not_the_one_painting(
     popups.click_close_button("a")
 
     assert [e.scene_id for e in popups.queued] == ["scene-fa"]
+    assert [e.scene_id for e in popups.placements] == ["scene-fa", "scene-fb"]
 
 
 @pytest.mark.parametrize("kind", _KINDS)
@@ -54,6 +55,9 @@ def test_a_close_names_the_hub_of_its_popup(popups: RealImguiPopups, kind: str) 
     popups.click_close_button("p")
 
     assert [e.hub_token for e in popups.queued] == [OTHER_HUB.wire_token]
+    assert [(e.hub_token, e.element_id) for e in popups.placements] == [
+        (OTHER_HUB.wire_token, "f")
+    ]
 
 
 def test_one_escape_closes_the_child_and_leaves_the_parent(

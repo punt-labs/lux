@@ -362,6 +362,10 @@ def test_a_close_before_any_manifest_frees_a_departed_hubs_terminal(
     shells.display.frames(6)
 
     assert shells.display.queued == []
+    assert [(e.hub_token, e.element_id) for e in shells.display.placements] == [
+        (OTHER_HUB.wire_token, "there"),
+        (_HERE.wire_token, "here"),
+    ]
     assert shells.width("there") > before
 
 

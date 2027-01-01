@@ -12,6 +12,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.wire.model.ids import SceneId
 
@@ -23,12 +25,18 @@ class QuarantineRegistry:
     """``SceneId -> QuarantineRecord`` for every currently-quarantined scene."""
 
     _records: dict[SceneId, QuarantineRecord]
-    __slots__ = ("_records",)
+    _observers: list[Callable[[SceneId], None]]
+    __slots__ = ("_observers", "_records")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._records = {}
+        self._observers = []
         return self
+
+    def watch(self, observer: Callable[[SceneId], None]) -> None:
+        """Notify the observer once for each lifted quarantine."""
+        self._observers.append(observer)
 
     def quarantine(self, scene_id: SceneId, record: QuarantineRecord) -> None:
         """Quarantine ``scene_id``, overwriting any prior record for it."""
@@ -36,7 +44,9 @@ class QuarantineRegistry:
 
     def clear(self, scene_id: SceneId) -> None:
         """Lift ``scene_id``'s quarantine. No-op if it was not quarantined."""
-        self._records.pop(scene_id, None)
+        if self._records.pop(scene_id, None) is not None:
+            for observer in self._observers:
+                observer(scene_id)
 
     def record_for(self, scene_id: SceneId) -> QuarantineRecord | None:
         """Return the scene's record, or None — absence documents "not quarantined"."""

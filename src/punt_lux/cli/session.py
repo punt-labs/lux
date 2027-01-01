@@ -24,6 +24,7 @@ from punt_lux.cli._shared import (
     scope_for,
 )
 from punt_lux.commands import Ctx, SessionOps, session_identify, session_ls
+from punt_lux.commands.room_status import room_status
 from punt_lux.wire.operations import OpError
 
 session_app = typer.Typer(
@@ -33,6 +34,22 @@ session_app = typer.Typer(
 )
 
 __all__ = ["session_app"]
+
+
+@session_app.command("room")
+def room(
+    *,
+    json_out: JsonFlag = False,
+    verbose: VerboseFlag = False,
+    quiet: QuietFlag = False,
+) -> None:
+    """Show this client's Room and the participants known to this Hub."""
+    flags = OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet)
+    identity = identity_from_flags(
+        as_=None, kind=None, name=None, repo=None, agent=None
+    )
+    ctx: Ctx[SessionOps] = Ctx(ops=connect_client(identity=identity), identity=identity)
+    run(room_status(ctx, scope=scope_for(identity)), flags)
 
 
 @session_app.command("ls")

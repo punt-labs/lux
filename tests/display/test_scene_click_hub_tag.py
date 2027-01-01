@@ -56,6 +56,22 @@ def server() -> RenderLoop:
 
 
 class TestSceneClickNamesItsHub:
+    def test_unaddressed_placement_never_borrows_the_painting_hub(
+        self, server: RenderLoop
+    ) -> None:
+        server._outbox.painting(HubScopedKey(_HUB_A, "main"))
+        server._outbox.emit(
+            RemoteEventHandlerInvocation(
+                element_id="frame", scene_id="main", action="room_placement"
+            )
+        )
+        server._outbox.flush()
+        assert not any(
+            isinstance(item, Interaction)
+            for item in server._intake.handoff.outbox.drain()
+        )
+        assert server._intake.handoff.log.report("events")["events"] == []
+
     def test_click_carries_the_painting_hubs_token(
         self, server: RenderLoop, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -81,6 +97,25 @@ class TestSceneClickNamesItsHub:
 class TestTaggedClickLeavesWithItsElement:
     """P1: a click for an element a Hub no longer shows is not kept alive by
     another Hub showing an element with the same id in another scene."""
+
+    def test_replacing_a_widget_keeps_its_namesake_frames_placement(
+        self, server: RenderLoop
+    ) -> None:
+        _show(server, _HUB_A, _FD_A, _scene("main", with_files=True, frame="files"))
+        report = RemoteEventHandlerInvocation(
+            element_id="files",
+            scene_id="main",
+            action="room_placement",
+            hub_token=_HUB_A.wire_token,
+        )
+        server._outbox.emit(report)
+        _show(server, _HUB_A, _FD_A, _scene("main", with_files=False, frame="files"))
+        server._outbox.flush()
+        assert [
+            item.event
+            for item in server._intake.handoff.outbox.drain()
+            if isinstance(item, Interaction)
+        ] == [report]
 
     def test_click_is_discarded_when_its_own_hub_replaces_its_scene(
         self, server: RenderLoop, monkeypatch: pytest.MonkeyPatch

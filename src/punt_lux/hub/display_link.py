@@ -50,6 +50,7 @@ class DisplayLink:
     _connection: DisplayConnection
     _listener: DisplayListener
     _desk: RequestDesk
+    _connected: Callable[[str], None]
 
     def __new__(
         cls,
@@ -57,6 +58,7 @@ class DisplayLink:
         *,
         connect_timeout: float = 5.0,
         recv_timeout: float = _RECV_TIMEOUT,
+        connected: Callable[[str], None] = lambda _dial: None,
     ) -> Self:
         self = super().__new__(cls)
         self._connection = DisplayConnection(
@@ -71,6 +73,7 @@ class DisplayLink:
         )
         self._listener = DisplayListener(self._connection, recv_timeout)
         self._desk = RequestDesk(self._connection, self._listener, recv_timeout)
+        self._connected = connected
         return self
 
     @classmethod
@@ -171,6 +174,7 @@ class DisplayLink:
         if dialed is None:
             self._listener.start()  # connected already: a reader, if it lacks one
             return ()
+        self._connected(dialed.connection_id)
         self._listener.start_on(dialed)
         scene_ids = tuple(manifest())
         try:

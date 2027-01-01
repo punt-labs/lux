@@ -76,6 +76,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.operations.query_events import RecentEvents
     from punt_lux.wire.operations.query_inspection import SceneInspection
     from punt_lux.wire.operations.query_scenes import SceneList
+    from punt_lux.wire.operations.room_status import RoomStatus
     from punt_lux.wire.operations.service_requests import (
         RegisterServiceRequest,
         RelayRequest,
@@ -248,6 +249,10 @@ class Operations:
         """List every live scene and frame; ``facts`` adds proxied visibility."""
         return self._queries.list_scenes(facts)
 
+    def room_status(self, *, scope: Scope) -> RoomStatus:
+        """Return this caller's Room and the local roster."""
+        return self._queries.room_status(scope)
+
     def list_clients(self) -> ClientList:
         """List the Hub's sessions and their scopes."""
         return self._queries.list_clients()
@@ -341,7 +346,10 @@ class Operations:
         self, declaration: dict[str, object], *, scope: Scope
     ) -> Identified | OpError:
         """Record the caller's declared identity, or reject a malformed one."""
-        return self._identity.identify(declaration, scope=scope)
+        result = self._identity.identify(declaration, scope=scope)
+        if result.kind == "ok":
+            self._queries.observe_origin(scope)
+        return result
 
     def identity_of(self, *, scope: Scope) -> ClientIdentity | None:
         """Return the identity already declared for ``scope``, or ``None``."""

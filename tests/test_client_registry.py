@@ -153,7 +153,12 @@ class TestTheClientIsMadeOnce:
     ) -> None:
         fake = _FakeClient()
 
-        def make_link(_dialer: DisplayDialer) -> _FakeClient:
+        from punt_lux.hub import hub_display
+
+        def make_link(
+            _dialer: DisplayDialer, *, connected: Callable[[str], None]
+        ) -> _FakeClient:
+            assert connected == hub_display.rooms.connected
             return fake
 
         monkeypatch.setattr(clients, "DisplayLink", make_link)

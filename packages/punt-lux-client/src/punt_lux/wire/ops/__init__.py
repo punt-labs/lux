@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.operations.menu_results import SetMenuRequest
     from punt_lux.wire.operations.query_errors import RecentErrors
     from punt_lux.wire.operations.query_events import RecentEvents
+    from punt_lux.wire.operations.room_status import RoomStatus
     from punt_lux.wire.operations.service_requests import RegisterServiceRequest
     from punt_lux.wire.operations.service_results import ServiceList
 
@@ -112,6 +113,10 @@ class MenuOps(Protocol):
 @runtime_checkable
 class SessionOps(Protocol):
     """The ops surface the session commands read."""
+
+    def room_status(self, *, scope: Scope) -> RoomStatus | OpError:
+        """Read local Room membership for the calling session."""
+        ...
 
     def list_clients(self) -> ClientList | OpError:
         """List the Hub's sessions and their scopes."""

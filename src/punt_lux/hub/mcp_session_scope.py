@@ -5,12 +5,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from mcp.server.connection import Connection
+from starlette.requests import Request
 
+from punt_lux.hub.hub_store_factory import hub_lifecycle
+from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.tools.server import (
     bind_session,
     current_client_host,
     current_origin,
     current_session,
+    request_transport,
     unbind_session,
 )
 
@@ -72,7 +76,18 @@ class McpSessionScope:
                 )
             return result
         binding = bind_session(*contact)
+        request = ctx.request
+        current = request_transport.set(
+            request.scope if isinstance(request, Request) else None
+        )
         try:
+            if ctx.method == "tools/call" and current_origin():
+                # A terminal caller can read a Room before identifying or
+                # creating a scene. Record the real session contact first.
+                hub_lifecycle.arrive(
+                    ConnectionId(current_session()), current_client_host()
+                )
             return await call_next(ctx)
         finally:
+            request_transport.reset(current)
             unbind_session(binding)
