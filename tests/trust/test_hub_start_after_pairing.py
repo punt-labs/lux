@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import logging
 import sys
 from contextlib import nullcontext
 from pathlib import Path
@@ -11,6 +13,7 @@ import pytest
 
 from punt_lux.hub import hub_command
 from punt_lux.hub.cross_host_link import CrossHostEndpoint
+from punt_lux.trust.display_tls_settings import DisplayTlsSettings
 from tests.display._mtls_harness import MtlsMaterial
 
 
@@ -104,6 +107,26 @@ def test_a_joined_hub_missing_its_key_is_refused(
     assert "hub.key" in _refusal(capsys)
 
 
+def test_a_loopback_enrolled_hub_missing_its_key_is_refused(
+    folder: _TrustFolder, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder.enroll("display")
+    (tmp_path / "loopback.json").write_text('{"host":"127.0.0.1","port":18443}')
+
+    assert "hub.key" in _refusal(capsys)
+
+
+def test_the_display_still_listens_where_it_was_paired(folder: _TrustFolder) -> None:
+    folder.enroll("display")
+    parser = argparse.ArgumentParser()
+    DisplayTlsSettings.add_arguments(parser)
+
+    settings = DisplayTlsSettings.from_args(parser.parse_args([]), role="display")
+
+    assert settings is not None
+    assert (settings.host, settings.port) == ("10.1.2.3", 19443)
+
+
 def test_an_enrolled_hub_dials_the_display(folder: _TrustFolder) -> None:
     folder.enroll("display")
     folder.enroll("hub")
@@ -162,3 +185,37 @@ def test_a_key_that_cannot_be_checked_is_reported_not_read_as_absent(
 
     assert "Permission denied" in message
     assert denied in message
+
+
+def _connection_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == hub_command.__name__ and record.levelno == logging.INFO
+    ]
+
+
+def test_the_log_names_the_local_socket(
+    folder: _TrustFolder, caplog: pytest.LogCaptureFixture
+) -> None:
+    folder.enroll("display")
+    caplog.set_level(logging.INFO)
+
+    _run()
+
+    assert _connection_lines(caplog) == [
+        "connecting to the display over the local socket"
+    ]
+
+
+def test_the_log_names_the_display_dialed_over_tls(
+    folder: _TrustFolder, caplog: pytest.LogCaptureFixture
+) -> None:
+    folder.enroll("hub")
+    caplog.set_level(logging.INFO)
+
+    _run()
+
+    assert _connection_lines(caplog) == [
+        "connecting to the display at 10.1.2.3:19443 over TLS"
+    ]
