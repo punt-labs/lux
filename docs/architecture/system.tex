@@ -599,8 +599,8 @@ The Hub-to-Display protocol version is \texttt{0.20}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
 table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
-and \texttt{heading\_clicked} there, and a drawing with regions
-\texttt{region\_selected}), the two-state frame visibility, the frame
+and \texttt{heading\_clicked} there, a drawing with regions
+\texttt{region\_selected}, and a terminal \texttt{path\_clicked}), the two-state frame visibility, the frame
 generation on every scene, and a sequence number on every Hub-to-Display
 frame. A terminal element names a
 running session and carries no command line; a scene that sends one is refused.
@@ -893,6 +893,16 @@ that line into view and marks it; a formatted document opens at the heading on
 or above the line (DES-178).  A frame already open is dotted, not
 raised.  Its design is in
 \path{docs/architecture/repo-files.md}.
+
+A file path printed in a terminal is a link while Ctrl is held (Cmd on macOS).
+The Display finds the path under the pointer and sends \texttt{path\_clicked};
+the Hub answers it with a handler it gives every terminal element itself
+(\modpath{hub/element\_built\_ins.py}).  The handler only queues the click.  A
+separate thread asks the terminal service, by its \field{folder} operation,
+which folder the program in that terminal is in, then asks Files to open the
+full path.  When nothing opens, the Hub writes a few words into the element's
+\field{notice}, which the Display paints over the terminal's last row for five
+seconds; the words never repeat the path (DES-178).
 
 Every kind has one wire form: the plain JSON dict its per-kind codec writes.
 An agent sends it to the Hub, and the Hub sends the same form to the Display

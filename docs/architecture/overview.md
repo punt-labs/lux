@@ -67,7 +67,7 @@ Protocol version `0.20` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py
 requires scene elements as per-kind JSON with the `remote_handlers` table (no
 pickles, DES-111; a tree declares `node_toggled`, an interactive canvas
 `region_selected` with the marks it can leave, and a markdown block `link_clicked`, `wikilink_clicked`
-and `heading_clicked` there), the two-state
+and `heading_clicked`, and a terminal `path_clicked` there), the two-state
 frame visibility, the frame generation on every scene, and a sequence number on every Hub-to-Display frame, which the
 Display answers with `AcceptedMessage` or `RejectedMessage`. A Display on a
 different protocol version must be restarted before it accepts scenes (on the
