@@ -2,7 +2,7 @@
 
 Companion to `docs/specs/display_lifecycle.tex`. Derives the test partitions
 (Test Template Framework style) from the Z operation schemas, then maps them
-against the existing tests in `tests/display/test_socket_server.py` and
+against the existing tests in `tests/display/connection/test_socket_binder.py` and
 `tests/service/test_display_paths.py`. The bar is that the spec's partitions are covered by a
 test, not merely that the model-check passed.
 
@@ -12,8 +12,8 @@ Spec-operation → code mapping:
 |---|---|
 | `Probe` | `DisplayPaths._probe` / `is_running` |
 | `CleanupStale` | `DisplayPaths.cleanup_stale` / `_clear_dead_files` |
-| `Bind` / `BindFail` / `Listen` | `SocketListener.setup` |
-| `LoseRaceLive` | `setup` early-return on `is_running` |
+| `Bind` / `BindFail` / `Listen` | `SocketBinder.bind` |
+| `LoseRaceLive` | `bind` early-return on `is_running` |
 | `Reap` / `ReapDead` | `DisplayPaths.reap` |
 | `AcquireBindLock` / `ReleaseBindLock` | `DisplayPaths.bind_lock` |
 | `AcquireSpawnLock` / `ReleaseSpawnLock` | `DisplayPaths._spawn_lock` (`ensure`, `reap`) |
@@ -100,7 +100,7 @@ Spec-operation → code mapping:
 | S1 | `AcquireSpawnLock` serialises concurrent `ensure` | exactly one spawn |
 | S2 | `reap` holds spawn lock vs concurrent `ensure` | ensure blocks until release |
 | S3 | reap→ensure gap: display raced in mid-gap is reused | one display |
-| S4 | `AcquireBindLock` blocks a concurrent `setup` | second setup stalls until release |
+| S4 | `AcquireBindLock` blocks a concurrent `bind` | second bind stalls until release |
 | S5 | **spawn lock and bind lock held concurrently (different agents)** | **no deadlock — lock order spawn→bind** |
 
 ## 2. Coverage table
@@ -124,15 +124,15 @@ Spec-operation → code mapping:
 | C5 | `test_preserves_accepting_but_silent_socket` | COVERED |
 | C6 | `test_probe_connect_timeout_is_accepting_and_preserves_socket`, `test_probe_connect_resource_error_is_accepting_and_preserves_socket` (call `cleanup_stale`, assert `path.exists()`) | COVERED |
 | C7 | `test_clear_dead_files_preserves_symlink_to_live_socket` | COVERED |
-| **C8** | partial — `test_bind_lock_blocks_concurrent_setup` (lock held, but holder binds nothing) | **GAP-2** |
-| B1 | `test_setup_creates_socket`, `test_returns_true_on_cold_bind` | COVERED |
+| C8 | `TestBindArbitration::test_fresh_bind_survives_concurrent_bind_in_window` | COVERED |
+| B1 | `test_returns_a_listener_on_cold_bind` | COVERED |
 | B2 | `test_rebinds_over_stale_socket` | COVERED |
-| B3 | `test_returns_false_on_bind_race` | COVERED |
+| B3 | `test_returns_none_on_bind_race` | COVERED |
 | B4 | `test_propagates_non_race_oserror` | COVERED |
-| L1 | `test_returns_true_on_cold_bind` (asserts listening `server_sock`) | COVERED |
+| L1 | `test_returns_a_listener_on_cold_bind` | COVERED |
 | L2 | — (buggy-variant only; unreachable under lock — correctly untested) | N/A |
-| R1 | `test_returns_false_and_preserves_live_owner` | COVERED |
-| R2 | `test_returns_false_and_preserves_live_owner` (winner fd/inode intact) | COVERED |
+| R1 | `test_returns_none_and_preserves_live_owner` | COVERED |
+| R2 | `test_returns_none_and_preserves_live_owner` | COVERED |
 | K1 | `test_reap_live_terminates_owner` | COVERED |
 | K2 | `test_reap_live_without_pid_uses_socket_owner` | COVERED |
 | K3 | `test_reap_live_prefers_socket_owner_over_stale_pid` | COVERED |
@@ -148,13 +148,12 @@ Spec-operation → code mapping:
 | S1 | `test_concurrent_ensure_spawns_once` | COVERED |
 | S2 | `test_reap_holds_lock_against_concurrent_ensure` | COVERED |
 | S3 | `test_make_restart_ensure_reuses_display_spawned_in_reap_gap` | COVERED |
-| S4 | `test_bind_lock_blocks_concurrent_setup` | COVERED |
+| S4 | `test_bind_lock_blocks_concurrent_bind` | COVERED |
 | **S5** | — | **GAP-3** |
 
 Multi-agent contention (Invariants 1 & 3) is additionally covered
-probabilistically by `test_concurrent_setup_single_winner` (10 threads × 4
-rounds). It is timing-dependent, so it does not deterministically force the
-`sbound`-window interleaving — that is GAP-2.
+by `test_concurrent_bind_single_winner`. The `sbound`-window test below
+forces the interleaving directly.
 
 ## 3. Ranked gaps
 
@@ -172,23 +171,14 @@ the entire reason the bind lock exists. `test_returns_false_on_bind_race`
   keep the fd open; `DisplayPaths(path)._probe() is SocketLiveness.DEAD` and
   `is_running() is False`. (Close the fd only in teardown.)
 
-### GAP-2 (HIGH) — no deterministic two-winner regression
+### GAP-2 (closed) — deterministic two-winner regression
 
 Partition C8. The round-2 defect was: a concurrent cleanup unlinks a socket
-another process has just bound but not yet listened on. The current defence is
-the bind lock. `test_bind_lock_blocks_concurrent_setup` holds the lock but the
-holder binds nothing, so it never asserts that a **freshly bound (not
-listening) socket survives** a concurrent cleanup/setup. This is the exact
-interleaving the model reproduces in the buggy variant.
-
-- Module: `tests/display/test_socket_server.py`, class `TestSetupArbitration`.
-- Test: `test_fresh_bind_survives_concurrent_setup_in_window`.
-- Asserts: thread A takes `DisplayPaths(path).bind_lock()`, binds a socket to
-  the path **without** `listen()`, and holds the lock; thread B calls
-  `SocketListener.setup(path)` and blocks; while B is blocked, assert A's bound
-  socket file is intact (same inode — capture `os.stat(path).st_ino` before and
-  after) and `server_sock is None` for B; release the lock and join. This
-  deterministically encodes "cleanup must never unlink a fresh bind."
+another process has just bound but not yet listened on.
+`tests/display/connection/test_socket_binder.py::TestBindArbitration::test_fresh_bind_survives_concurrent_bind_in_window`
+holds the bind lock while binding without listening. It verifies that a
+concurrent binder blocks without changing the socket inode or returning a
+result until the lock is released.
 
 ### GAP-3 (MEDIUM) — two-lock deadlock-freedom is untested
 
@@ -257,7 +247,7 @@ can run while the reaper still holds the spawn lock (`RV_REAP_RESTART`).
 | # | Partition | Expected |
 |---|---|---|
 | T1 | SIGTERM or SIGHUP, main thread stuck in native code | the process dies by that signal |
-| T2 | the next start after a stop that left the socket behind | `SocketListener.setup` clears the stale socket and binds (existing behavior, kept as a regression guard; it passes without the fix) |
+| T2 | the next start after a stop that left the socket behind | `SocketBinder.bind` clears the stale socket and binds (existing behavior, kept as a regression guard; it passes without the fix) |
 | T3 | operator Quit (`WindowChrome.quit`) | `app_shall_exit` set, no SIGTERM sent, status 0 |
 | T4 | cleanup removes a dead socket | it logs one warning per removal: `removing stale entry at Display socket path <path>` for whatever was at the socket path, or `removing stale Display pid file <path>` when only the pid file existed, each followed by `(pid file recorded pid=N)` only when the pid file held a usable pid; it never says what kind of entry was removed, never claims a connection was refused or the process is alive or ended, never signals the recorded pid, and a pid file that is absent, unreadable, not an integer or outside `1..2**31-1` records no pid |
 | T5 | the Display starts | it logs that SIGTERM and SIGHUP keep their default action |

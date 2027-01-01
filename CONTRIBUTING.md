@@ -8,7 +8,9 @@ Thank you for contributing to Lux.
 
 - Python 3.13+
 - [uv](https://docs.astral.sh/uv/) for dependency management
-- Node.js with `npx` for Markdown linting and pyright
+- Node.js 22.23+ with `npm` and `npx` for plugin checks, Markdown linting, and pyright
+- ShellCheck for the portable installer
+- Go for the standalone `lux-trust` checks (see [lux-trust/go.mod](lux-trust/go.mod) for the required version)
 - Git and Make
 
 ### Setup
@@ -85,12 +87,16 @@ make check
 `make check` is authoritative; the `Makefile` is the source of truth for the
 exact chain. `uv sync` installs the pinned dev-only PyPI package
 `punt-oo-ratchet` (pinned in `pyproject.toml`), which supplies the OO, coupling and suppression ratchets through the
-`oo-ratchet` CLI (no embedded tooling). It runs the OO ratchet (`make check-oo`),
-the coupling ratchet
-(`make check-coupling`), the suppression ratchet (`make check-suppressions`),
-the layer ratchet (`make check-layers`), `make lint`, `make type`, and `make test`. The formal
-model checks are a separate target, `make check-models`: run it when a `.tex` model or its
-verify script changes. The OO ratchet compares OO scores
+`oo-ratchet` CLI (no embedded tooling). The gate runs the OO, coupling,
+suppression, and layer checks (`make check-oo`, `make check-coupling`,
+`make check-suppressions`, and `make check-layers`), plus `make lint`,
+`make type`, and `make test`. It also checks the Pi and OpenCode plugins
+(`make check-plugins`), runs the native and Textual board tests
+(`make check-board`), tests a freshly installed Pi bundle (`make test-pi-installed`),
+and runs `make go-lint` and `make go-test` when the `lux-trust` module is present.
+
+The formal model checks are separate: run `make check-models` when a `.tex`
+model or its verify script changes. The OO ratchet compares OO scores
 against `.punt-labs/oo-ratchet/oo-baseline.json` and fails if any metric regresses on a touched
 file. After improving OO quality, run `make update-oo` and stage
 `.punt-labs/oo-ratchet/oo-baseline.json` and `.punt-labs/oo-ratchet/oo-audit.jsonl` in the same commit.
@@ -105,7 +111,7 @@ Stage `.punt-labs/oo-ratchet/coupling-baseline.json` and `.punt-labs/oo-ratchet/
 
 `make lint` runs `make check-comments` (rejects commented-out code and tracker
 references in Python prose), `make check-docstrings` (public docstrings and
-documented argument names), and these:
+documented argument names), `make check-installer` (ShellCheck), and these:
 
 ```bash
 uv run --extra display ruff check .
@@ -164,6 +170,9 @@ End-to-end tests that need no GUI window:
 make test-e2e
 ```
 
+This target invokes pytest directly; it does not install Lux. The macOS E2E
+job runs `make install` separately before calling it.
+
 End-to-end tests that open a real ImGui window (local only):
 
 ```bash
@@ -174,17 +183,19 @@ New features should have unit tests at minimum.
 
 ### Running Your Changes
 
-Reinstall the package and restart the Hub, Display, and any running
-`luxd-pty` service so they pick up your code changes:
+Reinstall the local build and restart the services so they pick up your code
+changes:
 
 ```bash
 make restart
 ```
 
-Run `make restart` from outside Lux's terminal. Restarting `luxd-pty` ends
-all sessions it owns. For Hub-only changes, `make reload` leaves the Display
-and terminal sessions running. To restart both the Hub and Display without
-touching terminal sessions, run `make reload && lux display restart`.
+`make restart` restarts a running `luxd-pty` first, preserving its terminal
+programs by default, then restarts the Hub, Display, and Files if Files is
+running. `make reload` reinstalls the build and restarts the Hub and any
+running Files service without restarting the Display or `luxd-pty`. To also
+restart the Display without restarting `luxd-pty`, run
+`make reload && lux display restart`.
 
 The Claude Code plugin (its `plugin.json`, the `/lux` command, the session
 hooks, and the skills) lives in `plugin/`, separate from the Python package in
