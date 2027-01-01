@@ -13780,9 +13780,12 @@ Target design; implementation and runtime verification remain pending.
 **Jim's decision.** Jim approved direct Hub gossip. He suggested that the
 Display include the list of enrolled Hubs in its responses to each Hub.
 
-**Implementation choice.** Adopt that suggestion for discovery. Use one
-private opt-in listener per participating Hub and one direct, mutually
-authenticated TLS 1.3 connection per pair. Each Hub periodically compares
+**Implementation choice.** Adopt that suggestion for discovery. Each Hub
+instance serves exactly one persistent mesh store through its own private
+opt-in listener. One host can run several such instances, each with a
+distinct store ID, state directory and endpoint. Each pair of Hub instances
+uses one direct, mutually authenticated TLS 1.3 connection, even on the
+same DNS host. The lower store ID dials. Each Hub periodically compares
 its own notes with each peer's copies and supplies missing rows. The
 Display introduces peers; closing it interrupts neither repair nor reads.
 The [Room mesh contract](docs/architecture/target/room-mesh.md) specifies
@@ -13790,8 +13793,8 @@ consent, identity, recovery, limits and tests. These details are design
 choices, not additional operator rulings.
 
 **Trust and cost.** Participation shares every Room's notes in one layout
-with every participating Hub. Each enrolled host is trusted to represent
-its pinned stores and enforce local membership. Each pair needs direct
+with every participating Hub. The enrolled host vouches for each instance's
+pinned store ID. Each instance enforces local membership. Each pair needs direct
 reachability. A disconnected origin delays repair even when another Hub
 has a copy. A cached roster cannot convey an unseen removal.
 

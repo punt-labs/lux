@@ -21,10 +21,10 @@ Each Hub enforces Room access for its clients. No additional prompts.
    certified hostname and reachable private endpoint over its authenticated
    Display connection. The Display verifies enrollment, hostname and layout.
    Pin each store to its enrolled host. Reject conflicting registrations.
-   One participating Hub owns exactly one store in the active layout.
-   A host can run several Hubs with distinct stores and listener ports.
-   The certificate authenticates the host, which vouches for its pinned
-   stores. A PID proves neither.
+   Each Hub instance serves exactly one persistent mesh store. Give each
+   instance its own roster entry, state directory and listening endpoint.
+   The certificate authenticates the host, which vouches for each instance's
+   pinned store ID. Sharing a DNS name never combines roster entries.
 3. In versioned responses, the authenticated Display returns the complete
    consenting roster for that layout, including offline members. Send changes
    to all participants and repeat on reconnect. Persist a monotonically
@@ -44,14 +44,27 @@ Each Hub enforces Room access for its clients. No additional prompts.
    deliver the withdrawal when the Display returns. Remote enforcement waits
    for knowledge of removal. Prior replicas cannot be recalled.
 
-## One authenticated link per pair
+## One authenticated link per pair of Hub instances
 
-Each participating Hub binds one private listener. Reject public and
-wildcard addresses. Loopback is for co-located peers. Compare persistent
-store IDs as unsigned bytes; only the smaller dials. Require the expected
-direction. Admit at most one live session per layout and pair. Reject
-duplicates and self-connections. Three Hubs require three links. A blocked
-pair remains visibly disconnected even if both reach the third Hub.
+Use the persistent `hub_instance_id` as the store ID. [HubInstance](../../../src/punt_lux/hub/hub_instance.py)
+keeps it in `hub-instance-id` in the instance's state directory. The
+[Display handshake](../../../src/punt_lux/hub/handshake_connector.py)
+sends it separately from `HubId`, which contains the hostname and process
+ID. A restart keeps the store ID even when the process ID changes. Refuse
+mesh participation with a missing, invalid or duplicate store ID.
+
+Each participating instance binds one private listener. Reject public and
+wildcard addresses. Loopback is for co-located peers. Within a layout,
+key a link by the unordered pair of store IDs. Compare the two decoded
+16-byte IDs in unsigned lexicographic order. Only the lower ID dials the
+higher ID's advertised endpoint. Reject reversed dials, self-connections
+and a second live session for the same pair. Never deduplicate by hostname.
+
+For example, instances A and C share one DNS host but listen on different
+ports. B runs elsewhere. With store IDs A < B < C, A dials B and C, and B
+dials C. The three links include two independent connections between the
+same two machines. A blocked pair remains visibly disconnected even if
+both instances reach the third.
 
 Use native mutual TLS 1.3 and the configured private CA only, including
 on loopback. Require valid chains, time windows, local key protection and
@@ -204,7 +217,9 @@ roster removal and repair completion with deadlock and damaged-variant checks.
 Run only isolated fixtures:
 
 - **Peer link (PL-2885):** introduce three real Hubs through an authenticated
-  Display. Verify three links, deterministic dialing and duplicate refusal.
+  Display. Put A and C on the same DNS host with independent state directories
+  and endpoints. Verify A → B, A → C and B → C for ordered IDs A < B < C.
+  Reject a duplicate A → B without disturbing B → C or A → C.
   Close the Display, restart all Hubs and reconnect from cache. Exercise stale
   rosters, removal versus silence, opt-out races, separate layouts, wrong
   host or store, expiry, rotation, stalled hello, trickling chunks and
