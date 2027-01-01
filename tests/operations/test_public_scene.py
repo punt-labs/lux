@@ -1,4 +1,4 @@
-"""Read a real publication without a running Display."""
+"""Read a real publication through the Hub without a running Display."""
 
 from __future__ import annotations
 
@@ -10,8 +10,10 @@ from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.operations.public_scene import PublicScene
 from punt_lux.operations.room_access import PlacedFrame, RoomAccess
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.frame_provenance import FrameProvenance
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.messages.scene import SceneMessage
+from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.model.scope import Scope
 from tests.rest._fakes import DEFAULT_CONNECTION, DEFAULT_IDENTITY, make_client
 
@@ -34,6 +36,21 @@ def test_publication() -> None:
                 "label": "Password",
                 "value": "secret",
             },
+            {
+                "kind": "group",
+                "id": "nested",
+                "children": [
+                    {
+                        "kind": "button",
+                        "id": "send",
+                        "label": "Send",
+                        "publish": {
+                            "topic": "private",
+                            "payload": {"update_token": "secret"},
+                        },
+                    }
+                ],
+            },
         ],
     }
     response = client.put("/scenes/results", json=body)
@@ -50,6 +67,8 @@ def test_publication() -> None:
     assert SceneMessage.from_dict(wire).frame_provenance == held.provenance
     scene = PublicScene.read(sid, store.display.scene_roots(sid))
     assert scene.elements[0].resolved_props["rows"] == [["test_save"]]
+    assert scene.elements[2].children[0].resolved_props["label"] == "Send"
+    assert "publish" not in scene.model_dump_json()
     assert "secret" not in scene.model_dump_json()
 
 
@@ -105,8 +124,12 @@ def test_reader_sees_only_live_placed_output() -> None:
     listing = reader.get("/frames").json()
     assert listing["coverage"] == "local"
     [frame] = listing["frames"]
+    assert str(DEFAULT_CONNECTION) not in frame["frame_id"]
     assert frame["minimized"] is True
     assert frame["provenance"]["client"] == "rest-test"
+    legacy = reader.get("/display/frames").json()
+    assert legacy["frames"][0]["visibility"] == "docked"
+    assert legacy["frames"][0]["scene_ids"] == ["results", "details"]
     path = "/frames/" + quote(frame["frame_id"])
     inspected = reader.get(path).json()
     assert [scene["scene_id"] for scene in inspected["scenes"]] == [
@@ -115,6 +138,7 @@ def test_reader_sees_only_live_placed_output() -> None:
     ]
     assert "test_save" in str(inspected)
     assert not reader.post("/display/frames/panel/remove").is_success
+    assert not reader.post(f"/display{path}/end").is_success
     missing = reader.get("/frames/missing").json()
     rooms.moving = True
     assert reader.get(path).json() == reader.get("/frames").json() == missing
@@ -124,3 +148,68 @@ def test_reader_sees_only_live_placed_output() -> None:
     assert store.display.frames.expire_due()
     assert writer.put("/scenes/details", json=body).is_success
     assert reader.get(path).json() == missing
+    rooms.frame = Placement(store).frame
+    [replacement] = reader.get("/frames").json()["frames"]
+    assert replacement["frame_id"] != frame["frame_id"]
+    assert reader.get(path).json() == missing
+    assert reader.get("/frames/" + replacement["frame_id"]).is_success
+
+
+def test_foreign_frame_and_missing_frame_have_identical_refusals() -> None:
+    store = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    writer = make_client(factory=store)
+    for panel in ("panel", "foreign"):
+        body = {
+            "scene_id": panel,
+            "title": panel,
+            "elements": [{"kind": "text", "id": "result", "content": panel}],
+        }
+        assert writer.put(f"/scenes/{panel}", json=body).is_success
+    reader = make_client(
+        factory=store,
+        rooms=Placement(store),
+        identity=DEFAULT_IDENTITY | {"X-Lux-Client-Name": "Bob"},
+    )
+    key = ConnectionScopedId.compose(DEFAULT_CONNECTION, "foreign")
+    foreign = PlacedFrame(key, store.display.frames.generation_of(key), False)
+    assert "foreign" not in reader.get("/frames").text
+    response = reader.get(f"/frames/{foreign.public_id}")
+    assert response.status_code == 404
+    assert response.content == reader.get("/frames/missing").content
+
+
+def test_recovery_preserves_passive_source_and_reuse_drops_it() -> None:
+    first = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    writer = make_client(factory=first)
+    body = {
+        "scene_id": "results",
+        "elements": [{"kind": "text", "id": "test", "content": "ok"}],
+    }
+    assert writer.put("/scenes/results", json=body).is_success
+    roots = first.display.scene_roots(
+        SceneId(ConnectionScopedId.compose(DEFAULT_CONNECTION, "results"))
+    )
+    source = FrameProvenance(host="server", client="cron", passive=True)
+    sid = SceneId("daily")
+    scope = Scope.on_behalf_of(DEFAULT_CONNECTION)
+    restored = HubStoreFactory(GraceSetting(GracePeriod.default())).display
+    saved = ScenePresentation("daily", provenance=source)
+    wire = saved.message(sid, roots).to_dict()
+    assert "project" not in wire["frame_provenance"]
+    recovered = SceneMessage.from_dict(wire)
+    restored.show_scene(
+        scope,
+        sid,
+        recovered.elements,
+        ScenePresentation("daily", provenance=recovered.frame_provenance),
+    )
+    held = restored.frames.presentation_for(sid)
+    assert held.provenance == source
+    assert PublicScene.read(sid, restored.scene_roots(sid)).scene_id == "daily"
+    restored.show_scene(scope, sid, recovered.elements, ScenePresentation("daily"))
+    assert restored.frames.presentation_for(sid).provenance == source
+    restored.frames.remove_frame("daily")
+    restored.show_scene(
+        Scope.in_process(DEFAULT_CONNECTION), sid, recovered.elements, saved
+    )
+    assert restored.frames.presentation_for(sid).provenance != source

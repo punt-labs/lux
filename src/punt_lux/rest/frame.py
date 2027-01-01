@@ -8,6 +8,7 @@ from fastapi import APIRouter
 
 from punt_lux.rest.identity import OwningScope
 from punt_lux.wire.operations import Ok
+from punt_lux.wire.operations.display_frames import FrameStates
 from punt_lux.wire.operations.frame_end import FrameEndResult
 from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
 
@@ -35,7 +36,7 @@ class FrameRoutes:
         self._errors = deps.errors
         router = APIRouter(tags=["display"])
         router.add_api_route("/frames", self.list_frames, methods=["GET"])
-        router.add_api_route("/display/frames", self.list_frames, methods=["GET"])
+        router.add_api_route("/display/frames", self.display_frames, methods=["GET"])
         router.add_api_route(
             "/frames/{frame_id:path}", self.inspect_frame, methods=["GET"]
         )
@@ -63,6 +64,10 @@ class FrameRoutes:
     def list_frames(self, scope: OwningScope) -> RoomFrames:
         """List frames in the caller's local Room."""
         return self._errors.respond(self._ops.list_frames(scope=scope))
+
+    def display_frames(self, scope: OwningScope) -> FrameStates:
+        """List the same authorized outputs using display visibility names."""
+        return self.list_frames(scope).display_states()
 
     def inspect_frame(self, frame_id: str, scope: OwningScope) -> FrameInspection:
         """Inspect public content by the Hub ID returned by the listing."""

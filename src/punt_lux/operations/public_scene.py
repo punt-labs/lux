@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast, final
 
-from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements.log import LogElement
 from punt_lux.wire.model.elements.table import TableElement
+from punt_lux.wire.model.id_separator import ID_SEPARATOR
 from punt_lux.wire.operations.query_inspection import InspectedElement
 from punt_lux.wire.operations.room_frames import RoomScene
 
@@ -59,7 +59,7 @@ class PublicScene:
     def read(cls, sid: SceneId, roots: Sequence[Root]) -> RoomScene:
         """Use the publisher's local scene name within the containing frame."""
         return RoomScene(
-            scene_id=ConnectionScopedId.from_composed(str(sid)).local_id,
+            scene_id=str(sid).rpartition(ID_SEPARATOR)[2],
             elements=[cls._element(cast("Element", root)) for root in roots],
         )
 

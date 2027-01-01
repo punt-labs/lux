@@ -38,7 +38,7 @@ from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.messages.kept_frame import KeptFrame
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from punt_lux.hub.frame_end_outcome import FrameEndOutcome, FrameEndRelayed
     from punt_lux.hub.grace_setting import GraceSetting
@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
-    from punt_lux.wire.model.terminal_origin import TerminalOrigin
+    from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.show_outcome import ShowOutcome
 
 __all__ = ["FrameLifecycle", "SceneRootRemover"]
@@ -144,13 +144,13 @@ class FrameLifecycle:
     def framed_from(
         self,
         presentation: ScenePresentation,
-        origin: TerminalOrigin,
+        scope: Scope,
         publisher: ClientIdentity | None,
     ) -> ScenePresentation:
         """Return ``presentation`` carrying the terminal that created its frame."""
         with self._lock.read():
             return self._frames.framed_from(
-                presentation, origin, publisher, self._scenes.holds_roots
+                presentation, scope, publisher, self._scenes.holds_roots
             )
 
     def require_consistent_ending(self, presentation: ScenePresentation) -> None:
@@ -225,14 +225,28 @@ class FrameLifecycle:
         with self._lock.read():
             return self._generations.generation_of(frame_id)
 
-    def readable(self, frame_id: str, generation: FrameGeneration) -> bool:
-        """Reject replaced and expired lifetimes even before the next sweep."""
+    def readable_scenes(
+        self, grants: Mapping[str, FrameGeneration]
+    ) -> dict[str, list[SceneId]]:
+        """Group live scenes in one pass, excluding stale and expired showings."""
         with self._lock.read():
-            return (
-                generation == self._generations.generation_of(frame_id)
-                and frame_id not in self._expiry.due_frames()
-                and frame_id not in self._grace.due_frames()
+            expired = self._expiry.due_frames() | self._grace.due_frames()
+            current = (
+                key
+                for key, generation in grants.items()
+                if key not in expired
+                and generation == self._generations.generation_of(key)
             )
+            return {
+                key: list(filter(self._attributed, scenes))
+                for key, scenes in self._frames.scenes_by_frame(current).items()
+            }
+
+    def _attributed(self, scene_id: SceneId) -> bool:
+        return (
+            self._scenes.holds_roots(scene_id)
+            and self._frames.presentation_for(scene_id).provenance is not None
+        )
 
     def open_frame(self, frame_id: str) -> FrameGeneration:
         """Return the generation a show into ``frame_id`` belongs to.

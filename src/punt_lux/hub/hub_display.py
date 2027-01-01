@@ -407,7 +407,7 @@ class HubDisplay:
             admitted = self._frame_lifecycle.admit_push(presentation.frame_id, push)
             framed = self._frame_lifecycle.framed_from(
                 presentation,
-                scope.origin,
+                scope,
                 self._clients.identity_of(scope.connection_id),
             )
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.operations.public_scene import PublicScene
+from punt_lux.wire.model.id_separator import ID_SEPARATOR
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrame, RoomFrames
 
@@ -37,13 +38,21 @@ class RoomReads:
             access = self._authority.snapshot(scope)
             if access is None:
                 return _UNAVAILABLE
+            grants = {p.frame_id: p.generation for p in access.frames}
+            live = self._store.frames.readable_scenes(grants)
             frames = [
-                self._summary(placed, scenes[0])
+                self._summary(placed, scenes)
                 for placed in access.frames
-                if (scenes := self._scenes(placed))
+                if (scenes := live.get(placed.frame_id))
             ]
             result = RoomFrames(frames=frames)
-            return result if access == self._authority.snapshot(scope) else _UNAVAILABLE
+            if access != self._authority.snapshot(scope):
+                return _UNAVAILABLE
+            return (
+                result
+                if live == self._store.frames.readable_scenes(grants)
+                else _UNAVAILABLE
+            )
 
     def inspect(self, frame_id: str, scope: Scope) -> FrameInspection | OpError:
         """Resolve the supplied ID only within the caller's current grant."""
@@ -52,13 +61,13 @@ class RoomReads:
             if access is None:
                 return _UNAVAILABLE
             for placed in access.frames:
-                if placed.frame_id != frame_id:
+                if placed.public_id != frame_id:
                     continue
                 scenes = self._scenes(placed)
                 if not scenes:
                     return _UNAVAILABLE
                 result = FrameInspection(
-                    **self._summary(placed, scenes[0]).model_dump(),
+                    **self._summary(placed, scenes).model_dump(),
                     scenes=[
                         PublicScene.read(sid, self._store.scene_roots(sid))
                         for sid in scenes
@@ -73,23 +82,19 @@ class RoomReads:
             return _UNAVAILABLE
 
     def _scenes(self, placed: PlacedFrame) -> list[SceneId]:
-        frames = self._store.frames
-        if not frames.readable(placed.frame_id, placed.generation):
-            return []
-        return [
-            sid
-            for sid in frames.scenes_in_frame(placed.frame_id)
-            if self._store.scene_roots(sid)
-            and frames.presentation_for(sid).provenance is not None
-        ]
+        live = self._store.frames.readable_scenes({placed.frame_id: placed.generation})
+        return live.get(placed.frame_id, [])
 
-    def _summary(self, placed: PlacedFrame, sid: SceneId) -> RoomFrame:
-        held = self._store.frames.presentation_for(sid)
+    def _summary(self, placed: PlacedFrame, scenes: list[SceneId]) -> RoomFrame:
+        held = self._store.frames.presentation_for(scenes[0])
         if held.provenance is None:
             raise RuntimeError("unattributed frame passed the read gate")
         return RoomFrame(
-            frame_id=placed.frame_id,
-            title=held.frame_title or held.title or placed.frame_id,
+            frame_id=placed.public_id,
+            title=held.frame_title
+            or held.title
+            or placed.frame_id.rpartition(ID_SEPARATOR)[2],
+            scene_ids=tuple(str(sid).rpartition(ID_SEPARATOR)[2] for sid in scenes),
             minimized=placed.minimized,
             provenance=held.provenance,
         )

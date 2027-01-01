@@ -6,8 +6,11 @@ from typing import TYPE_CHECKING, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from punt_lux.kernel.local_host import LocalHost
+
 if TYPE_CHECKING:
     from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.model.scope import Scope
 
 
 class FrameProvenance(BaseModel):
@@ -19,6 +22,13 @@ class FrameProvenance(BaseModel):
     client: str
     passive: bool
     project: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @classmethod
+    def unidentified(cls, scope: Scope) -> Self:
+        """Attribute an unnamed connection without exposing its session key."""
+        address = scope.client_host.address
+        host = LocalHost.canonical(address) if address else LocalHost.name()
+        return cls(host=host, client="unidentified", passive=False)
 
     @classmethod
     def published_by(cls, identity: ClientIdentity, *, passive: bool) -> Self:

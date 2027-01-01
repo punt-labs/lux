@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.frame_ending import FrameEnding
     from punt_lux.wire.model.ids import SceneId
-    from punt_lux.wire.model.terminal_origin import TerminalOrigin
+    from punt_lux.wire.model.scope import Scope
 
 __all__ = ["ScenePresentationRegistry"]
 
@@ -68,24 +68,22 @@ class ScenePresentationRegistry:
     def framed_from(
         self,
         presentation: scene_presentation.ScenePresentation,
-        origin: TerminalOrigin,
+        scope: Scope,
         publisher: ClientIdentity | None,
         holds_roots: Callable[[SceneId], bool],
     ) -> scene_presentation.ScenePresentation:
-        """Return ``presentation`` carrying the terminal that created its frame.
-
-        A frame that holds content keeps the one it has; ``origin``, the calling
-        request's, is taken only by a request that creates the frame.
-        """
+        """Preserve origin for a lifetime, trusting saved facts only on Hub replay."""
         held = next(iter(self._live(presentation.frame_id, holds_roots)), None)
         if held is not None:
             return replace(presentation, origin=held.origin, provenance=held.provenance)
+        if scope.provenance == "on_behalf_of" and presentation.provenance is not None:
+            return presentation
         source = (
             FrameProvenance.published_by(publisher, passive=False)
             if publisher
-            else None
+            else FrameProvenance.unidentified(scope)
         )
-        return replace(presentation, origin=origin, provenance=source)
+        return replace(presentation, origin=scope.origin, provenance=source)
 
     def _live(
         self, frame_id: str, holds_roots: Callable[[SceneId], bool]

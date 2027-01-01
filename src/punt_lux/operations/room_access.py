@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -17,6 +18,15 @@ class PlacedFrame:
     frame_id: str
     generation: FrameGeneration
     minimized: bool
+
+    @property
+    def public_id(self) -> str:
+        """Name one showing without handing out an owner key or close target.
+
+        This ID grants nothing. The Hub resolves it only within a current grant.
+        """
+        lifetime = f"{self.generation.boot}:{self.generation.serial}:{self.frame_id}"
+        return "f-" + sha256(lifetime.encode()).hexdigest()[:32]
 
 
 @dataclass(frozen=True, slots=True)

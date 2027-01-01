@@ -24,8 +24,8 @@ from punt_lux.tools import tools
 from punt_lux.tools.server import mcp
 from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
 from tests.live_luxd import until
+from tests.operations.test_public_scene import Placement
 from tests.rest._fakes import ForbiddenPort, make_client, make_facade
-from tests.test_room_inspection import Placement
 
 
 @pytest.mark.integration
@@ -60,11 +60,11 @@ def test_local_readers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         client = LuxClient.connect()
         listing = asyncio.run(client.frame.ls())
         assert isinstance(listing, RoomFrames)
-        assert listing.frames[0].frame_id == rooms.key
-        inspected = asyncio.run(client.frame.inspect(rooms.key))
+        frame_id = listing.frames[0].frame_id
+        inspected = asyncio.run(client.frame.inspect(frame_id))
         assert isinstance(inspected, FrameInspection)
         assert inspected.scenes[0].elements[0].resolved_props["content"] == "test_save"
-        for args, expected in [(["ls"], listing), (["inspect", rooms.key], inspected)]:
+        for args, expected in [(["ls"], listing), (["inspect", frame_id], inspected)]:
             command = [
                 str(Path(sys.executable).with_name("lux")),
                 "frame",
