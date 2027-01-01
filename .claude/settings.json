@@ -52,7 +52,10 @@
       "WebFetch(domain:venturebeat.com)",
       "WebFetch(domain:www.anthropic.com)",
       "WebFetch(domain:www.cartesia.ai)",
-      "Write"
+      "Write",
+      "Bash(z-spec:*)",
+      "mcp__plugin_z-spec_zspec__*",
+      "Skill(z-spec:*)"
     ],
     "deny": [
       "Bash(*DESTROY_OK*)",
@@ -126,7 +129,14 @@
       "Edit(**/.claude/settings.json)",
       "Edit(**/.claude/settings.local.json)",
       "Edit(**/.envrc*)",
-      "Read(**/.envrc*)"
+      "Read(**/.envrc*)",
+      "Bash(z-spec enable:*)",
+      "Bash(z-spec disable:*)",
+      "Bash(z-spec mcp:*)",
+      "mcp__plugin_z-spec_zspec__enablement",
+      "Skill(z-spec:enable)",
+      "Skill(z-spec:disable)",
+      "Skill(z-spec:setup)"
     ]
   }
 }
