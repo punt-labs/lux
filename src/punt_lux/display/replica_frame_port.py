@@ -10,12 +10,14 @@ from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.display.tiling.frame_port import FramePort
+from punt_lux.display.tiling.tile_layout import TileLayout
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.replica import SceneReplica
+    from punt_lux.display.settings import Choice
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
@@ -46,6 +48,10 @@ class ReplicaFramePort(FramePort):
         self._emit = emit
         self._acceptance = KeyboardAcceptance()
         return self
+
+    def layout(self, tiling: Choice[bool] | None) -> TileLayout:
+        """Build the layout backed by these replicas, optionally retaining tiling."""
+        return TileLayout(self, tiling=tiling)
 
     def accepts_keys(self, frame: HubScopedKey) -> bool:
         """Return whether the frame holds an element that reads typed keys."""

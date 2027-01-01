@@ -22,7 +22,7 @@ from punt_lux.display.display_log import DisplayLog
 if TYPE_CHECKING:
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
-    from punt_lux.display.connection.raw_frame import RawFrame
+    from punt_lux.display.connection.raw_frame import RoomFrame
     from punt_lux.wire.model import (
         Message,
         QueryRequest,
@@ -94,7 +94,7 @@ class Handoff:
         self._outbox.post(Interaction(key, hub_token, event))
 
     def post_screenshot(
-        self, generation: ClientGeneration, request: QueryRequest, frame: RawFrame
+        self, generation: ClientGeneration, request: QueryRequest, frame: RoomFrame
     ) -> None:
         """Hand the frame read for ``request`` over to be encoded and sent."""
         self._outbox.post(ScreenshotCaptured(generation, request, frame))

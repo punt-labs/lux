@@ -32,7 +32,9 @@ type _Recorded = tuple[ErrorSeverity, str, str]
 
 def _captured() -> ScreenshotCaptured:
     # glReadPixels delivers the bottom row first: blue is the bottom, red the top.
-    return ScreenshotCaptured(_A, _ASKED, RawFrame(4, 2, _BLUE * 4 + _RED * 4))
+    return ScreenshotCaptured(
+        _A, _ASKED, RawFrame(4, 2, _BLUE * 4 + _RED * 4).labelled(1, "Blue")
+    )
 
 
 def _noise(width: int, height: int) -> RawFrame:
@@ -67,6 +69,7 @@ def test_the_requester_is_sent_the_png_top_row_first() -> None:
 
     response = _response(posted)
     assert (response.id, response.error) == (6, None)
+    assert (response.result["room_number"], response.result["room_name"]) == (1, "Blue")
     shot = Screenshot.model_validate(response.result)
     with Image.open(io.BytesIO(shot.data)) as image:
         rgba = image.convert("RGBA")
@@ -96,7 +99,9 @@ def test_the_encode_runs_on_the_encoders_own_thread() -> None:
 def test_a_frame_that_cannot_be_encoded_is_answered_with_its_error() -> None:
     encoder, posted, recorded = _encoder()
 
-    encoder.submit(ScreenshotCaptured(_A, _ASKED, RawFrame(4, 2, b"short")))
+    encoder.submit(
+        ScreenshotCaptured(_A, _ASKED, RawFrame(4, 2, b"short").labelled(1, "Blue"))
+    )
     encoder.close()
 
     response = _response(posted)
@@ -142,6 +147,16 @@ def test_an_error_with_no_text_is_still_an_error() -> None:
 
     assert _response(posted).error == "MemoryError"
     assert recorded == [("error", "MemoryError", "screenshot")]
+
+
+def test_encoder_errors_never_disclose_pixels(caplog: pytest.LogCaptureFixture) -> None:
+    encoder, posted, recorded = _encoder()
+    with patch.object(RawFrame, "screenshot", side_effect=ValueError("private pixels")):
+        encoder.submit(_captured())
+        encoder.close()
+    assert _response(posted).error == "ValueError"
+    assert "private pixels" not in caplog.text
+    assert recorded == [("error", "ValueError", "screenshot")]
 
 
 @pytest.mark.parametrize(

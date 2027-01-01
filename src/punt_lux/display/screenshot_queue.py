@@ -1,9 +1,8 @@
 """ScreenshotQueue -- one capture per frame, read before the swap, written elsewhere.
 
 Room pixels are read in ``before_swap`` and handed to the connection side
-unencoded: it encodes
-the PNG and replies to the requester's generation, so the render thread never
-encodes. A read that fails is answered at once. One request waits at a time. A
+unencoded. It encodes the PNG and replies to the requester's generation.
+A read that fails is answered at once. One request waits at a time. A
 peer has one query in flight, so a second from the waiting connection says it
 gave up on the first: the second takes its place and the first is never
 answered. A request from another connection is refused at once, never allowed to
@@ -21,7 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.connection.client_generation import ClientGeneration
-    from punt_lux.display.connection.raw_frame import RawFrame
+    from punt_lux.display.connection.raw_frame import RoomFrame
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.display.handoff import Handoff
     from punt_lux.wire.model import QueryRequest, QueryResponse
@@ -29,10 +28,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 __all__ = ["ScreenshotQueue"]
-
-
-def _unavailable(_room_id: str) -> RawFrame:
-    raise ScreenReadError("Room capture unavailable")
 
 
 @final
@@ -43,14 +38,14 @@ class ScreenshotQueue:
     _record_error: ErrorRecorder
     # None = no screenshot waits for the next frame
     _waiting: tuple[ClientGeneration, QueryRequest] | None
-    _capture: Callable[[str], RawFrame]
+    _capture: Callable[[str], RoomFrame]
     __slots__ = ("_capture", "_handoff", "_record_error", "_waiting")
 
     def __new__(
         cls,
         record_error: ErrorRecorder,
         handoff: Handoff,
-        capture: Callable[[str], RawFrame] = _unavailable,
+        capture: Callable[[str], RoomFrame],
     ) -> Self:
         self = super().__new__(cls)
         self._capture = capture
@@ -66,6 +61,11 @@ class ScreenshotQueue:
             self._handoff.reply(generation, busy)
             return
         self._waiting = (generation, request)
+
+    def departed(self, generation: ClientGeneration) -> None:
+        """Cancel the departed generation's request before allocating any pixels."""
+        if self._waiting is not None and self._waiting[0] == generation:
+            self._waiting = None
 
     def before_swap(self) -> None:
         """Capture only the permanent Room ID resolved by the Hub.

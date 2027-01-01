@@ -163,6 +163,7 @@ class RenderLoop:
         self._textures = TextureCache(self._query_router.record_error)
         self._test_auto_click = test_auto_click
         self._setup = DisplaySetup(self._query_router.record_error)
+        splits = DisplaySetup.split_positions(self._saved)
         self._imgui_renderer_factory = ImGuiRendererFactory(
             widget_state=self._scenes.blank_widget_state(),  # swapped per scene
             popups=popups,
@@ -170,16 +171,17 @@ class RenderLoop:
             # Display-tier emit is a no-op; interactions route to the Hub.
             emit=lambda _msg: None,
             markdown_host=self._setup.markdown_host,
-            split_positions=DisplaySetup.split_positions(self._saved),
+            split_positions=splits,
         )
 
         # Register display-specific query handlers that need ImGui state.
         self._queries = ClientQueries(
             handoff=handoff,
             query_router=self._query_router,
-            scenes=self._scenes,
-            geometry=self._imgui_renderer_factory.geometry.recorder,
-            settings=self._settings,
+            capture=self._tiles.capture(terminals, splits).read,
+        )
+        self._queries.register(
+            self._scenes, self._imgui_renderer_factory.geometry.recorder, self._settings
         )
         self._painter = FramePainter(
             addressing=self._addressing,
@@ -199,8 +201,7 @@ class RenderLoop:
             settings=self._settings,
             addressing=self._addressing,
             queries=self._queries,
-            delivery=delivery,
-            pending=pending,
+            outbox=self._outbox,
             lifecycle=lifecycle,
             install=self._install_scene,
             record_error=self._query_router.record_error,
@@ -346,21 +347,7 @@ class RenderLoop:
             panel_held=self._keys.panel_has_focus,
         )
 
-        minimized_frames: list[str] = []
-        for frame in placement.frames:
-            result, hovered = self._painter.paint(frame, imgui, placement)
-            if hovered:
-                self._tiles.select_under_pointer(frame, imgui)
-            if result == "minimized":
-                minimized_frames.append(frame.frame_id)
-            elif result == "ended":
-                sm.departure.of_close(frame, self._outbox.emit)
-        placement.raise_floats(
-            imgui, placement.frames, self._addressing.frame_window_label
-        )
-        for fid in minimized_frames:
-            sm.minimize(fid)
-        self._tiles.paint_over(imgui, self._addressing, placement)
+        self._painter.paint_all(imgui, placement, sm, self._outbox)
 
     def _render_framed_scene(self, frame: Frame, scene_id: str) -> None:
         """Render a scene's elements inside a frame."""

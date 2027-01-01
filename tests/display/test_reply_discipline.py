@@ -145,7 +145,7 @@ class TestAScreenshotTheHubGaveUpOn:
         peer.send(QueryRequest(id=2, method="screenshot", params={"room_id": "blue"}))
         early = display.settle(peer)  # nothing is painted, so nothing is answered
 
-        with patch(_READ, return_value=RawFrame(4, 2, bytes(32))):
+        with patch(_READ, return_value=RawFrame(4, 2, bytes(32)).labelled(1, "Blue")):
             display.swap()
         got = early + display.collect(peer, _count(QueryResponse)(1))
         got += display.settle(peer)

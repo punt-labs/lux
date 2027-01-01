@@ -185,7 +185,9 @@ def test_a_terminal_request_goes_to_the_terminal_link(setup: _Setup) -> None:
 
 def test_a_captured_screenshot_goes_to_the_screenshot_encoder(setup: _Setup) -> None:
     asked = QueryRequest(id=1, method="screenshot")
-    captured = ScreenshotCaptured(ClientGeneration(1), asked, RawFrame(1, 1, bytes(4)))
+    captured = ScreenshotCaptured(
+        ClientGeneration(1), asked, RawFrame(1, 1, bytes(4)).labelled(1, "Blue")
+    )
     setup.outbox.post(captured)
     setup.applier.apply(0.0)
     setup.screenshots.submit.assert_called_once_with(captured)

@@ -6,9 +6,8 @@ addressed to the asking client's generation. The connection thread answers pings
 and the queries that read no render state. This owns the handlers that answer the
 generic queries too: the router is told, once, which object answers
 ``inspect_scene``, the window and theme facts, and a frame's dock state. The
-``screenshot`` query alone is held for the next swap, since its answer is the frame
-about to be painted. Extracted from :class:`~punt_lux.display.render_loop.RenderLoop`,
-which keeps the messages that mutate scenes, menus and identity.
+``screenshot`` query alone is held until the next swap, when the layout has
+settled and the renderer can paint the requested Room out of sight.
 """
 
 from __future__ import annotations
@@ -30,7 +29,10 @@ from punt_lux.wire.model import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.display.connection.client_generation import ClientGeneration
+    from punt_lux.display.connection.raw_frame import RoomFrame
     from punt_lux.display.geometry import GeometryRecorder
     from punt_lux.display.handoff import Handoff
     from punt_lux.display.query_dispatcher import QueryRouter
@@ -58,14 +60,19 @@ class ClientQueries:
         *,
         handoff: Handoff,
         query_router: QueryRouter,
-        scenes: SceneReplica,
-        geometry: GeometryRecorder,
-        settings: WindowSettings,
+        capture: Callable[[str], RoomFrame],
     ) -> Self:
         self = super().__new__(cls)
         self._handoff = handoff
         self._query_router = query_router
-        self._screenshots = ScreenshotQueue(query_router.record_error, handoff)
+        self._screenshots = ScreenshotQueue(query_router.record_error, handoff, capture)
+        return self
+
+    def register(
+        self, scenes: SceneReplica, geometry: GeometryRecorder, settings: WindowSettings
+    ) -> None:
+        """Register the synchronous queries against this Display's live state."""
+        query_router = self._query_router
         query_router.register_handler(
             "inspect_scene", SceneInspector(scenes=scenes, geometry=geometry).inspect
         )
@@ -75,10 +82,13 @@ class ClientQueries:
         query_router.register_handler(
             "set_frame_state", FrameCommands(scenes).set_state
         )
-        return self
+
+    def departed(self, generation: ClientGeneration) -> None:
+        """Discard work still waiting for a disconnected client."""
+        self._screenshots.departed(generation)
 
     def before_swap(self) -> None:
-        """Read the frame just drawn for the queued screenshot, if any."""
+        """Capture the requested Room for the queued screenshot, if any."""
         self._screenshots.before_swap()
 
     @singledispatchmethod
@@ -119,9 +129,7 @@ class ClientQueries:
     def _query(self, msg: QueryRequest, generation: ClientGeneration) -> None:
         """Dispatch a generic QueryRequest to the registered handler.
 
-        ``screenshot`` is the one query answered a frame late: its reply is the
-        frame about to be painted, so the requester waits for the next swap
-        (:class:`ScreenshotQueue`) instead of being answered here.
+        ``screenshot`` waits for the next swap (:class:`ScreenshotQueue`).
         """
         if msg.method == _SCREENSHOT:
             self._screenshots.request(generation, msg)
