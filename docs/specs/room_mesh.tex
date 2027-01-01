@@ -1,0 +1,167 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\section*{Lux Rooms: when can a pair report Connected?}
+DES-182 (PL-2885, PL-2887). Two Hubs in one layout have a validated
+introduction. Each direction represents one origin and one immutable note.
+The set $rows$ records appends, $cut$ the inventory at the start of a
+round, and $copies$ the durable replicas. A confirmation covers the whole
+direction, even an empty inventory. The two directions can finish in either
+order. Only $complete$ means Connected for this pair.
+\begin{zed}
+  SIDE ::= east | west \\
+  TAG ::= red | blue \\
+  DISPLAY ::= present | absent \\
+  ROSTER ::= admitted | removed \\
+  PHASE ::= down | comparing | complete \\
+  EVIDENCE ::= clear | conflict
+\end{zed}
+\begin{schema}{Mesh}
+  display : DISPLAY \\ roster : ROSTER \\ phase : PHASE \\
+  session, round : TAG \\
+  rows, cut, copies, confirmed : \power SIDE \\
+  evidence : EVIDENCE \\ bad : 0 \upto 1
+\end{schema}
+\begin{schema}{Init}
+  Mesh'
+\where
+  display' = present \land roster' = admitted \land phase' = down \\
+  session' = red \land round' = red \land evidence' = clear \land bad' = 0 \\
+  rows' = \emptyset \land cut' = \emptyset \land copies' = \emptyset \land confirmed' = \emptyset
+\end{schema}
+The two colours for each identifier distinguish the current value from
+any unequal input. On a change, all retired messages are represented by
+the unequal colour, including duplicates. Production identifiers must be
+fresh. The model checks equality, never numeric ordering or wraparound.
+\begin{schema}{ToggleDisplay}
+  \Delta Mesh
+\where
+  display' = \IF display = present \THEN absent \ELSE present \\
+  roster' = roster \land phase' = phase \\
+  session' = session \land round' = round \land confirmed' = confirmed \\
+  rows' = rows \land cut' = cut \land copies' = copies \land evidence' = evidence \\
+  bad' = \IF roster' = roster \land phase' = phase \THEN bad \ELSE 1
+\end{schema}
+\newpage
+\section*{Consent and session lifetime}
+Removal denotes learning an explicit withdrawal. Only a new introduction
+with fresh consent can readmit this peer. A split leaves the roster intact.
+Both events retire the round while retaining rows and conflict evidence.
+\begin{schema}{Remove}
+  \Delta Mesh
+\where
+  roster = admitted \land display = present \\
+  roster' = removed \land phase' = down \\
+  cut' = \emptyset \land confirmed' = \emptyset \\
+  display' = display \land session' = session \land round' = round \\
+  rows' = rows \land copies' = copies \land evidence' = evidence \land bad' = bad
+\end{schema}
+\begin{schema}{Reintroduce}
+  \Delta Mesh
+\where
+  roster = removed \land display = present \land roster' = admitted \\
+  phase' = phase \land cut' = cut \land confirmed' = confirmed \\
+  display' = display \land session' = session \land round' = round \\
+  rows' = rows \land copies' = copies \land evidence' = evidence \land bad' = bad
+\end{schema}
+\begin{schema}{Split}
+  \Delta Mesh
+\where
+  phase \neq down \land phase' = down \land roster' = roster \\
+  cut' = \emptyset \land confirmed' = \emptyset \\
+  display' = display \land session' = session \land round' = round \\
+  rows' = rows \land copies' = copies \land evidence' = evidence \land bad' = bad
+\end{schema}
+\begin{schema}{Connect}
+  \Delta Mesh
+\where
+  roster = admitted \land phase = down \\
+  session' = \IF session = red \THEN blue \ELSE red \\
+  round' = red \\
+  phase' = comparing \land cut' = rows \land confirmed' = \emptyset \\
+  display' = display \land roster' = roster \land evidence' = evidence \\
+  rows' = rows \land copies' = copies \\
+  bad' = \IF session' \neq session \land phase = down \THEN bad \ELSE 1
+\end{schema}
+\newpage
+\section*{Repair and confirmation}
+An append during comparison leaves the old snapshot in flight. An append
+after completion starts a new comparison immediately. Commit represents
+durable receipt of the missing row from its origin. Acknowledge represents
+receipt of a matching inventory confirmation after that commit.
+\begin{schema}{Append}
+  \Delta Mesh \\ d? : SIDE
+\where
+  d? \notin rows \land rows' = rows \cup \{d?\} \\
+  phase' = \IF phase = complete \THEN comparing \ELSE phase \\
+  cut' = \IF phase = complete \THEN rows' \ELSE cut \\
+  round' = \IF phase = complete \THEN (\IF round = red \THEN blue \ELSE red) \ELSE round \\
+  confirmed' = \IF phase = complete \THEN \emptyset \ELSE confirmed \\
+  display' = display \land roster' = roster \land session' = session \\
+  copies' = copies \land evidence' = evidence \land bad' = bad
+\end{schema}
+\begin{schema}{Commit}
+  \Delta Mesh \\ d? : SIDE \\ s?, t? : TAG
+\where
+  phase = comparing \land evidence = clear \land d? \in cut \setminus copies \\
+  s? = session \land t? = round \\
+  copies' = copies \cup \{d?\} \land confirmed' = confirmed \\
+  rows' = rows \land cut' = cut \land phase' = phase \land evidence' = evidence \\
+  display' = display \land roster' = roster \land session' = session \land round' = round \\
+  bad' = \IF (s?,t?) = (session,round) \THEN bad \ELSE 1
+\end{schema}
+\begin{schema}{Acknowledge}
+  \Delta Mesh \\ d? : SIDE \\ s?, t? : TAG
+\where
+  phase = comparing \land d? \notin confirmed \\
+  s? = session \land t? = round \\
+  d? \notin cut \setminus copies \\
+  confirmed' = confirmed \cup \{d?\} \land copies' = copies \\
+  rows' = rows \land cut' = cut \land phase' = phase \land evidence' = evidence \\
+  display' = display \land roster' = roster \land session' = session \land round' = round \\
+  bad' = \IF (s?,t?) = (session,round) \THEN bad \ELSE 1
+\end{schema}
+\newpage
+\section*{Conflicts and completion}
+A digest mismatch or missing origin row is an independent observation.
+Even two confirmations already in flight cannot override it. Restore
+stands for an administrator verifying historical continuity. It retires
+the link so both sides compare again before reporting success.
+\begin{schema}{DetectConflict}
+  \Delta Mesh
+\where
+  phase = comparing \land evidence = clear \land evidence' = conflict \\
+  phase' = phase \land confirmed' = confirmed \land rows' = rows \land copies' = copies \\
+  display' = display \land roster' = roster \land cut' = cut \\
+  session' = session \land round' = round \land bad' = bad
+\end{schema}
+\begin{schema}{Restore}
+  \Delta Mesh
+\where
+  evidence = conflict \land evidence' = clear \land phase' = down \\
+  confirmed' = \emptyset \land cut' = \emptyset \land rows' = rows \land copies' = copies \\
+  display' = display \land roster' = roster \\
+  session' = session \land round' = round \land bad' = bad
+\end{schema}
+\begin{schema}{Repeat}
+  \Delta Mesh
+\where
+  phase = comparing \land cut \neq rows \land evidence = clear \\
+  round' = \IF round = red \THEN blue \ELSE red \\
+  cut' = rows \land confirmed' = \emptyset \\
+  phase' = phase \land rows' = rows \land copies' = copies \land evidence' = evidence \\
+  display' = display \land roster' = roster \land session' = session \land bad' = bad
+\end{schema}
+\begin{schema}{Finish}
+  \Delta Mesh
+\where
+  phase = comparing \land phase' = complete \\
+  confirmed = SIDE \\
+  cut = rows \\
+  evidence = clear \\
+  confirmed' = confirmed \land rows' = rows \land copies' = copies \land cut' = cut \\
+  display' = display \land roster' = roster \land evidence' = evidence \\
+  session' = session \land round' = round \land bad' = bad
+\end{schema}
+\end{document}

@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# DES-182: check one pair, including races at both confirmation boundaries.
+set -euo pipefail
+ROOT=$(git rev-parse --show-toplevel)
+if [[ -z ${PROBCLI:-} ]]; then
+  PROBCLI=$(command -v probcli) || PROBCLI="$HOME/Applications/ProB/probcli"
+fi
+mkdir -p "$ROOT/.tmp"
+LOG_DIR=$(mktemp -d "$ROOT/.tmp/mesh.XXXXXX")
+echo "Evidence: $LOG_DIR"
+fail() { echo "FAIL: $1" >&2; cat "$2" >&2; exit 1; }
+# shellcheck source=scripts/prob_model_check.sh
+source "$ROOT/scripts/prob_model_check.sh"
+cd "$LOG_DIR"
+cp "$ROOT/docs/specs/room_mesh.tex" mesh.tex
+fuzz -t mesh.tex > mesh.types
+
+# Each SIDE represents one origin's inventory at the peer. No direction
+# can confirm while a row from its snapshot is still missing.
+unsafe='bad=1 or not(copies <: rows) or not(cut <: rows)
+ or (roster=removed & phase/=down)
+ or (phase=down & (confirmed/={} or cut/={}))
+ or not((confirmed /\ cut) <: copies)
+ or (phase=complete & (confirmed/=SIDE or rows/=cut or copies/=rows or evidence/=clear))'
+
+damage() {
+  local name=$1 edit=$2 goal=$3
+  sed "$edit" mesh.tex > "$name.tex"
+  if cmp -s mesh.tex "$name.tex"; then fail "missing mutation: $name" mesh.tex; fi
+  fuzz -t "$name.tex" > "$name.types"
+  check_model 4 "$LOG_DIR/$name.tex" "$name" found "$goal"
+}
+
+damage reusedSession "s/session' = .*session = red .*red /session' = session /" 'bad=1'
+damage displayRevokes "/schema}{ToggleDisplay}/,/end{schema}/s/^  roster' = roster/  roster' = removed/" 'bad=1'
+damage removedDial '/schema}{Connect}/,/end{schema}/s/roster = admitted .*phase = down/phase = down/' 'roster=removed & phase/=down'
+damage lateAck '/schema}{Acknowledge}/,/end{schema}/s/s? = session .*t? = round/t? = round/' 'bad=1'
+damage oldRound '/schema}{Acknowledge}/,/end{schema}/s/s? = session .*t? = round/s? = session/' 'bad=1'
+damage earlyAck '/^  d? .*notin cut /d' 'not((confirmed /\ cut) <: copies)'
+damage staleCut '/^  cut = rows /d' 'phase=complete & rows/=cut'
+damage oneWay '/^  confirmed = SIDE /d' 'phase=complete & confirmed/=SIDE'
+damage ignoreConflict '/^  evidence = clear /d' 'phase=complete & evidence=conflict'
+
+# The fifth check_model argument disables deadlock detection. Pass the
+# unsafe goal through PROB_EXTRA instead so both checks run together.
+PROB_EXTRA=(-goal "$unsafe")
+check_model 4 "$LOG_DIR/mesh.tex" safety-and-deadlock 'not found'
+grep -q 'ALL OPERATIONS COVERED' safety-and-deadlock.log || fail coverage safety-and-deadlock.log
+
+# Also check for a stuck repair when no more environmental events arrive.
+# Keep Restore for conflicts and allow external events after completion.
+awk '
+  /schema}\{(ToggleDisplay|Split|Remove|DetectConflict|Append)}/ { guard=1 }
+  { print }
+  guard && /^\\where/ { print "  phase \\neq comparing \\\\"; guard=0; count++ }
+  END { if (count != 5) exit 1 }
+' mesh.tex > quiet.tex
+fuzz -t quiet.tex > quiet.types
+check_model 4 "$LOG_DIR/quiet.tex" quiet-deadlock 'not found'
+
+# Without Finish, a quiet, fully confirmed pair must deadlock. Require
+# ProB's actual deadlock report, not just a failed process or missing goal.
+sed '/schema}{Finish}/,/end{schema}/d' quiet.tex > stuck.tex
+fuzz -t stuck.tex > stuck.types
+"$PROBCLI" stuck.tex -model_check -p MAXINT 4 > stuck.log 2>&1 || fail 'stuck ProB' stuck.log
+if ! grep -Ei 'deadlock (found|in state)|found deadlock|! *deadlock' stuck.log || [[ $(prob_error_count stuck.log) != 1 ]]; then
+  fail 'expected deadlock without Finish' stuck.log
+fi
+echo 'PASS: deadlock without Finish'
+
+trace() {
+  local name=$1 refused=${2:-} log="$1.trace.log" step count=0
+  cp "${3:-mesh}.tex" "$name.tex"
+  {
+    echo "machine('$name')."
+    echo "'\$initialise_machine'."
+    while read -r step; do echo "$step."; ((count+=1)); done
+  } > "$name.trace"
+  "$PROBCLI" "$name.tex" -t > "$log" 2>&1 || fail "$name replay" "$log"
+  if grep -q safe_read "$log"; then fail "$name malformed" "$log"; fi
+  if [[ -n $refused ]]; then
+    # ProB includes initialisation in the length but excludes it from the replay count.
+    if ! grep -q 'trace_checking_fails' "$log" || ! grep -q "OPERATION:$refused," "$log" ||
+       ! grep -q "replayed $((count-1))/$((count+1)) operations" "$log" || [[ $(prob_error_count "$log") != 1 ]]; then
+      fail "$name expected $refused refusal" "$log"
+    fi
+  else
+    if ! grep -q 'Trace checking successful' "$log" || grep -Eq 'error occurred|Total Errors: [1-9]' "$log"; then
+      fail "$name" "$log"
+    fi
+  fi
+  echo "PASS: $name ${refused:+refused $refused}"
+}
+
+trace recovery <<'TRACE'
+'Append'(east)
+'Connect'
+'Commit'(east,blue,red)
+'ToggleDisplay'
+'Acknowledge'(east,blue,red)
+'Split'
+'Connect'
+'Acknowledge'(east,red,red)
+'Append'(west)
+'Repeat'
+'Commit'(west,red,blue)
+'Acknowledge'(west,red,blue)
+'Acknowledge'(east,red,blue)
+'Finish'
+'ToggleDisplay'
+'Remove'
+'Reintroduce'
+'Connect'
+'Acknowledge'(east,blue,red)
+'Acknowledge'(west,blue,red)
+'DetectConflict'
+'Split'
+'Restore'
+'Connect'
+'Acknowledge'(east,red,red)
+'Acknowledge'(west,red,red)
+'Finish'
+TRACE
+
+trace withdrawn Connect <<'TRACE'
+'Connect'
+'Remove'
+'Connect'
+TRACE
+replacement() {
+  trace "$@" <<'TRACE'
+'Connect'
+'Acknowledge'(east,blue,red)
+'Split'
+'Connect'
+'Acknowledge'(east,blue,red)
+TRACE
+}
+replacement replaced Acknowledge
+replacement unguarded '' lateAck
+trace repeated Acknowledge <<'TRACE'
+'Connect'
+'Acknowledge'(east,blue,red)
+'Append'(west)
+'Repeat'
+'Acknowledge'(east,blue,red)
+TRACE
+trace intervening Finish <<'TRACE'
+'Connect'
+'Acknowledge'(east,blue,red)
+'Acknowledge'(west,blue,red)
+'Append'(east)
+'Finish'
+TRACE
+trace disputed Finish <<'TRACE'
+'Connect'
+'Acknowledge'(east,blue,red)
+'Acknowledge'(west,blue,red)
+'DetectConflict'
+'Finish'
+TRACE
