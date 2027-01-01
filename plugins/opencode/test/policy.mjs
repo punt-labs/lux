@@ -300,9 +300,17 @@ async function terminal(id) {
     console.log('Reload kept Lux connected and restored wake')
     const reloaded = await owners()
     tmux('respawn-pane', '-k', ...standalone)
+    let lastRestart = ''
     await until(async () => {
       const now = await owners()
-      return screen().includes('No scenes') && now.length === 1 && now[0] !== reloaded[0]
+      const ready = screen().includes('No scenes')
+      const retained = now.some((owner) => reloaded.includes(owner))
+      const status = `owners=${now.length} prior=${retained} ready=${ready}`
+      if (status !== lastRestart) {
+        console.log('Restart:', status)
+        lastRestart = status
+      }
+      return ready && now.length === 1 && !retained
     }, 'restart reconnects')
     await until(() => screen().includes('Wake on'), 'restart restores wake')
     await submit('wake-off')

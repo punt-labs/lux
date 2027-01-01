@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { createConnection } from 'node:net'
-import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { basename, join, resolve } from 'node:path'
 import { z } from 'zod'
 import { roster } from '../probe-data.mjs'
 
@@ -11,7 +12,20 @@ export const origin = { terminal: '0a1b2c3d.7', pane: '' }
 export const headers = { 'X-Lux-Origin-Terminal': origin.terminal }
 const repo = resolve(import.meta.dirname, '../../../..')
 const stack = z.object({
-  root: z.string().startsWith('/tmp/lux-demo-'),
+  root: z.string().refine((root) => {
+    // StackLauncher creates a private directory with mkdtemp. Reject links,
+    // traversal and shared directories before using any path from the state.
+    if (resolve(root) !== root || !/^lux-demo-[\w-]+$/.test(basename(root))) {
+      return false
+    }
+    const info = lstatSync(root)
+    return (
+      info.isDirectory() &&
+      info.uid === process.getuid?.() &&
+      (info.mode & 0o077) === 0 &&
+      realpathSync(root) === join(realpathSync(tmpdir()), basename(root))
+    )
+  }),
   display: z.string().min(1),
   hub_port: z.int().positive().max(65535),
 })
