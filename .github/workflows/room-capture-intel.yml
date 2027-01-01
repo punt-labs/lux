@@ -1,0 +1,38 @@
+name: Intel Mac Room capture
+
+on:
+  push:
+    branches: [proof/room-capture-intel]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: macos-15-intel
+    # The pinned imgui-bundle publishes only an ARM wheel for macOS.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Build the locked Display dependencies in the job workspace
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: "3"
+        run: uv sync --locked --extra display
+      - name: Verify native pixels and terminal input on the private runner
+        run: uv run --locked --extra display pytest -m gui tests/display/test_room_capture.py --basetemp="$RUNNER_TEMP/room-proof" --tb=short
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: room-capture-macos-15-intel
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/room-proof/test_private_room_capture0/*.png
+            ${{ runner.temp }}/room-proof/test_private_room_capture0/timing.json
