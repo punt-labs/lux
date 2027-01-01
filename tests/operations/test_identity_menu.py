@@ -83,6 +83,7 @@ def _rig(
         OperationsDeps(
             store,
             spy,
+            rooms="pre_cutover",
             lifecycle=lifecycle,
             clients=clients,
             hub=hub,
@@ -105,9 +106,11 @@ def _rig(
 
 def _sent_entries(ops: Operations) -> list[str]:
     """The labels under every Clients submenu, as the replicator would send them."""
+    listing = ops.list_menus()
+    assert listing.kind == "ok"
     return [
         entry.label
-        for menu in ops.list_menus().menus
+        for menu in listing.menus
         for submenu in menu.items
         if isinstance(submenu, Menu)
         for entry in submenu.items

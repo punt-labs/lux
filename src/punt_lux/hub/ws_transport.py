@@ -21,7 +21,7 @@ from starlette.websockets import WebSocket
 from punt_lux.hub import hub, hub_lifecycle
 from punt_lux.hub.client_calls_instance import hub_client_calls
 from punt_lux.hub.replicator_instance import hub_callback_router
-from punt_lux.hub.ws_listen import HubListenSession
+from punt_lux.hub.ws_listen import HubListenSession, ListenPorts
 from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_headers import ClientHeaders
@@ -98,10 +98,7 @@ class HubListenTransport:
             websocket,
             conn,
             identity,
-            self._hub,
-            self._lifecycle,
-            self._router,
-            self._calls,
+            ListenPorts(self._hub, self._lifecycle, self._router, self._calls),
         )
         await session.run()
 

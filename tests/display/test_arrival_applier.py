@@ -62,8 +62,7 @@ class _Parts:
         self.settings = MagicMock()
         self.addressing = MagicMock()
         self.queries = MagicMock()
-        self.delivery = MagicMock()
-        self.pending = MagicMock()
+        self.outbox = MagicMock()
         self.lifecycle = MagicMock()
         self.install = MagicMock(side_effect=install)
         self.errors: list[tuple[str, str, str]] = []
@@ -73,8 +72,7 @@ class _Parts:
             settings=self.settings,
             addressing=self.addressing,
             queries=self.queries,
-            delivery=self.delivery,
-            pending=self.pending,
+            outbox=self.outbox,
             lifecycle=self.lifecycle,
             install=self.install,
             record_error=lambda sev, msg, ctx: self.errors.append((sev, msg, ctx)),
@@ -179,6 +177,7 @@ class TestADeparture:
         parts.applier.apply(ClientDeparted(_GEN, _HUB_A))
 
         parts.menus.forget_hub.assert_called_once_with(_HUB_A)
+        parts.queries.departed.assert_called_once_with(_GEN)
         parts.addressing.forget_connection.assert_called_once_with(_HUB_A, str(_GEN))
 
     def test_a_client_that_left_before_identifying_retires_no_hub(self) -> None:

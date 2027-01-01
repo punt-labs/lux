@@ -6,6 +6,7 @@ import asyncio
 import os
 import shutil
 import sys
+from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -18,14 +19,14 @@ from punt_lux.display.replica.emit import NoOpEmit
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.tiling.placement import Mode
 from punt_lux.display.tiling.tile_action import MoveToRoom, SwitchRoom
-from punt_lux.hub import hub_display
+from punt_lux.hub import hub, hub_display
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.wire.model import ButtonElement, SceneMessage
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.identity import HubId, HubScopedKey
-from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
+from punt_lux.wire.model.ids import ClientId, ElementId, SceneId, Topic
 from punt_lux.wire.model.interaction import ButtonClicked
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
@@ -38,7 +39,7 @@ from punt_lux_test.scene import BuildScene
 from tests.client.test_ws_e2e import _running_luxd
 from tests.display.inline_connections import feed, identify
 from tests.display.test_frame_origin_rooms import _Imgui
-from tests.e2e.rig import InProcessLoop
+from tests.e2e.rig import InProcessLoop, SyncReplicator
 
 if TYPE_CHECKING:
     from punt_lux.wire.model import Element
@@ -80,6 +81,7 @@ async def _check_rerun(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     monkeypatch.setenv("LUX_TERM_SESSION", _SESSION)
+    monkeypatch.delenv("TMUX", raising=False)
     scripts = Path(sys.executable).parent
     monkeypatch.setenv("PATH", f"{scripts}{os.pathsep}{os.environ['PATH']}")
     assert shutil.which("pytest")
@@ -103,12 +105,12 @@ def test_repair():
     )
     paths = HubPaths()
     paths.prepare()
-    with _running_luxd() as port:
+    with _running_luxd() as port, closing(InProcessLoop.start()) as rig:
         paths.port_path.write_text(str(port))
         client = LuxClient.for_identity(
-            ClientIdentity(kind="app", name=_FRAME, friendly="Build Results")
+            ClientIdentity(kind="app", name=_FRAME, friendly="Build Results"),
+            origin=rig.terminal(_SESSION),
         )
-        rig = InProcessLoop.start()
         applet = await asyncio.create_subprocess_exec(
             str(scripts / "lux-test"),
             "--frame-id",
@@ -123,12 +125,13 @@ def test_repair():
             scene_id = next(
                 s for s in hub_display.live_scene_ids() if s.endswith(_FRAME)
             )
-            rig.push_scene(scene_id, hub_display.scene_roots(scene_id))
+            SyncReplicator(rig).mark_dirty(scene_id)
             button = rig.resolve_replica("rerun-1")
             assert isinstance(button, ButtonElement)
             (tmp_path / "fixed").touch()
             _click(button, scene_id)
             assert len(rig.cross()) == 1
+            assert Topic("build.rerun") in hub.topics_for(client.identity.connection_id)
             await _wait_for_summary(client, "PASSED  |  2 passed")
             assert (tmp_path / "runs").read_text().splitlines() == [
                 "ok",
@@ -142,7 +145,6 @@ def test_repair():
                 applet.kill()
             await applet.wait()
             await client.scene.clear(_FRAME)
-            rig.close()
 
 
 def test_remote_build_tiles_with_its_terminal_and_offers_click_to_its_hub(

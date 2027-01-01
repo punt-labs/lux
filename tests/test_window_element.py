@@ -40,6 +40,7 @@ from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInv
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator, HasChildElements
 from tests.display.inline_connections import feed, identify
+from tests.placed_caller import placed_caller
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -244,6 +245,7 @@ class TestSelfValidation:
 
 
 class TestShowRejectsInvalidWindow:
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_non_positive_size(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -266,6 +268,7 @@ class TestShowRejectsInvalidWindow:
         assert "[window 'w']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_progress_nested_in_window(self, mock_get: MagicMock) -> None:
         client = _mock_client()

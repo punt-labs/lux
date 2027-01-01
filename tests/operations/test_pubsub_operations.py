@@ -28,13 +28,16 @@ from punt_lux.hub.inbox import (
 )
 from punt_lux.hub.menu_event import MENU_TOPIC, MenuSelection
 from punt_lux.hub.menu_presence import MarkMenusSink
+from punt_lux.hub.quarantine_record import QuarantineRecord
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.ports import HubPorts
 from punt_lux.operations.pubsub import PubSubOperations
+from punt_lux.operations.scene_deps import SceneOperationsDeps
+from punt_lux.operations.scenes import SceneOperations
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.elements.text import TextElement
-from punt_lux.wire.model.ids import ElementId, SceneId
+from punt_lux.wire.model.ids import ElementId, SceneId, Topic
 from punt_lux.wire.model.messages.observer import ObserverMessage
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.update import AddElement
@@ -42,6 +45,7 @@ from punt_lux.wire.operations import OpError, PublishRequest
 from punt_lux.wire.operations.pubsub import Received
 from punt_lux.wire.operations.pubsub_acks import Published, Subscribed, Unsubscribed
 from punt_lux.wire.operations.recv_wait import RecvWait
+from tests.operations.test_room_access import PATCH, SHOW, Placement
 from tests.stub_session_inbox import StubSessionInbox
 
 if TYPE_CHECKING:
@@ -75,8 +79,14 @@ def _ports(
     )
 
 
-def _ops() -> PubSubOperations:
-    return PubSubOperations(hub, hub_lifecycle, _ports())
+def _ops(lifecycle: ClientLifecycle = hub_lifecycle) -> PubSubOperations:
+    """Keep the subscriber seated while the test varies transport and timing."""
+    seats = Placement()
+    owner = ConnectionId("anchor-pubsub")
+    seats.seats[Scope.in_process(owner)] = "blue"
+    for host in ("10.0.0.5", "127.0.0.1"):
+        seats.seats[Scope.observed(owner, ClientHost(host))] = "blue"
+    return PubSubOperations(hub, lifecycle, _ports(), seats.access)
 
 
 def _receive(ops: PubSubOperations, scope: Scope, seconds: float = 0.0) -> Received:
@@ -112,6 +122,66 @@ def test_subscribe_publish_receive_roundtrip(scope: Scope) -> None:
     assert received.event.payload == {"id": "b1"}
 
     assert _receive(ops, scope).event is None
+
+
+def test_room_return_discards_queued_event_even_after_resubscribe(scope: Scope) -> None:
+    class Seats(Placement):
+        def revision_for(self, scope: Scope) -> int:
+            return self.serial
+
+    seats = Seats()
+    seats.seats[scope] = "blue"
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(), seats.access)
+    assert isinstance(ops.subscribe("saved", scope=scope), Subscribed)
+    ops.publish("saved", PublishRequest(payload={"old": True}), scope=scope)
+    del seats.seats[scope]
+    seats.serial += 1
+    seats.seats[scope] = "blue"
+    assert isinstance(ops.subscribe("saved", scope=scope), Subscribed)
+    assert _receive(ops, scope).event is None
+    ops.publish("saved", PublishRequest(payload={"fresh": True}), scope=scope)
+    event = _receive(ops, scope).event
+    assert event and event.payload == {"fresh": True}
+
+
+def test_resident_receives_scene_and_quarantine_but_not_after_move(
+    scope: Scope,
+) -> None:
+    p = Placement()
+    p.seats[scope] = "blue"
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(), p.access)
+    scenes = SceneOperations(
+        SceneOperationsDeps(p.store, p, hub_element_factory, hub), p.access
+    )
+    scenes.render(SHOW, scope=scope)
+    sid = p.store.all_scene_ids()[0]
+    ops.subscribe("pressed", scope=scope)
+    ops.subscribe("scene:panel:quarantined", scope=scope)
+    hub.publish(scope.connection_id, Topic("pressed"), {"scene_id": "panel"})
+    assert _receive(ops, scope).event is not None
+    p.store.quarantine(
+        sid, QuarantineRecord(death_count=2, last_death_at=1, render_error="error")
+    )
+    scenes.update("panel", PATCH, scope=scope)
+    event = _receive(ops, scope).event
+    assert event and event.payload["status"] == "quarantined"
+    p.seats[scope] = "gold"
+    assert (
+        hub.publish(scope.connection_id, Topic("pressed"), {"scene_id": "panel"}) == 0
+    )
+    assert isinstance(scenes.update("panel", PATCH, scope=scope), OpError)
+    assert _receive(ops, scope).event is None
+
+
+def test_denied_recv_does_not_take_ordinary_work(scope: Scope) -> None:
+    p = Placement()
+    p.seats[scope] = "blue"
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(), p.access)
+    ops.subscribe("saved", scope=scope)
+    ops.publish("saved", PublishRequest(payload={"page": 1}), scope=scope)
+    del p.seats[scope]
+    assert isinstance(asyncio.run(ops.receive(scope=scope, wait=RecvWait(0))), OpError)
+    assert inbox_depth_for(scope.connection_id) == 1
 
 
 def test_publish_with_no_subscribers_delivers_zero(scope: Scope) -> None:
@@ -634,7 +704,7 @@ def test_a_wait_held_in_its_lease_renewal_never_takes_a_reconnected_sessions_eve
 
     async def scenario() -> object:
         blocker = _BlockingContact()
-        old = PubSubOperations(hub, cast("ClientLifecycle", blocker), _ports())
+        old = _ops(cast("ClientLifecycle", blocker))
         old.subscribe("form.submit", scope=scope)
         blocker.arm()
         wait = asyncio.create_task(_wait_task(old, scope, 5.0))
@@ -665,7 +735,7 @@ def test_a_wait_cancelled_after_it_was_handed_an_event_never_loses_it(
 
     async def scenario() -> list[object]:
         spy = _BlockingContact()
-        ops = PubSubOperations(hub, cast("ClientLifecycle", spy), _ports())
+        ops = _ops(cast("ClientLifecycle", spy))
         ops.subscribe("form.submit", scope=scope)
         first = asyncio.create_task(_wait_task(ops, scope, 30.0))
         await _parked(scope.connection_id)

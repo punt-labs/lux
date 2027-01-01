@@ -12,11 +12,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.expiry_sweep import ExpirySweep
 from punt_lux.hub.liveness import DisplayLiveness
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.hub.replicator_instance import hub_replicator
 
 if TYPE_CHECKING:
+    from punt_lux.hub.expiry_sweep import ExpiryFrames
     from punt_lux.hub.liveness import DisplayLiveness as _Liveness
     from punt_lux.hub.replicator import HubReplicator
 
@@ -46,6 +48,10 @@ class DisplayWorkers:
         """Start the replicator, then the keepalive that guards its connection."""
         self._replicator.start()
         self._liveness.start()
+
+    def expiry(self, frames: ExpiryFrames) -> ExpirySweep:
+        """Route expired frames through the same writer as live updates."""
+        return ExpirySweep(frames, self._replicator)
 
     def stop(self) -> None:
         """Stop the keepalive first, then flush and stop the replicator."""

@@ -113,6 +113,31 @@ def _key(name: str) -> HubScopedKey:
     return HubScopedKey(_HUB, name)
 
 
+def test_launch_uses_the_original_room_and_only_the_writer_loses_its_seat() -> None:
+    desk = _Desk()
+    blue = desk.events[0].value["room"]
+    desk.go(2)
+    for name, seat in (("panel", False), ("browser", True)):
+        msg = SceneMessage(
+            id=name,
+            frame_id=name,
+            launch_seat=seat,
+            frame_room=blue,
+            elements=[TextElement(id="s", content=name)],
+            frame_generation=FrameGeneration(boot="boot", serial=2),
+        )
+        desk.scenes.handle_framed_scene(
+            SceneMessage.from_dict(msg.to_dict()), owner_fd=1, hub=_HUB
+        )
+        desk.render()
+        assert desk.room(name) == 1
+        assert desk.tiles.current_room == 2
+        desk.scenes.minimize(name)
+        desk.render()
+        assert desk.events[-1].value["minimized"]
+        assert desk.events[-1].value["room"] == ("" if seat else blue)
+
+
 def test_only_changed_placements_reach_the_owning_hub() -> None:
     desk = _Desk()
     (initial,) = desk.events

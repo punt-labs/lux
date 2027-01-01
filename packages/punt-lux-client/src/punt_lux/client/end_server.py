@@ -281,7 +281,7 @@ class EndServer:
         push still buffered for it is older than that show and is dropped.
         """
         for frame_id in self._frames.click(callback_id):
-            self._pushes.forget(frame_id)
+            self._pushes.discard_pending(frame_id)
 
     async def serve_request(
         self, service: str, operation: str, payload: Mapping[str, object]

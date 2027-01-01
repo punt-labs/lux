@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.display.tiling.floating_frames import FloatingFrames
 from punt_lux.display.tiling.focus_ring import FocusRing
 from punt_lux.display.tiling.frame_modes import FrameModes
-from punt_lux.display.tiling.frame_port import PlacementSink
 from punt_lux.display.tiling.name_editing import NameEditing
 from punt_lux.display.tiling.neighbour_steps import NeighbourSteps
 from punt_lux.display.tiling.place_memory import PlaceMemory
@@ -179,9 +178,13 @@ class TileLayout:
 
     def placement(self, frame: HubScopedKey) -> Placement:
         """Return how ``frame`` is placed this pass; another Room's is hidden."""
-        if not self._rooms.shows(frame):
+        return self.placement_in(frame, self._rooms.current)
+
+    def placement_in(self, frame: HubScopedKey, room: Room) -> Placement:
+        """Resolve a Room's own selection without visiting it or consuming focus."""
+        if frame not in self._rooms or self._rooms.holding(frame) is not room:
             return Placement.hidden()
-        return self._modes.placement(frame, self.selected, self._rooms.current)
+        return self._modes.placement(frame, self._selected_in(room), room)
 
     def take_focus_request(
         self,
@@ -248,7 +251,7 @@ class TileLayout:
         docked: Sequence[HubScopedKey] = (),
         closed: Collection[HubScopedKey] = (),
         successions: Sequence[tuple[HubScopedKey, HubScopedKey]] = (),
-    ) -> None:
+    ) -> bool:
         """Reconcile with the frames on screen, in arrival order.
 
         A frame that left (lost, closed, docked) leaves its Room and its space
@@ -259,7 +262,7 @@ class TileLayout:
         the Room was empty, or when the person brought it back; otherwise it is
         only marked. One sent from a terminal in another Room joins that one.
         ``docked`` is the dock from left to right. Each of ``successions`` pairs
-        a superseded frame with its successor.
+        a superseded frame with its successor. Return whether a report resurfaced.
         """
         self._rooms.fit(region)
         self._ring.next_pass()
@@ -271,13 +274,13 @@ class TileLayout:
         for gone in [f for f in self._ring.history if f not in live]:
             self._leave(gone, docked=gone in docked)
         was_docked = frozenset(self._memory.docked)
+        docked, returning = self._memory.split_dock(docked, was_docked)
         self._memory.follow_dock(docked, live)
         self.unlooked.undocked(was_docked & live)
-        redocked = self._place(on_screen, was_docked, heirs)
+        redocked = self._place((*on_screen, *returning), was_docked, heirs)
         self._floats.keep_shelved({*docked, *redocked})
         self._ring.inherit(before, successions)
-        if isinstance(self._port, PlacementSink):
-            self._port.reconcile(self._memory)
+        return self._memory.reconcile(returning, self._port)
 
     def _place(
         self,
@@ -290,9 +293,9 @@ class TileLayout:
         for frame in on_screen:
             if frame in self._rooms:
                 continue
-            if not self._memory.holds(frame):
+            if not self._memory.returning(frame, self._port):
                 undocked = frame in was_docked
-                room = self._room_for(frame, undocked=undocked)
+                room = self._memory.destination(frame, self._port, undocked=undocked)
                 if room is None:
                     self._port.dock(frame)
                     redocked.append(frame)
@@ -313,17 +316,6 @@ class TileLayout:
             was_selected = gone == self._selected_in(room)
             self._memory.lose(gone, was_selected=was_selected)
         self._forget(gone)
-
-    def _room_for(self, frame: HubScopedKey, *, undocked: bool) -> Room | None:
-        """Return the Room an arriving ``frame`` with no kept place joins."""
-        if undocked:  # the user's act: it opens where the user is
-            self._memory.moved(frame)
-            return self._rooms.current
-        if isinstance(self._port, PlacementSink):
-            ident = self._port.initial_room(frame)
-            if ident is not None:
-                return next((r for r in self._rooms.all() if r.id == ident), None)
-        return self._rooms.beside(self._port.origin_hosts(frame))
 
     def apply(self, action: LayoutAction) -> tuple[HubScopedKey, ...]:
         """Do what ``action`` asks; ignore what cannot apply.
@@ -358,12 +350,7 @@ class TileLayout:
         Each floating frame is tiled as the float toggle does for the selected one.
         """
         self._user_acted()
-        room = self._rooms.current
-        room.area.end_full()
-        for frame in self._floats:
-            if self._rooms.shows(frame):
-                self._floats.toggle(frame)
-                room.area.insert(frame, self._ring.history)
+        self._floats.tile_current(self._rooms, self._ring.history)
 
     # -- internals -----------------------------------------------------------
 

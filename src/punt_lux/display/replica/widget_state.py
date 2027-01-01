@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any, ClassVar, Self
 
 from punt_lux.display.replica.table_states import TableStates
@@ -213,6 +214,17 @@ class WidgetState:
             for key, value in self._state.items()
             if not key.endswith(self._SESSION_SUFFIXES)
         }
+
+    def for_capture(self) -> Self:
+        """Copy display values and picture views without sharing mutable caches."""
+        captured = type(self)(TableStates())
+        captured._state = {
+            key: deepcopy(value)
+            for key, value in self._state.items()
+            if self._is_observable(key)
+            or key.endswith((self.PICTURE_VIEW_SUFFIX, self.STACKED_SUFFIX))
+        }
+        return captured
 
     def observable_snapshot(self) -> dict[str, WireScalar]:
         """Return steady-state wire values; gesture and commit-queue slots are excluded.

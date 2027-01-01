@@ -181,6 +181,8 @@ class SceneReplica:
             self._departure.of_empty_push(key, msg)
             return
         self._departure.sweep.supersede(msg.frame_id, hub)
+        if not self._book.admit(msg, hub, self):
+            return
         frame = self._book.ensure(msg, owner_fd, hub)
         self._owner_facts.adopt(
             HubScopedKey(frame.hub, frame.frame_id), msg.frame_owner_facts
@@ -315,6 +317,13 @@ class SceneReplica:
             # A renderer cannot see its frame; a stacked one must not fill it.
             state.set(f"frame{state.STACKED_SUFFIX}", self._book.is_stacked(key))
         return state
+
+    def widget_snapshot(self, key: HubScopedKey) -> WidgetState:
+        """Copy one scene's settings without sharing any mutable rendering state."""
+        state = self._widget_state.get(key)
+        snapshot = (state or self.blank_widget_state()).for_capture()
+        snapshot.set(f"frame{snapshot.STACKED_SUFFIX}", self._book.is_stacked(key))
+        return snapshot
 
     def all_widget_snapshots(self) -> dict[str, dict[str, WireScalar]]:
         """Return every tracked scene's curated widget-state snapshot, keyed by id."""

@@ -15,7 +15,11 @@ if TYPE_CHECKING:
 def test_room_status_without_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
     facade = make_facade(display_port=ForbiddenPort())
     monkeypatch.setattr(tools, "OPERATIONS", facade)
-    assert room_status().model_dump(mode="json") == {"room_id": None, "local": []}
+    assert room_status().model_dump(mode="json") == {
+        "room_id": None,
+        "local": [],
+        "remote": [],
+    }
     assert (
         room_status()
         == facade.room_status(scope=tools.scope())

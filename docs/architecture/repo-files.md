@@ -83,7 +83,8 @@ not.
 | `guide.md:12` | The document at the heading on or above line 12, else its top |
 | The home folder, or a file directly in it | Nothing: refused |
 
-- The frame lands in the Room of the terminal that asked, else the Room on screen.
+- The caller needs a Room. The Hub gives Files a one-use permit for that
+  request. A new frame opens in the caller's Room.
 - A frame already open changes its page and gets a dot. It is not moved, undocked,
   raised or focused.
 - A name that is on disk as written wins: `take:3` opens the file `take:3`.
@@ -93,6 +94,9 @@ not.
   names. The tree says when it stops.
 - The folder joins the menu. **Remove from menu** in its frame takes it off;
   closing the frame does not.
+- Once the Hub confirms the page, the open has succeeded. If the menu entry
+  is delayed, Files keeps the page and its history and retries registration.
+  It does not repeat the open.
 
 ### Reading
 
@@ -192,14 +196,14 @@ says why.
 
 | Event | What happens |
 |---|---|
-| Close the frame (×) | It stays closed until the person chooses the menu entry. It reopens on the same file. |
-| Files restarts | Same file, folders and history. |
-| Short outage between Files and the Hub | The Hub still holds the frame. Changes it had not applied are sent again by the client library. |
-| Outage longer than the owned-frame grace (5 minutes by default) | The Hub removes the frame. Files shows it again when it reconnects. |
-| Hub restarts | Files reconnects, adds the menu entries again and shows the frames that were open. |
+| Close the frame (×) | It stays closed. A fresh click on the menu entry reopens the saved file. |
+| Files restarts | Files adds the menu entries again and resumes any frames the Hub still holds. It keeps the saved file, folders and history. |
+| Short outage between Files and the Hub | Files reconnects to the same frames. The client library can finish pending updates to those frames. |
+| Outage longer than the owned-frame grace (5 minutes by default) | The Hub removes the frame. After Files reconnects, click the entry again to reopen it. |
+| Hub restarts | Files reconnects and registers the menu entries again. Each missing frame stays closed until a fresh click or a new authorized open. |
 | Display restarts | The Hub resends the frame. The layout (DES-145) and divider return. Scroll places are lost. |
 | Hub is down | Clicks on the frame do nothing until it returns. |
-| Lux disabled in the checkout, or the folder deleted | The entry and its frame go within a few seconds. |
+| Lux disabled in the checkout, or the folder deleted | The entry and its frame go within a few seconds. Re-enabling restores the entry. Click it to reopen the frame. |
 
 Reconnect delay doubles up to 5 seconds and never gives up (`LuxHubClient`).
 
@@ -271,18 +275,22 @@ never block the lease keepalive and a slow read cannot overwrite a later one.
 
 ### After a reconnect
 
-The client library already re-sends any change the Hub had not applied
-(DES-124 decision 6). After a dropped connection the Hub still holds the frame,
-so Files does nothing more.
+On each connection Files registers its menu entries again. The Hub tells the
+authenticated Files listener which of its own scenes still exist. Files can
+refresh, rename or close those frames. The client library can finish a pending
+update to a surviving frame (DES-124 decision 6).
 
-A frame the Hub had applied is not re-sent by anyone. It is gone after a Hub
-restart, and after an outage longer than the grace period (DES-109). So on
-**every** `on_connect`, Files asks the Hub which of its scenes exist and shows
-the missing ones that the person left open.
+When the Hub restarts or the grace period expires (DES-109), the removed frame
+has no live showing to update. Saved history supplies the page for the next
+open. A fresh menu click supplies the Room and authorizes a new showing.
+A new request to open a path can also create a frame with its own permit.
+Reconnecting alone never recreates a removed frame (DES-124 decision 7).
 
-**This goes beyond DES-124 decision 7**, "A Hub restart restores no owned
-frame." That remains true of Lux. Here the owner shows its frame again, because
-the person left it open and their choice is meant to survive a restart.
+For a path request, Files spends the permit before changing the menu. After
+the Hub accepts the page, Files keeps its browser even if the callback request
+fails or its reply is lost. The next menu check retries the same entry by ID.
+That retry neither resends the page nor reuses the permit. If the frame was
+closed in the meantime, registration leaves it closed.
 
 ### Which checkouts
 
@@ -483,9 +491,12 @@ Also:
 - Enter opens the first filter result, and Escape empties the box.
 - A picture and a source file fill their pane.
 - A linked worktree with only the committed marker has no entry.
-- A frame removed after the grace period is shown again on reconnect.
-- × stays closed across a Files restart. A Hub restart re-shows only open
-  frames.
+- After the grace period or a Hub restart, the menu returns without the removed
+  frame. A fresh click opens the saved page.
+- × stays closed across a Files restart. A frame the Hub kept still responds
+  to clicks.
+- If registration fails after a confirmed open, the page still responds to
+  clicks. Retrying the entry does not repeat the open or reset history.
 - `lux disable` in a worktree leaves the main checkout's entry.
 - A large file and a binary file show their words.
 - A hidden embed is refused for Files and allowed for an agent.

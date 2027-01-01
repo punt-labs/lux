@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Self, final
 
@@ -37,6 +38,30 @@ logger = logging.getLogger(__name__)
 _POLL_SECONDS = 2.0
 
 
+@dataclass(slots=True)
+class _MenuEntry:
+    """Keep a confirmed frame's menu details while registration catches up."""
+
+    _label: str
+    _removable: bool
+    _registered: bool = field(default=False, init=False)
+
+    @property
+    def pending(self) -> bool:
+        """Whether the Hub still owes confirmation of this entry."""
+        return not self._registered
+
+    def matches(self, label: str, browser: RepositoryBrowser) -> bool:
+        """Check whether the title and Remove button still match the frame."""
+        return self._label == label and self._removable == browser.is_removable
+
+    async def register(self, hub: FilesHub, scene_id: str) -> None:
+        """Retry only the idempotent callback registration, never the open."""
+        if self.pending:
+            await hub.register(scene_id, self._label)
+            self._registered = True
+
+
 @final
 class FilesDaemon:
     """One connection to the Hub, routing each click to its checkout's browser.
@@ -50,8 +75,7 @@ class FilesDaemon:
     _discovery: RepositoryDiscovery
     _queue: ClickQueue
     _browsers: dict[str, RepositoryBrowser]  # by scene id
-    # scene id -> the label and removability the Hub was given
-    _registered: dict[str, tuple[str, bool]]
+    _entries: dict[str, _MenuEntry]
     _opening: OpenService
     _is_serving: bool  # the Hub knows this daemon opens paths
     _listening: TroubleLog
@@ -61,6 +85,7 @@ class FilesDaemon:
     __slots__ = (
         "_browsers",
         "_discovery",
+        "_entries",
         "_failing",
         "_hub",
         "_is_serving",
@@ -68,7 +93,6 @@ class FilesDaemon:
         "_offering",
         "_opening",
         "_queue",
-        "_registered",
         "_roots",
         "_syncing",
     )
@@ -83,7 +107,7 @@ class FilesDaemon:
         self._queue = ClickQueue()
         self._opening = OpenService(self._queue, self._open)
         self._is_serving = False
-        self._browsers, self._registered = {}, {}
+        self._browsers, self._entries = {}, {}
         self._listening = TroubleLog(logger, "Listening failed")
         self._offering = TroubleLog(logger, "Opening paths is not offered")
         self._syncing = TroubleLog(logger, "Menu and frames not up to date")
@@ -145,7 +169,10 @@ class FilesDaemon:
 
     async def _rejoin(self) -> None:
         """Register again: a Hub just joined may hold no entry and no frame."""
-        self._registered.clear()
+        # A confirmed show waiting only for its callback must not be sent again.
+        self._entries = {
+            sid: entry for sid, entry in self._entries.items() if entry.pending
+        }
         self._is_serving = False
         self._discovery.look_again()
         await self._poll()
@@ -171,7 +198,7 @@ class FilesDaemon:
         wanted = roots.entries
         # What cannot be read is left exactly as it is until it can be told.
         live = await self._hub.scenes()
-        held = self._browsers.keys() | self._registered.keys() | live
+        held = self._browsers.keys() | self._entries.keys() | live
         # Until the opened roots are read, one of them may look unwanted.
         for gone in held - set(wanted) if roots.is_complete else ():
             await self._alone(self._trouble(gone), partial(self._drop, gone))
@@ -210,7 +237,7 @@ class FilesDaemon:
     async def _drop(self, scene_id: str) -> None:
         await self._hub.forget(scene_id)
         await self._hub.unregister(scene_id)
-        self._registered.pop(scene_id, None)
+        self._entries.pop(scene_id, None)
         self._browsers.pop(scene_id, None)
 
     async def _serve(
@@ -218,23 +245,23 @@ class FilesDaemon:
     ) -> None:
         """Keep one checkout's entry and frame right.
 
-        A newly listed or renamed checkout gets its entry, and its frame is
-        shown if the person left it open or the Hub still holds it.
+        A newly listed or renamed checkout gets its entry. Only a frame the
+        Hub still holds can be refreshed without a new click or permit.
         """
         browser = self._browser(scene_id, entry)
         browser.rename(entry.label)
         if is_live:
             await asyncio.to_thread(browser.hold)
         await asyncio.to_thread(browser.flush)
-        listed = (entry.label, browser.is_removable)
-        if self._registered.get(scene_id) == listed:
+        held = self._entries.get(scene_id)
+        if held and held.matches(entry.label, browser):
+            await held.register(self._hub, scene_id)
             return
-        await self._hub.register(scene_id, entry.label)
-        if browser.is_open or (is_live and not browser.is_closed):
-            if not is_live:
-                await self._hub.forget(scene_id)
+        listed = _MenuEntry(entry.label, browser.is_removable)
+        await listed.register(self._hub, scene_id)
+        if is_live and not browser.is_closed:
             await self._show(browser)
-        self._registered[scene_id] = listed
+        self._entries[scene_id] = listed
 
     def _browser(self, scene_id: str, entry: CheckoutEntry) -> RepositoryBrowser:
         if scene_id not in self._browsers:
@@ -264,7 +291,7 @@ class FilesDaemon:
         roots = await asyncio.to_thread(self._roots.read, frozenset({target.root}))
         scene_id = RepositoryBrowser.scene_id_for(target.root)
         entry = roots.entries[scene_id]
-        is_listed = scene_id in self._registered
+        is_listed = scene_id in self._entries
         browser = self._browser(scene_id, entry)
         browser.rename(entry.label)
         browser.offer_removal(is_removable=scene_id in roots.only_opened)
@@ -277,8 +304,15 @@ class FilesDaemon:
             raise
         except HubRefusedError as error:
             await asyncio.to_thread(browser.return_to, before)
-            undo = partial(self._retract, browser, is_listed=is_listed)
-            await self._alone(self._trouble(scene_id), undo)
+            if not OpenService.permit():
+                undo = partial(self._retract, browser, is_listed=is_listed)
+                await self._alone(self._trouble(scene_id), undo)
+            elif not is_listed:
+                self._browsers.pop(scene_id, None)
+            elif browser.is_open and scene_id in await self._hub.scenes():
+                # A local refusal can still explain itself on the earlier page.
+                # Use the original permit; a spent or stale one cannot repaint.
+                await self._show_again(browser)
             raise OpenRefusedError.unshown() from error
 
     async def _present(
@@ -289,11 +323,26 @@ class FilesDaemon:
         origin: TerminalOrigin,
     ) -> Arrival:
         scene_id = browser.scene_id
+        scoped = OpenService.permit() is not None
         live = scene_id in await self._hub.scenes()
         is_on_screen = live and not browser.is_closed
         arrival = await asyncio.to_thread(browser.open_at, target)
-        await self._hub.register(scene_id, label)
-        self._registered[scene_id] = (label, browser.is_removable)
+        entry = _MenuEntry(label, browser.is_removable)
+        if scoped:
+            # Spend the permit before any menu mutation. A stale request may
+            # neither remove an old window nor repaint it on failure.
+            await self._show(
+                browser, origin, landing=arrival.landing, is_worth_a_look=is_on_screen
+            )
+            # The Hub has committed the page. Retain its browser even if the
+            # listener drops before the callback registration is acknowledged.
+            self._entries[scene_id] = entry
+            await self._alone(
+                self._trouble(scene_id), partial(entry.register, self._hub, scene_id)
+            )
+            return arrival
+        await entry.register(self._hub, scene_id)
+        self._entries[scene_id] = entry
         if not is_on_screen:
             # Never shown, or closed: removing first lets the show open it.
             await self._hub.forget(scene_id)

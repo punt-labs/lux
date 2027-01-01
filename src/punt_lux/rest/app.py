@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 
 from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.rest.identity import RestCaller
+from punt_lux.rest.reports import report_router
 from punt_lux.rest.route_deps import RouteDeps
 from punt_lux.rest.routers import RestRouters
 from punt_lux.rest.status import HttpErrorMap
@@ -56,14 +57,16 @@ class RestSurface:
         deps = RouteDeps(ops, HttpErrorMap())
         self._caller = RestCaller(ops, deps.errors)
         self._errors = deps.errors
-        self._routers = RestRouters(ops, deps).all
+        self._routers = (*RestRouters(ops, deps).all, report_router(ops))
         return self
 
     @classmethod
     def for_hub(cls) -> Self:
         """Wire the surface over the facade the Hub singletons compose."""
         HubComposition.bind_client_details()
-        return cls(HubComposition.operations())
+        ops = HubComposition.operations()
+        ops.reports.restore()
+        return cls(ops)
 
     @property
     def routers(self) -> tuple[APIRouter, ...]:

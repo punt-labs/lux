@@ -88,6 +88,9 @@ class WireMenuDecoder:
         """
 
         def activate() -> None:
+            value = {"menu": target.menu_label, "item": target.item_label}
+            if room := handlers.click_room():
+                value["room"] = room
             if target.frame_id is not None:
                 handlers.raise_frame(target.frame_id, handlers.hub)
             handlers.emit(
@@ -95,7 +98,7 @@ class WireMenuDecoder:
                     element_id=target.item_id,
                     action="menu",
                     ts=time.time(),
-                    value={"menu": target.menu_label, "item": target.item_label},
+                    value=value,
                     hub_token=handlers.hub.wire_token,
                 )
             )

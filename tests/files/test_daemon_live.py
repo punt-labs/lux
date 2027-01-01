@@ -6,10 +6,33 @@ import time
 
 import pytest
 
+from punt_lux.hub import hub_display
 from tests.files.rig import files_rig
 from tests.live_luxd import until
 
 pytestmark = pytest.mark.integration
+
+
+def test_one_provider_keeps_two_window_assignments_across_menu_clicks() -> None:
+    with files_rig() as rig:
+        rig.enable_another("docs")
+        rig.choose_entry(room="a" * 32)
+        rig.choose_entry("docs", room="b" * 32)
+        until(lambda: rig.scene_of("demo-repo") is not None)
+        until(lambda: rig.scene_of("docs") is not None)
+        first, second = rig.scene_of("demo-repo"), rig.scene_of("docs")
+        assert first and second
+        frames = hub_display.frames
+        original = frames.presentation_for(first), frames.presentation_for(second)
+        assert rig.room_of("demo-repo") == "a" * 32
+        assert rig.room_of("docs") == "b" * 32
+        # A second click on a live checkout must not move its window.
+        rig.choose_entry("docs", room="a" * 32)
+        rig.choose_entry(room="b" * 32)
+        until(lambda: frames.presentation_for(first) is not original[0])
+        until(lambda: frames.presentation_for(second) is not original[1])
+        assert rig.room_of("demo-repo") == "a" * 32
+        assert rig.room_of("docs") == "b" * 32
 
 
 def test_the_entry_shows_the_readme_and_its_link_shows_the_guide() -> None:
@@ -79,7 +102,7 @@ def test_an_open_frame_stays_on_its_file_across_a_daemon_restart() -> None:
         until(lambda: rig.answers_back())
 
 
-def test_disabling_removes_entry_and_frame_and_enabling_restores_them() -> None:
+def test_reenabling_restores_the_entry_and_a_click_reopens_the_frame() -> None:
     with files_rig() as rig:
         rig.choose_entry()
         until(lambda: rig.shows("page:README.md"))
@@ -89,6 +112,8 @@ def test_disabling_removes_entry_and_frame_and_enabling_restores_them() -> None:
         rig.enable()
 
         until(rig.has_entry)
+        assert rig.scene() is None
+        rig.choose_entry()
         until(lambda: rig.shows("page:README.md"))
 
 

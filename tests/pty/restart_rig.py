@@ -26,11 +26,13 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple, Protocol, Self, final
 
+from punt_lux.client.end_server import EndServer
 from punt_lux.client.facade import LuxClient
+from punt_lux.pty.maintenance_client import MaintenanceClient
+from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.terminal_scenes import TerminalScenes
 from punt_lux.terminal.snapshot import snapshot_version
-from punt_lux.wire.model.client_identity import ClientIdentity
-from punt_lux.wire.operations import OpError
+from punt_lux.wire.operations import OpError, SceneList
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.new_request import NewRequest
@@ -310,6 +312,7 @@ class Sandbox:
             if not key.startswith("LUX_")
         }
         environment["HOME"] = str(self._root)
+        environment["XDG_RUNTIME_DIR"] = str(self._root)
         environment["LUX_SOCKET"] = str(self.display_socket)
         if hostname is not None:
             environment[HOSTNAME_ENVIRONMENT] = hostname
@@ -911,23 +914,46 @@ def reap_all(owners: Iterable[Reapable]) -> ReapReport:
 class HubWindows:
     """The terminal windows and sessions a running Hub holds, read over REST."""
 
-    _client: LuxClient
+    _clients: tuple[LuxClient, ...]
     _scenes: TerminalScenes
-    __slots__ = ("_client", "_scenes")
+    __slots__ = ("_clients", "_scenes")
 
-    def __new__(cls) -> Self:
-        """Observe the Hub whose state directory ``HOME`` names."""
+    def __new__(
+        cls, listening: Path, *others: Path, hosts: tuple[str, ...] = ()
+    ) -> Self:
+        """Read each named service's own inventory, including any simulated hosts."""
         self = super().__new__(cls)
-        self._client = LuxClient.for_identity(
-            ClientIdentity(kind="cli", name="restart-observer", repo="/restart")
+        self._clients = tuple(
+            client
+            for path in (listening, *others)
+            for client in cls._observers(path, hosts)
         )
         self._scenes = TerminalScenes()
         return self
 
+    @staticmethod
+    def _observers(listening: Path, hosts: tuple[str, ...]) -> Iterable[LuxClient]:
+        """Use the helper's socket identity and the current Hub's maintenance key."""
+        local = TerminalClients(EndServer(None), listening).client()
+        yield local
+        for host in hosts:
+            if host != local.identity.host:
+                identity = local.identity.model_copy(update={"host": host})
+                yield MaintenanceClient.connect(identity)
+
+    async def _inventory(self) -> SceneList:
+        """Read each test helper's windows without renewing its lease."""
+        results = await asyncio.gather(*(c.scene.ls() for c in self._clients))
+        windows = SceneList(scenes=[], frames=[])
+        for result in results:
+            assert not isinstance(result, OpError), result
+            windows.scenes.extend(result.scenes)
+            windows.frames.extend(result.frames)
+        return windows
+
     def sessions(self) -> frozenset[str]:
         """Return the session ids of the terminal windows the Hub holds."""
-        result = asyncio.run(self._client.scene.ls())
-        assert not isinstance(result, OpError), result
+        result = asyncio.run(self._inventory())
         return frozenset(
             self._scenes.session_of(scene.local_id)
             for scene in result.scenes
@@ -936,8 +962,7 @@ class HubWindows:
 
     def titles(self) -> list[str]:
         """Return the title of every terminal window frame the Hub holds."""
-        result = asyncio.run(self._client.scene.ls())
-        assert not isinstance(result, OpError), result
+        result = asyncio.run(self._inventory())
         terminal = {
             scene.scene_id
             for scene in result.scenes
@@ -955,8 +980,7 @@ class HubWindows:
         The owner is the helper session that wrote the window, so this is the
         identity of the helper that actually opened it.
         """
-        result = asyncio.run(self._client.scene.ls())
-        assert not isinstance(result, OpError), result
+        result = asyncio.run(self._inventory())
         return frozenset(
             owner.identity.host
             for scene in result.scenes

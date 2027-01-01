@@ -15,6 +15,7 @@ from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.stream.attach import AttachRequest
 from punt_lux.wire.stream.control_fields import ControlError
+from tests.placed_caller import placed_caller
 
 
 def test_terminal_round_trip_keeps_every_public_property() -> None:
@@ -71,6 +72,7 @@ def test_terminal_wire_without_a_session_is_refused_by_name() -> None:
         TerminalElement.from_dict({"kind": "terminal", "id": "shell"})
 
 
+@placed_caller()
 def test_show_refuses_a_terminal_without_a_session() -> None:
     with (
         patch.object(peripherals.require(DISPLAY), "asks") as asks,
@@ -100,6 +102,7 @@ def test_valid_terminal_validates_and_renders() -> None:
     renderer.paint.assert_called_once_with()
 
 
+@placed_caller()
 def test_show_skips_rendering_a_malformed_terminal_placement() -> None:
     renderer = Mock()
     elem = TerminalElement(
@@ -123,6 +126,7 @@ def test_show_skips_rendering_a_malformed_terminal_placement() -> None:
     renderer.paint.assert_not_called()
 
 
+@placed_caller()
 def test_show_rejects_a_malformed_terminal_wire_before_submission() -> None:
     with (
         patch.object(peripherals.require(DISPLAY), "asks") as asks,

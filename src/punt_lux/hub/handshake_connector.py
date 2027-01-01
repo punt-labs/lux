@@ -24,6 +24,7 @@ from punt_lux.hub.handshake_outcome import (
     HandshakeResult,
 )
 from punt_lux.hub.hub_instance import HubInstance
+from punt_lux.hub.mesh.roster_handoff import RosterSession
 from punt_lux.hub.ready_handshake import ReadyHandshake
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.kernel.send_timeout import set_send_timeout
@@ -118,33 +119,45 @@ class HandshakeConnector:
             ValueError: If the Ready frame is malformed.
         """
         ready = ReadyHandshake.receive(sock, endpoint, connect_timeout)
-        sent_connect = self._send_identity(sock)
-        logger.info("Connected to display at %s (protocol %s)", endpoint, ready.version)
-        return HandshakeResult(
-            sock=sock, endpoint=endpoint, ready=ready, sent_connect=sent_connect
-        )
-
-    def _send_identity(self, sock: socket.socket) -> bool:
-        """Send this connection's declared identity as frame 1; whether it has one."""
-        if not self._name:
-            return False
         try:
-            with TLS_CALL:
-                send_message(sock, self._connect_message(self._name), seq=1)
+            mesh = self._send_identity(sock) if self._name else None
         except (OSError, ValueError) as exc:
             sock.close()
             err = f"ConnectMessage failed after handshake: {exc}"
             raise DisplayNotConnectedError(err) from exc
-        return True
-
-    def _connect_message(self, name: str) -> ConnectMessage:
-        """Build this connection's declared identity, HubId included."""
-        instance_id = (
-            HubInstance(HubPaths().dir).instance_id() if self._kind == "hub" else ""
+        logger.info("Connected to display at %s (protocol %s)", endpoint, ready.version)
+        return HandshakeResult(
+            sock=sock,
+            endpoint=endpoint,
+            ready=ready,
+            sent_connect=bool(self._name),
+            mesh=mesh,
         )
+
+    def _send_identity(self, sock: socket.socket) -> RosterSession | None:
+        """Send the identity and retain only an explicitly advertised mesh session."""
+        instance_id = ""
+        mesh = None
+        if self._kind == "hub":
+            directory = HubPaths().dir
+            instance_id = HubInstance(directory).instance_id()
+            if instance_id:
+                mesh = RosterSession.open(
+                    sock, directory, instance_id, HubId.current().hostname
+                )
+        connect = self._connect_message(instance_id, mesh)
+        with TLS_CALL:
+            send_message(sock, connect, seq=1)
+        return mesh
+
+    def _connect_message(
+        self, instance_id: str, mesh: RosterSession | None
+    ) -> ConnectMessage:
+        """Build the declaration only after a compatible greeting."""
         return ConnectMessage(
-            name=name,
+            name=self._name or "",
             kind=self._kind,
             hub_id=self._hub_token,
             hub_instance_id=instance_id,
+            mesh=mesh.declaration if mesh else None,
         )

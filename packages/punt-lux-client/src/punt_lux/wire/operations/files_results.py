@@ -4,7 +4,21 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
-__all__ = ["FilesOpened"]
+__all__ = ["FilesCheckouts", "FilesOpened", "FilesScenes"]
+
+
+class FilesScenes(BaseModel):
+    """Only this provider's live local scene identifiers."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    scene_ids: tuple[str, ...]
+
+
+class FilesCheckouts(BaseModel):
+    """Approved local checkout roots, without client or Room information."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    roots: tuple[str, ...]
 
 
 class FilesOpened(BaseModel):

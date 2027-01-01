@@ -9,6 +9,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
     from punt_lux.display.tiling.place_memory import PlaceMemory
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
@@ -24,6 +25,13 @@ class PlacementSink(Protocol):
 
     def initial_room(self, frame: HubScopedKey) -> str | None:
         """Return the Hub's creation-time assignment for an arriving window."""
+
+    def generation(self, frame: HubScopedKey) -> FrameGeneration:
+        """Identify the showing that arrived."""
+        ...
+
+    def restore(self, frame: HubScopedKey) -> None:
+        """Restore saved visibility without issuing a user raise."""
 
 
 class FramePort(Protocol):

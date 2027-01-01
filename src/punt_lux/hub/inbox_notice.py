@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Protocol, Self, final
 
 from punt_lux.wire.model.messages.inbox_checkpoint import InboxCheckpoint
 from punt_lux.wire.model.messages.inbox_frame import InboxFrame
@@ -14,6 +14,12 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.messages.listen import ServerFrame
 
 __all__ = ["InboxNotice"]
+
+
+class _NoticeQueue(Protocol):
+    """A listener queue can also carry work private to its writer."""
+
+    def put_nowait(self, item: ServerFrame | InboxNotice, /) -> None: ...
 
 
 @final
@@ -38,7 +44,7 @@ class InboxNotice:
     )
     _rearm: bool
     _loop: asyncio.AbstractEventLoop
-    _outbound: asyncio.Queue[ServerFrame | InboxNotice]
+    _outbound: _NoticeQueue
     _announced: bool
     _pending: bool
     _queued: bool
@@ -48,7 +54,7 @@ class InboxNotice:
 
     def __new__(
         cls,
-        outbound: asyncio.Queue[ServerFrame | InboxNotice],
+        outbound: _NoticeQueue,
         # None keeps one notice per burst until the backlog drains.
         on_read: Callable[[], None] | None = None,
     ) -> Self:

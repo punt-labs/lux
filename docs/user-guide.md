@@ -129,6 +129,20 @@ tiled or floating frame is in one Room; the dock is shared by all of them.
 As with the other shortcuts, the Room keys do nothing while you are typing in a
 text field; click the Room's number instead.
 
+### See who supplied a frame
+
+In a Lux terminal, run `lux frame ls`. Each frame's `provenance` shows its
+host, client and project when known. An unattended report has `passive: true`.
+The Hub records the source when it accepts the frame. Changing its title or
+data does not change the source.
+
+To read a table from another client's panel, use
+[`lux frame ls` and `lux frame inspect`](reference.md#read-a-room) in a Lux
+terminal. Both clients must share a Room on the same Hub. Switching the
+Room on screen leaves the terminal's Room unchanged. Docking the terminal
+removes its access. Docking a separate output panel keeps that panel
+readable in its assigned Room.
+
 ### After a Restart
 
 Restart the window and every frame returns to its own Room and place: tiled
@@ -142,8 +156,8 @@ its place; Lux keeps the 64 most recently lost.
 
 Full screen is not saved. The layout is kept in `~/.punt-labs/lux/rooms.json`,
 which Lux writes and you need not edit. If Lux cannot read it, it renames it to
-`rooms.json.unread`, starts with a fresh layout and reports it in
-`lux error ls`. If saving fails, Lux keeps trying and reports that too.
+`rooms.json.unread` and starts with a fresh layout. If saving fails, Lux keeps
+trying. The Display records both errors locally.
 
 ## Tiled Frames and Their Names
 
@@ -206,7 +220,7 @@ shows or hides the names in the frame borders; both are on by default.
 **Lux ▸ Fonts** restyles the menus, tables, buttons and markdown. **Interface**
 chooses Inter (the default) or the system sans: San Francisco on macOS, DejaVu
 Sans or Noto Sans on Linux. A typeface this computer does not have is dim. If a
-typeface cannot be read, Lux keeps the one in use and `lux error ls` says why.
+typeface cannot be read, Lux keeps the one in use and records the error locally.
 **Interface size** shows the size and has **Larger**, **Smaller** (one point
 each) and **Reset**, and stays open so you can click again. The menus take the new
 size when they close. Bars and spacing grow and shrink with the text. A floating
@@ -217,7 +231,7 @@ Terminal chooses JetBrains Mono (the default), Inconsolata or the system
 monospace: Menlo on macOS, and on Linux the font that
 `fc-match monospace:scalable=true:variable=false` names. If fc-match is missing or
 fails, System monospace is dim until the window restarts; if it was your saved
-choice, `lux error ls` says what went wrong. Terminal size starts at 13 pt on macOS
+choice, the Display records the failure. Terminal size starts at 13 pt on macOS
 and 12 pt on Linux. The same size looks nearly the same in each typeface. A change
 shows at once in every open terminal. The frame keeps its size, so it holds more or
 fewer rows and columns; the program inside is told and keeps running.
@@ -248,12 +262,12 @@ effect after `lux display restart`. Saving a choice rewrites the file: it is rea
 again first, so your edits are kept and only choices not yet saved are laid over
 them. Keys Lux does not know are kept, comments are not.
 
-`lux error ls` reports a value Lux cannot use (that setting takes its default),
+The Display records a value Lux cannot use (that setting takes its default),
 a key that is not a setting (it has no effect),
 and a file it cannot read (every setting takes its default). A file that does not
 parse at the next save is renamed to `display.toml.unread` (then
 `display.toml.unread.1`, and so on) before a new one is written, and
-`lux error ls` reports that too, naming the new file. If saving fails,
+the Display records the new file name. If saving fails,
 the change still applies and Lux keeps trying; a restart before it succeeds may
 bring the earlier choice back.
 
@@ -344,8 +358,10 @@ start with `.` are left out. Files never reads outside the repository. When it
 cannot open something, a line above the document says why and you stay where you
 were.
 
-Closing the frame keeps it closed until you choose the entry again, which opens the
-same file. A frame you leave open comes back after a restart.
+Closing the frame keeps it closed. Choose its menu entry again to return to the
+saved file. If Files restarts while the Hub still holds the frame, you can keep
+using it. If the Hub restarts or removes the frame during a long outage, Files
+puts the entry back in the menu. Click it to reopen the frame in your Room.
 
 Lux installs Files as a login service. `lux-files uninstall` turns it off and keeps
 it off when Lux is upgraded; `lux-files install` turns it back on.
@@ -708,7 +724,7 @@ moves the frame instead. Give `to-room-1` to `to-room-10` other keys, such as
 
 **Restart the Display after editing the file** (`lux display restart`). An
 entry Lux cannot use, such as an unknown action or a chord another action
-already has, is listed by `lux error ls`, and that action keeps its shortcut.
+already has, leaves the action's shortcut unchanged. The Display records the error.
 
 ## When Something Looks Wrong
 
@@ -717,7 +733,7 @@ already has, is listed by `lux error ls`, and that action keeps its shortcut.
 | Nothing appears when the agent shows something | `lux status`, then `lux doctor`. `lux display link` shows whether a window is connected, which Hub it checked, and the retry delay if disconnected. |
 | The window is slow or jerky | `lux display perf` reports, for the last 60 seconds: frames drawn, the 50th, 95th and 99th percentile and longest time between frames, slow frames, the share of active time at or under 20 ms per frame, the share of time idle, and frames per second. `--json` prints the same as JSON. |
 | A frame shows something unexpected | Ask the agent to inspect it, or run `lux scene inspect <scene>` or `lux display screenshot`. |
-| A click seems to do nothing | `lux event ls` lists recent clicks and value changes; `lux error ls` lists recent errors. |
+| A click seems to do nothing | Run `lux display state` to check your widget values and `lux scene inspect <scene>` to check the stored scene. The Display cannot attribute its event and error histories to a Room, so `lux event ls` and `lux error ls` are unavailable. |
 | An install command says it cannot find a `luxd-hub`, `luxd-display` or `luxd-pty` binary | Lux looks in `~/.local/bin`, then on your PATH. If you installed Lux with Homebrew, check that `brew --prefix` followed by `/bin` is on your PATH, then run the command again. |
 | On a Mac, Lux is missing from `Applications`, or the Dock calls it python | `lux display restart` puts the app back, or says why it cannot. |
 | The window or background service is stuck | `lux display restart` or `lux hub restart`. Each waits until the new process is ready and reports why if it is not. |

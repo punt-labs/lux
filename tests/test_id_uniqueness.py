@@ -20,6 +20,8 @@ from fastmcp.exceptions import ToolError
 from punt_lux.hub import hub_display
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.tools import show
+from punt_lux.tools.tools import scope
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements import (
     CollapsingHeaderElement,
     GroupElement,
@@ -31,6 +33,7 @@ from punt_lux.wire.model.elements import (
 from punt_lux.wire.model.error import DuplicateIdError
 from punt_lux.wire.model.id_uniqueness import DuplicateIdScanner
 from punt_lux.wire.model.ids import ElementId, SceneId
+from tests.placed_caller import placed_caller
 
 _SCENE = SceneId("id-uniqueness-scene")
 
@@ -157,7 +160,14 @@ class TestDuplicateIdScanner:
 # -- show() refuses to render a colliding tree ------------------------------
 
 
+def _assert_uninstalled(scene: str) -> None:
+    scoped = ConnectionScopedId.compose(scope().connection_id, scene)
+    assert hub_display.scene_roots(SceneId(scoped)) == []
+    assert hub_display.scene_roots(SceneId(scene)) == []
+
+
 class TestShowRejectsDuplicateIds:
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_root_id_reused_as_child(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -181,8 +191,9 @@ class TestShowRejectsDuplicateIds:
         assert "duplicate element id 'dup'" in result
         assert "unique" in result
         client.show.assert_not_called()
-        assert hub_display.scene_roots(SceneId(scene)) == []
+        _assert_uninstalled(scene)
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_two_roots_sharing_an_id(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -200,7 +211,7 @@ class TestShowRejectsDuplicateIds:
         assert result.startswith("error: scene not rendered")
         assert "duplicate element id 'x'" in result
         client.show.assert_not_called()
-        assert hub_display.scene_roots(SceneId(scene)) == []
+        _assert_uninstalled(scene)
 
 
 def _assert_show_rejects_dup(
@@ -214,12 +225,13 @@ def _assert_show_rejects_dup(
     assert f"duplicate element id '{dup_id}'" in result
     assert "unique" in result
     client.show.assert_not_called()
-    assert hub_display.scene_roots(SceneId(scene)) == []
+    _assert_uninstalled(scene)
 
 
 class TestShowRejectsNestedDuplicates:
     """A duplicate buried in every child-bearing container is rejected."""
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_dup_in_abc_tab_bar_tab(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -246,6 +258,7 @@ class TestShowRejectsNestedDuplicates:
             "dup",
         )
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_dup_in_tab_bar_tab(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -276,6 +289,7 @@ class TestShowRejectsNestedDuplicates:
             "dup",
         )
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_dup_in_collapsing_header(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -297,6 +311,7 @@ class TestShowRejectsNestedDuplicates:
             "dup",
         )
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_dup_across_nested_groups(self, mock_get: MagicMock) -> None:
         client = _mock_client()

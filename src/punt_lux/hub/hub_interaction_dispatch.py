@@ -134,12 +134,17 @@ class HubInteractionDispatch:
         from punt_lux.hub.element_invocation_resolver import (
             ElementInvocationResolver,
         )
+        from punt_lux.hub.launched_controls import ControlSource
         from punt_lux.hub.replicator_instance import hub_replicator
         from punt_lux.wire.model.ids import ClientId
         from punt_lux.wire.model.interaction_errors import InteractionError
 
         # A concurrent show or patch must not retire a validated target before fire.
         with hub_display.write_lock():
+            if msg.action == "path_clicked" and not hub_display.rooms.accepts(
+                msg.received_on
+            ):
+                return
             resolved = ElementInvocationResolver(hub_display).resolve(msg)
             if resolved is None:
                 return
@@ -155,7 +160,8 @@ class HubInteractionDispatch:
             except InteractionError as exc:
                 HubInteractionDispatch._refuse(msg, resolved.scene_id, exc)
                 return
-            resolved.fire(event, hub_display.write_seam.transaction())
+            with ControlSource(resolved, msg.received_on).firing():
+                resolved.fire(event, hub_display.write_seam.transaction())
         # A handler may have mutated the scene; the replicator (the sole display
         # writer) resends it. mark_dirty is queue-only, so a click never blocks.
         hub_replicator.mark_dirty(resolved.scene_id)
@@ -202,7 +208,7 @@ class HubInteractionDispatch:
             logger.info("malformed menu leaf id=%r; ignoring", msg.element_id)
             return
         landed = (
-            HubInteractionDispatch._answer_callback(leaf)
+            HubInteractionDispatch._answer_callback(leaf, msg)
             if leaf.kind == "callback"
             else HubInteractionDispatch._deliver_menu_item(leaf, msg.value)
         )
@@ -211,13 +217,14 @@ class HubInteractionDispatch:
             hub_replicator.mark_menus()
 
     @staticmethod
-    def _answer_callback(leaf: MenuLeaf) -> bool:
+    def _answer_callback(leaf: MenuLeaf, msg: RemoteEventHandlerInvocation) -> bool:
         """Answer a ``callback``-kind leaf; say whether it landed.
 
         The Hub's own Details command is answered here; every other callback routes
         to its owning live session's hold. A departed session or an unregistered
         callback is not ``routed`` and the caller re-pushes.
         """
+        from punt_lux.hub import hub_display
         from punt_lux.hub.details_instance import hub_client_details
         from punt_lux.hub.replicator_instance import hub_callback_router
         from punt_lux.wire.model.session_callback import CallbackInvocation
@@ -226,6 +233,18 @@ class HubInteractionDispatch:
         if invocation.is_details:
             hub_client_details.run(invocation.connection_id)
             return True
+        match msg.value:
+            case {"room": str() as room}:
+                key = hub_display.launches.issue(
+                    leaf.connection_id, room, leaf.local_id, received_on=msg.received_on
+                )
+                if not key:
+                    return False
+                invocation = CallbackInvocation(leaf.connection_id, leaf.local_id, key)
+            case {"room": _}:
+                return False
+            case _:
+                pass  # An ordinary callback still requires its registered visit.
         return hub_callback_router.route(invocation) == "routed"
 
     @staticmethod

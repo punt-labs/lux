@@ -2,7 +2,7 @@
 
 ``expire_due`` peeks the due frames, tears each down, and disarms it only after a
 successful tear-down. So a tear-down that raises leaves that frame's deadline
-armed to be retried on the next sweep, and frames the loop had not yet reached
+armed to be retried after backoff, and frames the loop had not yet reached
 keep their deadlines too — none is consumed-but-not-torn-down. These cases drive
 that with a remover that raises for a chosen scene.
 """
@@ -11,10 +11,9 @@ from __future__ import annotations
 
 from typing import Self, final
 
-from punt_lux.hub.frame_lifecycle import FrameLifecycle
+from punt_lux.hub.frame_lifecycle import FrameLifecycle, OwnerChannels
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
-from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.store_lock import StoreLock
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.ids import SceneId
@@ -71,13 +70,12 @@ class _Remover:
 
 def _lifecycle(clock: FakeClock, remover: _Remover) -> FrameLifecycle:
     return FrameLifecycle(
-        ScenePresentationRegistry(),
         remover,
         clock,
         GraceSetting(GracePeriod.default()),
         StoreLock(),
         HeldScenes(),
-        lambda _owner: False,
+        OwnerChannels(lambda _owner: False, lambda _owner, _message: False),
     )
 
 
@@ -93,6 +91,8 @@ def test_expire_due_leaves_a_failed_frame_armed_and_returns_nothing() -> None:
     assert fl.expire_due() == frozenset()
 
     remover.stop_failing()
+    assert not fl.expire_due()
+    clock.advance(0.25)
     assert fl.expire_due() == frozenset({SceneId("s")})  # retried and retired
 
 
@@ -113,6 +113,7 @@ def test_a_failed_teardown_still_repaints_the_other_frames() -> None:
     assert SceneId("bad") not in remover.torn
 
     remover.stop_failing()
+    clock.advance(0.25)
     assert fl.expire_due() == frozenset({SceneId("bad")})  # bad retried, retired
 
 

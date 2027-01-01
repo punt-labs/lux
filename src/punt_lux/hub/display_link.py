@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.dial_ref import DialRef
     from punt_lux.hub.display_dialer import DisplayDialer
     from punt_lux.hub.event_port import EventPort
+    from punt_lux.hub.mesh.roster_handoff import RosterSession
     from punt_lux.wire.model.ids import SceneId
 
 logger = logging.getLogger(__name__)
@@ -188,6 +189,10 @@ class DisplayLink:
         """Close the connection to the display server."""
         self._listener.stop()
         self._connection.close()
+
+    def announce_mesh(self, session: RosterSession, name: str) -> None:
+        """Send one updated consent over this link's existing TLS dial."""
+        self._connection.require().announce_mesh(session, name)
 
     def take_deaths(self) -> DeathQueue:
         """Drain the queue of display deaths not yet reported."""

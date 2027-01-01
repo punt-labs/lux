@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import socket
+from functools import partial
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.connection.client_writer import ClientWriter
 from punt_lux.display.connection.connection_ended_error import ConnectionEndedError
 from punt_lux.display.connection.frame_acceptance import FrameAcceptance
 from punt_lux.display.connection.received import Received
@@ -17,7 +19,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.connection.client_generation import ClientGeneration
-    from punt_lux.display.connection.client_writer import ClientWriter
     from punt_lux.display.connection.delivery_report import InteractionOutcome
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model import Message
@@ -64,6 +65,23 @@ class ClientConnection:
         self._records = RecordReader(sock, reader)
         self._outgoing = SendSide(sock, writer)
         return self
+
+    @classmethod
+    def accepted(
+        cls,
+        generation: ClientGeneration,
+        sock: socket.socket,
+        identified: Callable[[ClientGeneration], bool],
+        record_error: ErrorRecorder,
+    ) -> Self:
+        """Bind one accepted socket to its writer and identity predicate."""
+        return cls(
+            generation,
+            sock,
+            ClientWriter.serving(sock),
+            is_hub=partial(identified, generation),
+            record_error=record_error,
+        )
 
     @property
     def generation(self) -> ClientGeneration:

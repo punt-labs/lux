@@ -83,7 +83,11 @@ def test_two_live_helpers_claiming_one_terminal_withdraw_its_seat() -> None:
     )
     assert rooms.revision_for(scope) == before
     claim("two", GOLD)
-    assert client.get("/room", headers=headers).json() == {"room_id": None, "local": []}
+    assert client.get("/room", headers=headers).json() == {
+        "room_id": None,
+        "local": [],
+        "remote": [],
+    }
     with rooms.hold(scope) as seat:
         assert seat is None
     factory.lifecycle.depart(
@@ -100,7 +104,11 @@ def test_status_without_scenes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(hub, "hub_display", factory.display)
     headers = {TerminalOrigin.HEADER: SESSION}
     client = make_client(factory=factory)
-    assert client.get("/room", headers=headers).json() == {"room_id": None, "local": []}
+    assert client.get("/room", headers=headers).json() == {
+        "room_id": None,
+        "local": [],
+        "remote": [],
+    }
     daemon = make_client(
         factory=factory,
         identity=ClientHeaders.to_wire(ClientIdentity.terminal_daemon(30)),
@@ -146,8 +154,9 @@ def test_status_without_scenes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.get("/room", headers=headers).json() == {
         "room_id": BLUE,
         "local": ["rest-test"],
+        "remote": [],
     }
-    assert client.get("/room").json() == {"room_id": None, "local": []}
+    assert client.get("/room").json() == {"room_id": None, "local": [], "remote": []}
     move(GOLD, 2)
     gold_visit = rooms.revision_for(scope)
     assert gold_visit > blue_visit

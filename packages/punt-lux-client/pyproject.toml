@@ -9,6 +9,7 @@ dependencies = [
     "pydantic>=2.0.0,<3",
     "websockets>=16.0,<18",
     "punt-observe==0.1.1",
+    "rfc8785>=0.1.4,<1",
 ]
 
 [build-system]

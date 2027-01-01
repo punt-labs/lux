@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from punt_lux.wire.model.patch_batch import PatchBatch
 from punt_lux.wire.model.write_errors import MalformedPatchError
@@ -61,6 +61,8 @@ class UpdateRequest(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     patches: list[ScenePatch]
+    # A listener's proof for exactly one launched showing, never a Room grant.
+    patch_key: str = Field(default="", repr=False, exclude_if=lambda key: not key)
 
     @classmethod
     def parse(cls, raw_patches: Sequence[object]) -> UpdateRequest | OpError:

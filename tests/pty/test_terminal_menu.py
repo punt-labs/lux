@@ -408,7 +408,9 @@ def test_the_listener_hands_the_hub_the_request_handler() -> None:
     ends = EndServer(None)
     clients = TerminalClients(ends, LuxHome.resolve().pty_socket)
     handler = Mock()
-    with patch("punt_lux.pty.menu_clients.LuxClient.for_identity", return_value=client):
+    with patch(
+        "punt_lux.pty.menu_clients.MaintenanceClient.connect", return_value=client
+    ):
         clients.listener(Mock(), Mock(), handler)
     assert client.listener.call_args.kwargs["on_request"] is handler
     assert client.listener.call_args.kwargs["ends"] is ends

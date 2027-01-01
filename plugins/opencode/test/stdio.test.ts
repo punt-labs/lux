@@ -17,6 +17,8 @@ test('a cancelled request has no late JSON-RPC response', { timeout: 8000 }, asy
   const server = createServer()
   const cancelled = Promise.withResolvers<void>()
   const received = Promise.withResolvers<void>()
+  const pendingAtEOF = Promise.withResolvers<void>()
+  const disconnected = Promise.withResolvers<void>()
   server.on('request', (req, res) => {
     void text(req)
       .then((body) => {
@@ -26,6 +28,10 @@ test('a cancelled request has no late JSON-RPC response', { timeout: 8000 }, asy
           received.resolve()
         } else if (id === 3) {
           res.writeHead(503).end('private diagnostic')
+        } else if (id === 4) {
+          // Keep this request outstanding until the adapter observes EOF.
+          res.once('close', () => disconnected.resolve())
+          pendingAtEOF.resolve()
         } else {
           res.end(JSON.stringify({ id, result: {} }))
         }
@@ -64,9 +70,14 @@ test('a cancelled request has no late JSON-RPC response', { timeout: 8000 }, asy
   await refused
   assert.doesNotMatch(stdout, /private diagnostic/)
   assert.match(stdout, /Lux connection interrupted/)
-  const exit = once(child, 'exit')
-  child.stdin.end('{"method":"ping","id":4}\n')
-  await exit
+  const closed = once(child, 'close')
+  child.stdin.write('{"method":"ping","id":4}\n')
+  await pendingAtEOF.promise
+  child.stdin.end()
+  await closed
+  assert.equal(child.exitCode, 0)
+  assert.equal(child.signalCode, null)
+  await disconnected.promise
   assert.deepEqual(
     stdout
       .trim()

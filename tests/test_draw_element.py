@@ -49,6 +49,7 @@ from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.scene_results import SceneShown
 from tests.display.inline_connections import feed, identify
 from tests.hub.owned_frame_rig import Rig
+from tests.placed_caller import placed_caller
 
 from .geometry_doubles import EXPECTED_RECT, FakeGeomImgui, GeomFactory
 
@@ -188,6 +189,7 @@ class TestCommandValidationAtHub:
                 {"kind": "draw", "id": "dr1", "commands": ["not-a-dict"]}
             )
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_invalid_background(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -208,6 +210,7 @@ class TestCommandValidationAtHub:
     def test_valid_draw_passes_the_tree_walk(self) -> None:
         assert ElementTreeValidator().validate_tree([_draw()]).ok
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_the_wrong_schema_command(self, mock_get: MagicMock) -> None:
         """The wrong-schema command that used to render silently is refused."""
@@ -362,6 +365,7 @@ class TestAlign:
             draw.apply_patch({"align": invalid})
         assert draw.align == "center"
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_refuses_an_unknown_align(self, mock_get: MagicMock) -> None:
         client = _mock_client()

@@ -380,6 +380,7 @@ class ToolExerciser:
             OperationsDeps(
                 display,
                 _StubReplicator(),
+                rooms="pre_cutover",
                 lifecycle=lifecycle,
                 clients=clients,
                 hub=hub,

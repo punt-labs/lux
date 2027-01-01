@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
+from punt_lux.pty.daemon_exchange import DaemonExchange
 from punt_lux.pty.listed_session import ListedSession
 from punt_lux.pty.sync_plan import SyncPlan
+from punt_lux.pty.terminal_keeper import TerminalKeeper
 from punt_lux.pty.terminal_windows import TerminalWindows, WindowRefusedError
+from punt_lux.wire.operations import Cleared, OpError
 from tests.pty.stub_hub import StubHub
 
 
@@ -125,6 +129,65 @@ def test_clear_removes_every_window_this_helper_shows() -> None:
     asyncio.run(scenario())
     assert hub.scenes == {}
     assert windows.shown == frozenset()
+
+
+def test_shutdown_starts_other_closes_while_one_is_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hub = StubHub()
+    windows = TerminalWindows(hub.clients)
+    clear = hub.clear
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def delayed(scene_id: str) -> Cleared | OpError:
+        if scene_id == "terminal-t0.1":
+            started.set()
+            await release.wait()
+        return await clear(scene_id)
+
+    async def scenario() -> None:
+        await windows.open(_session("t0.1"))
+        await windows.open(_session("t0.2"))
+        monkeypatch.setattr(hub, "clear", delayed)
+        shutdown = asyncio.create_task(windows.clear())
+        try:
+            await asyncio.wait_for(started.wait(), 3)
+            assert sorted(hub.scenes) == ["terminal-t0.1"]
+        finally:
+            release.set()
+            await shutdown
+
+    asyncio.run(scenario())
+    assert not hub.scenes
+
+
+def test_shutdown_reports_refused_and_unfinished_removals(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    hub = StubHub()
+    windows = TerminalWindows(hub.clients)
+    keeper = TerminalKeeper(DaemonExchange(Path("unused")), windows)
+    clear = hub.clear
+
+    async def mixed(scene_id: str) -> Cleared | OpError:
+        if scene_id == "terminal-t0.1":
+            return OpError(code="rejected", reason="denied")
+        if scene_id == "terminal-t0.2":
+            await asyncio.Event().wait()
+        return await clear(scene_id)
+
+    async def scenario() -> None:
+        for name in ("t0.1", "t0.2", "t0.3"):
+            await windows.open(_session(name))
+        monkeypatch.setattr(hub, "clear", mixed)
+        monkeypatch.setattr("punt_lux.pty.terminal_keeper._SHUTDOWN_CLEAR_S", 0.1)
+        await keeper._take_down_windows()
+
+    asyncio.run(scenario())
+    assert windows.shown == {"t0.1", "t0.2"}
+    assert "denied" in caplog.text
+    assert "1 unfinished" in caplog.text
 
 
 def test_other_scenes_are_not_taken_for_terminal_windows() -> None:

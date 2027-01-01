@@ -88,6 +88,7 @@ class SceneDeparture:
 
     def of_purge(self, frame: Frame, scene_id: str) -> None:
         """Drop an orphan of a dead or reconnected Hub; its frame is lost."""
+        self._book.purging(frame, scene_id)
         self._eviction.from_frame(frame, scene_id, None, "purged")
 
     @property

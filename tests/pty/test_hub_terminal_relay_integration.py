@@ -9,6 +9,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import deque
 from contextlib import contextmanager, suppress
@@ -23,6 +24,7 @@ from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.terminal.connection import TerminalConnection
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.terminal.transfer import SnapshotTransfer
+from punt_lux.wire.model import PingMessage, PongMessage
 from punt_lux.wire.stream.attach import AttachRequest
 from punt_lux.wire.stream.control import WIRE_VERSION, ControlCodec, ControlRequest
 from punt_lux.wire.stream.frames import Frame, FrameKind
@@ -34,8 +36,10 @@ from tests.live_luxd import until
 from tests.pty.conftest import running_daemon
 from tests.pty.launchers import LauncherTable
 from tests.pty.tunnel_display import TunnelDisplay, remember_machine_name
+from tests.wire.model.display_double import Peer
 
 if TYPE_CHECKING:
+    import socket
     from collections.abc import Callable, Generator
 
 
@@ -43,15 +47,56 @@ if TYPE_CHECKING:
 _FLOOD_RATE = 256 * 1024
 
 
+class _ProbeDisplay(TunnelDisplay):
+    """Keep the placement's Display connection responsive during sustained writes."""
+
+    _readers: list[threading.Thread]
+    _stopping: threading.Event
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._readers = []
+        self._stopping = threading.Event()
+        return self
+
+    def _greet(self, sock: socket.socket) -> None:
+        super()._greet(sock)
+        if sock in self._held:
+            reader = threading.Thread(target=self._answer, args=(Peer(sock),))
+            self._readers.append(reader)
+            reader.start()
+
+    def _answer(self, peer: Peer) -> None:
+        while not self._stopping.is_set():
+            frames = peer.read_numbered(timeout=0.25)
+            if not frames and self._is_closed(peer.raw):
+                return
+            for seq, message in frames:
+                peer.accept(seq)
+                if isinstance(message, PingMessage):
+                    peer.send(PongMessage(ts=message.ts))
+
+    def close(self) -> None:
+        self._stopping.set()
+        try:
+            for reader in self._readers:
+                reader.join(timeout=5)
+                assert not reader.is_alive()
+        finally:
+            super().close()
+
+
 @contextmanager
 def running_hub(
     upstream: Path,
+    *,
+    placed_probe: bool = False,
 ) -> Generator[tuple[HubPaths, subprocess.Popen[bytes], TunnelDisplay]]:
     """Run an isolated Hub between its own Display and a terminal daemon socket."""
     with tempfile.TemporaryDirectory(prefix="lux-hub-", dir="/tmp") as directory:
         home = Path(directory)
         paths = HubPaths(home / ".punt-labs" / "lux")
-        display = TunnelDisplay()
+        display = _ProbeDisplay() if placed_probe else TunnelDisplay()
         remember_machine_name(paths)
         env = {
             **os.environ,
@@ -66,6 +111,8 @@ def running_hub(
             "--port",
             "0",
         ]
+        if placed_probe:
+            command[1:3] = ["-m", "tests.pty.placed_probe"]
         with subprocess.Popen(command, env=env) as hub:
             try:
                 until(lambda: paths.port_path.exists() or hub.poll() is not None)
@@ -361,7 +408,7 @@ def _flood(
         "while True:\n"
         "    os.write(1, line)\n",
     )
-    with running_hub(daemon) as (paths, _, display):
+    with running_hub(daemon, placed_probe=True) as (paths, _, display):
         relay = _Viewer(display)
         try:
             relay.hello()

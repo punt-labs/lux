@@ -38,6 +38,7 @@ from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
 from tests.display.inline_connections import feed, identify
+from tests.placed_caller import placed_caller
 
 from .geometry_doubles import EXPECTED_RECT, FakeGeomImgui, GeomFactory
 
@@ -186,6 +187,7 @@ class TestCrashDefectRejectedAtHub:
     def test_valid_plot_passes_the_tree_walk(self) -> None:
         assert ElementTreeValidator().validate_tree([_plot()]).ok
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_the_crash_payload_that_killed_the_display(
         self, mock_get: MagicMock
@@ -209,6 +211,7 @@ class TestCrashDefectRejectedAtHub:
         assert "label must be a string" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_ragged_series(self, mock_get: MagicMock) -> None:
         client = _mock_client()

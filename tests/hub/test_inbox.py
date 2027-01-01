@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Self, final
 
 import pytest
 
-from punt_lux.hub import hub_lifecycle, inbox as inbox_mod
+from punt_lux.hub import hub_display, hub_lifecycle, inbox as inbox_mod
 from punt_lux.hub.admitted_message import AdmittedMessage
 from punt_lux.hub.hub import hub
 from punt_lux.hub.inbox import (
@@ -25,11 +27,27 @@ from punt_lux.hub.inbox import (
     offer,
 )
 from punt_lux.hub.inbox_closed_error import InboxClosedError
+from punt_lux.hub.room_delivery import RoomBinding
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.operations.room_requests import RoomAccess
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.model.messages.observer import ObserverMessage
+from punt_lux.wire.model.scope import Scope
+from tests.placed_caller import ROOM, placed_caller
 from tests.wire.model.inbox_phase_access import open_phase
+
+
+@contextmanager
+def _subscribed(connection: ConnectionId, topic: Topic) -> Generator[None]:
+    """Keep this writer's real session placed through publish and delivery."""
+    with placed_caller(str(connection)):
+        rooms = RoomAccess(hub_display, hub_display.rooms)
+        binding = RoomBinding.register(rooms, Scope.in_process(connection))
+        assert binding.room == ROOM
+        hub.subscribe(connection, topic, binding=binding)
+        assert topic in hub.topics_for(connection)
+        yield
 
 
 @final
@@ -108,14 +126,12 @@ def test_writer_puts_under_the_inboxes_lock() -> None:
     open_phase(inbox)._queue._items = spy  # watch the deque at delivery
 
     ensure_writer(connection, UNOBSERVED)
-    hub.subscribe(connection, topic)
-    delivered = hub.publish(connection, topic, {"k": "v"})
+    with _subscribed(connection, topic):
+        delivered = hub.publish(connection, topic, {"k": "v"})
 
     assert delivered == 1
     assert spy.put_seen
     assert spy.held_at_put
-
-    hub_lifecycle.depart(connection)  # cleanup: production singletons
 
 
 def test_offer_on_a_dropped_session_does_not_resurrect_an_inbox() -> None:
@@ -271,24 +287,17 @@ def test_stale_writer_publish_reports_zero_delivered_not_one() -> None:
     connection = ConnectionId("c-writer-stale-not-delivered")
     topic = Topic("wg2.notdelivered")
 
-    ensure_writer(connection, UNOBSERVED)  # G1 binds a writer + inbox
-    hub.subscribe(connection, topic)  # subscription references G1's writer
-    stale_writer = hub._writers.writer_for(connection)
-
     def _new_writer(_message: ObserverMessage) -> bool:
         return True
 
-    # G2 takes over the connection's writer slot without a departure, so the
-    # existing subscription -- still bound to G1's `stale_writer` closure --
-    # survives the rebind untouched.
-    hub.register_writer(connection, _new_writer)
-    assert hub._subscriptions.snapshot_subscribers(connection, topic) == (stale_writer,)
-
-    delivered = hub.publish(connection, topic, {"k": "v"})
-
-    assert delivered == 0
-
-    hub_lifecycle.depart(connection)  # cleanup: production singletons
+    ensure_writer(connection, UNOBSERVED)  # G1 binds a writer + inbox
+    with _subscribed(connection, topic):
+        stale_writer = hub._writers.writer_for(connection)
+        # G2 takes over without a departure. G1's subscription survives the rebind.
+        hub.register_writer(connection, _new_writer)
+        subscribers = hub._subscriptions.snapshot_subscribers(connection, topic)
+        assert subscribers == (stale_writer,)
+        assert hub.publish(connection, topic, {"k": "v"}) == 0
 
 
 def test_live_writer_publish_reports_one_delivered() -> None:
@@ -297,13 +306,8 @@ def test_live_writer_publish_reports_one_delivered() -> None:
     topic = Topic("wg2.delivered")
 
     ensure_writer(connection, UNOBSERVED)
-    hub.subscribe(connection, topic)
-
-    delivered = hub.publish(connection, topic, {"k": "v"})
-
-    assert delivered == 1
-
-    hub_lifecycle.depart(connection)  # cleanup: production singletons
+    with _subscribed(connection, topic):
+        assert hub.publish(connection, topic, {"k": "v"}) == 1
 
 
 def test_current_writer_delivers_after_a_drain_inbox_swap() -> None:
@@ -318,18 +322,12 @@ def test_current_writer_delivers_after_a_drain_inbox_swap() -> None:
     topic = Topic("wg2.current")
 
     ensure_writer(connection, UNOBSERVED)
-    hub.subscribe(connection, topic)
-
-    drain_inbox(connection)  # swaps the inbox; leaves the writer registration alone
-
-    delivered = hub.publish(connection, topic, {"k": "v"})
-    assert delivered == 1
-
-    event = asyncio.run(bind_inbox(connection).take(1.0))
-    assert event is not None
-    assert event.payload == {"k": "v"}
-
-    hub_lifecycle.depart(connection)  # cleanup: production singletons
+    with _subscribed(connection, topic):
+        drain_inbox(connection)  # swaps the inbox; leaves the writer registration alone
+        assert hub.publish(connection, topic, {"k": "v"}) == 1
+        event = asyncio.run(bind_inbox(connection).take(1.0))
+        assert event is not None
+        assert event.payload == {"k": "v"}
 
 
 def test_ensure_writer_installs_a_fresh_writer_after_a_same_identity_reap() -> None:
@@ -347,12 +345,11 @@ def test_ensure_writer_installs_a_fresh_writer_after_a_same_identity_reap() -> N
     topic = Topic("rr2.topic")
 
     ensure_writer(connection, UNOBSERVED)
-    hub.subscribe(connection, topic)
-    assert hub.has_writer(connection)
-    assert hub.topics_for(connection) == frozenset({topic})
+    with _subscribed(connection, topic):
+        assert hub.has_writer(connection)
+        assert hub.topics_for(connection) == frozenset({topic})
 
-    # Depart -- the full cascade drops the writer and subscriptions together.
-    hub_lifecycle.depart(connection)
+    # Leaving placed_caller runs the full departure cascade.
     assert not hub.has_writer(connection)
     assert hub.topics_for(connection) == frozenset()
 
@@ -367,14 +364,11 @@ def test_ensure_writer_installs_a_fresh_writer_after_a_same_identity_reap() -> N
     # Prove the fresh writer genuinely works, not merely "is bound":
     # publish only reaches a live subscription, so re-subscribe and confirm
     # the message actually lands in the reconnected session's own inbox.
-    hub.subscribe(connection, topic)
-    delivered = hub.publish(connection, topic, {"k": "v"})
-    assert delivered == 1
-    event = asyncio.run(bind_inbox(connection).take(1.0))
-    assert event is not None
-    assert event.payload == {"k": "v"}
-
-    hub_lifecycle.depart(connection)  # cleanup: production singletons
+    with _subscribed(connection, topic):
+        assert hub.publish(connection, topic, {"k": "v"}) == 1
+        event = asyncio.run(bind_inbox(connection).take(1.0))
+        assert event is not None
+        assert event.payload == {"k": "v"}
 
 
 def test_bind_inbox_for_a_session_with_no_inbox_raises_and_creates_none() -> None:

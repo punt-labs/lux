@@ -34,6 +34,27 @@ class FakeClock:
         self._now += seconds
 
 
+def test_rearming_resets_backoff_and_rollback_restores_it() -> None:
+    clock = FakeClock()
+    expiry = FrameExpiry(clock)
+    expiry.arm("f", 0)
+    expiry.defer_cleanup("f")
+    restore = expiry.checkpoint("f")
+    expiry.arm("f", 10)
+    assert not expiry.due_frames()
+    assert expiry.seconds_until_next() == 10
+    restore()
+    assert expiry.due_frames() == {"f"}
+    assert not expiry.cleanup_due()
+    clock.advance(0.25)
+    assert expiry.cleanup_due() == {"f"}
+    expiry.defer_cleanup("f")
+    assert expiry.seconds_until_next() == 0.5
+    expiry.arm("f", 0)
+    expiry.defer_cleanup("f")
+    assert expiry.seconds_until_next() == 0.25
+
+
 def test_unarmed_frame_is_never_due() -> None:
     expiry = FrameExpiry(FakeClock())
     assert expiry.due_frames() == frozenset()

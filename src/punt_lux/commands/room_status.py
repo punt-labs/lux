@@ -33,8 +33,9 @@ class RoomStatusCommand:
         if isinstance(result, OpError):
             return render_error(result)
         names = ", ".join(result.local) or "none"
+        remote = ", ".join(f"{p.hub_id}/{p.lifetime}" for p in result.remote) or "none"
         return CommandResult(
-            text=f"Room: {result.room_id or 'none'}\nLocal: {names}",
+            text=f"Room: {result.room_id or 'none'}\nLocal: {names}\nRemote: {remote}",
             json_data=result.model_dump(mode="json"),
         )
 

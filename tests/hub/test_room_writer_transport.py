@@ -13,11 +13,15 @@ import httpx2
 import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from websockets.sync.client import connect
 
 from punt_lux.hub.hub_store_factory import hub_display
 from punt_lux.hub.room_placement import RoomPlacements
 from punt_lux.hub.room_writer import RoomWriter
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
 from punt_lux.kernel.client_host import ClientHost
+from punt_lux.pty.listed_session import ListedSession
+from punt_lux.pty.terminal_scenes import TerminalScenes
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_headers import ClientHeaders
 from punt_lux.wire.model.room_placement import RoomPlacement
@@ -27,6 +31,8 @@ from tests.hub.test_mcp_transport import _running_luxd
 from tests.rest._fakes import DEFAULT_CONNECTION, DEFAULT_IDENTITY
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from punt_lux.wire.operations.room_status import RoomStatus
 
 
@@ -68,7 +74,9 @@ def test_real_rest_and_mcp_calls_attribute_the_same_process(
 
 
 @pytest.mark.integration
-def test_scene_free_mcp_writer_has_a_held_seat(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scene_free_mcp_writer_has_a_held_seat(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     observed: list[str] = []
     original = RoomPlacements.status
 
@@ -80,8 +88,12 @@ def test_scene_free_mcp_writer_has_a_held_seat(monkeypatch: pytest.MonkeyPatch) 
         return result
 
     monkeypatch.setattr(RoomPlacements, "status", capture)
-    terminal = "0a1b2c3d.981"
-    local = "terminal-" + terminal
+    terminal = "t0a1b2c3d.981"
+    window = TerminalScenes().for_session(ListedSession(terminal, "shell", "running"))
+    local = window.scene_id
+    TerminalMaintenance.publish(tmp_path)
+    headers = ClientHeaders.to_wire(ClientIdentity.terminal_daemon(30))
+    headers["X-Lux-PTY-Key"] = (tmp_path / "pty.key").read_text()
 
     async def call(port: int) -> None:
         async with (
@@ -99,17 +111,13 @@ def test_scene_free_mcp_writer_has_a_held_seat(monkeypatch: pytest.MonkeyPatch) 
         _running_luxd() as port,
         httpx.Client(
             base_url=f"http://127.0.0.1:{port}",
-            headers=ClientHeaders.to_wire(ClientIdentity.terminal_daemon(30)),
+            headers=headers,
             trust_env=False,
         ) as helper,
+        connect(f"ws://127.0.0.1:{port}/ws", additional_headers=headers) as listener,
     ):
-        result = helper.put(
-            "/scenes/" + local,
-            json={
-                "scene_id": local,
-                "elements": [{"kind": "terminal", "id": "shell", "session": terminal}],
-            },
-        )
+        listener.recv(timeout=5)
+        result = helper.put("/scenes/" + local, json=window.model_dump())
         assert result.is_success, result.text
         try:
             (sid,) = [

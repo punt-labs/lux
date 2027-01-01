@@ -32,7 +32,7 @@ class SessionAccessor:
         return await asyncio.to_thread(self._ops.list_clients)
 
     async def room(self) -> RoomStatus | OpError:
-        """Return the calling session's Room and local participants."""
+        """Return the calling session's Room and its participants."""
         return await asyncio.to_thread(self._ops.room_status, scope=self._scope)
 
     async def identify(self, declaration: dict[str, object]) -> Identified | OpError:

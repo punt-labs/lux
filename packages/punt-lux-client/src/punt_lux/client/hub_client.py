@@ -33,6 +33,7 @@ import websockets
 from punt_lux.client.end_server import END_SERVICE, EndServer
 from punt_lux.client.request_server import RequestHandler, RequestServer
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.client.window_launch import WindowLaunch
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.identity_headers import ClientHeaders
@@ -52,6 +53,7 @@ if TYPE_CHECKING:
     from websockets.asyncio.client import ClientConnection
 
     from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 logger = logging.getLogger(__name__)
 
@@ -94,9 +96,11 @@ class LuxHubClient:
     _topics: set[str]
     _stopped: asyncio.Event
     _connection_id: str
+    _files_session: str
     __slots__ = (
         "_connection_id",
         "_ends",
+        "_files_session",
         "_headers",
         "_on_callback",
         "_on_connect",
@@ -140,7 +144,17 @@ class LuxHubClient:
         self._topics = set()
         self._stopped = asyncio.Event()
         self._connection_id = ""
+        self._files_session = ""
         return self
+
+    def maintain_files(self) -> None:
+        """Request the local Files maintenance registration at each handshake."""
+        self._headers["X-Lux-Files-Provider"] = "1"
+
+    @property
+    def files_session(self) -> str:
+        """Return this socket's credential, empty without a current registration."""
+        return self._files_session
 
     @classmethod
     def connect(
@@ -153,6 +167,7 @@ class LuxHubClient:
         on_request: RequestHandler | None = None,
         ends: EndServer | None = None,
         renew_interval: float = _RENEW_INTERVAL_SECONDS,
+        origin: TerminalOrigin | None = None,
     ) -> Self:
         """Build a client for ``identity``, resolving luxd's port, or raise if down.
 
@@ -160,13 +175,15 @@ class LuxHubClient:
         running, and there is nothing to connect to yet. Once built, the client
         re-reads the port file on every reconnect (``reresolve=True``), so a later
         luxd restart onto a new port is followed rather than stranded.
+        Each handshake declares the same terminal origin. The Hub resolves
+        its current Room when the listener subscribes.
         """
         url = cls._read_hub_endpoint()
         if url is None:
             raise HubUnavailableError(
                 "luxd is not running. Run 'lux hub install' to register the service."
             )
-        return cls(
+        listener = cls(
             url,
             identity,
             on_callback=on_callback,
@@ -177,6 +194,10 @@ class LuxHubClient:
             renew_interval=renew_interval,
             reresolve=True,
         )
+        if origin is not None:
+            # Follow the REST caller's resolved origin, including absence in tmux.
+            listener._headers = ClientHeaders.to_wire(identity) | origin.to_headers()
+        return listener
 
     @staticmethod
     def _read_hub_endpoint() -> str | None:
@@ -238,7 +259,10 @@ class LuxHubClient:
                     url, additional_headers=self._headers
                 ) as connection:
                     backoff = _BASE_BACKOFF_SECONDS
-                    await self._run_session(connection)
+                    try:
+                        await self._run_session(connection)
+                    finally:
+                        self._files_session = ""
             except (OSError, websockets.WebSocketException):
                 if self._stopped.is_set():
                     return
@@ -255,6 +279,7 @@ class LuxHubClient:
         """Read the handshake, subscribe, re-register, then dispatch frames."""
         ready = self._parse_ready(await connection.recv())
         self._connection_id = ready.connection_id
+        self._files_session = ready.files_session
         if self._topics:
             await connection.send(
                 SubscribeFrame(topics=tuple(sorted(self._topics))).model_dump_json()
@@ -334,8 +359,9 @@ class LuxHubClient:
         """Route one server frame to its handler; a stray ready frame is ignored."""
         frame = ServerFrames.validate_json(raw)
         if isinstance(frame, CallbackFrame):
-            self._ends.clicked(frame.callback_id)
-            await self._await_maybe(self._on_callback(frame.callback_id))
+            with WindowLaunch(frame.launch).serving():
+                self._ends.clicked(frame.callback_id)
+                await self._await_maybe(self._on_callback(frame.callback_id))
         elif isinstance(frame, EventFrame):
             await self._await_maybe(self._on_event(frame.topic, frame.payload))
         elif isinstance(frame, RequestFrame):

@@ -295,15 +295,14 @@ class TestRestSurfaceMounted:
         assert resp.json()["status"] == "ok"
         assert isinstance(resp.json()["sessions"], int)
 
-    def test_a_rest_route_is_reachable(self):
-        # A real HTTP request against the assembled app reaches a REST route and
-        # gets a typed result — the surface is mounted, not merely importable.
+    def test_anonymous_scene_list_reaches_the_room_guard(self):
         client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
         resp = client.get("/scenes")
-        assert resp.status_code == 200
+        assert resp.status_code == 409
         body = resp.json()
-        assert "scenes" in body
-        assert "frames" in body
+        assert body["code"] == "rejected"
+        assert "scenes" not in body
+        assert "frames" not in body
 
 
 class _SpyMarker:
@@ -325,7 +324,7 @@ class _IdleFrames:
     def seconds_until_next(self) -> float | None:
         return None
 
-    def expire_due(self) -> frozenset[SceneId]:
+    def expire_due(self, *, scheduled: bool) -> frozenset[SceneId]:
         return frozenset()
 
 
@@ -336,7 +335,7 @@ class _RaisingWaitFrames:
         msg = "wait boom"
         raise RuntimeError(msg)
 
-    def expire_due(self) -> frozenset[SceneId]:  # pragma: no cover - never reached
+    def expire_due(self, *, scheduled: bool) -> frozenset[SceneId]:  # pragma: no cover
         return frozenset()
 
 

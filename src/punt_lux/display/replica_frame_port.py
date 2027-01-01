@@ -11,12 +11,15 @@ from punt_lux.display.room_updates import RoomUpdates
 from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.display.tiling.frame_port import FramePort
+from punt_lux.display.tiling.tile_layout import TileLayout
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.replica import SceneReplica
+    from punt_lux.display.settings import Choice
     from punt_lux.display.tiling.place_memory import PlaceMemory
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.stream.rename_request import RenameAnswer
@@ -51,6 +54,10 @@ class ReplicaFramePort(FramePort):
         self._updates = RoomUpdates(scenes, emit)
         return self
 
+    def layout(self, tiling: Choice[bool] | None) -> TileLayout:
+        """Build the layout backed by these replicas, optionally retaining tiling."""
+        return TileLayout(self, tiling=tiling)
+
     def reconcile(self, memory: PlaceMemory) -> None:
         """Notify each Hub of its windows' placement changes."""
         self._updates.reconcile(memory)
@@ -61,6 +68,19 @@ class ReplicaFramePort(FramePort):
         if held and held.scene_order:
             return held.scenes[held.scene_order[0]].frame_room
         return None
+
+    def generation(self, frame: HubScopedKey) -> FrameGeneration:
+        """Read the current showing from the same scene as the placement report."""
+        held = self._scenes.frame(frame.local, frame.hub)
+        if held and held.scene_order:
+            return held.scenes[held.scene_order[0]].frame_generation
+        return FrameGeneration.never_shown()
+
+    def restore(self, frame: HubScopedKey) -> None:
+        """Resume a saved visible report without changing selection or Room."""
+        held = self._scenes.frame(frame.local, frame.hub)
+        if held is not None:
+            held.restore()
 
     def accepts_keys(self, frame: HubScopedKey) -> bool:
         """Return whether the frame holds an element that reads typed keys."""

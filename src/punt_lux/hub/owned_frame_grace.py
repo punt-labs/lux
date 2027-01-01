@@ -103,6 +103,14 @@ class OwnedFrameGrace:
         """Return the frames whose owner has been away for the whole period."""
         return self._deadlines.due_frames()
 
+    def cleanup_due(self) -> frozenset[str]:
+        """Return absent owners' frames ready for removal."""
+        return self._deadlines.cleanup_due()
+
+    def defer_cleanup(self, frame_id: str) -> None:
+        """Delay removal without extending the owner's grace period."""
+        self._deadlines.defer_cleanup(frame_id)
+
     def seconds_until_next(self) -> float | None:
         """Return the wait until the soonest scheduled removal, or None."""
         return self._deadlines.seconds_until_next()

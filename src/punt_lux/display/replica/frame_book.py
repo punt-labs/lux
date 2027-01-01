@@ -15,11 +15,14 @@ from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.scene_index import SceneIndex
 from punt_lux.display.replica.window_hints import NO_FLAGS
 from punt_lux.wire.model.identity import HubId, HubScopedKey, HubScopedStore
+from punt_lux.wire.model.publication_id import is_publication
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
 
+    from punt_lux.display.replica.frame_disposer import FrameDisposer
     from punt_lux.wire.model import SceneMessage
+    from punt_lux.wire.model.frame_generation import FrameGeneration
 
 __all__ = ["FrameBook"]
 
@@ -38,8 +41,16 @@ class FrameBook:
     _on_raised: Callable[[HubScopedKey], None]
     _scene_index: SceneIndex
     _closed: list[HubScopedKey]
+    _purged: dict[HubScopedKey, tuple[FrameGeneration, FrameVisibility]]
     _asked: list[HubScopedKey]  # frames a show asked the person to look at
-    __slots__ = ("_asked", "_closed", "_frames", "_on_raised", "_scene_index")
+    __slots__ = (
+        "_asked",
+        "_closed",
+        "_frames",
+        "_on_raised",
+        "_purged",
+        "_scene_index",
+    )
 
     def __new__(
         cls,
@@ -51,6 +62,7 @@ class FrameBook:
         self._on_raised = on_raised
         self._scene_index = SceneIndex()
         self._closed = []
+        self._purged = {}
         self._asked = []
         return self
 
@@ -121,6 +133,37 @@ class FrameBook:
         """Return the frames the dock bar shows a pill for."""
         return [f for f in self._frames.values() if f.is_docked]
 
+    def admit(self, msg: SceneMessage, hub: HubId, disposer: FrameDisposer) -> bool:
+        """Retire a showing even when the Hub coalesced its blank with a reopen."""
+        frame = self.frame(msg.frame_id, hub)
+        if frame is None or not frame.scene_order:
+            return True
+        held = frame.scenes[frame.scene_order[0]].frame_generation
+        if held.supersedes(msg.frame_generation):
+            return False
+        if msg.frame_generation.supersedes(held):
+            disposer.dispose_frame(frame.frame_id, hub)
+            self.note_closed(frame.key)
+        return True
+
+    def purging(self, frame: Frame, scene_id: str) -> None:
+        """Keep the last scene's placement until the layout observes the loss."""
+        if frame.scene_order == [scene_id]:
+            generation = frame.scenes[scene_id].frame_generation
+            self._purged[frame.key] = generation, frame.visibility
+
+    def _visibility(self, key: HubScopedKey, msg: SceneMessage) -> FrameVisibility:
+        """Restore visibility when a purged frame returns before the next paint."""
+        previous = self._purged.pop(key, None)
+        if previous:
+            generation, visibility = previous
+            if not msg.frame_generation.supersedes(generation):
+                return visibility
+            self.note_closed(key)
+        if is_publication(key.local):
+            return FrameVisibility.DOCKED
+        return FrameVisibility.ON_SCREEN
+
     def ensure(self, msg: SceneMessage, owner_fd: int, hub: HubId = _NO_HUB) -> Frame:
         """Create or refresh the scene's frame under its owning Hub."""
         frame = self._frames.get(HubScopedKey(hub, msg.frame_id))
@@ -140,7 +183,7 @@ class FrameBook:
             owner_fds={owner_fd},
             scenes={},
             scene_order=[],
-            visibility=FrameVisibility.ON_SCREEN,
+            visibility=self._visibility(HubScopedKey(hub, frame_id), msg),
             cascade_index=self._next_cascade_index(),
             initial_size=msg.frame_size,
             flags=self._declared_flags(msg),
@@ -208,6 +251,7 @@ class FrameBook:
 
     def take_closed(self) -> tuple[HubScopedKey, ...]:
         """Return the frames closed since last asked, then forget them."""
+        self._purged.clear()
         closed, self._closed = tuple(self._closed), []
         return closed
 

@@ -23,14 +23,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
 from punt_lux.hub.write_result import WriteRejected
 from punt_lux.operations.composition_boundary import CompositionBoundary
 from punt_lux.operations.scene_clearing import SceneClearer
-from punt_lux.operations.scene_installer import SceneInstaller
-from punt_lux.operations.scene_submission import SceneSubmission
-from punt_lux.operations.wire_tree import WireTreeDecoder
-from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
-from punt_lux.wire.model.ids import SceneId, Topic
+from punt_lux.operations.scene_shows import SceneShows
+from punt_lux.operations.terminal_windows import TerminalWindows
+from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.scene_results import Cleared, SceneShown
 
@@ -39,7 +38,11 @@ if TYPE_CHECKING:
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.operations.ports import DirtyMarker
+    from punt_lux.operations.reports import ReportOperations
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.operations.scene_deps import SceneOperationsDeps
+    from punt_lux.operations.scene_submission import SceneSubmission
+    from punt_lux.wire.model.ids import SceneId
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.patches import UpdateRequest
     from punt_lux.wire.operations.render import RenderRequest
@@ -54,27 +57,34 @@ class SceneOperations:
     _display: HubDisplay
     _replicator: DirtyMarker
     _hub: Hub
-    _decoder: WireTreeDecoder
-    _installer: SceneInstaller
+    _shows: SceneShows
     _clearer: SceneClearer
+    _rooms: RoomAccess | None
     __slots__ = (
         "_clearer",
-        "_decoder",
         "_display",
         "_hub",
-        "_installer",
         "_replicator",
+        "_rooms",
+        "_shows",
     )
 
-    def __new__(cls, deps: SceneOperationsDeps) -> Self:
+    def __new__(
+        cls, deps: SceneOperationsDeps, rooms: RoomAccess | None = None
+    ) -> Self:
         self = super().__new__(cls)
+        self._rooms = rooms
         self._display = deps.display
         self._replicator = deps.replicator
         self._hub = deps.hub
-        self._decoder = WireTreeDecoder(deps.element_factory)
-        self._installer = SceneInstaller(deps.display, deps.replicator)
+        self._shows = SceneShows(deps, rooms)
         self._clearer = SceneClearer(deps.display, deps.replicator)
         return self
+
+    @property
+    def reports(self) -> ReportOperations:
+        """Return the report writer with no connection registration."""
+        return self._shows.reports
 
     def render(
         self, request: RenderRequest | OpError, *, scope: Scope
@@ -86,26 +96,10 @@ class SceneOperations:
         """
         if isinstance(request, OpError):
             return request
-        result = self._render(request, scope)
+        result = self._shows.render(request, scope)
         if isinstance(result, OpError):
             self._display.frames.refused(scope.connection_id, request.show_request())
         return result
-
-    def _render(self, request: RenderRequest, scope: Scope) -> SceneShown | OpError:
-        """Decode and install ``request`` in the caller's scope."""
-        elements = self._decoder.decode(request.elements, scope.connection_id)
-        if isinstance(elements, OpError):
-            return elements
-        return self.install(
-            SceneSubmission.of(
-                elements,
-                request.scene_id,
-                request.presentation(),
-                request.frame_ttl(),
-                request.show_request(),
-            ).pushed(request.push_number()),
-            scope=scope,
-        )
 
     def install(
         self, submission: SceneSubmission, *, scope: Scope
@@ -118,8 +112,7 @@ class SceneOperations:
         lease: a client that only ever shows is still a client, and stays one for
         as long as it keeps showing.
         """
-        with self._display.arriving_as(scope):
-            return self._installer.install(submission, owner=scope)
+        return self._shows.install(submission, scope)
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope
@@ -152,22 +145,32 @@ class SceneOperations:
         """
         if isinstance(request, OpError):
             return request
-        sid = CompositionBoundary.compose_or_reject(
-            lambda: SceneId(ConnectionScopedId.compose(scope.connection_id, scene_id))
-        )
+        sid = CompositionBoundary.scene(scope.connection_id, scene_id)
         if isinstance(sid, OpError):
             return sid
         record: QuarantineRecord | None
         with self._display.write_lock():
-            if not self._display.scene_roots(sid):
+            if not self._patchable(scope, sid, request):
                 return OpError(
                     code="not_found", reason=f"scene {scene_id!r} is not shown"
                 )
             record = self._display.quarantine_record(sid)
             if record is None:
                 return self._apply_patches(sid, scene_id, request, scope)
-        self._notify_quarantine(scene_id, record, scope)
+            visit = self._visit(scope)
+        self._notify_quarantine(scene_id, record, scope, visit)
         return OpError(code="rejected", reason=record.describe(scene_id))
+
+    def _patchable(self, scope: Scope, sid: SceneId, request: UpdateRequest) -> bool:
+        """Allow a Room write or a listener's patch for its own launched scene."""
+        return bool(self._display.scene_roots(sid)) and (
+            self._rooms is None
+            or self._rooms.permits_patch(scope, sid, request.patch_key)
+        )
+
+    def _visit(self, scope: Scope) -> tuple[str, int] | None:
+        """Capture notification authority before releasing the store lock."""
+        return self._rooms.visit_for(scope) if self._rooms else None
 
     def _apply_patches(
         self, sid: SceneId, scene_id: str, request: UpdateRequest, scope: Scope
@@ -189,11 +192,15 @@ class SceneOperations:
         return SceneShown(scene_id=scene_id)
 
     def _notify_quarantine(
-        self, local_id: str, record: QuarantineRecord, scope: Scope
+        self,
+        local_id: str,
+        record: QuarantineRecord,
+        scope: Scope,
+        visit: tuple[str, int] | None,
     ) -> None:
         """Publish the quarantine to the caller's own raw-named topic subscribers."""
         topic = Topic(f"scene:{local_id}:quarantined")
-        self._hub.publish(scope.connection_id, topic, record.to_payload())
+        self._hub.publish(scope.connection_id, topic, record.to_payload(), visit=visit)
 
     def clear(self, *, scope: Scope, scene_id: str | None = None) -> Cleared | OpError:
         """Blank the caller's scenes — all, or just ``scene_id``.
@@ -202,4 +209,17 @@ class SceneOperations:
         connection owns and reports a scene-scoped miss rather than a false
         ``cleared``.
         """
-        return self._clearer.clear(scope, scene_id)
+        if not self._rooms or not TerminalMaintenance.permits(scope.connection_id):
+            return self._clearer.clear(scope, scene_id)
+        return self._clear_terminal(scope, scene_id)
+
+    def _clear_terminal(self, scope: Scope, scene_id: str | None) -> Cleared | OpError:
+        """Check ownership and remove the same terminal in one transaction."""
+        with self._display.write_lock():
+            windows = TerminalWindows(self._display, scope)
+            if not scene_id:
+                return windows.refused()
+            sid = CompositionBoundary.scene(scope.connection_id, scene_id)
+            if isinstance(sid, OpError) or not windows.owns(sid):
+                return OpError(code="not_found", reason="Terminal unavailable")
+            return self._clearer.clear(scope, scene_id)

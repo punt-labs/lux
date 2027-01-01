@@ -24,25 +24,37 @@ step is the GLFW pixel hit-test.
 from __future__ import annotations
 
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, cast
 
 from punt_lux.display.render_loop import RenderLoop
+from punt_lux.display.settings.rooms_file import RoomsFile
+from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.hub import hub_display, hub_lifecycle
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
+from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.element_abc import Element as AbcElement
+from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.identity import HubId, HubScopedKey
+from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.in_memory_connection import InMemoryConnection
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
+from punt_lux.wire.model.scene_presentation import ScenePresentation
+from punt_lux.wire.model.scope import Scope
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
+from tests.display.test_frame_origin_rooms import _Imgui
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
     from punt_lux.wire.model import Element as WireElement
     from punt_lux.wire.model.element import Element as DomainElement
-    from punt_lux.wire.model.ids import SceneId
 
 __all__ = ["InProcessLoop", "SyncReplicator"]
 
@@ -66,6 +78,8 @@ class InProcessLoop:
     _hub_reader: Iterator[dict[str, object]]
     _scene_id: str
     _tmpdir: tempfile.TemporaryDirectory[str]
+    _cleanup: ExitStack
+    _origin: TerminalOrigin
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -75,11 +89,54 @@ class InProcessLoop:
         self._server = RenderLoop(
             socket_path=str(Path(self._tmpdir.name) / "display.sock")
         )
+        self._server._tiles.keep(
+            self._server._intake.handoff.log.record_error,
+            RoomsFile(Path(self._tmpdir.name) / "rooms.json"),
+        )
         # Display end sends interactions; Hub end reads and dispatches them.
         self._display_conn, self._hub_conn = InMemoryConnection.paired()
         self._hub_reader = self._hub_conn.iter_lines()
         self._scene_id = ""
+        self._cleanup = ExitStack()
+        self._origin = TerminalOrigin.none()
         return self
+
+    def terminal(self, session: str = "0a1b2c3d.1") -> TerminalOrigin:
+        """Place one shared terminal through the Display before clients arrive."""
+        if self._origin:
+            assert self._origin.session == session
+            return self._origin
+        daemon = ClientIdentity.terminal_daemon(30)
+        owner = daemon.connection_id
+        scope = Scope.in_process(owner)
+        sid = SceneId(ConnectionScopedId.compose(owner, f"terminal-{session}"))
+        assert not hub_display.scene_roots(sid)
+        hub_lifecycle.identify(owner, daemon, UNOBSERVED)
+        self._cleanup.callback(hub_lifecycle.depart, owner)
+        hub_display.show_scene(
+            scope,
+            sid,
+            [TerminalElement(id="shell", session=session)],
+            ScenePresentation(frame_id=sid),
+        )
+        self._cleanup.callback(hub_display.frames.forget, sid)
+        self._cleanup.callback(hub_display.replace_scene, scope, sid, [])
+        SyncReplicator(self).mark_dirty(sid)
+        self._server._tiles.begin_pass(
+            self._server._scenes.on_screen_frames(), _Imgui(), theme=LuxTheme.dark()
+        )
+        (report,) = self.cross()
+        assert report.action == "room_placement" and report.element_id == sid
+        assert not hub_display.rooms.frame_room(sid)
+        self._server._tiles.save()
+        self._server._tiles.begin_pass(
+            self._server._scenes.on_screen_frames(), _Imgui(), theme=LuxTheme.dark()
+        )
+        (confirmed,) = self.cross()
+        assert confirmed.action == "room_placement" and confirmed.element_id == sid
+        assert hub_display.rooms.frame_room(sid)
+        self._origin = TerminalOrigin(session)
+        return self._origin
 
     @classmethod
     def start(cls) -> Self:
@@ -219,6 +276,7 @@ class InProcessLoop:
 
     def close(self) -> None:
         """Close both ends of the duplex and remove the temp dir; idempotent."""
+        self._cleanup.close()
         self._display_conn.close()
         self._hub_conn.close()
         self._tmpdir.cleanup()
@@ -289,7 +347,6 @@ class SyncReplicator:
 
     def mark_dirty(self, scene_id: SceneId) -> None:
         """Snapshot the scene from the Hub store and re-push it to the replica."""
-        from punt_lux.hub import hub_display
         from punt_lux.hub.frame_owner_facts import NoFrameOwnerFacts
 
         snapshot = hub_display.reader.snapshot(scene_id)

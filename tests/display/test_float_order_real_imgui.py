@@ -8,7 +8,11 @@ from typing import TYPE_CHECKING
 import pytest
 
 from punt_lux.display.display_log import DisplayLog
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.settings.rooms_file import RoomsFile
+from punt_lux.display.settings.split_positions import SplitPositions
+from punt_lux.display.settings.store import SettingsStore
+from punt_lux.display.terminal.remote_pools import RemotePools
 from punt_lux.display.tiling.tile_action import MoveToRoom, SwitchRoom, TileAction
 from tests.display.real_imgui_popups import RealImguiPopups
 
@@ -164,6 +168,30 @@ def test_windows_in_a_room_off_screen_keep_their_order(
     restarted.frames(5)
 
     assert _order(restarted) == ["fc", "fa", "fb"]
+
+
+def test_offscreen_capture_follows_the_visible_stack_without_restacking_it(
+    start: Callable[[], RealImguiPopups],
+) -> None:
+    display = start()
+    _floated(display)
+    tiles = display.layout
+    projection = tiles.room_projection(
+        RemotePools(Handoff.detached()), SplitPositions(SettingsStore())
+    )
+    blue = tiles._layout.rooms.current
+    _choose(display, "fc", "fa", "fb")
+    expected = _order(display)
+    assert expected == ["fc", "fa", "fb"]
+    tiles.apply(SwitchRoom(2))
+    _floated(display, ("other",))
+    before = tiles._stack.order
+    assert [frame.frame_id for frame, _ in projection._windows(blue)] == expected
+    assert tiles._stack.order == before
+    assert tiles.current_room == 2 and tiles.selected == display.key("other")
+    tiles.apply(SwitchRoom(1))
+    display.frames(4)
+    assert _order(display) == expected
 
 
 def test_a_window_moved_to_another_room_lands_behind_the_selected_one(

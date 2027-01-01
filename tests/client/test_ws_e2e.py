@@ -38,12 +38,13 @@ from punt_lux.client.hub_client import LuxHubClient
 from punt_lux.client.rest_loopback import LoopbackTransport
 from punt_lux.hub.luxd import build_app
 from punt_lux.hub.replicator_instance import hub_callback_router
-from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.header_value import HeaderValue
 from punt_lux.wire.model.identity_headers import ClientHeaders
 from punt_lux.wire.model.session_callback import CallbackInvocation
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations import Ok, OpError
+from tests.placed_terminal import ORIGIN, placed_terminal
 
 pytestmark = pytest.mark.integration
 
@@ -81,7 +82,11 @@ async def _until(predicate: Callable[[], bool], *, timeout: float = 5.0) -> None
 
 
 async def _drive(
-    client: LuxHubClient, received: list[str], registered: list[object], conn: str
+    client: LuxHubClient,
+    received: list[str],
+    registered: list[object],
+    identity: ClientIdentity,
+    origin: TerminalOrigin,
 ) -> None:
     """Listen, wait for the registration, route a click, assert it arrives."""
     listen = asyncio.create_task(client.listen())
@@ -89,8 +94,12 @@ async def _drive(
         await _until(lambda: bool(registered))  # handshake, listener, on_connect
         assert isinstance(registered[0], Ok)  # the leg was held when it registered
         outcome = hub_callback_router.route(
-            CallbackInvocation(conn, "notes")  # type: ignore[arg-type]  # ConnectionId is a str NewType
+            CallbackInvocation(identity.connection_id, "notes")
         )
+        if not origin:
+            assert outcome == "provider_gone"
+            assert received == []
+            return
         assert outcome == "routed"
         await _until(lambda: received == ["notes"])
     finally:
@@ -100,15 +109,18 @@ async def _drive(
             await listen
 
 
-def test_register_from_on_connect_then_receive_the_click_over_the_websocket() -> None:
+@pytest.mark.parametrize(
+    "origin", [ORIGIN, TerminalOrigin.none()], ids=["placed", "outside"]
+)
+def test_register_from_on_connect_then_receive_the_click_over_the_websocket(
+    origin: TerminalOrigin,
+) -> None:
+    """The app can receive only when it registers for a placed terminal."""
     identity = ClientIdentity(
         kind="app", name=f"voxd-e2e-{os.getpid()}", host="e2e-host", repo="/w/vox"
     )
-    conn = ConnectionSeed(
-        {"kind": "app", "name": identity.name, "host": "e2e-host", "repo": "/w/vox"}
-    ).connection_id
-    with _running_luxd() as port:
-        rest = _RestTransport(LoopbackTransport(port, 5.0), identity)
+    with _running_luxd() as port, placed_terminal():
+        rest = _RestTransport(LoopbackTransport(port, 5.0), identity, origin=origin)
         received: list[str] = []
         registered: list[object] = []
         client = LuxHubClient(
@@ -122,7 +134,7 @@ def test_register_from_on_connect_then_receive_the_click_over_the_websocket() ->
                 rest.register_callback("notes", "Notes")
             ),
         )
-        asyncio.run(_drive(client, received, registered, conn))
+        asyncio.run(_drive(client, received, registered, identity, origin))
 
 
 @pytest.mark.parametrize("encodes", [True, False])

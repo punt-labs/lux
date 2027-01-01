@@ -11,9 +11,9 @@ from typing import TYPE_CHECKING, Protocol, Self, final
 
 from punt_lux.hub import hub_display, hub_lifecycle
 from punt_lux.hub.display_workers import display_workers
-from punt_lux.hub.expiry_sweep import ExpirySweep
 from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
 from punt_lux.hub.peripherals import display_clients, peripherals
+from punt_lux.hub.terminal_maintenance import TerminalMaintenance
 from punt_lux.hub.terminal_tunnel import TerminalTunnel
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.usage import capture_usage
@@ -93,6 +93,10 @@ class HubLifespan:
         those told its port.
         """
         self._paths.prepare()
+        with TerminalMaintenance.publication(self._paths.dir):
+            return self._publish(port)
+
+    def _publish(self, port: int) -> int:
         pid = os.getpid()
         if (other := self._paths.other_hub(port)) is not None:
             logger.warning(
@@ -104,10 +108,18 @@ class HubLifespan:
             )
             return pid
         port_path = self._paths.port_path
-        port_path.write_text(str(port))
-        self._published_port = port
+        TerminalMaintenance.publish(self._paths.dir)
+        try:
+            port_path.write_text(str(port))
+            self._paths.pid_path.write_text(str(pid))
+        except OSError:
+            # The publication lock still excludes any successor here.
+            TerminalMaintenance.retire(self._paths.dir)
+            if self._paths.read_port() == port:
+                self._remove_port_file()
+            raise
         logger.info("Wrote port file: %s (port %d)", port_path, port)
-        self._paths.pid_path.write_text(str(pid))
+        self._published_port = port
         self._published_pid = pid
         return pid
 
@@ -128,7 +140,7 @@ class HubLifespan:
         )
         self._start_name_lookup()
         peripherals.start()
-        expiry = ExpirySweep(hub_display.frames, display_workers.replicator)
+        expiry = display_workers.expiry(hub_display.frames)
         lease_reap = LeaseReapSweep(hub_lifecycle)
         try:
             # Both sweeps are cancelled and awaited on exit, before the
@@ -166,15 +178,26 @@ class HubLifespan:
             logger.exception("machine name lookup failed at Hub start")
 
     def _remove_runtime_files(self) -> None:
-        if self._published_port and self._paths.read_port() == self._published_port:
-            self._remove_port_file()
-        if (
-            self._published_pid
-            and self._paths.pid_file.recorded_pid() == self._published_pid
-        ):
-            self._paths.pid_path.unlink(missing_ok=True)
+        if not self._published_pid:
+            return
+        try:
+            with TerminalMaintenance.publication(self._paths.dir):
+                self._retire_publication()
+        except FileNotFoundError:
+            pass  # The runtime directory has already gone away.
         self._published_port = 0
         self._published_pid = 0
+
+    def _retire_publication(self) -> None:
+        # A successor can bind the same port before this Hub finishes stopping.
+        if (
+            self._paths.pid_file.recorded_pid() != self._published_pid
+            or self._paths.read_port() != self._published_port
+        ):
+            return
+        TerminalMaintenance.retire(self._paths.dir)
+        self._remove_port_file()
+        self._paths.pid_path.unlink(missing_ok=True)
 
     def _remove_port_file(self) -> None:
         port_path = self._paths.port_path

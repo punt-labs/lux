@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.window_rights import WindowRights
+from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.menu_results import Ok
 
@@ -11,6 +13,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.operations.ports import DirtyMarker
+    from punt_lux.wire.model.scope import Scope
 
 __all__ = ["FrameRemover"]
 
@@ -28,6 +31,25 @@ class FrameRemover:
         self._display = display
         self._replicator = replicator
         return self
+
+    def remove_for(self, local_id: str, scope: Scope) -> Ok | OpError:
+        """Only the registered maintenance session can remove a Files binding."""
+        with self._display.write_lock():
+            try:
+                frame = self._display.frames.frame_id_for_local(
+                    local_id, connection=scope.connection_id
+                )
+            except ValueError as exc:
+                return OpError(code="invalid_request", reason=str(exc))
+            files = self._display.files
+            bound = frame is not None and files.bound(SceneId(frame))
+            if (scope.files_session or bound) and not (
+                bound and files.authentic(scope)
+            ):
+                return OpError(code="not_found", reason="no such Files frame")
+            if frame and not WindowRights(self._display, scope).frame(frame):
+                return OpError(code="not_found", reason="Window unavailable")
+            return self.remove(local_id, scope.connection_id)
 
     def remove(self, local_id: str, owner: ConnectionId) -> Ok | OpError:
         """Tear down ``owner``'s own ``local_id`` frame; report truthfully otherwise.

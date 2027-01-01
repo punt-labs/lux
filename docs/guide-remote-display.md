@@ -181,6 +181,40 @@ as environment variables, or use the tunnel.
 | B reports that A's certificate failed to verify | `display.ext` must hold the address B uses, and `ca.pem` must be the same on both |
 | B times out | A's firewall must allow the port from B |
 
+## Share Rooms between enrolled Hubs
+
+Room sharing starts off. Turning it on allows every participating Hub to
+store every Room's notes in that layout, including history. Only enable it
+on machines you trust to enforce Room membership for their own clients.
+
+Start the enrolled Hub and use its local CLI. The Hub must use a mutually
+authenticated TLS connection to the Display, even on the Display machine.
+Use a Hub certificate with both client and server authentication usages.
+The manual client-only certificate above needs reissuing before sharing.
+
+Read `layout_id` from `~/.punt-labs/lux/rooms.json` on the Display machine.
+Use the same ID on every participating Hub. Give each Hub its own private
+IP address and port combination. For example, on the Hub at `192.168.1.21`:
+
+```bash
+lux hub mesh on --layout YOUR_LAYOUT_ID --host 192.168.1.21 --port 18444
+lux hub mesh status
+lux hub mesh off
+```
+
+Use a distinct port and state directory for each Hub on one machine.
+Loopback addresses work only for peers on that machine. A private address
+must be reachable from the other participating machines. The Display
+introduces Hubs; it never carries the shared notes. Status reports the
+saved choice and last trusted roster, independently of peer reachability.
+
+The Hub remembers your choice across restarts. You can turn sharing off
+with the Display closed. Other Hubs learn the withdrawal when they next
+receive the updated roster. Copies already shared remain on those machines.
+If the Hub warns that a restart may restore the previous choice, keep it
+running, restore write access to `~/.punt-labs/lux`, and check status
+again. The Hub retries saving automatically.
+
 ## SSH tunnel
 
 `luxd` on B reaches A's window through a Unix socket that SSH forwards from A to B.

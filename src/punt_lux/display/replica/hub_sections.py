@@ -38,9 +38,10 @@ class HubSections:
         emit_event: Callable[..., None],
         on_raise_frame: Callable[[str, HubId], None],
         chords: HubItemChords,
+        click_room: Callable[[], str] = str,
     ) -> Self:
         self = super().__new__(cls)
-        self._projects = ProjectsBar(emit_event, on_raise_frame)
+        self._projects = ProjectsBar(emit_event, on_raise_frame, click_room)
         self._decoder = HubMenuDecoder(emit_event, on_raise_frame)
         self._chords = chords
         self._signature = ()

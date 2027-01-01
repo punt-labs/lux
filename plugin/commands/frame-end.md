@@ -11,7 +11,7 @@ End a frame the way its close button does. A frame that removes itself on close 
 ## Usage
 
 - `/lux:frame-end work` — end your own frame named `work`
-- `/lux:frame-end <hub frame id>` — end any frame by the id `frame_ls` shows
+- `/lux:frame-end <hub frame id>` — use a Hub management ID. The read-only IDs from `frame_ls` are for `frame_inspect` only.
 
 ## Implementation
 

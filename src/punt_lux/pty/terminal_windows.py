@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from itertools import chain
 from types import MappingProxyType
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -80,6 +82,7 @@ class TerminalWindows:
             for scene in result.scenes
             if self._scenes.owns(scene.local_id) and self._is_mine(scene, mine)
         }
+        self._clients.launches.observed(self._shown)
 
     async def open(self, session: ListedSession) -> None:
         """Show ``session`` in its own window, titled with its label.
@@ -89,16 +92,22 @@ class TerminalWindows:
         Raises:
             WindowRefusedError: The Hub is unreachable or refused the scene.
         """
+        launches = self._clients.launches
+        if launches.needs_refresh(session.session):
+            await self.refresh()
         window = self._shown.get(session.session)
         if window is not None and window.keeps(session.label):
             return
         request = self._scenes.for_session(session)
         try:
-            result = await self._clients.client().scene.show(request)
+            launch = await launches.attempt(session.session)
+            with launch.serving():
+                result = await self._clients.client().scene.show(request)
         except OSError as error:
             raise self._failure("shown", session.session, str(error)) from error
         if isinstance(result, OpError):
             raise self._failure("shown", session.session, result.reason)
+        launches.finished(session.session)
         self._shown[session.session] = ShownWindow(session.label)
 
     async def close(self, session_id: str) -> None:
@@ -108,6 +117,7 @@ class TerminalWindows:
             WindowRefusedError: The Hub is unreachable or refused the removal;
                 a window it no longer holds is removed.
         """
+        self._clients.launches.finished(session_id)
         if session_id not in self._shown:
             return
         scene = self._scenes.scene_id(session_id)
@@ -121,14 +131,36 @@ class TerminalWindows:
             raise self._failure("removed", session_id, result.reason)
         self._shown.pop(session_id, None)
 
-    async def clear(self) -> None:
+    async def clear(self, *, deadline: float | None = None) -> None:
         """Remove every window this helper shows, as it stops.
 
         Raises:
             WindowRefusedError: One or more windows could not be removed; it
                 names each.
         """
-        await self.apply(SyncPlan((), tuple(sorted(self._shown))))
+        self._clients.launches.retain(())
+        failures: list[str] = []
+
+        async def remove(session: str) -> None:
+            try:
+                await self.close(session)
+            except WindowRefusedError as error:
+                failures.append(str(error))
+
+        # All windows share one shutdown deadline. A slow reply for one
+        # must not prevent another request from reaching the Hub.
+        try:
+            async with asyncio.timeout_at(deadline), asyncio.TaskGroup() as tasks:
+                for session in sorted(self._shown):
+                    tasks.create_task(remove(session))
+        except TimeoutError as error:
+            unfinished = len(self._shown) - len(failures)
+            message = f"cleanup timed out: {unfinished} unfinished"
+            if failures:
+                message += f"; {self._summary(sorted(failures))}"
+            raise WindowRefusedError(message) from error
+        if failures:
+            raise WindowRefusedError(self._summary(sorted(failures)))
 
     async def apply(self, plan: SyncPlan) -> None:
         """Open and close every window the plan names.
@@ -138,9 +170,10 @@ class TerminalWindows:
         Raises:
             WindowRefusedError: One or more windows failed; it names each.
         """
-        steps = (
-            *(self.close(session_id) for session_id in plan.closed),
-            *(self.open(session) for session in plan.opened),
+        self._clients.launches.retain(session.session for session in plan.opened)
+        steps = chain(
+            (self.close(session_id) for session_id in plan.closed),
+            (self.open(session) for session in plan.opened),
         )
         failures: list[str] = []
         for step in steps:

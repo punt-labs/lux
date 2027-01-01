@@ -119,6 +119,9 @@ class _Held:
         self._events = events
         self._answer = answer
 
+    def discard_pending(self, frame_id: str) -> None:
+        self._buffer.discard_pending(frame_id)
+
     def forget(self, frame_id: str) -> None:
         self._buffer.forget(frame_id)
 

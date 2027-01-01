@@ -7,19 +7,22 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
 from punt_lux.hub.owner_end_relay import OwnerEndRelay
 from punt_lux.hub.owner_legs import OwnerLegs
+from punt_lux.hub.window_rights import WindowRights
 from punt_lux.wire.model.owner_counts import ShowRequestId
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.frame_end import FrameEndResult
 
 if TYPE_CHECKING:
-    from punt_lux.hub.frame_end_outcome import FrameEnded
+    from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndOutcome
     from punt_lux.hub.frame_lifecycle import FrameLifecycle
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.hub.owner_end_relay import EndDelivery
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.operations.ports import DirtyMarker
+    from punt_lux.operations.room_requests import RoomAccess
+    from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.common import OpErrorCode
-    from punt_lux.wire.operations.frame_end import FrameEndOutcome
+    from punt_lux.wire.operations.frame_end import FrameEndOutcome as ReportedOutcome
 
 __all__ = ["FrameEnder"]
 
@@ -35,7 +38,7 @@ class FrameEnder:
     """
 
     # What a door reports for an end request that reached the owner, or found it gone.
-    _REPORTED: ClassVar[dict[str, FrameEndOutcome]] = {
+    _REPORTED: ClassVar[dict[str, ReportedOutcome]] = {
         "sent": "owner_asked",
         "owner_gone": "removed",
     }
@@ -75,6 +78,22 @@ class FrameEnder:
         request = ShowRequestId(nonce=nonce, number=number)
         return self._frames.show_outcome(caller, request).model_dump(mode="json")
 
+    def end_for(
+        self, frame: str, scope: Scope, rooms: RoomAccess | None
+    ) -> FrameEndResult | OpError:
+        """Check ownership or current Room access under the same lock as the end."""
+        if rooms is None or not frame.strip():
+            return self.end(frame, scope.connection_id)
+        with rooms.store.write_lock():
+            target = self._resolve(frame, scope.connection_id)
+            rights = WindowRights(rooms.store, scope)
+            if scope.files_session or not rights.frame(target):
+                return OpError(code="not_found", reason="no such frame")
+            if not rights.owns(target) and not rooms.contains(scope, target):
+                return OpError(code="not_found", reason="no such frame")
+            outcome = self._frames.end_current(target)
+        return self._finish(outcome)
+
     def end(self, frame: str, caller: ConnectionId) -> FrameEndResult | OpError:
         """End ``frame``, which names one of ``caller``'s own frames or a Hub frame id.
 
@@ -89,7 +108,9 @@ class FrameEnder:
         """
         if not frame.strip():
             return OpError(code="invalid_request", reason="frame id must not be blank")
-        outcome = self._frames.end_current(self._resolve(frame, caller))
+        return self._finish(self._frames.end_current(self._resolve(frame, caller)))
+
+    def _finish(self, outcome: FrameEndOutcome) -> FrameEndResult | OpError:
         if isinstance(outcome, FrameEndRelayed):
             return self._delivered(outcome, self._owner.ask(outcome))
         outcome.carry_out(self._marks, self._owner)

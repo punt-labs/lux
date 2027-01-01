@@ -174,8 +174,9 @@ await test(
       ['-m', 'zipfile', '-e', join(project, 'src/punt_lux/installation/pi.zip'), plugin],
       { cwd, env },
     )
-    const hub = spawn(join(bin, 'luxd-hub'), ['--port', '0'], {
-      cwd,
+    // Use the real Hub with a private terminal placed by the test Display.
+    const hub = spawn(join(bin, 'python'), ['-m', 'tests.placed_terminal', '--port', '0'], {
+      cwd: project,
       env,
       stdio: ['ignore', 'ignore', 'pipe'],
     })
@@ -215,7 +216,7 @@ await test(
       ],
       {
         cwd,
-        env: { ...env, LUX_PI_URL: `http://127.0.0.1:${port}/mcp` },
+        env: { ...env, LUX_TERM_SESSION: '0a1b2c3d.7', LUX_PI_URL: `http://127.0.0.1:${port}/mcp` },
         stdio: ['pipe', 'pipe', 'inherit'],
       },
     )
