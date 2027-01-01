@@ -103,37 +103,37 @@ def _published(root: Path, port: int, pid: int) -> HubPaths:
     return paths
 
 
-class TestAnotherHubServes:
+class TestOtherHub:
     def test_a_live_pid_whose_port_answers_as_a_hub_is_one(self, tmp_path: Path):
         with _answering(_HUB_HEALTH) as port:
             paths = _published(tmp_path, port, os.getpid())
-            assert paths.another_hub_serves(1)
+            assert paths.other_hub(1) == (os.getpid(), port)
 
     def test_a_live_pid_with_nothing_on_the_port_is_not(self, tmp_path: Path):
         """The crashed Hub's pid now belongs to another program."""
         with socket.socket() as unused:
             unused.bind(("127.0.0.1", 0))  # bound, never listening
             paths = _published(tmp_path, unused.getsockname()[1], os.getppid())
-            assert not paths.another_hub_serves(1)
+            assert paths.other_hub(1) is None
 
     @pytest.mark.parametrize("body", [b"hello", b"[]", b'{"status": "ok"}'])
     def test_a_port_another_program_took_is_not(self, tmp_path: Path, body: bytes):
         with _answering(body) as port:
             paths = _published(tmp_path, port, os.getppid())
-            assert not paths.another_hub_serves(1)
+            assert paths.other_hub(1) is None
 
     def test_a_dead_pid_is_not(self, tmp_path: Path):
         with _answering(_HUB_HEALTH) as port:
-            assert not _published(tmp_path, port, 999999999).another_hub_serves(1)
+            assert _published(tmp_path, port, 999999999).other_hub(1) is None
 
     def test_the_callers_own_port_is_not(self, tmp_path: Path):
         with _answering(_HUB_HEALTH) as port:
             paths = _published(tmp_path, port, os.getpid())
-            assert not paths.another_hub_serves(port)
+            assert paths.other_hub(port) is None
 
     def test_a_number_that_is_no_port_is_not(self, tmp_path: Path):
         paths = _published(tmp_path, 10**20, os.getpid())
-        assert not paths.another_hub_serves(1)
+        assert paths.other_hub(1) is None
 
     def test_nothing_published_is_not(self, tmp_path: Path):
-        assert not HubPaths(tmp_path).another_hub_serves(1)
+        assert HubPaths(tmp_path).other_hub(1) is None

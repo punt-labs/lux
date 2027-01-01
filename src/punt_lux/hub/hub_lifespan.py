@@ -88,16 +88,18 @@ class HubLifespan:
     def record_listening(self, port: int) -> int:
         """Publish the bound port and process ID, then return the process ID.
 
-        A running Hub that has published keeps its files: clients go on reaching
-        it, and this one serves only those told its port.
+        A running Hub that has published keeps its files, except from the Hub on
+        the default port: clients go on reaching it, and this one serves only
+        those told its port.
         """
         self._paths.prepare()
         pid = os.getpid()
-        if self._paths.another_hub_serves(port):
+        if (other := self._paths.other_hub(port)) is not None:
             logger.warning(
-                "another Hub is running and has published its port in %s; "
-                "this one serves port %d and publishes nothing",
-                self._paths.dir,
+                "another Hub is running (pid %d, port %d), so this one serves port "
+                "%d and publishes nothing; stop that one and restart this one",
+                other.pid,
+                other.port,
                 port,
             )
             return pid

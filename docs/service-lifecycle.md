@@ -157,7 +157,8 @@ use the `install`, `start`, `stop`, `restart` or `uninstall` commands of
 `lux hub`, `lux display` or `lux terminal` here: they manage your account's one
 set of system services.
 
-A Hub that starts while another Hub with the same `HOME` is running leaves
-`hub.port` and `hub.pid` alone, serves only on its own port, and says so once in
-`lux.log`. It does not publish later either, so restart it once the other has
-stopped. Files left by a Hub that crashed are replaced.
+The Hub on the default port, 8430, always writes `hub.port` and `hub.pid`. A Hub
+on any other port that starts while another with the same `HOME` is running
+leaves them alone, serves only on its own port, and logs the other's pid and port
+in `lux.log`. It does not publish later either, so stop the other one and restart
+it. Files left by a Hub that crashed are replaced.

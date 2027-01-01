@@ -14,9 +14,10 @@ import logging
 import os
 from contextlib import suppress
 from pathlib import Path
-from typing import Self, final
+from typing import NamedTuple, Self, final
 
 from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.kernel.hub_defaults import DEFAULT_HUB_PORT
 from punt_lux.kernel.pid_file import PidFile
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,13 @@ _PORT_FILE = "hub.port"
 _PID_FILE = "hub.pid"
 _PROBE_TIMEOUT_S = 2.0
 _PROBE_BYTES = 1024
+
+
+class PublishedHub(NamedTuple):
+    """The process and port a Hub has published."""
+
+    pid: int
+    port: int
 
 
 @final
@@ -77,17 +85,26 @@ class HubPaths:
         """Return luxd's PID file, the record of which process is the Hub."""
         return PidFile(self.pid_path)
 
-    def another_hub_serves(self, own_port: int) -> bool:
-        """Say whether another running Hub has published its port here.
+    # None return = no other Hub serves -- genuine absence contract (PY-TS-14).
+    def other_hub(self, own_port: int) -> PublishedHub | None:
+        """Return the running Hub whose files a Hub on ``own_port`` must leave.
+
+        The Hub on the default port yields to none: only one process can hold
+        that port, and restarting it waits for its files.
 
         The system reuses pids, so a live one proves nothing by itself: the
         published port must also answer as a Hub. A port the caller holds itself
         was left by a Hub that is gone.
         """
-        port = self.read_port()
-        if port is None or port == own_port or not self.is_running():
-            return False
-        return self._answers_as_hub(port)
+        hub = None if own_port == DEFAULT_HUB_PORT else self._recorded_hub()
+        if hub is None or hub.port == own_port or not self.is_running():
+            return None
+        return hub if self._answers_as_hub(hub.port) else None
+
+    # None return = either file absent or unreadable (PY-TS-14).
+    def _recorded_hub(self) -> PublishedHub | None:
+        port, pid = self.read_port(), self.pid_file.recorded_pid()
+        return None if port is None or pid is None else PublishedHub(pid, port)
 
     @staticmethod
     def _answers_as_hub(port: int) -> bool:
@@ -97,6 +114,8 @@ class HubPaths:
         try:
             connection.request("GET", "/health")
             body = json.loads(connection.getresponse().read(_PROBE_BYTES))
+        except TimeoutError:
+            return True  # too busy to answer is not gone
         # OverflowError: the file held a number that is no port.
         except (OSError, OverflowError, ValueError, http.client.HTTPException) as error:
             logger.info("Published Hub port %d does not answer: %s", port, error)
