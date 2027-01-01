@@ -1,3 +1,12 @@
-entries: []
+entries:
+    - correction:
+        author: claude
+        claim: This mission's contract and results cite m-2026-12-29-012 as the PL-2780 mission it follows.
+        corrected: That PL-2780 mission is now m-2026-12-29-109. Two checkouts had both used the number 012, and m-2026-12-29-012 is the unrelated PL-2784 mission.
+        kind: factual
+        mission: m-2026-12-29-014
+        round: 0
+      created_at: "2027-01-01T17:28:28Z"
+      id: 3505ec95fb159e06cc3995c8c44895d4
 mission: m-2026-12-29-014
 version: 1

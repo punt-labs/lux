@@ -1,0 +1,153 @@
+mission_id: m-2026-12-29-109
+status: escalated
+type: implement
+created_at: "2026-12-29T05:05:27Z"
+updated_at: "2026-12-29T15:12:23Z"
+closed_at: "2026-12-29T15:12:23Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-29T05:05:27Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2780
+write_set:
+    - src/punt_lux/hub/late_display_grace.py
+    - src/punt_lux/hub/recovery.py
+    - src/punt_lux/hub/replicator.py
+    - src/punt_lux/hub/replicator_ports.py
+    - src/punt_lux/hub/batch_sender.py
+    - src/punt_lux/hub/death_charger.py
+    - src/punt_lux/hub/death_queue.py
+    - src/punt_lux/hub/dial_death.py
+    - src/punt_lux/hub/dial_drain.py
+    - src/punt_lux/hub/drain_result.py
+    - src/punt_lux/hub/crash_attribution.py
+    - src/punt_lux/hub/display_connection.py
+    - src/punt_lux/hub/display_link.py
+    - tests/hub/test_late_display_grace.py
+    - tests/wire/model/test_recovery.py
+    - tests/wire/model/test_crash_attribution.py
+    - tests/wire/model/test_death_charger.py
+    - tests/wire/model/test_hub_replicator.py
+    - tests/wire/model/test_dial_settlement.py
+    - tests/wire/model/test_hub_display_quarantine.py
+    - tests/integration/test_crash_quarantine.py
+    - tests/test_liveness.py
+    - tests/integration/test_slow_display_survives.py
+    - tests/wire/model/test_ack_attribution.py
+success_criteria:
+    - A Display that reads nothing is stopped within two minutes whatever it shows, with the keepalive running, and the log says why
+    - A Display busy for under 60 s is not stopped and shows all its content again once it reads
+    - A scene that crashes the Display is still quarantined as before
+    - Every state and event of the rule is listed in the result with what happens, and each row has a test
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 120
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 33c69854e6ff3e8710d662bee36ee149
+          round: 1
+          created_at: "2026-12-29T06:27:06Z"
+          author: claude
+          recommendation: continue
+context: |
+    PL-2780: the Hub stopped a Display that was only busy, after three late verdicts in about ten seconds.
+    Branch fix/slow-window-killed makes a stop need three verdicts and 60 s since the first. A review then
+    showed the change lets a truly stuck Display live for ever.
+    Worktree: <repo>/.claude/worktrees/slow-window. cd there first; you start
+    elsewhere. READ FIRST: git diff origin/main...HEAD, docs/specs/late_display_grace.tex (the text), the
+    DESIGN.md entries on the crash-loop quarantine and on frame acknowledgements (grep "^## DES-" for them).
+
+    WHAT WAS SEEN (Display serves every dial, reads nothing, one scene "hello", real keepalive):
+    - count-only rule: stopped at 8.7 s. This branch: not stopped in 210 s.
+    - The keepalive's drops are charged to the scene as deaths, so it is quarantined at about 19 s. Later
+      pushes carry only the menu, the kernel buffers it, the cycle counts as clean and the run of verdicts
+      is forgotten. A clean cycle repeats every 4 s and no verdict comes again.
+    - A Display that starts reading at 30 s still had no scene 12 s later: it was quarantined for being slow.
+    Reproductions (read, then copy to your scratchpad):
+    ~/Coding/punt-labs/.tmp/claude-1000/s/285880860432/scratchpad/test_small_scene.py
+    ~/Coding/punt-labs/.tmp/claude-1000/s/285880860432/scratchpad/test_small_trace.py
+    run with -s -c pyproject.toml -o pythonpath=<worktree>.
+
+    WHAT MUST HOLD
+    A. Progress means the Display accepted a frame, not that a write was buffered. Only progress ends a run.
+    B. A Display that is only late does not cost a scene its place: no quarantine for lateness.
+    C. A stuck Display is stopped in bounded time for any content, small, large or none, and whatever finds
+       the stall first, a push or the keepalive.
+    D. A scene that does crash the Display is quarantined as on origin/main.
+    E. A Display on another host is never killed, only dropped.
+
+    Twice now a rule here looked right and missed an interleaving. So before code, write in your scratchpad a
+    table of every state (run open or not, scene in flight, scene suspected, keepalive drop, push) against
+    every event, with what happens and which of A to E it serves. Look for rows with no way out. You choose
+    the design; a class that owns "is this Display making progress" is welcome where it carries behaviour.
+    If the table shows A to E cannot all hold, stop and report that. If you need a file outside the write
+    set, name it to the leader before editing it.
+
+    Tests: failing first, small scene with keepalive, large scene, menu only, recovery at 30 s with content
+    back, and a real crash still quarantined. Shorten the clocks in unit tests; keep one integration test on
+    the real path under 30 s. In tests/hub/test_late_display_grace.py,
+    test_the_grace_alone_does_not_kill_below_the_verdict_limit passes with a limit of 1 because the idle rule
+    ends the run first: use 100.0, not 600.0. Compare the quarantine of a merely slow Display with
+    origin/main in the result. No model checker of any kind.
+    First commit within 45 minutes.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CHANGELOG.md, CLAUDE.md, README.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

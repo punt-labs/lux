@@ -1,0 +1,213 @@
+results:
+    - mission: m-2026-12-29-109
+      round: 1
+      created_at: "2026-12-29T05:55:50Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/hub/batch_sender.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/hub/death_charger.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/hub/death_queue.py
+          added: 83
+          removed: 4
+        - path: src/punt_lux/hub/display_connection.py
+          added: 26
+          removed: 3
+        - path: src/punt_lux/hub/late_display_grace.py
+          added: 98
+          removed: 29
+        - path: src/punt_lux/hub/recovery.py
+          added: 13
+          removed: 5
+        - path: src/punt_lux/hub/replicator.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/hub/replicator_ports.py
+          added: 7
+          removed: 1
+        - path: tests/hub/test_late_display_grace.py
+          added: 138
+          removed: 12
+        - path: tests/integration/test_slow_display_survives.py
+          added: 79
+          removed: 31
+        - path: tests/wire/model/test_ack_attribution.py
+          added: 35
+          removed: 0
+        - path: tests/wire/model/test_death_charger.py
+          added: 5
+          removed: 0
+        - path: tests/wire/model/test_hub_replicator.py
+          added: 11
+          removed: 1
+      evidence:
+        - name: 'unit: hub, wire, operations, liveness, registry, per-frame tracing; one name-lookup test in test_hub_lifespan failed once and passed alone (.tmp/stall-unit.xml)'
+          status: pass
+        - name: integration and not gui (.tmp/stall-integration.xml); slow-display file rerun 5/5 (.tmp/stall-after-integration.xml)
+          status: pass
+        - name: late_display_grace tests 65/65 (.tmp/stall-grace.xml)
+          status: pass
+        - name: same tests on the code at 29bfe8151 fail (.tmp/stall-before.xml, .tmp/stall-before-integration.xml)
+          status: pass
+        - name: 'real clocks: stuck Display stopped at 66.6s small, 68.5s large, 67.1s none (.tmp/stall-measure.xml)'
+          status: pass
+        - name: ruff, ruff format, mypy, pyright on touched dirs, check-oo and check-coupling updates, suppressions, layers, comments, docstrings
+          status: pass
+      open_questions:
+        - docs/specs/late_display_grace.tex still describes the old rule; it and the DESIGN.md entry are the leader's
+        - A late Display on another host is still charged for its silent dials, as before
+        - make check, gui tests and the model check were not run
+      prose: |
+        Table of states and events. A stall is one dial ended unresponsive, whoever
+        found it. It is listed in a stall book and its death is held until the
+        replicator thread judges it. A run is stalls in a row. Only an accepted frame,
+        180s without a stall, or a kill ends it. Spent means 3 stalls and 60s.
+         1 push write stalls: listed, judged in recover, redial. test_a_dial_given_up_as_silent[_end_by_writer]
+         2 keepalive drops a silent dial: listed, death held, judged next tick. integration stuck[small], stuck[none]
+         3 isolation probe not accepted: as 1. test_a_dial_given_up_as_silent[retire]
+         4 charger looks while stalled: held death skipped, others taken. test_a_held_death_does_not_hold_back_the_others
+         5 redial serves, not spent: forgiven, run+1, content resent. test_a_listed_stall_judged_late_is_released_and_forgiven, integration busy
+         6 redial serves, spent, nothing accepted: kill, one charge. test_a_kill_forgives_the_other_stalls_of_the_killed_display
+         7 spent, reconnect during the pause: kill. test_a_reconnect_does_not_save_a_spent_run
+         8 spent, frame accepted during the pause: left, forgiven. test_a_display_that_accepts_during_the_pause_saves_a_spent_run
+         9 clean cycle (buffered write): run stays. integration stuck[small]
+        10 frame accepted on a live dial: run ends. test_an_accepted_frame_forgets_the_late_verdicts
+        11 ledger empty on an ended dial: ignored. test_drained_on_a_dial_already_ended_is_not_progress
+        12 180s without a stall: new run. existing new-window tests
+        13 no redial served in 60s: kill, death charged. existing gone-Display tests
+        14 gone, then a reconnect: left, forgiven. existing reconnect tests
+        15 Hub stopping: left. existing stopping tests
+        16 cross-host dial: released, never killed, charged. test_a_stall_on_a_cross_host_dial_is_released_never_killed
+        17 Display ends the dial (crash): never held, quarantined as before. test_a_dial_the_display_ended_is_never_listed, test_crash_quarantine
+        18 death queued after its dial was forgiven: dropped. test_a_death_that_arrives_after_its_dial_was_forgiven_is_dropped
+        19 kill declined or raises: stall released. test_a_judgement_that_raises_still_releases_the_stall
+        20 no judge watching: nothing listed or held. test_a_book_nobody_judges_lists_nothing
+
+        Slow Display compared with origin/main, real clocks: origin/main kills at
+        8.7s (small) and 9.2s (large), and quarantines the small scene. This branch
+        does not kill or quarantine at 30s or 55s, and content is back 0.0-0.9s
+        after the Display reads again.
+    - mission: m-2026-12-29-109
+      round: 2
+      created_at: "2026-12-29T07:09:27Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.65
+      files_changed:
+        - path: src/punt_lux/hub/batch_sender.py
+          added: 7
+          removed: 0
+        - path: src/punt_lux/hub/crash_attribution.py
+          added: 5
+          removed: 4
+        - path: src/punt_lux/hub/death_charger.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/hub/death_queue.py
+          added: 112
+          removed: 4
+        - path: src/punt_lux/hub/display_connection.py
+          added: 51
+          removed: 4
+        - path: src/punt_lux/hub/late_display_grace.py
+          added: 161
+          removed: 45
+        - path: src/punt_lux/hub/recovery.py
+          added: 18
+          removed: 10
+        - path: src/punt_lux/hub/replicator.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/hub/replicator_ports.py
+          added: 7
+          removed: 1
+        - path: tests/hub/test_late_display_grace.py
+          added: 226
+          removed: 16
+        - path: tests/integration/test_slow_display_survives.py
+          added: 104
+          removed: 28
+        - path: tests/wire/model/test_ack_attribution.py
+          added: 83
+          removed: 0
+        - path: tests/wire/model/test_crash_attribution.py
+          added: 27
+          removed: 2
+        - path: tests/wire/model/test_death_charger.py
+          added: 5
+          removed: 0
+        - path: tests/wire/model/test_hub_replicator.py
+          added: 11
+          removed: 1
+      evidence:
+        - name: 'item 1 before: assert 60.0 == 180.0, assert 60.0 >= 180; after: 122 passed'
+          status: pass
+        - name: 'item 2 before: test_a_new_dial_that_owes_nothing_is_not_progress assert 0 == 1 (.tmp/r2-2-before.xml); after: 133 passed (.tmp/r2-2-after.xml)'
+          status: pass
+        - name: 'item 3 before, real TLS, remote busy 30s: quarantined=True, never resent (.tmp/r2-3-before.xml); after: quarantined=False, kills=0, resent (.tmp/r2-3-after-real.xml)'
+          status: pass
+        - name: 'item 3 unit before: assert 3 == 1 charged; after: 251 passed (.tmp/r2-3-after.xml)'
+          status: pass
+        - name: 'carried suspects and log pacing before: no display_killed; assert (25, 25) == (3, 3) (.tmp/r2-5-before.xml); after: 323 passed (.tmp/r2-5-after.xml)'
+          status: pass
+        - name: 'scene sent to a stopped Display before: suspects a,b (.tmp/r2-6-before.xml); after: 334 passed (.tmp/r2-6-after.xml)'
+          status: pass
+        - name: 'real clocks local hang of s1: kills 64.5 and 127.1s, only s1 quarantined, s2 s3 resent (.tmp/r2-real-hang3.xml)'
+          status: pass
+        - name: 'real clocks no-scene-accepted: kills 65.4 and 130.4s (.tmp/r2-real.xml)'
+          status: pass
+        - name: 'real TLS remote hang: s1 quarantined at 131s, never killed; 2 of 3 long runs spared s2 and s3, 1 quarantined all three, cause not found'
+          status: fail
+        - name: make lint, type, check-coupling, check-suppressions; oo and coupling baselines updated by make
+          status: pass
+      open_questions:
+        - One of three real remote-hang runs quarantined the two harmless scenes with the hanging one; cause not found
+        - suspect_book.py (outside the write set) still logs one INFO forgave line per late verdict
+        - docs/specs/late_display_grace.tex, DESIGN.md and CHANGELOG are the leader's and predate round 2
+        - make check, gui/e2e tests and the model check were not run
+      prose: |
+        # Stall rule: states and events
+
+        A stall = one dial ended `unresponsive`, whoever found it (push, keepalive, probe).
+        The connection notes it in a stall book; its death is held (not charged) until judged.
+        Judged by one thread (the replicator). Run = stalls in a row: count + time of first.
+        Progress = the Display accepted everything on a live dial. Only progress (or 180 s
+        with no stall, or a kill) ends a run. Spent = count >= 3 and age >= 60 s.
+
+        | # | State | Event | What happens | Serves |
+        |---|-------|-------|--------------|--------|
+        | 1 | no run | push write stalls | noted, judged in recover: redial | B C |
+        | 2 | any | keepalive drops silent dial (scene, menu or nothing suspected) | noted, death held, judged on next tick | B C |
+        | 3 | any | isolation probe not accepted | same as 1 | B C |
+        | 4 | stall pending | charger looks | held death skipped; others charged | B |
+        | 5 | pending, redial serves, not spent | judged | late: death forgiven, run +1, content re-marked by the connect | B |
+        | 6 | pending, redial serves, spent | judged, pause, no accept | kill; that one death charged; other pending forgiven | C |
+        | 7 | spent | keepalive redials during the pause | a reconnect proves nothing: kill | C |
+        | 8 | spent | Display accepts during the pause | run ends, forgiven, left | A B |
+        | 9 | run open | clean cycle = buffered write only | run stays | A |
+        | 10 | run open | accept of everything on a live dial | run ends | A B |
+        | 11 | run open | "drained" seen on a dial already ended | ignored (captured ledger is empty) | A |
+        | 12 | run open | 180 s without a stall | new run | B |
+        | 13 | pending | no redial served in 60 s | gone: pause, last redial, kill; death charged | C |
+        | 14 | gone verdict | a dial connects during the pause | left, forgiven; next stall judged afresh | B |
+        | 15 | pending | Hub stopping | left; forgiven (in grace) or kept (after verdict) | - |
+        | 16 | pending, other host | judged | same rows 5-15, but at the bound the dial is dropped, never killed; one death charged | B D E |
+        | 17 | any | display ends the dial (crash) | no stall, never held: charged and quarantined as before | D |
+        | 18 | judged before the dial settled | death queued late | dropped: dial already forgiven | B |
+        | 19 | spent | kill declined (owner changed) or raises | run forgotten, stall released, next stall starts a run | C (retry) |
+        | 20 | nobody judges (no replicator) | any | nothing noted, nothing held | - |
+
+        | 21 | run open | a new dial acks only its opening frames | not progress | A C |
+        | 22 | run open | a dial sent a scene or menu accepts it all | run ends | A |
+        | 23 | local kill done | next dial settles | carried suspects dropped: that Display holds nothing | D |
+        | 24 | remote dropped | next dial settles | carried suspects kept: that Display still holds them | D E |
+        | 26 | suspects carried | a silent dial with no ack read settles | what it owed is not blamed | D |
+        | 25 | run open | verdicts faster than 10 s | first logged, then one per 10 s; the decision always | - |
+
+        No row without a way out: a held death is released by every exit of a judgement
+        (finally), and every pending stall is judged on the next tick.
