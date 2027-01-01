@@ -21,6 +21,8 @@ from punt_lux.tools.tool_failure_log import ToolFailureLog
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from punt_lux.kernel.client_host import ClientHost
 
 logger = logging.getLogger(__name__)
@@ -62,6 +64,9 @@ _session_key: ContextVar[str] = ContextVar("session_key", default="local")
 # The host the transport observed at session initialization. Unobserved
 # on stdio and in-process calls, which have no peer; the row then reads "unknown".
 _client_host: ContextVar[ClientHost] = ContextVar("client_host", default=UNOBSERVED)
+request_transport: ContextVar[Mapping[str, object] | None] = ContextVar(
+    "request_transport", default=None
+)
 
 
 # The terminal the session said it runs in; none on stdio and in-process calls.

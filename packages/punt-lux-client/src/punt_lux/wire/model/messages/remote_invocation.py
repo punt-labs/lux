@@ -34,7 +34,7 @@ _Register = Callable[
 
 @dataclass(frozen=True, slots=True)
 class RemoteEventHandlerInvocation:
-    """Report a user interaction for remote handler dispatch."""
+    """Report user input or the Display's placement of a frame to its Hub."""
 
     element_id: str
     action: str
@@ -49,6 +49,17 @@ class RemoteEventHandlerInvocation:
     # wire_token its menu came from, so delivery names its target fd instead
     # of broadcasting. Never serialized -- absent below, Hub side unread.
     hub_token: str | None = None
+    # Hub-local receipt metadata. Never serialized or accepted from a sender.
+    received_on: str = field(default="", repr=False, compare=False)
+
+    @property
+    def is_placement(self) -> bool:
+        """A placement names a frame, independently of the widget being painted."""
+        return self.action == "room_placement"
+
+    def targets_widget(self, ids: frozenset[str]) -> bool:
+        """Keep placement reports when retiring widgets with matching IDs."""
+        return not self.is_placement and self.element_id in ids
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the wire dict; ``hub_token`` never crosses the wire."""

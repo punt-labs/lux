@@ -137,6 +137,9 @@ class StubSessionOps:
         self.last_call = {}
         return self
 
+    def room_status(self, *, scope: Scope) -> OpError:
+        raise AssertionError("unexpected Room status request")
+
     def list_clients(self) -> ClientList | OpError:
         self.last_call = {"method": "list_clients"}
         return cast("ClientList | OpError", self._list)

@@ -39,6 +39,7 @@ from punt_lux.wire.operations import (
     SceneShown,
     UpdateRequest,
 )
+from punt_lux.wire.operations.room_status import RoomStatus
 
 if TYPE_CHECKING:
     from punt_lux.operations import Operations
@@ -102,8 +103,13 @@ class SceneRoutes:
         router.add_api_route(
             "/clients", self.list_clients, methods=["GET"], name="list_clients"
         )
+        router.add_api_route("/room", self.room_status, methods=["GET"])
         self._router = router
         return self
+
+    def room_status(self, scope: OwningScope) -> RoomStatus:
+        """Return the requesting participant's Room and local roster."""
+        return self._ops.room_status(scope=scope)
 
     @property
     def router(self) -> APIRouter:

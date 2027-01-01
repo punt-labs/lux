@@ -2,16 +2,28 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
+    from punt_lux.display.tiling.place_memory import PlaceMemory
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
 __all__ = ["FramePort"]
+
+
+@runtime_checkable
+class PlacementSink(Protocol):
+    """A connected frame provider that also reports assignments."""
+
+    def reconcile(self, memory: PlaceMemory) -> None:
+        """Publish the current decisions."""
+
+    def initial_room(self, frame: HubScopedKey) -> str | None:
+        """Return the Hub's creation-time assignment for an arriving window."""
 
 
 class FramePort(Protocol):

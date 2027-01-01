@@ -192,6 +192,14 @@ def test_the_close_chord_sends_the_end_request_the_close_button_sends() -> None:
     emitted: list[RemoteEventHandlerInvocation] = []
     tiles, scenes = _closable("a", emitted)
     _pass(tiles, scenes)
+    (report,) = emitted
+    assert (report.action, report.element_id, report.scene_id, report.hub_token) == (
+        "room_placement",
+        "a",
+        "s-a",
+        _HUB.wire_token,
+    )
+    emitted.clear()
     tiles.apply(TileAction.CLOSE)
     frame = scenes.frame("a", _HUB)
     assert frame is not None

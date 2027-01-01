@@ -8,8 +8,8 @@ authoritative copy. Kept out of the connection registry so "own the display
 connection" and "dispatch a display interaction" are each one responsibility.
 
 A ``frame_end`` -- the user pressed a frame's close button -- ends that frame's
-content when the frame's declared end action allows it. Docking, by contrast, is where
-a window sits, the Display's own business (DES-065 R8), and never reaches the Hub.
+content when the frame's declared end action allows it. Placement updates
+change Room membership without ending a frame.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from punt_lux.hub.owner_legs import OwnerLegs
 from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.ids import SceneId
+from punt_lux.wire.model.room_placement import RoomPlacement
 
 if TYPE_CHECKING:
     from punt_lux.wire.model import RemoteEventHandlerInvocation
@@ -53,6 +54,9 @@ class HubInteractionDispatch:
         ends the frame's content, and everything else fires the scene element
         on its authoritative copy.
         """
+        if msg.action == "room_placement":
+            HubInteractionDispatch._place(msg)
+            return
         if msg.action == "menu":
             HubInteractionDispatch._dispatch_menu_click(msg)
             return
@@ -60,6 +64,25 @@ class HubInteractionDispatch:
             HubInteractionDispatch._end_frame(msg)
             return
         HubInteractionDispatch._fire_scene_element(msg)
+
+    @staticmethod
+    def _place(msg: RemoteEventHandlerInvocation) -> None:
+        from punt_lux.hub import hub_display
+
+        try:
+            placement = RoomPlacement.model_validate(msg.value)
+        except ValidationError:
+            hub_display.rooms.malformed(msg.received_on)
+            logger.warning(
+                "Invalid Display placement; reconnect to restore Room access"
+            )
+            return
+        if msg.scene_id:
+            hub_display.rooms.receive(
+                msg.element_id, msg.scene_id, placement, received_on=msg.received_on
+            )
+        else:
+            hub_display.rooms.malformed(msg.received_on)
 
     @staticmethod
     def _end_frame(msg: RemoteEventHandlerInvocation) -> None:
