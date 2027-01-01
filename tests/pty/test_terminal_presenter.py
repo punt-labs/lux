@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import pytest
 
@@ -11,6 +11,27 @@ from punt_lux.display.terminal.presenter import TerminalPresenter
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.stream.control_fields import ControlError
+
+
+def test_the_elements_notice_is_what_its_session_paints() -> None:
+    session = Mock()
+    session.view.links.take_path.return_value = ""
+    elem = TerminalElement(id="t", session="s")
+    elem.say("words")
+    with patch.object(RemoteSessions, "get", return_value=session):
+        TerminalPresenter.paint(elem)
+    assert session.render_in_child.call_args.args[2] == "words"
+
+
+def test_a_notice_set_and_cleared_paints_the_same_session() -> None:
+    session = Mock()
+    session.view.links.take_path.return_value = ""
+    elem = TerminalElement(id="t", session="s")
+    with patch.object(RemoteSessions, "get", return_value=session) as get:
+        for notice in ("", "words", ""):
+            elem.say(notice)
+            TerminalPresenter.paint(elem)
+    assert get.call_args_list == [call("s")] * 3
 
 
 def test_bad_replica_renders_a_placeholder_without_escaping_the_frame() -> None:

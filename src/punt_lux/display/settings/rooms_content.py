@@ -19,7 +19,7 @@ __all__ = ["RoomsContent"]
 @final
 @dataclass(frozen=True, slots=True)
 class RoomsContent:
-    """The arrangement, each floating frame's last rect, and whose size stands.
+    """The arrangement, the floating frames' rects and levels, and whose size stands.
 
     A frame in ``hand_sized`` was sized by the user. One in ``outdated`` was sized
     by its content in another font, and is fitted again when it is next shown.
@@ -31,6 +31,7 @@ class RoomsContent:
     windows: dict[PlaceKey, Rect] = field(default_factory=dict[PlaceKey, Rect])
     hand_sized: frozenset[PlaceKey] = frozenset()
     outdated: frozenset[PlaceKey] = frozenset()
+    stacking: tuple[PlaceKey, ...] = ()  # the floating frames, back to front
 
     @property
     def covered(self) -> frozenset[PlaceKey]:
@@ -61,6 +62,7 @@ class RoomsContent:
             ],
             "hand_sized": sorted(place.to_wire() for place in self.hand_sized),
             "outdated": sorted(place.to_wire() for place in self.outdated),
+            "stacking": [place.to_wire() for place in self.stacking],
         }
 
     def over(self, on_disk: Mapping[str, object]) -> dict[str, object]:
@@ -105,6 +107,8 @@ class RoomsContent:
                     cls._places(sized),
                     # A file from before a font could change has none.
                     cls._places(JsonShape.mapping(raw).get("outdated", [])),
+                    # A file from before levels were kept has none.
+                    cls._levels(JsonShape.mapping(raw).get("stacking", [])),
                 )
             case _:
                 msg = "a saved layout without its windows"
@@ -124,6 +128,10 @@ class RoomsContent:
     @staticmethod
     def _places(raw: object) -> frozenset[PlaceKey]:
         return frozenset(PlaceKey.from_wire(p) for p in JsonShape.items(raw))
+
+    @staticmethod
+    def _levels(raw: object) -> tuple[PlaceKey, ...]:
+        return tuple(map(PlaceKey.from_wire, JsonShape.items(raw)))
 
     @staticmethod
     def _window(raw: object) -> tuple[PlaceKey, Rect]:

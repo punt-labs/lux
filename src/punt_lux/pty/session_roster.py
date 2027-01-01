@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.pty.finish_deadlines import FinishDeadlines
 from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.pty.session_watchers import SessionWatchers
+from punt_lux.wire.stream.folder_reply import FolderReply
 from punt_lux.wire.stream.session_events import LaunchersChanged, SessionEvent
 
 if TYPE_CHECKING:
@@ -78,6 +79,12 @@ class SessionRoster:
     def rename(self, name: str, typed: str) -> str:
         """Rename ``name``; the next sweep tells watchers of every label changed."""
         return self._core.rename(name, typed)
+
+    def working_folder(self, name: str) -> FolderReply:
+        """Return the folder ``name``'s program is in; a session gone has ended."""
+        if not self._core.holds(name):
+            return FolderReply(problem="ended")
+        return self._core.get(name).working_folder()
 
     def describe(self) -> list[dict[str, object]]:
         """List every session the daemon holds."""

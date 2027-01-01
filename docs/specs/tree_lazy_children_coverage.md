@@ -28,12 +28,15 @@ reproduce the defects the invariants guard:
 | scroll to the last of 5,000 | `test_scrolling_reaches_the_last_file` |
 | frame budget (slow class) | `test_a_5000_file_frame_fits_the_frame_budget` |
 
+`node_toggled` is implemented. `Scenario.tree_folder_open_loads_children`
+in `tests/e2e/scenario.py` runs through
+`tests/e2e/test_business_event_loop.py`: opening an unloaded node publishes
+its ID and `open: true`, and the Hub re-push records it as open. This covers
+`OpenAsk`.
+
 ## Gaps
 
-`OpenAsk`, `OpenLoaded`, `Close` and the re-ask in `ReplaceUnloaded` are Hub-side:
-the open reaches the agent as the tree's `node_toggled` event (PL-2185), which is
-not on this branch yet. `tests/e2e/test_folder_open.py` holds the scenario for
-`OpenAsk` and `Close`'s Hub-recorded `open`; it is skipped until that event lands.
+That scenario does not exercise opening a loaded node or closing an open node.
 There is no re-ask: the Display asks only when a folder's open state changes, so a
 folder sent open and `unloaded` is never asked for again. The Hub itself holds an
 opened `unloaded` folder until the agent answers, so the model cannot reject the

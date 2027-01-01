@@ -20,10 +20,12 @@ from punt_lux.hub import (
     hub_display,
     hub_lifecycle,
 )
+from punt_lux.hub.click_queue import ClickQueue
 from punt_lux.hub.details_instance import hub_client_details
 from punt_lux.hub.frame_owner_facts_instance import hub_frame_owner_facts
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
+from punt_lux.hub.path_clicks import hub_path_opener
 from punt_lux.hub.peripherals import DISPLAY, display_clients, peripherals
 from punt_lux.hub.replicator_instance import (
     hub_callback_menus,
@@ -31,11 +33,13 @@ from punt_lux.hub.replicator_instance import (
     hub_menu_registry,
     hub_replicator,
 )
+from punt_lux.hub.terminal_notices import TerminalNotices
 from punt_lux.operations import HubPorts, Operations
 from punt_lux.operations.canonical_frame_owner import CanonicalFrameOwner
 from punt_lux.operations.client_details_port import ClientDetailsPort
 from punt_lux.operations.display_connection import HubDisplayConnection
 from punt_lux.operations.operations_deps import OperationsDeps
+from punt_lux.operations.terminal_paths import TerminalPathOpening
 from punt_lux.service.display_paths import DisplayPaths
 
 if TYPE_CHECKING:
@@ -68,6 +72,14 @@ class HubComposition:
                 ports=ports,
             ).concerns()
         )
+
+    @classmethod
+    def bind_path_opener(cls) -> None:
+        """Bind what opens a path clicked in a terminal; the served app calls it."""
+        opening = TerminalPathOpening(
+            cls.operations(), TerminalNotices(hub_display, hub_replicator)
+        )
+        hub_path_opener.bind(ClickQueue(opening.open, opening.busy))
 
     @staticmethod
     def _bind_frame_owner_facts(ports: HubPorts) -> None:

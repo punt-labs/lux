@@ -26,10 +26,23 @@ supplied run data are report-only; see
 [PL-2598](https://linear.app/punt-labs/issue/PL-2598) and
 [PL-2601](https://linear.app/punt-labs/issue/PL-2601).
 
+## What later landed
+
+- The Hub now carries terminal bytes. Its
+  [terminal tunnel](../../src/punt_lux/hub/terminal_tunnel.py) dials the
+  Display and relays to its local terminal daemon. The historical
+  measurement harness is not in the main tree.
+- The Go `lux-trust` CLI provisions loopback mTLS and pairs remote hosts.
+  Automated evidence: [loopback mutual TLS](../../lux-trust/internal/enroll/enroll_test.go),
+  [SSH-assisted enrollment and install checks](../../lux-trust/internal/enroll/remote_test.go),
+  and [service activation after join](../../lux-trust/cmd/lux-trust/join_services_test.go).
+  SSH is for setup only; neither those tests nor the lab evidence below
+  demonstrate the rendered product over a WAN.
+
 ## What remains unproven
 
-- A real Lux Process writing to a Hub and rendering on a Display on a
-  selected connectivity and CA stack. The hosted run combined networking,
+- A real Lux Process writing to a Hub and rendering on a Display over a
+  WAN with the production stack. The hosted run combined networking,
   certificates and Buzz in a lab, not those Lux components end to end.
 - Direct connectivity through real WAN NAT or carrier-grade NAT with real
   Lux traffic. The two-network trust run observed a relay path, not a direct

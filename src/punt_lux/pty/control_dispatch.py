@@ -10,6 +10,7 @@ from punt_lux.pty.session_attach import SessionAttach
 from punt_lux.pty.stream_output import StreamPublisher
 from punt_lux.wire.stream.control import (
     AttachRequest,
+    FolderRequest,
     HelloRequest,
     KillRequest,
     LauncherAddRequest,
@@ -52,37 +53,40 @@ class ControlDispatch:
         if isinstance(request, HelloRequest):
             result = self._admission.admit(peer, request)
             StreamPublisher.success(peer, request.request_id, result)
-        else:
-            self._operate(peer, request)
-
-    def _operate(self, peer: Peer, request: Request) -> None:
+            return
         self._admission.require_ready(peer)
         if isinstance(request, AttachRequest):
             self._roster.require_not_watching(peer)
-            self._attach.execute(peer, request)
-        elif isinstance(request, ThemeRequest):
-            self._themes.heard(peer, request.theme)
-            StreamPublisher.success(peer, request.request_id, {})
-        elif isinstance(request, ListRequest):
-            listing = self._roster.describe()
-            StreamPublisher.success(peer, request.request_id, {"sessions": listing})
-        elif isinstance(
-            request,
-            LauncherListRequest | LauncherAddRequest | LauncherRemoveRequest,
-        ):
-            result = self._launchers.answer(request)
-            StreamPublisher.success(peer, request.request_id, result)
-        elif isinstance(request, NewRequest):
-            description = self._roster.launch(request)
-            StreamPublisher.success(peer, request.request_id, description)
-        elif isinstance(request, WatchRequest):
-            self._roster.watch(peer)
-            StreamPublisher.success(peer, request.request_id, {})
-        elif isinstance(request, RenameRequest):
-            answer = Renamed(self._roster.rename(request.session, request.label))
-            StreamPublisher.success(peer, request.request_id, answer.to_result())
-        elif isinstance(request, KillRequest):
-            self._roster.kill(request.session)
-            StreamPublisher.success(peer, request.request_id, {})
+            self._attach.execute(peer, request)  # it sends its own reply
         else:
-            raise ValueError(f"unsupported operation {request.OP}")
+            result = self._answer(peer, request)
+            StreamPublisher.success(peer, request.request_id, result)
+
+    def _answer(self, peer: Peer, request: Request) -> dict[str, object]:
+        """Return what the request asks for; empty when it only wants something done."""
+        match request:
+            case FolderRequest():
+                return self._roster.working_folder(request.session).to_result()
+            case ListRequest():
+                return {"sessions": self._roster.describe()}
+            case LauncherListRequest() | LauncherAddRequest() | LauncherRemoveRequest():
+                return self._launchers.answer(request)
+            case NewRequest():
+                return self._roster.launch(request)
+            case RenameRequest():
+                label = self._roster.rename(request.session, request.label)
+                return Renamed(label).to_result()
+            case _:
+                self._act(peer, request)
+                return {}
+
+    def _act(self, peer: Peer, request: Request) -> None:
+        match request:
+            case ThemeRequest():
+                self._themes.heard(peer, request.theme)
+            case WatchRequest():
+                self._roster.watch(peer)
+            case KillRequest():
+                self._roster.kill(request.session)
+            case _:
+                raise ValueError(f"unsupported operation {request.OP}")

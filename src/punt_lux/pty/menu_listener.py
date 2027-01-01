@@ -43,7 +43,8 @@ class TerminalMenu:
         """Serve the daemon this helper was started by, over the normal Hub."""
         daemon = DaemonExchange.local()
         remover = WindowRemover()
-        clients = TerminalClients(EndServer(TerminalEnds(daemon, remover).end))
+        ends = EndServer(TerminalEnds(daemon, remover).end)
+        clients = TerminalClients(ends, daemon.path)
         remover.bind(clients)
         return cls(clients, daemon)
 

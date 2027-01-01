@@ -216,14 +216,17 @@ for each host's launchers. It needs no second list.
 | Broken file | no file is read | launchers stay as last read; `terminals.toml: 1 problem` opens the line and reason |
 | Refused registration | no such command | `rejected: runtime launchers are off; set allow_runtime_launchers = true in ~/.punt-labs/lux/terminals.toml` |
 
-## Slices
+## Historical implementation slices
 
-Each merges on its own. Order: 1; then 2 and 4 at once; then 3, because 3 and 4
-both raise the terminal wire version. Paths: `pty/` is `src/punt_lux/pty/`;
+These slices record the original implementation plan. The launcher catalogue,
+removal and refusal handling, terminal-element restriction and launcher
+command adapters are implemented. The order below was 1, then 2 and 4, then 3,
+because 3 and 4 both raised the terminal wire version.
+Paths: `pty/` is `src/punt_lux/pty/`;
 `stream/`, `model/` and `ops/` are `wire/stream/`, `wire/model/` and
 `wire/operations/` in `packages/punt-lux-client/src/punt_lux/`.
 
-| Slice | Write set | Starts from this failing test |
+| Slice | Planned write set | Original failing test |
 |---|---|---|
 | 1. A program in the file appears and starts; a failed exit is held | new `pty/launcher.py`, `launcher_file.py`, `launcher_catalogue.py`, `launcher_menu.py` (replaces `menu_projection.py`); `pty/` `session_spec`, `core`, `live_sessions`, `session_labels`, `session_state`, `session_lifecycle`, `session_watchers`, `process_factory`, `holder`, `pty_spawn`, `program_exit`, `session`, `session_roster`, `control_dispatch`, `server`, `session_watch`, `terminal_keeper`, `menu_listener`, `sync_plan`, `listed_session`, `session_listing`; `stream/control.py`, `session_events.py` (the `launchers` event fails `SessionEvent.from_dict`), new `launcher_requests.py`; for `leading`: `model/session_callback.py`, `menu_action.py`, `ops/callbacks.py`, `callback_fields.py`, `client/callback.py`, `_callback_ops.py`, `rest/menus.py`, `hub/member_entries.py`, `item_labels.py`; `docs/specs/terminal_lifecycle.tex`; `docs/architecture/terminal-lifecycle.md`, `system.tex` | A private daemon with one `[[launcher]]` added after start: `new` naming it runs the program. Today it is `not_found`. |
 | 2. Removed entries leave the menu; problems and refused clicks are shown | `commands/callback_unregister.py` and its four doors; `hub/client_lifecycle.py`, `presence_writes.py`, `listener_slot.py`; `pty/launcher_menu.py`, `terminal_scenes.py` | An entry deleted from the file is gone from `menu_ls`. |

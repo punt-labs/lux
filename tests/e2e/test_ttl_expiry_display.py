@@ -60,8 +60,9 @@ def test_ttl_expiry_removes_the_frame_from_the_display_tier() -> None:
         deadline = time.monotonic() + 2.0
         expired: frozenset[SceneId] = frozenset()
         while time.monotonic() < deadline:
+            # Other frames on the shared Hub may fall due first.
             expired = hub_display.frames.expire_due()
-            if expired:
+            if scene in expired:
                 break
             time.sleep(0.01)
         assert scene in expired  # the Hub retired the frame's scene

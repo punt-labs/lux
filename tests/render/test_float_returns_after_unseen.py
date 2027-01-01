@@ -41,11 +41,9 @@ def _paint(frame: Frame, fits: ContentFits, mode: Mode, count: int = 8) -> Rect:
     for _ in range(count):
         imgui.new_frame()
         placement = WindowPlacement.for_pass(
-            imgui.ImVec2(1200.0, 781.0),
+            free=fits.free_window(imgui.ImVec2(1200.0, 781.0), _AREA),
             placements={key: Placement(mode, Rect(0.0, 0.0, 0.0, 0.0))},
             frames=(),
-            fits=fits,
-            work_area=_AREA,
         )
         placement.place(frame, imgui, frame.frame_id)
         imgui.begin(frame.frame_id)

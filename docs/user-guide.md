@@ -34,16 +34,17 @@ Lux is three kinds of process:
 
 | Process | Runs | Does |
 |---|---|---|
-| Background service (`luxd`) | On every machine where agents or programs use Lux | Holds everything they have shown and runs their click handlers |
+| Background service (`luxd-hub`) | On every machine where agents or programs use Lux | Holds everything they have shown and runs their click handlers |
 | Window (`luxd-display`) | On the machine in front of you | Draws what the background services send and reports your clicks back |
 | Terminal service (`luxd-pty`) | On each machine whose shells you want in Lux | Runs those shells |
 
 Agents and programs talk only to the background service on their own machine.
 On Claude Code's side, the plugin connects to it at
-`http://127.0.0.1:8430/mcp`; no extra process runs per session. The background
-service on another machine can reach your window over a direct encrypted link or an SSH tunnel, so one
-window shows agents running on both, and each click goes back to the machine
-that drew what you clicked. See [Remote Display Setup](guide-remote-display.md).
+`http://127.0.0.1:8430/mcp`. A separate notices helper lets clicks wake Claude
+Code sessions started with the Lux channel. The background service on
+another machine can reach your window over a direct encrypted link or an SSH
+tunnel, so one window shows agents running on both, and each click goes back
+to the machine that drew what you clicked. See [Remote Display Setup](guide-remote-display.md).
 
 The background service holds everything that is on screen. If the window
 closes or crashes, nothing is lost: while no window is connected, the service
@@ -294,8 +295,8 @@ connection to the background service open and handle clicks on their entries.
 vox's music player, z-spec's tutorial browser, and the terminal service are
 applets.
 
-Apart from the terminal service's **New terminal** entry, Lux ships no applet;
-each tool brings its own.
+Lux ships the terminal service's **New terminal** entry and the Files service.
+Other tools bring their own applets.
 
 An agent can still add its own menus. Their items either raise one of the
 agent's frames or send the agent an event it reads on its next turn.
@@ -518,6 +519,13 @@ Links a program marks itself open too, when they lead to the web; the address
 such a link opens can differ from the text you see. When a program breaks a long
 address into lines itself, only its first line opens.
 
+A file path works the same way: Ctrl+click `src/app.py:12` to open that file in
+Files, at line 12, in the terminal's Room. The file is opened on the machine the
+terminal runs on, also when the path was printed over ssh. A short path starts
+from the folder of the program that is running. Inside tmux only full paths
+open. Lux underlines what looks like a path before it knows whether the file
+exists; when it cannot be opened, the terminal says why.
+
 On a Mac, Option is Alt in a terminal when your keyboard layout is Apple's
 **U.S.** or **U.S. International**: Option+B and Option+F move by a word in the
 shell, and Option+E is Alt+E, not the start of an accent. On every other layout,
@@ -607,9 +615,9 @@ succeeds, and closes, even when the tests fail.
 
 The window shows each machine's terminals through that machine's Hub, so each
 needs both the Hub and the terminal service. A remote machine reaches the window
-over SSH, as in [the remote display guide](guide-remote-display.md). When a Hub
-restarts, terminal frames
-show a disconnected banner until the window automatically reconnects to the
+over direct mutual TLS or SSH, as in [the remote display guide](guide-remote-display.md).
+When a Hub restarts, terminal frames show a disconnected banner until the
+window automatically reconnects to the
 same shells and restores their scrollback. Keystrokes typed while disconnected
 are dropped, not replayed.
 
@@ -706,7 +714,7 @@ already has, is listed by `lux error ls`, and that action keeps its shortcut.
 
 | Symptom | Try |
 |---|---|
-| Nothing appears when the agent shows something | `lux status`, then `lux doctor`. `lux display link` shows whether a window is connected and what the background service is holding for it. |
+| Nothing appears when the agent shows something | `lux status`, then `lux doctor`. `lux display link` shows whether a window is connected, which Hub it checked, and the retry delay if disconnected. |
 | The window is slow or jerky | `lux display perf` reports, for the last 60 seconds: frames drawn, the 50th, 95th and 99th percentile and longest time between frames, slow frames, the share of active time at or under 20 ms per frame, the share of time idle, and frames per second. `--json` prints the same as JSON. |
 | A frame shows something unexpected | Ask the agent to inspect it, or run `lux scene inspect <scene>` or `lux display screenshot`. |
 | A click seems to do nothing | `lux event ls` lists recent clicks and value changes; `lux error ls` lists recent errors. |

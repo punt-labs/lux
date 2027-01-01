@@ -24,12 +24,12 @@ Display uses the Room on screen. Older Hubs ignore these placement hints.
 ## Install and upgrade
 
 Use the [Lux installer](../../docs/setup-one-host.md#opencode) from a release
-that includes OpenCode. The pinned Claude-only release lacks this integration.
+that includes OpenCode, such as 0.41.0.
 For a fresh install or an upgrade, run `sh install.sh --plugins opencode`.
 This installs the CLI and plugin together, registers the Hub and Display,
 and runs diagnostics. Upgrades can restart both services. Finish pending
 interactions first.
-OpenCode discovers `~/.config/opencode/plugins/punt-lux-<release>` automatically.
+OpenCode discovers `~/.config/opencode/plugins/punt-lux-<version>-<digest>` automatically.
 `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` can relocate that directory. Use
 the same environment for every upgrade and uninstall. To move the registration,
 uninstall with the old environment first, then install with the new one.
@@ -64,8 +64,9 @@ and `opencode mcp list` for Lux. Use `/reload` after rebuilding the package.
 Remove the added configuration entries to unload it.
 
 The default endpoint is `http://127.0.0.1:8430/mcp`. Set `LUX_OPENCODE_URL`
-on the OpenCode server for another loopback port. Query parameters and
-credentials are refused. Set `LUX_OPENCODE_DIRECT=1` for direct tools;
+on the OpenCode server for another port. Use plain HTTP on loopback with the
+exact path `/mcp`, without credentials, a query string, or a fragment.
+Set `LUX_OPENCODE_DIRECT=1` for direct tools;
 the default is Code Mode.
 
 ## Use in a conversation
