@@ -26,7 +26,7 @@
 % drain_inbox, ensure_writer), operations/pubsub.py (receive).
 %
 % Type-check:  fuzz docs/specs/topic_recv_wait.tex
-% Model-check: scripts/verify_topic_recv_wait_model.sh
+% Model-check: scripts/models/verify_topic_recv_wait_model.sh
 %
 \documentclass[a4paper,10pt]{article}
 \usepackage[margin=1in]{geometry}
@@ -479,7 +479,7 @@ selfLost' = selfLost \land fired' = fired
 
 \begin{verbatim}
   fuzz docs/specs/topic_recv_wait.tex
-  scripts/verify_topic_recv_wait_model.sh
+  scripts/models/verify_topic_recv_wait_model.sh
 \end{verbatim}
 
 \end{document}

@@ -128,7 +128,7 @@ addition to the Python and Node tools; `make check` does not run it. The
 [model CI workflow](.github/workflows/models.yml) does not run on pull requests
 or pushes. It runs only on request (Actions > Models > Run workflow), so run
 `make check-models` locally when you change a `.tex` model or a
-`scripts/verify_*_model.sh` script. The workflow records the pinned tool
+`scripts/models/verify_*_model.sh` script. The workflow records the pinned tool
 versions and installation recipe. ProB defaults to
 `~/Applications/ProB/probcli`; for an installation on `PATH`, set `PROBCLI` to
 its path when running `make check-models`.

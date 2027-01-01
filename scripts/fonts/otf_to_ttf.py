@@ -1,6 +1,7 @@
 """Convert a CFF-flavoured OpenType font to TrueType outlines (dev-time only).
 
-Run through ``uv run --with fonttools python scripts/otf_to_ttf.py IN.otf OUT.ttf``.
+Run with fontTools:
+``uv run --with fonttools python scripts/fonts/otf_to_ttf.py IN.otf OUT.ttf``.
 rich_md names its four faces ``<base>-Regular.ttf`` and friends, so the
 bundled Inter is shipped as TrueType rather than as CFF under a ``.ttf`` name.
 """

@@ -3,7 +3,7 @@
 # model passes every check, and each buggy variant violates its own invariant.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 FUZZ="${FUZZ:-fuzz}"
 PROBCLI="${PROBCLI:-$HOME/Applications/ProB/probcli}"
@@ -26,8 +26,8 @@ fail() {
   exit 1
 }
 
-# shellcheck source=scripts/prob_model_check.sh
-source "$ROOT/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$ROOT/scripts/models/prob_model_check.sh"
 
 # check_ctl <model> <label> <true|false> <formula> <setsize>
 check_ctl() {

@@ -1,4 +1,4 @@
-"""``scripts/probcli_outcome.sh`` -- how a ProB log is classified, with no ProB."""
+"""Classify logs with ``scripts/models/probcli_outcome.sh`` without running ProB."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "probcli_outcome.sh"
+_SCRIPT = (
+    Path(__file__).resolve().parent.parent / "scripts" / "models" / "probcli_outcome.sh"
+)
 _BASH = shutil.which("bash") or "/bin/bash"
 # macOS keeps both only under /usr/bin, so neither path can be written down.
 _TRUE = shutil.which("true") or "/usr/bin/true"

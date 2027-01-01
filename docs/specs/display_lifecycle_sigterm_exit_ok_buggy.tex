@@ -674,7 +674,7 @@ owner) and \texttt{QuitStop} (the owner exiting on Quit)
 start from \texttt{slistening}, and each sets \texttt{owner' = $\emptyset$}
 and moves the owner to \texttt{exited}.  \texttt{SigtermStop} ends the owner
 without unlinking: it assigns \texttt{sstale}, never \texttt{sabsent}.
-\texttt{scripts/verify\_display\_lifecycle\_model.sh}
+\texttt{scripts/models/verify\_display\_lifecycle\_model.sh}
 fails if another operation assigns \texttt{sabsent}.
 
 \paragraph{Invariant 3 --- no two winners.}
@@ -865,7 +865,7 @@ supervisor.  Changing \texttt{SigtermStop} to assign
 \texttt{exitCode' = exitok} (the buggy variant) makes the goal of
 Invariant~6 reachable by an ordinary run --- bind, listen, \texttt{SigtermStop}
 --- and the intact model reports \emph{goal not found}.  The repository
-runs both checks in \texttt{scripts/verify\_display\_lifecycle\_model.sh}.
+runs both checks in \texttt{scripts/models/verify\_display\_lifecycle\_model.sh}.
 
 \paragraph{Unlinking a live socket.}
 Letting the guard of \texttt{CleanupStale} admit \texttt{slistening} (the buggy

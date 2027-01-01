@@ -1,7 +1,7 @@
 # Frame Lifecycle: Test Partitions
 
 Companion to [`frame-visibility-lifecycle.tex`](frame-visibility-lifecycle.tex),
-verified by `scripts/verify_frame_visibility_model.sh` (`make check-models`).
+verified by `scripts/models/verify_frame_visibility_model.sh` (`make check-models`).
 Derives the test partitions (Test Template Framework style) from the Z
 operation schemas of the two-state model (DES-103 decision 6). Each partition
 is a test the implementation owes; the table in section 2 maps them to the

@@ -177,6 +177,8 @@
 
 ### Changed
 
+- Find model verification scripts under `scripts/models/` and font preparation
+  scripts under `scripts/fonts/`. The bundled fonts are unchanged.
 - Lux no longer adds rules that make Claude Code ask before turning Lux on or
   off, for you or for an agent. `lux enable` and `lux disable` remove the old
   ones from the settings file of their scope and say so, so run one of them once
@@ -1471,7 +1473,7 @@ first ship in 0.35.0.
 
 - Named-terminal lifecycle design and protocol types `NewRequest`,
   `WatchRequest`, `SessionEvent` and `SessionLabel`, with the tracked
-  `scripts/verify_terminal_model.sh` formal verification gate. Wire version
+  `scripts/models/verify_terminal_model.sh` formal verification gate. Wire version
   remains 3; the daemon refuses `new`/`watch` until the daemon unit lands.
 
 - Durable, privacy-safe SessionStart applet launch outcomes and display-mode

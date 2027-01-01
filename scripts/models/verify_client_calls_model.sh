@@ -3,7 +3,7 @@
 # order and deadlock freedom, and the fidelity counterexamples.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 if [[ -n "${PROBCLI:-}" ]]; then
   command -v "$PROBCLI" >/dev/null || {

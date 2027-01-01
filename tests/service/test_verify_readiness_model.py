@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
-_SCRIPT = _ROOT / "scripts" / "verify_readiness_model.sh"
+_SCRIPT = _ROOT / "scripts" / "models" / "verify_readiness_model.sh"
 
 
 def _run(

@@ -18,7 +18,7 @@ if [ $# -ne 1 ]; then
   exit 2
 fi
 src="$1"
-dst="$(cd "$(dirname "$0")/.." && pwd)/src/punt_lux/display/fonts/nerd_symbols"
+dst="$(cd "$(dirname "$0")/../.." && pwd)/src/punt_lux/display/fonts/nerd_symbols"
 
 ranges="U+E0A0-E0D7"          # Powerline Symbols, Powerline Extra
 ranges+=",U+E200-E2A9"        # Font Awesome Extension
