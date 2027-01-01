@@ -24,12 +24,23 @@ unsafe='bad=1 or not(copies <: rows) or not(cut <: rows)
  or (phase=complete & (confirmed/=SIDE or rows/=cut or copies/=rows or evidence/=clear))'
 
 damage() {
-  local name=$1 edit=$2 goal=$3
-  sed "$edit" mesh.tex > "$name.tex"
-  if cmp -s mesh.tex "$name.tex"; then fail "missing mutation: $name" mesh.tex; fi
+  local name=$1 edit=$2 goal=$3 model=${4:-mesh}
+  sed "$edit" "$model.tex" > "$name.tex"
+  if cmp -s "$model.tex" "$name.tex"; then fail "missing mutation: $name" "$model.tex"; fi
   fuzz -t "$name.tex" > "$name.types"
   check_model 4 "$LOG_DIR/$name.tex" "$name" found "$goal"
 }
+
+# Bound each witness to withdrawal (2) followed by a stale join (1).
+# Check both the Display's registration and the receiving Hub's cache.
+cp "$ROOT/docs/specs/room_roster.tex" roster.tex
+fuzz -t roster.tex > roster.types
+damage staleRegistration 's/v? > accepted/v? > 0/' 'bad=1 & choice=2 & accepted=1' roster
+damage staleIntroduction 's/v? > cached/v? > 0/' 'bad=1 & choice=2 & cached=1' roster
+PROB_EXTRA=(-goal 'bad=1 or cached>accepted or accepted>choice')
+check_model 4 "$LOG_DIR/roster.tex" roster-safety-and-deadlock 'not found'
+grep -q 'ALL OPERATIONS COVERED' roster-safety-and-deadlock.log || fail 'roster coverage' roster-safety-and-deadlock.log
+PROB_EXTRA=()
 
 damage reusedSession "s/session' = .*session = red .*red /session' = session /" 'bad=1'
 damage displayRevokes "/schema}{ToggleDisplay}/,/end{schema}/s/^  roster' = roster/  roster' = removed/" 'bad=1'
