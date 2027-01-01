@@ -31,7 +31,7 @@ from punt_lux.wire.model import (
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 from tests.wire.model.display_double import until
 
-_BINARY = Path(__file__).resolve().parents[2] / "lux-trust/dist/lux-trust"
+_BINARY = Path(__file__).resolve().parents[2] / "packages/lux-trust/dist/lux-trust"
 _LOCAL = "127.0.0.1"
 _REMOTE = "127.0.0.2"
 _LOCAL_HUB = "local-hub.test"

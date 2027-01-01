@@ -12055,6 +12055,10 @@ unit of [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
 
 - A layout fault can outlive a restart. Deleting `rooms.json` resets it.
 - Full screen is not saved.
+- Floating windows keep their front-to-back order the same way (2026-12-31,
+  PL-2801). A returning window takes its old level and never rises above one the
+  person has clicked, or one that opened, since. A docked window gives up its
+  level and comes back in front.
 
 ## DES-146: Rooms can be named
 
@@ -13412,8 +13416,8 @@ right library by hand differs by platform.
 ([PL-2823](https://linear.app/punt-labs/issue/PL-2823)).
 
 **Decision.** Ship `lux-trust` as a standalone Go companion CLI
-(`lux-trust/go.mod`, `lux-trust/cmd/lux-trust`). With initial SSH or AWS Systems
-Manager (SSM) shell access to the Hub, the operator runs four offline enrollment
+(`packages/lux-trust/go.mod`, `packages/lux-trust/cmd/lux-trust`). With initial SSH
+or AWS Systems Manager (SSM) shell access to the Hub, the operator runs four offline enrollment
 steps: `init` on the Display, `request` on the Hub, `approve` on the Display, and
 `install` on the Hub. `version` reports the CLI build. Only the CSR and signed
 certificate bundle travel between machines; the private keys stay where they
@@ -13767,3 +13771,42 @@ flow for setups where assisted enrollment is not available.
 **Alternatives not adopted.** Tying Rooms to machines, treating a prototype
 broker as a required dependency, or moving existing daemons solely to follow
 the policy for new ones.
+
+## DES-182: Hubs share Room notes directly after the Display introduces them
+
+**Status:** ACCEPTED direction, 2026-12-31. Room transport (PL-2882).
+Target design; implementation and runtime verification remain pending.
+
+**Jim's decision.** Jim approved direct Hub gossip. He suggested that the
+Display include the list of enrolled Hubs in its responses to each Hub.
+
+**Implementation choice.** Adopt that suggestion for discovery. Each Hub
+instance serves exactly one persistent mesh store through its own private
+opt-in listener. One host can run several such instances, each with a
+distinct store ID, state directory and endpoint. Each pair of Hub instances
+uses one direct, mutually authenticated TLS 1.3 connection, even on the
+same DNS host. The lower store ID dials. Each Hub periodically compares
+its own notes with each peer's copies and supplies missing rows. The
+Display introduces peers; closing it interrupts neither repair nor reads.
+The [Room mesh contract](docs/architecture/target/room-mesh.md) specifies
+consent, identity, recovery, limits and tests. These details are design
+choices, not additional operator rulings.
+
+**Trust and cost.** Participation shares every Room's notes in one layout
+with every participating Hub. The enrolled host vouches for each instance's
+pinned store ID. Each instance enforces local membership. Each pair needs direct
+reachability. A disconnected origin delays repair even when another Hub
+has a copy. A cached roster cannot convey an unseen removal.
+
+**Alternatives.** Display forwarding (DES-107 §5) stops when the Display
+closes. A broker adds another required service. Manual peer lists duplicate
+the Display's enrollment knowledge. Random gossip through intermediaries
+would require verification of third-party authorship and a different test
+for complete repair. Direct comparison costs one link per pair but makes
+each missing origin visible.
+
+**Scope.** Extends DES-090's listener policy only for Room peers. Retains
+DES-089 addressing, DES-164 terminal ownership and DES-179/180 transport
+and enrollment. Builds on DES-181's logical Rooms. Shared placement amends
+the Display-only assumptions of DES-144/147 while retaining DES-145/146
+layout and naming. No new daemon, approval dialog or general operation log.

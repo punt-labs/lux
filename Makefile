@@ -135,7 +135,7 @@ format-plugins: format-plugin-pi ## Apply the pinned formatter to hand-written T
 	npm --prefix plugins/opencode run format
 
 check: check-oo check-coupling check-suppressions check-layers lint type check-plugins check-board test-pi-installed test ## Run all quality gates; model checks run separately (make check-models)
-ifneq ($(wildcard lux-trust/go.mod),)
+ifneq ($(wildcard packages/lux-trust/go.mod),)
 check: go-lint go-test
 endif
 
@@ -147,7 +147,7 @@ check-installer: ## Check the portable installer
 
 GOLANGCI_LINT_VERSION := v2.13.1
 GOLANGCI_LINT := $(CURDIR)/.tmp/golangci-lint-$(GOLANGCI_LINT_VERSION)
-GO_LINT_TOOLCHAIN = $(shell awk '$$1 == "go" { sub(/\r$$/, "", $$2); print "go" $$2; exit }' lux-trust/go.mod)
+GO_LINT_TOOLCHAIN = $(shell awk '$$1 == "go" { sub(/\r$$/, "", $$2); print "go" $$2; exit }' packages/lux-trust/go.mod)
 GO_VERSION ?= $(or $(shell git describe --tags --always 2>/dev/null | sed 's/^v//'),dev)
 
 go-tools: ## Install the pinned, checksum-verified Go linter
@@ -172,28 +172,28 @@ go-tools: ## Install the pinned, checksum-verified Go linter
 	mv "$$stage/$$name/golangci-lint" "$(GOLANGCI_LINT)"
 
 go-lint: go-tools ## Lint and check formatting in the standalone Go module
-	cd lux-trust && GOTOOLCHAIN="$(GO_LINT_TOOLCHAIN)" "$(GOLANGCI_LINT)" run --config ../.golangci.yml ./...
-	cd lux-trust && GOTOOLCHAIN="$(GO_LINT_TOOLCHAIN)" "$(GOLANGCI_LINT)" fmt --config ../.golangci.yml --diff
+	cd packages/lux-trust && GOTOOLCHAIN="$(GO_LINT_TOOLCHAIN)" "$(GOLANGCI_LINT)" run --config ../../.golangci.yml ./...
+	cd packages/lux-trust && GOTOOLCHAIN="$(GO_LINT_TOOLCHAIN)" "$(GOLANGCI_LINT)" fmt --config ../../.golangci.yml --diff
 
 go-test: ## Race-test the standalone Go module and report statement coverage
-	go -C lux-trust test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
-	go -C lux-trust tool cover -func=coverage.out
+	go -C packages/lux-trust test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+	go -C packages/lux-trust tool cover -func=coverage.out
 
 go-build: ## Build a local lux-trust binary
-	mkdir -p lux-trust/dist
-	CGO_ENABLED=0 go -C lux-trust build -ldflags="-X main.version=$(GO_VERSION)" -o dist/lux-trust ./cmd/lux-trust
+	mkdir -p packages/lux-trust/dist
+	CGO_ENABLED=0 go -C packages/lux-trust build -ldflags="-X main.version=$(GO_VERSION)" -o dist/lux-trust ./cmd/lux-trust
 
 go-release-binaries: ## Build and checksum the four lux-trust release binaries
 	@set -eu; \
-	mkdir -p lux-trust/dist/release; \
+	mkdir -p packages/lux-trust/dist/release; \
 	for os in darwin linux; do \
 	  for arch in arm64 amd64; do \
-	    CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go -C lux-trust build \
+	    CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go -C packages/lux-trust build \
 	      -ldflags="-s -w -X main.version=$(GO_VERSION)" \
 	      -o "dist/release/lux-trust-$$os-$$arch" ./cmd/lux-trust; \
 	  done; \
 	done
-	cd lux-trust/dist/release && shasum -a 256 lux-trust-darwin-arm64 lux-trust-darwin-amd64 lux-trust-linux-arm64 lux-trust-linux-amd64 > checksums.txt
+	cd packages/lux-trust/dist/release && shasum -a 256 lux-trust-darwin-arm64 lux-trust-darwin-amd64 lux-trust-linux-arm64 lux-trust-linux-amd64 > checksums.txt
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, terminal tunnel, terminal input hold, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants

@@ -345,9 +345,9 @@ A refusal is one exception type that carries the words shown on screen.
 
 ### Display changes
 
-1. **Side-by-side split.** A `group` with `split_ratio` may have
-   `layout="columns"`; today only `rows` is accepted. `SplitPaneElement` and its
-   renderer honour it. Each side gets the frame's normal padding, the left side
+1. **Side-by-side split.** A `group` with `split_ratio` supports both
+   `layout="columns"` and `layout="rows"`. `SplitPaneElement` and its
+   renderer honour the layout. Each side gets the frame's normal padding, the left side
    is at least about 220 px, and the divider is a thin line that brightens under
    the pointer. The dragged ratio is saved in `display.toml`, keyed by scene and
    element, under DES-141's rules. The patch did not include saving it.
@@ -398,9 +398,10 @@ they do not load on a Display on another machine.
 | `FolderTree` | `punt_lux_files` | The git listing as tree nodes |
 | `BrowserState` | `punt_lux_files` | Saved file, history, folders and open or closed, in `~/.punt-labs/lux/files.json` |
 
-`packages/punt-lux-files` is a third workspace package beside
-`punt-lux-client` and `punt-service`, released in step with them. It depends on
-those two only. It never imports the Hub or the Display (DES-122).
+`packages/punt-lux-files` is one of the five
+[workspace distributions](../workspace.md). It is released in step with
+its two dependencies, `punt-lux-client` and `punt-service`, and never imports
+the Hub or the Display (DES-122).
 
 **Install and start.** The Lux installer installs `punt-lux-files` and runs
 `lux-files upgrade`, which registers a user service (systemd or launchd through

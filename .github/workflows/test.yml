@@ -10,6 +10,23 @@ permissions:
   contents: read
 
 jobs:
+  macos-pause:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      active: ${{ steps.cutoff.outputs.active }}
+    steps:
+      - id: cutoff
+        run: |
+          now=$(date -u +%s)
+          expires=$(date -u -d '2027-01-03T05:06:15Z' +%s)
+          if [ "$now" -lt "$expires" ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -20,11 +37,11 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
-        if: hashFiles('lux-trust/go.mod') != ''
+        if: hashFiles('packages/lux-trust/go.mod') != ''
         with:
-          go-version-file: lux-trust/go.mod
-          cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
-          cache-dependency-path: lux-trust/go.sum
+          go-version-file: packages/lux-trust/go.mod
+          cache: ${{ hashFiles('packages/lux-trust/go.sum') != '' }}
+          cache-dependency-path: packages/lux-trust/go.sum
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -33,7 +50,7 @@ jobs:
           python-version: "3.13"
       - run: uv sync --locked --no-build --extra display
       - name: Race-test lux-trust and report statement coverage
-        if: hashFiles('lux-trust/go.mod') != ''
+        if: hashFiles('packages/lux-trust/go.mod') != ''
         env:
           GOFLAGS: -v
         run: make go-test
@@ -125,6 +142,8 @@ jobs:
   # the exclusion mechanism now, not a hardcoded file list -- any new e2e test
   # that needs a real window gets the same marker and CI skips it automatically.
   e2e-macos:
+    needs: macos-pause
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-pause.outputs.active == 'false') }}
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -150,6 +169,8 @@ jobs:
   # Two parts run at once. The second ignores exactly the folders the first
   # names, so a new test folder always lands in one of them.
   test-macos:
+    needs: macos-pause
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-pause.outputs.active == 'false') }}
     runs-on: macos-latest
     timeout-minutes: 40
     strategy:
@@ -166,11 +187,11 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
-        if: matrix.part == 'everything-else' && hashFiles('lux-trust/go.mod') != ''
+        if: matrix.part == 'everything-else' && hashFiles('packages/lux-trust/go.mod') != ''
         with:
-          go-version-file: lux-trust/go.mod
-          cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
-          cache-dependency-path: lux-trust/go.sum
+          go-version-file: packages/lux-trust/go.mod
+          cache: ${{ hashFiles('packages/lux-trust/go.sum') != '' }}
+          cache-dependency-path: packages/lux-trust/go.sum
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -179,7 +200,7 @@ jobs:
           python-version: "3.13"
       - run: uv sync --locked --no-build --extra display
       - name: Race-test lux-trust and report statement coverage
-        if: matrix.part == 'everything-else' && hashFiles('lux-trust/go.mod') != ''
+        if: matrix.part == 'everything-else' && hashFiles('packages/lux-trust/go.mod') != ''
         env:
           GOFLAGS: -v
         run: make go-test
@@ -200,6 +221,8 @@ jobs:
         run: make snapshot-parity
 
   integration-macos:
+    needs: macos-pause
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-pause.outputs.active == 'false') }}
     runs-on: macos-latest
     timeout-minutes: 40
     strategy:

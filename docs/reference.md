@@ -12,7 +12,7 @@ menu; the [user guide](user-guide.md) explains that and how Lux works.
 | `/lux enable [local\|project]` | `lux enable [--scope local\|project]` | Turns Lux on for this checkout (`local`, the default) or for everyone in the repository (`project`), and grants its [permission rules](user-guide.md#permission-rules). |
 | `/lux disable [local\|project]` | `lux disable [--scope local\|project]` | Turns Lux off in that scope. |
 | --- | `lux display mode on\|off --repo <path>` | Turns your own display preference on or off. Changes nothing for the repository and starts or stops no service. |
-| --- | `lux doctor` | Checks the installation: Python, the window packages, fonts, the window's socket, the Claude Code plugin, and this checkout's Lux state. Exits 1 only when Python is older than 3.13; the other checks are advisory. |
+| --- | `lux doctor [--host claude\|opencode\|pi\|both\|none]` | Checks the local installation and the selected host. Defaults to Claude Code; `both` checks Claude Code and OpenCode, and `none` skips host checks. Exits 1 if any required check fails, including required host checks. |
 | --- | `sh install.sh --plugins opencode`, `lux uninstall --plugins opencode` | Install or upgrade Lux for OpenCode, or remove its managed registration. See [host selection](setup-one-host.md#opencode). |
 | --- | `lux version` | Prints the version. |
 
@@ -64,7 +64,7 @@ command.
 | `/lux:session-ls` | `lux session ls` | Lists the sessions connected to the background service. |
 | `/lux:display-info` | `lux display info` | Shows the window's backend, size, frame rate, process, and uptime. |
 | `/lux:ping` | `lux ping` | Measures the round trip to the window. |
-| --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. The window's **Help ▸ Performance** menu entry shows the same figures; see [The Performance Window](user-guide.md#the-performance-window). |
+| --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. The window's **Help ▸ Performance** menu entry shows the same figures; see [The Performance Panel](user-guide.md#the-performance-panel). |
 
 <details>
 <summary>More display readings</summary>
@@ -74,7 +74,7 @@ command.
 | `lux display theme` | Shows the active theme and the available ones. You choose the theme from the window's menu. |
 | `lux display window` | Shows the window settings: opacity, font scale, decoration, idle frame rate. |
 | `lux display state` | Shows the widget and frame state the window holds for your scenes. |
-| `lux display link` | Shows whether a window is connected and, if not, how much the background service is holding for it. |
+| `lux display link` | Shows the link state and Hub identity, and the retry delay if disconnected. |
 | `lux display mode [on\|off] --repo <path>` | Shows or sets whether Lux display mode is on for a project. |
 | `lux session inspect <connection>` | Shows one session, by the connection ID `lux session ls` prints. |
 
@@ -94,9 +94,9 @@ In the window, the close button (×) on a frame ends its content, and the dash
 
 ## Run the Services
 
-Each machine runs a background service (`luxd`). A machine that shows the
+Each machine runs a Hub (`luxd-hub`). A machine that shows the
 window also runs the window service, and the terminal service runs shells. The
-installer sets up the background service and the window. Each service is
+installer sets up the Hub and Display and also manages the Files service. Each service is
 registered with launchd on macOS or systemd on Linux, starts at login, and
 restarts after a crash.
 
@@ -105,10 +105,10 @@ restarts after a crash.
 
 | Shell | What it does |
 |---|---|
-| `lux hub install`, `uninstall` | Registers and starts `luxd`, or removes it. |
-| `lux hub start`, `stop` | Starts or stops `luxd`; stop keeps the registration. |
-| `lux hub restart` | Restarts `luxd` and returns once the new one answers. |
-| `lux hub status` | Shows whether `luxd` runs, its port, and its session count. |
+| `lux hub install`, `uninstall` | Registers and starts the Hub, or removes it. |
+| `lux hub start`, `stop` | Starts or stops the Hub; stop keeps the registration. |
+| `lux hub restart` | Restarts the Hub and returns once the new one answers. |
+| `lux hub status` | Shows whether the Hub runs, its port, and its session count. |
 | `lux hub doctor [--fix]` | Finds old registrations and port conflicts; `--fix` repairs them. |
 
 </details>
@@ -155,9 +155,15 @@ restarts after a crash.
 
 ## For Agents and Programs
 
-Agents call MCP tools at `luxd`'s endpoint, `http://127.0.0.1:8430/mcp`; the
+Agents call MCP tools at the Hub's endpoint, `http://127.0.0.1:8430/mcp`; the
 plugin connects Claude Code to it. Programs and scripts reach the same
 operations with `lux` commands or the [Python library](library.md).
+
+The Hub also serves REST on the same address. Open
+`http://127.0.0.1:8430/docs` on a running local Hub to browse the routes, or
+read `/openapi.json` for the schema. For example, `POST /files/open` takes a
+`path` and requires an identified caller. Python programs can use
+`client.files.open(path)` instead of building the request and identity headers.
 
 <details>
 <summary>How lux commands take JSON and identity</summary>
@@ -203,7 +209,8 @@ these mean.
 | `frame_end_action` | What × (and `lux frame end`) does: `hub_remove` (the default) removes the content; `owner` tells the frame's owner, and needs `owned`: an agent's frame is removed at once and the agent gets a `lux.frame` event, while a connected program is asked to end its own content; `none` draws no × and refuses `lux frame end`. |
 
 `scene_table` takes the same settings in one `frame`
-object: `frame_id`, `frame_title`, `lifetime`, `end_action`. A frame's first
+object: `frame_id`, `frame_title`, `size`, `flags`, `layout`, `ttl_seconds`,
+`lifetime`, and `end_action`. A frame's first
 show fixes its lifetime and end action; a later show that declares different
 ones is refused.
 
@@ -211,8 +218,9 @@ ones is refused.
 
 ### Menus, Clicks, and Topics
 
-Clicks and topic events wait in a queue until the agent reads them, and only
-an applet can own a menu entry or a service; see
+Clicks and topic events wait in a queue until the agent reads them. An
+identified agent session can own menu entries with `menu_set`. Registering
+a callback or a service requires a persistent listener; see
 [Sessions, Applets, and the Projects Menu](user-guide.md#sessions-applets-and-the-projects-menu).
 
 | MCP tool | Shell | Slash | What it does |
@@ -239,6 +247,12 @@ These tools return what the matching commands in
 `mode` with `repo`), `display_screenshot`,
 `event_ls(count)`, `error_ls(count)`, `session_ls`, `menu_ls`, and `ping`.
 
+| MCP tool | What it does |
+|---|---|
+| `files_open(path)` | Opens a file or folder in Files for an identified session. Accepts the same heading and line suffixes as `lux-files open`. |
+| `status(repo)` | Takes an absolute checkout path and reports its Lux integration and personal display preference. Unlike `lux status`, it takes the target checkout as an MCP argument. |
+| `enablement(repo, action, scope)` | Enables or disables integration for an absolute checkout path. Scope defaults to `local`; `project` changes the team's policy. Also accepts the applicable refresh and opt-out flags and an integration selector. |
+
 ### Element Kinds
 
 | Category | Kinds |
@@ -252,8 +266,9 @@ These tools return what the matching commands in
 | Terminal | `terminal` (attaches to a shell the terminal service already holds) |
 
 Every element with an `id` accepts an optional `tooltip`, shown on hover.
-Windows, tab bars, groups, and collapsing headers can hold any element, to any
-depth.
+Windows, tab bars, groups, and collapsing headers can hold nested elements.
+The Hub limits each element's JSON nesting depth to 48, counting objects and
+arrays rather than container widgets.
 
 ### Example Tool Calls
 
@@ -361,7 +376,7 @@ noun verb  ::= "scene"    ( "show" <scene> [body] | "table" <scene> [body]
                           | "inspect" <scene> [ "--geometry" ] | "ls" )
              | "frame"    ( "remove" | "end" ) <frame>
              | "menu"     ( "set" [body] | "ls" )
-             | "callback" "register" <id> <label>
+             | "callback" ( "register" <id> <label> | "unregister" <id> )
              | "service"  ( "register" <service> | "ls" )
              | "session"  ( "ls" | "inspect" <connection> | "identify" )
              | "display"  ( "info" | "theme" | "window" | "state" | "perf"
@@ -371,14 +386,20 @@ noun verb  ::= "scene"    ( "show" <scene> [body] | "table" <scene> [body]
              | "event"    "ls" [ "--count" <n> ]
              | "error"    "ls" [ "--count" <n> ]
              | "hub"      lifecycle
-             | "terminal" ( "install" | "uninstall" | "restart" | "status" )
+             | "terminal" ( "install" | "uninstall" | "status"
+                          | "restart" [ "--end-programs" ]
+                          | "launcher" launcher )
+
+launcher   ::= ( "add" <name> <command> [ "--cwd" <path> ]
+               | "ls" | "remove" <name> ) [ "--host" <host> ]
 
 lifecycle  ::= "install" | "uninstall" | "start" | "stop" | "restart"
              | "status" | "doctor" [ "--fix" ]
 
 setup      ::= "enable" [ "--scope" scope ] [ "--refresh" ] [ "--clear-opt-out" ]
              | "disable" [ "--scope" scope ] [ "--opt-out" ]
-             | "status" | "doctor" | "install" | "uninstall" | "version"
+             | "status" | "doctor" [ "--host" ( "claude" | "opencode" | "pi" | "both" | "none" ) ]
+             | "install" | "uninstall" | "version"
              | "ping" [ "--timeout" <seconds> ]
 
 body       ::= <json> | "--from" <file>          ; or JSON on stdin
@@ -391,6 +412,8 @@ kind       ::= "cli" | "mcp-session" | "applet" | "app"
 
 MCP tool   ::= noun "_" verb                ; e.g. scene_show, frame_remove
              | "display_info"               ; one tool, part=meta|window|theme|state|link|mode
+             | "files_open"
+             | "enablement" | "status"
              | "show_outcome"               ; no CLI counterpart
 slash      ::= "/lux:" word { "-" word } [operands]  ; e.g. scene-show, status, ping
 ```

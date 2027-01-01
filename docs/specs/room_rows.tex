@@ -1,0 +1,75 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Lux Rooms: ownership of a blackboard row}
+\author{Two clients of one Hub}
+\date{}
+\maketitle
+The Room shares its blackboard with all residents. Each row records
+exactly one writer. Even that writer cannot edit or delete it. Correct a
+statement by appending another row with a new ID. Leaving preserves both.
+
+This projection distinguishes clients on the same Hub. The connection
+supplies the caller; the local placement record supplies membership.
+Arrival and departure stand for the placement changes of the frame model.
+There is one Room, two row IDs and two possible payloads. A replay uses
+the same ID. An identical replay is a no-op; any other reuse is refused.
+The companion board model checks distribution across Hubs.
+\begin{zed}
+  CLIENT ::= alice | bob
+\end{zed}
+\begin{zed}
+  ROW ::= firstRow | secondRow
+\end{zed}
+\begin{zed}
+  TEXT ::= original | correction
+\end{zed}
+\begin{schema}{Rows}
+  members : \power CLIENT \\
+  rows : ROW \pfun (CLIENT \cross TEXT) \\
+  bad : 0 \upto 1
+\end{schema}
+\begin{schema}{Init}
+  Rows'
+\where
+  members' = \emptyset \land rows' = \emptyset \land bad' = 0
+\end{schema}
+\begin{schema}{Arrival}
+  \Delta Rows \\ c? : CLIENT
+\where
+  c? \notin members \land members' = members \cup \{c?\} \\
+  rows' = rows \land bad' = bad
+\end{schema}
+\begin{schema}{Departure}
+  \Delta Rows \\ c? : CLIENT
+\where
+  c? \in members \land members' = members \setminus \{c?\} \\
+  rows' = rows \land bad' = bad
+\end{schema}
+\begin{schema}{Append}
+  \Delta Rows \\ c? : CLIENT \\ id? : ROW \\ text? : TEXT
+\where
+  c? \in members \land members' = members \\
+  id? \notin \dom rows \\
+  rows' = rows \oplus \{id? \mapsto (c?, text?)\} \\
+  bad' = \IF rows \subseteq rows' \land c? \in members \\
+  \quad~ \land rows' \setminus rows = \{id? \mapsto (c?, text?)\} \\
+  \quad~ \THEN bad \ELSE 1
+\end{schema}
+\begin{schema}{Retry}
+  \Xi Rows \\ c? : CLIENT \\ id? : ROW \\ text? : TEXT
+\where
+  c? \in members \land (id? \mapsto (c?, text?)) \in rows
+\end{schema}
+\begin{schema}{Read}
+  \Xi Rows \\ c? : CLIENT \\ result! : ROW \pfun (CLIENT \cross TEXT)
+\where
+  c? \in members \land result! = rows
+\end{schema}
+\begin{verbatim}
+probcli room_rows.tex -model_check -goal 'bad=1'
+\end{verbatim}
+Removing the fresh-ID guard permits overwrites. The verification script
+requires a counterexample for that variant. No operation removes a row.
+\end{document}

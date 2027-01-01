@@ -1,0 +1,491 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Lux Rooms: presence, visibility and shared memory}
+\author{Target specification for Lux and Vox Rooms}
+\date{December 2026}
+\maketitle
+
+\section{Three principles for every Hub client}
+\begin{enumerate}
+\item \textbf{Placement.} Every client operation has a Room context:
+one Room or None. Only the user can change an existing assignment.
+Switching the visible Room in the Display does not modify Room membership.
+\item \textbf{Read.} A client can list and inspect frames in its Room
+as JSON, including their origin, or request a screenshot. With no Room
+it can read no Room contents. Basic checks such as ping remain available.
+\item \textbf{Write.} Any participant can create an object in its Room.
+The object inherits that Room automatically. A client can update its own
+mutable objects there and can always close its own windows. An outside
+publisher can submit passive content to the dock and refresh only that
+publication.
+\end{enumerate}
+
+\paragraph{Why minimize a writer and a panel differently?}
+Minimizing the writer's terminal or agent window takes the writer out of
+the Room because the user can no longer observe it there. Minimizing its
+output panel frees screen space while the writer remains observable.
+Switching the user's view leaves both assignments alone.
+
+\paragraph{The shared blackboard.} Everyone in the Room can read and
+append. Each new row belongs to exactly one client: the process that
+appended it. No one, including its owner, can change or delete the row.
+A correction is another row. Leaving the Room leaves the row behind.
+
+\paragraph{One example.} A client in Blue creates a progress panel.
+Minimize the panel to make space: it stays in Blue and keeps updating.
+Move the client to Gold: the panel, drawings and notes remain in Blue.
+Updates stop until the client returns. If instead you restore the panel
+in Gold while its owner stays in Blue, the panel moves and the owner loses
+read and update access. The dock never gives other Rooms access.
+
+\textbf{No confirmation dialogs anywhere in the Room experience.}
+The action itself expresses intent. Launch, move, dock, undock and close
+take effect directly. Membership follows automatically. Recovery and
+conflict resolution never pause for approval. Show status inline.
+Rooms organize collaboration; they do not guarantee security isolation.
+\newpage
+\section{Examples and implementation responsibilities}
+\subsection*{Who supplies the Room for a new window?}
+When you click a menu command to open a new window, the Display sends
+the Room visible at the time of your click with the request. Two commands
+in the same Projects menu can do different things:
+\begin{itemize}
+\item \textbf{Start a program.} In Blue, you choose Projects $\to$ lux
+$\to$ OpenCode on Okinos. This is a launcher. No OpenCode process needs
+to be running. The Okinos Hub asks \texttt{luxd-pty} to start OpenCode
+in a new terminal. The terminal opens in Blue, even if you switch to Gold
+before it appears. OpenCode inherits Blue from the terminal.
+\item \textbf{Ask a running client.} Z-Spec Browser is already connected
+to the Hub and has registered a command under Projects. Registration alone
+gives it no Room. Click the command in Blue and the client opens a new
+window in Blue. Its other windows keep their own assignments.
+\end{itemize}
+\textbf{When a client acts on its own,} the Hub uses the client's Room.
+A client in Blue creates its panel in Blue even while you are looking at
+Gold. A client without a Room cannot use the Room on screen.
+
+\paragraph{A report from cron.} An outside script runs
+\begin{verbatim}
+lux scene show sales --from sales.json
+\end{verbatim}
+The report arrives docked, with no Room. The dock serves as an inbox.
+You undock it in Blue. Tomorrow the same command refreshes the report in
+Blue. Move it to Gold and the next refresh follows it. The script never
+learns which Room you chose. A refresh renews the report's lifetime.
+Close the report or let it expire and refreshes stop.
+
+\subsection*{What happens to existing windows?}
+\begin{itemize}
+\item A Files or Music window supplies the Room for interaction with
+that window. Dock it and that context becomes None. Undock it in Gold
+and its context becomes Gold.
+\item Dock a terminal and its agent leaves. Move it and the agent moves.
+Its separate windows, drawings, sticky notes and blackboard entries stay
+where they were. A live progress
+board freezes when its agent leaves. Other residents
+can still see what remains. The departed agent cannot change it or
+receive ordinary clicks from that Room until it returns.
+\item Dock just the board instead: its owner can keep updating it while
+in the board's original Room. A minimized panel retains its assignment
+through restart. Restoring it elsewhere changes that assignment.
+An owner can always close its own window. The user's close request still
+reaches the responsible process, including when the window is docked.
+\item Files, Music and terminal helpers can refresh, restore and close
+their own existing windows in place without a click. A new interactive
+window needs a Room from a user action or a resident. Maintenance grants
+no Room reads.
+\item When Hubs lose contact, show readers that some updates may be
+missing. Keep accepting reads, writes and moves locally. A distant Hub
+can still accept a final note from someone it believes is present.
+Keep that note in its original Room when the Hubs reconnect.
+\end{itemize}
+
+\paragraph{Placement.} The Display issues a permanent Room ID shared by
+all Hubs. A number or name can change. A Room with notes survives even
+when empty. Each frame's Hub records its placement. Move immediately on
+screen; if disconnected, retain the latest placement and send it on
+reconnection. Never replay clicks. A Room has no single owning Hub.
+
+\newpage
+\section{What can a client see?}
+For example, a client in Blue can read another client's test results
+in Blue directly as JSON. It can ask for a screenshot to check how the
+table looks. Neither operation requires a switch to Blue. The Hub can
+serve stored content while the Display is closed.
+
+\begin{itemize}
+\item \texttt{frame\_ls} lists frames in the caller's Room with origin.
+\item \texttt{frame\_inspect} returns a frame's structured content and
+origin, including its element tree, public properties and values.
+\item \texttt{display\_screenshot} returns the rendered Room. Minimized
+output panels retain their Room and remain readable as JSON, but are
+absent from the picture. No Display means no picture.
+\end{itemize}
+The Hub records the originating host, client, project if known and
+whether the frame is a passive publication. A small muted source mark
+in the title bar reveals these details on hover or keyboard focus. No
+extra row, banner or dialog. See \texttt{room\_inspection.tex}.
+
+An OpenCode conversation can own no scenes and still occupy the Room of
+its terminal. A file browser can serve several Rooms without giving a
+caller access to any of its other windows. A board can remain in a Room
+after its author leaves. These examples require three distinct facts:
+who is connected, where a client is present, and where an object lives.
+
+Room reads and writes stay inside the caller's Room. The rule
+applies to the payload, metadata, errors, cached results, notifications and
+delayed responses. It applies equally to agents, applets and ordinary
+clients, regardless of which Hub serves them. A caller outside a Room may
+identify itself but must receive no Room data, including existence hints.
+Only the user reassigns a client or object. A resident creates a new
+object without choosing a destination. The Hub copies the caller's Room.
+Every check uses the local Hub's knowledge. Once that Hub learns of a
+departure it cancels unfinished work before further effects or delivery.
+There is no instantaneous revocation across disconnected machines.
+
+The Hub records membership and enforces it on MCP, CLI, REST and applet
+operations. Ping, status, identification and menu registration remain
+available without a Room. Human controls, including the Needs you strip,
+can span Rooms. When a human moves a terminal, the Display sends the
+new placement to its Hub without blocking interaction. Selecting a Room
+only changes the view. The Hub resolves a supplied terminal ID against
+live terminals; stale hints give no Room. This amends DES-144 decision 5
+and the placement fallback in DES-147. DES-145 layout remains separate.
+
+This contract takes its direction from Lux ADR 0010 and the Vox Rooms
+vision. Each scene has an owner. The blackboard is shared, with one
+owner per immutable row. The model assumes
+that a lost terminal association withdraws the seat. These policies can
+be varied independently of the Room boundary.
+
+\begin{zed}
+  CLIENT ::= alice | bob
+\end{zed}
+\begin{zed}
+  ROOM ::= blue | gold
+\end{zed}
+\begin{zed}
+  FAULT ::= clean | badRead | badWrite | badOwner | lostFact
+\end{zed}
+\begin{zed}
+  MATCH ::= sameRequest | staleRequest
+\end{zed}
+
+Alice is on Pembroke and Bob on Okinos. Each stands for a distinct
+caller, including an applet acting for a specific window.
+Host and repository names confer no authority. A shared service operates
+on behalf of the specific actor for that request. The client parameter
+comes from the connection and its resolved origin. Resolve a terminal
+reference against the current local session. Unknown or stale references
+give no membership. Membership requires no new credentials or prompts.
+
+Blue and Gold are permanent Room identities. The waiting area (Room 0)
+is the absence of a seat. Two waiting clients share no Room. There is no
+Room 0 object store, screenshot, roster or event stream.
+An unplaced publication is a docked object. Its update token cannot
+issue a Room request. A resident's panel never becomes a passive
+publication when its owner leaves.
+
+\begin{schema}{Rooms}
+  live : \power CLIENT \\
+  seat : CLIENT \pfun ROOM \\
+  screen : \power ROOM \\
+  ticket : CLIENT \pfun ROOM \\
+  scene : ROOM \pfun CLIENT \\
+  revision : \power ROOM \\
+  facts : CLIENT \rel ROOM \\
+  fault : FAULT
+\where
+  \dom seat \subseteq live \\
+  \# screen \leq 1 \\
+  revision \subseteq \dom scene
+\end{schema}
+
+The screen is empty when the Display is closed. A seat is the effective
+location of a trusted anchor, such as a terminal, even if that terminal
+is off screen. A ticket is one operation in flight. Its destination is
+bound at admission. Completion consumes it. The Hub compares the incoming
+request ID with the pending ID before cancellation or completion. MATCH
+is that comparison, never a client assertion. The companion model
+\texttt{room\_requests.tex} executes the comparison with two distinct IDs.
+
+Each Room has one representative scene in this finite check. Real scene
+names are local to their owners; two owners can use the same name in one
+Room. A scene's owner and text
+survive disconnect. Membership in $revision$ marks edited text. Each
+client can have one request pending independently. The board has one
+immutable fact per author per Room. A pair represents a row and records
+the owner's identity and the Room. This
+finite projection remembers authorship and location, not payload or order.
+Both Rooms exist even when empty. The safety checks below are external
+reachability goals so an unsafe implementation can actually reach a bad
+state. No operation assumes the safety verdict in its precondition.
+
+\begin{schema}{Init}
+  Rooms'
+\where
+  live' = \emptyset \land seat' = \emptyset \\
+  screen' = \{blue\} \land ticket' = \emptyset \\
+  scene' = \emptyset \land revision' = \emptyset \\
+  facts' = \emptyset \land fault' = clean
+\end{schema}
+
+\section{Connection and human actions}
+Connecting enters the waiting area. Only a trusted placement event can
+admit or move a client. It stands for a human decision or verified
+terminal association. Losing that association returns the client to the
+waiting area. Moving the terminal moves its agent; moving the human's
+view changes no client's seat. On reconnection the Hub automatically
+restores a verified association from current placement, without asking
+again. Docking a client's terminal is Unseat. Minimizing its separate
+output panel leaves that panel's Room unchanged. Neither moves prior work.
+Creation by a resident is Connect followed by Place in the creator's
+Room, checked at creation. A later move of the creator leaves independent
+objects behind. A terminal and its resident agent move as one participant.
+
+\begin{schema}{Connect}
+  \Delta Rooms \\ c? : CLIENT
+\where
+  c? \notin live \land \# live < 2 \\
+  live' = live \cup \{c?\} \land seat' = seat \\
+  screen' = screen \land ticket' = ticket \\
+  scene' = scene \land revision' = revision \\
+  facts' = facts \land fault' = fault
+\end{schema}
+
+\begin{schema}{Place}
+  \Delta Rooms \\ c? : CLIENT \\ r? : ROOM
+\where
+  c? \in live \land (c? \mapsto r?) \notin seat \\
+  seat' = seat \oplus \{c? \mapsto r?\} \\
+  ticket' = \{c?\} \ndres ticket \\
+  live' = live \land screen' = screen \\
+  scene' = scene \land revision' = revision \\
+  facts' = facts \land fault' = fault
+\end{schema}
+
+\begin{schema}{Unseat}
+  \Delta Rooms \\ c? : CLIENT
+\where
+  c? \in \dom seat \\
+  seat' = \{c?\} \ndres seat \land ticket' = \{c?\} \ndres ticket \\
+  live' = live \land screen' = screen \\
+  scene' = scene \land revision' = revision \\
+  facts' = facts \land fault' = fault
+\end{schema}
+
+\begin{schema}{Disconnect}
+  \Delta Rooms \\ c? : CLIENT
+\where
+  c? \in live \land live' = live \setminus \{c?\} \\
+  seat' = \{c?\} \ndres seat \land ticket' = \{c?\} \ndres ticket \\
+  screen' = screen \land scene' = scene \\
+  revision' = revision \land facts' = facts \land fault' = fault
+\end{schema}
+
+\begin{schema}{Look}
+  \Delta Rooms \\ r? : ROOM
+\where
+  screen \neq \{r?\} \land screen' = \{r?\} \\
+  live' = live \land seat' = seat \land ticket' = ticket \\
+  scene' = scene \land revision' = revision \\
+  facts' = facts \land fault' = fault
+\end{schema}
+
+\begin{schema}{CloseDisplay}
+  \Delta Rooms
+\where
+  screen \neq \emptyset \land screen' = \emptyset \\
+  live' = live \land seat' = seat \land ticket' = ticket \\
+  scene' = scene \land revision' = revision \\
+  facts' = facts \land fault' = fault
+\end{schema}
+
+\section{Admission and delivery}
+Begin has no Room argument. The trusted authority obtains the destination
+from the caller's seat. An operation that fails its guard has no effect and
+returns no protected data. Cancel models abandoning a request, including
+one that cannot complete. Its presence does not guarantee eventual service.
+
+\begin{schema}{BeginRequest}
+  \Delta Rooms \\ c? : CLIENT
+\where
+  c? \notin \dom ticket \land c? \in \dom seat \\
+  ticket' = ticket \cup (\{c?\} \dres seat) \\
+  live' = live \land seat' = seat \land screen' = screen \\
+  scene' = scene \land revision' = revision \\
+  facts' = facts \land fault' = fault
+\end{schema}
+
+\begin{schema}{Cancel}
+  \Delta Rooms \\ c? : CLIENT \\ match? : MATCH
+\where
+  match? = sameRequest \\
+  c? \in \dom ticket \land ticket' = \{c?\} \ndres ticket \\
+  live' = live \land seat' = seat \land screen' = screen \\
+  scene' = scene \land revision' = revision \\
+  facts' = facts \land fault' = fault
+\end{schema}
+
+The following operations consume the outstanding request. The binding
+\(c? \mapsto r?\) is checked against the ticket. The monitor independently
+compares the actual result or effect with current membership. Each read
+is a new disclosure, including delivery of a queued event or cached image.
+An implementation must revalidate at that boundary.
+
+\begin{schema}{Screenshot}
+  \Delta Rooms \\ c? : CLIENT \\ match? : MATCH \\ image! : ROOM
+\where
+  match? = sameRequest \\
+  c? \in \dom ticket \land screen \neq \emptyset \\
+  image! = ticket~c? \\
+  fault' = \IF (c? \mapsto image!) \in seat \THEN fault \ELSE badRead \\
+  ticket' = \{c?\} \ndres ticket \land screen' = screen \\
+  live' = live \land seat' = seat \land scene' = scene \\
+  revision' = revision \land facts' = facts
+\end{schema}
+
+An image here denotes all and only the pixels in the returned Room.
+Rendering an offscreen Room must leave the user's view alone. A closed
+Display cannot capture pixels. Reading structured state still works.
+
+\begin{schema}{ReadRoom}
+  \Delta Rooms \\ c? : CLIENT \\ match? : MATCH \\ r? : ROOM \\
+  people!, authors!, windows! : \power CLIENT
+\where
+  match? = sameRequest \land (c? \mapsto r?) \in ticket \\
+  people! = \dom (seat \rres \{r?\}) \\
+  authors! = \dom (facts \rres \{r?\}) \\
+  windows! = \ran (\{r?\} \dres scene) \\
+  fault' = \IF (c? \mapsto r?) \in seat \\
+  \quad~ \land people! = \dom (seat \rres \{r?\}) \\
+  \quad~ \land authors! = \dom (facts \rres \{r?\}) \\
+  \quad~ \land windows! = \ran (\{r?\} \dres scene) \\
+  \quad~ \THEN fault \ELSE badRead \\
+  ticket' = \{c?\} \ndres ticket \land screen' = screen \\
+  live' = live \land seat' = seat \land scene' = scene \\
+  revision' = revision \land facts' = facts
+\end{schema}
+
+\section{Writes}
+The author can leave and later return. No other resident inherits write
+permission. A client may create in its own Room even if the human is
+looking elsewhere. A scene in Blue must never block the same name in Gold.
+
+\begin{schema}{CreateScene}
+  \Delta Rooms \\ c? : CLIENT \\ match? : MATCH \\ r? : ROOM
+\where
+  match? = sameRequest \\
+  (c? \mapsto r?) \in ticket \land r? \notin \dom scene \\
+  scene' = scene \cup \{r? \mapsto c?\} \land revision' = revision \\
+  fault' = \IF (c? \mapsto r?) \in seat \\
+  \quad~ \land scene' = scene \cup \{r? \mapsto c?\} \\
+  \quad~ \THEN fault \ELSE badWrite \\
+  live' = live \land seat' = seat \land screen' = screen \\
+  ticket' = \{c?\} \ndres ticket \land facts' = facts
+\end{schema}
+
+\begin{schema}{UpdateScene}
+  \Delta Rooms \\ c? : CLIENT \\ match? : MATCH \\ r? : ROOM
+\where
+  match? = sameRequest \\
+  (c? \mapsto r?) \in ticket \land (r? \mapsto c?) \in scene \\
+  revision' = revision \cup \{r?\} \land scene' = scene \\
+  fault' = \IF (c? \mapsto r?) \notin seat \\
+  \quad~ \lor revision' \neq revision \cup \{r?\} \THEN badWrite \\
+  \quad~ \ELSE (\IF (r? \mapsto c?) \in scene \THEN fault \ELSE badOwner) \\
+  live' = live \land seat' = seat \land screen' = screen \\
+  ticket' = \{c?\} \ndres ticket \land facts' = facts
+\end{schema}
+
+Closing is an owner lifecycle operation (DES-109), independent of Room
+access. The Room input locates the known object in this finite projection.
+It grants no listing capability. The owner receives the end request even
+if ordinary events have stopped. Other pending work is unaffected.
+\begin{schema}{ClearScene}
+  \Delta Rooms \\ c? : CLIENT \\ r? : ROOM
+\where
+  c? \in live \land (r? \mapsto c?) \in scene \\
+  scene' = \{r?\} \ndres scene \land revision' = revision \setminus \{r?\} \\
+  fault' = \IF scene \setminus scene' = \{r? \mapsto c?\} \\
+  \quad~ \THEN fault \ELSE badOwner \\
+  live' = live \land seat' = seat \land screen' = screen \\
+  ticket' = ticket \land facts' = facts
+\end{schema}
+
+\begin{schema}{AppendFact}
+  \Delta Rooms \\ c?, writer? : CLIENT \\ match? : MATCH \\ r? : ROOM
+\where
+  match? = sameRequest \\
+  (c? \mapsto r?) \in ticket \land writer? = c? \\
+  (writer? \mapsto r?) \notin facts \land \# facts < 4 \\
+  facts' = facts \cup \{writer? \mapsto r?\} \\
+  fault' = \IF \lnot (facts \subseteq facts') \THEN lostFact \\
+  \quad~ \ELSE (\IF facts' \setminus facts = \{c?\} \dres seat \\
+  \quad~ \THEN fault \ELSE badWrite) \\
+  live' = live \land seat' = seat \land screen' = screen \\
+  ticket' = \{c?\} \ndres ticket \\
+  scene' = scene \land revision' = revision
+\end{schema}
+
+\section{Acceptance cases for a future implementation}
+\begin{enumerate}
+\item Alice in Blue updates her minimized board. Move Alice to Gold:
+the update fails. Return her to Blue: it succeeds. Restore the board in
+Gold: the update fails. Dock her terminal: owner close still succeeds.
+\item Explicitly closing a docked terminal ends its shell through the
+owner. A shell exiting while docked removes the window. After Hub
+restart, the terminal helper restores surviving windows without a click.
+Verify offline close reaches the same lifetime once and never a replacement.
+\item Connect two outside clients. Neither can enumerate the other or
+open a Room request. An unknown terminal ID changes nothing.
+\item Run the sales command from separate cron processes before and after
+placement. Check one frame, no focus change, and no Room membership.
+Reject interactive content, a wrong token and refresh after close.
+\item Place Alice in Gold with no scenes while the human views Blue.
+Alice's screenshot must show Gold and leave Blue on screen. Closing the
+Display prevents capture but permits board access.
+\item Put Alice and Bob in Blue through different Hubs. Both append and
+read both facts. Bob can inspect Alice's scene but cannot edit or clear it.
+\item Start requests for both. Move Alice to Gold. Bob can complete;
+Alice's old reply and write must both be rejected, even after a return to
+Blue. Repeat with loss of placement and disconnect followed by reconnect.
+\item Alice can create the same scene name in Gold. Her Blue fact and
+scene stay in Blue. Bob can read them after Alice leaves. Empty Blue,
+then rejoin it and verify the fact survives.
+\end{enumerate}
+
+\section{Checks and limits}
+The dock inbox is in \texttt{room\_publications.tex}. Owner operations
+are in \texttt{room\_frames.tex}. For immutable rows and two writers see
+\texttt{room\_rows.tex} and \texttt{room\_board.tex}. Competing moves are
+an optional Lamport stress case in \texttt{room\_moves.tex}.
+
+Run the models and their counterexamples from the checkout root:
+\begin{verbatim}
+bash scripts/models/verify_rooms_model.sh
+\end{verbatim}
+For the access model alone, run ProB with these arguments:
+\begin{verbatim}
+-model_check -goal 'fault/=clean or not(ticket <: seat)' -p MAXINT 6
+\end{verbatim}
+Search for any reachable state with a non-clean verdict or a ticket
+outside the seat relation. Also check that two residents on different
+Hubs can contribute to one board, move apart and read while the Display
+is closed. Isolation is checked at the time of each operation. A client
+may remember what it has already seen.
+
+This is a finite model of one Hub's local decisions. It assumes a trusted
+source of membership and local ordering of changes and commits. It leaves
+open how a distributed system proves location,
+how to compose the pixels and how to authorize transfers. It makes no
+claim about timing channels, the contents of a fact or arbitrary numbers
+of concurrent requests. A client represents a stable principal across
+reconnects. Neither impersonation nor compromise of a Hub is modeled.
+Request identity and real terminal binding are implementation obligations.
+The board and move checks compose local placement with reads, writes and
+repair. They abstract actual network traffic and do not prove a running
+implementation or every interleaving of the models together.
+\end{document}

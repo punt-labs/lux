@@ -8,6 +8,9 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 
 from punt_lux.display.content_fits import ContentFits
+from punt_lux.display.float_stack import FloatStack
+from punt_lux.display.float_windows import FloatWindows
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.replica import Frame
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.title_bar_floor import TitleBarFloor
@@ -70,14 +73,21 @@ class _Calls:
         self.calls.append(("size", size, cond))
 
 
+_NO_AREA = Rect(0.0, 0.0, 0.0, 0.0)
+
+
+def _free(width: float = 2000.0, height: float = 1000.0) -> FreeWindow:
+    region = SimpleNamespace(x=width, y=height)
+    return FreeWindow.within(region, _NO_AREA, ContentFits())
+
+
 def _placement(
     placements: dict[HubScopedKey, Placement] | None = None,
 ) -> WindowPlacement:
     return WindowPlacement.for_pass(
-        SimpleNamespace(x=2000.0, y=1000.0),
+        free=_free(),
         placements=placements or {},
         frames=(),
-        fits=ContentFits(),
     )
 
 
@@ -102,21 +112,20 @@ def _key() -> HubScopedKey:
 def test_window_placement_is_frozen() -> None:
     placement = _placement()
     with pytest.raises(AttributeError):
-        placement.max_size = (1.0, 2.0)  # type: ignore[misc]
+        placement.free = _free()  # type: ignore[misc]
 
 
 def test_a_pass_opens_frames_at_three_quarters_of_the_region_at_most() -> None:
-    assert _placement().max_size == (1500.0, 750.0)
+    assert _placement().free.max_size == (1500.0, 750.0)
 
 
 def test_a_pass_never_caps_a_frame_below_the_floor() -> None:
     placement = WindowPlacement.for_pass(
-        SimpleNamespace(x=100.0, y=100.0),
+        free=_free(100.0, 100.0),
         placements={},
         frames=(),
-        fits=ContentFits(),
     )
-    assert placement.max_size == (400.0, 300.0)
+    assert placement.free.max_size == (400.0, 300.0)
 
 
 def test_a_floating_page_is_not_cut_down_to_a_later_slots_cap(
@@ -130,6 +139,7 @@ def test_a_floating_page_is_not_cut_down_to_a_later_slots_cap(
         SimpleNamespace(
             hub=_HUB,
             frame_id="f1",
+            key=_key(),
             cascade_index=20,
             scenes={"s": SimpleNamespace(elements=[page])},
             hints=SimpleNamespace(initial_size=None, flags={}),
@@ -192,14 +202,22 @@ def _raised_after(
         HubScopedKey(_HUB, "front"): float_placement,
     }
     frames = [
-        cast("Frame", SimpleNamespace(hub=_HUB, frame_id=name))
+        cast(
+            "Frame",
+            SimpleNamespace(hub=_HUB, frame_id=name, key=HubScopedKey(_HUB, name)),
+        )
         for name in ("tile", "front", "back")
     ]
     imgui = _Calls(display_order)
     for name in windowless:
         del imgui.windows[name]
-    _placement(placements).raise_floats(
-        cast("Any", imgui), frames, lambda f: f.frame_id
+    placement = WindowPlacement.for_pass(
+        free=_free(),
+        placements=placements,
+        frames=frames,
+    )
+    FloatWindows(FloatStack()).raise_over_tiles(
+        cast("Any", imgui), placement, lambda f: f.frame_id
     )
     return imgui.raised
 
@@ -241,10 +259,9 @@ def _float_flags(*, focus: str | None, selected: str | None) -> int:
     key = None if focus is None else HubScopedKey(_HUB, focus)
     chosen = None if selected is None else HubScopedKey(_HUB, selected)
     placement = WindowPlacement.for_pass(
-        SimpleNamespace(x=2000.0, y=1000.0),
+        free=_free(),
         placements={},
         frames=(),
-        fits=ContentFits(),
         focus_target=key,
         selected=chosen,
     )

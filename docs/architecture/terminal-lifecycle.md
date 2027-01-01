@@ -172,6 +172,13 @@ same terminal. The Display knows it by the host and by the persistent instance I
 keeps in its state directory and declares on connect, so another Hub on the same
 host cannot take its place (DES-166).
 
+If input may have been lost, the Display pauses typing rather than sending
+more keys into a shell that may contain only part of a line. It overlays a
+quiet “Typing paused” line without resizing the terminal. Inspect the
+terminal, then use Ctrl+Shift+Space to resume it explicitly. A Hub restart
+preserves that terminal's pause state; a new Display pauses terminals that
+were already running.
+
 A docked frame keeps its replica attached, so a live session keeps streaming
 and keeps its scrollback.
 
@@ -179,8 +186,10 @@ and keeps its scrollback.
 
 `lux terminal install | uninstall | restart | status` manage the daemon on this
 machine. `install` registers and starts it with the supervisor; `uninstall`
-stops it and ends its shells; `restart` ends its shells; `status` reads state
-and starts nothing. There is no command to list or end single sessions.
+stops it and ends its shells; `restart` preserves sessions on a successful
+handover unless `--end-programs` is given; `status` reads state and starts
+nothing. The daemon management CLI does not list or end individual sessions;
+those are operations of the terminal stream protocol.
 
 ## 7. Formal model
 
