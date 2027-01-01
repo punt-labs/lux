@@ -37,7 +37,8 @@ Three rules bound the design.
 **Connection thread.** `ConnectionThread` (`connection/connection_thread.py`)
 is the only thread that reads or writes a socket. It owns:
 
-- the listening `AF_UNIX` socket and the opt-in cross-host listener;
+- the Unix listener for unconfigured or legacy Hubs and the configured
+  mutual TLS listener for loopback or remote Hubs;
 - every client socket, its frame reader and its `ClientWriter` (section 4);
 - `ClientRegistry` (`connection/client_registry.py`): names, kinds, `HubId`s
   and connect times;
@@ -336,7 +337,7 @@ sequenceDiagram
     participant RT as Display render thread
     Note over RT: window hidden, idling near 1 fps
     HEL->>HLT: start replicator and keepalive
-    HLT->>CT: dial the Unix socket
+    HLT->>CT: dial selected endpoint (mTLS or legacy Unix)
     CT->>HLT: Ready, protocol 0.20
     HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.20
     CT->>HLT: Accepted seq 1

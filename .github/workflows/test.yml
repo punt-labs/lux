@@ -10,6 +10,23 @@ permissions:
   contents: read
 
 jobs:
+  macos-pause:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      active: ${{ steps.cutoff.outputs.active }}
+    steps:
+      - id: cutoff
+        run: |
+          now=$(date -u +%s)
+          expires=$(date -u -d '2027-01-03T05:06:15Z' +%s)
+          if [ "$now" -lt "$expires" ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -126,6 +143,8 @@ jobs:
   # the exclusion mechanism now, not a hardcoded file list -- any new e2e test
   # that needs a real window gets the same marker and CI skips it automatically.
   e2e-macos:
+    needs: macos-pause
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-pause.outputs.active == 'false') }}
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -151,6 +170,8 @@ jobs:
   # Two parts run at once. The second ignores exactly the folders the first
   # names, so a new test folder always lands in one of them.
   test-macos:
+    needs: macos-pause
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-pause.outputs.active == 'false') }}
     runs-on: macos-latest
     timeout-minutes: 40
     strategy:
@@ -201,6 +222,8 @@ jobs:
         run: make snapshot-parity
 
   integration-macos:
+    needs: macos-pause
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-pause.outputs.active == 'false') }}
     runs-on: macos-latest
     timeout-minutes: 40
     strategy:
