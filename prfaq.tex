@@ -133,37 +133,37 @@ every agent's text output in their head.
 
 \prsection{Problem}
 
-One agent asks for approval, another finishes a test run, and a third
-needs a finding from the first. You piece the story together from terminal
-history and relay messages yourself. Meanwhile, builds and tests compete
-for the same laptop's resources. Grouping terminals makes them easier to
-find, but it doesn't make the output easier to absorb or give the jobs
-more room to run.
+As more coding agents take on routine work in parallel, developers face
+hard decisions back to back, and one choice can change the
+next~\cites[Part~2: Time]{yegge-birthday}{yegge-vampire}.
+Before approving a fix to a failing test, you have to piece together
+what changed from separate reports and terminal scrollback, then check
+whether the fix conflicts with another agent's work. You repeat that
+work for the next decision and relay findings between agents. Meanwhile,
+concurrent builds and tests can max out the same laptop.
 
 \prsection{Solution}
 
-\textbf{Rooms} organize terminals and live views by task. Agents build
-their own views for the work: a dependency diagram, a performance graph,
-or an interactive table of failing tests. The view sits beside the
-terminal that produced it, not behind a separate document link.
-\textbf{Vox Rooms} audio can summarize progress aloud, so you don't have
-to read the whole log. Each Room can have its own ambient audio.
+\textbf{Make decisions without piecing together the logs.} Lux groups
+terminals by task in Rooms. Agents build live interfaces alongside
+their terminals: a dependency diagram, a performance graph, or an
+interactive table of failing tests. You see the view beside the work,
+not behind a separate document link. Vox Rooms audio summarizes progress
+aloud, and Needs You brings questions, approvals, and supporting context
+into one place so you can see what needs your judgment and why. Answer
+by keyboard or voice.
 
-\textbf{Needs You} collects questions and permission requests from across
-Rooms. The top bar shows how many agents are waiting and where. Open a
-request, read the supporting write-up, and answer by keyboard, or have
-Lux read the question aloud and listen briefly for your reply.
-
-Run concurrent builds, tests, and agents on a workstation or AWS instead
+\textbf{Use more compute without giving up visuals or audio.} Spread
+concurrent builds, tests, and agents across workstations or AWS instead
 of replacing your laptop. Lux draws the same live views and plays the
 same audio on your laptop wherever the jobs run. Open Lux from another
-desk to return to the work without moving the running jobs.
+desk to return to the same work without moving the running jobs.
 
-Agents and their human lead share findings in a Room. With Biff messaging
-built into Lux, an agent can also ask an agent in another Room for help
-without the human relaying the message. Rooms, voice, and messaging are
-all part of one Lux workspace. Optional \texttt{lux-*} tools add specialized
-views, such as one report for results from several test runners.
+\textbf{Let agents collaborate without passing messages for them.}
+Agents and their human lead share findings in a Room. Built-in Biff
+messaging lets agents reach peers outside the Room directly. Visuals,
+voice, and messaging work together in Lux; optional \texttt{lux-*} tools
+add specialized views without adding to the core.
 
 \prsection{Getting Started}
 
@@ -347,6 +347,10 @@ the operator of their workloads? \\
     handles interactions; applets run outside it}
 \end{enumerate}
 
+\begingroup
+\renewcommand*{\bibfont}{\small}
+\setlength{\bibitemsep}{0pt}
 \printbibliography[title={References}]
+\endgroup
 
 \end{document}
