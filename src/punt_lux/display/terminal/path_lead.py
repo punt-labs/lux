@@ -14,6 +14,8 @@ _CLOSERS: Final = {")": "(", "]": "[", "}": "{"}
 _BRACKET: Final = re.compile(r"[()\[\]{}]")
 _LABEL: Final = re.compile(r"[^\[\]()/]*\]\(")  # the end of a Markdown link's label
 _CALL: Final = re.compile(r"[A-Za-z_]\w*\(")  # a tool's name before its argument
+# An option before its value. After a slash, "=" is part of a folder's name.
+_OPTION: Final = re.compile(r"[^:/]*=")
 # Nothing writes more than a handful of things before a path, and the bound
 # keeps a screenful of brackets from being walked one at a time.
 _STEPS: Final = 32
@@ -71,10 +73,8 @@ class PathLead:
             return label.end()
         if call := _CALL.match(self._run, at):
             return call.end() if self._is_argument(call.end()) else at
-        # An option is written before its value.
-        colon = self._run.find(":", at)
-        equals = self._run.rfind("=", at, colon if colon >= 0 else len(self._run))
-        return equals + 1 if equals >= 0 else at
+        option = _OPTION.match(self._run, at)
+        return option.end() if option else at
 
     def _names_a_folder(self, at: int) -> bool:
         """Return whether the bracket at ``at`` is a folder's name, as ``[id]/``."""
