@@ -23,6 +23,7 @@ from punt_lux.wire.model import (
     ConnectMessage,
     HubManifestMessage,
     MenuMessage,
+    QueryRequest,
     SceneMessage,
     ThemeMessage,
 )
@@ -116,6 +117,10 @@ class PeerHandler:
                 return self._manifest(generation, message)
             case MenuMessage() | CallbackMenuMessage() | ThemeMessage():
                 return self._content(generation, message)
+            case QueryRequest(method="screenshot") if not self.is_hub(generation):
+                return FrameDecision(
+                    replies=(message.failed("screenshot requires a Hub"),)
+                )
             case _:
                 return self._queries.decide(generation, message)
 

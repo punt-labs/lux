@@ -61,7 +61,7 @@ def _free_port() -> int:
 def test_a_second_terminal_service_leaves_the_live_windows_open(
     sandbox: Sandbox, hub: HubProcess
 ) -> None:
-    windows = HubWindows()
+    windows = HubWindows(sandbox.default_socket, sandbox.daemon_socket)
     daemons: list[DaemonProcess] = []
     try:
         live = DaemonProcess(sandbox, hostname=None, label="live", default_socket=True)
@@ -76,6 +76,8 @@ def test_a_second_terminal_service_leaves_the_live_windows_open(
         # would have closed any window it took for its own.
         assert wait_until(lambda: fresh in windows.sessions(), _WINDOWS_SHOWN_S)
         assert windows.sessions() == held | {fresh}, "the second start closed windows"
+        assert HubWindows(sandbox.default_socket).sessions() == held
+        assert HubWindows(sandbox.daemon_socket).sessions() == {fresh}
 
         second.stop()
         assert wait_until(lambda: fresh not in windows.sessions(), _WINDOWS_SHOWN_S)

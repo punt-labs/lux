@@ -28,6 +28,7 @@ from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.operations import HubPorts, Operations
 from punt_lux.operations.display_reply import DisplayReply
 from punt_lux.operations.operations_deps import OperationsDeps
+from punt_lux.operations.room_requests import RoomAccess
 from punt_lux.operations.session_inbox import SessionInbox
 from punt_lux.rest import RestSurface
 from punt_lux.wire.model.client_identity import ClientIdentity
@@ -144,6 +145,7 @@ def make_facade(
     display_port: object,
     factory: HubStoreFactory | None = None,
     router: CallbackRouter | None = None,
+    rooms: RoomAccess | None = None,
 ) -> Operations:
     """Build the real facade over fresh domain objects and the given port.
 
@@ -169,7 +171,9 @@ def make_facade(
             menu_registry=HubMenuRegistry(clients),
             callback_router=router or CallbackRouter(clients),
             callback_menus=CallbackMenuReplica(clients),
+            rooms=rooms if rooms is not None else "pre_cutover",
             ports=HubPorts(
+                rooms=built.display.rooms,
                 element_factory=hub_element_factory,
                 ensure_writer=inbox.ensure_writer,
                 bind_inbox=inbox.bind_inbox,
@@ -186,6 +190,7 @@ def make_client(
     factory: HubStoreFactory | None = None,
     identity: Mapping[str, str] | None = None,
     listening: bool = False,
+    rooms: RoomAccess | None = None,
 ) -> TestClient:
     """Mount the real REST surface over a fake-backed facade on a bare app.
 
@@ -207,7 +212,7 @@ def make_client(
         built.lifecycle.attach(
             DEFAULT_CONNECTION, DEFAULT_IDENTITY_MODEL, SilentListener(), UNOBSERVED
         )
-    facade = make_facade(display_port=port, factory=built, router=router)
+    facade = make_facade(display_port=port, factory=built, router=router, rooms=rooms)
     RestSurface(facade).mount(app)
     headers = dict(DEFAULT_IDENTITY if identity is None else identity)
     return TestClient(app, headers=headers)

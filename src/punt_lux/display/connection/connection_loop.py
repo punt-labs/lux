@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import logging
 import selectors
 import socket
@@ -11,14 +10,13 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.client_connection import ClientConnection
 from punt_lux.display.connection.client_generation import GenerationMint
-from punt_lux.display.connection.client_writer import ClientWriter
 from punt_lux.display.connection.connection_ended_error import ConnectionEndedError
 from punt_lux.display.connection.delivery_report import (
     DeliveryReport,
     InteractionOutcome,
 )
 from punt_lux.display.connection.loop_waker import LoopWaker
-from punt_lux.display.connection.new_clients import NewClients
+from punt_lux.display.connection.mesh_introductions import MeshIntroductions
 from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.display.connection.screenshot_encoder import ScreenshotEncoder
 from punt_lux.wire.model import PingMessage, PongMessage, ReadyMessage
@@ -28,10 +26,9 @@ if TYPE_CHECKING:
 
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
-    from punt_lux.display.connection.cross_host_leg import CrossHostLeg
     from punt_lux.display.connection.frame_handler import FrameHandler
     from punt_lux.display.connection.inbox import Inbox
-    from punt_lux.display.connection.no_cross_host_leg import NoCrossHostLeg
+    from punt_lux.display.connection.new_clients import NewClients
     from punt_lux.display.connection.outbound import Interaction
     from punt_lux.display.connection.outbox import Outbox
     from punt_lux.display.connection.terminal_links import TerminalLinks
@@ -62,6 +59,7 @@ class ConnectionLoop:
     _waker: LoopWaker
     _terminal: TerminalLinks
     _screenshots: ScreenshotEncoder
+    _introductions: MeshIntroductions
     _mint: GenerationMint
     _clock: Callable[[], float]
     _record_error: ErrorRecorder
@@ -73,6 +71,7 @@ class ConnectionLoop:
         "_clock",
         "_handler",
         "_inbox",
+        "_introductions",
         "_is_stopping",
         "_mint",
         "_new_clients",
@@ -85,21 +84,20 @@ class ConnectionLoop:
     def __new__(
         cls,
         *,
-        listener: socket.socket,
+        new_clients: NewClients,
         handler: FrameHandler,
         inbox: Inbox,
         outbox: Outbox,
         waker: LoopWaker,
         record_error: ErrorRecorder,
-        cross_host: CrossHostLeg | NoCrossHostLeg,
         terminal: TerminalLinks,
         clock: Callable[[], float] = time.monotonic,
     ) -> Self:
         self = super().__new__(cls)
-        listener.settimeout(0.0)
         self._handler = handler
         self._inbox = inbox
         self._screenshots = ScreenshotEncoder(outbox.post, record_error)
+        self._introductions = MeshIntroductions(outbox)
         self._applier = OutboxApplier(
             outbox=outbox,
             inbox=inbox,
@@ -110,7 +108,7 @@ class ConnectionLoop:
         )
         self._terminal = terminal
         self._waker = waker
-        self._new_clients = NewClients(listener, cross_host)
+        self._new_clients = new_clients
         self._mint = GenerationMint()
         self._clock = clock
         self._record_error = record_error
@@ -130,6 +128,7 @@ class ConnectionLoop:
         finally:
             self._terminal.close()
             self._screenshots.close()
+            self._introductions.close()
             self._close_all()
 
     def _pass(self) -> None:
@@ -138,8 +137,7 @@ class ConnectionLoop:
         readable, writable = self._wait(connections)
         now = self._clock()
         self._waker.drain()
-        if self._applier.apply(now):
-            self._is_stopping = True
+        self._is_stopping = self._applier.apply(now)
         for conn in self._ready(readable, by_fd):
             self._serve_reads(conn, now)
         for conn in self._ready(writable, by_fd):
@@ -218,12 +216,8 @@ class ConnectionLoop:
         """
         for sock in self._new_clients.accept(readable):
             generation = self._mint.next()
-            conn = ClientConnection(
-                generation,
-                sock,
-                ClientWriter.serving(sock),
-                is_hub=functools.partial(self._handler.is_hub, generation),
-                record_error=self._record_error,
+            conn = ClientConnection.accepted(
+                generation, sock, self._handler.is_hub, self._record_error
             )
             self._by_generation[conn.generation] = conn
             self._handler.admitted(generation, sock)
@@ -250,9 +244,12 @@ class ConnectionLoop:
         if isinstance(message, PingMessage):
             self._send(conn, PongMessage(ts=message.ts, display_ts=time.time()), now)
             return
+        if self._introductions.rejects(conn.generation, message):
+            return
         decision = self._handler.handle(conn.generation, message)
         for stale in decision.ends:
             self._end_generation(stale, "preempted by a newer connection")
+        self._introductions.observe(conn, message, decision)
         self._post_all(decision.arrivals)
         for reply in decision.replies:
             self._send(conn, reply, now)
@@ -337,6 +334,7 @@ class ConnectionLoop:
         if self._by_generation.pop(conn.generation, None) is None:
             return
         logger.info("client connection %s ended: %s", conn.generation, reason)
+        self._introductions.departed(conn.generation)
         if unsent := conn.outcomes(is_closing=True):
             self._inbox.post(DeliveryReport(unsent))
         conn.close()

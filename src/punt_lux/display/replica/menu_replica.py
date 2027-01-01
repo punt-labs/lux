@@ -46,12 +46,15 @@ class MenuReplica:
         on_raise_frame: Callable[[str, HubId], None],
         own: OwnMenus,
         hub_chords: HubItemChords,
+        click_room: Callable[[], str] = str,
     ) -> Self:
         """Compose a replica around an already-built :class:`OwnMenus`."""
         self = super().__new__(cls)
         self._own = own
         self._menus = ReplicatedMenus()
-        self._hub_sections = HubSections(emit_event, on_raise_frame, hub_chords)
+        self._hub_sections = HubSections(
+            emit_event, on_raise_frame, hub_chords, click_room
+        )
         self._surfaces = MenuSurfaces(menu_model=self.menu_model)
         return self
 

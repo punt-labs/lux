@@ -47,6 +47,7 @@ from punt_lux.wire.model.renderer import Renderer, TabContainerRenderer
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator, HasChildElements
 from tests.display.inline_connections import feed, identify
+from tests.placed_caller import placed_caller
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -292,6 +293,7 @@ class TestSelfValidation:
 
 
 class TestShowRejectsInvalidTabBar:
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_empty_tab_label(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -314,6 +316,7 @@ class TestShowRejectsInvalidTabBar:
         assert "empty label" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_progress_nested_in_tab(self, mock_get: MagicMock) -> None:
         """A bad progress nested in a tab's children is collected by the walk."""

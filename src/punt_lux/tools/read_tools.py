@@ -19,9 +19,7 @@ from punt_lux.commands import (
     MenuOps,
     PingOps,
     SceneOps,
-    ScreenshotOps,
     SessionOps,
-    display_screenshot as display_screenshot_command,
     error_ls as error_ls_command,
     event_ls as event_ls_command,
     menu_ls as menu_ls_command,
@@ -39,7 +37,6 @@ from punt_lux.tools.display_parts import (
 from punt_lux.tools.server import mcp
 from punt_lux.wire.operations import (
     ClientList,
-    FrameStates,
     InspectScope,
     MenuList,
     OpError,
@@ -55,7 +52,6 @@ __all__ = [
     "inspect_scene",
     "list_clients",
     "list_errors",
-    "list_frames",
     "list_menus",
     "list_recent_events",
     "list_scenes",
@@ -104,23 +100,16 @@ def inspect_scene(
 
 
 @mcp.tool(name="scene_ls")
-def list_scenes(*, want_visibility: bool = False) -> SceneList:
-    """List all active scenes and frames in the Hub's store: scenes (scene_id,
+def list_scenes(*, want_visibility: bool = False) -> SceneList | OpError:
+    """List accessible scenes and frames in the Hub's store: scenes (scene_id,
     element_count, frame_id, owners) and frames (frame_id, title, scene_count,
     scene_ids, layout). Set want_visibility to also report whether the display shows
     each frame on_screen or docked (minimized); that costs a display round trip, so
     otherwise each frame reads not_requested.
     """
-    return _core.OPERATIONS.list_scenes(InspectScope(want_visibility=want_visibility))
-
-
-@mcp.tool(name="frame_ls")
-def list_frames() -> FrameStates | OpError:
-    """List the display's frames and where each is shown now: on_screen, or docked
-    (minimized; a docked frame keeps its content). It reads the live display and
-    returns an error if the display is unavailable.
-    """
-    return _core.OPERATIONS.list_frames()
+    return _core.OPERATIONS.list_scenes(
+        InspectScope(want_visibility=want_visibility), scope=_core.scope()
+    )
 
 
 @mcp.tool(name="display_screenshot")
@@ -131,10 +120,7 @@ def screenshot() -> ToolResult:
     the line says so. Raises a tool error if the display is not running, does not
     answer in time, cannot read its framebuffer, or another capture is waiting.
     """
-    ctx: CommandCtx[ScreenshotOps] = CommandCtx(
-        ops=_core.OPERATIONS, identity=_core._identity()
-    )
-    shot = asyncio.run(display_screenshot_command.execute(ctx))
+    shot = _core.OPERATIONS.screenshot(scope=_core.scope())
     if isinstance(shot, OpError):
         raise ToolError(render_screenshot_fault(shot).text)
     return ToolResult(
@@ -163,7 +149,7 @@ def get_display_info(
 
 @mcp.tool(name="room_status")
 def room_status() -> RoomStatus:
-    """Return your Room and its local participants, or no Room and an empty list."""
+    """Show your Room's local names and fresh remote participants separately."""
     return _core.OPERATIONS.room_status(scope=_core.scope())
 
 

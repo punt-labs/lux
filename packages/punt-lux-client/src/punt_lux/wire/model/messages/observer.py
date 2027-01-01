@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Self, cast
 
 __all__ = ["ObserverMessage", "register_codecs"]
@@ -26,6 +26,10 @@ class ObserverMessage:
     # boundary honest (PY-TS-14) instead of laundering it as ``Any``.
     payload: Mapping[str, object]
     type: Literal["observer"] = "observer"
+    # Local delivery metadata. Never serialize it or accept it from a peer.
+    visit: tuple[str, int] | None = field(
+        default=None, kw_only=True, repr=False, compare=False
+    )
 
     def to_dict(self) -> dict[str, object]:
         """Return the wire representation of this message."""

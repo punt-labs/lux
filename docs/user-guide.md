@@ -128,6 +128,20 @@ tiled or floating frame is in one Room; the dock is shared by all of them.
 As with the other shortcuts, the Room keys do nothing while you are typing in a
 text field; click the Room's number instead.
 
+### See who supplied a frame
+
+In a Lux terminal, run `lux frame ls`. Each frame's `provenance` shows its
+host, client and project when known. An unattended report has `passive: true`.
+The Hub records the source when it accepts the frame. Changing its title or
+data does not change the source.
+
+To read a table from another client's panel, use
+[`lux frame ls` and `lux frame inspect`](reference.md#read-a-room) in a Lux
+terminal. Both clients must share a Room on the same Hub. Switching the
+Room on screen leaves the terminal's Room unchanged. Docking the terminal
+removes its access. Docking a separate output panel keeps that panel
+readable in its assigned Room.
+
 ### After a Restart
 
 Restart the window and every frame returns to its own Room and place: tiled

@@ -13,11 +13,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.settings.setting import NumberSetting
+from punt_lux.display.settings.store import SettingsStore
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
 if TYPE_CHECKING:
     from punt_lux.display.settings.choice import Choice
-    from punt_lux.display.settings.store import SettingsStore
 
 __all__ = ["SplitPositions"]
 
@@ -41,6 +41,15 @@ class SplitPositions:
         # A divider's entry is asked for when its split is first painted.
         store.claim(cls._FAMILY)
         return self
+
+    def for_capture(self) -> Self:
+        """Copy painted dividers to a private store with no settings file."""
+        result = type(self)(SettingsStore())
+        for key, choice in self._choices.items():
+            copied = result._store.choice(NumberSetting(key, self._UNMOVED, 0.0, 1.0))
+            copied.restore(choice.value)
+            result._choices[key] = copied
+        return result
 
     def ratio(self, scene_id: str, element_id: str, default: float) -> float:
         """Return where the person left this divider, else ``default``."""

@@ -48,8 +48,8 @@ if TYPE_CHECKING:
 
     from pydantic_core import ErrorDetails
 
-    from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.operations.display_port import DisplayPort
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.wire.model.scope import Scope
 
 __all__ = ["DisplayStateProxy"]
@@ -93,12 +93,14 @@ class _CallerScope:
     dropped, so neither can fail the read.
     """
 
-    _owner: ConnectionId
-    __slots__ = ("_owner",)
+    _scope: Scope
+    _rooms: RoomAccess | None
+    __slots__ = ("_rooms", "_scope")
 
-    def __new__(cls, owner: ConnectionId) -> Self:
+    def __new__(cls, scope: Scope, rooms: RoomAccess | None = None) -> Self:
         self = super().__new__(cls)
-        self._owner = owner
+        self._scope = scope
+        self._rooms = rooms
         return self
 
     @classmethod
@@ -110,16 +112,27 @@ class _CallerScope:
                 ``ValueError`` into a malformed-reply fault; a missing context is
                 the caller's bug and must fail loudly.
         """
-        context = info.context
-        scope = (
-            cast("dict[str, object]", context).get("scope")
-            if isinstance(context, dict)
-            else None
-        )
+        raw: object = info.context
+        context = cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+        scope = context.get("scope")
         if scope is None:
             msg = "display_state validation context must carry the caller's scope"
             raise ProgrammerError(msg)
-        return cls(cast("Scope", scope).connection_id)
+        return cls(
+            cast("Scope", scope), cast("RoomAccess | None", context.get("rooms"))
+        )
+
+    def _visible(self, composed: ConnectionScopedId, *, frame: bool = False) -> bool:
+        if composed.connection_id != self._scope.connection_id:
+            return False
+        if self._rooms is None:
+            return True
+        key = ConnectionScopedId.compose(composed.connection_id, composed.local_id)
+        return (
+            self._rooms.contains(self._scope, key)
+            if frame
+            else self._rooms.readable(self._scope, key)
+        )
 
     def scenes(self, raw: dict[object, object]) -> _Narrowed:
         """Return the caller's scenes and the count of ownerless keys.
@@ -139,7 +152,7 @@ class _CallerScope:
             composed = self._composed(key)
             if composed is None:
                 ownerless += 1
-            elif composed.connection_id == self._owner:
+            elif self._visible(composed):
                 kept[composed.local_id] = {"values": values}
         return _Narrowed(kept, ownerless)
 
@@ -155,7 +168,7 @@ class _CallerScope:
             composed = self._composed(self._frame_id(frame))
             if composed is None:
                 ownerless += 1
-            elif composed.connection_id == self._owner:
+            elif self._visible(composed, frame=True):
                 kept.append(frame)
                 hidden_tabs += self._hides_tab(frame)
         return _Narrowed(kept, ownerless, hidden_tabs)
@@ -167,15 +180,16 @@ class _CallerScope:
         tab = frame.active_tab
         return frame.model_copy(
             update={
-                "frame_id": self._local_id(frame.frame_id) or frame.frame_id,
+                "frame_id": self._local_id(frame.frame_id, frame=True)
+                or frame.frame_id,
                 "active_tab": self._local_id(tab) if tab is not None else None,
             }
         )
 
-    def _local_id(self, store_key: str) -> str | None:
+    def _local_id(self, store_key: str, *, frame: bool = False) -> str | None:
         """Return ``store_key``'s local id when the caller owns it, else ``None``."""
         composed = self._composed(store_key)
-        if composed is None or composed.connection_id != self._owner:
+        if composed is None or not self._visible(composed, frame=frame):
             return None
         return composed.local_id
 
@@ -299,25 +313,39 @@ class DisplayStateProxy:
     """Proxy the Display's own widget/frame state, scoped to the caller's own scenes."""
 
     _port: DisplayPort
-    __slots__ = ("_port",)
+    _rooms: RoomAccess | None
+    __slots__ = ("_port", "_rooms")
 
-    def __new__(cls, port: DisplayPort) -> Self:
+    def __new__(cls, port: DisplayPort, rooms: RoomAccess | None = None) -> Self:
         self = super().__new__(cls)
+        self._rooms = rooms
         self._port = port
         return self
 
     def snapshot(self, scope: Scope) -> DisplayStateSnapshot | OpError:
         """Return ``scope``'s own widget/frame state, scene ids normalized."""
+        ticket = self._rooms.begin(scope) if self._rooms else None
+        if isinstance(ticket, OpError):
+            return ticket
         payload = self._port.query("display_state", {}).resolve()
+        if ticket:
+            return ticket.commit(
+                ticket.request_id, lambda: self._decode(scope, payload)
+            )
+        return self._decode(scope, payload)
+
+    def _decode(self, scope: Scope, payload: object) -> DisplayStateSnapshot | OpError:
         if isinstance(payload, OpError):
             return payload
         try:
-            raw = _RawDisplayState.model_validate(payload, context={"scope": scope})
+            raw = _RawDisplayState.model_validate(
+                payload, context={"scope": scope, "rooms": self._rooms}
+            )
         except ValidationError as exc:
             return self._malformed(exc)
         return DisplayStateSnapshot(
             scenes=raw.scenes,
-            frames=raw.localized_frames(_CallerScope(scope.connection_id)),
+            frames=raw.localized_frames(_CallerScope(scope, self._rooms)),
         )
 
     @staticmethod

@@ -18,8 +18,7 @@ serializes to the identical bytes the live element would have.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
-from functools import partial
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
@@ -108,9 +107,19 @@ class SceneReader:
         """Copy a scene's roots and presentation out under the read lock."""
         with self._lock.read():
             roots = tuple(deepcopy(r) for r in self._index.scene_roots(scene_id))
-            presentation = self._frames.presentation_for(scene_id)
+            pending = self._frames.presentation_for(scene_id)
+            # Another scene may have changed the shared title since this ask.
+            # Keep the exact event for acknowledgement, but send current facts.
+            presentation = (
+                replace(self._frames.recorded(scene_id), worth_a_look=True)
+                if pending.worth_a_look
+                else pending
+            )
             generation = self._frames.generation_of(presentation.frame_id)
-        sent = partial(self._frames.delivered, scene_id)
+
+        def sent(_presentation: ScenePresentation) -> None:
+            self._frames.delivered(scene_id, pending)
+
         return SceneSnapshot(scene_id, roots, presentation, generation, sent)
 
     def live_scene_ids(self) -> tuple[SceneId, ...]:

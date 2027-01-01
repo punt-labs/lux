@@ -11,12 +11,14 @@ from punt_lux.display.room_updates import RoomUpdates
 from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.display.tiling.frame_port import FramePort
+from punt_lux.display.tiling.tile_layout import TileLayout
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.replica import SceneReplica
+    from punt_lux.display.settings import Choice
     from punt_lux.display.tiling.place_memory import PlaceMemory
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.stream.rename_request import RenameAnswer
@@ -50,6 +52,10 @@ class ReplicaFramePort(FramePort):
         self._acceptance = KeyboardAcceptance()
         self._updates = RoomUpdates(scenes, emit)
         return self
+
+    def layout(self, tiling: Choice[bool] | None) -> TileLayout:
+        """Build the layout backed by these replicas, optionally retaining tiling."""
+        return TileLayout(self, tiling=tiling)
 
     def reconcile(self, memory: PlaceMemory) -> None:
         """Notify each Hub of its windows' placement changes."""

@@ -11,6 +11,7 @@ from punt_lux.kernel.tracing import trace
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
 
+    from punt_lux.display.connection.delivery_report import DeliveryReport
     from punt_lux.display.interaction_delivery import InteractionDelivery
     from punt_lux.display.pending_interactions import PendingInteractions
     from punt_lux.display.replica import SceneReplica
@@ -101,6 +102,13 @@ class InteractionOutbox:
     def drain_elements(self, retired: RetiredElements) -> None:
         """Drop queued and held interactions for removed elements -- both queues."""
         self._queue, evicted = self._pending.drain_elements(self._queue, retired)
+        self._scenes.compensate(evicted)
+
+    def apply_delivery(self, report: DeliveryReport) -> None:
+        """Reconcile the interactions we offered with the connection's outcomes."""
+        evicted = self._delivery.apply_outcomes(
+            self._pending, report.outcomes, time.monotonic()
+        )
         self._scenes.compensate(evicted)
 
     def flush(self) -> None:

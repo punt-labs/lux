@@ -29,6 +29,11 @@ from typing import NamedTuple, Self, final
 
 import pytest
 
+from punt_lux.terminal.snapshot import snapshot_version
+from punt_lux.wire.stream.control import WIRE_VERSION
+from punt_lux.wire.stream.hello import HelloRequest
+from punt_lux.wire.stream.replies import SuccessReply
+from punt_lux.wire.stream.session_requests import KillRequest
 from tests.pty.restart_rig import (
     DaemonProcess,
     GoneWatch,
@@ -38,6 +43,7 @@ from tests.pty.restart_rig import (
     reap_all,
     wait_until,
 )
+from tests.pty.wire_client import WireClient
 
 # Integration for the CI job that gates; slow because every bound here is a
 # wall-clock one that tracks machine load (``make test-slow`` runs it too).
@@ -112,7 +118,7 @@ class _Hubs:
     def _ready(self, process: HubProcess) -> HubWindows:
         self._started.append(process)
         process.wait_listening()
-        return HubWindows()
+        return HubWindows(self._sandbox.daemon_socket, hosts=(_OLD_HOST, _NEW_HOST))
 
 
 @pytest.fixture
@@ -188,6 +194,37 @@ def _two_terminals(daemon: DaemonProcess, hub: HubWindows) -> frozenset[str]:
     return opened
 
 
+def test_hub_restart_restores_only_surviving_terminals(sandbox: Sandbox) -> None:
+    """Rotate Hub authentication without replacing a live shell or replaying a close."""
+    hub = HubProcess.with_production_grace(sandbox)
+    daemons: list[DaemonProcess] = []
+    try:
+        hub.wait_listening()
+        daemon = DaemonProcess(sandbox, hostname=None, label="survivor")
+        daemons.append(daemon)
+        old = HubWindows(sandbox.daemon_socket)
+        keep, close = _two_terminals(daemon, old)
+        client = WireClient(sandbox.daemon_socket)
+        try:
+            client.request(HelloRequest(1, WIRE_VERSION, snapshot_version()))
+            assert isinstance(client.request(KillRequest(2, close)), SuccessReply)
+        finally:
+            client.close()
+        assert wait_until(lambda: old.sessions() == {keep}, _WINDOWS_SHOWN_S)
+        assert wait_until(lambda: len(daemon.shell_pids()) == 1, _WINDOWS_SHOWN_S)
+        survivor = daemon.shell_pids()
+        hub.stop()
+        hub = HubProcess.with_production_grace(sandbox)
+        hub.wait_listening()
+        replacement = HubWindows(sandbox.daemon_socket)
+        assert wait_until(lambda: replacement.sessions() == {keep}, _WINDOWS_SHOWN_S)
+        assert daemon.shell_pids() == survivor
+    finally:
+        report = reap_all(daemons)
+        hub.stop()
+        assert not report.errors and not report.survivors
+
+
 def _assert_new_helper_declared(
     identity: str, old_hosts: frozenset[str], fresh: str, hub: HubWindows
 ) -> None:
@@ -226,7 +263,10 @@ def _stopped_and_restarted(
             assert old_hosts == {_OLD_HOST}, f"old helper declared {sorted(old_hosts)}"
         ended_at = time.monotonic()
         end_old(old)
-        watch = GoneWatch(before, HubWindows)
+        watch = GoneWatch(
+            before,
+            lambda: HubWindows(sandbox.daemon_socket, hosts=(_OLD_HOST, _NEW_HOST)),
+        )
         try:
             new = DaemonProcess(sandbox, hostname=new_host, label="new")
             daemons.append(new)

@@ -2,8 +2,8 @@
 
 The agent performs the same Hub-side operations the production MCP tools
 perform (``show`` -> ``hub_element_factory`` + ``ElementTreeValidator`` +
-``hub_display.replace_scene`` + the Display push; ``subscribe`` ->
-``ensure_writer`` + ``hub.subscribe``; ``recv`` -> ``bind_inbox``;
+``hub_display.show_scene`` + the Display push; ``subscribe`` ->
+``Operations.subscribe``; ``recv`` -> ``bind_inbox``;
 ``update`` -> ``hub_display.apply`` + re-push), plus the addressable
 inject. It drives the full bidirectional circle for one scenario and
 returns a ``LoopObservation`` the invariants assert against.
@@ -20,11 +20,13 @@ import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Self, cast
 
-from punt_lux.hub import hub, hub_display
+from punt_lux.hub import hub, hub_display, hub_lifecycle
 from punt_lux.hub.hub_factory import hub_element_factory
-from punt_lux.hub.inbox import bind_inbox, drain_inbox, ensure_writer
+from punt_lux.hub.inbox import bind_inbox, drain_inbox
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.tools.tools import OPERATIONS
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.container_interaction import (
     HeaderToggled,
     ModalClosed,
@@ -54,11 +56,14 @@ from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
 from punt_lux.wire.model.link_interaction import LinkClicked
 from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.node_toggle_interaction import NodeToggled
+from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.update import AddElement, SetProperty
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
+from punt_lux.wire.operations.pubsub_acks import Subscribed
 
+from .rig import SyncReplicator
 from .scenario import (
     COLOR_COMMIT_VALUE,
     COMBO_COMMIT_INDEX,
@@ -98,6 +103,7 @@ class LoopObservation:
     I5 can prove the causal link.
     """
 
+    owner: ConnectionId
     crossed: tuple[RemoteEventHandlerInvocation, ...]
     recorder: RecordingClickHandler
     delivered: tuple[ObserverMessage, ...]
@@ -116,7 +122,6 @@ class SimulatedAgent:
 
     _connection_id: ConnectionId
     _rig: InProcessLoop
-    _scene_id: str
 
     # Kinds whose injected interaction is a ``ValueChanged`` carrying a fixed
     # commit value (an edit/drag/pick has no structural source, so the agent
@@ -136,8 +141,16 @@ class SimulatedAgent:
         self = super().__new__(cls)
         self._connection_id = ConnectionId(connection_id)
         self._rig = rig
-        self._scene_id = ""
         return self
+
+    def scoped(self, local: str) -> SceneId:
+        """Name the scene as the Hub and Display know it."""
+        return SceneId(ConnectionScopedId.compose(self._connection_id, local))
+
+    def _contact(self) -> Scope:
+        origin = self._rig.terminal()
+        hub_lifecycle.arrive(self._connection_id, UNOBSERVED)
+        return Scope.in_process(self._connection_id).from_terminal(origin)
 
     @property
     def connection_id(self) -> ConnectionId:
@@ -171,6 +184,7 @@ class SimulatedAgent:
             self.update(scenario.scene_id, scenario.react)
         post_react = self.inspect(scenario.scene_id)
         return LoopObservation(
+            owner=self._connection_id,
             crossed=crossed,
             recorder=recorder,
             delivered=delivered,
@@ -190,7 +204,7 @@ class SimulatedAgent:
         the scenario's ``PublishSource`` — a no-op for wire-declared
         publishes, an agent-wired ``PublishingHandler`` for payload ones.
         """
-        self._scene_id = scenario.scene_id
+        sid = self.scoped(scenario.scene_id)
         factory = hub_element_factory(self._connection_id)
         roots = [factory.element_from_dict(e) for e in scenario.wire_elements()]
         target = self._find_target(roots, scenario.target_element_id)
@@ -202,18 +216,20 @@ class SimulatedAgent:
         )
         report = ElementTreeValidator().validate_tree(roots)
         assert report.ok, report.describe()
-        hub_display.replace_scene(
-            Scope.in_process(self._connection_id),
-            SceneId(scenario.scene_id),
+        hub_display.show_scene(
+            self._contact(),
+            sid,
             cast("Sequence[DomainElement]", roots),
+            ScenePresentation(frame_id=sid),
         )
-        self._rig.push_scene(scenario.scene_id, cast("Sequence[DomainElement]", roots))
+        SyncReplicator(self._rig).mark_dirty(sid)
         return recorder
 
     def subscribe(self, topic: str) -> None:
         """Bind the inbox writer and subscribe the connection to ``topic``."""
-        ensure_writer(self._connection_id, UNOBSERVED)
-        hub.subscribe(self._connection_id, Topic(topic))
+        result = OPERATIONS.subscribe(topic, scope=self._contact())
+        assert isinstance(result, Subscribed), result
+        assert Topic(topic) in hub.topics_for(self._connection_id)
 
     def inject(self, element_id: str) -> tuple[RemoteEventHandlerInvocation, ...]:
         """Fire the replica element's real handler and cross the interaction.
@@ -246,23 +262,24 @@ class SimulatedAgent:
         """
         from .scenario import ReactPatch
 
+        scope = self._contact()
+        sid = self.scoped(scene_id)
         for patch in react:
             assert isinstance(patch, ReactPatch)
             hub_display.apply(
-                Scope.in_process(self._connection_id),
+                scope,
                 SetProperty(
-                    scene_id=SceneId(scene_id),
+                    scene_id=sid,
                     element_id=ElementId(patch.element_id),
                     field=patch.field,
                     value=patch.value,
                 ),
             )
-        roots = hub_display.scene_roots(SceneId(scene_id))
-        self._rig.push_scene(scene_id, roots)
+        SyncReplicator(self._rig).mark_dirty(sid)
 
     def inspect(self, scene_id: str) -> dict[str, object]:
         """Return the Display replica's enriched ``inspect_scene`` response."""
-        return self._rig.inspect(scene_id)
+        return self._rig.inspect(self.scoped(scene_id))
 
     def install_extra_root(self, scene_id: str, wire: Mapping[str, object]) -> None:
         """Install one extra scene-root into ``HubDisplay`` via the Hub factory.
@@ -275,8 +292,8 @@ class SimulatedAgent:
         factory = hub_element_factory(self._connection_id)
         elem = cast("DomainElement", factory.element_from_dict(dict(wire)))
         hub_display.apply(
-            Scope.in_process(self._connection_id),
-            AddElement(scene_id=SceneId(scene_id), element=elem, parent_id=None),
+            self._contact(),
+            AddElement(scene_id=self.scoped(scene_id), element=elem, parent_id=None),
         )
 
     # -- helpers -----------------------------------------------------------

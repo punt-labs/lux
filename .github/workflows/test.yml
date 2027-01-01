@@ -52,7 +52,8 @@ jobs:
   # required status checks (branch-protection settings) — the YAML alone cannot make it required.
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Setup and the two serial integration processes share this deadline.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

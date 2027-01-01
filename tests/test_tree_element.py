@@ -35,6 +35,7 @@ from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
 from tests.display.inline_connections import feed, identify
+from tests.placed_caller import placed_caller
 
 from .geometry_doubles import EXPECTED_RECT, FakeGeomImgui, GeomFactory
 
@@ -281,6 +282,7 @@ class TestNodeBoundaryValidation:
 
 
 class TestShowRejectsMalformedTree:
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_label_less_node(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -322,6 +324,7 @@ class TestShowGatesOnSelectionValidation:
     not a decode error, so it must ALSO gate ``show()`` — mirroring
     ``TestShowRejectsMalformedTree``'s node-shape coverage above."""
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_a_selected_id_naming_no_node(
         self, mock_get: MagicMock

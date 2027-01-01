@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Self, cast, final
 
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.operations.board import BoardOperations, Unplaced
 from punt_lux.operations.concerns import OperationsConcerns
 from punt_lux.operations.facade import Operations
 from punt_lux.operations.frame_ender import FrameEnder
@@ -51,6 +52,7 @@ def _facade() -> tuple[Operations, _Services]:
     services = _Services()
     sentinel = object()
     concerns = OperationsConcerns(
+        board=BoardOperations.local(Unplaced()),
         scenes=sentinel,  # type: ignore[arg-type]
         pubsub=sentinel,  # type: ignore[arg-type]
         config=sentinel,  # type: ignore[arg-type]

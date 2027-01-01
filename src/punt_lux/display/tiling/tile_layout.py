@@ -179,9 +179,13 @@ class TileLayout:
 
     def placement(self, frame: HubScopedKey) -> Placement:
         """Return how ``frame`` is placed this pass; another Room's is hidden."""
-        if not self._rooms.shows(frame):
+        return self.placement_in(frame, self._rooms.current)
+
+    def placement_in(self, frame: HubScopedKey, room: Room) -> Placement:
+        """Resolve a Room's own selection without visiting it or consuming focus."""
+        if frame not in self._rooms or self._rooms.holding(frame) is not room:
             return Placement.hidden()
-        return self._modes.placement(frame, self.selected, self._rooms.current)
+        return self._modes.placement(frame, self._selected_in(room), room)
 
     def take_focus_request(
         self,
@@ -358,12 +362,7 @@ class TileLayout:
         Each floating frame is tiled as the float toggle does for the selected one.
         """
         self._user_acted()
-        room = self._rooms.current
-        room.area.end_full()
-        for frame in self._floats:
-            if self._rooms.shows(frame):
-                self._floats.toggle(frame)
-                room.area.insert(frame, self._ring.history)
+        self._floats.tile_current(self._rooms, self._ring.history)
 
     # -- internals -----------------------------------------------------------
 

@@ -56,6 +56,23 @@ def _published(paths: HubPaths, port: int, pid: int) -> None:
     paths.pid_path.write_text(str(pid))
 
 
+def test_only_the_publishing_hub_replaces_and_retires_the_key(paths: HubPaths) -> None:
+    key = paths.dir / "pty.key"
+    with _running_hub() as port:
+        _published(paths, port, os.getppid())
+        key.write_text("original")
+        secondary = HubLifespan(paths)
+        secondary.record_listening(port + 1)
+        secondary._remove_runtime_files()
+        assert key.read_text() == "original"
+        owner = HubLifespan(paths)
+        owner.record_listening(_DEFAULT_PORT)
+        assert key.read_text() != "original"
+        assert key.stat().st_mode & 0o777 == 0o600
+        owner._remove_runtime_files()
+        assert not key.exists()
+
+
 def test_the_hub_on_the_default_port_publishes_over_another(paths: HubPaths) -> None:
     with _running_hub() as port:
         _published(paths, port, os.getppid())
@@ -76,6 +93,7 @@ def test_a_displaced_hub_stops_without_removing_the_default_hubs_files(
         displaced._remove_runtime_files()
     assert paths.read_port() == _DEFAULT_PORT
     assert paths.pid_file.recorded_pid() == default_pid
+    assert (paths.dir / "pty.key").exists()
 
 
 def test_a_hub_too_busy_to_answer_keeps_its_files(

@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Container, Iterator
+    from collections.abc import Container, Iterator, Sequence
 
+    from punt_lux.display.tiling.rooms import Rooms
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["FloatingFrames"]
@@ -38,6 +39,15 @@ class FloatingFrames:
     def __iter__(self) -> Iterator[HubScopedKey]:
         """Iterate over a snapshot, so frames may be tiled during the loop."""
         return iter(list(self._floating))
+
+    def tile_current(self, rooms: Rooms, history: Sequence[HubScopedKey]) -> None:
+        """Retile this Room's floating frames without touching other Rooms."""
+        area = rooms.current.area
+        area.end_full()
+        for frame in self:
+            if rooms.shows(frame):
+                self._floating.remove(frame)
+                area.insert(frame, history)
 
     def toggle(self, frame: HubScopedKey) -> bool:
         """Float ``frame``, or tile it again; return whether it floats now."""

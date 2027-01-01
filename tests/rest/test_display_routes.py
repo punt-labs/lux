@@ -77,9 +77,9 @@ def test_get_window_settings() -> None:
     assert resp.json()["opacity"] == 0.9
 
 
-def test_list_frames_reports_a_docked_frame_over_http() -> None:
-    # The whole point of the route: a frame the user docked is still listed, with
-    # its visibility, so it is verifiable from outside the display process.
+def test_display_frames_does_not_disclose_a_docked_frame_to_an_unplaced_reader() -> (
+    None
+):
     reply = DisplayReplied(
         {
             "scenes": [],
@@ -99,18 +99,8 @@ def test_list_frames_reports_a_docked_frame_over_http() -> None:
 
     resp = client.get("/display/frames")
 
-    assert resp.status_code == 200
-    assert resp.json() == {
-        "kind": "ok",
-        "frames": [
-            {
-                "frame_id": "f1",
-                "title": "Music",
-                "visibility": "docked",
-                "scene_ids": ["s1"],
-            }
-        ],
-    }
+    assert resp.status_code == 409
+    assert "Music" not in resp.text
 
 
 def test_screenshot_returns_the_picture_the_display_painted() -> None:

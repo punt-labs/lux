@@ -316,6 +316,13 @@ class SceneReplica:
             state.set(f"frame{state.STACKED_SUFFIX}", self._book.is_stacked(key))
         return state
 
+    def widget_snapshot(self, key: HubScopedKey) -> WidgetState:
+        """Copy one scene's settings without sharing any mutable rendering state."""
+        state = self._widget_state.get(key)
+        snapshot = (state or self.blank_widget_state()).for_capture()
+        snapshot.set(f"frame{snapshot.STACKED_SUFFIX}", self._book.is_stacked(key))
+        return snapshot
+
     def all_widget_snapshots(self) -> dict[str, dict[str, WireScalar]]:
         """Return every tracked scene's curated widget-state snapshot, keyed by id."""
         return self._widget_state.snapshots()

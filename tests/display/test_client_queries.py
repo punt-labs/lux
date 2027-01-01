@@ -33,10 +33,9 @@ def _queries(
     queries = ClientQueries(
         handoff=handoff,
         query_router=router,
-        scenes=MagicMock(),
-        geometry=MagicMock(),
-        settings=WindowSettings(),
+        reader=MagicMock(),
     )
+    queries.register(MagicMock(), MagicMock(), WindowSettings())
     return queries, handoff, router
 
 

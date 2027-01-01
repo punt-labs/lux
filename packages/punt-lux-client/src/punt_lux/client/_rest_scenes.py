@@ -24,6 +24,7 @@ from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_reply import RestReply
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.client.show_inquiry import ShowInquiry
+from punt_lux.client.window_launch import WindowLaunch
 from punt_lux.wire.operations import (
     Cleared,
     OpError,
@@ -34,6 +35,7 @@ from punt_lux.wire.operations import (
     SceneShown,
     UpdateRequest,
 )
+from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -113,7 +115,9 @@ class _SceneRestOps:
         path = self._path(request.scene_id)
         if isinstance(path, OpError):
             return path
-        call = HttpCall.write(path, request, self._headers)
+        call = HttpCall.write(
+            path, request, WindowLaunch.current().headers(self._headers)
+        )
         try:
             return self._send(call)
         except HubUnavailableError as stall:
@@ -130,7 +134,8 @@ class _SceneRestOps:
         path = self._path(request.scene_id)
         if isinstance(path, OpError):
             return path
-        return self._send(HttpCall.write(f"{path}/table", request, self._headers))
+        headers = WindowLaunch.current().headers(self._headers)
+        return self._send(HttpCall.write(f"{path}/table", request, headers))
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope
@@ -158,6 +163,16 @@ class _SceneRestOps:
             return path
         call = HttpCall.delete(path, self._headers)
         return RestReply(self._transport.request(call)).read(Cleared)
+
+    def list_frames(self) -> RoomFrames | OpError:
+        """Read current Room output summaries over HTTP."""
+        call = HttpCall.read("/frames", self._headers)
+        return RestReply(self._transport.request(call)).read(RoomFrames)
+
+    def inspect_frame(self, frame_id: str) -> FrameInspection | OpError:
+        """Read an output's ordered scenes over HTTP."""
+        call = HttpCall.read(f"/frames/{quote(frame_id, safe='')}", self._headers)
+        return RestReply(self._transport.request(call)).read(FrameInspection)
 
     def list_scenes(self) -> SceneList | OpError:
         """List every live scene and frame through ``GET /scenes``.

@@ -6,9 +6,8 @@ import time
 
 import pytest
 
+from punt_lux.hub.files_maintenance import FilesMaintenance
 from punt_lux.kernel.checkout import PERSONAL
-from punt_lux.operations.client_listing import ClientListing
-from punt_lux.wire.operations import ClientList
 from tests.files.rig import daemon_in_this_process, unlisted_rig
 from tests.live_luxd import until
 
@@ -59,14 +58,14 @@ def test_files_keeps_serving_when_the_hub_cannot_list_its_clients(
 ) -> None:
     asked: list[float] = []
 
-    def refuse(_: ClientListing) -> ClientList:
+    def refuse(_: FilesMaintenance) -> tuple[str, ...]:
         asked.append(time.monotonic())
         msg = "no listing"
         raise RuntimeError(msg)
 
     with unlisted_rig() as rig:
         rig.enable()
-        monkeypatch.setattr(ClientListing, "read", refuse)
+        monkeypatch.setattr(FilesMaintenance, "checkouts", refuse)
         monkeypatch.setenv("HOME", str(rig.repo.parent))
         with daemon_in_this_process():
             until(rig.has_entry)

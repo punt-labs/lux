@@ -375,26 +375,32 @@ def test_a_same_named_callback_and_menu_item_route_apart() -> None:
     the same ``owner<US>run`` id, so the menu click is misrouted to the callback
     and never reaches the inbox — the regression this proves.
     """
-    from punt_lux.hub import hub_lifecycle
+    from punt_lux.hub import hub_display, hub_lifecycle
     from punt_lux.hub.inbox import drain_inbox, ensure_writer
-    from punt_lux.hub.replicator_instance import hub_callback_router
+    from punt_lux.hub.replicator_instance import hub_callback_router, hub_replicator
+    from punt_lux.operations.callbacks import CallbackOperations
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.wire.model.client_identity import ClientIdentity
-    from punt_lux.wire.model.session_callback import (
-        CallbackInvocation,
-        MenuLeaf,
-        SessionCallback,
-    )
+    from punt_lux.wire.model.session_callback import CallbackInvocation, MenuLeaf
+    from punt_lux.wire.operations.callback_fields import CallbackFields
+    from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+    from punt_lux.wire.operations.menu_results import Ok
+    from tests.placed_caller import placed_caller
 
     conn = ConnectionId("dual-owner")
-    leg = _SilentLeg()
-    hub_lifecycle.attach(conn, ClientIdentity(kind="app", name="dual"), leg, UNOBSERVED)
-    hub_lifecycle.register_callback(
-        conn, SessionCallback(id="run", label="Run"), UNOBSERVED
-    )
-    ensure_writer(
-        conn, UNOBSERVED
-    )  # arm the inbox; the same session owns a menu item too
-    try:
+    with placed_caller(str(conn)):
+        scope = Scope.in_process(conn)
+        identity = ClientIdentity(kind="mcp-session", name=str(conn))
+        hub_lifecycle.attach(conn, identity, _SilentLeg(), UNOBSERVED)
+        callbacks = CallbackOperations(
+            hub_lifecycle,
+            hub_callback_router,
+            hub_replicator,
+            RoomAccess(hub_display, hub_display.rooms),
+        )
+        request = RegisterCallbackRequest.parse(CallbackFields("run", "Run"))
+        assert isinstance(callbacks.register_callback(request, scope=scope), Ok)
+        ensure_writer(conn, UNOBSERVED)  # the same session owns a menu item too
         HubInteractionDispatch.dispatch(
             RemoteEventHandlerInvocation(
                 scene_id=None,
@@ -417,8 +423,6 @@ def test_a_same_named_callback_and_menu_item_route_apart() -> None:
         delivered = [(m.topic, dict(m.payload)) for m in drain_inbox(conn)]
         assert held == ["run"]  # only the callback leaf reached the hold
         assert delivered == [("lux.menu", {"menu": "Tools", "item": "run"})]
-    finally:
-        hub_lifecycle.depart(conn)
 
 
 def test_agent_menu_set_click_round_trips_from_set_to_recv() -> None:
@@ -428,18 +432,14 @@ def test_agent_menu_set_click_round_trips_from_set_to_recv() -> None:
     that stamped id is delivered to the session's inbox; ``receive`` returns the
     reserved ``lux.menu`` event carrying the agent's own item id.
     """
-    from punt_lux.hub import hub_lifecycle
     from punt_lux.hub.replicator_instance import hub_menu_registry
     from punt_lux.tools.tools import OPERATIONS
-    from punt_lux.wire.model.client_identity import ClientIdentity
-    from punt_lux.wire.operations import Scope, SetMenuRequest
+    from punt_lux.wire.operations import SetMenuRequest
+    from tests.placed_caller import placed_caller
 
     conn = ConnectionId("surface-loop-1")
     scope = Scope.in_process(conn)
-    hub_lifecycle.identify(
-        conn, ClientIdentity(kind="mcp-session", name="agent"), UNOBSERVED
-    )
-    try:
+    with placed_caller(str(conn)):
         OPERATIONS.set_menu(
             SetMenuRequest.parse(
                 [{"label": "Tools", "items": [{"label": "Run", "id": "run_btn"}]}]
@@ -466,9 +466,7 @@ def test_agent_menu_set_click_round_trips_from_set_to_recv() -> None:
         assert received.event is not None
         assert received.event.topic == "lux.menu"
         assert received.event.payload == {"menu": "Tools", "item": "run_btn"}
-    finally:
-        hub_lifecycle.depart(conn)
-        hub_menu_registry.drop_session(conn)
+    hub_menu_registry.drop_session(conn)
 
 
 def test_hub_interaction_dispatch_missing_scene_id_returns_silently(

@@ -9,6 +9,8 @@ import uuid
 from pathlib import Path
 from typing import Self, final
 
+from punt_lux.wire.mesh.roster import MeshPeer
+
 __all__ = ["HubInstance"]
 
 logger = logging.getLogger(__name__)
@@ -39,10 +41,23 @@ class HubInstance:
         try:
             if not self._path.exists():
                 self._create()
-            return self._path.read_text(encoding="ascii").strip()
-        except (OSError, UnicodeError):
-            logger.warning("Hub instance ID unavailable: %s", self._path, exc_info=True)
+            return self.existing_id()
+        except OSError:
+            logger.warning("Cannot create Hub instance ID; Room sharing unavailable")
             return ""
+
+    def existing_id(self) -> str:
+        """Read the exact stored identity without minting or repairing a value."""
+        try:
+            with self._path.open("rb") as stream:
+                value = stream.read(33).decode("ascii")
+        except (OSError, UnicodeError):
+            logger.warning("Hub instance ID unavailable; Room sharing disabled")
+            return ""
+        if not MeshPeer.valid_store_id(value):
+            logger.warning("Invalid Hub instance ID; restore the store before sharing")
+            return ""
+        return value
 
     def _create(self) -> None:
         """Publish a whole ID at once; the first writer's stands."""

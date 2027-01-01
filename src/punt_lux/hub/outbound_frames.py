@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from punt_lux.hub.inbox_notice import InboxNotice
 from punt_lux.hub.inbox_registry import registry
+from punt_lux.hub.room_delivery import DeferredFrame
 from punt_lux.wire.model.messages.relay_frames import RequestFrame
 
 if TYPE_CHECKING:
@@ -26,8 +27,12 @@ class OutboundFrames:
     calls: ClientCalls
     ticket: SessionTicket
 
-    def resolve(self, item: ServerFrame | InboxNotice) -> ServerFrame | None:
+    def resolve(
+        self, item: ServerFrame | InboxNotice | DeferredFrame
+    ) -> ServerFrame | None:
         """Sample current readiness and discard already retired calls or watches."""
+        if isinstance(item, DeferredFrame):
+            return None if self.ticket.ended else item.resolve()
         if isinstance(item, InboxNotice):
             if self.ticket.ended:
                 return None

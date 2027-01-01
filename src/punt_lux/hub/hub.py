@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Self
 
+from punt_lux.hub.room_delivery import RoomBinding
 from punt_lux.hub.subscription_registry import Handler, SubscriptionRegistry
 from punt_lux.hub.writer_registry import WriterRegistry
 from punt_lux.kernel.programmer_error import ProgrammerError
@@ -27,6 +28,9 @@ from punt_lux.wire.model.messages.observer import ObserverMessage
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from punt_lux.hub.room_delivery import DeliveryVisit, Visits
+    from punt_lux.kernel.client_host import ClientHost
 
 __all__ = ["Hub", "hub"]
 
@@ -51,12 +55,60 @@ class Hub:
 
     _subscriptions: SubscriptionRegistry
     _writers: WriterRegistry
+    _rooms: Visits | None
+    _bindings: dict[tuple[ConnectionId, Topic], RoomBinding]
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._subscriptions = SubscriptionRegistry()
         self._writers = WriterRegistry()
+        self._rooms = None
+        self._bindings = {}
         return self
+
+    def restrict(self, rooms: Visits) -> None:
+        """Require placement for listener subscriptions on a Room-enabled Hub."""
+        self._rooms = rooms
+
+    def listen(
+        self,
+        connection_id: ConnectionId,
+        topic: Topic,
+        host: ClientHost,
+        headers: Mapping[str, str],
+        *,
+        files_session: str = "",
+    ) -> None:
+        """Bind a WebSocket subscription to its resolved terminal."""
+        if not self._rooms:
+            self.subscribe(connection_id, topic)
+            return
+        binding = RoomBinding.listener(
+            self._rooms, connection_id, host, headers, files_session=files_session
+        )
+        provider = files_session and topic.startswith("files.")
+        if binding.room or provider:
+            self.subscribe(connection_id, topic, binding=binding)
+
+    def delivery(
+        self, connection_id: ConnectionId, message: ObserverMessage
+    ) -> DeliveryVisit | None:
+        """Bind a pending socket event to the same stay that admitted it."""
+        binding = self._bindings.get((connection_id, Topic(message.topic)))
+        if binding is None:
+            return None
+        raw = message.payload.get("scene_id")
+        scene = raw if isinstance(raw, str) else ""
+        if binding.scope.files_session and not scene:
+            return None
+        return binding.admit(self._source_scene(message.topic, scene))
+
+    @staticmethod
+    def _source_scene(topic: str, scene: str) -> str:
+        """Quarantine notifications name their scene in the topic itself."""
+        if topic.startswith("scene:") and topic.endswith(":quarantined"):
+            return topic.removeprefix("scene:").removesuffix(":quarantined")
+        return scene
 
     @property
     def hostname(self) -> str:
@@ -104,7 +156,13 @@ class Hub:
         """
         return self._writers.is_current(connection_id, writer)
 
-    def subscribe(self, connection_id: ConnectionId, topic: Topic) -> None:
+    def subscribe(
+        self,
+        connection_id: ConnectionId,
+        topic: Topic,
+        *,
+        binding: RoomBinding | None = None,
+    ) -> None:
         """Register the caller's connection for ``topic``.
 
         Declaration is implicit — the first subscribe (or publish) on a
@@ -113,18 +171,25 @@ class Hub:
         connection: the registration would have no recipient.
         """
         handler = self._writers.writer_for(connection_id)
+        if binding:
+            self._bindings[connection_id, topic] = binding
+        elif self._rooms:
+            return
         self._subscriptions.subscribe(connection_id, topic, handler)
 
     def unsubscribe(self, connection_id: ConnectionId, topic: Topic) -> None:
         """Drop the caller's subscription to ``topic``. No-op if absent."""
         handler = self._writers.writer_for(connection_id)
         self._subscriptions.unsubscribe(connection_id, topic, handler)
+        self._bindings.pop((connection_id, topic), None)
 
     def publish(
         self,
         connection_id: ConnectionId,
         topic: Topic,
         payload: Mapping[str, object],
+        *,
+        visit: tuple[str, int] | None = None,
     ) -> int:
         """Fan ``payload`` out to ``topic``'s subscribers in the caller's scope.
 
@@ -138,25 +203,48 @@ class Hub:
         logged and skipped; one bad subscriber must not abort fan-out to
         the remaining well-behaved subscribers.
         """
-        message = ObserverMessage(topic=topic, payload=payload)
+        message = self._publication(connection_id, topic, payload, visit)
+        if message is None:
+            return 0
         subscribers = self._subscriptions.snapshot_subscribers(connection_id, topic)
-        delivered = 0
-        for handler in subscribers:
-            try:
-                received = handler(message)
-            except ProgrammerError:
-                raise
-            except Exception:
-                logger.exception(
-                    "subscriber raised handling publish "
-                    "(connection=%s, topic=%s); continuing fan-out",
-                    connection_id,
-                    topic,
-                )
-                continue
-            if received:
-                delivered += 1
-        return delivered
+        return sum(
+            1 for handler in subscribers if self._send(connection_id, handler, message)
+        )
+
+    def _publication(
+        self,
+        connection_id: ConnectionId,
+        topic: Topic,
+        payload: Mapping[str, object],
+        visit: tuple[str, int] | None,
+    ) -> ObserverMessage | None:
+        """Retain an existing visit only if delivery still resolves to it."""
+        if (connection_id, topic) not in self._bindings and not self._rooms:
+            return ObserverMessage(topic=topic, payload=payload, visit=visit)
+        decision = self.delivery(
+            connection_id, ObserverMessage(topic=topic, payload=payload)
+        )
+        if decision is None or (visit and decision.stamp != visit):
+            return None
+        return ObserverMessage(topic=topic, payload=payload, visit=decision.stamp)
+
+    @staticmethod
+    def _send(
+        connection_id: ConnectionId, handler: Handler, message: ObserverMessage
+    ) -> bool:
+        """Isolate one failed subscriber while preserving programmer errors."""
+        try:
+            return handler(message)
+        except ProgrammerError:
+            raise
+        except Exception:
+            logger.exception(
+                "subscriber raised handling publish "
+                "(connection=%s, topic=%s); continuing fan-out",
+                connection_id,
+                message.topic,
+            )
+            return False
 
     def on_disconnect(self, connection_id: ConnectionId) -> None:
         """Cascade cleanup: drop all subscriptions and the writer binding.
@@ -166,6 +254,9 @@ class Hub:
         :meth:`release_writer` instead, which removes only its own.
         """
         self._subscriptions.drop_connection(connection_id)
+        for key in tuple(self._bindings):
+            if key[0] == connection_id:
+                self._bindings.pop(key, None)
         self._writers.drop(connection_id)
 
     def topics_for(self, connection_id: ConnectionId) -> frozenset[Topic]:

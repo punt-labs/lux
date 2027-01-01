@@ -12,6 +12,7 @@ import inspect
 
 from fastapi.routing import APIRoute
 
+from punt_lux.operations.board import BoardOperations
 from punt_lux.operations.facade import Operations
 from punt_lux.rest import HubHealth, RestSurface
 
@@ -49,7 +50,15 @@ _MCP_ONLY = {
 
 def _facade_operations() -> set[str]:
     members = inspect.getmembers(Operations, predicate=inspect.isfunction)
-    return {name for name, _ in members if not name.startswith("_")}
+    operations = {name for name, _ in members if not name.startswith("_")}
+    # Board operations are exposed through the facade's typed board property.
+    assert isinstance(make_facade(display_port=ForbiddenPort()).board, BoardOperations)
+    operations.update(
+        f"board_{name}"
+        for name, _ in inspect.getmembers(BoardOperations, predicate=inspect.isfunction)
+        if not name.startswith("_")
+    )
+    return operations
 
 
 def _routed_operations() -> set[str]:
@@ -86,7 +95,7 @@ def test_exempt_set_names_only_real_operations() -> None:
 
 def test_surface_exposes_one_router_per_concern() -> None:
     surface = RestSurface(make_facade(display_port=ForbiddenPort()))
-    assert len(surface.routers) == 11
+    assert len(surface.routers) == 13
 
 
 def test_no_publish_route_is_mounted() -> None:

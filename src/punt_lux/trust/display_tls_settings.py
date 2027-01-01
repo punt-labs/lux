@@ -184,6 +184,11 @@ class DisplayTlsSettings:
         return {name: value for name, value in given.items() if value is not None}
 
     @property
+    def credential_paths(self) -> tuple[Path, Path, Path]:
+        """Return the resolved CA, certificate and key paths for this device."""
+        return self._credentials.paths
+
+    @property
     def host(self) -> str:
         """Return the configured host name for client certificate verification."""
         return self._host

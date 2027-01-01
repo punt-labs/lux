@@ -17,7 +17,7 @@ class LayoutAuthority:
     _layout: str
     _collision: bool
     _places: dict[str, RoomPlacement]
-    _initial: dict[str, tuple[FrameGeneration, str]]
+    _initial: dict[str, tuple[FrameGeneration, str, str]]
     __slots__ = ("_collision", "_dial", "_initial", "_layout", "_places")
 
     def __new__(cls, dial: str) -> Self:
@@ -34,11 +34,15 @@ class LayoutAuthority:
         """Return an empty string while unconfirmed or after contradictory claims."""
         return "" if self._collision else self._layout
 
+    def accepts(self, received_on: str) -> bool:
+        """Reject delayed launches from a retired or contradictory Display."""
+        return not self._collision and self._dial == received_on
+
     def admit(
         self, frame: str, decision: RoomPlacement, received_on: str
     ) -> Literal["stale", "collision", "changed"]:
         """Never let a prior connection or an older serial authorize new work."""
-        if self._collision or self._dial != received_on:
+        if not self.accepts(received_on):
             return "stale"
         previous = self._places.get(frame)
         if decision.conflicts_with(previous):
@@ -64,17 +68,31 @@ class LayoutAuthority:
 
     def inherit(self, frame: str, generation: FrameGeneration, room: str) -> bool:
         """Bind one creation-time assignment until the Display reports the frame."""
-        if not self.layout_id or not room or frame in self._places:
+        if self._collision or not room or frame in self._places:
             return False
-        if self.initial(frame, generation):
+        if self.hint(frame, generation):
             return False
-        self._initial[frame] = (generation, room)
+        # The first window may arrive before this dial has confirmed its layout.
+        # Preserve the click across repaints without giving the caller a seat.
+        self._initial[frame] = (generation, room, self.layout_id)
         return True
+
+    def hint(self, frame: str, generation: FrameGeneration) -> str | None:
+        """Keep a pending first paint separate from authority to read a Room."""
+        held = self._initial.get(frame)
+        return (
+            held[1] if held and held[0] == generation and not self._collision else None
+        )
 
     def initial(self, frame: str, generation: FrameGeneration) -> str | None:
         """Read only an inheritance from this dial and this exact showing."""
         held = self._initial.get(frame)
-        if self.layout_id and held and held[0] == generation:
+        if (
+            self.layout_id
+            and held
+            and held[0] == generation
+            and held[2] == self.layout_id
+        ):
             return held[1]
         return None
 

@@ -18,7 +18,7 @@ visibly wrong at review time. Every consumer reaches this class through
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Self, TypedDict, Unpack, final
 from urllib.parse import quote, urlencode
 
 from punt_lux.client._link_reply import LinkReply
@@ -29,12 +29,11 @@ from punt_lux.client.hub_client import LuxHubClient
 from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_loopback import LoopbackTransport
 from punt_lux.client.rest_reply import RestReply
-from punt_lux.client.rest_transport import HttpTransport, HubUnavailableError
-from punt_lux.kernel.hub_paths import HubPaths
+from punt_lux.client.rest_transport import HttpTransport
 from punt_lux.wire.model.identity_headers import ClientHeaders
+from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from punt_lux.wire.operations import (
     ClientList,
-    FrameStates,
     Identified,
     MenuList,
     Ok,
@@ -59,7 +58,6 @@ if TYPE_CHECKING:
     from punt_lux.client.hub_client import CallbackHandler, ConnectHandler, EventHandler
     from punt_lux.client.request_server import RequestHandler
     from punt_lux.wire.model.client_identity import ClientIdentity
-    from punt_lux.wire.model.terminal_origin import TerminalOrigin
     from punt_lux.wire.operations import (
         Cleared,
         DisplayInfo,
@@ -76,8 +74,17 @@ if TYPE_CHECKING:
         WindowSettings,
     )
     from punt_lux.wire.operations.display_link import DisplayLinkState
+    from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
 
 __all__ = ["_RestTransport"]
+
+
+class _MenuOptions(TypedDict, total=False):
+    """Optional keyword-only placement fields for a callback menu entry."""
+
+    leading: bool
+    folder: str
+    project: str
 
 
 def _can_end(ends: EndServer | None) -> bool:
@@ -146,6 +153,11 @@ class _RestTransport:
         return self
 
     @property
+    def identity(self) -> ClientIdentity:
+        """Return the identity used to create this connection's headers."""
+        return self._identity
+
+    @property
     def http(self) -> HttpTransport:
         """Return the HTTP transport every request goes through."""
         return self._transport
@@ -179,14 +191,7 @@ class _RestTransport:
         deriving a ``cli`` identity from its working directory. One built here
         also seeds :meth:`listener`, so both legs share one identity.
         """
-        paths = HubPaths()
-        port = paths.read_port()
-        if port is None:
-            raise HubUnavailableError(
-                "luxd is not running. Run 'lux hub install' to register the service."
-            )
-        transport = LoopbackTransport(port, timeout, paths.read_port)
-        return cls(transport, identity, ends, origin)
+        return cls(LoopbackTransport.published(timeout), identity, ends, origin)
 
     def listener(
         self,
@@ -210,6 +215,7 @@ class _RestTransport:
             ends.replay_through(self._scenes)
         return LuxHubClient.connect(
             self._identity,
+            origin=TerminalOrigin.from_headers(self._headers),
             on_callback=on_callback,
             on_event=on_event,
             on_connect=on_connect,
@@ -250,10 +256,7 @@ class _RestTransport:
         label: str,
         frame_id: str | None = None,
         shortcut: str = "",
-        *,
-        leading: bool = False,
-        folder: str = "",
-        project: str = "",
+        **options: Unpack[_MenuOptions],
     ) -> Ok | OpError:
         """Register a menu callback through ``POST /menus/callbacks``.
 
@@ -262,15 +265,7 @@ class _RestTransport:
         is applet-only -- see :meth:`CallbackAccessor.register`.
         """
         request = RegisterCallbackRequest.parse(
-            CallbackFields(
-                callback_id,
-                label,
-                frame_id,
-                shortcut,
-                leading=leading,
-                folder=folder,
-                project=project,
-            )
+            CallbackFields(callback_id, label, frame_id, shortcut, **options)
         )
         if isinstance(request, OpError):
             return request
@@ -371,10 +366,17 @@ class _RestTransport:
         call = HttpCall.command(path, self._headers)
         return RestReply(self._transport.request(call)).read_json()
 
-    def list_frames(self) -> FrameStates | OpError:
-        """List the display's frames through ``GET /display/frames``."""
-        call = HttpCall.read("/display/frames", self._headers)
-        return RestReply(self._transport.request(call)).read(FrameStates)
+    def list_frames(self, *, scope: Scope) -> RoomFrames | OpError:
+        """List frames in this client's current Room."""
+        del scope
+        return self._scenes.list_frames()
+
+    def inspect_frame(
+        self, frame_id: str, *, scope: Scope
+    ) -> FrameInspection | OpError:
+        """Inspect one output without requesting Display data."""
+        del scope
+        return self._scenes.inspect_frame(frame_id)
 
     def list_menus(self) -> MenuList | OpError:
         """Return the Hub-authoritative menu bar through ``GET /menus``.

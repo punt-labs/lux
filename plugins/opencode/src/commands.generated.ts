@@ -37,7 +37,7 @@ export const catalog = {
   },
   "frame-ls": {
     "tool": "frame_ls",
-    "title": "List the display's frames and where each is shown",
+    "title": "List frames and publishers in the current Room",
     "hint": ""
   },
   "frame-remove": {

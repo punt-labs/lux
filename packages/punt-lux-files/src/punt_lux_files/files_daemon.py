@@ -230,9 +230,7 @@ class FilesDaemon:
         if self._registered.get(scene_id) == listed:
             return
         await self._hub.register(scene_id, entry.label)
-        if browser.is_open or (is_live and not browser.is_closed):
-            if not is_live:
-                await self._hub.forget(scene_id)
+        if is_live and not browser.is_closed:
             await self._show(browser)
         self._registered[scene_id] = listed
 
@@ -277,8 +275,15 @@ class FilesDaemon:
             raise
         except HubRefusedError as error:
             await asyncio.to_thread(browser.return_to, before)
-            undo = partial(self._retract, browser, is_listed=is_listed)
-            await self._alone(self._trouble(scene_id), undo)
+            if not OpenService.permit():
+                undo = partial(self._retract, browser, is_listed=is_listed)
+                await self._alone(self._trouble(scene_id), undo)
+            elif not is_listed:
+                self._browsers.pop(scene_id, None)
+            elif browser.is_open and scene_id in await self._hub.scenes():
+                # A local refusal can still explain itself on the earlier page.
+                # Use the original permit; a spent or stale one cannot repaint.
+                await self._show_again(browser)
             raise OpenRefusedError.unshown() from error
 
     async def _present(
@@ -289,11 +294,20 @@ class FilesDaemon:
         origin: TerminalOrigin,
     ) -> Arrival:
         scene_id = browser.scene_id
+        scoped = OpenService.permit() is not None
         live = scene_id in await self._hub.scenes()
         is_on_screen = live and not browser.is_closed
         arrival = await asyncio.to_thread(browser.open_at, target)
+        if scoped:
+            # Spend the permit before any menu mutation. A stale request may
+            # neither remove an old window nor repaint it on failure.
+            await self._show(
+                browser, origin, landing=arrival.landing, is_worth_a_look=is_on_screen
+            )
         await self._hub.register(scene_id, label)
         self._registered[scene_id] = (label, browser.is_removable)
+        if scoped:
+            return arrival
         if not is_on_screen:
             # Never shown, or closed: removing first lets the show open it.
             await self._hub.forget(scene_id)

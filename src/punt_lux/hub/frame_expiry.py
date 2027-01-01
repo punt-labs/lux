@@ -52,6 +52,15 @@ class FrameExpiry:
         """Return whether ``frame_id`` has a deadline."""
         return frame_id in self._deadlines
 
+    def checkpoint(self, frame_id: str) -> Callable[[], None]:
+        """Capture an armed timer for rollback without restarting its duration."""
+        deadline = self._deadlines[frame_id]
+
+        def restore() -> None:
+            self._deadlines[frame_id] = deadline
+
+        return restore
+
     def armed_frames(self) -> frozenset[str]:
         """Return every frame that has a deadline, due or not."""
         return frozenset(self._deadlines)
@@ -80,7 +89,10 @@ class FrameExpiry:
         concurrent re-show from racing the decision.
         """
         now = self._now()
-        return frozenset(fid for fid, dl in self._deadlines.items() if dl <= now)
+        return frozenset(filter(self._due_at(now), self._deadlines))
+
+    def _due_at(self, now: float) -> Callable[[str], bool]:
+        return lambda frame_id: self._deadlines[frame_id] <= now
 
     def seconds_until_next(self) -> float | None:
         """Return the wait until the soonest deadline, or None when none are armed.

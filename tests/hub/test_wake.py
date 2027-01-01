@@ -20,13 +20,14 @@ import pytest
 import uvicorn
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from mcp.types import TextContent
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
 
-from punt_lux.hub import hub_lifecycle
-from punt_lux.hub.inbox import offer
+from punt_lux.hub import hub_lifecycle, session_lease
+from punt_lux.hub.hub import hub
 from punt_lux.hub.inbox_registry import InboxRegistry
 from punt_lux.hub.luxd import build_app
 from punt_lux.hub.notice_schedule import NoticeSchedule
@@ -35,7 +36,7 @@ from punt_lux.kernel.claude_process import ClaudeProcess
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.ids import Topic
-from punt_lux.wire.model.messages.observer import ObserverMessage
+from tests.placed_terminal import ORIGIN, ROOM, place, placed_terminal
 
 pytestmark = pytest.mark.integration
 
@@ -62,7 +63,7 @@ def _running_luxd() -> Generator[int]:
 
 @asynccontextmanager
 async def _tools(port: int, process: str) -> AsyncGenerator[ClientSession]:
-    headers = {ClaudeProcess.HEADER: process}
+    headers = {ClaudeProcess.HEADER: process, **ORIGIN.to_headers()}
     url = f"http://127.0.0.1:{port}/mcp"
     async with (
         httpx2.AsyncClient(headers=headers) as http,
@@ -92,9 +93,8 @@ async def _notices(port: int, process: str) -> AsyncGenerator[ClientConnection]:
 
 
 def _click(process: str) -> bool:
-    """Deliver what a menu click delivers to the session's inbox."""
-    message = ObserverMessage(topic=Topic("lux.menu"), payload={"item": "go"})
-    return offer(ConnectionId(process), message)
+    """Publish a click through the subscription's live Room check."""
+    return hub.publish(ConnectionId(process), Topic("t"), {"item": "go"}) == 1
 
 
 async def _next(socket: ClientConnection, seconds: float = 3) -> str | None:
@@ -116,12 +116,12 @@ def test_a_click_notifies_only_the_session_it_is_for() -> None:
             _notices(port, mine) as first,
             _notices(port, other) as second,
         ):
-            await a.call_tool("topic_subscribe", {"topic": "t"})
-            await b.call_tool("topic_subscribe", {"topic": "t"})
+            await _subscribed(a)
+            await _subscribed(b)
             assert _click(mine)
             return await _next(first), await _next(second, 0.5)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == (_NOTICE, None)
 
 
@@ -129,20 +129,41 @@ def test_a_session_idle_past_its_lease_still_wakes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     process = "claude-lux.102.a"
-    monkeypatch.setattr("punt_lux.hub.session_lease._UNIDENTIFIED_TTL", 1.0)
+    monkeypatch.setitem(session_lease._TTL_BY_KIND, "mcp-session", 1.0)
     monkeypatch.setattr(WakeTransport, "RENEW_SECONDS", 0.2)
 
     async def _drive(port: int) -> str | None:
         async with _tools(port, process) as session:
-            await session.call_tool("topic_subscribe", {"topic": "t"})
+            await _subscribed(session)
             async with _notices(port, process) as socket:
                 await anyio.sleep(1.6)
                 hub_lifecycle.depart_lapsed(frozenset())
                 assert _click(process)
                 return await _next(socket)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == _NOTICE
+
+
+def test_click_cannot_follow_a_subscriber_into_another_room() -> None:
+    process = "claude-lux.114.a"
+
+    async def _drive(port: int) -> None:
+        async with (
+            _tools(port, process) as session,
+            _notices(port, process) as socket,
+        ):
+            await _subscribed(session)
+            place("b" * 32, serial=2)
+            assert not _click(process)
+            assert await _next(socket, 0.5) is None
+            place(ROOM, serial=3)
+            assert _click(process)
+            assert await _next(socket) == _NOTICE
+            await _read_click(session)
+
+    with _running_luxd() as port, placed_terminal():
+        anyio.run(_drive, port)
 
 
 def test_a_session_that_left_and_came_back_still_wakes() -> None:
@@ -153,13 +174,14 @@ def test_a_session_that_left_and_came_back_still_wakes() -> None:
             _tools(port, process) as session,
             _notices(port, process) as socket,
         ):
-            await session.call_tool("topic_subscribe", {"topic": "t"})
+            await _subscribed(session)
             hub_lifecycle.depart(ConnectionId(process))
-            await session.call_tool("topic_subscribe", {"topic": "t"})
+            assert not _click(process)
+            await _subscribed(session)
             assert _click(process)
             return await _next(socket)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == _NOTICE
 
 
@@ -235,15 +257,15 @@ def test_an_unread_notice_is_repeated_until_the_inbox_is_read(
             _tools(port, process) as session,
             _notices(port, process) as socket,
         ):
-            await session.call_tool("topic_subscribe", {"topic": "t"})
+            await _subscribed(session)
             assert _click(process)
             first, again = await _next(socket), await _next(socket)
-            await session.call_tool("topic_recv", {})
+            await _read_click(session)
             # One repeat may already be on the wire when the read lands.
             await _next(socket, 0.1)
             return first, again, await _next(socket, 1)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == (_NOTICE, _NOTICE, None)
 
 
@@ -255,15 +277,15 @@ def test_a_click_after_the_session_left_with_one_unread_still_wakes() -> None:
             _tools(port, process) as session,
             _notices(port, process) as socket,
         ):
-            await session.call_tool("topic_subscribe", {"topic": "t"})
+            await _subscribed(session)
             assert _click(process)
             first = await _next(socket)
             hub_lifecycle.depart(ConnectionId(process))
-            await session.call_tool("topic_subscribe", {"topic": "t"})
+            await _subscribed(session)
             assert _click(process)
             return first, await _next(socket)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == (_NOTICE, _NOTICE)
 
 
@@ -277,16 +299,29 @@ def test_a_notice_socket_that_reconnects_first_still_wakes() -> None:
             _notices(port, process) as socket,
             _tools(port, process) as session,
         ):
-            await session.call_tool("topic_subscribe", {"topic": "t"})
+            await _subscribed(session)
             assert _click(process)
             return await _next(socket)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == _NOTICE
 
 
 async def _subscribed(session: ClientSession) -> None:
-    await session.call_tool("topic_subscribe", {"topic": "t"})
+    identified = await session.call_tool(
+        "session_identify", {"kind": "mcp-session", "name": "wake"}
+    )
+    assert not identified.is_error
+    subscribed = await session.call_tool("topic_subscribe", {"topic": "t"})
+    assert not subscribed.is_error
+
+
+async def _read_click(session: ClientSession) -> None:
+    received = await session.call_tool("topic_recv", {})
+    assert not received.is_error
+    (block,) = received.content
+    assert isinstance(block, TextContent)
+    assert block.text == 'event:t:{"item": "go"}'
 
 
 def test_a_click_after_a_partial_read_wakes_at_once() -> None:
@@ -301,11 +336,11 @@ def test_a_click_after_a_partial_read_wakes_at_once() -> None:
             assert _click(process)
             assert _click(process)
             first, burst = await _next(socket), await _next(socket, 0.5)
-            await session.call_tool("topic_recv", {})
+            await _read_click(session)
             assert _click(process)
             return first, burst, await _next(socket)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == (_NOTICE, None, _NOTICE)
 
 
@@ -327,10 +362,10 @@ def test_a_read_returns_the_repeat_to_its_first_delay(
             # The notice and two repeats: the next one is 1.2 s away.
             for _ in range(3):
                 assert await _next(socket) == _NOTICE
-            await session.call_tool("topic_recv", {})
+            await _read_click(session)
             return await _next(socket, 0.8)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == _NOTICE
 
 
@@ -399,7 +434,7 @@ def test_a_replaced_notice_socket_stops_repeating(
                     await old.recv()
                 return taken, await _next(old, 1)
 
-    with _running_luxd() as port:
+    with _running_luxd() as port, placed_terminal():
         assert anyio.run(_drive, port) == (_NOTICE, None)
 
 
@@ -408,15 +443,19 @@ def test_a_malformed_process_header_leaves_the_tools_working(
 ) -> None:
     declared = "claude-lux.1"
 
-    async def _drive(port: int) -> bool:
+    async def _drive(port: int) -> None:
         async with _tools(port, declared) as session:
-            result = await session.call_tool("topic_subscribe", {"topic": "t"})
+            await _subscribed(session)
             # The inbox is under an id the Hub generated, not the declared one.
             assert not _click(declared)
-            return bool(result.is_error)
+            published = await session.call_tool(
+                "topic_publish", {"topic": "t", "payload": {"item": "go"}}
+            )
+            assert not published.is_error
+            await _read_click(session)
 
-    with _running_luxd() as port:
-        assert anyio.run(_drive, port) is False
+    with _running_luxd() as port, placed_terminal():
+        anyio.run(_drive, port)
     assert "ignoring a malformed X-Lux-Claude-Process header" in caplog.text
 
 

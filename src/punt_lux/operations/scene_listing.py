@@ -17,21 +17,29 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.scene_read_shapes import SceneReadShapes
 from punt_lux.operations.frame_grouping import FrameAccumulator
+from punt_lux.operations.terminal_windows import TerminalWindows
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.publication_id import is_publication
+from punt_lux.wire.operations.inspect_scope import HUB_ONLY
 from punt_lux.wire.operations.query_scenes import (
-    FrameSummary,
     SceneList,
     SceneSummary,
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.operations.frame_visibility_proxy import FrameVisibilityProxy
+    from punt_lux.operations.room_requests import RoomAccess, RoomRequest
     from punt_lux.wire.model.ids import SceneId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
+    from punt_lux.wire.model.scope import Scope
+    from punt_lux.wire.operations.common import OpError
     from punt_lux.wire.operations.inspect_scope import InspectScope
     from punt_lux.wire.operations.query_ownership import SceneOwner
     from punt_lux.wire.operations.query_quarantine import QuarantineInfo
+    from punt_lux.wire.operations.query_visibility import FrameVisibilityState
 
 __all__ = ["SceneListing"]
 
@@ -52,8 +60,14 @@ class SceneListing:
         self._seen = seen
         return self
 
+    def client_scenes(self) -> tuple[SceneId, ...]:
+        """Exclude passive reports from legacy reads before gathering any facts."""
+        return tuple(
+            sid for sid in self._display.all_scene_ids() if not is_publication(sid)
+        )
+
     def read(self, facts: InspectScope) -> SceneList:
-        """List every scene and frame from the authoritative store.
+        """List client scenes and their frames from the authoritative store.
 
         Includes quarantined scenes alongside live ones — quarantine is a
         replication decision, not a deletion, so introspection stays honest
@@ -70,13 +84,44 @@ class SceneListing:
         never reaches around — the same bargain ``inspect_scene`` strikes for
         painted geometry.
         """
+        return self._read(facts, self._seen.of_frames(facts), lambda _: True)
+
+    def terminal_windows(self, scope: Scope) -> SceneList:
+        """Read only this authenticated helper's terminal frames, without a lease."""
+        with self._display.write_lock():
+            return self._read(HUB_ONLY, {}, TerminalWindows(self._display, scope).owns)
+
+    def in_room(
+        self, facts: InspectScope, ticket: RoomRequest, rooms: RoomAccess, scope: Scope
+    ) -> SceneList | OpError:
+        """Ask the Display outside the lock, then select current frames atomically."""
+        seen = self._seen.of_frames(facts)
+        return ticket.commit(
+            ticket.request_id,
+            lambda: self._read(facts, seen, lambda fid: rooms.contains(scope, fid)),
+        )
+
+    def _read(
+        self,
+        facts: InspectScope,
+        seen: dict[str, FrameVisibilityState],
+        include: Callable[[str], bool],
+    ) -> SceneList:
         scenes: list[SceneSummary] = []
         frames: dict[str, FrameAccumulator] = {}
-        for sid in self._display.all_scene_ids():
+        for sid in self.client_scenes():
             presentation = self._display.frames.presentation_for(sid)
+            if not include(presentation.frame_id):
+                continue
             scenes.append(self._scene_summary(sid, presentation))
             self._gather(frames, presentation).add(str(sid))
-        return SceneList(scenes=scenes, frames=self._frame_summaries(frames, facts))
+        absent = self._seen.absent(facts)
+        return SceneList(
+            scenes=scenes,
+            frames=[
+                acc.summary(fid, seen.get(fid, absent)) for fid, acc in frames.items()
+            ],
+        )
 
     def quarantine_info(self, scene_id: SceneId) -> QuarantineInfo | None:
         """Return the scene's quarantine read shape, or None if not quarantined.
@@ -117,18 +162,6 @@ class SceneListing:
             ),
         )
 
-    def _frame_summaries(
-        self, frames: dict[str, FrameAccumulator], facts: InspectScope
-    ) -> list[FrameSummary]:
-        """Close every accumulator, attaching the visibility ``facts`` asked for.
-
-        The display is asked once for the whole call rather than once per frame:
-        asking repeatedly would let the answer change mid-list.
-        """
-        seen = self._seen.of_frames(facts)
-        absent = self._seen.absent(facts)
-        return [acc.summary(fid, seen.get(fid, absent)) for fid, acc in frames.items()]
-
     def _owners_of(self, scene_id: SceneId) -> list[SceneOwner]:
         """Return the scene's distinct owners as introspection read shapes."""
         return SceneReadShapes.owners(self._display.scene_owners(scene_id))
@@ -137,14 +170,16 @@ class SceneListing:
     def local_id_of(scene_id: SceneId | str) -> str:
         """Return the caller's own label for a store key, composed or not.
 
-        Every scene the ops-layer write path installs is composed (DES-086),
-        so this is the caller's raw name in the common case. A key installed
+        Passive publications have a Hub-generated lifetime key. Client scenes
+        have a composed name (DES-086). A key installed
         through a lower-level API directly carries no separator at all; it is
         reported as-is rather than raising, but logged — a DES-086 invariant
         violation worth knowing about, not silently absorbed. Shared with
         :class:`~punt_lux.operations.client_listing.ClientListing`, which
         strips the same composed keys for ``owned_scenes``.
         """
+        if is_publication(scene_id):
+            return str(scene_id)
         try:
             return ConnectionScopedId.from_composed(str(scene_id)).local_id
         except ValueError:

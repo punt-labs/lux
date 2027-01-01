@@ -18,7 +18,7 @@ from punt_lux.wire.operations import (
     RecentEvents,
 )
 from punt_lux.wire.operations.query_clients import HubClient
-from punt_lux.wire.operations.room_status import RoomStatus
+from punt_lux.wire.operations.room_status import RemoteParticipant, RoomStatus
 
 runner = CliRunner()
 
@@ -45,7 +45,11 @@ _IDENTITY = ClientIdentity(kind="cli", name="mdm-test")
 
 class _SessionClient:
     def room_status(self, *, scope: object) -> RoomStatus:
-        return RoomStatus(room_id="a" * 32, local=("mdm-test",))
+        return RoomStatus(
+            room_id="a" * 32,
+            local=("mdm-test",),
+            remote=(RemoteParticipant(hub_id="b" * 32, lifetime="c" * 32),),
+        )
 
     @property
     def sync(self) -> _SessionClient:
@@ -104,6 +108,7 @@ class TestSessionLs:
             result = runner.invoke(app, ["session", "room"])
         assert result.exit_code == 0, result.output
         assert "Local: mdm-test" in result.output
+        assert f"Remote: {'b' * 32}/{'c' * 32}" in result.output
 
     def test_ls_reports_session_count(self) -> None:
         client = _SessionClient()

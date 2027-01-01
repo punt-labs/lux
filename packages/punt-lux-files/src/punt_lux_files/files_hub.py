@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
+from contextlib import suppress
 from typing import Self, final
 
 from punt_lux.client.end_server import EndServer
@@ -16,6 +18,7 @@ from punt_lux.wire.operations import OpError
 from punt_lux.wire.operations.files_requests import OpenFilesRequest
 from punt_lux.wire.operations.render import RenderRequest
 
+from .open_service import OpenService
 from .topics import Topic
 
 __all__ = ["FilesHub", "HubRefusedError"]
@@ -40,7 +43,8 @@ class FilesHub:
 
     _identity: ClientIdentity
     _ends: EndServer
-    __slots__ = ("_ends", "_identity")
+    _listener: LuxHubClient | None
+    __slots__ = ("_ends", "_identity", "_listener")
 
     def __new__(cls, ends: EndServer) -> Self:
         """Declare Files to the Hub, serving its closed frames with ``ends``."""
@@ -49,6 +53,7 @@ class FilesHub:
             kind="app", name="lux-files", friendly="Files", lease_ttl=_LEASE_SECONDS
         )
         self._ends = ends
+        self._listener = None
         return self
 
     def listener(
@@ -66,6 +71,8 @@ class FilesHub:
             on_request=on_request,
             ends=self._ends,
         )
+        self._listener = listener
+        listener.maintain_files()
         listener.subscribe(*(topic.value for topic in Topic))
         return listener
 
@@ -83,31 +90,23 @@ class FilesHub:
         self, request: RenderRequest, origin: TerminalOrigin | None = None
     ) -> None:
         """Install the frame; ``origin`` chooses the Room of a new one."""
+        if permit := OpenService.permit():
+            request = request.model_copy(update={"files_permit": permit})
         self._require(await self._client(origin).scene.show(request))
 
     async def scenes(self) -> frozenset[str]:
         """Return the ids of the scenes the Hub holds for Files."""
-        client = self._client()
-        listed = await client.scene.ls()
+        listed = await self._client().files.scenes()
         if isinstance(listed, OpError):
             raise self._refused(listed)
-        mine = client.identity.connection_id
-        return frozenset(
-            scene.local_id
-            for scene in listed.scenes
-            if any(owner.connection_id == mine for owner in scene.owners)
-        )
+        return frozenset(listed.scene_ids)
 
     async def repositories(self) -> frozenset[str]:
         """Return the folders connected clients report; not every client has one."""
-        listed = await self._client().session.ls()
+        listed = await self._client().files.checkouts()
         if isinstance(listed, OpError):
             raise self._refused(listed)
-        return frozenset(
-            client.identity.repo
-            for client in listed.clients
-            if client.identity is not None and client.identity.repo is not None
-        )
+        return frozenset(listed.roots)
 
     async def forget(self, scene_id: str) -> None:
         """Remove the frame if the Hub has it, so the next show opens it afresh."""
@@ -121,14 +120,34 @@ class FilesHub:
 
     async def withdraw(self, known: set[str]) -> None:
         """Remove every frame and menu entry Files holds, or may hold in ``known``."""
-        for scene_id in sorted(known | await self.scenes()):
-            await self.forget(scene_id)
-            await self.unregister(scene_id)
+        ready = asyncio.Event()
+        listener = self._client().listener(
+            on_callback=lambda _: None,
+            on_event=lambda _topic, _payload: None,
+            on_connect=ready.set,
+            ends=self._ends,
+        )
+        self._listener = listener
+        listener.maintain_files()
+        task = asyncio.create_task(listener.listen())
+        try:
+            await asyncio.wait_for(ready.wait(), 5)
+            for scene_id in sorted(known | await self.scenes()):
+                await self.forget(scene_id)
+                await self.unregister(scene_id)
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
     # None: asked from no terminal, so a new frame opens where the person is.
     def _client(self, origin: TerminalOrigin | None = None) -> LuxClient:
         return LuxClient.for_identity(
-            self._identity, timeout=10.0, ends=self._ends, origin=origin
+            self._identity,
+            timeout=10.0,
+            ends=self._ends,
+            origin=origin,
+            provider=self._listener,
         )
 
     @staticmethod

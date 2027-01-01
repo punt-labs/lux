@@ -24,6 +24,34 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return folder
 
 
+def test_files_permit_propagates_only_inside_the_queued_open(home: Path) -> None:
+    page = home / "notes" / "page.md"
+    page.parent.mkdir()
+    page.write_text("notes")
+    seen: list[str | None] = []
+
+    async def opener(target: OpenTarget, origin: TerminalOrigin) -> Arrival:
+        seen.append(OpenService.permit())
+        return Arrival()
+
+    async def ask() -> None:
+        queue = ClickQueue()
+        worker = asyncio.create_task(queue.serve())
+        try:
+            service = OpenService(queue, opener)
+            await service.serve(
+                "files", "open_scoped", {"path": str(page), "files_permit": "a" * 32}
+            )
+            await service.serve("files", "open", {"path": str(page)})
+        finally:
+            worker.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await worker
+
+    asyncio.run(ask())
+    assert seen == ["a" * 32, None]
+
+
 def _refusal(
     path: str, *, raised: OpenRefusedError | None = None
 ) -> RequestRefusedError:

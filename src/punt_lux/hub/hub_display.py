@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.hub.child_index import ChildIndex
@@ -39,7 +39,8 @@ from punt_lux.hub.element_index import (
     UnknownElementError,
     UnknownSceneError,
 )
-from punt_lux.hub.frame_lifecycle import FrameLifecycle
+from punt_lux.hub.files_maintenance import FilesMaintenance
+from punt_lux.hub.frame_lifecycle import FrameLifecycle, OwnerChannels
 from punt_lux.hub.hub_reads import HubReads
 from punt_lux.hub.indexed_scene_contents import IndexedSceneContents
 from punt_lux.hub.owner import Owner
@@ -48,7 +49,6 @@ from punt_lux.hub.room_placement import RoomPlacements
 from punt_lux.hub.root_registry import RootRegistry
 from punt_lux.hub.root_removal_router import RootRemovalRouter
 from punt_lux.hub.scene_eviction import SceneEviction
-from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.scene_snapshot import SceneReader
 from punt_lux.hub.scene_updates import SceneUpdates
 from punt_lux.hub.subtree_installer import SubtreeInstaller
@@ -60,6 +60,7 @@ from punt_lux.wire.model.update import AddElement, RemoveElement, SetProperty
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
+    from punt_lux.hub.click_launches import ClickLaunches
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.grace_setting import GraceSetting
     from punt_lux.hub.hub_clients import HubClientRegistry
@@ -120,7 +121,6 @@ class HubDisplay:
     _dismissal: DismissalWalk
     _clients: HubClientRegistry
     _inboxes: OwnerInbox
-    _frames: ScenePresentationRegistry
     _seam: WriteSeam
     _remover: SubtreeRemover
     _installer: SubtreeInstaller
@@ -133,6 +133,7 @@ class HubDisplay:
     _updates: SceneUpdates
     _lifecycle: ClientLifecycle
     _rooms: RoomPlacements
+    _files: FilesMaintenance
 
     def __new__(
         cls,
@@ -150,7 +151,6 @@ class HubDisplay:
         self._roots = RootRegistry()
         self._children = ChildIndex()
         self._dismissal = DismissalWalk(self._index, self._children)
-        self._frames = ScenePresentationRegistry()
         self._quarantine = QuarantineRegistry()
         self._seam = WriteSeam(self._index)
         self._remover = SubtreeRemover(
@@ -173,23 +173,25 @@ class HubDisplay:
         self._lock = context.lock
         self._lifecycle = context.lifecycle
         self._frame_lifecycle = FrameLifecycle(
-            self._frames,
             self._updates,
             clock,
             grace,
             self._lock,
             contents,
-            lambda owner: (
-                (session := self._clients.session_of(owner)) is not None
-                and session.takes_end_requests
+            OwnerChannels(
+                lambda owner: (
+                    (session := self._clients.session_of(owner)) is not None
+                    and session.takes_end_requests
+                ),
+                inboxes.offer,
             ),
-            inboxes.offer,
         )
         self._lifecycle.watch_owners(self._frame_lifecycle)
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)
         self._reads = HubReads(self._index, self._owners, self._lock)
-        self._rooms = RoomPlacements(self, self._clients)
-        self._updates.when_empty(self._rooms.removed)
+        self._rooms = RoomPlacements(self, self._clients, clock)
+        self._files = FilesMaintenance(self._lifecycle, self._clients, self.frames)
+        self._updates.when_empty(self._removed)
         self._lifecycle.watch_disconnects(self._rooms.disconnected)
         return self
 
@@ -197,6 +199,20 @@ class HubDisplay:
     def rooms(self) -> RoomPlacements:
         """Return the Hub's placement records and local roster."""
         return self._rooms
+
+    @property
+    def launches(self) -> ClickLaunches:
+        """Return the launch permits bound to this store's layout authority."""
+        return self._rooms.launches
+
+    @property
+    def files(self) -> FilesMaintenance:
+        """Return the authenticated Files listener's window bindings."""
+        return self._files
+
+    def _removed(self, scene: SceneId) -> None:
+        self._rooms.removed(scene)
+        self._files.removed(scene)
 
     @property
     def write_seam(self) -> WriteSeam:
@@ -420,12 +436,12 @@ class HubDisplay:
             # An owner is told its frame ended in an inbox or on a leg.
             told_by_inbox = self._check_owner(scope, presentation)
             self._frame_lifecycle.require_consistent_ending(presentation)
+            initial = self.launches.place(scope, scene_id, presentation)
             admitted = self._frame_lifecycle.admit_push(
                 presentation.frame_id, sequence.push
             )
-            framed = self._frame_lifecycle.framed_from(presentation, scope.origin)
-            framed = replace(
-                framed, initial_room=self._rooms.initial(scope, framed.frame_id)
+            framed = self._frame_lifecycle.framed_from(
+                initial, scope, self._clients.identity_of(scope.connection_id)
             )
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
             if not admitted:

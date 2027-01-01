@@ -13,7 +13,8 @@ import pytest
 from fastmcp.exceptions import ToolError
 from mcp.types import ImageContent, TextContent
 
-from punt_lux.hub import hub
+from punt_lux.commands._faults import render_screenshot_fault
+from punt_lux.hub import Hub
 from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenuReplica
 from punt_lux.hub.grace_period import GracePeriod
@@ -24,12 +25,13 @@ from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.peripherals import DISPLAY, peripherals
-from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
+from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations import Operations
 from punt_lux.operations.display_connection import HubDisplayConnection
 from punt_lux.operations.operations_deps import OperationsDeps
 from punt_lux.operations.ports import HubPorts
+from punt_lux.operations.room_requests import RoomAccess
 from punt_lux.service.display_mode_store import DisplayModeStore
 from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.tools import (
@@ -39,11 +41,13 @@ from punt_lux.tools import (
     inspect_scene,
     list_scenes,
     ping,
+    publish,
     recv,
     screenshot,
     set_menu,
     show,
     show_table,
+    subscribe,
     update,
 )
 from punt_lux.tools.server import _session_key
@@ -70,11 +74,11 @@ from punt_lux.wire.model import (
     WindowElement,
 )
 from punt_lux.wire.model.agent_factory import agent_element_factory
+from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.element import Element as DomainElement
 from punt_lux.wire.model.ids import ElementId, SceneId
-from punt_lux.wire.model.messages.observer import ObserverMessage
-from punt_lux.wire.model.scene_presentation import SceneLayout
+from punt_lux.wire.model.scene_presentation import SceneLayout, ScenePresentation
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations import (
     DisplayModeState,
@@ -84,7 +88,7 @@ from punt_lux.wire.operations import (
     SceneList,
 )
 from tests.picture_double import picture, picture_payload
-from tests.stub_session_inbox import StubSessionInbox
+from tests.placed_caller import ROOM, place_writer, placed_caller, unplaced_caller
 
 
 class TestElementFromDict:
@@ -455,36 +459,32 @@ def _bad_table(element_id: str = "bad") -> dict[str, object]:
 
 
 class TestSetMenuTool:
+    @placed_caller()
     def test_set_menu_writes_the_hub_registry(self) -> None:
-        # set_menu is a Hub write now: it stores the bar in the Hub menu
-        # registry (the replicator pushes it) instead of reaching the display.
-        # It also requires an identified session — nothing anonymous owns a menu
-        # item — so the caller identifies first. list_menus reads that same
-        # registry, so it confirms the write.
-        from punt_lux.hub import hub_lifecycle
+        # Verify the write at the Hub. Even the writer cannot list global menus.
         from punt_lux.hub.replicator_instance import hub_menu_registry
         from punt_lux.tools import list_menus
-        from punt_lux.wire.model.client_identity import ClientIdentity
 
-        conn = ConnectionId("local")  # the default MCP session key
-        hub_lifecycle.identify(
-            conn, ClientIdentity(kind="mcp-session", name="a"), UNOBSERVED
-        )
         menus = [{"label": "Tools", "items": [{"label": "Run", "id": "run"}]}]
-        try:
-            result = set_menu(menus)
-            assert result == "ok"
-            listed = list_menus()
-            assert not isinstance(listed, OpError)
-            assert any(m.label == "Tools" for m in listed.menus)
-        finally:
-            hub_menu_registry.drop_session(conn)
-            hub_lifecycle.depart(conn)
+        assert set_menu(menus) == "ok"
+        assert any(m.label == "Tools" for m in hub_menu_registry.menu_bar())
+        assert list_menus() == OpError(
+            code="rejected", reason="Global inventory unavailable"
+        )
 
 
 class TestShowTool:
+    def test_unplaced_writer_cannot_install_a_valid_scene(self) -> None:
+        from punt_lux.hub import hub_display
+
+        with unplaced_caller() as scope:
+            with pytest.raises(ToolError, match="Room access unavailable"):
+                show("panel", [{"kind": "text", "id": "text", "content": "hello"}])
+            scene = SceneId(ConnectionScopedId.compose(scope.connection_id, "panel"))
+            assert hub_display.scene_roots(scene) == []
+
     def test_show_marks_the_scene_dirty(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         client = _bind_store(monkeypatch, factory)
 
         result = show("s1", [{"kind": "text", "id": "t1", "content": "Hi"}])
@@ -495,7 +495,7 @@ class TestShowTool:
     def test_show_returns_shown_without_waiting_on_the_display(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         client = _bind_store(monkeypatch, factory)
 
         result = show("s1", [{"kind": "text", "id": "t1", "content": "Hi"}])
@@ -507,7 +507,7 @@ class TestShowTool:
     def test_show_installs_scene_in_the_hub_store(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -519,7 +519,7 @@ class TestShowTool:
     def test_show_records_the_frame_for_the_scene(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -538,7 +538,7 @@ class TestShowTool:
     ) -> None:
         # THE RULE inherited at the MCP show surface: a call that names no frame
         # still records a frame named by the scene id — no scene goes unframed.
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -548,6 +548,7 @@ class TestShowTool:
         assert presentation.frame_id == str(_scoped("s1"))
         assert presentation.frame_title == "s1"  # never composed — a human label
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_an_unknown_layout(self, mock_get: MagicMock) -> None:
         # An out-of-set layout is rejected at the wire boundary before anything is
@@ -569,7 +570,7 @@ class TestShowTool:
 
     def test_show_valid_table_renders(self, monkeypatch: pytest.MonkeyPatch) -> None:
         # Demonstration (a): a well-formed table validates clean and is accepted.
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         client = _bind_store(monkeypatch, factory)
 
         result = show(
@@ -586,6 +587,7 @@ class TestShowTool:
         assert result == "shown:s1"
         assert client.replicator.dirtied == [_scoped("s1")]
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_table_with_mismatched_row(self, mock_get: MagicMock) -> None:
         # Demonstration (b): a short row collects an actionable error and the
@@ -612,6 +614,7 @@ class TestShowTool:
         assert "3 column(s)" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_collects_error_from_table_nested_in_group(
         self, mock_get: MagicMock
@@ -646,6 +649,7 @@ class TestShowTool:
         assert "1 validation error(s):" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_bad_table_nested_in_window(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -667,6 +671,7 @@ class TestShowTool:
         assert "[table 'in_window']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_bad_table_nested_in_tab_bar(
         self, mock_get: MagicMock
@@ -690,6 +695,7 @@ class TestShowTool:
         assert "[table 'in_tab']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_bad_table_nested_in_collapsing_header(
         self, mock_get: MagicMock
@@ -714,6 +720,7 @@ class TestShowTool:
         assert "[table 'in_header']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_bad_table_nested_in_modal(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -736,6 +743,7 @@ class TestShowTool:
         assert "[table 'in_modal']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_rejects_tree_with_malformed_node(self, mock_get: MagicMock) -> None:
         # A tree's nodes are a typed value family, not elements — a non-mapping
@@ -754,6 +762,7 @@ class TestShowTool:
         assert "nodes[0] must be a mapping" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_recurses_three_levels_deep(self, mock_get: MagicMock) -> None:
         # container -> container -> bad leaf: the walk reaches a table two
@@ -784,6 +793,7 @@ class TestShowTool:
         assert "[table 'deep']" in result
         client.show.assert_not_called()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     def test_show_aggregates_two_bad_tables(self, mock_get: MagicMock) -> None:
         client = _mock_client()
@@ -803,7 +813,7 @@ class TestShowTableTool:
     def test_show_table_takes_one_frame_object_carrying_its_ending(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         _bind_store(monkeypatch, factory)
 
         result = show_table(
@@ -819,7 +829,7 @@ class TestShowTableTool:
         assert held.ending.end_action == "none"
 
     def test_show_table_minimal(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -841,7 +851,7 @@ class TestShowTableTool:
     def test_show_table_with_filters_and_detail(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -882,7 +892,7 @@ class TestShowTableTool:
         assert table.selection_mode == "single"
 
     def test_show_table_custom_flags(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -891,6 +901,17 @@ class TestShowTableTool:
         table: object = store.scene_roots(_scoped("t3"))[0]
         assert isinstance(table, TableElement)
         assert table.flags.to_wire() == ["borders", "resizable"]
+
+
+def _resident_store(*keys: str) -> HubStoreFactory:
+    """Give each caller a user-placed writer before seeding its output scenes."""
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    for key in ("local", *keys):
+        connection = ConnectionId(key)
+        identity = ClientIdentity(kind="mcp-session", name=key)
+        factory.lifecycle.identify(connection, identity, UNOBSERVED)
+        place_writer(factory.display, Scope.in_process(connection))
+    return factory
 
 
 def _seed_store(
@@ -911,8 +932,11 @@ def _seed_store(
     # Seeded at the composed key a real show() would produce, so update()/
     # clear()'s own composition (against the default "local" session) finds
     # it (DES-086).
-    store.replace_scene(
-        Scope.in_process(ConnectionId("local")), _scoped(scene), [header]
+    store.show_scene(
+        Scope.in_process(ConnectionId("local")),
+        _scoped(scene),
+        [header],
+        ScenePresentation(_scoped(scene), scene),
     )
     return header
 
@@ -954,8 +978,9 @@ def _bind_store(monkeypatch: pytest.MonkeyPatch, factory: HubStoreFactory) -> Ma
             factory.display,
             spy,
             lifecycle=factory.lifecycle,
+            rooms=RoomAccess(factory.display, factory.display.rooms),
             clients=clients,
-            hub=hub,
+            hub=Hub(),
             menu_registry=HubMenuRegistry(clients),
             callback_router=CallbackRouter(clients),
             callback_menus=CallbackMenuReplica(clients),
@@ -976,45 +1001,6 @@ def _bind_store(monkeypatch: pytest.MonkeyPatch, factory: HubStoreFactory) -> Ma
     monkeypatch.setattr(peripherals.require(DISPLAY), "asks", lambda: client)
     client.replicator = spy
     return client
-
-
-def _bind_pubsub(
-    monkeypatch: pytest.MonkeyPatch,
-    inbox: StubSessionInbox,
-) -> None:
-    """Route the pub-sub adapters at a facade whose inbox is ``inbox``."""
-
-    def _no_writer(_connection_id: ConnectionId, _host: ClientHost) -> None:
-        return None
-
-    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
-    display = factory.display
-    lifecycle = factory.lifecycle
-    clients = factory.clients
-    ops = Operations(
-        OperationsDeps(
-            display,
-            _ReplicatorSpy(),
-            lifecycle=lifecycle,
-            clients=clients,
-            hub=hub,
-            menu_registry=HubMenuRegistry(clients),
-            callback_router=CallbackRouter(clients),
-            callback_menus=CallbackMenuReplica(clients),
-            ports=HubPorts(
-                element_factory=hub_element_factory,
-                ensure_writer=_no_writer,
-                bind_inbox=inbox.bind,
-                inbox_depth=inbox_depth_for,
-                display_port=HubDisplayConnection(
-                    is_running=lambda: DisplayPaths().is_running(),
-                    clients=peripherals.require(DISPLAY),
-                ),
-            ),
-        ).concerns()
-    )
-    # Subscribe tools reach OPERATIONS via _core; one patch feeds every consumer.
-    monkeypatch.setattr("punt_lux.tools.tools.OPERATIONS", ops)
 
 
 def _seed_group_with_child(
@@ -1041,10 +1027,12 @@ def _seed_group_with_child(
     )
     # Seeded at the composed key a real show() would produce, so update()'s
     # own composition (against ``connection``) finds it (DES-086).
-    store.replace_scene(
+    sid = SceneId(ConnectionScopedId.compose(ConnectionId(connection), scene))
+    store.show_scene(
         Scope.in_process(ConnectionId(connection)),
-        SceneId(ConnectionScopedId.compose(ConnectionId(connection), scene)),
+        sid,
         [cast("DomainElement", group)],
+        ScenePresentation(sid, scene),
     )
 
 
@@ -1053,7 +1041,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An agent ``update`` mutates the authoritative store and marks it dirty."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store, is_open=False)
         client = _bind_store(monkeypatch, factory)
@@ -1072,7 +1060,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A ``remove`` patch evicts the element from the authoritative store."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1089,7 +1077,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A patch that fails the element's self-validation is rejected in full."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store, label="Details")
         client = _bind_store(monkeypatch, factory)
@@ -1109,7 +1097,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Patching an id the Hub never installed fails loud, not silently."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1131,7 +1119,7 @@ class TestUpdateTool:
         The old ``from_wire`` silently dropped such a patch and still acked; now
         the whole batch is refused and the offending id is named.
         """
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1148,7 +1136,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A ``set`` whose value is not a mapping is rejected, not dropped."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1165,7 +1153,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A falsy ``remove`` with no ``set`` is malformed, not a silent no-op."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1187,7 +1175,7 @@ class TestUpdateTool:
         the ``set``; now the mutually-exclusive shape is rejected and the store
         is untouched.
         """
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1212,7 +1200,7 @@ class TestUpdateTool:
         The old ``from_wire`` treated any truthy value as a removal, so
         ``{"remove": "yes"}`` silently dropped the element; now it is rejected.
         """
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1231,7 +1219,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A patch with no ``id`` is a clean rejection, not a raw ``KeyError``."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1248,7 +1236,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Two patches on one id merge and commit as a single unit."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store, is_open=False, label="Details")
         client = _bind_store(monkeypatch, factory)
@@ -1277,7 +1265,7 @@ class TestUpdateTool:
         label) fails self-validation. The merged patch validates once as a unit,
         so neither half lands and the store keeps its original value.
         """
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store, is_open=False, label="Details")
         client = _bind_store(monkeypatch, factory)
@@ -1303,14 +1291,15 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A multi-element batch with one invalid patch commits nothing."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         first = CollapsingHeaderElement(id="a", label="First", open=False)
         second = CollapsingHeaderElement(id="b", label="Second", open=False)
-        store.replace_scene(
+        store.show_scene(
             Scope.in_process(ConnectionId("local")),
             _scoped("s1"),
             [cast("DomainElement", first), cast("DomainElement", second)],
+            ScenePresentation(_scoped("s1"), "s1"),
         )
         client = _bind_store(monkeypatch, factory)
 
@@ -1334,14 +1323,15 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An invalid set in the batch prevents an otherwise-valid removal."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         keep = CollapsingHeaderElement(id="keep", label="Keep", open=False)
         drop = CollapsingHeaderElement(id="drop", label="Drop", open=False)
-        store.replace_scene(
+        store.show_scene(
             Scope.in_process(ConnectionId("local")),
             _scoped("s1"),
             [cast("DomainElement", keep), cast("DomainElement", drop)],
+            ScenePresentation(_scoped("s1"), "s1"),
         )
         client = _bind_store(monkeypatch, factory)
 
@@ -1369,7 +1359,7 @@ class TestUpdateTool:
         the mutation against an already-deleted id: update mutates the store and
         signals the replicator exactly once, then returns.
         """
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1386,7 +1376,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A set against an element owned by another connection is refused."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store("intruder")
         store = factory.display
         _seed_store(store, is_open=False)  # owned by "local"
         client = _bind_store(monkeypatch, factory)
@@ -1417,7 +1407,7 @@ class TestUpdateTool:
         is refused as absent, leaking nothing about whether "local"'s scene
         exists. Local's real header is what proves nothing crossed the boundary.
         """
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store("intruder")
         store = factory.display
         _seed_store(store)  # owned by "local"
         client = _bind_store(monkeypatch, factory)
@@ -1436,7 +1426,7 @@ class TestUpdateTool:
 
     def test_update_patches_nested_child(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A non-root child inside a container is patchable through ``update``."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_group_with_child(store, child_id="t1", content="hi")
         client = _bind_store(monkeypatch, factory)
@@ -1453,7 +1443,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A ``set`` targeting ``id`` on an ABC element is refused, untouched."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1471,7 +1461,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An unknown field on an ABC element is a clean rejection."""
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1493,16 +1483,17 @@ class TestUpdateTool:
         branch-free, so a mixed batch commits through one uniform loop and the Hub
         re-pushes the affected scene exactly once.
         """
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         header = CollapsingHeaderElement(id="hdr", label="Details", open=False)
         selectable = agent_element_factory().element_from_dict(
             {"kind": "selectable", "id": "sl1", "label": "opt", "selected": False}
         )
-        store.replace_scene(
+        store.show_scene(
             Scope.in_process(ConnectionId("local")),
             _scoped("s1"),
             [cast("DomainElement", header), cast("DomainElement", selectable)],
+            ScenePresentation(_scoped("s1"), "s1"),
         )
         client = _bind_store(monkeypatch, factory)
 
@@ -1533,7 +1524,7 @@ class TestUpdateTool:
         is a real internal fault, so it surfaces rather than becoming an
         agent-facing "reason".
         """
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_store(store)
         _bind_store(monkeypatch, factory)
@@ -1671,14 +1662,15 @@ class TestPingTool:
 
 
 class TestRecvTool:
-    def test_recv_business_event(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        message = ObserverMessage(topic="work.saved", payload={"id": "save_btn"})
-
-        _bind_pubsub(monkeypatch, StubSessionInbox(message))
+    @placed_caller()
+    def test_recv_business_event(self) -> None:
+        assert subscribe("work.saved") == "subscribed:work.saved"
+        assert publish("work.saved", {"id": "save_btn"}) == "delivered:1"
         assert asyncio.run(recv()) == 'event:work.saved:{"id": "save_btn"}'
 
-    def test_recv_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _bind_pubsub(monkeypatch, StubSessionInbox())
+    @placed_caller()
+    def test_recv_none(self) -> None:
+        assert subscribe("work.saved") == "subscribed:work.saved"
         assert asyncio.run(recv()) == "none"
 
     def test_recv_refuses_a_wait_over_the_bound(self) -> None:
@@ -1863,7 +1855,7 @@ class TestInspectSceneTool:
     def test_inspect_scene_returns_the_hub_tree(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_group_with_child(store, scene="s1", group_id="g1", child_id="t1")
         _bind_store(monkeypatch, factory)
@@ -1877,7 +1869,7 @@ class TestInspectSceneTool:
     def test_inspect_scene_unknown_scene_is_not_found(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _bind_store(monkeypatch, HubStoreFactory(GraceSetting(GracePeriod.default())))
+        _bind_store(monkeypatch, _resident_store())
         result = inspect_scene("missing")
         assert isinstance(result, OpError)
         assert result.code == "not_found"
@@ -1889,7 +1881,7 @@ class TestListScenesTool:
     def test_list_scenes_returns_the_hub_scenes(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        factory = _resident_store()
         store = factory.display
         _seed_group_with_child(store, scene="s1", group_id="g1", child_id="t1")
         _bind_store(monkeypatch, factory)
@@ -1899,14 +1891,61 @@ class TestListScenesTool:
         assert any(s.local_id == "s1" for s in result.scenes)
 
     def test_list_scenes_empty_store(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _bind_store(monkeypatch, HubStoreFactory(GraceSetting(GracePeriod.default())))
-        result = list_scenes()
+        from punt_lux.hub.hub_composition import HubComposition
+        from punt_lux.operations.frame_visibility_proxy import FrameVisibilityProxy
+        from punt_lux.operations.scene_listing import SceneListing
+        from punt_lux.wire.operations.inspect_scope import HUB_ONLY
+
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+        _bind_store(monkeypatch, factory)
+        visibility = FrameVisibilityProxy(HubComposition.display_port())
+        result = SceneListing(factory.display, visibility).read(HUB_ONLY)
         assert isinstance(result, SceneList)
         assert result.scenes == []
+        # With no window there is no resident to whom the Hub may disclose this.
+        assert list_scenes() == OpError(
+            code="rejected", reason="Room access unavailable"
+        )
         assert result.frames == []
 
 
 class TestScreenshotTool:
+    @staticmethod
+    def _display_fault() -> str:
+        """Check the Display's diagnostic before the Room guard redacts it."""
+        port = HubDisplayConnection(
+            is_running=DisplayPaths().is_running, clients=peripherals.require(DISPLAY)
+        )
+        result = port.query("screenshot", {"room_id": ROOM}).resolve()
+        assert isinstance(result, OpError)
+        return render_screenshot_fault(result).text
+
+    def test_unplaced_caller_never_reaches_the_display(self) -> None:
+        with (
+            unplaced_caller(),
+            patch.object(DisplayPaths, "is_running", return_value=True),
+            patch.object(peripherals.require(DISPLAY), "asks") as asks,
+        ):
+            with pytest.raises(ToolError, match="Room access unavailable"):
+                screenshot()
+            asks.assert_not_called()
+
+    @placed_caller()
+    @patch.object(peripherals.require(DISPLAY), "asks")
+    @patch.object(DisplayPaths, "is_running", return_value=True)
+    def test_resident_cannot_receive_an_unlabelled_desktop_picture(
+        self, mock_running: MagicMock, mock_get: MagicMock
+    ) -> None:
+        port = mock_get.return_value
+        port.connection_id = "d1"
+        port.query.return_value = QueryResponse(
+            id=1, method="screenshot", result=picture_payload()
+        )
+        with pytest.raises(ToolError, match=r"^error: Room capture unavailable$"):
+            screenshot()
+        port.query.assert_called_once_with("screenshot", {"room_id": ROOM})
+
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     @patch.object(DisplayPaths, "is_running", return_value=True)
     def test_screenshot_returns_the_picture_the_display_painted(
@@ -1915,7 +1954,9 @@ class TestScreenshotTool:
         client = _mock_client()
         client.asks().connection_id = "d1"  # the dial the reply is attributed to
         client.asks().query.return_value = QueryResponse(
-            id=1, method="screenshot", result=picture_payload()
+            id=1,
+            method="screenshot",
+            result={**picture_payload(), "room_number": 1, "room_name": "Studio"},
         )
         mock_get.return_value = client.asks()
 
@@ -1923,13 +1964,13 @@ class TestScreenshotTool:
         assert isinstance(image, ImageContent)
         assert image.data == picture().png
         assert isinstance(line, TextContent)
-        assert line.text == "Lux, 4 x 2"
-        client.asks().query.assert_called_once()
-        assert client.asks().query.call_args.args[0] == "screenshot"
+        assert line.text == "Lux, 4 x 2, Room 1 Studio"
+        client.asks().query.assert_called_once_with("screenshot", {"room_id": ROOM})
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     @patch.object(DisplayPaths, "is_running", return_value=True)
-    def test_screenshot_relays_the_displays_refusal(
+    def test_screenshot_redacts_the_displays_refusal(
         self, mock_running: MagicMock, mock_get: MagicMock
     ) -> None:
         client = _mock_client()
@@ -1939,19 +1980,21 @@ class TestScreenshotTool:
         )
         mock_get.return_value = client.asks()
 
-        with pytest.raises(ToolError, match="already waiting"):
+        assert self._display_fault() == "error: a screenshot is already waiting"
+        with pytest.raises(ToolError, match=r"^error: Room capture unavailable$"):
             screenshot()
 
+    @placed_caller()
     @patch.object(DisplayPaths, "is_running", return_value=False)
-    def test_a_stopped_display_is_named_with_how_to_start_it(
-        self, mock_running: MagicMock
-    ) -> None:
-        with pytest.raises(ToolError, match="Run `lux display start` on its machine"):
+    def test_stopped_display_advice_stays_local(self, mock_running: MagicMock) -> None:
+        assert "Run `lux display start` on its machine" in self._display_fault()
+        with pytest.raises(ToolError, match=r"^error: Room capture unavailable$"):
             screenshot()
 
+    @placed_caller()
     @patch.object(peripherals.require(DISPLAY), "asks")
     @patch.object(DisplayPaths, "is_running", return_value=True)
-    def test_a_late_reply_says_to_try_again(
+    def test_late_reply_advice_stays_local(
         self, mock_running: MagicMock, mock_get: MagicMock
     ) -> None:
         client = _mock_client()
@@ -1959,7 +2002,8 @@ class TestScreenshotTool:
         client.asks().query.return_value = None  # no reply within the wait
         mock_get.return_value = client.asks()
 
-        with pytest.raises(ToolError, match=r"took too long\. Try again"):
+        assert self._display_fault() == "The screenshot took too long. Try again."
+        with pytest.raises(ToolError, match=r"^error: Room capture unavailable$"):
             screenshot()
 
 

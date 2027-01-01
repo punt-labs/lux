@@ -11,10 +11,9 @@ from __future__ import annotations
 
 from typing import Self, final
 
-from punt_lux.hub.frame_lifecycle import FrameLifecycle
+from punt_lux.hub.frame_lifecycle import FrameLifecycle, OwnerChannels
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
-from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.store_lock import StoreLock
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.ids import SceneId
@@ -71,13 +70,12 @@ class _Remover:
 
 def _lifecycle(clock: FakeClock, remover: _Remover) -> FrameLifecycle:
     return FrameLifecycle(
-        ScenePresentationRegistry(),
         remover,
         clock,
         GraceSetting(GracePeriod.default()),
         StoreLock(),
         HeldScenes(),
-        lambda _owner: False,
+        OwnerChannels(lambda _owner: False, lambda _owner, _message: False),
     )
 
 

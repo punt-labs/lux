@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import ssl
 from typing import Protocol
 
 from punt_lux.hub.cross_host_link import CrossHostEndpoint
@@ -28,13 +27,7 @@ def run_hub_command(serve: _Serve) -> None:
     args = parser.parse_args()
     try:
         tls = DisplayTlsSettings.from_args(args, role="hub")
-        remote_display = (
-            None
-            if tls is None
-            else CrossHostEndpoint(
-                tls.host, tls.port, tls.context(ssl.Purpose.SERVER_AUTH)
-            )
-        )
+        remote_display = None if tls is None else CrossHostEndpoint.from_settings(tls)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     with process_diagnostics("daemon", "luxd-hub"):

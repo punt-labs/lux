@@ -11,9 +11,9 @@ from punt_lux.display.float_windows import FloatWindows
 from punt_lux.display.kept_layout import KeptLayout
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
+from punt_lux.display.room_capture import RoomCapture
 from punt_lux.display.tile_names import TileNames
-from punt_lux.display.tiling.tile_layout import TileLayout
-from punt_lux.display.window_placement import WindowPlacement
+from punt_lux.display.window_placement import TileTitles, WindowPlacement
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -24,10 +24,13 @@ if TYPE_CHECKING:
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.settings import Choice
     from punt_lux.display.settings.rooms_file import RoomsFile
+    from punt_lux.display.settings.split_positions import SplitPositions
+    from punt_lux.display.terminal.remote_pools import RemotePools
     from punt_lux.display.theme.lux_theme import LuxTheme
     from punt_lux.display.tiling.name_editing import NameEditing
     from punt_lux.display.tiling.room import RoomEntry
     from punt_lux.display.tiling.tile_action import LayoutAction
+    from punt_lux.display.tiling.tile_layout import TileLayout
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.hub_id import HubId
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -78,7 +81,7 @@ class TiledFrames:
     ) -> Self:
         """Build the layout over ``scenes``; ``emit`` queues a frame end for the Hub."""
         self = super().__new__(cls)
-        self._layout = TileLayout(ReplicaFramePort(scenes, emit), tiling=tiling)
+        self._layout = ReplicaFramePort(scenes, emit).layout(tiling)
         self._driver = LayoutDriver(self._layout)
         self._names = TileNames(self._layout)
         self._scenes = scenes
@@ -90,6 +93,12 @@ class TiledFrames:
         self._tile_pending = False
         self._dock = DockBar(scenes, self._layout.unlooked)
         return self
+
+    def room_projection(self, ptys: RemotePools, splits: SplitPositions) -> RoomCapture:
+        """Build the read-only view of this layout used at swap time."""
+        return RoomCapture(
+            self._layout, self._floats, self._stack, self._scenes, ptys, splits
+        )
 
     def keep(
         self,
@@ -243,8 +252,9 @@ class TiledFrames:
             free=self._fits.free_window(viewport.work_size, bounds),
             placements=placements,
             frames=frames,
-            shows_names=shows_names,
-            renaming=self.editing.terminal.frame,
+            titles=TileTitles(
+                visible=shows_names, renaming=self.editing.terminal.frame
+            ),
             theme=theme,
             focus_target=self._driver.focus_for(imgui, panel_held=panel_held),
             selected=self._layout.selected,

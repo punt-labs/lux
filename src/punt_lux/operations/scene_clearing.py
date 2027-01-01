@@ -58,7 +58,10 @@ class SceneClearer:
         target = self._compose(owner.connection_id, scene_id)
         if isinstance(target, OpError):
             return target
-        touched = HubSceneWriter(self._display).clear(owner, target)
+        with self._display.write_lock():
+            if owner.files_session or self._display.files.scenes(owner.connection_id):
+                return OpError(code="rejected", reason="Use Files frame removal")
+            touched = HubSceneWriter(self._display).clear(owner, target)
         if target is not None and scene_id is not None and not touched:
             return self._scoped_miss(target, scene_id)
         for emptied in touched:

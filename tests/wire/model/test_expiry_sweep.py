@@ -17,12 +17,11 @@ from typing import Literal, Self, final
 import pytest
 
 from punt_lux.hub.expiry_sweep import ExpirySweep
-from punt_lux.hub.frame_lifecycle import FrameLifecycle
+from punt_lux.hub.frame_lifecycle import FrameLifecycle, OwnerChannels
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
-from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.store_lock import StoreLock
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.ids import SceneId
@@ -179,13 +178,12 @@ def test_sweep_marks_the_surviving_frame_when_another_teardown_fails() -> None:
     good = SceneId("good")
     bad = SceneId("bad")
     lifecycle = FrameLifecycle(
-        ScenePresentationRegistry(),
         _FailingRemover(bad),
         clock,
         GraceSetting(GracePeriod.default()),
         StoreLock(),
         HeldScenes(),
-        lambda _owner: False,
+        OwnerChannels(lambda _owner: False, lambda _owner, _message: False),
     )
     lifecycle.present(good, ScenePresentation(frame_id="fg"), 1.0)
     lifecycle.present(bad, ScenePresentation(frame_id="fb"), 1.0)

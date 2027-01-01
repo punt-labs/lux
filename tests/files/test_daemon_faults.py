@@ -21,7 +21,7 @@ from punt_lux.wire.operations.render import RenderRequest
 from punt_lux_files import BrowserState, CheckoutView, files_daemon
 from punt_lux_files.files_hub import FilesHub, HubRefusedError
 from punt_lux_files.remembered_view import RememberedView
-from tests.files.rig import FilesRig, daemon_in_this_process
+from tests.files.rig import FilesRig, FilesRoom, daemon_in_this_process
 from tests.live_luxd import running_luxd, until
 
 pytestmark = pytest.mark.integration
@@ -33,6 +33,7 @@ def rig(monkeypatch: pytest.MonkeyPatch) -> Generator[FilesRig]:
     with (
         tempfile.TemporaryDirectory(prefix="lxf-", dir="/tmp") as directory,
         running_luxd() as port,
+        FilesRoom.placed(),
     ):
         found = FilesRig(Path(directory), port)
         found.enable()
@@ -232,7 +233,10 @@ def _refuse_to_show(monkeypatch: pytest.MonkeyPatch, words: str) -> None:
 
 
 def _refused_open(path: Path) -> str:
-    client = LuxClient.for_identity(ClientIdentity(kind="cli", name="the caller"))
+    client = LuxClient.for_identity(
+        ClientIdentity(kind="cli", name="the caller"),
+        origin=TerminalOrigin(FilesRoom.session),
+    )
     until(lambda: not _not_offered(client, path))
     told = asyncio.run(client.files.open(str(path)))
     assert isinstance(told, OpError), told

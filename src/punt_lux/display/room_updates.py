@@ -64,7 +64,9 @@ class RoomUpdates:
         room = memory.assigned(key)
         manual = memory.user_placed(key)
         layout_id = memory.layout_for(key, docked=frame.is_docked)
-        if frame.is_docked and FrameContents.of(frame).holds_terminal:
+        if frame.is_docked and (
+            scene.launch_seat or FrameContents.of(frame).holds_terminal
+        ):
             room = ""
         if (
             prior

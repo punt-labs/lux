@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.hub.reply_sink import REPLY_TYPES
 from punt_lux.kernel.polled_event import PolledEvent
 from punt_lux.wire.model import ObserverMessage, RemoteEventHandlerInvocation
+from punt_lux.wire.model.messages.connect_message import MeshRefused, MeshRosterMessage
 
 if TYPE_CHECKING:
     from punt_lux.hub.dial_generation import DialGeneration
@@ -69,8 +70,15 @@ class InboundRouter:
         run: a handler may reach the registry or the store, which no thread
         holding those may do. :meth:`run_held` runs it afterwards.
         """
-        if isinstance(msg, RemoteEventHandlerInvocation):
-            if msg.action == "room_placement":
+        if isinstance(msg, MeshRosterMessage):
+            generation.introduce(msg.roster)
+        elif isinstance(msg, MeshRefused):
+            logger.warning(
+                "Room introduction refused (%s); check enrollment, layout and consent",
+                msg.reason,
+            )
+        elif isinstance(msg, RemoteEventHandlerInvocation):
+            if msg.action in ("room_placement", "menu", "path_clicked"):
                 msg = replace(msg, received_on=generation.connection_id)
             if inline:
                 self._held.put(msg)

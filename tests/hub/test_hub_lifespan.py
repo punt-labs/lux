@@ -36,6 +36,7 @@ from punt_lux.wire.model import (
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.machine_name import MachineName
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from tests.placed_terminal import ORIGIN
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -318,8 +319,7 @@ def test_hub_flushes_render_metrics_on_sigterm(short_root: Path) -> None:
     }
     command = [
         sys.executable,
-        "-c",
-        "from punt_lux.hub.luxd import main; main()",
+        str(Path(__file__).resolve().parents[1] / "placed_terminal.py"),
         "--port",
         "0",
     ]
@@ -334,7 +334,11 @@ def test_hub_flushes_render_metrics_on_sigterm(short_root: Path) -> None:
             response = httpx.put(
                 f"http://127.0.0.1:{port}/scenes/flush-test",
                 json={"scene_id": "flush-test", "elements": []},
-                headers={"X-Lux-Client-Kind": "cli", "X-Lux-Client-Name": "test"},
+                headers={
+                    "X-Lux-Client-Kind": "cli",
+                    "X-Lux-Client-Name": "test",
+                    **ORIGIN.to_headers(),
+                },
                 timeout=5,
                 trust_env=False,
             )

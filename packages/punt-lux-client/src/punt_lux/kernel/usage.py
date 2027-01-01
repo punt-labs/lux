@@ -33,6 +33,7 @@ _SCHEMAS = (
                     "clear_scene",
                     "render_table",
                     "frame_ls",
+                    "frame_inspect",
                     "remove_frame",
                     "end_frame",
                     "show_outcome",

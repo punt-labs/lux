@@ -84,6 +84,16 @@ class RestCaller:
         return parsed if parsed is not None else ANONYMOUS_REST
 
     @staticmethod
+    def read_scope(request: Request) -> Scope | None:
+        """Resolve a reader without registering a new session."""
+        declaration = ClientHeaders.declaration_from(request)
+        if declaration is None:
+            return None
+        return Scope.observed(
+            ConnectionSeed(declaration).connection_id, ClientHost.of_connection(request)
+        ).from_terminal(TerminalOrigin.from_headers(request.headers))
+
+    @staticmethod
     def resolve_scope(request: Request) -> Scope:
         """FastAPI dependency: the owning scope for a write route, from its identity.
 
@@ -137,7 +147,9 @@ class RestCaller:
             session_identify_command.execute(ctx, declaration, scope=scope)
         )
         self._errors.respond(outcome)
-        return scope
+        return scope.from_click(request.headers.get("X-Lux-Launch", "")).from_provider(
+            request.headers.get("X-Lux-Files-Session", "")
+        )
 
     def declared(self, request: Request) -> ClientIdentity:
         """Return the request's validated identity without recording a session.
@@ -167,4 +179,5 @@ class RestCaller:
 # (with CallerIdentity for its Ctx); a write that owns no UI takes WritingIdentity.
 CallerIdentity = Annotated[ClientIdentity, Depends(RestCaller.resolve_identity)]
 OwningScope = Annotated[Scope, Depends(RestCaller.resolve_scope)]
+ReadingScope = Annotated[Scope | None, Depends(RestCaller.read_scope)]
 WritingIdentity = Annotated[ClientIdentity, Depends(RestCaller.resolve_writer)]

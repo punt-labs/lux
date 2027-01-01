@@ -8,17 +8,47 @@ composition root binds it here.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Protocol, Self, final
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.terminal import TerminalElement
     from punt_lux.wire.model.ids import ElementId, SceneId
     from punt_lux.wire.model.path_interaction import PathClicked
+    from punt_lux.wire.model.scope import Scope
 
-__all__ = ["OpenTerminalPath", "PathClick", "PathOpener", "hub_path_opener"]
+__all__ = [
+    "OpenTerminalPath",
+    "PathClick",
+    "PathOpener",
+    "PlacedPathOpener",
+    "hub_path_opener",
+]
 
 logger = logging.getLogger(__name__)
+
+
+class TerminalRooms(Protocol):
+    """The placement authority on a Hub that tracks Rooms."""
+
+    def terminal_click(
+        self, scene: SceneId, element: ElementId, session: str
+    ) -> Scope | None:
+        """Bind the terminal as it stands before the queue accepts the click."""
+        ...
+
+    def room_for(self, scope: Scope) -> str | None:
+        """Revalidate the original showing and its uninterrupted visit."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class _BoundClick:
+    rooms: TerminalRooms
+    scope: Scope
+
+    def current(self) -> bool:
+        return bool(self.rooms.room_for(self.scope))
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +59,12 @@ class PathClick:
     element_id: ElementId
     session: str
     path: str = field(repr=False)  # screen text, kept out of every log line
+    bound: _BoundClick | None = field(default=None, repr=False)
+
+    @property
+    def current(self) -> bool:
+        """Discard a click that outlived the window or its placement."""
+        return self.bound is None or self.bound.current()
 
 
 class PathOpener(Protocol):
@@ -37,6 +73,23 @@ class PathOpener(Protocol):
     def open(self, click: PathClick) -> None:
         """Take the click and return at once."""
         ...
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class PlacedPathOpener:
+    """Capture a trusted terminal context synchronously under the dispatch lock."""
+
+    rooms: TerminalRooms
+    queue: PathOpener
+
+    def open(self, click: PathClick) -> None:
+        """Queue only a terminal the placement authority can still identify."""
+        scope = self.rooms.terminal_click(
+            click.scene_id, click.element_id, click.session
+        )
+        if scope is not None:
+            self.queue.open(replace(click, bound=_BoundClick(self.rooms, scope)))
 
 
 @final

@@ -8,7 +8,11 @@ from punt_lux.client.rest_error_body import ErrorBody
 from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_reply import RestReply
 from punt_lux.wire.operations.common import OpError
-from punt_lux.wire.operations.files_results import FilesOpened
+from punt_lux.wire.operations.files_results import (
+    FilesCheckouts,
+    FilesOpened,
+    FilesScenes,
+)
 
 if TYPE_CHECKING:
     from punt_lux.client.rest_transport import HttpTransport
@@ -34,6 +38,16 @@ class _FilesRestOps:
         self._transport = transport
         self._headers = headers
         return self
+
+    def scenes(self) -> FilesScenes | OpError:
+        """Read the registered provider's live scene IDs."""
+        call = HttpCall.read("/files/scenes", self._headers)
+        return RestReply(self._transport.request(call)).read(FilesScenes)
+
+    def checkouts(self) -> FilesCheckouts | OpError:
+        """Read only the approved roots needed for the menu."""
+        call = HttpCall.read("/files/checkouts", self._headers)
+        return RestReply(self._transport.request(call)).read(FilesCheckouts)
 
     def open_files(
         self, request: OpenFilesRequest | OpError, *, scope: Scope

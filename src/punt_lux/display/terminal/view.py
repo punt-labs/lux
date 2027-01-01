@@ -150,6 +150,12 @@ class TerminalView:
         self._on_input(data)
 
     # -- frame ---------------------------------------------------------------
+    def paint_snapshot(self) -> None:
+        """Draw the latest rows without taking input, focus or resizing the PTY."""
+        self.state.update()
+        grid = CellGrid.for_current_font(imgui.get_cursor_screen_pos())
+        self._painter.paint(self.state, grid, focused=False)
+
     def render_in_child(
         self,
         str_id: str = "terminal",

@@ -1,10 +1,17 @@
-"""ShowAnsweredError — a show whose request id the Hub already answered unknown."""
+"""Refuse a show that no longer has a pending request or launch."""
 
 from __future__ import annotations
 
 from typing import ClassVar, final
 
-__all__ = ["ShowAnsweredError"]
+__all__ = ["ExpiredLaunchError", "ShowAnsweredError"]
+
+
+@final
+class ExpiredLaunchError(Exception):
+    """The click has no pending window on this connection."""
+
+    reason: ClassVar[str] = "This launch is no longer pending. Click again."
 
 
 @final

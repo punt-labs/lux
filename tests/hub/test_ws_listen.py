@@ -50,11 +50,13 @@ from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.inbox import bind_inbox, drop_session, inbox_for, offer
 from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.menu_presence import MarkMenusSink
-from punt_lux.hub.ws_listen import HubListenSession
+from punt_lux.hub.ws_listen import HubListenSession, ListenPorts
 from punt_lux.hub.ws_transport import HubListenTransport
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.kernel.connection_identity import ConnectionSeed
+from punt_lux.operations.pubsub import PubSubOperations
+from punt_lux.operations.room_requests import RoomAccess
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements.text import TextElement
@@ -67,6 +69,10 @@ from punt_lux.wire.model.messages.relay_frames import ReplyFrame
 from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.session_callback import CallbackInvocation, SessionCallback
+from punt_lux.wire.operations.pubsub import Received
+from punt_lux.wire.operations.recv_wait import RecvWait
+from tests.operations.test_pubsub_operations import _ports
+from tests.operations.test_room_access import Placement
 
 _HEADERS = {
     "X-Lux-Client-Kind": "app",
@@ -472,6 +478,28 @@ def test_a_subscribed_topics_publish_is_pushed() -> None:
         }
 
 
+def test_vox_subscription_stays_in_the_original_room() -> None:
+    wired = _wired()
+    p = Placement()
+    caller = Scope.in_process(_CONN)
+    p.seats[caller] = "blue"
+    wired.hub.restrict(RoomAccess(wired.display, p))
+    topic = Topic("music.play")
+    with wired.client.websocket_connect("/ws", headers=_HEADERS) as ws:
+        ws.receive_json()
+        ws.send_json({"kind": "subscribe", "topics": [topic]})
+        _eventually(lambda: topic in wired.hub.topics_for(_CONN))
+        assert wired.hub.publish(_CONN, topic, {"track": 1}) == 1
+        assert ws.receive_json()["payload"] == {"track": 1}
+        p.seats[caller] = "gold"
+        assert wired.hub.publish(_CONN, topic, {"track": 2}) == 0
+        del p.seats[caller]
+        assert wired.hub.publish(_CONN, topic, {"track": 3}) == 0
+        p.seats[caller] = "blue"
+        assert wired.hub.publish(_CONN, topic, {"track": 4}) == 1
+        assert ws.receive_json()["payload"] == {"track": 4}
+
+
 def test_a_non_json_frame_closes_the_connection_as_a_protocol_error(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -549,10 +577,7 @@ def _session_over(send_error: Exception) -> HubListenSession:
         _GoneWebSocket(send_error),  # type: ignore[arg-type]  # structural fake for the write path
         _CONN,
         ClientIdentity(kind="app", name="voxd", host="test-host", repo="/w/vox"),
-        hub,
-        lifecycle,
-        CallbackRouter(clients),
-        ClientCalls(),
+        ListenPorts(hub, lifecycle, CallbackRouter(clients), ClientCalls()),
     )
 
 
@@ -599,10 +624,7 @@ def test_a_peer_that_dies_before_the_handshake_leaves_no_listener() -> None:
             _GoneWebSocket(WebSocketDisconnect(code=1006)),  # type: ignore[arg-type]  # structural fake
             _CONN,
             ClientIdentity(kind="app", name="voxd", host="test-host", repo="/w/vox"),
-            hub,
-            lifecycle,
-            router,
-            ClientCalls(),
+            ListenPorts(hub, lifecycle, router, ClientCalls()),
         )
         await session.run()
 
@@ -846,10 +868,7 @@ def _listen_session(
             _GoneWebSocket(WebSocketDisconnect(code=1006)),  # type: ignore[arg-type]  # never driven
             _CONN,
             _VOX_IDENTITY,
-            hub,
-            lifecycle,
-            CallbackRouter(clients),
-            ClientCalls(),
+            ListenPorts(hub, lifecycle, CallbackRouter(clients), ClientCalls()),
         )
 
     return asyncio.run(_build())
@@ -865,18 +884,13 @@ def _agent_listen_session(
             _GoneWebSocket(WebSocketDisconnect(code=1006)),  # type: ignore[arg-type]  # never driven
             _AGENT_CONN,
             _AGENT_IDENTITY,
-            hub,
-            lifecycle,
-            CallbackRouter(clients),
-            ClientCalls(),
+            ListenPorts(hub, lifecycle, CallbackRouter(clients), ClientCalls()),
         )
 
     return asyncio.run(_build())
 
 
-def test_a_same_identity_ws_reconnect_never_lands_inside_an_open_departure_cascade() -> (  # noqa: E501
-    None
-):
+def test_ws_reconnect_never_lands_inside_an_open_departure_cascade() -> None:
     """A same-identity WS reconnect must never land inside an open cascade.
 
     Concretely: a Vox music-control listener's ``TimedReap`` races its own
@@ -1043,9 +1057,7 @@ def test_a_read_loop_frame_on_a_live_session_only_renews() -> None:
         assert rig.menus.pushes == before
 
 
-def test_a_read_loop_frame_renewing_a_lapsed_agent_marks_menus_and_restores_its_entry() -> (  # noqa: E501
-    None
-):
+def test_renewing_a_lapsed_agent_marks_menus_and_restores_its_entry() -> None:
     rig = _agent_rig()
     with rig.client.websocket_connect("/ws", headers=_AGENT_HEADERS) as ws:
         ws.receive_json()  # ready
@@ -1059,9 +1071,7 @@ def test_a_read_loop_frame_renewing_a_lapsed_agent_marks_menus_and_restores_its_
         assert rig.menus.pushes > before
 
 
-def test_a_swept_session_with_an_open_socket_is_revived_by_the_next_frame_marking_menus_and_binding_one_sink() -> (  # noqa: E501
-    None
-):
+def test_reviving_a_swept_socket_marks_menus_and_binds_one_sink() -> None:
     """D3: a swept session whose socket lingers is revived by its next frame."""
     rig = _agent_rig()
     with rig.client.websocket_connect("/ws", headers=_AGENT_HEADERS) as ws:
@@ -1388,6 +1398,28 @@ def test_an_applet_leg_is_still_asked_and_keeps_its_window_until_it_answers() ->
         assert isinstance(outcome, FrameEndRelayed), outcome
         assert wired.display.scene_roots(_GAME)
         assert wired.display.frames.owed_ends(_AGENT_CONN) == ()
+
+
+def test_unplaced_receive_claims_only_its_owed_close(agent_inbox: None) -> None:
+    wired = _wired()
+    p = Placement()
+    rooms = RoomAccess(wired.display, p)
+    owner = Scope.in_process(_AGENT_CONN)
+    ops = PubSubOperations(wired.hub, wired.lifecycle, _ports(), rooms)
+    with wired.client.websocket_connect(
+        "/ws", headers=dict(_AGENT_HEADERS), subprotocols=["lux.mcp-inbox"]
+    ) as ws:
+        ws.receive_json()
+        inbox = inbox_for(_AGENT_CONN)
+        _show_owner_window(wired)
+        inbox.put(ObserverMessage(topic="private", payload={"hidden": True}))
+        assert isinstance(wired.display.frames.end_current(_WINDOW), FrameEnded)
+        answer = asyncio.run(ops.receive(scope=owner, wait=RecvWait(0)))
+        assert isinstance(answer, Received) and answer.event
+        assert answer.event.topic == "lux.frame"
+        assert answer.event.payload["frame_id"] == "board"
+        assert not wired.display.frames.owed_ends(_AGENT_CONN)
+        assert inbox.drain()[0].topic == "private"
 
 
 def test_a_paired_window_of_a_session_with_no_inbox_goes_and_stays_owed(

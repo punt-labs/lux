@@ -94,7 +94,9 @@ class TerminalWindows:
             return
         request = self._scenes.for_session(session)
         try:
-            result = await self._clients.client().scene.show(request)
+            launch = await self._clients.launches.take(session.session)
+            with launch.serving():
+                result = await self._clients.client().scene.show(request)
         except OSError as error:
             raise self._failure("shown", session.session, str(error)) from error
         if isinstance(result, OpError):

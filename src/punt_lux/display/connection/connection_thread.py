@@ -10,6 +10,7 @@ from punt_lux.display.connection.arrivals import ConnectionsFailed
 from punt_lux.display.connection.connection_loop import ConnectionLoop
 from punt_lux.display.connection.inbox import Inbox
 from punt_lux.display.connection.loop_waker import LoopWaker
+from punt_lux.display.connection.new_clients import NewClients
 from punt_lux.display.connection.no_cross_host_leg import NoCrossHostLeg
 from punt_lux.display.connection.outbound import Stop
 from punt_lux.display.connection.outbox import Outbox
@@ -65,13 +66,14 @@ class ConnectionThread:
         self._inbox = Inbox(wake)
         self._outbox = Outbox(self._waker.poke)
         self._loop = ConnectionLoop(
-            listener=listener,
+            new_clients=NewClients(
+                listener, NoCrossHostLeg() if cross_host is None else cross_host
+            ),
             handler=handler,
             inbox=self._inbox,
             outbox=self._outbox,
             waker=self._waker,
             record_error=record_error,
-            cross_host=(NoCrossHostLeg() if cross_host is None else cross_host),
             terminal=TerminalLinks(
                 self._inbox,
                 lambda hub: handler.generation_for_hub(hub.wire_token) is not None,

@@ -7,8 +7,6 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from punt_lux.hub.frame_lifecycle import FrameLifecycle
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.kernel.connection_id import ConnectionId
@@ -37,15 +35,26 @@ class OutsideClients:
         """Bind the first explicitly placed window with no terminal parent."""
         if not decision.user_placed or self._frames.presentation_for(scene).origin:
             return
-        owner = ConnectionScopedId.from_composed(frame).connection_id
-        client = self._clients.live_sessions().get(owner)
-        if not client or not client.identity:
+        try:
+            owner = ConnectionScopedId.from_composed(frame).connection_id
+        except ValueError:
+            # The Hub's unscoped reports are output only.
             return
-        if client.identity.kind in ("cli", "mcp-session") and not self.window(owner):
+        # A detached showing can outlast a CLI lease. Keep the decision for
+        # that showing; only a live, eligible client may use it as a seat.
+        if not self._held(owner):
             self._anchors[owner] = frame, decision.generation
 
     def window(self, owner: ConnectionId) -> str:
-        """Keep the user's decision for the showing, even across a session lapse."""
+        """Return the window only to its live outside client."""
+        client = self._clients.live_sessions().get(owner)
+        if not client or not client.identity:
+            return ""
+        if client.identity.kind not in ("cli", "mcp-session"):
+            return ""
+        return self._held(owner)
+
+    def _held(self, owner: ConnectionId) -> str:
         if owner not in self._anchors:
             return ""
         frame, generation = self._anchors[owner]
@@ -56,12 +65,6 @@ class OutsideClients:
         del self._anchors[owner]
         return ""
 
-    def names(self, room: str, lookup: Callable[[str], str | None]) -> list[str]:
-        """List the outside clients placed in this Room, dropping stale bindings."""
-        names: list[str] = []
-        for owner in self._anchors.keys() & self._clients.live_sessions().keys():
-            if lookup(self.window(owner)) == room:
-                identity = self._clients.identity_of(owner)
-                if identity:
-                    names.append(identity.name)
-        return names
+    def anchors(self, owner: ConnectionId, frame: str) -> bool:
+        """Check a known live showing without another walk over the scene store."""
+        return self._anchors.get(owner) == (frame, self._frames.generation_of(frame))

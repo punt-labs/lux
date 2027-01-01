@@ -7,8 +7,24 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from punt_lux.wire.operations import Ok, OpError, Scope
     from punt_lux.wire.operations.frame_end import FrameEndResult
+    from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
 
-__all__ = ["FrameOps"]
+__all__ = ["FrameClientOps", "FrameOps", "FrameReadOps"]
+
+
+@runtime_checkable
+class FrameReadOps(Protocol):
+    """Local Room reads available independently of frame management."""
+
+    def list_frames(self, *, scope: Scope) -> RoomFrames | OpError:
+        """Read local Room frame summaries."""
+        ...
+
+    def inspect_frame(
+        self, frame_id: str, *, scope: Scope
+    ) -> FrameInspection | OpError:
+        """Read the public content of a local Room frame."""
+        ...
 
 
 @runtime_checkable
@@ -39,3 +55,7 @@ class FrameOps(Protocol):
         the caller. Reading settles the request, so the answer is given once.
         """
         ...
+
+
+class FrameClientOps(FrameOps, FrameReadOps, Protocol):
+    """All frame operations used by the Python client."""

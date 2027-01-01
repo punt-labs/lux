@@ -48,6 +48,7 @@ class _Hub:
             OperationsDeps(
                 self.factory.display,
                 self.replicator,
+                rooms="pre_cutover",
                 lifecycle=self.factory.lifecycle,
                 clients=clients,
                 hub=Hub(),

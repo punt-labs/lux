@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.files.rig import FilesRig
+from tests.files.rig import FilesRig, FilesRoom
 from tests.files.supervisor_rig import SupervisorRig
 from tests.live_luxd import running_luxd, until
 
@@ -38,7 +38,7 @@ def _unit(home: Path) -> Path:
 
 
 def test_install_restart_and_uninstall_against_a_running_hub(home: Path) -> None:
-    with running_luxd() as port:
+    with running_luxd() as port, FilesRoom.placed():
         files = FilesRig(home, port)
         files.enable()
         supervisor = SupervisorRig(home)
@@ -47,7 +47,7 @@ def test_install_restart_and_uninstall_against_a_running_hub(home: Path) -> None
             assert said.returncode == 0, said.stderr
             assert "lux-files running." in said.stdout
             assert _unit(home).exists()
-            until(files.has_entry)
+            files.wait_for_entry()
             files.choose_entry()
             until(lambda: files.scene() is not None)
 
@@ -56,7 +56,7 @@ def test_install_restart_and_uninstall_against_a_running_hub(home: Path) -> None
             assert said.returncode == 0, said.stderr
             assert said.stdout == "lux-files restarted.\n"
             until(lambda: supervisor.builds_run[-1] == "second")
-            until(files.has_entry)
+            files.wait_for_entry()
             assert files.scene() is not None
 
             said = supervisor.run("uninstall")
@@ -163,7 +163,7 @@ def test_help_keeps_the_installers_verb_to_itself(
 
 
 def test_uninstall_without_a_hub_can_be_finished_later(home: Path) -> None:
-    with running_luxd() as port:
+    with running_luxd() as port, FilesRoom.placed():
         files = FilesRig(home, port)
         files.enable()
         supervisor = SupervisorRig(home)
@@ -196,10 +196,10 @@ def test_files_waits_for_a_hub_that_is_not_up_yet(
     files.enable()
     assert supervisor.run("install").returncode == 0
 
-    with running_luxd() as port:
+    with running_luxd() as port, FilesRoom.placed():
         assert supervisor.is_running
         files.join(port)
-        until(files.has_entry)
+        files.wait_for_entry()
 
 
 def test_status_counts_repositories_or_says_how_one_gets_added(
@@ -221,7 +221,7 @@ def test_status_counts_repositories_or_says_how_one_gets_added(
 def test_uninstall_with_a_bad_checkout_list_still_reaches_the_hub(
     home: Path, damage: str | None
 ) -> None:
-    with running_luxd() as port:
+    with running_luxd() as port, FilesRoom.placed():
         files = FilesRig(home, port)
         files.enable()
         supervisor = SupervisorRig(home)

@@ -13,6 +13,21 @@
   and rejects unconfirmed or conflicting placement records.
 - Hub/Display protocol **0.21** requires matching Hub and Display builds
   across hosts. Unreleased; no deployment or release is included.
+- Publish a passive dock report from cron with `lux scene show NAME --from FILE`
+  outside a Lux terminal. A private receipt per name and `LUX_REPORT_PROFILE`
+  lets each update renew the report for 72 hours. After closure or expiry, use
+  `lux scene resubmit NAME --from FILE` to publish again. Reports accept text,
+  tables and groups and grant no reads or interactive actions.
+- Control Room sharing on an enrolled Hub with `lux hub mesh on`, `off`
+  and `status`. The Display introduces consenting Hubs over mutual TLS.
+  Each Hub keeps its layout's roster when the Display closes.
+- Share immutable Room notes through `lux board`, MCP, REST and Python.
+  Read bounded pages with the Display closed. Direct peers repair missing
+  entries after an outage, preserving authors and reporting incomplete coverage.
+- `lux frame ls` and `lux frame inspect ID` read the current Room's frames and
+  their public contents as JSON, including minimized output. The same reads
+  are available through MCP, REST and Python. Passive reports keep their
+  original publisher attribution across refreshes and Hub restarts.
 - Add `--install` to `lux-trust accept --ssh` to install Lux on a clean
   SSH-ready host before pairing. Existing Lux installs are not upgraded.
 - Pair a remote Hub from the Display with `lux-trust accept --ssh`: no
@@ -188,6 +203,10 @@
   and find them beside the document (`sources.base`).
 
 ### Changed
+
+- `frame_ls` and `GET /display/frames` restrict listings to the caller's local
+  Room. Use the listing's read-only IDs for inspection. To end your frame,
+  use the name you gave it.
 
 - Lux no longer adds rules that make Claude Code ask before turning Lux on or
   off, for you or for an agent. `lux enable` and `lux disable` remove the old

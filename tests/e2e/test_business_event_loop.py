@@ -79,7 +79,7 @@ def test_a_stale_dialog_close_is_dropped(loop_env: LoopHarness) -> None:
             element_id=scenario.target_element_id,
             action=scenario.target_element_id,
             event_kind="dialog_closed",
-            scene_id=scenario.scene_id,
+            scene_id=agent.scoped(scenario.scene_id),
             value=showing + 1,
         )
     )
@@ -122,7 +122,7 @@ def test_a_dialog_shown_again_before_its_close_lands_stays_open(
     replica = loop_env.rig.resolve_replica(scenario.target_element_id)
     assert isinstance(replica, DialogElement)
     assert replica.generation > closed
-    assert hub_display.scene_roots(SceneId(scenario.scene_id))
+    assert hub_display.scene_roots(agent.scoped(scenario.scene_id))
     assert agent.drain() == ()
     assert recorder.fire_count == 0
 
@@ -171,7 +171,7 @@ def test_malformed_invocation_is_denied(
             element_id=scenario.target_element_id,
             action=scenario.target_element_id,
             event_kind=event_kind,
-            scene_id=scene_id,
+            scene_id=agent.scoped(scene_id) if scene_id is not None else None,
             value=value,
         )
     )
@@ -197,7 +197,7 @@ def test_unresolved_element_is_denied(loop_env: LoopHarness) -> None:
             element_id="ghost-element",
             action="ghost-element",
             event_kind="button_clicked",
-            scene_id=scenario.scene_id,
+            scene_id=agent.scoped(scenario.scene_id),
             value=True,
         )
     )
@@ -226,7 +226,7 @@ def test_non_abc_resolved_element_is_denied(loop_env: LoopHarness) -> None:
             element_id="legacy-sep",
             action="legacy-sep",
             event_kind="button_clicked",
-            scene_id=scenario.scene_id,
+            scene_id=agent.scoped(scenario.scene_id),
             value=True,
         )
     )
@@ -252,7 +252,7 @@ def test_replayed_invocation_double_fires(loop_env: LoopHarness) -> None:
         element_id=scenario.target_element_id,
         action=scenario.target_element_id,
         event_kind="button_clicked",
-        scene_id=scenario.scene_id,
+        scene_id=agent.scoped(scenario.scene_id),
         value=True,
     )
 

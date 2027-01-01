@@ -24,6 +24,7 @@ class MenuHandlers:
     emit: EmitEvent
     raise_frame: RaiseFrame
     hub: HubId
+    click_room: Callable[[], str] = str
 
 
 @dataclass(frozen=True, slots=True)

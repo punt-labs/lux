@@ -32,7 +32,19 @@ class RoomVisits:
 
     def revision(self, scope: Scope, window: str) -> int:
         """Return a stable number for one caller's uninterrupted visit."""
-        key = scope.connection_id, scope.origin.session
+        # Service windows share a listener, but a move or close invalidates
+        # only events from that particular showing. A composed window id can
+        # never collide with a terminal id.
+        return self._revision(
+            scope, window, window if scope.files_session else scope.origin.session
+        )
+
+    def click_revision(self, scope: Scope, window: str) -> int:
+        """Bind a terminal action to the clicked frame, even with two views."""
+        return self._revision(scope, window, window)
+
+    def _revision(self, scope: Scope, window: str, source: str) -> int:
+        key = scope.connection_id, source
         held = self._live.get(key)
         if held and held[0] == window:
             return held[1]
