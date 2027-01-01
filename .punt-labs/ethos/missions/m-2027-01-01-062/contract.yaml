@@ -1,0 +1,57 @@
+mission_id: m-2027-01-01-062
+status: closed
+type: implement
+created_at: "2027-01-01T16:54:34Z"
+updated_at: "2027-01-01T18:54:15Z"
+closed_at: "2027-01-01T18:54:15Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2027-01-01T16:54:34Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    ticket: PL-2930
+write_set:
+    - src/punt_lux/trust/
+    - src/punt_lux/hub/hub_command.py
+    - tests/trust/
+    - docs/guide-remote-display.md
+    - DESIGN.md
+success_criteria:
+    - A test reproducing the missing hub.key start failure fails on unfixed code and passes after; both outputs recorded in the commit
+    - An enrolled or joined Hub never falls back to the local socket, proven by tests
+    - run_hub_command with a Display machine's folder starts serving with no remote display
+    - make check and make test-integration exit 0 with output saved under .tmp/
+    - No ratchet regression and no suppression
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: fb7bb5c256dc31b5295a1f3001258902
+          round: 1
+          created_at: "2027-01-01T18:25:09Z"
+          author: claude
+          recommendation: continue
+context: |-
+    Work in the worktree <repo>/.claude/worktrees/pl-2930 (branch fix/pl-2930-hub-starts-after-pairing).
+
+    PROBLEM. `lux-trust accept` on the Display's machine writes display.json (the address the Display listens on), display.pem and display.key. When no loopback.json exists, DisplayTlsSettings.from_args(role="hub") reads that same display.json as the address the Hub must dial, needs hub.pem and hub.key, and luxd-hub exits 2 at every start: "cannot read --display-tls-key .../hub.key: No such file or directory". Seen on a real machine on 2027-01-01 after a reboot.
+
+    INVARIANTS.
+    1. role="hub", no explicit flags, no loopback.json, display.json present, display.key present, hub.key absent: this is the Display's own machine and its Hub was never enrolled. from_args returns None, so the Hub uses the local Unix socket (the legacy path DES-179 keeps).
+    2. A joined Hub machine (display.json, no display.key) whose hub.key is missing still fails with the error naming hub.key. An enrolled Hub (hub.key present) never falls back to the socket, whatever else is in the folder, including a missing hub.pem or an unreachable Display.
+    3. loopback.json still comes first and keeps its present errors. Explicit flags still win. The Display role is unchanged. Malformed display.json is still reported.
+    4. Only file existence is inspected; no key content is read or logged. A permission error while checking is reported, not read as absence.
+
+    ADRs that bound this: DES-090, DES-174, DES-179, DES-180. This builds on DES-179 and supersedes none. Add one or two sentences to DES-179's "Implementation on main" paragraph. Mention it in the guide only if the guide would otherwise be wrong.
+
+    TEST FIRST. The first test must fail on unfixed code with the error above; record failing and passing output in the commit message. Cover invariants 1 to 4, and drive luxd-hub's real command line (run_hub_command) for case 1 from a test in tests/trust/. Extend the two-machine acceptance test with a Display machine that has no loopback enrollment if the lux-trust binary can be built (`make go-build`).
+
+    OO rules: PY-OO-5 (behaviour lives on the class that owns the data), Literal over str, fewer Optionals, PY-CC-1. Before: a module-level `_is_display_machine(path)` reading a folder. After: a method on the class that owns the trust folder.
+
+    The leader writes CHANGELOG.md and runs the ratchet update targets; do neither.
