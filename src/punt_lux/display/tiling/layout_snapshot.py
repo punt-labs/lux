@@ -7,6 +7,7 @@ keyed by the id.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal, Self, final
 from uuid import uuid4
@@ -134,6 +135,10 @@ class LayoutSnapshot:
     current: int
     rooms: tuple[SavedRoom, ...]
     places: tuple[AbsentPlace, ...]  # oldest first
+    # This callback is supplied by the file reader, never deserialized.
+    confirmed: Callable[[PlaceKey, tuple[str, bool, bool]], str] = field(
+        default=lambda _place, _assignment: "", compare=False, repr=False
+    )
 
     def to_dict(self) -> dict[str, object]:
         """Return the file's form."""
@@ -196,6 +201,11 @@ class LayoutSnapshot:
             ),
         )
 
+    @property
+    def ambiguous(self) -> bool:
+        """Return whether more than one window claims a durable placement key."""
+        return len({p.place for p in self.places}) != len(self.places)
+
     def _require_known_rooms(self) -> None:
         """Refuse a current Room that cannot be, or a place in a Room not saved.
 
@@ -210,6 +220,8 @@ class LayoutSnapshot:
             raise ValueError(msg)
 
     def _require_unique(self, ids: set[str]) -> None:
+        if self.ambiguous:
+            raise ValueError("duplicate placement key")
         numbers = {room.number for room in self.rooms}
         if "" in ids or len(ids) != len(self.rooms) or len(numbers) != len(self.rooms):
             raise ValueError("empty or duplicate room identity or number")

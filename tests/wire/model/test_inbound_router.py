@@ -61,6 +61,21 @@ def _click(
 
 
 class TestInteractions:
+    def test_queued_placement_carries_the_receiving_dial(
+        self, generation: DialGeneration
+    ) -> None:
+        handlers = InteractionHandlers()
+        seen: list[str] = []
+        handlers.set_fallback(lambda msg: seen.append(msg.received_on))
+        router = InboundRouter(handlers)
+        forged = _click(action="room_placement").to_dict() | {"received_on": "forged"}
+        msg = RemoteEventHandlerInvocation.from_dict(forged)
+        assert not msg.received_on
+        router.route(generation, msg, inline=True)
+        assert not seen
+        router.run_held()
+        assert seen == [generation.connection_id]
+
     def test_an_interaction_is_answered_by_the_handlers_it_was_given(
         self, generation: DialGeneration
     ) -> None:

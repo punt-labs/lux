@@ -247,8 +247,10 @@ def test_changes_that_keep_coming_are_written_once_they_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writes: list[object] = []
+    write = RoomsFile.write
 
-    def count(_file: RoomsFile, held: object) -> None:
+    def count(file: RoomsFile, held: dict[str, object]) -> None:
+        write(file, held)
         writes.append(held)
 
     monkeypatch.setattr(RoomsFile, "write", count)

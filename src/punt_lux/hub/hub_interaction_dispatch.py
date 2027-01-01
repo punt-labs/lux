@@ -72,10 +72,17 @@ class HubInteractionDispatch:
         try:
             placement = RoomPlacement.model_validate(msg.value)
         except ValidationError:
-            logger.warning("Ignored malformed Display placement")
+            hub_display.rooms.malformed(msg.received_on)
+            logger.warning(
+                "Invalid Display placement; reconnect to restore Room access"
+            )
             return
         if msg.scene_id:
-            hub_display.rooms.receive(msg.element_id, msg.scene_id, placement)
+            hub_display.rooms.receive(
+                msg.element_id, msg.scene_id, placement, received_on=msg.received_on
+            )
+        else:
+            hub_display.rooms.malformed(msg.received_on)
 
     @staticmethod
     def _end_frame(msg: RemoteEventHandlerInvocation) -> None:

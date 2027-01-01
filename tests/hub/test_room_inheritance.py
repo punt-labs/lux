@@ -34,6 +34,7 @@ def test_new_child_inherits_an_explicit_placement_once() -> None:
     window = show("writer")
     original = RoomPlacement(
         generation=frames.generation_of(window),
+        layout_id="d" * 32,
         serial=1,
         room=blue,
         minimized=False,

@@ -10,7 +10,7 @@ from punt_lux.display.tiling.layout_snapshot import AbsentPlace, LayoutSnapshot
 from punt_lux.display.tiling.place_key import PlaceKey
 
 if TYPE_CHECKING:
-    from collections.abc import Container, Sequence
+    from collections.abc import Callable, Container, Sequence
 
     from punt_lux.display.tiling.floating_frames import FloatingFrames
     from punt_lux.display.tiling.focus_ring import FocusRing
@@ -37,12 +37,14 @@ class PlaceMemory:
     _docked: tuple[HubScopedKey, ...]  # in the dock at the last pass
     _homes: dict[PlaceKey, str]
     _manual: set[PlaceKey]
+    _confirmed: Callable[[PlaceKey, tuple[str, bool, bool]], str]
     _dock_order: list[PlaceKey]  # docked frames, here or away, left to right
     # By Room id, the absent frame that takes the selection when it returns.
     _awaited: dict[str, PlaceKey]
     __slots__ = (
         "_absent",
         "_awaited",
+        "_confirmed",
         "_dock_order",
         "_docked",
         "_floats",
@@ -61,6 +63,7 @@ class PlaceMemory:
         self._docked = ()
         self._homes = {}
         self._manual = set()
+        self._confirmed = lambda _key, _assignment: ""
         self._dock_order = []
         self._awaited = {}
         return self
@@ -87,6 +90,12 @@ class PlaceMemory:
     def user_placed(self, frame: HubScopedKey) -> bool:
         """Return whether the user has directed this window's placement."""
         return PlaceKey.of(frame) in self._manual
+
+    def layout_for(self, frame: HubScopedKey, *, docked: bool) -> str:
+        """Confirm placement against the file restored by this Display."""
+        return self._confirmed(
+            PlaceKey.of(frame), (self.assigned(frame), docked, self.user_placed(frame))
+        )
 
     @property
     def docked(self) -> tuple[HubScopedKey, ...]:
@@ -218,6 +227,7 @@ class PlaceMemory:
     def restore(self, saved: LayoutSnapshot) -> None:
         """Take a saved arrangement, every frame in it away."""
         saved = saved.permanent_ids()
+        self._confirmed = saved.confirmed
         for entry in saved.rooms:
             room = self._rooms.adopt(entry)
             for chosen in entry.selected[:1]:

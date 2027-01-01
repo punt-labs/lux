@@ -433,6 +433,8 @@ class HubDisplay:
             with self._updates.replacing(scene_id, presentation.title or ""):
                 self.replace_scene(scope, scene_id, roots)
                 self._frame_lifecycle.present(scene_id, framed, ttl_seconds)
+                if framed.initial_room:
+                    self._rooms.inherit(framed.frame_id, framed.initial_room)
             # A session with an inbox may also hold a leg that is asked, and that
             # leg's loss scheduled a removal this show calls off.
             if told_by_inbox:

@@ -46,6 +46,10 @@ class RoomVisits:
             if frame == window:
                 del self._live[key]
 
+    def clear(self) -> None:
+        """Invalidate every stay without ever reusing a revision."""
+        self._live.clear()
+
     def disconnect(self, owner: ConnectionId) -> None:
         """Retire calls by this connection and calls relying on its windows."""
         prefix = f"{owner}{ID_SEPARATOR}"

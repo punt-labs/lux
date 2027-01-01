@@ -7,6 +7,19 @@ from punt_lux.wire.model.elements.terminal import TerminalElement
 from tests.display.test_frame_origin_rooms import _HUB, _SESSION, _Desk
 
 
+def test_reconnect_confirms_unchanged_nonterminal_for_new_dial() -> None:
+    desk = _Desk()
+    desk.send("panel", origin=_SESSION)
+    held = desk.scenes.frame("panel", _HUB)
+    assert held
+    scene = held.scenes[held.scene_order[0]]
+    before = len(desk.events)
+    desk.scenes.handle_framed_scene(scene, owner_fd=2, hub=_HUB)
+    desk.render()
+    assert len(desk.events) == before + 1
+    assert desk.events[-1].element_id == "panel"
+
+
 def test_disconnect_sends_only_latest_room_on_return() -> None:
     desk = _Desk()
     (original,) = desk.events

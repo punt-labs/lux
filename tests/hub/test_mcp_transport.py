@@ -90,7 +90,9 @@ _EXPECTED_TOOLS = frozenset(
 @contextmanager
 def _running_luxd() -> Generator[int]:
     """Serve the assembled app on an ephemeral loopback port; yield the port."""
-    config = uvicorn.Config(build_app(), host="127.0.0.1", port=0, log_level="warning")
+    config = uvicorn.Config(
+        build_app(), host="127.0.0.1", port=0, log_level="warning", proxy_headers=False
+    )
     server = uvicorn.Server(config)
     thread = threading.Thread(target=lambda: anyio.run(server.serve), daemon=True)
     thread.start()

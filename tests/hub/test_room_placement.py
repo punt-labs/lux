@@ -13,6 +13,7 @@ from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_headers import ClientHeaders
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
+from punt_lux.wire.model.room_placement import RoomPlacement
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
 from tests.rest._fakes import DEFAULT_CONNECTION, SilentListener, make_client
@@ -23,6 +24,75 @@ if TYPE_CHECKING:
 SESSION = "0a1b2c3d.1"
 BLUE = "a" * 32
 GOLD = "b" * 32
+
+
+def test_two_live_helpers_claiming_one_terminal_withdraw_its_seat() -> None:
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    client = make_client(factory=factory)
+    rooms = factory.display.rooms
+    headers = {TerminalOrigin.HEADER: SESSION}
+    scope = Scope.in_process(DEFAULT_CONNECTION).from_terminal(TerminalOrigin(SESSION))
+    name = "terminal-" + SESSION
+
+    def claim(host: str, room: str) -> None:
+        identity = ClientIdentity.terminal_daemon(30).model_copy(update={"host": host})
+        helper = make_client(factory=factory, identity=ClientHeaders.to_wire(identity))
+        assert helper.put(
+            "/scenes/" + name,
+            json={
+                "scene_id": name,
+                "elements": [{"kind": "terminal", "id": "shell", "session": SESSION}],
+            },
+        ).is_success
+        frame = f"{identity.connection_id}\x1f{name}"
+        assert rooms.receive(
+            frame,
+            frame,
+            RoomPlacement(
+                room=room,
+                layout_id="c" * 32,
+                generation=factory.display.frames.generation_of(frame),
+                minimized=False,
+                serial=1,
+            ),
+        )
+
+    claim("one", BLUE)
+    assert client.get("/room", headers=headers).json()["room_id"] == BLUE
+    before = rooms.revision_for(scope)
+    # An unrelated panel may use a terminal-like local name. It cannot
+    # interrupt a writer in another connection's terminal.
+    assert client.put(
+        "/scenes/" + name,
+        json={
+            "scene_id": name,
+            "elements": [{"kind": "text", "id": "t", "content": "panel"}],
+        },
+    ).is_success
+    panel = f"{DEFAULT_CONNECTION}\x1f{name}"
+    assert rooms.receive(
+        panel,
+        panel,
+        RoomPlacement(
+            room=BLUE,
+            layout_id="c" * 32,
+            generation=factory.display.frames.generation_of(panel),
+            minimized=False,
+            serial=1,
+        ),
+    )
+    assert rooms.revision_for(scope) == before
+    claim("two", GOLD)
+    assert client.get("/room", headers=headers).json() == {"room_id": None, "local": []}
+    with rooms.hold(scope) as seat:
+        assert seat is None
+    factory.lifecycle.depart(
+        ClientIdentity.terminal_daemon(30)
+        .model_copy(update={"host": "two"})
+        .connection_id
+    )
+    assert rooms.room_for(scope) == BLUE
+    assert rooms.revision_for(scope) > before
 
 
 def test_status_without_scenes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -55,6 +125,7 @@ def test_status_without_scenes(monkeypatch: pytest.MonkeyPatch) -> None:
             action="room_placement",
             value={
                 "room": room,
+                "layout_id": "d" * 32,
                 "generation": generation.model_dump(),
                 "serial": serial,
                 "minimized": not room,

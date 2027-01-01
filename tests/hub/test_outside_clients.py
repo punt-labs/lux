@@ -38,6 +38,7 @@ def test_only_user_placement_can_seat_an_outside_client() -> None:
             str(sid),
             RoomPlacement(
                 generation=generation,
+                layout_id="d" * 32,
                 serial=serial,
                 room=BLUE,
                 minimized=minimized,
@@ -81,6 +82,7 @@ def test_service_windows_do_not_seat_the_background_helper() -> None:
     for frame, room in ((left, BLUE), (right, "b" * 32)):
         decision = RoomPlacement(
             generation=factory.display.frames.generation_of(frame),
+            layout_id="d" * 32,
             serial=1,
             room=room,
             minimized=False,

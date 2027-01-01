@@ -13,7 +13,11 @@ from punt_lux.wire.model.room_placement import RoomPlacement
 def test_placement_codec_and_order() -> None:
     generation = FrameGeneration(boot="b", serial=1)
     placement = RoomPlacement(
-        generation=generation, serial=4, room="a" * 32, minimized=False
+        generation=generation,
+        serial=4,
+        room="a" * 32,
+        layout_id="d" * 32,
+        minimized=False,
     )
     event = placement.event("frame", "scene", "hub")
     wire = RemoteEventHandlerInvocation.from_dict(event.to_dict())
@@ -26,6 +30,7 @@ def test_placement_codec_and_order() -> None:
     assert not placement.supersedes(placement.model_copy(update={"serial": 5}))
     for invalid in (
         {"room": "1"},
+        {"layout_id": "a-b"},
         {"serial": True},
         {"serial": 0},
         {"minimized": "true"},

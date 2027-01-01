@@ -123,7 +123,9 @@ class ClientRegistry:
         dispatch is wired once, as the client is made.
         """
         if self._client is None:
-            self._client = DisplayLink(self._route)
+            self._client = DisplayLink(
+                self._route, connected=hub_display.rooms.connected
+            )
             self._client.events.set_fallback_handler(HubInteractionDispatch.dispatch)
         return self._client
 

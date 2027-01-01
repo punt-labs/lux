@@ -16,6 +16,7 @@ class RoomPlacement(BaseModel):
     generation: FrameGeneration
     serial: int = Field(gt=0)
     room: str = Field(pattern=r"^([0-9a-f]{32})?$")
+    layout_id: str = Field(default="", pattern=r"^([0-9a-f]{32})?$")
     minimized: bool
     user_placed: bool = False
 
@@ -27,6 +28,14 @@ class RoomPlacement(BaseModel):
             self.generation == generation
             and self.room == room
             and self.minimized == minimized
+        )
+
+    def conflicts_with(self, prior: RoomPlacement | None) -> bool:
+        """Reject two distinct decisions claiming the same showing and serial."""
+        return (
+            prior is not None
+            and (self.generation, self.serial) == (prior.generation, prior.serial)
+            and prior != self
         )
 
     def supersedes(self, prior: RoomPlacement | None) -> bool:

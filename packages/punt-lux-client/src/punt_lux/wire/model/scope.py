@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Literal, Self, get_args
+from typing import TYPE_CHECKING, Literal, Self, get_args
 
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.terminal_origin import TerminalOrigin
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 __all__ = ["Provenance", "Scope"]
 
@@ -37,6 +40,10 @@ class Scope:
     client_host: ClientHost = field(compare=False)
     provenance: Provenance = field(compare=False)
     origin: TerminalOrigin = field(compare=False, default_factory=TerminalOrigin.none)
+    # Transport metadata only, never taken from a request header or body.
+    socket_pair: tuple[int, str, int] | None = field(
+        default=None, compare=False, repr=False
+    )
 
     def __post_init__(self) -> None:
         if self.provenance not in get_args(Provenance):
@@ -78,6 +85,17 @@ class Scope:
     def from_terminal(self, origin: TerminalOrigin) -> Self:
         """Return this scope as contacted from the terminal ``origin``."""
         return replace(self, origin=origin)
+
+    def from_socket(self, transport: Mapping[str, object]) -> Self:
+        """Bind both endpoints of this HTTP request, independent of the session."""
+        match transport:
+            case {
+                "client": (str(host), int(port)),
+                "server": (str(local), int(listener)),
+            } if host == self.client_host.address:
+                return replace(self, socket_pair=(port, local, listener))
+            case _:
+                return replace(self, socket_pair=None)
 
     @property
     def is_contact(self) -> bool:

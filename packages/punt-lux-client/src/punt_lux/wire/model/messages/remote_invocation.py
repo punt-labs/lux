@@ -49,6 +49,8 @@ class RemoteEventHandlerInvocation:
     # wire_token its menu came from, so delivery names its target fd instead
     # of broadcasting. Never serialized -- absent below, Hub side unread.
     hub_token: str | None = None
+    # Hub-local receipt metadata. Never serialized or accepted from a sender.
+    received_on: str = field(default="", repr=False, compare=False)
 
     @property
     def is_placement(self) -> bool:
