@@ -23,7 +23,7 @@ class OutsideClients:
 
     _frames: FrameLifecycle
     _clients: HubClientRegistry
-    _anchors: dict[ConnectionId, tuple[str, FrameGeneration, float]]
+    _anchors: dict[ConnectionId, tuple[str, FrameGeneration]]
     __slots__ = ("_anchors", "_clients", "_frames")
 
     def __new__(cls, frames: FrameLifecycle, clients: HubClientRegistry) -> Self:
@@ -42,19 +42,15 @@ class OutsideClients:
         if not client or not client.identity:
             return
         if client.identity.kind in ("cli", "mcp-session") and not self.window(owner):
-            self._anchors[owner] = frame, decision.generation, client.connected_at
+            self._anchors[owner] = frame, decision.generation
 
     def window(self, owner: ConnectionId) -> str:
-        """Return the live anchor, empty after departure, close or replacement."""
+        """Keep the user's decision for the showing, even across a session lapse."""
         if owner not in self._anchors:
             return ""
-        frame, generation, start = self._anchors[owner]
-        client = self._clients.live_sessions().get(owner)
-        if (
-            client
-            and client.connected_at == start
-            and self._frames.generation_of(frame) == generation
-            and self._frames.has_content(frame)
+        frame, generation = self._anchors[owner]
+        if self._frames.generation_of(frame) == generation and self._frames.has_content(
+            frame
         ):
             return frame
         del self._anchors[owner]
@@ -63,7 +59,7 @@ class OutsideClients:
     def names(self, room: str, lookup: Callable[[str], str | None]) -> list[str]:
         """List the outside clients placed in this Room, dropping stale bindings."""
         names: list[str] = []
-        for owner in tuple(self._anchors):
+        for owner in self._anchors.keys() & self._clients.live_sessions().keys():
             if lookup(self.window(owner)) == room:
                 identity = self._clients.identity_of(owner)
                 if identity:

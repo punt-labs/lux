@@ -9862,9 +9862,9 @@
   "src/punt_lux/display/replica/offline_ends.py": {
     "encapsulation_ratio": 1.0,
     "max_params": 2.0,
-    "max_complexity": 6.0,
-    "complexity_excess": 0.72,
-    "module_size": 138.0,
+    "max_complexity": 8.0,
+    "complexity_excess": 2.78,
+    "module_size": 144.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -10294,7 +10294,7 @@
     "max_params": 2.0,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 143.0,
+    "module_size": 160.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -12983,8 +12983,8 @@
     "encapsulation_ratio": 1.0,
     "max_params": 3.0,
     "max_complexity": 7.0,
-    "complexity_excess": 3.0,
-    "module_size": 54.0,
+    "complexity_excess": 2.0,
+    "module_size": 50.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

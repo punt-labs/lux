@@ -64,21 +64,23 @@ class OfflineEnds:
     """Keep desired absence until the owner's empty scene acknowledges removal."""
 
     _closed: set[ClosedShell]
-    _sent: dict[ClosedShell, FrameGeneration]
+    _sent: dict[ClosedShell, tuple[FrameGeneration, SaveRetry]]
     _file: RoomsFile | None
     _report: ErrorRecorder
     _retry: SaveRetry
     _loaded: bool
-    __slots__ = ("_closed", "_file", "_loaded", "_report", "_retry", "_sent")
+    _clock: Callable[[], float]
+    __slots__ = ("_clock", "_closed", "_file", "_loaded", "_report", "_retry", "_sent")
 
-    def __new__(cls) -> Self:
+    def __new__(cls, clock: Callable[[], float] = time.monotonic) -> Self:
         self = super().__new__(cls)
         self._closed = set()
         self._sent = {}
         self._file = None
         self._loaded = False
         self._report = lambda _severity, _message, _context: None
-        self._retry = SaveRetry(time.monotonic)
+        self._clock = clock
+        self._retry = SaveRetry(clock)
         return self
 
     def start(self, report: ErrorRecorder) -> None:
@@ -149,21 +151,30 @@ class OfflineEnds:
     def reconcile(
         self, frame: Frame, emit: Callable[[RemoteEventHandlerInvocation], None]
     ) -> bool:
-        """Send one end per returning showing; never forward input or launch a shell."""
+        """Reconcile desired absence until the same shell's owner removes it.
+
+        The Hub coalesces in-flight requests for a showing. The terminal
+        helper's end is idempotent for one daemon session; input and launcher
+        actions never enter this retry path.
+        """
         if not self._closed:
             return False
         shell = ClosedShell.of(frame)
         if shell is None or shell not in self._closed:
             return False
         generation = frame.scenes[frame.frame_id].frame_generation
-        if self._sent.get(shell) != generation:
+        prior = self._sent.get(shell)
+        if not prior or prior[0] != generation:
+            self._sent[shell] = generation, SaveRetry(self._clock)
+        retry = self._sent[shell][1]
+        if not retry.is_owed or retry.is_due:
             emit(shell.request(frame))
-            self._sent[shell] = generation
+            retry.failed()
         return True
 
     def removed(self, key: HubScopedKey, msg: SceneMessage) -> None:
         """Retire only a request answered by its own showing."""
-        for shell, generation in tuple(self._sent.items()):
+        for shell, (generation, _) in tuple(self._sent.items()):
             if (key.hub.hostname, key.local, msg.frame_generation) == (
                 shell.host,
                 shell.window,

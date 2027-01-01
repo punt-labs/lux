@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
@@ -64,6 +65,52 @@ def test_what_is_held_is_read_back(tmp_path: Path) -> None:
     path = tmp_path / "rooms.json"
     kept(path, Errors(), content(current=3))
     assert SavedRooms().open(RoomsFile(path), Errors()) == content(current=3)
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_layout_id_exists_before_first_change_and_survives_restart(
+    tmp_path: Path, legacy: bool
+) -> None:
+    path = tmp_path / "rooms.json"
+    if legacy:
+        RoomsFile(path).write(content().to_dict() | {"additional": 42})
+    saved = opened(path, Errors())
+    initial = json.loads(path.read_text())
+    ident = initial["layout_id"]
+    assert UUID(ident).hex == ident
+    assert UUID(ident).version == 4
+    if legacy:
+        assert initial["additional"] == 42
+    saved.hold(content(2))
+    saved.save_owed()
+    opened(path, Errors())
+    assert json.loads(path.read_text())["layout_id"] == ident
+    other = tmp_path / "other.json"
+    opened(other, Errors())
+    assert json.loads(other.read_text())["layout_id"] != ident
+
+
+def test_a_failed_first_identity_write_retries_the_same_uuid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "rooms.json"
+    errors, clock = Errors(), Clock()
+    attempts: list[object] = []
+    original = RoomsFile.write
+
+    def write(file: RoomsFile, held: dict[str, object]) -> None:
+        attempts.append(held.get("layout_id"))
+        if len(attempts) == 1:
+            raise PermissionError("read only")
+        original(file, held)
+
+    monkeypatch.setattr(RoomsFile, "write", write)
+    saved = opened(path, errors, clock)
+    assert len(errors) == 1 and not path.exists()
+    clock.now += 2
+    saved.hold(content(2))
+    ident = json.loads(path.read_text())["layout_id"]
+    assert attempts == [ident, ident]
 
 
 def test_an_unchanged_layout_is_not_written_again(tmp_path: Path) -> None:
@@ -207,6 +254,9 @@ def test_changes_that_keep_coming_are_written_once_they_stop(
     monkeypatch.setattr(RoomsFile, "write", count)
     clock = Clock()
     saved = opened(tmp_path / "rooms.json", Errors(), clock)
+    # The initial layout ID must be durable before the first user change.
+    assert len(writes) == 1
+    writes.clear()
 
     for crossing in range(20):
         saved.hold(content(current=1 + crossing % 2))

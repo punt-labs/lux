@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import TYPE_CHECKING, ClassVar, Self, final
+from uuid import uuid4
 
 from punt_lux.display.settings.rooms_content import RoomsContent
 from punt_lux.display.settings.save_retry import SaveRetry
@@ -39,6 +41,7 @@ class SavedRooms:
     _guard: StopGuard
     _held: RoomsContent  # what the file should hold
     _is_unsaved: bool
+    _layout_id: str
     _record_error: ErrorRecorder
     _retry: SaveRetry
     _unread: str  # why the file was never read in; empty once it has been
@@ -49,6 +52,7 @@ class SavedRooms:
         "_guard",
         "_held",
         "_is_unsaved",
+        "_layout_id",
         "_record_error",
         "_retry",
         "_unread",
@@ -66,6 +70,7 @@ class SavedRooms:
         self._guard = guard or Unguarded()
         self._held = RoomsContent()
         self._is_unsaved = False
+        self._layout_id = uuid4().hex
         self._record_error = lambda _severity, _message, _context: None
         self._retry = SaveRetry(clock)
         self._unread = ""
@@ -97,7 +102,21 @@ class SavedRooms:
                 self._move_aside(file)
             except OSError as error:
                 self._report(f"{self._unread} or move it ({error})")
+            else:
+                self._identify(None)
+        else:
+            self._identify(raw.get("layout_id"))
         return self._held
+
+    def _identify(self, raw: object) -> None:
+        """Persist the layout identity before frames arrive or a move is made."""
+        if isinstance(raw, str) and re.fullmatch("[0-9a-f]{32}", raw):
+            self._layout_id = raw
+            return
+        if raw is not None:
+            self._report("Invalid layout ID; assigning a new ID for this layout.")
+        self._is_unsaved = True
+        self._save()
 
     def hold(self, content: RoomsContent) -> None:
         """Save ``content`` once it is still, or when a retry is due."""
@@ -169,7 +188,7 @@ class SavedRooms:
                 on_disk = {}
         if self._unread:
             self._move_aside(file)
-        file.write(self._held.over(on_disk))
+        file.write(self._held.over(on_disk) | {"layout_id": self._layout_id})
 
     def _move_aside(self, file: RoomsFile) -> None:
         """Move the file that was never read in out of the way.

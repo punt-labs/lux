@@ -1,11 +1,8 @@
 """Where the running display is showing each frame it holds.
 
-A frame's visibility --- on screen, docked, or put away by the user --- is the
-*Display's*, and it is deliberately never replicated back to the Hub (DES-088):
-the user owns it, and sending it to the Hub to be re-derived from a resend is the
-coupling that design exists to sever. So it is read the way every other
-display-process fact is read, through :class:`DisplayControlOperations` over
-luxd's one connection, and not from the Hub's own store.
+The Display owns visibility. Placement messages tell the Hub when a writer
+leaves a Room, while this query still asks the Display directly for the current
+visibility of all frames through :class:`DisplayControlOperations`.
 
 ``list_scenes``' :class:`FrameSummary` carries the same fact too, but only as an
 *opt-in* proxy: its ``visibility`` is the discriminated

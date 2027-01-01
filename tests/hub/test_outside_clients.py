@@ -52,6 +52,11 @@ def test_only_user_placement_can_seat_an_outside_client() -> None:
     assert rooms.room_for(scope) == BLUE
     assert rooms.room_for(scope.from_terminal(TerminalOrigin(SESSION))) is None
     assert client.get("/room").json() == {"room_id": BLUE, "local": ["rest-test"]}
+    prior = rooms.revision_for(scope)
+    factory.lifecycle.depart(DEFAULT_CONNECTION)
+    assert rooms.room_for(scope) is None
+    assert client.get("/room").json() == {"room_id": BLUE, "local": ["rest-test"]}
+    assert rooms.revision_for(scope) > prior
     place(3, user=True, minimized=True)
     assert rooms.room_for(scope) is None
     assert rooms.frame_room(frame) is None
