@@ -20,9 +20,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
         with:
-          go-version-file: lux-trust/go.mod
-          cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
-          cache-dependency-path: lux-trust/go.sum
+          go-version-file: packages/lux-trust/go.mod
+          cache: ${{ hashFiles('packages/lux-trust/go.sum') != '' }}
+          cache-dependency-path: packages/lux-trust/go.sum
       - name: Build and checksum binaries
         id: dist
         run: |
@@ -45,8 +45,8 @@ jobs:
         with:
           name: lux-trust-release-candidate
           path: |
-            lux-trust/dist/release/lux-trust-*
-            lux-trust/dist/release/checksums.txt
+            packages/lux-trust/dist/release/lux-trust-*
+            packages/lux-trust/dist/release/checksums.txt
           if-no-files-found: error
           retention-days: 30
 

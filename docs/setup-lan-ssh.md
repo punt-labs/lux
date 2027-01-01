@@ -74,7 +74,7 @@ for persistent tunnels and troubleshooting.
    make go-build
    ```
 
-   This puts `lux-trust` in `lux-trust/dist/`. Use that binary with the
+   This puts `lux-trust` in `packages/lux-trust/dist/`. Use that binary with the
    matching Lux build. Start the Display on A and put `lux-trust` on PATH on
    A. On B, put it on the user's noninteractive SSH PATH or in
    `~/.local/bin`. B runs the Hub, not a Display. If B is a clean host, you can instead

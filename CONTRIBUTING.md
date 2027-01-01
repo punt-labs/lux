@@ -10,7 +10,7 @@ Thank you for contributing to Lux.
 - [uv](https://docs.astral.sh/uv/) for dependency management
 - Node.js 22.23+ with `npm` and `npx` for plugin checks, Markdown linting, and pyright
 - ShellCheck for the portable installer
-- Go for the standalone `lux-trust` checks (see [lux-trust/go.mod](lux-trust/go.mod) for the required version)
+- Go for the standalone `lux-trust` checks (see [packages/lux-trust/go.mod](packages/lux-trust/go.mod) for the required version)
 - Git and Make
 
 ### Setup

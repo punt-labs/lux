@@ -181,6 +181,8 @@
 
 ### Changed
 
+- Move the standalone Go module for `lux-trust` to `packages/lux-trust`
+  without changing installed binary or release asset names.
 - Lux no longer adds rules that make Claude Code ask before turning Lux on or
   off, for you or for an agent. `lux enable` and `lux disable` remove the old
   ones from the settings file of their scope and say so, so run one of them once

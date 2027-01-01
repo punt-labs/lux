@@ -37,11 +37,11 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
-        if: hashFiles('lux-trust/go.mod') != ''
+        if: hashFiles('packages/lux-trust/go.mod') != ''
         with:
-          go-version-file: lux-trust/go.mod
-          cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
-          cache-dependency-path: lux-trust/go.sum
+          go-version-file: packages/lux-trust/go.mod
+          cache: ${{ hashFiles('packages/lux-trust/go.sum') != '' }}
+          cache-dependency-path: packages/lux-trust/go.sum
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -50,7 +50,7 @@ jobs:
           python-version: "3.13"
       - run: uv sync --locked --no-build --extra display
       - name: Race-test lux-trust and report statement coverage
-        if: hashFiles('lux-trust/go.mod') != ''
+        if: hashFiles('packages/lux-trust/go.mod') != ''
         env:
           GOFLAGS: -v
         run: make go-test
@@ -187,11 +187,11 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
-        if: matrix.part == 'everything-else' && hashFiles('lux-trust/go.mod') != ''
+        if: matrix.part == 'everything-else' && hashFiles('packages/lux-trust/go.mod') != ''
         with:
-          go-version-file: lux-trust/go.mod
-          cache: ${{ hashFiles('lux-trust/go.sum') != '' }}
-          cache-dependency-path: lux-trust/go.sum
+          go-version-file: packages/lux-trust/go.mod
+          cache: ${{ hashFiles('packages/lux-trust/go.sum') != '' }}
+          cache-dependency-path: packages/lux-trust/go.sum
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -200,7 +200,7 @@ jobs:
           python-version: "3.13"
       - run: uv sync --locked --no-build --extra display
       - name: Race-test lux-trust and report statement coverage
-        if: matrix.part == 'everything-else' && hashFiles('lux-trust/go.mod') != ''
+        if: matrix.part == 'everything-else' && hashFiles('packages/lux-trust/go.mod') != ''
         env:
           GOFLAGS: -v
         run: make go-test

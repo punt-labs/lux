@@ -7,7 +7,7 @@
 [![SonarQube Quality Gate](https://sonarqube.us/api/project_badges/measure?project=punt-labs_lux&metric=alert_status)](https://sonarqube.us/dashboard?id=punt-labs_lux)
 [![PyPI](https://img.shields.io/pypi/v/punt-lux)](https://pypi.org/project/punt-lux/)
 [![Python](https://img.shields.io/pypi/pyversions/punt-lux)](https://pypi.org/project/punt-lux/)
-[![Go 1.26.1](https://img.shields.io/badge/Go-1.26.1-00ADD8?logo=go)](lux-trust/go.mod)
+[![Go 1.26.1](https://img.shields.io/badge/Go-1.26.1-00ADD8?logo=go)](packages/lux-trust/go.mod)
 [![Working Backwards](https://img.shields.io/badge/Working_Backwards-hypothesis-lightgrey)](prfaq.pdf)
 
 Lux puts coding agents, shells, files, and apps together in Rooms in one

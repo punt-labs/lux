@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/punt-labs/lux/lux-trust/internal/enroll"
+	"github.com/punt-labs/lux/packages/lux-trust/internal/enroll"
 )
 
 func TestEnrollmentJSON(t *testing.T) {

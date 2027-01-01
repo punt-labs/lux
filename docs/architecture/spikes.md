@@ -33,9 +33,9 @@ supplied run data are report-only; see
   Display and relays to its local terminal daemon. The historical
   measurement harness is not in the main tree.
 - The Go `lux-trust` CLI provisions loopback mTLS and pairs remote hosts.
-  Automated evidence: [loopback mutual TLS](../../lux-trust/internal/enroll/enroll_test.go),
-  [SSH-assisted enrollment and install checks](../../lux-trust/internal/enroll/remote_test.go),
-  and [service activation after join](../../lux-trust/cmd/lux-trust/join_services_test.go).
+  Automated evidence: [loopback mutual TLS](../../packages/lux-trust/internal/enroll/enroll_test.go),
+  [SSH-assisted enrollment and install checks](../../packages/lux-trust/internal/enroll/remote_test.go),
+  and [service activation after join](../../packages/lux-trust/cmd/lux-trust/join_services_test.go).
   SSH is for setup only; neither those tests nor the lab evidence below
   demonstrate the rendered product over a WAN.
 
