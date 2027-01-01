@@ -39,7 +39,6 @@ from punt_lux.tools.display_parts import (
 from punt_lux.tools.server import mcp
 from punt_lux.wire.operations import (
     ClientList,
-    FrameStates,
     InspectScope,
     MenuList,
     OpError,
@@ -54,7 +53,6 @@ __all__ = [
     "inspect_scene",
     "list_clients",
     "list_errors",
-    "list_frames",
     "list_menus",
     "list_recent_events",
     "list_scenes",
@@ -110,15 +108,6 @@ def list_scenes(*, want_visibility: bool = False) -> SceneList:
     otherwise each frame reads not_requested.
     """
     return _core.OPERATIONS.list_scenes(InspectScope(want_visibility=want_visibility))
-
-
-@mcp.tool(name="frame_ls")
-def list_frames() -> FrameStates | OpError:
-    """List the display's frames and where each is shown now: on_screen, or docked
-    (minimized; a docked frame keeps its content). It reads the live display and
-    returns an error if the display is unavailable.
-    """
-    return _core.OPERATIONS.list_frames()
 
 
 @mcp.tool(name="display_screenshot")

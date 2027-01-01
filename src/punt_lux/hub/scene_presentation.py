@@ -9,12 +9,14 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.hub.frame_ending_conflict import FrameEndingConflictError
 from punt_lux.wire.model import scene_presentation
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.frame_provenance import FrameProvenance
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.frame_ending import FrameEnding
     from punt_lux.wire.model.ids import SceneId
     from punt_lux.wire.model.terminal_origin import TerminalOrigin
@@ -67,6 +69,7 @@ class ScenePresentationRegistry:
         self,
         presentation: scene_presentation.ScenePresentation,
         origin: TerminalOrigin,
+        publisher: ClientIdentity | None,
         holds_roots: Callable[[SceneId], bool],
     ) -> scene_presentation.ScenePresentation:
         """Return ``presentation`` carrying the terminal that created its frame.
@@ -74,15 +77,24 @@ class ScenePresentationRegistry:
         A frame that holds content keeps the one it has; ``origin``, the calling
         request's, is taken only by a request that creates the frame.
         """
-        held = next(
-            (
-                entry.origin
-                for scene_id, entry in self._presentations.items()
-                if entry.frame_id == presentation.frame_id and holds_roots(scene_id)
-            ),
-            origin,
+        held = next(iter(self._live(presentation.frame_id, holds_roots)), None)
+        if held is not None:
+            return replace(presentation, origin=held.origin, provenance=held.provenance)
+        source = (
+            FrameProvenance.published_by(publisher, passive=False)
+            if publisher
+            else None
         )
-        return replace(presentation, origin=held)
+        return replace(presentation, origin=origin, provenance=source)
+
+    def _live(
+        self, frame_id: str, holds_roots: Callable[[SceneId], bool]
+    ) -> Iterable[scene_presentation.ScenePresentation]:
+        return (
+            entry
+            for scene_id, entry in self._presentations.items()
+            if entry.frame_id == frame_id and holds_roots(scene_id)
+        )
 
     def forget(self, scene_id: SceneId) -> None:
         """Drop a scene's presentation; a no-op if it was never recorded."""
@@ -139,12 +151,8 @@ class ScenePresentationRegistry:
         Raises:
             FrameEndingConflictError: the frame holds a different declaration.
         """
-        for scene_id, held in self._presentations.items():
-            if (
-                held.frame_id == presentation.frame_id
-                and held.ending != presentation.ending
-                and holds_roots(scene_id)
-            ):
+        for held in self._live(presentation.frame_id, holds_roots):
+            if held.ending != presentation.ending:
                 raise FrameEndingConflictError.of(
                     presentation.frame_id, held.ending, presentation.ending
                 )
@@ -157,9 +165,8 @@ class ScenePresentationRegistry:
         Raises:
             LookupError: no scene of the frame holds roots.
         """
-        for scene_id, held in self._presentations.items():
-            if held.frame_id == frame_id and holds_roots(scene_id):
-                return held.ending
+        for held in self._live(frame_id, holds_roots):
+            return held.ending
         raise LookupError(frame_id)
 
     def owned_frame_ids(

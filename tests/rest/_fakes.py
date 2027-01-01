@@ -28,6 +28,7 @@ from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.operations import HubPorts, Operations
 from punt_lux.operations.display_reply import DisplayReply
 from punt_lux.operations.operations_deps import OperationsDeps
+from punt_lux.operations.room_access import UNPLACED, RoomAuthority
 from punt_lux.operations.session_inbox import SessionInbox
 from punt_lux.rest import RestSurface
 from punt_lux.wire.model.client_identity import ClientIdentity
@@ -141,6 +142,7 @@ class StubPort:
 
 def make_facade(
     *,
+    rooms: RoomAuthority = UNPLACED,
     display_port: object,
     factory: HubStoreFactory | None = None,
     router: CallbackRouter | None = None,
@@ -170,6 +172,7 @@ def make_facade(
             callback_router=router or CallbackRouter(clients),
             callback_menus=CallbackMenuReplica(clients),
             ports=HubPorts(
+                rooms=rooms,
                 element_factory=hub_element_factory,
                 ensure_writer=inbox.ensure_writer,
                 bind_inbox=inbox.bind_inbox,
@@ -182,6 +185,7 @@ def make_facade(
 
 def make_client(
     *,
+    rooms: RoomAuthority = UNPLACED,
     display_port: object | None = None,
     factory: HubStoreFactory | None = None,
     identity: Mapping[str, str] | None = None,
@@ -207,7 +211,7 @@ def make_client(
         built.lifecycle.attach(
             DEFAULT_CONNECTION, DEFAULT_IDENTITY_MODEL, SilentListener(), UNOBSERVED
         )
-    facade = make_facade(display_port=port, factory=built, router=router)
+    facade = make_facade(display_port=port, factory=built, router=router, rooms=rooms)
     RestSurface(facade).mount(app)
     headers = dict(DEFAULT_IDENTITY if identity is None else identity)
     return TestClient(app, headers=headers)

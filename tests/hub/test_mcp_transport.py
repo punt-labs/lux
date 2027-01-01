@@ -60,6 +60,7 @@ _EXPECTED_TOOLS = frozenset(
         "frame_remove",
         "show_outcome",
         "frame_ls",
+        "frame_inspect",
         "menu_ls",
         "menu_set",
         "ping",

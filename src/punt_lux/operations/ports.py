@@ -8,12 +8,14 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.operations.room_access import UNPLACED
 from punt_lux.operations.session_inbox import SessionInbox
 from punt_lux.wire.model.element_factory import JsonElementFactory
 
 if TYPE_CHECKING:
     from punt_lux.operations.display_port import DisplayPort
     from punt_lux.operations.hub_collaborators import InboxDepth
+    from punt_lux.operations.room_access import RoomAuthority
     from punt_lux.wire.model.ids import SceneId
 
 __all__ = ["BindInbox", "DirtyMarker", "ElementFactoryFor", "EnsureWriter", "HubPorts"]
@@ -48,3 +50,4 @@ class HubPorts:
     bind_inbox: BindInbox
     inbox_depth: InboxDepth
     display_port: DisplayPort
+    rooms: RoomAuthority = UNPLACED

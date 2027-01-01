@@ -47,7 +47,6 @@ from punt_lux.hub.quarantine_registry import QuarantineRegistry
 from punt_lux.hub.root_registry import RootRegistry
 from punt_lux.hub.root_removal_router import RootRemovalRouter
 from punt_lux.hub.scene_eviction import SceneEviction
-from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.scene_snapshot import SceneReader
 from punt_lux.hub.scene_updates import SceneUpdates
 from punt_lux.hub.subtree_installer import SubtreeInstaller
@@ -102,7 +101,6 @@ class HubDisplay:
     _dismissal: DismissalWalk
     _clients: HubClientRegistry
     _inboxes: OwnerInbox
-    _frames: ScenePresentationRegistry
     _seam: WriteSeam
     _remover: SubtreeRemover
     _installer: SubtreeInstaller
@@ -135,7 +133,6 @@ class HubDisplay:
         self._roots = RootRegistry()
         self._children = ChildIndex()
         self._dismissal = DismissalWalk(self._index, self._children)
-        self._frames = ScenePresentationRegistry()
         self._quarantine = QuarantineRegistry()
         self._quarantine_cleared_observers = []
         self._seam = WriteSeam(self._index)
@@ -161,7 +158,6 @@ class HubDisplay:
         self._lock = lock
         self._lifecycle = lifecycle
         self._frame_lifecycle = FrameLifecycle(
-            self._frames,
             self._updates,
             clock,
             grace,
@@ -360,6 +356,15 @@ class HubDisplay:
                     AddElement(scene_id=scene_id, element=root, parent_id=None),
                 )
 
+    def _ends_by_inbox(self, scope: Scope, presentation: ScenePresentation) -> bool:
+        """Require a delivery route for owned frames and identify inbox delivery."""
+        if presentation.ending.lifetime != "owned":
+            return False
+        if self._inboxes.holds(scope.connection_id):
+            return True
+        self._clients.require_listener(scope.connection_id)
+        return False
+
     def show_scene(
         self,
         scope: Scope,
@@ -397,14 +402,14 @@ class HubDisplay:
         """
 
         def place() -> FrameGeneration:
-            # An owner is told its frame ended in an inbox or on a leg.
-            owned = presentation.ending.lifetime == "owned"
-            told_by_inbox = owned and self._inboxes.holds(scope.connection_id)
-            if owned and not told_by_inbox:
-                self._clients.require_listener(scope.connection_id)
+            told_by_inbox = self._ends_by_inbox(scope, presentation)
             self._frame_lifecycle.require_consistent_ending(presentation)
             admitted = self._frame_lifecycle.admit_push(presentation.frame_id, push)
-            framed = self._frame_lifecycle.framed_from(presentation, scope.origin)
+            framed = self._frame_lifecycle.framed_from(
+                presentation,
+                scope.origin,
+                self._clients.identity_of(scope.connection_id),
+            )
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
             if not admitted:
                 return generation

@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model import Element as ProtocolElement
     from punt_lux.wire.model.element import Element as WireElement
+    from punt_lux.wire.model.frame_provenance import FrameProvenance
 
 __all__ = [
     "SceneLayout",
@@ -74,6 +75,7 @@ class ScenePresentation:
     origin: TerminalOrigin = _NO_ORIGIN
     # This show asks the person to look. It is an event: sent once, never kept.
     worth_a_look: bool = False
+    provenance: FrameProvenance | None = None
 
     def scoped(self, owner: ConnectionId) -> Self:
         """Return this presentation with its frame id namespaced to `owner`."""
@@ -112,6 +114,7 @@ class ScenePresentation:
             frame_owner_facts=ownership.rows,
             frame_scope_label=ownership.scope_label,
             frame_origin=self.origin,
+            frame_provenance=self.provenance,
             worth_a_look=self.worth_a_look,
         )
 

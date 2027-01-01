@@ -34,6 +34,7 @@ from punt_lux.wire.operations import (
     SceneShown,
     UpdateRequest,
 )
+from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -158,6 +159,16 @@ class _SceneRestOps:
             return path
         call = HttpCall.delete(path, self._headers)
         return RestReply(self._transport.request(call)).read(Cleared)
+
+    def list_frames(self) -> RoomFrames | OpError:
+        """Read local Room output summaries over HTTP."""
+        call = HttpCall.read("/frames", self._headers)
+        return RestReply(self._transport.request(call)).read(RoomFrames)
+
+    def inspect_frame(self, frame_id: str) -> FrameInspection | OpError:
+        """Read an output's ordered scenes over HTTP."""
+        call = HttpCall.read(f"/frames/{quote(frame_id, safe='')}", self._headers)
+        return RestReply(self._transport.request(call)).read(FrameInspection)
 
     def list_scenes(self) -> SceneList | OpError:
         """List every live scene and frame through ``GET /scenes``.

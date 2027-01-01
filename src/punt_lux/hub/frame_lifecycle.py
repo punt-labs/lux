@@ -26,14 +26,15 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
+from punt_lux.hub.frame_close_policy import FrameClosePolicy
 from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.frame_generations import FrameGenerations
 from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
 from punt_lux.hub.owner_ends import OwnerEnds
+from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.show_records import ShowRecords
 from punt_lux.kernel.programmer_error import ProgrammerError
-from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.kept_frame import KeptFrame
 
 if TYPE_CHECKING:
@@ -44,9 +45,10 @@ if TYPE_CHECKING:
     from punt_lux.hub.owner import Owner
     from punt_lux.hub.owner_inbox_port import PostToOwner
     from punt_lux.hub.scene_contents import SceneContents
-    from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model import ConnectionId, SceneId
+    from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
@@ -56,16 +58,6 @@ if TYPE_CHECKING:
 __all__ = ["FrameLifecycle", "SceneRootRemover"]
 
 logger = logging.getLogger(__name__)
-
-
-@final
-class _CloseAccepted:
-    """The close passed every check: ``end_frame`` may now end the frame."""
-
-    __slots__ = ()
-
-
-type _CloseVerdict = _CloseAccepted | FrameEndRefused
 
 
 @runtime_checkable
@@ -85,6 +77,7 @@ class SceneRootRemover(Protocol):
 class FrameLifecycle:
     """Own each scene's presentation, its TTL deadline, and its teardown, under lock."""
 
+    _close: FrameClosePolicy
     _frames: ScenePresentationRegistry
     _remover: SceneRootRemover
     _expiry: FrameExpiry
@@ -95,6 +88,7 @@ class FrameLifecycle:
     _scenes: SceneContents
     _shows: ShowRecords
     __slots__ = (
+        "_close",
         "_expiry",
         "_frames",
         "_generations",
@@ -108,7 +102,6 @@ class FrameLifecycle:
 
     def __new__(
         cls,
-        frames: ScenePresentationRegistry,
         remover: SceneRootRemover,
         clock: Callable[[], float],
         grace: GraceSetting,
@@ -118,11 +111,12 @@ class FrameLifecycle:
         post: PostToOwner = lambda _owner, _message: False,  # no inboxes
     ) -> Self:
         self = super().__new__(cls)
-        self._frames = frames
+        self._frames = ScenePresentationRegistry()
         self._remover = remover
         self._expiry = FrameExpiry(clock)
-        self._grace = OwnedFrameGrace(frames, FrameExpiry(clock), scenes, grace)
+        self._grace = OwnedFrameGrace(self._frames, FrameExpiry(clock), scenes, grace)
         self._generations = FrameGenerations()
+        self._close = FrameClosePolicy(self._frames, scenes, self._generations)
         self._owner_ends = OwnerEnds(self._generations, owner_has_leg, post)
         self._lock = lock
         self._scenes = scenes
@@ -148,12 +142,15 @@ class FrameLifecycle:
             self._expiry.set_deadline(presentation.frame_id, ttl_seconds)
 
     def framed_from(
-        self, presentation: ScenePresentation, origin: TerminalOrigin
+        self,
+        presentation: ScenePresentation,
+        origin: TerminalOrigin,
+        publisher: ClientIdentity | None,
     ) -> ScenePresentation:
         """Return ``presentation`` carrying the terminal that created its frame."""
         with self._lock.read():
             return self._frames.framed_from(
-                presentation, origin, self._scenes.holds_roots
+                presentation, origin, publisher, self._scenes.holds_roots
             )
 
     def require_consistent_ending(self, presentation: ScenePresentation) -> None:
@@ -187,7 +184,7 @@ class FrameLifecycle:
         """
         with self._lock.write():
             scenes = self._frames.scenes_in_frame(frame_id)
-            verdict = self._judge_close(frame_id, scene_id, generation, scenes)
+            verdict = self._close.pressed(frame_id, scene_id, generation, scenes)
             if isinstance(verdict, FrameEndRefused):
                 return verdict
             return self._finish_end(frame_id, scenes)
@@ -209,9 +206,7 @@ class FrameLifecycle:
         """
         with self._lock.write():
             scenes = self._frames.scenes_in_frame(frame_id)
-            verdict = self._judge_held(frame_id, scenes, ())
-            if isinstance(verdict, _CloseAccepted):
-                verdict = self._judge_endable(frame_id, scenes)
+            verdict = self._close.current(frame_id, scenes)
             if isinstance(verdict, FrameEndRefused):
                 return verdict
             return self._finish_end(frame_id, scenes)
@@ -225,74 +220,19 @@ class FrameLifecycle:
         self._disarm(frame_id)
         return FrameEnded(frame_id, self._tear_down(frame_id))
 
-    def _judge_held(
-        self, frame_id: str, scenes: list[SceneId], resend: tuple[SceneId, ...]
-    ) -> _CloseVerdict:
-        """Return whether the Hub holds content for ``frame_id``. Locked."""
-        if not any(map(self._scenes.holds_roots, scenes)):
-            return FrameEndRefused(
-                frame_id, "the Hub holds no such frame", resend, "no_such_frame"
-            )
-        return _CloseAccepted()
-
-    def _judge_endable(self, frame_id: str, scenes: list[SceneId]) -> _CloseVerdict:
-        """Return whether ``frame_id``'s end action lets it be ended. Locked."""
-        if not self._frames.ending_of(frame_id, self._scenes.holds_roots).endable:
-            return FrameEndRefused(
-                frame_id, "the frame is not endable (end_action none)", tuple(scenes)
-            )
-        return _CloseAccepted()
-
-    def _judge_close(
-        self,
-        frame_id: str,
-        scene_id: SceneId,
-        generation: FrameGeneration,
-        scenes: list[SceneId],
-    ) -> _CloseVerdict:
-        """Return whether this close may end ``frame_id``, and why not if it may not.
-
-        Accepting is a value of its own, so no path can accept a close by falling
-        off the end of a check. Locked.
-        """
-        held = self._judge_held(frame_id, scenes, (scene_id,))
-        if isinstance(held, FrameEndRefused):
-            return held
-        if scene_id not in scenes:
-            return FrameEndRefused(
-                frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
-            )
-        on_live = self._judge_generation(frame_id, generation, scenes)
-        if isinstance(on_live, FrameEndRefused):
-            return on_live
-        if not self._scenes.holds_roots(scene_id):
-            return FrameEndRefused(
-                frame_id, f"scene {scene_id!r} was cleared (stale close)", tuple(scenes)
-            )
-        return self._judge_endable(frame_id, scenes)
-
-    def _judge_generation(
-        self, frame_id: str, generation: FrameGeneration, scenes: list[SceneId]
-    ) -> _CloseVerdict:
-        """Return whether the press was made on the showing now live. Locked."""
-        if generation == FrameGeneration.never_shown():
-            return FrameEndRefused(
-                frame_id, "close from a frame never drawn", tuple(scenes)
-            )
-        live = self._generations.generation_of(frame_id)
-        if generation != live:
-            return FrameEndRefused(
-                frame_id,
-                f"stale close: generation {generation.serial} of boot "
-                f"{generation.boot!r} is not the live {live.serial} of {live.boot!r}",
-                tuple(scenes),
-            )
-        return _CloseAccepted()
-
     def generation_of(self, frame_id: str) -> FrameGeneration:
         """Return the generation now showing in ``frame_id``, read under lock."""
         with self._lock.read():
             return self._generations.generation_of(frame_id)
+
+    def readable(self, frame_id: str, generation: FrameGeneration) -> bool:
+        """Reject replaced and expired lifetimes even before the next sweep."""
+        with self._lock.read():
+            return (
+                generation == self._generations.generation_of(frame_id)
+                and frame_id not in self._expiry.due_frames()
+                and frame_id not in self._grace.due_frames()
+            )
 
     def open_frame(self, frame_id: str) -> FrameGeneration:
         """Return the generation a show into ``frame_id`` belongs to.

@@ -74,7 +74,9 @@ class OperationsDeps:
         listing = ClientListing(
             self.display, self.clients, self.hub, self.ports.inbox_depth
         )
-        queries = QueryOperations(self.display, self.ports.display_port, listing)
+        queries = QueryOperations(
+            self.display, self.ports.display_port, listing, self.ports.rooms
+        )
         services = ServiceOperations(self.lifecycle, self.clients)
         return OperationsConcerns(
             scenes=scenes,

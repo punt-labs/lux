@@ -4,31 +4,34 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, cast, final
 
-from punt_lux.operations.client_listing import ClientListing
 from punt_lux.operations.composition_boundary import CompositionBoundary
 from punt_lux.operations.display_facts import DisplayFactProxy
 from punt_lux.operations.display_state_proxy import DisplayStateProxy
 from punt_lux.operations.frame_visibility_proxy import FrameVisibilityProxy
+from punt_lux.operations.room_access import UNPLACED
+from punt_lux.operations.room_reads import RoomReads
 from punt_lux.operations.scene_listing import SceneListing
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.inspect_scope import HUB_ONLY, InspectScope
-from punt_lux.wire.operations.query_clients import ClientList
 from punt_lux.wire.operations.query_errors import RecentErrors
 from punt_lux.wire.operations.query_events import RecentEvents
 from punt_lux.wire.operations.query_inspection import (
     InspectedElement,
     SceneInspection,
 )
-from punt_lux.wire.operations.query_scenes import SceneList
 
 if TYPE_CHECKING:
     from punt_lux.hub.hub_display import HubDisplay
+    from punt_lux.operations.client_listing import ClientListing
     from punt_lux.operations.display_port import DisplayPort
+    from punt_lux.operations.room_access import RoomAuthority
     from punt_lux.wire.model import Element as WireElement
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
+    from punt_lux.wire.operations.query_clients import ClientList
+    from punt_lux.wire.operations.query_scenes import SceneList
 
 __all__ = ["QueryOperations"]
 
@@ -42,10 +45,15 @@ class QueryOperations:
     _facts: DisplayFactProxy
     _scenes: SceneListing
     _clients: ClientListing
-    __slots__ = ("_clients", "_display", "_facts", "_port", "_scenes")
+    _rooms: RoomReads
+    __slots__ = ("_clients", "_display", "_facts", "_port", "_rooms", "_scenes")
 
     def __new__(
-        cls, display: HubDisplay, port: DisplayPort, clients: ClientListing
+        cls,
+        display: HubDisplay,
+        port: DisplayPort,
+        clients: ClientListing,
+        rooms: RoomAuthority = UNPLACED,
     ) -> Self:
         self = super().__new__(cls)
         self._display = display
@@ -53,7 +61,13 @@ class QueryOperations:
         self._facts = DisplayFactProxy(port)
         self._scenes = SceneListing(display, FrameVisibilityProxy(port))
         self._clients = clients
+        self._rooms = RoomReads(display, rooms)
         return self
+
+    @property
+    def rooms(self) -> RoomReads:
+        """Return the local Room reader."""
+        return self._rooms
 
     def inspect_scene(
         self, scene_id: str, scope: Scope, facts: InspectScope = HUB_ONLY

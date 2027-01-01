@@ -27,7 +27,6 @@ from punt_lux.commands import (
 from punt_lux.rest.identity import CallerIdentity, WritingIdentity
 from punt_lux.wire.operations import (
     DisplayInfo,
-    FrameStates,
     Pong,
     RecentErrors,
     RecentEvents,
@@ -71,7 +70,6 @@ class DisplayRoutes:
         router.add_api_route(
             "/display/window", self.get_window_settings, methods=["GET"]
         )
-        router.add_api_route("/display/frames", self.list_frames, methods=["GET"])
         router.add_api_route("/display/screenshot", self.screenshot, methods=["GET"])
         router.add_api_route("/display/ping", self.ping, methods=["GET"])
         router.add_api_route("/events", self.list_recent_events, methods=["GET"])
@@ -99,10 +97,6 @@ class DisplayRoutes:
         ctx: CommandCtx[WindowOps] = CommandCtx(ops=self._ops, identity=identity)
         result = asyncio.run(display_window_get_command.execute(ctx))
         return self._errors.respond(result)
-
-    def list_frames(self) -> FrameStates:
-        """List the display's frames and where each one is currently shown."""
-        return self._errors.respond(self._ops.list_frames())
 
     def screenshot(self, identity: WritingIdentity) -> Screenshot:
         """Capture the next painted frame and return the picture itself.

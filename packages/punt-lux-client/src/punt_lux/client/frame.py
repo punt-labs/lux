@@ -14,24 +14,37 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.owner_counts import ShowRequestId
     from punt_lux.wire.operations import Ok, Scope
     from punt_lux.wire.operations.frame_end import FrameEndResult
+    from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
     from punt_lux.wire.operations.show_outcome import ShowOutcome
-    from punt_lux.wire.ops import FrameOps
+    from punt_lux.wire.ops.frame import FrameClientOps
 
 
 @final
 class FrameAccessor:
     """Manage this client's display frames."""
 
-    _ctx: Ctx[FrameOps]
+    _ctx: Ctx[FrameClientOps]
     _scope: Scope
     __slots__ = ("_ctx", "_scope")
 
-    def __new__(cls, ops: FrameOps, identity: ClientIdentity, scope: Scope) -> Self:
+    def __new__(
+        cls, ops: FrameClientOps, identity: ClientIdentity, scope: Scope
+    ) -> Self:
         """Bind the frame accessor to the ops surface, identity and write scope."""
         self = super().__new__(cls)
         self._ctx = Ctx(ops=ops, identity=identity)
         self._scope = scope
         return self
+
+    async def ls(self) -> RoomFrames | OpError:
+        """List local Room outputs, including minimized frames."""
+        return await asyncio.to_thread(self._ctx.ops.list_frames, scope=self._scope)
+
+    async def inspect(self, frame_id: str) -> FrameInspection | OpError:
+        """Read public contents using an ID returned by ``ls``."""
+        return await asyncio.to_thread(
+            self._ctx.ops.inspect_frame, frame_id, scope=self._scope
+        )
 
     async def remove(self, frame_id: str) -> Ok | OpError:
         """Remove the caller's own ``frame_id``: tear down its scenes on the Hub."""

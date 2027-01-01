@@ -35,7 +35,6 @@ from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_headers import ClientHeaders
 from punt_lux.wire.operations import (
     ClientList,
-    FrameStates,
     Identified,
     MenuList,
     Ok,
@@ -75,6 +74,7 @@ if TYPE_CHECKING:
         WindowSettings,
     )
     from punt_lux.wire.operations.display_link import DisplayLinkState
+    from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
 
 __all__ = ["_RestTransport"]
 
@@ -364,10 +364,17 @@ class _RestTransport:
         call = HttpCall.command(path, self._headers)
         return RestReply(self._transport.request(call)).read_json()
 
-    def list_frames(self) -> FrameStates | OpError:
-        """List the display's frames through ``GET /display/frames``."""
-        call = HttpCall.read("/display/frames", self._headers)
-        return RestReply(self._transport.request(call)).read(FrameStates)
+    def list_frames(self, *, scope: Scope) -> RoomFrames | OpError:
+        """List frames in this client's local Room."""
+        del scope
+        return self._scenes.list_frames()
+
+    def inspect_frame(
+        self, frame_id: str, *, scope: Scope
+    ) -> FrameInspection | OpError:
+        """Inspect one output without requesting Display data."""
+        del scope
+        return self._scenes.inspect_frame(frame_id)
 
     def list_menus(self) -> MenuList | OpError:
         """Return the Hub-authoritative menu bar through ``GET /menus``.

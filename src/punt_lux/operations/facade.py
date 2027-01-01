@@ -51,7 +51,6 @@ if TYPE_CHECKING:
         RegisterCallbackRequest,
         UnregisterCallbackRequest,
     )
-    from punt_lux.wire.operations.display_frames import FrameStates
     from punt_lux.wire.operations.display_info import DisplayInfo
     from punt_lux.wire.operations.display_link import DisplayLinkState
     from punt_lux.wire.operations.display_perf import DisplayPerf
@@ -76,6 +75,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.operations.query_events import RecentEvents
     from punt_lux.wire.operations.query_inspection import SceneInspection
     from punt_lux.wire.operations.query_scenes import SceneList
+    from punt_lux.wire.operations.room_frames import FrameInspection, RoomFrames
     from punt_lux.wire.operations.service_requests import (
         RegisterServiceRequest,
         RelayRequest,
@@ -217,9 +217,16 @@ class Operations:
         return self._display.ping(wait)
 
     @Timed("frame_ls")
-    def list_frames(self) -> FrameStates | OpError:
-        """List every frame the display holds and where it is showing each one."""
-        return self._display.list_frames()
+    def list_frames(self, *, scope: Scope) -> RoomFrames | OpError:
+        """List the local Room's frames, including minimized outputs."""
+        return self._queries.rooms.listing(scope)
+
+    @Timed("frame_inspect")
+    def inspect_frame(
+        self, frame_id: str, *, scope: Scope
+    ) -> FrameInspection | OpError:
+        """Read a local Room frame without contacting the Display."""
+        return self._queries.rooms.inspect(frame_id, scope)
 
     @Timed("remove_frame")
     def remove_frame(self, frame_id: str, *, scope: Scope) -> Ok | OpError:
