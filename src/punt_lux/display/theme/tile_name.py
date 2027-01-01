@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.theme.elided_name import ElidedName
 from punt_lux.display.theme.scale import Scale
+from punt_lux.display.theme.source_mark import NO_SOURCE, SourceMark
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -37,10 +38,10 @@ class TileName:
     _imgui: Any  # imgui_bundle ships no type stubs
     _theme: LuxTheme
     _face: Callable[[], AbstractContextManager[object]]  # of the last part
-    _split: Callable[[ElidedName], tuple[str, str]]  # into dim and inked
+    _is_selected: bool
     _ink: tuple[float, float, float, float]  # of the last part
     _is_marked: bool  # a mark runs inside the border, to be broken too
-    __slots__ = ("_face", "_imgui", "_ink", "_is_marked", "_split", "_theme")
+    __slots__ = ("_face", "_imgui", "_ink", "_is_marked", "_is_selected", "_theme")
 
     def __new__(
         cls,
@@ -56,26 +57,26 @@ class TileName:
         self._theme = theme
         self._is_marked = is_marked
         self._ink = theme.name_for(is_selected=is_selected).as_tuple()
-        if is_selected:
-            self._face, self._split = FontLoader.header_face, self._parted
-        else:
-            self._face, self._split = nullcontext, self._whole
+        self._is_selected = is_selected
+        self._face = FontLoader.header_face if is_selected else nullcontext
         return self
 
-    def paint(self, title: str) -> None:
+    def paint(self, title: str, source: SourceMark = NO_SOURCE) -> None:
         """Draw ``title`` in the top border line of the current window.
 
         It goes into the window's draw list at its top edge, so no layout cursor
         moves and no row is taken.
         """
         imgui = self._imgui
-        head, tail, head_width, last = self._fitted(title, imgui.get_window_width())
+        side = source.width
+        width = imgui.get_window_width() - side
+        head, tail, head_width, last = self._fitted(title, width)
         origin = imgui.get_window_pos()
         left = origin.x + Scale.px(self._INDENT)
         line = Scale.px(self._theme.TILE_BORDER)
         top = origin.y + line / 2.0 - last.y / 2.0
         start = left + Scale.px(self._PAD)
-        right = start + head_width + last.x + Scale.px(self._PAD)
+        right = start + head_width + last.x + Scale.px(self._PAD) + side
         draw = imgui.get_window_draw_list()
         draw.push_clip_rect(
             imgui.ImVec2(left, top),
@@ -97,6 +98,7 @@ class TileName:
                 tail,
             )
         draw.pop_clip_rect()
+        source.beside(imgui, right - Scale.px(self._PAD) / 2, origin.y + line / 2)
 
     def _mark_width(self) -> float:
         return Scale.px(self._theme.INPUT_OWNER_MARK) if self._is_marked else 0.0
@@ -115,15 +117,9 @@ class TileName:
         """Cut ``title`` to a tile ``width`` wide, measuring its two parts."""
         imgui = self._imgui
         name = ElidedName(imgui, title, width - 2.0 * self.inset(), self._face)
-        head, tail = self._split(name)
+        head, tail = name.lead, name.last
+        if not self._is_selected:
+            head, tail = "", head + tail
         head_width = imgui.calc_text_size(head).x if head else 0.0
         with self._face():
             return head, tail, head_width, imgui.calc_text_size(tail)
-
-    @staticmethod
-    def _parted(name: ElidedName) -> tuple[str, str]:
-        return name.lead, name.last
-
-    @staticmethod
-    def _whole(name: ElidedName) -> tuple[str, str]:
-        return "", name.lead + name.last

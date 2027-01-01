@@ -51,5 +51,8 @@ class FrameInfoGlyph:
         high = ImVec2(far.x - canvas.slots.info_inset(band), pos.y + (band + glyph) / 2)
         low = ImVec2(high.x - glyph, high.y - glyph)
         hovered = self._hit.is_on(canvas, low, high)
-        self._painter.paint(imgui, (pos, far), (low, high), hovered=hovered)
+        if canvas.source.label:
+            canvas.source.paint(imgui, low, high)
+        else:
+            self._painter.paint(imgui, (pos, far), (low, high), hovered=hovered)
         return GlyphReading.read(imgui, (low.x, low.y), hovered=hovered)

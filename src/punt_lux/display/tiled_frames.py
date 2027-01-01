@@ -12,7 +12,7 @@ from punt_lux.display.replica_frame_port import ReplicaFramePort
 from punt_lux.display.tile_names import TileNames
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.tiling.tile_layout import TileLayout
-from punt_lux.display.window_placement import WindowPlacement
+from punt_lux.display.window_placement import TileTitles, WindowPlacement
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
@@ -230,8 +230,9 @@ class TiledFrames:
             placements=placements,
             frames=self._shown(frames, placements),
             fits=self._fits,
-            shows_names=shows_names,
-            renaming=self.editing.terminal.frame,
+            titles=TileTitles(
+                visible=shows_names, renaming=self.editing.terminal.frame
+            ),
             theme=theme,
             focus_target=self._driver.focus_for(imgui, panel_held=panel_held),
             selected=self._layout.selected,
