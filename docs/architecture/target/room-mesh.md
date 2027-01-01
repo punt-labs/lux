@@ -21,8 +21,10 @@ Each Hub enforces Room access for its clients. No additional prompts.
    certified hostname and reachable private endpoint over its authenticated
    Display connection. The Display verifies enrollment, hostname and layout.
    Pin each store to its enrolled host. Reject conflicting registrations.
-   A trusted host can represent several stores; the certificate authenticates
-   the host, while the host vouches for each store. A PID proves neither.
+   One participating Hub owns exactly one store in the active layout.
+   A host can run several Hubs with distinct stores and listener ports.
+   The certificate authenticates the host, which vouches for its pinned
+   stores. A PID proves neither.
 3. In versioned responses, the authenticated Display returns the complete
    consenting roster for that layout, including offline members. Send changes
    to all participants and repeat on reconnect. Persist a monotonically
@@ -78,9 +80,13 @@ Display scenes and terminal streams on their own connections and queues.
 
 Persist intent separately from reachability. Retry bind and dial indefinitely
 with jittered exponential backoff capped at 30 seconds. Disable closes the
-listener and all links, cancels retries and rejects late completions. Retry
-failed saves and warn that restart may restore the earlier choice. Never
-replay a launch, click, keystroke or uncertain request.
+listener and all links, cancels retries and rejects late completions.
+Persist a separate withdrawal marker before replacing saved intent. Attempt
+both writes independently. At startup either withdrawal wins over cached
+consent. Missing, corrupt or unreadable intent fails closed. Clear a marker
+only after saving a newer explicit opt-in. Retry failed saves and warn if
+neither write succeeds: a restart may restore the earlier choice until
+storage recovers. Never replay a launch, click, keystroke or uncertain request.
 
 ## Pairwise repair of immutable notes
 
@@ -168,14 +174,23 @@ peers. Retire only the timed-out read (DES-107 §3, DES-177).
   excess explicitly without silently truncating it.
 - Length-prefixed messages: 256 KiB and 128 items per page. Validate before
   allocating. Allow four outstanding pages per direction and eight pending
-  reads per peer. Bound each read to 15 seconds including queue time.
+  reads per peer. Allow 15 seconds for admission including queue time.
 - Cap queued and partially assembled application data together at 16 MiB
   per peer and 64 MiB per Hub across both directions. Reserve one eighth
   for control and presence. Count staging and decoded buffers. Stream
-  inventories. Limit each assembled object to 4 MiB and 60 seconds total
-  from its first chunk, regardless of progress. Discard incomplete work on
-  timeout or disconnect. Enforce the same row limit at local admission.
-  Report oversized reads and incompatible historical data explicitly.
+  inventories. Limit each canonical board row to 4 MiB at local admission
+  and receipt. Report incompatible historical data and block completion.
+- Transfer large rows and read replies as numbered chunks of at most
+  64 KiB. Use a 60-second absolute deadline per partial chunk and a
+  60-second idle limit between chunks. Reduce chunk size on timeout.
+  Require contiguous offsets, positive progress and a declared total.
+  Reject excess bytes. Discard unfinished assemblies on timeout, cancellation
+  or disconnect. A progressing row may take more than 60 seconds overall.
+- Public replies use the local inspection size policy, independent of the
+  board row limit. Page larger results against one immutable frame version,
+  including images over 4 MiB. Recheck authorization for every page and
+  final delivery. Never expose an incomplete tree. Bound each page request
+  by its admission and chunk deadlines. Reject stale continuations.
 - Apply backpressure or refuse busy without stalling local work. Use native
   keepalive and a 31-second link progress budget (DES-176). A partial object
   deadline or caller timeout alone does not retire a healthy link.
@@ -193,13 +208,16 @@ Run only isolated fixtures:
   Close the Display, restart all Hubs and reconnect from cache. Exercise stale
   rosters, removal versus silence, opt-out races, separate layouts, wrong
   host or store, expiry, rotation, stalled hello, trickling chunks and
-  aggregate limits. Verify scene and terminal independence.
+  aggregate limits. Verify scene and terminal independence. Repeat with
+  two Hubs on one host. Restart after each individual opt-out write fails.
 - **Reconciliation (PL-2887):** with no Display, split A from B while C
   reaches both. Verify C never relays B's rows to A. Write on all three,
   use two authors on A, move one, restart mid-repair, reorder and duplicate
   rows, split again and heal. Assert identical stable order, authors and
   contents. Inject holes, digest conflicts and origin loss. Require visible
   failure until restoration. Race snapshots against withdrawals and expiry.
+  Transfer a 4 MiB note at 32 KiB/s and verify eventual completion.
 - **Inspection (PL-2896):** repeat through API and Display. Check partial
   coverage, minimized frames, provenance, redaction, move during delivery,
-  leave-and-return, reused IDs and zero screenshot calls for structured reads.
+  leave-and-return, reused IDs, a 5 MiB image, cancellation between pages
+  and zero screenshot calls for structured reads.
