@@ -110,11 +110,19 @@ class TestOtherHub:
             assert paths.other_hub(1) == (os.getpid(), port)
 
     def test_a_live_pid_with_nothing_on_the_port_is_not(self, tmp_path: Path):
-        """The crashed Hub's pid now belongs to another program."""
+        """A crashed Hub leaves no socket, even when its PID has been reused."""
         with socket.socket() as unused:
-            unused.bind(("127.0.0.1", 0))  # bound, never listening
-            paths = _published(tmp_path, unused.getsockname()[1], os.getppid())
-            assert paths.other_hub(1) is None
+            unused.bind(("127.0.0.1", 0))
+            port = unused.getsockname()[1]
+        # A bound socket that never listened can time out on macOS.
+        paths = _published(tmp_path, port, os.getppid())
+        assert paths.other_hub(1) is None
+
+    def test_a_connect_timeout_preserves_the_published_hub(self, tmp_path: Path):
+        paths = _published(tmp_path, 49433, os.getppid())
+        with patch("socket.create_connection", side_effect=TimeoutError) as dial:
+            assert paths.other_hub(1) == (os.getppid(), 49433)
+        assert dial.call_args.args[0] == ("127.0.0.1", 49433)
 
     @pytest.mark.parametrize("body", [b"hello", b"[]", b'{"status": "ok"}'])
     def test_a_port_another_program_took_is_not(self, tmp_path: Path, body: bytes):
