@@ -37,7 +37,7 @@ class RetiredElements:
         return (
             event.hub_token == self.scene.hub.wire_token
             and event.scene_id == self.scene.local
-            and event.element_id in self.ids
+            and event.targets_widget(self.ids)
         )
 
     def partition(

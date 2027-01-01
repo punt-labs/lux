@@ -218,14 +218,18 @@ def test_an_owed_save_is_retried_from_the_frame_callback() -> None:
     assert display._saved.retry_if_due in _params().callbacks.show_gui.args
 
 
-def test_a_save_still_owed_when_the_window_closes_is_made(tmp_path: Path) -> None:
+def test_a_save_still_owed_when_the_window_closes_is_made(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     first = _started_display()
-    blocker = tmp_path / ".punt-labs" / "lux"
-    blocker.parent.mkdir(exist_ok=True)
-    blocker.write_text("")  # a file where the settings directory has to be
+    # Startup already wrote rooms.json. Block only the settings file.
+    blocker = tmp_path / ".punt-labs" / "lux" / "display.toml"
+    blocker.mkdir(parents=True)
     first._settings.apply_theme("light")
-    blocker.unlink()
+    assert "cannot save the display settings" in caplog.text
+    blocker.rmdir()
 
     first._on_exit()
 
+    assert blocker.is_file()
     assert _started_display()._settings.current_theme == "light"

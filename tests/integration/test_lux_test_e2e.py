@@ -218,6 +218,26 @@ def test_remote_build_tiles_with_its_terminal_and_offers_click_to_its_hub(
         for item in screen._intake.handoff.outbox.drain()
         if isinstance(item, Interaction)
     ]
-    assert [(item.hub_token, item.event.element_id) for item in offered] == [
+    reports = [item for item in offered if item.event.action == "room_placement"]
+    inputs = [item for item in offered if item.event.action != "room_placement"]
+    assert [(item.hub_token, item.event.element_id) for item in inputs] == [
         (remote.wire_token, "rerun-0")
+    ]
+    events = screen._intake.handoff.log.report("events")["events"]
+    assert [event["element_id"] for event in events] == ["rerun-0"]
+
+    # Both Hubs use identical frame names. Only the worker terminal moves,
+    # and each build must report the Room of its own terminal.
+    desk = tiles._layout.assigned(HubScopedKey(local, "terminal"))
+    worker = tiles._layout.assigned(HubScopedKey(remote, "terminal"))
+    assert desk and worker and desk != worker
+    assert [
+        (item.hub_token, item.event.element_id, item.event.value["room"])
+        for item in reports
+    ] == [
+        (local.wire_token, "terminal", desk),
+        (remote.wire_token, "terminal", desk),
+        (remote.wire_token, "terminal", worker),
+        (local.wire_token, _FRAME, desk),
+        (remote.wire_token, _FRAME, worker),
     ]
