@@ -198,8 +198,11 @@ interactions, one for terminal bytes. Both use the same mutual TLS path, on
 loopback or across hosts. Co-location does not erase the trust boundary.
 The Hub's connection to its own `luxd-pty` can be a same-user Unix socket.
 Many client processes can use one Hub, and one Display can aggregate many
-Hubs, including Hubs on the same host. Running two full instances under one
-account remains open ([PL-2858](https://linear.app/punt-labs/issue/PL-2858)).
+Hubs, including Hubs on the same host. The service lifecycle guide shows how
+to run [a second, isolated foreground Lux](../../service-lifecycle.md#a-second-lux-under-one-account)
+with its own home, Display socket, and Hub port. That setup does not add a
+second set of managed services under the account; full multi-instance support
+remains open ([PL-2858](https://linear.app/punt-labs/issue/PL-2858)).
 
 | Setup | How the Display and Hub meet |
 | --- | --- |
