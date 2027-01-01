@@ -159,4 +159,5 @@ set of system services.
 
 A Hub that starts while another Hub with the same `HOME` is running leaves
 `hub.port` and `hub.pid` alone, serves only on its own port, and says so once in
-`lux.log`. Files left by a Hub that crashed are replaced.
+`lux.log`. It does not publish later either, so restart it once the other has
+stopped. Files left by a Hub that crashed are replaced.

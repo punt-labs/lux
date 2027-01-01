@@ -1,7 +1,8 @@
 """Hub (luxd) path resolution and liveness, symmetric to DisplayPaths.
 
 Locates luxd's state directory and PID/port files, and
-reports hub liveness from its PID file. The display-process counterpart
+reports hub liveness from its PID file, and from its health answer when another
+Hub may have published there. The display-process counterpart
 lives in ``service/display_paths.py``.
 """
 
