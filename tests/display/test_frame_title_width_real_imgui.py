@@ -12,10 +12,12 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.content_fits import ContentFits
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.title_bar_slots import TitleBarSlots
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.identity import HubId
 
 _MAX_SIZE = (800.0, 600.0)
@@ -56,8 +58,7 @@ def _settled_width(title: str, content: tuple[float, float], align: float) -> fl
     frame = _frame()
     placement = WindowPlacement(
         placements={},
-        max_size=_MAX_SIZE,
-        fits=ContentFits(),
+        free=FreeWindow(_MAX_SIZE, Rect(0.0, 0.0, 0.0, 0.0), ContentFits()),
         frames=(),
     )
     width = 0.0

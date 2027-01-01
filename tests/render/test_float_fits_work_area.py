@@ -67,11 +67,11 @@ def _opened(
     for _ in range(6):
         imgui.new_frame()
         placement = WindowPlacement.for_pass(
-            imgui.ImVec2(display[0], display[1] - _MENU),
+            free=fits.free_window(
+                imgui.ImVec2(display[0], display[1] - _MENU), _area(display)
+            ),
             placements=placements or {},
             frames=(),
-            fits=fits,
-            work_area=_area(display),
         )
         placement.place(frame, imgui, frame.frame_id)
         imgui.begin(frame.frame_id)
@@ -188,11 +188,12 @@ def _passes(
         display = imgui.get_io().display_size
         imgui.new_frame()
         placement = WindowPlacement.for_pass(
-            imgui.ImVec2(display.x, display.y - _MENU),
+            free=fits.free_window(
+                imgui.ImVec2(display.x, display.y - _MENU),
+                _area((display.x, display.y)),
+            ),
             placements=placements,
             frames=(),
-            fits=fits,
-            work_area=_area((display.x, display.y)),
         )
         placement.place(frame, imgui, frame.frame_id)
         imgui.begin(frame.frame_id)

@@ -12,9 +12,11 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.content_fits import ContentFits
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.geometry import Rect
 from punt_lux.wire.model.identity import HubId
 
 _MAX_SIZE = (800.0, 600.0)
@@ -48,7 +50,9 @@ def _frame(initial_size: tuple[int, int] | None = None) -> Frame:
 def _settled_size(frame: Frame, content: tuple[float, float]) -> tuple[float, float]:
     """Place ``frame``, fill it with a ``content``-sized dummy, return its size."""
     placement = WindowPlacement(
-        placements={}, max_size=_MAX_SIZE, fits=ContentFits(), frames=()
+        placements={},
+        free=FreeWindow(_MAX_SIZE, Rect(0.0, 0.0, 0.0, 0.0), ContentFits()),
+        frames=(),
     )
     size = (0.0, 0.0)
     for _ in range(_FRAMES):
@@ -88,8 +92,7 @@ def _size_after(
     """Run ``frames`` real frames of ``content`` through the render loop's calls."""
     placement = WindowPlacement(
         placements={},
-        max_size=_MAX_SIZE,
-        fits=fits or ContentFits(),
+        free=FreeWindow(_MAX_SIZE, Rect(0.0, 0.0, 0.0, 0.0), fits or ContentFits()),
         frames=(),
     )
     size = (0.0, 0.0)
@@ -144,7 +147,11 @@ def _frames(
     count: int,
 ) -> tuple[float, float, float, float]:
     """Run ``count`` frames; return the window's ``(x, y, width, height)``."""
-    placement = WindowPlacement(placements={}, max_size=_MAX_SIZE, fits=fits, frames=())
+    placement = WindowPlacement(
+        placements={},
+        free=FreeWindow(_MAX_SIZE, Rect(0.0, 0.0, 0.0, 0.0), fits),
+        frames=(),
+    )
     rect = (0.0, 0.0, 0.0, 0.0)
     for _ in range(count):
         imgui.new_frame()
