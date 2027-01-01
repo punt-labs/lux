@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, final
 from punt_lux.wire.operations.board import BoardPost, BoardRow
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
     from pathlib import Path
 
 
@@ -56,7 +56,7 @@ class RoomBoard:
     path: Path
 
     @contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
+    def _transaction(self) -> Generator[sqlite3.Connection]:
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.path.touch(mode=0o600, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db, db:

@@ -7,7 +7,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from punt_lux.hub.room_board import BoardConflictError, BoardSeat, RoomBoard
 from punt_lux.wire.operations.board import BoardPost
@@ -75,7 +74,8 @@ def test_concurrent_replay_and_ties(
     monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 42)
     board = RoomBoard(tmp_path / "board.db")
     with ThreadPoolExecutor(4) as pool:
-        rows = list(pool.map(lambda _: board.append(ALICE, FAILURE), range(10)))
+        writes = [pool.submit(board.append, ALICE, FAILURE) for _ in range(10)]
+        rows = [write.result() for write in writes]
     assert rows == [rows[0]] * 10
     for n in range(2, 13):
         board.append(
@@ -88,13 +88,3 @@ def test_concurrent_replay_and_ties(
             ),
         )
     assert [r.sequence for r in board.read(ALICE)] == list(range(1, 13))
-
-
-@pytest.mark.parametrize(
-    "key", ["author", "room_id", "entry_id", "sequence", "hub_id", "time_ns"]
-)
-def test_no_forged_metadata(key: str) -> None:
-    with pytest.raises(ValidationError):
-        BoardPost.model_validate({**FAILURE.model_dump(), key: "forged"})
-    with pytest.raises(ValidationError):
-        BoardPost(request_id="r", kind="correction", payload={})

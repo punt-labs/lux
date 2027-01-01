@@ -47,6 +47,8 @@ pytestmark = pytest.mark.integration
 # names the exact tool that changed rather than only a count that moved.
 _EXPECTED_TOOLS = frozenset(
     {
+        "board_append",
+        "board_read",
         "callback_pending",
         "callback_register",
         "callback_unregister",

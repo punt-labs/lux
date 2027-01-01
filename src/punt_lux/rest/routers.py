@@ -8,11 +8,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.rest.board import BoardRoutes
 from punt_lux.rest.config import DisplayModeRoutes
-from punt_lux.rest.display import DisplayRoutes
-from punt_lux.rest.display_link import DisplayLinkRoutes
-from punt_lux.rest.display_perf import DisplayPerfRoutes
-from punt_lux.rest.display_state import DisplayStateRoutes
+from punt_lux.rest.display_routers import DisplayRouters
 from punt_lux.rest.files import FilesRoutes
 from punt_lux.rest.frame import FrameRoutes
 from punt_lux.rest.launchers import LauncherRoutes
@@ -39,12 +37,10 @@ class RestRouters:
     def __new__(cls, ops: Operations, deps: RouteDeps) -> Self:
         self = super().__new__(cls)
         self._routers = (
+            BoardRoutes(deps).router,
             SceneRoutes(ops, deps.errors).router,
             MenuRoutes(ops, deps.errors).router,
-            DisplayRoutes(deps).router,
-            DisplayStateRoutes(deps).router,
-            DisplayPerfRoutes(deps).router,
-            DisplayLinkRoutes(deps).router,
+            *DisplayRouters(deps).build(),
             FrameRoutes(deps).router,
             DisplayModeRoutes(ops, deps.errors).router,
             ServiceRoutes(ops, deps.errors).router,

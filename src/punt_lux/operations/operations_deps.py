@@ -77,6 +77,7 @@ class OperationsDeps:
         queries = QueryOperations(self.display, self.ports.display_port, listing)
         services = ServiceOperations(self.lifecycle, self.clients)
         return OperationsConcerns(
+            board=self.ports.board(),
             scenes=scenes,
             pubsub=PubSubOperations(self.hub, self.lifecycle, self.ports),
             config=DisplayModeOperations(),

@@ -11,8 +11,8 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.client._rest_transport import _RestTransport
+from punt_lux.client.board import BoardAccessor
 from punt_lux.client.callback import CallbackAccessor
-from punt_lux.client.cli_identity import CliIdentity
 from punt_lux.client.display import DisplayAccessor
 from punt_lux.client.error import ErrorAccessor
 from punt_lux.client.event import EventAccessor
@@ -89,8 +89,8 @@ class LuxClient:
     @classmethod
     def connect(cls, *, timeout: float = 2.0) -> Self:
         """Build a CLI-shaped client whose identity comes from the working context."""
-        identity = CliIdentity.resolve()
-        return cls.for_identity(identity, timeout=timeout)
+        transport = _RestTransport.connect(timeout=timeout)
+        return cls(transport, transport.identity)
 
     @property
     def identity(self) -> ClientIdentity:
@@ -126,6 +126,11 @@ class LuxClient:
     def callback(self) -> CallbackAccessor:
         """Return the accessor for menu callback registration."""
         return CallbackAccessor(self._transport, self._identity)
+
+    @cached_property
+    def board(self) -> BoardAccessor:
+        """Read or append to this process's current local Room."""
+        return BoardAccessor(self._transport)
 
     @cached_property
     def files(self) -> FilesAccessor:

@@ -16,6 +16,7 @@ from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.operations.board import BoardOperations
     from punt_lux.operations.callbacks import CallbackOperations
     from punt_lux.operations.concerns import OperationsConcerns
     from punt_lux.operations.config import DisplayModeOperations
@@ -106,7 +107,9 @@ class Operations:
     _services: ServiceOperations
     _launchers: LauncherOperations
     _files: FilesOperations
+    _board: BoardOperations
     __slots__ = (
+        "_board",
         "_callbacks",
         "_config",
         "_conveniences",
@@ -141,7 +144,13 @@ class Operations:
         self._services = concerns.services
         self._launchers = concerns.launchers
         self._files = FilesOperations(concerns.services)
+        self._board = concerns.board
         return self
+
+    @property
+    def board(self) -> BoardOperations:
+        """Return the local Room blackboard operations."""
+        return self._board
 
     @Timed("render")
     def render(
