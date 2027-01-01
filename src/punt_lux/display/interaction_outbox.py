@@ -98,7 +98,8 @@ class InteractionOutbox:
         if not self._queue and self._pending.is_empty:
             return
         for event in self._queue:
-            self._record_event(event.to_log_entry())
+            if event.action != "room_placement":
+                self._record_event(event.to_log_entry())
         now = time.monotonic()
         self._pending.admit(self._queue, now)
         self._queue.clear()

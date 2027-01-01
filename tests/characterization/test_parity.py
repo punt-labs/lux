@@ -49,6 +49,7 @@ STRUCTURED_TOOLS = frozenset(
         "get_display_info",
         "inspect_scene",
         "list_clients",
+        "room_status",
         "list_errors",
         "list_menus",
         "list_recent_events",

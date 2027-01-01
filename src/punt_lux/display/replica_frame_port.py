@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.display.keyboard_acceptance import KeyboardAcceptance
 from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.display.replica.frame_contents import FrameContents
+from punt_lux.display.room_updates import RoomUpdates
 from punt_lux.display.terminal.daemon_terminal import DaemonTerminal
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
 from punt_lux.display.tiling.frame_port import FramePort
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.replica import SceneReplica
+    from punt_lux.display.tiling.place_memory import PlaceMemory
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.stream.rename_request import RenameAnswer
 
@@ -33,7 +35,8 @@ class ReplicaFramePort(FramePort):
     _scenes: SceneReplica
     _emit: Callable[[RemoteEventHandlerInvocation], None]
     _acceptance: KeyboardAcceptance
-    __slots__ = ("_acceptance", "_emit", "_scenes")
+    _updates: RoomUpdates
+    __slots__ = ("_acceptance", "_emit", "_scenes", "_updates")
 
     def __new__(
         cls,
@@ -45,7 +48,12 @@ class ReplicaFramePort(FramePort):
         self._scenes = scenes
         self._emit = emit
         self._acceptance = KeyboardAcceptance()
+        self._updates = RoomUpdates(scenes, emit)
         return self
+
+    def reconcile(self, memory: PlaceMemory) -> None:
+        """Notify each Hub of its windows' placement changes."""
+        self._updates.reconcile(memory)
 
     def accepts_keys(self, frame: HubScopedKey) -> bool:
         """Return whether the frame holds an element that reads typed keys."""

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.frame_ending_conflict import FrameEndingConflictError
 from punt_lux.hub.frame_gone_error import FrameGoneError
+from punt_lux.hub.hub_display import ShowSequence
 from punt_lux.hub.push_required_error import PushRequiredError
 from punt_lux.hub.show_answered_error import ShowAnsweredError
 from punt_lux.hub.write_refusals import NestingExceededError
@@ -100,8 +101,7 @@ class SceneInstaller:
                 scoped.elements,
                 scoped.presentation,
                 ttl_seconds=scoped.ttl_seconds,
-                request=scoped.request,
-                push=scoped.push,
+                sequence=ShowSequence(scoped.request, scoped.push),
             )
         except (
             NestingExceededError,

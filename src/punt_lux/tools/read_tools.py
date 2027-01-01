@@ -48,6 +48,7 @@ from punt_lux.wire.operations import (
     SceneInspection,
     SceneList,
 )
+from punt_lux.wire.operations.room_status import RoomStatus
 
 __all__ = [
     "get_display_info",
@@ -59,6 +60,7 @@ __all__ = [
     "list_recent_events",
     "list_scenes",
     "ping",
+    "room_status",
     "screenshot",
 ]
 
@@ -157,6 +159,12 @@ def get_display_info(
     """
     reader = DisplayPartReader(_core.OPERATIONS, _core._identity(), _core.scope())
     return reader.read(part, repo)
+
+
+@mcp.tool(name="room_status")
+def room_status() -> RoomStatus:
+    """Return your Room and its local participants, or no Room and an empty list."""
+    return _core.OPERATIONS.room_status(scope=_core.scope())
 
 
 @mcp.tool(name="session_ls")

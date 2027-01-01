@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model import Element as WireElement
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
+    from punt_lux.wire.operations.room_status import RoomStatus
 
 __all__ = ["QueryOperations"]
 
@@ -82,6 +83,14 @@ class QueryOperations:
     def list_scenes(self, facts: InspectScope = HUB_ONLY) -> SceneList:
         """List every scene and frame; delegates to :class:`SceneListing`."""
         return self._scenes.read(facts)
+
+    def room_status(self, scope: Scope) -> RoomStatus:
+        """Read membership without contacting the Display."""
+        return self._display.rooms.status(scope)
+
+    def observe_origin(self, scope: Scope) -> None:
+        """Record a named participant even if it never submits a scene."""
+        self._display.rooms.observe(scope)
 
     def list_clients(self) -> ClientList:
         """List Hub sessions with each declared identity and age."""

@@ -35,6 +35,7 @@ class PlaceMemory:
     _floats: FloatingFrames
     _ring: FocusRing
     _docked: tuple[HubScopedKey, ...]  # in the dock at the last pass
+    _homes: dict[PlaceKey, str]
     _dock_order: list[PlaceKey]  # docked frames, here or away, left to right
     # By Room id, the absent frame that takes the selection when it returns.
     _awaited: dict[str, PlaceKey]
@@ -44,6 +45,7 @@ class PlaceMemory:
         "_dock_order",
         "_docked",
         "_floats",
+        "_homes",
         "_ring",
         "_rooms",
     )
@@ -55,6 +57,7 @@ class PlaceMemory:
         self._floats = floats
         self._ring = ring
         self._docked = ()
+        self._homes = {}
         self._dock_order = []
         self._awaited = {}
         return self
@@ -62,6 +65,17 @@ class PlaceMemory:
     def holds(self, frame: HubScopedKey) -> bool:
         """Return whether a place is kept for ``frame``."""
         return PlaceKey.of(frame) in self._absent
+
+    def minimize(self, frame: HubScopedKey) -> None:
+        """Remember a panel's assignment before it leaves the visible tiles."""
+        self._homes[PlaceKey.of(frame)] = self._rooms.holding(frame).id
+        self._hold_rooms()
+
+    def assigned(self, frame: HubScopedKey) -> str:
+        """Return the permanent Room id, empty for a never-placed window."""
+        if frame in self._rooms:
+            return self._rooms.holding(frame).id
+        return self._homes.get(PlaceKey.of(frame), "")
 
     @property
     def docked(self) -> tuple[HubScopedKey, ...]:
@@ -99,6 +113,8 @@ class PlaceMemory:
         absent = self._absent.take(PlaceKey.of(frame))
         self._hold_rooms()
         if absent.kind == "docked":
+            self._homes[absent.place] = absent.room
+            self._hold_rooms()
             self._floats.shelve_as(frame, floated=absent.floated)
             self._docked = (*self._docked, frame)
             return absent
@@ -127,8 +143,10 @@ class PlaceMemory:
             return len(self._dock_order)
         return self._dock_order.index(place)
 
-    def forget(self, place: PlaceKey) -> None:
-        """Give up everything kept under ``place``: its frame was closed."""
+    def forget(self, frame: HubScopedKey) -> None:
+        """Give up everything kept for a closed frame."""
+        place = PlaceKey.of(frame)
+        self._homes.pop(place, None)
         self._absent.drop(place)
         self._hold_rooms()
         self._give_up(place)
@@ -147,7 +165,11 @@ class PlaceMemory:
             else:
                 floated = self._floats.shelved_floating(frame)
                 rank = self.rank(frame)
-                self._keep(AbsentPlace(place, "docked", "", floated, rank))
+                self._keep(
+                    AbsentPlace(place, "docked", self.assigned(frame), floated, rank)
+                )
+            self._homes.pop(place, None)
+        self._hold_rooms()
         arriving = [PlaceKey.of(frame) for frame in docked]
         self._dock_order += [p for p in arriving if p not in self._dock_order]
         self._docked = tuple(docked)
@@ -164,7 +186,9 @@ class PlaceMemory:
             place = PlaceKey.of(frame)
             floated = self._floats.shelved_floating(frame)
             rank = self.rank(frame)
-            here.append(AbsentPlace(place, "docked", "", floated, rank))
+            here.append(
+                AbsentPlace(place, "docked", self.assigned(frame), floated, rank)
+            )
         return LayoutSnapshot(
             self._rooms.current.number,
             tuple(self._saved(room) for room in rooms),
@@ -199,7 +223,9 @@ class PlaceMemory:
 
     def _hold_rooms(self) -> None:
         """Tell the Rooms which of them a frame away has its place in."""
-        self._rooms.hold(frozenset(absent.room for absent in self._absent))
+        self._rooms.hold(
+            frozenset(self._homes.values()).union(a.room for a in self._absent)
+        )
 
     def _give_up(self, place: PlaceKey) -> None:
         """Take ``place`` out of the trees, the dock and the Rooms' selections."""

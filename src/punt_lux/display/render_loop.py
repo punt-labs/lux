@@ -240,6 +240,7 @@ class RenderLoop:
         record_error = self._query_router.record_error
         DisplaySetup.keep_settings(self._saved, record_error)
         self._tiles.keep(record_error)
+        self._scenes.departure.ends.start(record_error)
         runner_params = DisplaySetup.parameters()
         self._chrome.configure(runner_params)
         self._settings.fonts.configure(runner_params, record_error)
