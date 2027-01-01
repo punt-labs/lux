@@ -56,7 +56,7 @@ class RemoteEventHandlerInvocation:
         return self.action == "room_placement"
 
     def targets_widget(self, ids: frozenset[str]) -> bool:
-        """A frame report survives removal of a widget with the same id."""
+        """Exclude frame reports when retiring widgets with matching IDs."""
         return not self.is_placement and self.element_id in ids
 
     def to_dict(self) -> dict[str, Any]:
