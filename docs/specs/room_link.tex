@@ -3,28 +3,36 @@
 \begin{document}
 \section*{One Room pair on one Hub loop}
 Two handshake attempts compete for one slot. Withdrawal, expiry or a
-changed binding invalidates every attempt before readmission. An unrelated
-introduction preserves the slot. A retired task may finish after a new
+changed pair binding invalidates every attempt before readmission (DES-182).
+Only withdrawal turns consent off. Credential expiry and a binding change
+leave consent on but require a fresh trusted introduction. Introduce includes
+explicit opt-in if consent is off. An unrelated introduction preserves the
+slot. A retired task may finish after a new
 attempt succeeds. Removing the pending check in Admit permits stale admission
 after withdrawal and reintroduction; removing the empty check admits two.
 Check this forbidden goal externally so the state schema does not exclude
 the damaged outcomes by construction:
 \begin{verbatim}
--goal 'card(live)>1 or live /\ retired /= {} or (consent=off & live /= {})'
+-goal 'card(live)>1 or (live \/ pending) /\ retired /= {}
+ or ((consent=off or binding=stale) & (live \/ pending) /= {})
+ or (consent=off & binding=trusted)'
 \end{verbatim}
 
 \begin{zed}
 ATTEMPT ::= attemptA | attemptB \\
-CONSENT ::= on | off
+ CONSENT ::= on | off \\
+ BINDING ::= trusted | stale
 \end{zed}
 \begin{schema}{Link}
  consent : CONSENT \\
+ binding : BINDING \\
  pending, live, retired : \power ATTEMPT
 \end{schema}
 \begin{schema}{Init}
  Link
 \where
  consent = off \\
+ binding = stale \\
  pending = \emptyset \\
  live = \emptyset \\
  retired = \emptyset
@@ -33,6 +41,7 @@ CONSENT ::= on | off
  \Delta Link
 \where
  consent' = on \\
+ binding' = trusted \\
  pending' = pending \\
  live' = live \\
  retired' = retired
@@ -42,8 +51,10 @@ CONSENT ::= on | off
  a? : ATTEMPT
 \where
  consent = on \\
+ binding = trusted \\
  a? \notin (pending \cup live \cup retired) \\
  consent' = consent \\
+ binding' = binding \\
  pending' = pending \cup \{a?\} \\
  live' = live \\
  retired' = retired
@@ -53,9 +64,11 @@ CONSENT ::= on | off
  a? : ATTEMPT
 \where
  consent = on \\
+ binding = trusted \\
  a? \in pending \\
  live = \emptyset \\
  consent' = consent \\
+ binding' = binding \\
  pending' = pending \setminus \{a?\} \\
  live' = live \cup \{a?\} \\
  retired' = retired
@@ -64,6 +77,27 @@ CONSENT ::= on | off
  \Delta Link
 \where
  consent' = off \\
+ binding' = stale \\
+ pending' = \emptyset \\
+ live' = \emptyset \\
+ retired' = retired \cup pending \cup live
+\end{schema}
+\begin{schema}{Expire}
+ \Delta Link
+\where
+ binding = trusted \\
+ consent' = consent \\
+ binding' = stale \\
+ pending' = \emptyset \\
+ live' = \emptyset \\
+ retired' = retired \cup pending \cup live
+\end{schema}
+\begin{schema}{BindingChange}
+ \Delta Link
+\where
+ binding = trusted \\
+ consent' = consent \\
+ binding' = stale \\
  pending' = \emptyset \\
  live' = \emptyset \\
  retired' = retired \cup pending \cup live
@@ -73,6 +107,7 @@ CONSENT ::= on | off
  a? : ATTEMPT
 \where
  consent' = consent \\
+ binding' = binding \\
  pending' = pending \setminus \{a?\} \\
  live' = live \setminus \{a?\} \\
  retired' = retired \setminus \{a?\}
