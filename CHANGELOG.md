@@ -4,6 +4,7 @@
 
 ### Added
 
+- Document the target for direct Room sharing between Hubs (DES-182).
 - Add `--install` to `lux-trust accept --ssh` to install Lux on a clean
   SSH-ready host before pairing. Existing Lux installs are not upgraded.
 - Pair a remote Hub from the Display with `lux-trust accept --ssh`: no
