@@ -47,6 +47,16 @@ def _private_runner() -> imgui_bundle.hello_imgui.RunnerParams:
     params.app_window_params.window_geometry.size = (640, 360)
     params.renderer_backend_type = hello.RendererBackendType.open_gl3
     params.platform_backend_type = hello.PlatformBackendType.glfw
+    # Hosted macOS guests may lack multisampled pixel formats. The Room
+    # attachment is single-sampled, so use a matching window on both runners.
+    params.renderer_backend_options.open_gl_options = hello.OpenGlOptions(
+        glsl_version="150",
+        major_version=3,
+        minor_version=2,
+        use_core_profile=True,
+        use_forward_compat=True,
+        anti_aliasing_samples=0,
+    )
     params.fps_idling.enable_idling = False
     return params
 
