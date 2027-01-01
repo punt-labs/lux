@@ -1,0 +1,80 @@
+\documentclass{article}
+\usepackage{fuzz}
+\begin{document}
+\section*{One Room pair on one Hub loop}
+Two handshake attempts compete for one slot. Withdrawal, expiry or a
+changed binding invalidates every attempt before readmission. An unrelated
+introduction preserves the slot. A retired task may finish after a new
+attempt succeeds. Removing the pending check in Admit permits stale admission
+after withdrawal and reintroduction; removing the empty check admits two.
+Check this forbidden goal externally so the state schema does not exclude
+the damaged outcomes by construction:
+\begin{verbatim}
+-goal 'card(live)>1 or live /\ retired /= {} or (consent=off & live /= {})'
+\end{verbatim}
+
+\begin{zed}
+ATTEMPT ::= attemptA | attemptB \\
+CONSENT ::= on | off
+\end{zed}
+\begin{schema}{Link}
+ consent : CONSENT \\
+ pending, live, retired : \power ATTEMPT
+\end{schema}
+\begin{schema}{Init}
+ Link
+\where
+ consent = off \\
+ pending = \emptyset \\
+ live = \emptyset \\
+ retired = \emptyset
+\end{schema}
+\begin{schema}{Introduce}
+ \Delta Link
+\where
+ consent' = on \\
+ pending' = pending \\
+ live' = live \\
+ retired' = retired
+\end{schema}
+\begin{schema}{Start}
+ \Delta Link \\
+ a? : ATTEMPT
+\where
+ consent = on \\
+ a? \notin (pending \cup live \cup retired) \\
+ consent' = consent \\
+ pending' = pending \cup \{a?\} \\
+ live' = live \\
+ retired' = retired
+\end{schema}
+\begin{schema}{Admit}
+ \Delta Link \\
+ a? : ATTEMPT
+\where
+ consent = on \\
+ a? \in pending \\
+ live = \emptyset \\
+ consent' = consent \\
+ pending' = pending \setminus \{a?\} \\
+ live' = live \cup \{a?\} \\
+ retired' = retired
+\end{schema}
+\begin{schema}{Withdraw}
+ \Delta Link
+\where
+ consent' = off \\
+ pending' = \emptyset \\
+ live' = \emptyset \\
+ retired' = retired \cup pending \cup live
+\end{schema}
+\begin{schema}{Finish}
+ \Delta Link \\
+ a? : ATTEMPT
+\where
+ consent' = consent \\
+ pending' = pending \setminus \{a?\} \\
+ live' = live \setminus \{a?\} \\
+ retired' = retired \setminus \{a?\}
+\end{schema}
+\end{document}
