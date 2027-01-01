@@ -60,26 +60,21 @@ class RoomReads:
             access = self._authority.snapshot(scope)
             if access is None:
                 return _UNAVAILABLE
-            for placed in access.frames:
-                if placed.public_id != frame_id:
-                    continue
-                scenes = self._scenes(placed)
-                if not scenes:
-                    return _UNAVAILABLE
-                result = FrameInspection(
-                    **self._summary(placed, scenes).model_dump(),
-                    scenes=[
-                        PublicScene.read(sid, self._store.scene_roots(sid))
-                        for sid in scenes
-                    ],
-                )
-                if (
-                    access == self._authority.snapshot(scope)
-                    and self._scenes(placed) == scenes
-                ):
-                    return result
-                break
-            return _UNAVAILABLE
+            placed = access.lookup(frame_id)
+            if placed is None or not (scenes := self._scenes(placed)):
+                return _UNAVAILABLE
+            summary = self._summary(placed, scenes)
+            snapshots = [
+                PublicScene.capture(sid, self._store.scene_roots(sid)) for sid in scenes
+            ]
+        result = summary.inspected([scene.read() for scene in snapshots])
+        with self._store.write_lock():
+            if (
+                access != self._authority.snapshot(scope)
+                or self._scenes(placed) != scenes
+            ):
+                return _UNAVAILABLE
+            return result
 
     def _scenes(self, placed: PlacedFrame) -> list[SceneId]:
         live = self._store.frames.readable_scenes({placed.frame_id: placed.generation})

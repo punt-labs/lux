@@ -65,7 +65,7 @@ def test_publication() -> None:
         "passive": False,
     }
     assert SceneMessage.from_dict(wire).frame_provenance == held.provenance
-    scene = PublicScene.read(sid, store.display.scene_roots(sid))
+    scene = PublicScene.capture(sid, store.display.scene_roots(sid)).read()
     assert scene.elements[0].resolved_props["rows"] == [["test_save"]]
     assert scene.elements[2].children[0].resolved_props["label"] == "Send"
     assert "publish" not in scene.model_dump_json()
@@ -78,6 +78,29 @@ def test_unplaced_reader_gets_no_display_fallback() -> None:
         response = client.get(path)
         assert response.status_code == 404
         assert "frame unavailable" in response.text
+
+
+def test_datasets_remain_readable_after_the_store_replaces_the_scene() -> None:
+    store = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    client = make_client(factory=store)
+    series = {"label": "Builds", "type": "line", "x": [1, 2], "y": [4, 5]}
+    body = {
+        "scene_id": "history",
+        "elements": [
+            {"kind": "plot", "id": "counts", "series": [series]},
+            {"kind": "log", "id": "log", "lines": ["failed"]},
+            {"kind": "tree", "id": "tree", "nodes": [{"id": "one", "label": "suite"}]},
+        ],
+    }
+    response = client.put("/scenes/history", json=body)
+    assert response.is_success, response.text
+    sid = SceneId(ConnectionScopedId.compose(DEFAULT_CONNECTION, "history"))
+    snapshot = PublicScene.capture(sid, store.display.scene_roots(sid))
+    assert client.delete("/scenes/history").is_success
+    plot, log, tree = snapshot.read().elements
+    assert plot.resolved_props["series"] == [series]
+    assert "failed" in log.model_dump_json()
+    assert "suite" in tree.model_dump_json()
 
 
 class Placement:
@@ -205,7 +228,9 @@ def test_recovery_preserves_passive_source_and_reuse_drops_it() -> None:
     )
     held = restored.frames.presentation_for(sid)
     assert held.provenance == source
-    assert PublicScene.read(sid, restored.scene_roots(sid)).scene_id == "daily"
+    assert (
+        PublicScene.capture(sid, restored.scene_roots(sid)).read().scene_id == "daily"
+    )
     restored.show_scene(scope, sid, recovered.elements, ScenePresentation("daily"))
     assert restored.frames.presentation_for(sid).provenance == source
     restored.frames.remove_frame("daily")

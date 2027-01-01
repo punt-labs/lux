@@ -36,6 +36,12 @@ class RoomAccess:
     revision: str
     frames: tuple[PlacedFrame, ...]
 
+    def lookup(self, public_id: str) -> PlacedFrame | None:
+        """Resolve a read ID only among the frames admitted by this grant."""
+        return next(
+            (frame for frame in self.frames if frame.public_id == public_id), None
+        )
+
 
 class RoomAuthority(Protocol):
     """Resolve both reader and output placement from trusted local state."""

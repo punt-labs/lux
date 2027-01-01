@@ -29,6 +29,16 @@ class RoomFrame(BaseModel):
     provenance: FrameProvenance
     scene_ids: tuple[str, ...] = Field(default=(), exclude=True)
 
+    def inspected(self, scenes: list[RoomScene]) -> FrameInspection:
+        """Combine public summary facts and the matching ordered content."""
+        return FrameInspection(
+            frame_id=self.frame_id,
+            title=self.title,
+            minimized=self.minimized,
+            provenance=self.provenance,
+            scenes=scenes,
+        )
+
     def display_state(self) -> FrameState:
         """Represent this local frame in the display listing vocabulary."""
         return FrameState(
@@ -51,8 +61,13 @@ class RoomFrames(BaseModel):
         return FrameStates(frames=[frame.display_state() for frame in self.frames])
 
 
-class FrameInspection(RoomFrame):
+class FrameInspection(BaseModel):
     """An output and its readable contents on this Hub."""
 
+    model_config = ConfigDict(frozen=True)
+    frame_id: str
+    title: str
+    minimized: bool
+    provenance: FrameProvenance
     coverage: Literal["local"] = "local"
     scenes: list[RoomScene]

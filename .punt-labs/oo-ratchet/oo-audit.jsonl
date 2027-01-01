@@ -5098,3 +5098,8 @@
 {"ts":"2027-01-01T00:29:57Z","commit":"a3ba24ec3","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2027-01-01T00:29:59Z","commit":"a3ba24ec3","source":null,"files_scored":31,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2027-01-01T00:30:00Z","commit":"a3ba24ec3","source":null,"files_scored":8,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2027-01-01T00:49:04Z","commit":"5b97d5c9c","source":null,"files_scored":1632,"files_improved":0,"files_regressed":1,"verdict":"fail","deltas":{"packages/punt-lux-client/src/punt_lux/wire/operations/room_frames.py":{"max_params":[0.0,1.0],"module_size":[33.0,46.0]},"src/punt_lux/operations/public_scene.py":{"complexity_excess":[5.0,3.68],"module_size":[72.0,136.0]}},"removed":[]}
+{"ts":"2027-01-01T00:54:16Z","commit":"5b97d5c9c","source":null,"files_scored":1632,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/operations/room_access.py":{"max_complexity":[1.0,3.0],"module_size":[28.0,32.0]},"src/punt_lux/operations/room_reads.py":{"module_size":[83.0,78.0]}},"removed":[]}
+{"ts":"2027-01-01T00:54:18Z","commit":"5b97d5c9c","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2027-01-01T00:54:20Z","commit":"5b97d5c9c","source":null,"files_scored":31,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2027-01-01T00:54:21Z","commit":"5b97d5c9c","source":null,"files_scored":8,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

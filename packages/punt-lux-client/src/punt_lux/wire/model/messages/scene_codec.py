@@ -93,7 +93,7 @@ class SceneCodec:
             frame_scope_label=cls._parse_scope_label(d.get("frame_scope_label")),
             frame_origin=TerminalOrigin.parse(d.get("frame_origin")),
             frame_provenance=FrameProvenance.model_validate(d["frame_provenance"])
-            if "frame_provenance" in d
+            if d.get("frame_provenance") is not None
             else None,
             worth_a_look=d.get("worth_a_look") is True,
         )
