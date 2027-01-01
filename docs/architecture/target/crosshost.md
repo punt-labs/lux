@@ -321,6 +321,10 @@ The same-host Hub-to-Display leg is a single mechanism doing two jobs at once: `
 
 **One direction only.** The Hub is, in both the same-host and cross-host cases, the connecting party — it dials the Display, never the reverse.
 
+The discovery and listener rules here apply to Hub-to-Display traffic.
+For [Room peering](room-mesh.md) the Display introduces consenting Hubs,
+each with its own private listener (DES-182).
+
 ### Threat Model
 
 **Adversary.** Lux’s cross-host case is a single user’s own multiple machines — a laptop, a desktop, a home server — not a multi-tenant service with mutually distrusting principals. The realistic adversary is someone or something on the network path who is *not* that user: another device on the same LAN or Wi-Fi, a compromised machine elsewhere on the network, or an opportunistic scanner. It is explicitly *not* a threat model against the user’s own other machines — if the user’s own laptop is compromised, no transport policy protects the Display from it, because the laptop already holds legitimate credentials. This is device-pairing for one person’s own hardware, closer to SSH `known_hosts` or a personal CA than to a public PKI or an OAuth tenant model.

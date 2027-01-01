@@ -214,7 +214,7 @@ source roots.
 | Peripheral | Device-local replica: renders state, returns input | the Display; an audio peripheral later |
 | Resource daemon | Owns durable resources independently of clients and peripherals | luxd-pty (persistent shells); may run anywhere |
 | Spoke | Publishes UI or state and receives events through a Hub | MCP agents, the `lux` CLI, applets such as vox's music player, external projects |
-| Hub peering | Shares state between Hubs | reserved; see [Mesh](#mesh-reserved) |
+| Hub peering | Shares Room notes and presence, routes public reads | [Mesh](#mesh) |
 
 Processes share contracts and the public client SDK, never each other's
 internals. No daemon imports another daemon.
@@ -266,7 +266,7 @@ The following table names source layers, not PyPI distributions.
 | lux-client | `punt_lux.client` | The spoke SDK: REST and listen legs, applet helpers |
 | lux-terminal | `punt_lux.terminal` | Headless VT behind libghostty and the shared output and snapshot policy; no daemon code |
 | lux-commands | `punt_lux.commands` | Shared command execution and output formatting over kernel and wire contracts; no Hub or client implementation imports |
-| lux-hub | `punt_lux.hub` | The Hub: authoritative store, handlers, links, operations and front doors; `mesh/` reserved |
+| lux-hub | `punt_lux.hub` | The Hub: authoritative store, handlers, links, operations, front doors and Room peering |
 | lux-display | `punt_lux.display` | The Display peripheral: window, replica, menus, ImGui renderers, terminal view |
 | lux-pty | `punt_lux.pty` | luxd-pty: sessions, processes, viewers, stream server |
 | lux-cli | `punt_lux.cli` | The `lux` command, built on the client SDK and service lifecycle |
@@ -373,14 +373,14 @@ and back, like any other UI state and interaction. A direct Display-to-luxd-pty
 socket is a latency baseline to measure the Hub path against, not the design.
 The path is always through the Hub that owns the terminal (DES-164).
 
-### Mesh (reserved)
+### Mesh
 
-Hubs will sometimes share state, for example a blackboard. The design reserves
-only the package slots; it specifies no peering protocol or conflict
-handling.
-
-- `wire/facts`: a log of tuples with a current-state query on top.
-- `wire/mesh` and `hub/mesh`: Hub peering messages and the Hub side of peering.
+The authenticated Display introduces consenting Hubs in one layout. They
+retain the roster and communicate directly even with the Display closed.
+See the [Room mesh contract](room-mesh.md) (DES-182). The reserved
+`wire/mesh` package is for peer messages; `hub/mesh` manages links,
+repair, presence and public frame reads.
+`wire/facts` remains reserved for an optional general log.
 
 ### Packaging and other repositories
 
