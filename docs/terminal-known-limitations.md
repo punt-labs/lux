@@ -62,7 +62,7 @@ terminal; P2 is polish.
 | 3.10 | Underline styles | P2 | partial | Only a straight underline; Ghostty reports curly, dotted, dashed and double, plus underline colour. |
 | 3.11 | Cursor blink and styles | P2 | partial | Block, bar, underline and hollow are drawn; blinking isn't. |
 | 3.12 | Strikethrough, overline, faint, hidden | P2 | partial | Hidden works; the others aren't drawn. |
-| 3.13 | Web links need a modifier | P2 | partial | Ctrl+click (Cmd+click on macOS) opens plain web URLs and OSC 8 web links. |
+| 3.13 | Web links and file paths need a modifier | P2 | partial | Ctrl+click (Cmd+click on macOS) opens plain web URLs and OSC 8 web links in the browser, or a recognized file path in Files in the terminal's Room. Relative paths resolve on the terminal's machine from the running program's working directory. |
 | 3.14 | Inline images (kitty graphics, sixel) | P2 | missing | Ghostty decodes kitty graphics; nothing draws them. |
 | 3.15 | No padding or margin around the grid | P2 | missing | |
 | 3.16 | Bell | P2 | missing | No visual or sound bell. |
