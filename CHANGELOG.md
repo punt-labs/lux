@@ -444,6 +444,10 @@
 - A table heading sits over its column: right over right-aligned numbers, centred
   over centred text. Before, every heading was on the left.
 
+### Security
+
+- Update vulnerable transitive npm dependencies in the Pi and OpenCode plugins.
+
 ## [0.41.0] - 2026-12-26
 
 ### Added
