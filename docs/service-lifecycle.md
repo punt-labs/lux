@@ -162,3 +162,8 @@ on any other port that starts while another with the same `HOME` is running
 leaves them alone, serves only on its own port, and logs the other's pid and port
 in `lux.log`. It does not publish later either, so stop the other one and restart
 it. Files left by a Hub that crashed are replaced.
+
+One Hub carries the terminals of one terminal service. A second service on the
+same Hub is listed as **Terminals (2)** and leaves the first one's windows alone,
+but a terminal opened from it shows "unknown session". Give it its own Hub, as
+above.
