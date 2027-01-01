@@ -195,8 +195,14 @@ go-release-binaries: ## Build and checksum the four lux-trust release binaries
 	done
 	cd packages/lux-trust/dist/release && shasum -a 256 lux-trust-darwin-arm64 lux-trust-darwin-amd64 lux-trust-linux-arm64 lux-trust-linux-amd64 > checksums.txt
 
-.PHONY: check-models
-check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, terminal tunnel, terminal input hold, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
+.PHONY: check-models check-room-models
+check-room-models: ## Check Room placement, access, peer discovery, links and board repair
+	PROBCLI="$(PROBCLI)" bash scripts/models/verify_rooms_model.sh
+	PROBCLI="$(PROBCLI)" bash scripts/models/verify_room_mesh_model.sh
+	$(MAKE) fuzz SPEC=docs/specs/room_link.tex
+	python3 tests/hub/mesh/link/check_model.py "$(PROBCLI)"
+
+check-models: check-room-models ## Type-check and model-check Rooms, readiness, display lifecycle, registry lifecycle, frame visibility, terminal, terminal tunnel, terminal input hold, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
 	PROBCLI="$(PROBCLI)" scripts/models/verify_readiness_model.sh
 	PROBCLI="$(PROBCLI)" scripts/models/verify_display_lifecycle_model.sh
 	PROBCLI="$(PROBCLI)" scripts/models/verify_peripheral_registry_model.sh
