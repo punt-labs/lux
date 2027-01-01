@@ -86,16 +86,16 @@ class EndLeg:
         started = asyncio.get_running_loop().create_future()
         task = self._requests.start(frame)
         self._starting[task] = started
-        task.add_done_callback(self._release)
+        task.add_done_callback(self._release_clicks)
         return started
 
     def starting_handler(self) -> None:
         """Wake waiting clicks on the next loop turn, after async handler entry."""
         task = asyncio.current_task()
         if task is not None:
-            self._release(task)
+            self._release_clicks(task)
 
-    def _release(self, task: asyncio.Task[None]) -> None:
+    def _release_clicks(self, task: asyncio.Task[None]) -> None:
         started = self._starting.pop(task, None)
         if started is not None and not started.done():
             started.set_result(None)
