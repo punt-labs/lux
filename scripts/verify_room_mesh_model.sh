@@ -72,6 +72,7 @@ damage delayedStop "/schema}{Remove}/,/end{schema}/s/phase' = down/phase' = \\\\
 damage offlineAdmission '/schema}{Reintroduce}/,/end{schema}/s/display = present \\land //' 'bad=1'
 damage lateAck '/schema}{Acknowledge}/,/end{schema}/s/s? = session .*t? = round/t? = round/' 'bad=1'
 damage oldRound '/schema}{Acknowledge}/,/end{schema}/s/s? = session .*t? = round/s? = session/' 'bad=1'
+damage oldInventory '/^  view? = cut /d' 'bad=1 & round=red & cut=SIDE & east:confirmed'
 damage earlyAck '/^  d? .*notin cut /d' 'not((confirmed /\ cut) <: copies)'
 damage staleCut '/^  cut = rows /d' 'phase=complete & rows/=cut'
 damage oneWay 's/^  confirmed = SIDE /  \\# confirmed = 1 /' 'phase=complete & card(confirmed)=1'
@@ -133,8 +134,8 @@ trace interruptedWrite <<'TRACE'
 'Freeze'
 'Repeat'
 'Commit'(east,blue,blue)
-'Acknowledge'(east,blue,blue)
-'Acknowledge'(west,blue,blue)
+'Acknowledge'(east,blue,blue,[east])
+'Acknowledge'(west,blue,blue,[east])
 'Finish'
 TRACE
 trace interruptedConflict <<'TRACE'
@@ -143,8 +144,8 @@ trace interruptedConflict <<'TRACE'
 'Freeze'
 'Restore'
 'Connect'
-'Acknowledge'(east,red,red)
-'Acknowledge'(west,red,red)
+'Acknowledge'(east,red,red,[])
+'Acknowledge'(west,red,red,[])
 'Finish'
 TRACE
 
@@ -158,9 +159,9 @@ trace offlineWithdrawal <<'TRACE'
 'ToggleDisplay'
 'Reintroduce'
 'Connect'
-'Acknowledge'(east,red,red)
+'Acknowledge'(east,red,red,[east,west])
 'Commit'(west,red,red)
-'Acknowledge'(west,red,red)
+'Acknowledge'(west,red,red,[east,west])
 'Finish'
 TRACE
 
@@ -169,28 +170,28 @@ trace recovery <<'TRACE'
 'Connect'
 'Commit'(east,blue,red)
 'ToggleDisplay'
-'Acknowledge'(east,blue,red)
+'Acknowledge'(east,blue,red,[east])
 'Split'
 'Connect'
-'Acknowledge'(east,red,red)
+'Acknowledge'(east,red,red,[east])
 'Append'(west)
 'Repeat'
 'Commit'(west,red,blue)
-'Acknowledge'(west,red,blue)
-'Acknowledge'(east,red,blue)
+'Acknowledge'(west,red,blue,[east,west])
+'Acknowledge'(east,red,blue,[east,west])
 'Finish'
 'ToggleDisplay'
 'Remove'
 'Reintroduce'
 'Connect'
-'Acknowledge'(east,blue,red)
-'Acknowledge'(west,blue,red)
+'Acknowledge'(east,blue,red,[east,west])
+'Acknowledge'(west,blue,red,[east,west])
 'DetectConflict'
 'Split'
 'Restore'
 'Connect'
-'Acknowledge'(east,red,red)
-'Acknowledge'(west,red,red)
+'Acknowledge'(east,red,red,[east,west])
+'Acknowledge'(west,red,red,[east,west])
 'Finish'
 TRACE
 
@@ -212,7 +213,7 @@ refuse offlineAck Acknowledge delayedStop <<'TRACE'
 'Connect'
 'ToggleDisplay'
 'Remove'
-'Acknowledge'(east,blue,red)
+'Acknowledge'(east,blue,red,[])
 TRACE
 refuse offlineDial Connect removedDial <<'TRACE'
 'ToggleDisplay'
@@ -232,29 +233,51 @@ refuse returnedDisplay Connect removedDial <<'TRACE'
 TRACE
 refuse replaced Acknowledge lateAck <<'TRACE'
 'Connect'
-'Acknowledge'(east,blue,red)
+'Acknowledge'(east,blue,red,[])
 'Split'
 'Connect'
-'Acknowledge'(east,blue,red)
+'Acknowledge'(east,blue,red,[])
 TRACE
+# Supply the current inventory so only the round tag is wrong.
 refuse repeated Acknowledge oldRound <<'TRACE'
 'Connect'
-'Acknowledge'(east,blue,red)
+'Acknowledge'(east,blue,red,[])
 'Append'(west)
 'Repeat'
-'Acknowledge'(east,blue,red)
+'Acknowledge'(east,blue,red,[west])
 TRACE
+# Replay the original confirmation when the round returns to red. Change only
+# its inventory in the positive control, then complete the comparison.
+refuse wrapped Acknowledge oldInventory <<'TRACE'
+'Connect'
+'Acknowledge'(east,blue,red,[])
+'Append'(east)
+'Repeat'
+'Append'(west)
+'Repeat'
+'Commit'(east,blue,red)
+'Acknowledge'(east,blue,red,[])
+TRACE
+{
+  sed '$d' wrapped.steps
+  cat <<'TRACE'
+'Acknowledge'(east,blue,red,[east,west])
+'Commit'(west,blue,red)
+'Acknowledge'(west,blue,red,[east,west])
+'Finish'
+TRACE
+} | trace wrappedFresh
 refuse intervening Finish staleCut <<'TRACE'
 'Connect'
-'Acknowledge'(east,blue,red)
-'Acknowledge'(west,blue,red)
+'Acknowledge'(east,blue,red,[])
+'Acknowledge'(west,blue,red,[])
 'Append'(east)
 'Finish'
 TRACE
 refuse disputed Finish ignoreConflict <<'TRACE'
 'Connect'
-'Acknowledge'(east,blue,red)
-'Acknowledge'(west,blue,red)
+'Acknowledge'(east,blue,red,[])
+'Acknowledge'(west,blue,red,[])
 'DetectConflict'
 'Finish'
 TRACE

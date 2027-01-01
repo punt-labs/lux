@@ -31,10 +31,12 @@ order. Only $complete$ means Connected for this pair.
   session' = red \land round' = red \land evidence' = clear \land bad' = 0 \\
   rows' = \emptyset \land cut' = \emptyset \land copies' = \emptyset \land confirmed' = \emptyset
 \end{schema}
-The two colours for each identifier distinguish the current value from
-any unequal input. On a change, all retired messages are represented by
-the unequal colour, including duplicates. Production identifiers must be
-fresh. The model checks equality, never numeric ordering or wraparound.
+Session and round colours can recur. Each confirmation carries the exact
+pair inventory from its comparison. Every Repeat strictly enlarges the
+snapshot because rows are immutable and never removed. Thus a repeated
+colour cannot make an earlier inventory current. Production identifiers
+must still be fresh: equal snapshots across sessions with identical tags
+are indistinguishable here.
 \begin{schema}{ToggleDisplay}
   \Delta Mesh
 \where
@@ -125,16 +127,17 @@ receipt of a matching inventory confirmation after that commit.
   bad' = \IF (s?,t?) = (session,round) \THEN bad \ELSE 1
 \end{schema}
 \begin{schema}{Acknowledge}
-  \Delta Mesh \\ d? : SIDE \\ s?, t? : TAG
+  \Delta Mesh \\ d? : SIDE \\ s?, t? : TAG \\ view? : \power SIDE
 \where
   phase = comparing \land d? \notin confirmed \\
   env' = env \\
   s? = session \land t? = round \\
+  view? = cut \\
   d? \notin cut \setminus copies \\
   confirmed' = confirmed \cup \{d?\} \land copies' = copies \\
   rows' = rows \land cut' = cut \land phase' = phase \land evidence' = evidence \\
   display' = display \land roster' = roster \land session' = session \land round' = round \\
-  bad' = \IF (s?,t?) = (session,round) \THEN bad \ELSE 1
+  bad' = \IF (s?,t?,view?) = (session,round,cut) \THEN bad \ELSE 1
 \end{schema}
 \newpage
 \section*{Conflicts and completion}
@@ -210,6 +213,10 @@ space. It also checks deliberately damaged copies of the model.
   sets $bad$ even when both inventories would otherwise look consistent.
   \item A damaged Finish accepts exactly one confirmation. The verifier
   requires a completed round with one direction still unconfirmed.
+  \item After two appends and two Repeats, the round is red again.
+  Removing the inventory check must admit the original empty confirmation
+  after the east commit. The intact model must accept only the new snapshot
+  for those tags and direction.
   \item Freeze after an intervening write must allow Repeat. Freeze after
   a conflict must allow Restore. Removing either operation, or removing
   Finish, must cause a deadlock.
