@@ -1,0 +1,188 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Lux Rooms: the dock as an inbox}
+\author{Passive publications from outside a Room}
+\date{}
+\maketitle
+\section{One command, one report}
+\begin{verbatim}
+lux scene show sales --from sales.json
+\end{verbatim}
+An unplaced caller submits a static report. The Hub creates a docked
+frame without a Room, returns a private update token to the CLI and
+leaves the user's focus alone. Later runs of the same job replace the
+contents in place. Only the user decides where the frame lives.
+Minimizing an already placed report retains its Room. Closing it revokes
+the token. A late cron run cannot recreate it.
+
+\paragraph{Lifetime.} A cron invocation exits normally after publishing.
+Use a detached frame with a finite renewable lifetime under the existing
+frame expiry mechanism (DES-056, DES-109). Pick a lifetime longer than
+the intended refresh interval, including scheduling delay. A daily report
+must survive until the next scheduled run. Do not apply the connected
+owner grace period (DES-114) to the interval between jobs. That grace
+period continues to apply to owned frames that lose their live owner.
+
+An accepted refresh replaces content and renews the deadline atomically.
+Rejected updates, reads, placement, minimizing and restart never extend
+it. Persist the deadline. Expiry removes the frame and revokes its token
+together, just like close. A stale timer cannot remove a renewed frame.
+The Hub records provenance at submission. Replacing the body cannot
+change the origin or grant the publisher access to the Room.
+
+\paragraph{The token.} The Hub issues an opaque, unguessable token for
+one frame lifetime. The CLI saves the frame ID and token in private local
+storage keyed by Hub identity, local publisher profile and publication
+name. The same profile can refresh from a new process. A name alone
+never grants access. Keep tokens out of arguments, normal output, scene
+data and logs. The token permits only replacement of that frame's body.
+It cannot inspect, move or close the frame, receive events, capture a
+screenshot, append a row or discover a Room. A successful refresh returns
+an acknowledgement without placement information.
+
+\paragraph{Content.} Allow inert data such as plain text, numbers and
+static tables. Validate the whole tree on submission and refresh. Reject
+unsupported elements, commands, resource loads, callbacks, action links
+and nested controls before any effect. Treat external text as data even
+if it contains instructions. A report grants no authority to act on those
+words. There is no confirmation prompt or separate inbox window.
+
+\paragraph{Recovery.} Persist the binding and revocation at the Hub.
+Serialize first submission per local key. Save a stable request ID before
+sending. Recover an uncertain result without duplicate frames or token
+disclosure to a different caller. Invalid or revoked credentials must
+fail; never silently retry a refresh as a create. After close a fresh
+publication requires deliberate new submission. A different profile
+cannot claim an earlier frame by name.
+
+\section{Bounded model}
+Two slots and two fresh grants exercise cross-frame access and reuse of
+a closed slot. The third token is never issued. The Hub chooses a free
+slot and a fresh token. Each refresh checks its binding at commit time.
+The caller remains unplaced throughout. The access model's membership
+relation is unchanged by every operation here.
+Each frame has two abstract intervals. Age advances a fresh frame to
+its last interval. Expire ends that interval. A refresh resets it. The
+actual clock and sweep are modeled in \texttt{frame\_expiry.tex}.
+\begin{zed}
+  FRAME ::= sales | costs
+\end{zed}
+\begin{zed}
+  TOKEN ::= alpha | beta | unknown
+\end{zed}
+\begin{zed}
+  ROOM ::= blue | gold
+\end{zed}
+\begin{zed}
+  BODY ::= report | revised | interactive
+\end{zed}
+\begin{schema}{Publications}
+  body : FRAME \pfun BODY \\
+  grant : FRAME \pfun TOKEN \\
+  issued : \power TOKEN \\
+  place : FRAME \pfun ROOM \\
+  dock, aging : \power FRAME \\
+  bad : 0 \upto 1
+\where
+  \dom body = \dom grant \\
+  \dom place \subseteq \dom body \land dock \subseteq \dom body \\
+  aging \subseteq \dom body
+\end{schema}
+\begin{schema}{Init}
+  Publications'
+\where
+  body' = \emptyset \land grant' = \emptyset \land issued' = \emptyset \\
+  place' = \emptyset \land dock' = \emptyset \land bad' = 0 \\
+  aging' = \emptyset
+\end{schema}
+\begin{schema}{Submit}
+  \Delta Publications \\ data? : BODY \\ frame! : FRAME \\ token! : TOKEN
+\where
+  data? \neq interactive \land frame! \notin \dom body \\
+  token! \in \{alpha,beta\} \setminus issued \\
+  body' = body \cup \{frame! \mapsto data?\} \\
+  grant' = grant \cup \{frame! \mapsto token!\} \\
+  issued' = issued \cup \{token!\} \\
+  place' = place \land dock' = dock \cup \{frame!\} \\
+  aging' = aging \\
+  bad' = \IF frame! \in dock' \land frame! \notin \dom place' \\
+  \quad~ \land token! \notin issued \THEN bad \ELSE 1
+\end{schema}
+\begin{schema}{Refresh}
+  \Delta Publications \\ data? : BODY \\ f? : FRAME \\ key? : TOKEN
+\where
+  data? \neq interactive \land f? \in \dom body \\
+  (f? \mapsto key?) \in grant \\
+  body' = body \oplus \{f? \mapsto data?\} \\
+  grant' = grant \land issued' = issued \\
+  place' = place \land dock' = dock \\
+  aging' = aging \setminus \{f?\} \\
+  bad' = \IF (f? \mapsto key?) \in grant \land place' = place \\
+  \quad~ \land f? \notin aging' \\
+  \quad~ \land dock' = dock \land grant' = grant \\
+  \quad~ \land (\{f?\} \ndres body') = (\{f?\} \ndres body) \\
+  \quad~ \THEN bad \ELSE 1
+\end{schema}
+\section{User actions}
+Only user actions invoke these transitions. The token survives moves
+and minimization. Closing removes the live grant but keeps its ID spent.
+\begin{schema}{UserPlace}
+  \Delta Publications \\ f? : FRAME \\ r? : ROOM
+\where
+  f? \in \dom body \land place' = place \oplus \{f? \mapsto r?\} \\
+  dock' = dock \setminus \{f?\} \land body' = body \\
+  aging' = aging \\
+  grant' = grant \land issued' = issued \land bad' = bad
+\end{schema}
+\begin{schema}{UserMinimize}
+  \Delta Publications \\ f? : FRAME
+\where
+  f? \in \dom place \land f? \notin dock \\
+  dock' = dock \cup \{f?\} \land place' = place \land body' = body \\
+  aging' = aging \\
+  grant' = grant \land issued' = issued \land bad' = bad
+\end{schema}
+\begin{schema}{UserClose}
+  \Delta Publications \\ f? : FRAME
+\where
+  f? \in \dom body \land body' = \{f?\} \ndres body \\
+  aging' = aging \setminus \{f?\} \\
+  place' = \{f?\} \ndres place \land dock' = dock \setminus \{f?\} \\
+  grant' = \{f?\} \ndres grant \land issued' = issued \land bad' = bad
+\end{schema}
+\section{Time passing at the Hub}
+\begin{schema}{Age}
+  \Delta Publications \\ f? : FRAME
+\where
+  f? \in \dom body \setminus aging \land aging' = aging \cup \{f?\} \\
+  body' = body \land place' = place \land dock' = dock \\
+  grant' = grant \land issued' = issued \land bad' = bad
+\end{schema}
+\begin{schema}{Expire}
+  \Delta Publications \\ f? : FRAME
+\where
+  f? \in aging \land aging' = aging \setminus \{f?\} \\
+  body' = \{f?\} \ndres body \land place' = \{f?\} \ndres place \\
+  dock' = dock \setminus \{f?\} \land issued' = issued \\
+  grant' = \{f?\} \ndres grant \\
+  bad' = \IF f? \notin \dom grant' \land f? \notin \dom body' \\
+  \quad~ \THEN bad \ELSE 1
+\end{schema}
+\section{Checks and limits}
+The verifier removes the binding check to demonstrate an unauthorized
+refresh. The finite supply of tokens can run out. Ping is available even
+after both publications close.
+\begin{schema}{Ping}
+  \Xi Publications
+\end{schema}
+\begin{verbatim}
+probcli room_publications.tex -model_check -goal 'bad=1 or
+ interactive:ran(body) or (dom(place) \/ dock) /= dom(body) or
+ card(ran(grant)) /= card(dom(grant))'
+\end{verbatim}
+Storage, entropy, request recovery, validation of real elements and
+concurrent CLI runs are implementation obligations. Test with separate
+processes, restart, close during refresh and two jobs with the same label.
+\end{document}
