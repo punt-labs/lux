@@ -194,7 +194,7 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-175 | Each Key Press Is Read With the Modifiers It Was Struck With | SHIPPED in [#908](https://github.com/punt-labs/lux/pull/908); entry records the proposal |
 | DES-176 | A Direct Link Outlasts a Pause in the Network | ACCEPTED |
 | DES-177 | A Query That Times Out Costs Its Caller, Not the Connection | ACCEPTED |
-| DES-178 | What a Terminal Prints Can Be Opened With Ctrl+Click | ACCEPTED; partially implemented (web links and Files line opening, not terminal path clicks) |
+| DES-178 | What a Terminal Prints Can Be Opened With Ctrl+Click | ACCEPTED |
 | DES-179 | The Hub and Display Use Direct mTLS Even on One Host | ACCEPTED |
 | DES-180 | One Enrollment Tool for Local and Remote Lux Hosts | ACCEPTED |
 | DES-181 | New Daemons, Logical Rooms, and Shared-Service Reachability | ACCEPTED |
@@ -13631,10 +13631,6 @@ DES-155 and DES-168.
 
 **Problem.** Programs and agents print paths and addresses all day. Opening one
 meant selecting it, copying it and typing a command.
-
-**Built so far.** Web addresses, links a program marks itself, and opening a file at
-a line through `files_open` and `lux-files open`. Ctrl+click on a path is decided
-here and not built: Lux does not underline a path yet.
 
 **Decision.**
 

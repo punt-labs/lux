@@ -15,6 +15,12 @@
   address to underline it; click to open it in your browser. It works inside
   programs that take the mouse, such as Claude Code, and for links a program
   marks itself. Every other click does what it did before.
+- Open a file named in a terminal. Hold Ctrl (Cmd on macOS) and point at a path
+  such as `src/app.py:12` to underline it; click to open it in Files, at that
+  line, in the terminal's Room. The file is opened on the machine the terminal
+  runs on, and a short path starts from the running program's folder. When it
+  cannot be opened, the terminal says why. Update every Hub, Display and
+  terminal service together.
 - Open a file at a line: `lux-files open src/app.py:12`, or an agent's
   `files_open` with the same path. The line is brought into view and marked. A
   markdown document opens at the heading on or above the line. Update the Hub

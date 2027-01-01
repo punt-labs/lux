@@ -81,17 +81,17 @@ def test_dropped_input_is_said_once_and_totalled_on_resume(
 def test_traffic_is_summed_with_reply_times_and_a_repeated_stop_is_silent(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.INFO)
     now = [0.0]
     journal = TerminalJournal(_NAME, lambda: now[0])
     journal.sent()
     now[0] = 0.25
     journal.received(100)
-    caplog.set_level(logging.INFO)
 
     journal.stopped("disconnected", "the daemon closed the link")
     journal.stopped("disconnected", "the daemon closed the link")
 
-    assert caplog.messages == [
+    assert caplog.messages[1:] == [
         (
             f"{_NAME}: 0 s: 1 input writes, 100 output bytes, reply time median "
             "250 ms, p95 250 ms, max 250 ms over 1 replies"
