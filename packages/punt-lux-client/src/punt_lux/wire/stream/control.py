@@ -19,6 +19,7 @@ from punt_lux.wire.stream.launcher_requests import (
 from punt_lux.wire.stream.new_request import NewRequest as NewRequest
 from punt_lux.wire.stream.rename_request import RenameRequest as RenameRequest
 from punt_lux.wire.stream.session_requests import (
+    FolderRequest as FolderRequest,
     KillRequest as KillRequest,
     ListRequest as ListRequest,
     WatchRequest as WatchRequest,
@@ -43,6 +44,7 @@ type Request = (
     | LauncherRemoveRequest
     | ThemeRequest
     | RenameRequest
+    | FolderRequest
 )
 
 
@@ -78,6 +80,7 @@ class ControlCodec:
         "launcher_remove": LauncherRemoveRequest.from_dict,
         "theme": ThemeRequest.from_dict,
         "rename": RenameRequest.from_dict,
+        "folder": FolderRequest.from_dict,
     }
 
     @classmethod

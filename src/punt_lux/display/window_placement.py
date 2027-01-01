@@ -6,7 +6,6 @@ import dataclasses
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, Self
 
-from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.item_width import ItemWidth
 from punt_lux.display.keys.typing_target import TypingReach, TypingTarget
 from punt_lux.display.theme.float_border import FloatBorder
@@ -14,19 +13,16 @@ from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.theme.tile_border import TileBorder
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.title_bar_floor import TitleBarFloor
-from punt_lux.wire.model.geometry import Rect
-from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
     from contextlib import AbstractContextManager
 
-    from punt_lux.display.content_fits import ContentFits
+    from punt_lux.display.free_window import FreeWindow
     from punt_lux.display.replica import Frame
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["WindowPlacement"]
-
-_NO_AREA = Rect(0.0, 0.0, 0.0, 0.0)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -39,8 +35,7 @@ class WindowPlacement:
     """
 
     placements: Mapping[HubScopedKey, Placement]
-    max_size: tuple[float, float]
-    fits: ContentFits
+    free: FreeWindow
     frames: Sequence[Frame]
     shows_names: bool = True
     # The tile whose rename field stands where its name would be.
@@ -51,17 +46,14 @@ class WindowPlacement:
     typing: TypingReach = dataclasses.field(default_factory=TypingReach)
     revealed: frozenset[HubScopedKey] = frozenset()
     unlooked: frozenset[HubScopedKey] = frozenset()  # frames that carry a dot
-    # Between the menu bar and the Room bar; empty leaves frames unbounded.
-    work_area: Rect = _NO_AREA
 
     @classmethod
     def for_pass(
         cls,
-        region: Any,  # imgui.ImVec2 -- imgui_bundle ships no type stubs
         *,
+        free: FreeWindow,
         placements: Mapping[HubScopedKey, Placement],
         frames: Sequence[Frame],
-        fits: ContentFits,
         shows_names: bool = True,
         renaming: HubScopedKey | None = None,  # PY-TS-14 OK: no field open
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
@@ -70,17 +62,12 @@ class WindowPlacement:
         theme: LuxTheme | None = None,  # PY-TS-14 OK: None is the default theme
         revealed: frozenset[HubScopedKey] = frozenset(),
         unlooked: frozenset[HubScopedKey] = frozenset(),
-        work_area: Rect = _NO_AREA,
     ) -> Self:
-        """Build the placement of one render pass over ``frames``.
-
-        A free frame opens no larger than ``FreeWindow.size_cap(region)``.
-        """
+        """Build the placement of one render pass over ``frames``."""
         return cls(
             placements=placements,
-            max_size=FreeWindow.size_cap(region),
-            fits=fits,
-            frames=frames,
+            free=free,
+            frames=cls._shown(frames, placements),
             shows_names=shows_names,
             renaming=renaming,
             focus_target=focus_target,
@@ -89,14 +76,21 @@ class WindowPlacement:
             theme=LuxTheme.dark() if theme is None else theme,
             revealed=revealed,
             unlooked=unlooked,
-            work_area=work_area,
         )
+
+    @staticmethod
+    def _shown(
+        frames: Sequence[Frame], placements: Mapping[HubScopedKey, Placement]
+    ) -> list[Frame]:
+        """Drop the frames a full-screen frame hides: they are not begun at all."""
+        free = Placement.free()
+        return [
+            f for f in frames if placements.get(f.key, free).mode is not Mode.HIDDEN
+        ]
 
     def of(self, frame: Frame) -> Placement:
         """Return how the layout places ``frame``; free when it does not."""
-        return self.placements.get(
-            HubScopedKey(frame.hub, frame.frame_id), Placement.free()
-        )
+        return self.placements.get(frame.key, Placement.free())
 
     def begin(
         self,
@@ -123,7 +117,7 @@ class WindowPlacement:
         with FloatBorder(
             imgui, self.theme.palette, is_selected=self._is_selected(frame)
         ):
-            is_dotted = HubScopedKey(frame.hub, frame.frame_id) in self.unlooked
+            is_dotted = frame.key in self.unlooked
             floor = TitleBarFloor(imgui)
             label = floor.fitted_label(frame, label, dotted=is_dotted)
             expanded, still_open = imgui.begin(label, p_open, flags)
@@ -136,22 +130,20 @@ class WindowPlacement:
         ImGui focuses a window that reappears, which would take the keys and the
         front from the Room's selected frame.
         """
-        if HubScopedKey(frame.hub, frame.frame_id) in self.revealed:
+        if frame.key in self.revealed:
             return int(imgui.WindowFlags_.no_focus_on_appearing.value)
         return 0
 
     def _is_selected(self, frame: Frame) -> bool:
-        return HubScopedKey(frame.hub, frame.frame_id) == self.selected
+        return frame.key == self.selected
 
     def _note_typing(self, frame: Frame) -> None:
         """Tell the frame's widgets whether typing would reach it."""
-        TypingTarget.shared().begun(
-            self.typing, HubScopedKey(frame.hub, frame.frame_id)
-        )
+        TypingTarget.shared().begun(self.typing, frame.key)
 
     def _claim_focus(self, frame: Frame, imgui: Any) -> None:
         """Focus the next window when the layout claims focus for ``frame``."""
-        if HubScopedKey(frame.hub, frame.frame_id) == self.focus_target:
+        if frame.key == self.focus_target:
             imgui.set_next_window_focus()
 
     def _begin_marked(
@@ -170,7 +162,7 @@ class WindowPlacement:
             imgui,
             self.theme,
             is_selected=self._is_selected(frame),
-            is_input_owner=HubScopedKey(frame.hub, frame.frame_id) == self.typing.owner,
+            is_input_owner=frame.key == self.typing.owner,
         )
 
     def place(self, frame: Frame, imgui: Any, title: str) -> None:
@@ -181,7 +173,7 @@ class WindowPlacement:
             imgui: The ImGui module, or its scripted stand-in.
             title: The window label ImGui will draw; text after ``##`` is hidden.
         """
-        placement, window = self.of(frame), self._free_window()
+        placement, window = self.of(frame), self.free
         if placement.mode in (Mode.FREE, Mode.FREE_AGAIN):
             window.place(frame, imgui, title, placement)
         else:
@@ -228,62 +220,8 @@ class WindowPlacement:
         return 0
 
     def _holds_focus_for_keys(self, frame: Frame) -> bool:
-        key = HubScopedKey(frame.hub, frame.frame_id)
+        key = frame.key
         return key == self.focus_target and key != self.selected
-
-    def raise_floats(
-        self, imgui: Any, frames: Sequence[Frame], label: Callable[[Frame], str]
-    ) -> None:
-        """Bring every floating frame above every tile, keeping their own order.
-
-        Call after all frames have begun. Focusing a tile raises it above the
-        floats, and ImGui's own no-raise flag would send a new tile behind the
-        desktop, so the floats are lifted instead, in the order they already
-        have: only a click or an arrival reorders them. They are lifted only when a
-        tile covers one, which leaves a popup that sits above its float alone.
-        """
-        floats = self._windows(imgui, filter(self._is_float, frames), label)
-        tiles = self._windows(imgui, filter(self._is_tile, frames), label)
-        if max(tiles, default=-1) > min(floats, default=0):
-            for window in floats.values():
-                imgui.internal.bring_window_to_display_front(window)
-        if self.revealed:
-            self._raise_popups(imgui)
-
-    @staticmethod
-    def _raise_popups(imgui: Any) -> None:
-        """Keep open dialogs and menus above a window that appeared without focus.
-
-        ImGui puts a new window behind a modal only when the window takes focus.
-        """
-        for popup in imgui.get_current_context().open_popup_stack:
-            if popup.window is not None:
-                imgui.internal.bring_window_to_display_front(popup.window)
-
-    @classmethod
-    def _windows(
-        cls, imgui: Any, frames: Iterable[Frame], label: Callable[[Frame], str]
-    ) -> dict[int, Any]:
-        """Return the frames' windows back to front, keyed by place in ImGui's order.
-
-        A frame that has no window is left out.
-        """
-        ids = cls._window_ids(imgui, map(label, frames))
-        windows = imgui.get_current_context().windows
-        return {i: window for i, window in enumerate(windows) if window.id_ in ids}
-
-    @staticmethod
-    def _window_ids(imgui: Any, labels: Iterable[str]) -> set[int]:
-        """Return the IDs of the windows that exist for ``labels``.
-
-        ImGui finds a window by the ID it hashes from the label. A window's stored
-        name can be the one it was created with, so it may be stale after a rename.
-        """
-        found = map(imgui.internal.find_window_by_name, labels)
-        return {window.id_ for window in found if window is not None}
-
-    def _is_float(self, frame: Frame) -> bool:
-        return not self._is_tile(frame)
 
     def has_title_bar(self, frame: Frame) -> bool:
         """Return whether ``frame`` shows a title bar; a tile has none."""
@@ -297,7 +235,7 @@ class WindowPlacement:
 
         Call inside the frame's window.
         """
-        is_unlooked = HubScopedKey(frame.hub, frame.frame_id) in self.unlooked
+        is_unlooked = frame.key in self.unlooked
         if not self._is_tile(frame):
             is_selected = self._is_selected(frame)
             border = FloatBorder(imgui, self.theme.palette, is_selected=is_selected)
@@ -311,9 +249,7 @@ class WindowPlacement:
             return
         tile = self._tile_border(frame, imgui)
         tile.paint_mark()  # first: the name breaks it, as it breaks the border
-        if self.shows_names and HubScopedKey(frame.hub, frame.frame_id) != (
-            self.renaming
-        ):
+        if self.shows_names and frame.key != self.renaming:
             tile.paint_name(title)
         if is_unlooked:
             tile.paint_dot()
@@ -348,7 +284,4 @@ class WindowPlacement:
         """
         mode = self.of(frame).mode
         if mode not in (Mode.TILED, Mode.FULLSCREEN):
-            self._free_window().keep(frame, imgui, mode)
-
-    def _free_window(self) -> FreeWindow:
-        return FreeWindow(self.max_size, self.work_area, self.fits)
+            self.free.keep(frame, imgui, mode)

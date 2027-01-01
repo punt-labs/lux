@@ -518,6 +518,13 @@ Links a program marks itself open too, when they lead to the web; the address
 such a link opens can differ from the text you see. When a program breaks a long
 address into lines itself, only its first line opens.
 
+A file path works the same way: Ctrl+click `src/app.py:12` to open that file in
+Files, at line 12, in the terminal's Room. The file is opened on the machine the
+terminal runs on, also when the path was printed over ssh. A short path starts
+from the folder of the program that is running. Inside tmux only full paths
+open. Lux underlines what looks like a path before it knows whether the file
+exists; when it cannot be opened, the terminal says why.
+
 On a Mac, Option is Alt in a terminal when your keyboard layout is Apple's
 **U.S.** or **U.S. International**: Option+B and Option+F move by a word in the
 shell, and Option+E is Alt+E, not the start of an accent. On every other layout,

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.display import RenderLoop
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_controls import FrameControls
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.window_hints import WindowHints
@@ -37,7 +38,9 @@ if TYPE_CHECKING:
 
 _DEFAULT_SIZE = (800.0, 600.0)
 _PLACEMENT = WindowPlacement(
-    placements={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
+    placements={},
+    free=FreeWindow(_DEFAULT_SIZE, Rect(0.0, 0.0, 0.0, 0.0), ContentFits()),
+    frames=(),
 )
 
 # Matches _FakeImgui's window: pos (100, 100), size (400, 300). With a close

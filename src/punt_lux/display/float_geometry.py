@@ -112,8 +112,12 @@ class FloatGeometry:
     ) -> None:
         """Remember the window being painted now as where ``frame`` floats.
 
-        Call between the frame's ``begin`` and ``end``.
+        Call between the frame's ``begin`` and ``end``, after ``decide`` has run
+        for the pass. A displaced frame is skipped: ``decide`` displaces one
+        placed as a tile, whose rect is the layout's, not the frame's own.
         """
+        if PlaceKey.of(frame) in self._displaced:
+            return
         pos, size = imgui.get_window_pos(), imgui.get_window_size()
         self.remember(frame, Rect(pos.x, pos.y, size.x, size.y), is_open=is_open)
 
