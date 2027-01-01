@@ -1,0 +1,20 @@
+results:
+    - mission: m-2027-01-01-018
+      round: 1
+      created_at: "2027-01-01T01:15:05Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.98
+      files_changed:
+        - path: tests/display/connection/room_markers.py
+          added: 50
+          removed: 19
+        - path: tests/display/connection/test_room_markers.py
+          added: 80
+          removed: 1
+      evidence:
+        - name: Transparent markers passed and malformed bytes raised UnidentifiedImageError before the first correction.
+          status: pass
+        - name: Damaged IEND plus a valid suffix and a two-frame PNG both failed DID NOT RAISE before the second correction. Worker reported 49 marker tests and 12 saved screenshots passing afterward.
+          status: pass
+      prose: Recorded by the coordinator from worker results at 09f62ca1 and 8fa694d5.
