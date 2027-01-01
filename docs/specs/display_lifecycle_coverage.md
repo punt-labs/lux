@@ -217,7 +217,7 @@ regression for the exact defect `fix/lux-h29e-bind-race` addresses. Gaps 3 and
 
 ## 4. Stop and supervisor partitions (Invariants 6 to 10)
 
-Model-checked by `scripts/verify_display_lifecycle_model.sh` (run by
+Model-checked by `scripts/models/verify_display_lifecycle_model.sh` (run by
 `make check-models`): Invariants 1 to 3 and 6 to 10 hold over all 533 states at
 set size 2, with no deadlock. Both stops, the Hub's reap as a SIGTERM stop, the stale socket an outside SIGTERM leaves,
 the supervisor's restart and the restarted Display listening again are

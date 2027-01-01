@@ -2,7 +2,7 @@
 # Check registry safety, deadlock freedom, and each policy-defect witness.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 FUZZ="${FUZZ:-fuzz}"
 PROBCLI="${PROBCLI:-$HOME/Applications/ProB/probcli}"
@@ -35,8 +35,8 @@ for model in "$MODEL" "$LOG_DIR"/*.tex; do
   echo "PASS: $label fuzz"
 done
 
-# shellcheck source=scripts/prob_model_check.sh
-source "$ROOT/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$ROOT/scripts/models/prob_model_check.sh"
 
 DUPLICATE='card(ran(registration)) /= size(registration)'
 UNKNOWN='not(ran(bindings) <: ran(registration))'

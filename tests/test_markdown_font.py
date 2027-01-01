@@ -14,7 +14,7 @@ from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
 _INTER = FontLoader.SYMBOLS.parents[1] / "inter"
 
 # The glyphs rich_md's own Roboto subset omits, which the packaged DejaVu must
-# carry — and which the dev-time subset (scripts/subset-markdown-fonts.sh) must keep.
+# carry — and which scripts/fonts/subset-markdown-fonts.sh must keep.
 _REQUIRED = (
     0x2192,  # → rightwards arrow (the reported tofu)
     0x2190,  # ← leftwards arrow

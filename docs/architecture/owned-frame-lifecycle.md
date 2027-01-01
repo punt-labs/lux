@@ -415,7 +415,7 @@ not an application obligation.
 ## What the model establishes, and what it does not
 
 There are two Z models, checked in two runs, by one script
-(`scripts/verify_frame_visibility_model.sh`). Both type-check with fuzz.
+(`scripts/models/verify_frame_visibility_model.sh`). Both type-check with fuzz.
 
 - **The split model, two frames.** `docs/specs/frame-visibility-end-requests.tex`
   has only the visibility and end-request operations (no owner components).

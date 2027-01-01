@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
-_SCRIPT = _ROOT / "scripts" / "verify_commit_on_idle_model.sh"
+_SCRIPT = _ROOT / "scripts" / "models" / "verify_commit_on_idle_model.sh"
 _VARIANTS = _ROOT / "docs" / "specs" / "commit_on_idle_variants"
 _MODEL = _ROOT / "docs" / "specs" / "commit_on_idle_reconciliation.tex"
 _SAFE = (

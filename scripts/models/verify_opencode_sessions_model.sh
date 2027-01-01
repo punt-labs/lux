@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prove bounded safety and require concrete counterexamples for each mutant.
 set -euo pipefail
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 checker=${PROBCLI:-$HOME/Applications/ProB/probcli}
 FUZZ=${FUZZ:-fuzz}
 timer=$(command -v timeout || command -v gtimeout) || {
@@ -17,8 +17,8 @@ fail() {
   cat "$2" >&2
   exit 1
 }
-# shellcheck source=scripts/prob_model_check.sh
-source "$ROOT/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$ROOT/scripts/models/prob_model_check.sh"
 out=${MODEL_OUTPUT_DIR:-$ROOT/.tmp}
 mkdir -p "$out"
 LOG_DIR=$(mktemp -d "$out/opencode-sessions.XXXXXX")

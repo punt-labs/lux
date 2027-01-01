@@ -20,7 +20,7 @@
 % The visibility and end-request operations alone are also in
 % docs/specs/frame-visibility-end-requests.tex, checked at two frames.
 %
-% Verification is scripts/verify_frame_visibility_model.sh (make check-models).
+% Verification is scripts/models/verify_frame_visibility_model.sh (make check-models).
 % It type-checks this file with fuzz, model-checks it with probcli, and runs
 % the fidelity variants listed in Section "Fidelity".  The goals it uses are
 % quoted in Section "Verification"; every one must report NOT found on this
@@ -3425,7 +3425,7 @@ costs one exploration where they cost eight.  At one frame the per-frame
 form of invariant~22 and the form that excuses any pending show coincide.
 
 \paragraph{Script.}\label{sec:script}
-\texttt{scripts/verify\_frame\_visibility\_model.sh}, run by
+\texttt{scripts/models/verify\_frame\_visibility\_model.sh}, run by
 \texttt{make check-models}, type-checks this file, the split file and each
 variant of Section~\ref{sec:fidelity}, checks that the thirteen shared
 schemas of the two files agree, then makes the two runs above.  Run one

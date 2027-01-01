@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
-_SCRIPT = _ROOT / "scripts" / "verify_peripheral_registry_model.sh"
+_SCRIPT = _ROOT / "scripts" / "models" / "verify_peripheral_registry_model.sh"
 _SAFE = (
     "printf 'No counter-example found. ALL states visited.\\n'\n"
     "printf '! Total Errors: 0, Warnings: 0\\n'\n"

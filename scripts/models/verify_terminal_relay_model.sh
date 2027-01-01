@@ -2,7 +2,7 @@
 # Verify the terminal relay lifecycle and the orphan-leg fidelity mutant.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 FUZZ="${FUZZ:-fuzz}"
 PROBCLI="${PROBCLI:-$HOME/Applications/ProB/probcli}"
@@ -32,8 +32,8 @@ for model in "$MODEL" "$MUTANT"; do
   echo "PASS: $label fuzz"
 done
 
-# shellcheck source=scripts/prob_model_check.sh
-source "$ROOT/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$ROOT/scripts/models/prob_model_check.sh"
 SAFETY='tasks/=clients or clients/=(pending \/ upstream) or pending /\ upstream /= {} or (listener=stopped & tasks/={})'
 check_model 3 "$MODEL" relay-safety 'not found' "$SAFETY"
 check_model 3 "$MODEL" relay-deadlock 'not found'

@@ -197,21 +197,21 @@ go-release-binaries: ## Build and checksum the four lux-trust release binaries
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, terminal tunnel, terminal input hold, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation, OpenCode sessions and fidelity mutants
-	PROBCLI="$(PROBCLI)" scripts/verify_readiness_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_display_lifecycle_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_peripheral_registry_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_frame_visibility_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_terminal_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_terminal_relay_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_terminal_tunnel_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_terminal_input_hold_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_client_calls_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_new_tokens_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_late_display_grace_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_commit_on_idle_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_opencode_sessions_model.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_inbox_notices.sh
-	PROBCLI="$(PROBCLI)" scripts/verify_opencode_wake.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_readiness_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_display_lifecycle_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_peripheral_registry_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_frame_visibility_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_terminal_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_terminal_relay_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_terminal_tunnel_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_terminal_input_hold_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_client_calls_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_new_tokens_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_late_display_grace_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_commit_on_idle_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_opencode_sessions_model.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_inbox_notices.sh
+	PROBCLI="$(PROBCLI)" scripts/models/verify_opencode_wake.sh
 
 # CI compares PRs with their merge base and pushes to main with the pre-push
 # tip (github.event.before). Without BASE_REF, the package resolves the merge

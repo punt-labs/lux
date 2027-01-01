@@ -14,7 +14,7 @@
   run from the results frame.
 - Executable Z specifications for Room membership, frame ownership,
   disconnected placement and shared blackboards. Run the design checks
-  with `bash scripts/verify_rooms_model.sh`.
+  with `bash scripts/models/verify_rooms_model.sh`.
 - Open web links from a terminal. Hold Ctrl (Cmd on macOS) and point at an
   address to underline it; click to open it in your browser. It works inside
   programs that take the mouse, such as Claude Code, and for links a program
@@ -181,6 +181,8 @@
 
 ### Changed
 
+- Find model verification scripts under `scripts/models/` and font preparation
+  scripts under `scripts/fonts/`. The bundled fonts are unchanged.
 - Move the standalone Go module for `lux-trust` to `packages/lux-trust`
   without changing installed binary or release asset names.
 - Lux no longer adds rules that make Claude Code ask before turning Lux on or
@@ -1483,7 +1485,7 @@ first ship in 0.35.0.
 
 - Named-terminal lifecycle design and protocol types `NewRequest`,
   `WatchRequest`, `SessionEvent` and `SessionLabel`, with the tracked
-  `scripts/verify_terminal_model.sh` formal verification gate. Wire version
+  `scripts/models/verify_terminal_model.sh` formal verification gate. Wire version
   remains 3; the daemon refuses `new`/`watch` until the daemon unit lands.
 
 - Durable, privacy-safe SessionStart applet launch outcomes and display-mode

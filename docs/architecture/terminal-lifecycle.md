@@ -200,7 +200,7 @@ been run on it. The goals, variants and results in this section describe what it
 checks, not what has been checked. The held-session goals are listed in
 [`terminal_lifecycle_coverage.md`](../specs/terminal_lifecycle_coverage.md).
 
-The checks are `scripts/verify_terminal_model.sh` from the repo root (it runs fuzz
+The checks are `scripts/models/verify_terminal_model.sh` from the repo root (it runs fuzz
 on the lifecycle files, then
 `probcli FILE -model_check -nodead -p DEFAULT_SETSIZE 2 -goal '<predicate>'`;
 a plain `-model_check` passes on the buggy variants too, because they violate
@@ -300,7 +300,7 @@ cancelled-attach memory (`terminal_release_attach_buggy.tex`), and a late reply
 that closes the channel but does not remember it as released
 (`terminal_release_late_reply_buggy.tex`). The daemon queues snapshot data
 behind the attach reply, so those frames reach the Display after a late reply
-was consumed. Reproduce with `scripts/verify_terminal_model.sh`.
+was consumed. Reproduce with `scripts/models/verify_terminal_model.sh`.
 
 [`docs/specs/terminal_reopen.tex`](../specs/terminal_reopen.tex) adds the attach request
 queue, the daemon's one-viewer-per-session rule (`ViewerBindings.add`

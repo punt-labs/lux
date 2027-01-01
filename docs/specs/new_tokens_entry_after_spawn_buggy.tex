@@ -7,7 +7,7 @@
 %
 % Design record: DESIGN.md, DES-107 (token memory, "Formal model")
 % Type-check:  fuzz -t docs/specs/new_tokens_entry_after_spawn_buggy.tex
-% Model-check: scripts/verify_new_tokens_model.sh
+% Model-check: scripts/models/verify_new_tokens_model.sh
 %
 \documentclass[a4paper,10pt,fleqn]{article}
 \usepackage[margin=1in]{geometry}
@@ -313,7 +313,7 @@ The daemon restarts and a shell for each token in $s?$ survives SIGKILL. The dae
 \section{Invariants}
 
 Each invariant is checked as a violation predicate in
-\texttt{scripts/verify\_new\_tokens\_model.sh}.
+\texttt{scripts/models/verify\_new\_tokens\_model.sh}.
 
 \begin{description}
   \item[T1, a held token never yields a second launch.]

@@ -71,7 +71,7 @@
 % lifecycle wake the waiter while holding the table lock.
 %
 % Type-check:  fuzz docs/specs/client_calls_locks.tex
-% Model-check: scripts/verify_client_calls_model.sh
+% Model-check: scripts/models/verify_client_calls_model.sh
 %
 \documentclass[a4paper,10pt,fleqn]{article}
 \usepackage[margin=1in]{geometry}
@@ -403,7 +403,7 @@ graph is acyclic.
 
 \begin{verbatim}
   fuzz docs/specs/client_calls_locks.tex
-  scripts/verify_client_calls_model.sh
+  scripts/models/verify_client_calls_model.sh
 \end{verbatim}
 
 \end{document}

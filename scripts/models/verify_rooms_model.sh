@@ -9,8 +9,8 @@ mkdir -p "$ROOT/.tmp"
 LOG_DIR=$(mktemp -d "$ROOT/.tmp/rooms.XXXXXX")
 echo "Evidence: $LOG_DIR"
 fail() { echo "FAIL: $1" >&2; cat "$2" >&2; exit 1; }
-# shellcheck source=scripts/prob_model_check.sh
-source "$ROOT/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$ROOT/scripts/models/prob_model_check.sh"
 
 require_replay() {
   local name=$1 log=$2

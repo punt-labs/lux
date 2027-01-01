@@ -4,7 +4,7 @@ Companion to [terminal_tunnel_lifecycle.tex](./terminal_tunnel_lifecycle.tex) an
 controls. Governs `src/punt_lux/hub/terminal_tunnel.py`,
 `src/punt_lux/display/connection/{terminal_link,terminal_links}.py` and
 `ConnectionLoop._release_to_terminal`. Re-run
-`scripts/verify_terminal_tunnel_model.sh` (part of `make check-models`) when they change.
+`scripts/models/verify_terminal_tunnel_model.sh` (part of `make check-models`) when they change.
 
 ## Controls
 

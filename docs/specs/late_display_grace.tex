@@ -40,7 +40,7 @@
 % section states the goals.
 %
 % Type-check:  fuzz -t docs/specs/late_display_grace.tex
-% Model-check: scripts/verify_late_display_grace_model.sh
+% Model-check: scripts/models/verify_late_display_grace_model.sh
 %
 
 \documentclass[a4paper,10pt,fleqn]{article}
@@ -807,7 +807,7 @@ The Hub is stopping: the Display is left alone. It was judged gone, so its death
 
 \section{Verification}
 
-The script \texttt{scripts/verify\_late\_display\_grace\_model.sh} runs fuzz and probcli over this file and the six
+The script \texttt{scripts/models/verify\_late\_display\_grace\_model.sh} runs fuzz and probcli over this file and the six
 \texttt{late\_display\_grace\_*\_buggy.tex} controls.
 
 \begin{description}

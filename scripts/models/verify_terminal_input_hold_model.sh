@@ -2,7 +2,7 @@
 # Verify the terminal input hold model and its five fidelity mutants.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 FUZZ="${FUZZ:-fuzz}"
 PROBCLI="${PROBCLI:-$HOME/Applications/ProB/probcli}"
@@ -37,8 +37,8 @@ for model in "$MODEL" "$NO_HOLD" "$RESEND_DROPS" "$FORGETS" "$RESUME_ALL" \
   echo "PASS: $label fuzz"
 done
 
-# shellcheck source=scripts/prob_model_check.sh
-source "$ROOT/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$ROOT/scripts/models/prob_model_check.sh"
 check_model 3 "$NO_HOLD" no-hold-fidelity found 'leaked=ztrue'
 check_model 3 "$RESEND_DROPS" resend-drops-fidelity found 'leaked=ztrue'
 check_model 3 "$FORGETS" forget-restart-fidelity found 'leaked=ztrue'

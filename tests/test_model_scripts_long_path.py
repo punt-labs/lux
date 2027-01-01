@@ -37,7 +37,7 @@ def test_model_script_passes_with_a_long_output_directory(
     long_dir = tmp_path / ("d" * 120) / ("e" * 120)
     env = {**os.environ, "MODEL_OUTPUT_DIR": str(long_dir), "PROBCLI": str(PROBCLI)}
     result = subprocess.run(
-        [str(BASH), str(ROOT / "scripts" / script)],
+        [str(BASH), str(ROOT / "scripts" / "models" / script)],
         env=env,
         capture_output=True,
         text=True,

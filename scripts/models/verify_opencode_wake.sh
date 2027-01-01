@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-root=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$(dirname "$0")/../.." && pwd)
 PROBCLI=${PROBCLI:-$HOME/Applications/ProB/probcli}
 PROB_EXTRA=(-bf -p MAX_OPERATIONS 100)
 fail() { echo "FAIL: $1" >&2; cat "$2" >&2; exit 1; }
-# shellcheck source=scripts/prob_model_check.sh
-source "$root/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$root/scripts/models/prob_model_check.sh"
 mkdir -p "$root/.tmp"
 LOG_DIR=$(mktemp -d "$root/.tmp/wake.XXXXXX")
 echo "Verification logs: $LOG_DIR"

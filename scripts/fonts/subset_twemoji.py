@@ -1,8 +1,9 @@
 """Subset the emoji face the terminal bundles, Twemoji Mozilla.
 
-Run through ``uv run --no-project --with fonttools python scripts/subset_twemoji.py
-Twemoji.Mozilla.ttf OUT.ttf``, once, when the source font changes. The source is in a
-release of github.com/mozilla/twemoji-colr.
+Run once when the source font changes:
+``uv run --no-project --with fonttools python
+scripts/fonts/subset_twemoji.py Twemoji.Mozilla.ttf OUT.ttf``.
+The source is in a release of github.com/mozilla/twemoji-colr.
 
 It keeps the characters a terminal gives two cells by default. The others (a heart, a
 record button, digits) are text, which the text faces draw.

@@ -8,7 +8,7 @@
 # once.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 FUZZ="${FUZZ:-fuzz}"
 PROBCLI="${PROBCLI:-$HOME/Applications/ProB/probcli}"
@@ -308,8 +308,8 @@ for schema in PushNewFrame PushNewScene PushRepeat DisposeScene DisposeFrame \
 done
 echo "PASS: the 13 shared schemas agree between the full and the split model"
 
-# shellcheck source=scripts/prob_model_check.sh
-source "$ROOT/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$ROOT/scripts/models/prob_model_check.sh"
 
 # Goals, each the negation of an invariant.
 AUTOFOCUS='autoFocused /= {}'

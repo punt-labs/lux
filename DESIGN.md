@@ -10609,7 +10609,7 @@ the system.
 1. Interface text and markdown body use Inter, bundled in four faces (Regular,
    Bold, Italic, Bold Italic), under the SIL Open Font License with its licence
    file beside them, subset to Latin, Greek, Cyrillic and common symbols
-   (`scripts/subset-markdown-fonts.sh`). Bold and italic are real faces.
+   (`scripts/fonts/subset-markdown-fonts.sh`). Bold and italic are real faces.
 2. The size is 10.5 pt: 14 px on Linux (96 per inch), 13 on macOS (72 per inch,
    points drawn as pixels). `FontLoader.BODY_SIZES` holds both.
 3. The default `font_scale` is 1.0. The terminal keeps its pixel size: its font

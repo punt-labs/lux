@@ -2,7 +2,7 @@
 # Verify the Display lifecycle model: singleton invariants, deadlock freedom, the SIGTERM restart contract and its fidelity variant.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 if [[ -n "${PROBCLI:-}" ]]; then
   command -v "$PROBCLI" >/dev/null || {

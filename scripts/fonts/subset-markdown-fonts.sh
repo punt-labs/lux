@@ -14,7 +14,7 @@
 set -euo pipefail
 
 src="${1:-/usr/local/texlive/2025/texmf-dist/fonts/truetype/public/dejavu}"
-dst="$(cd "$(dirname "$0")/.." && pwd)/src/punt_lux/display/fonts/dejavu"
+dst="$(cd "$(dirname "$0")/../.." && pwd)/src/punt_lux/display/fonts/dejavu"
 ranges="U+0000-024F,U+2000-23FF,U+2500-25FF,U+2700-27BF,U+2B00-2BFF,U+1D400-1D7FF"
 
 subset() {

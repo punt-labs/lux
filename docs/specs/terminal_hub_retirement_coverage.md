@@ -1,7 +1,7 @@
 # Departed Hub retirement: what the model covers
 
 Model: [`terminal_hub_retirement.tex`](terminal_hub_retirement.tex). Run it with
-`scripts/verify_terminal_tunnel_model.sh`, part of `make check-models`. Re-run it
+`scripts/models/verify_terminal_tunnel_model.sh`, part of `make check-models`. Re-run it
 when `TerminalLinks.serve`, `TerminalLink.tell_departure`, `RemotePools.apply` or
 `RemotePool.retain_only` changes.
 

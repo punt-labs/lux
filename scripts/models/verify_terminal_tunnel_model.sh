@@ -2,7 +2,7 @@
 # Verify terminal tunnel safety, deadlock freedom, recovery and fidelity controls.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 PROBCLI="${PROBCLI:-$(command -v probcli || echo "$HOME/Applications/ProB/probcli")}"
 command -v "$PROBCLI" >/dev/null || {

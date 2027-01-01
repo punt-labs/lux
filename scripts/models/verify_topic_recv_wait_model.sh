@@ -2,11 +2,11 @@
 # Verify the topic_recv wait model (docs/specs/topic_recv_wait.tex): every invariant
 # and deadlock freedom at set sizes 2 and 3, reachability of each operation, and
 # the five fidelity variants, each of which must violate an invariant. Each probcli
-# run is classified goal-found, no-goal or invalid (scripts/probcli_outcome.sh);
+# run is classified goal-found, no-goal or invalid (scripts/models/probcli_outcome.sh);
 # the intact model passes only on no-goal and a variant only on goal-found.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 if [[ -n "${PROBCLI:-}" ]]; then
   command -v "$PROBCLI" >/dev/null || {
@@ -26,8 +26,8 @@ command -v "$FUZZ" >/dev/null || {
   echo "ERROR: fuzz not found: $FUZZ; set FUZZ or add fuzz to PATH." >&2
   exit 1
 }
-# shellcheck source=scripts/probcli_outcome.sh
-source "$ROOT/scripts/probcli_outcome.sh"
+# shellcheck source=scripts/models/probcli_outcome.sh
+source "$ROOT/scripts/models/probcli_outcome.sh"
 # MODEL_LOG_ROOT moves the scratch directory, so a test can have it cleaned up.
 LOG_ROOT="${MODEL_LOG_ROOT:-$ROOT/.tmp}"
 mkdir -p "$LOG_ROOT"

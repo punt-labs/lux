@@ -2,7 +2,7 @@
 # Verify the late-Display grace model: invariants, liveness, deadlock freedom and fidelity counterexamples.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 if [[ -n "${PROBCLI:-}" ]]; then
   command -v "$PROBCLI" >/dev/null || {

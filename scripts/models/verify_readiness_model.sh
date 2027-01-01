@@ -2,7 +2,7 @@
 # Check readiness safety, deadlock freedom, and all defect witnesses.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 FUZZ="${FUZZ:-fuzz}"
 PROBCLI="${PROBCLI:-$HOME/Applications/ProB/probcli}"
@@ -37,8 +37,8 @@ for model in "$MODEL" "$LOG_DIR/no-reset.tex" "$LOG_DIR/unbounded.tex" "$LOG_DIR
   echo "PASS: $label fuzz"
 done
 
-# shellcheck source=scripts/prob_model_check.sh
-source "$ROOT/scripts/prob_model_check.sh"
+# shellcheck source=scripts/models/prob_model_check.sh
+source "$ROOT/scripts/models/prob_model_check.sh"
 
 # A union of bad states is unreachable iff every constituent invariant holds.
 SAFETY='(phase=rsready & age<3) or now>6 or (phase=rsready & process/=rpnew) or (phase=rsready & now>=6) or (phase=rsready & sentAt-observedSince<3) or (phase=rsready & sampledPid/=process) or (phase=rsready & candidate/=process)'
