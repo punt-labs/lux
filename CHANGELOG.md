@@ -263,6 +263,10 @@
 
 ### Fixed
 
+- Pairing another machine with `lux-trust accept` no longer stops the Display
+  machine's own Hub from starting. That Hub keeps its local connection to the
+  Display. A machine that joined another Display still reports a missing key.
+  At startup, `~/.punt-labs/lux/logs/lux.log` says which connection the Hub uses.
 - Starting or stopping a second terminal service or a second Hub under your
   account no longer closes your terminal windows. A second Hub on another port
   leaves the running Hub's port file alone, while your installed Hub, on port

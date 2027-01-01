@@ -1,0 +1,93 @@
+results:
+    - mission: m-2027-01-01-062
+      round: 1
+      created_at: "2027-01-01T18:21:51Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: DESIGN.md
+          added: 3
+          removed: 1
+        - path: src/punt_lux/trust/display_tls_settings.py
+          added: 27
+          removed: 35
+        - path: src/punt_lux/trust/trust_directory.py
+          added: 76
+          removed: 0
+        - path: tests/trust/test_hub_start_after_pairing.py
+          added: 164
+          removed: 0
+        - path: tests/trust/test_remote_host_acceptance.py
+          added: 27
+          removed: 0
+      evidence:
+        - name: 'first test on unfixed code: luxd-hub exits 2, cannot read --display-tls-key hub.key'
+          status: pass
+        - name: 'same test after the fix: 1 passed'
+          status: pass
+        - name: 'one full make -k check before the lambda fix: 26219 tests passed'
+          status: pass
+        - name: 'same full check: make type failed on two lambdas in the new test file'
+          status: fail
+        - name: 'same full check: check-oo failed, baseline out of date (leader runs update-oo)'
+          status: fail
+        - name: 're-run after lambda fix: make type, 0 errors (.tmp/type.log)'
+          status: pass
+        - name: 're-run after lambda fix: make lint (.tmp/lint.log)'
+          status: pass
+        - name: 're-run after lambda fix: tests/trust all passed (.tmp/trust.log)'
+          status: pass
+        - name: 'make test-integration: 196 and 263 passed, run before the lambda fix (.tmp/integration.log)'
+          status: pass
+      prose: |
+        Commit 26f346c7780468bddd2d8308e02fc298a0a70927, made by the leader from the
+        worker's staged files and message, with the ratchet baselines and a changelog
+        entry added.
+
+        Design: TrustDirectory owns what enrollment left in the trust folder (saved
+        endpoints, and whether this is a Display machine whose Hub was never
+        enrolled). DisplayTlsSettings still chooses which source applies. A folder
+        with display.key and no hub.key leaves the Hub on its local socket, after
+        display.json has been read and validated. Presence is checked with lstat, so
+        a dangling hub.key still counts as enrolled and permission errors are
+        reported. The guide needed no change.
+
+        The single full check did not exit 0: make type and the ratchet baseline
+        check failed. Only type, lint and tests/trust were re-run by the worker
+        after the fix. The leader is running the full check on the commit.
+
+        The new acceptance test sets up the Display machine with lux-trust init,
+        because accept needs an existing authority and init writes no loopback
+        enrollment.
+    - mission: m-2027-01-01-062
+      round: 2
+      created_at: "2027-01-01T18:30:06Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/hub/hub_command.py
+          added: 9
+          removed: 0
+        - path: tests/trust/test_hub_start_after_pairing.py
+          added: 57
+          removed: 0
+      evidence:
+        - name: 'loopback test failed with the check moved before loopback.json: DID NOT RAISE SystemExit'
+          status: pass
+        - name: 'Display-role test failed without the role guard: assert None is not None'
+          status: pass
+        - name: two log tests failed before the log line existed
+          status: pass
+        - name: all four new tests pass (.tmp/round2-pass.log)
+          status: pass
+        - name: make type, make lint, check-oo, check-coupling (.tmp/type.log, lint.log, ratchet.log)
+          status: pass
+        - name: pytest tests/trust, all passed (.tmp/trust.log)
+          status: pass
+      prose: |
+        Commit 3b668179bb2ae53a323ac31143e2922aef60a11d on top of 26f346c7, with
+        the leader's CHANGELOG wording and the ratchet files from update-oo and
+        update-coupling. No hub.pem check was added. The full check and the
+        integration suite were not run; the leader runs both.
