@@ -4,6 +4,7 @@
 
 ### Added
 
+- Document the target for direct Room sharing between Hubs (DES-182).
 - Check your Room and local participants with `lux session room`, MCP
   `room_status`, REST `GET /room`, or `await client.session.room()`.
   The Display saves a permanent layout ID alongside Room assignments.
