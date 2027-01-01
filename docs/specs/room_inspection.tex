@@ -80,6 +80,10 @@ independent of the user's current view and of the reader's membership.
 \begin{zed}
   ORIGIN == (HOST \cross CLIENT) \cross (PROJECT \cross KIND)
 \end{zed}
+\begin{zed}
+  recorded == \{tests \mapsto ((okinos,alice),(lux,active)), \\
+  \quad~ sales \mapsto ((pembroke,cron),(unspecified,passive))\}
+\end{zed}
 \begin{schema}{Inspection}
   reader : \power ROOM \\ place : FRAME \pfun ROOM \\
   minimized : \power FRAME \\ display : 0 \upto 1 \\
@@ -93,8 +97,7 @@ independent of the user's current view and of the reader's membership.
 \where
   reader' = \emptyset \land place' = \emptyset \\
   minimized' = \emptyset \land display' = 1 \land bad' = 0 \\
-  origin' = \{tests \mapsto ((okinos,alice),(lux,active)), \\
-  \quad~ sales \mapsto ((pembroke,cron),(unspecified,passive))\} \\
+  origin' = recorded \\
   payload' = \{tests \mapsto results,sales \mapsto totals\}
 \end{schema}
 \section{Changes outside the read operations}
@@ -143,18 +146,23 @@ ownership to the reader.
   payload' = payload \oplus \{sales \mapsto updated\} \\
   reader' = reader \land place' = place \land minimized' = minimized \\
   display' = display \land origin' = origin \\
-  bad' = \IF origin' = origin \THEN bad \ELSE 1
+  bad' = \IF origin' = recorded \THEN bad \ELSE 1
 \end{schema}
 \section{Three ways to read the same Room}
 Only the test monitor $bad$ can change during a read. No operation
 requires ownership. None accepts a caller-selected destination Room.
+The monitor checks each frame against its placement and the reader's
+membership. Lists include minimized frames. Pictures exclude them. The
+source of each listed frame must match its original publication record,
+which stays fixed for both frame lifetimes in this model.
 \begin{schema}{FrameList}
   \Delta Inspection \\ sources! : FRAME \pfun ORIGIN
 \where
   reader \neq \emptyset \\
   sources! = (\dom (place \rres reader)) \dres origin \\
-  bad' = \IF \dom sources! = \dom (place \rres reader) \\
-  \quad~ \land sources! \subseteq origin \THEN bad \ELSE 1 \\
+  bad' = \IF (\forall f : FRAME @ f \in \dom sources! \iff \\
+  \quad~ (\exists r : reader @ (f \mapsto r) \in place)) \\
+  \quad~ \land sources! \subseteq recorded \THEN bad \ELSE 1 \\
   reader' = reader \land place' = place \land minimized' = minimized \\
   display' = display \land origin' = origin \land payload' = payload
 \end{schema}
@@ -174,8 +182,8 @@ requires ownership. None accepts a caller-selected destination Room.
 \where
   reader \neq \emptyset \land display = 1 \\
   pixels! = (\dom (place \rres reader)) \setminus minimized \\
-  bad' = \IF pixels! \cap minimized = \emptyset \\
-  \quad~ \land pixels! = (\dom (place \rres reader)) \setminus minimized \\
+  bad' = \IF (\forall f : FRAME @ f \in pixels! \iff \\
+  \quad~ (f \notin minimized \land (\exists r : reader @ (f \mapsto r) \in place))) \\
   \quad~ \THEN bad \ELSE 1 \\
   reader' = reader \land place' = place \land minimized' = minimized \\
   display' = display \land origin' = origin \land payload' = payload
@@ -183,7 +191,8 @@ requires ownership. None accepts a caller-selected destination Room.
 \begin{verbatim}
 probcli room_inspection.tex -model_check -goal 'bad=1'
 \end{verbatim}
-Removing the Room restriction from inspection must expose a foreign
-frame. Actual serialization, redaction, view composition, source marks
+Four separate mutations must trip the monitor: inspect a foreign frame,
+list a frame in another Room, paint a minimized frame, or replace the
+report's source during refresh. Actual serialization, redaction, view composition, source marks
 and network availability require separate implementation tests.
 \end{document}
