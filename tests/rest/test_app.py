@@ -38,6 +38,9 @@ _MCP_ONLY = {
     "drop_session",
     "identify",
     "identity_of",
+    # Only the bound MCP connection owns its inbox and subscriptions. A REST
+    # request cannot select that connection by supplying an identity header.
+    "own_session",
     # pending_callbacks is a session-scoped observe of one connection's held
     # invocations; delivery goes through the listen leg's ``take`` drain, so
     # a REST route (which cannot bind to a listener) has no way to be useful.
