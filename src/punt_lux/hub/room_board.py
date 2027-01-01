@@ -76,7 +76,9 @@ class BoardSeat:
             raise BoardConflictError("request ID unavailable")
         return row
 
-    def issue(self, hub_id: str, sequence: int, post: BoardPost) -> BoardRow:
+    def issue(
+        self, hub_id: str, sequence: int, post: BoardPost, *, floor_us: int = 0
+    ) -> BoardRow:
         """Assign the immutable, lexically sortable Hub and sequence pair."""
         return BoardRow(
             layout_id=self.layout_id,
@@ -84,7 +86,7 @@ class BoardSeat:
             author=self.author,
             hub_id=hub_id,
             sequence=sequence,
-            time_us=time.time_ns() // 1000,
+            time_us=max(floor_us, time.time_ns() // 1000),
             entry_id=f"{hub_id}:{sequence:019d}",
             post=post,
         )
@@ -200,22 +202,23 @@ class RoomBoard:
             raise OSError("Hub identity unavailable")
         return hub
 
-    def _origin(self, db: sqlite3.Connection) -> tuple[str, int]:
+    def _origin(self, db: sqlite3.Connection) -> tuple[str, int, int]:
         hub = self.instance_id()
         if db.execute("SELECT 1 FROM origin_fault WHERE hub_id=?", (hub,)).fetchone():
             raise BoardConflictError("missing history; restore the original store")
         last = db.execute(
-            "SELECT hub_id, sequence FROM entries ORDER BY sequence DESC LIMIT 1"
+            "SELECT hub_id, sequence, time_us FROM entries "
+            "ORDER BY sequence DESC LIMIT 1"
         ).fetchone()
         if not hub or (last and last[0] != hub):
             raise OSError("Hub identity unavailable or changed")
-        return hub, last[1] if last else 0
+        return (hub, last[1], last[2]) if last else (hub, 0, 0)
 
     def append(self, seat: BoardSeat, post: BoardPost) -> BoardRow:
         """Serialize retries, parent validation and ID allocation in one transaction."""
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            hub, sequence = self._origin(db)
+            hub, sequence, floor_us = self._origin(db)
             previous = db.execute(
                 "SELECT body FROM entries WHERE layout_id=? AND request_id=?",
                 (seat.layout_id, post.request_id),
@@ -231,7 +234,8 @@ class RoomBoard:
                 ).fetchone()
             ):
                 raise BoardConflictError("parent unavailable in this Room")
-            row = seat.issue(hub, sequence + 1, post)
+            # At equal times the zero-padded sequence orders this Hub's rows.
+            row = seat.issue(hub, sequence + 1, post, floor_us=floor_us)
             body = CanonicalRow.encode(row)
             db.execute(
                 "INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

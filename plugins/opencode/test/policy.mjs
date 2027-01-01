@@ -109,6 +109,20 @@ async function terminal(id) {
   ]
   tmux('new-session', '-d', '-x', '150', '-y', '40', ...standalone)
   try {
+    tmux('set-option', '-w', 'remain-on-exit', 'on')
+    async function restart() {
+      // Killing the outer script PTY can leave an MCP lease behind. Exit the
+      // application itself without changing the saved connection preference.
+      tmux('send-keys', '/exit')
+      await until(() => screen().includes('/exit'), 'exit command')
+      tmux('send-keys', 'Enter')
+      await until(
+        () => tmux('display-message', '-p', '#{pane_dead}').trim() === '1',
+        'standalone exit',
+      )
+      await until(async () => (await owners()).length === 0, 'prior owner departure')
+      tmux('respawn-pane', ...standalone)
+    }
     await until(
       () => screen().includes('ctrl+p') && screen().includes('Connected'),
       'terminal and MCP',
@@ -260,7 +274,7 @@ async function terminal(id) {
       await installProduct(wheel, home, url.href, env.LUX_SOCKET)
       assert.notEqual(await readFile(receipt, 'utf8'), old)
       assert.deepEqual(await readFile(config), before)
-      tmux('respawn-pane', '-k', ...standalone)
+      await restart()
       await until(async () => {
         const now = await owners()
         return screen().includes('No scenes') && now.length === 1 && now[0] !== prior[0]
@@ -299,7 +313,7 @@ async function terminal(id) {
     await until(() => screen().includes('Wake on'), 'reload restores wake')
     console.log('Reload kept Lux connected and restored wake')
     const reloaded = await owners()
-    tmux('respawn-pane', '-k', ...standalone)
+    await restart()
     let lastRestart = ''
     await until(async () => {
       const now = await owners()
@@ -370,7 +384,11 @@ async function terminal(id) {
     console.log('Mouse toggled the titled scene list and one-line summary')
     await until(() => screen().includes('Manager · /lux/scene-show'), 'show entry')
     await submit('scene-update', 'native-test [{"id":"note", "set":{"content":"Revised message"}}]')
-    await until(() => screen().includes('Manager · /lux/scene-update'), 'accepted patch')
+    await until(() => {
+      const pane = screen()
+      assert.doesNotMatch(pane, /scene update failed/)
+      return pane.includes('Manager · /lux/scene-update')
+    }, 'accepted patch')
     await submit('scene-inspect', 'native-test')
     await until(() => screen().includes('Revised message'), 'inspected content')
     tmux('send-keys', 'Escape')

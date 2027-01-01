@@ -19,6 +19,18 @@ GOLD = BoardSeat("gold", "alice:100", "first")
 FAILURE = BoardPost(request_id="r1", kind="failure", payload={"tests": ["x"]})
 
 
+def test_clock_rollback_after_restart_preserves_cursor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "board.db"
+    monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 5000)
+    first = RoomBoard(path).append(ALICE, FAILURE)
+    monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 1000)
+    board = RoomBoard(path)
+    second = board.append(BOB, FAILURE.model_copy(update={"request_id": "r2"}))
+    assert board.page(ALICE, first.entry_id).rows == (second,)
+
+
 def test_headless_origin_and_canonical_row(tmp_path: Path) -> None:
     board = RoomBoard(tmp_path / "board.db")
     row = board.append(ALICE, FAILURE)

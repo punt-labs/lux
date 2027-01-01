@@ -106,6 +106,18 @@ class _Display:
         self.events.clear()
 
 
+def test_late_blank_cannot_remove_a_reopened_frame(tmp_path: Path) -> None:
+    display = _Display(tmp_path / "rooms.json")
+    old = display.show(_PANEL).scenes[_PANEL].frame_generation
+    current = display.show(_PANEL, serial=2)
+    blank = SceneMessage(id=_PANEL, frame_id=_PANEL, frame_generation=old, elements=[])
+    display.scenes.handle_framed_scene(
+        SceneMessage.from_dict(blank.to_dict()), 1, display.hub
+    )
+    assert display.scenes.frame(_PANEL, display.hub) is current
+    assert current.scenes[_PANEL].frame_generation.serial == 2
+
+
 def test_restored_report_is_readable_after_both_processes_restart(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
