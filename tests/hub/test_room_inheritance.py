@@ -12,6 +12,14 @@ from punt_lux.wire.model.room_placement import RoomPlacement
 from tests.rest._fakes import DEFAULT_CONNECTION, make_client
 
 
+def test_independent_launch_and_unplaced_origin_remain_distinct_on_wire() -> None:
+    for assignment in (None, "", "a" * 32):
+        message = SceneMessage(
+            id="scene", frame_id="frame", elements=[], frame_room=assignment
+        )
+        assert SceneMessage.from_dict(message.to_dict()).frame_room == assignment
+
+
 def test_new_child_inherits_an_explicit_placement_once() -> None:
     factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     client = make_client(factory=factory)
