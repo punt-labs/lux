@@ -126,6 +126,20 @@ class TestInvalidScreenshot:
         with pytest.raises(AssertionError, match="invalid PNG"):
             GOLD_MARKER.assert_only_expected(bytes(png))
 
+    def test_appended_iend_cannot_mask_corrupt_iend(self) -> None:
+        png = _png_2x2("RGBA", [GOLD] * 4)
+        damaged = png[:-1] + bytes([png[-1] ^ 1])
+        with pytest.raises(AssertionError, match="invalid PNG"):
+            GOLD_MARKER.assert_only_expected(damaged + png[-12:])
+
+    def test_animation_cannot_hide_foreign_frame(self) -> None:
+        gold = Image.new("RGBA", (2, 2), (*GOLD, 255))
+        blue = Image.new("RGBA", (2, 2), (*BLUE, 255))
+        buf = io.BytesIO()
+        gold.save(buf, format="PNG", save_all=True, append_images=[blue])
+        with pytest.raises(AssertionError, match="invalid PNG"):
+            GOLD_MARKER.assert_only_expected(buf.getvalue())
+
 
 class TestMarkersConvenienceFunctions:
     """Tests for the pre-defined GOLD_MARKER and BLUE_MARKER helpers."""

@@ -21,6 +21,7 @@ from functools import reduce
 from typing import TYPE_CHECKING
 
 from PIL import Image, ImageChops
+from PIL.PngImagePlugin import PngImageFile
 
 if TYPE_CHECKING:
     from typing import Self
@@ -66,12 +67,18 @@ def _validated_color(label: str, color: object) -> RGB:
 
 def _decode_png(png: bytes) -> Image.Image:
     """Check chunk integrity, then decode pixels including tRNS transparency."""
-    # Pillow's verify() stops at the IEND type, before checking its CRC.
-    if not png.endswith(b"\x00\x00\x00\x00IEND\xae\x42\x60\x82"):
-        raise AssertionError("invalid PNG: missing or damaged IEND")
+    stream = io.BytesIO(png)
     try:
-        with Image.open(io.BytesIO(png), formats=("PNG",)) as image:
+        with Image.open(stream, formats=("PNG",)) as image:
+            if not isinstance(image, PngImageFile) or image.is_animated:
+                raise AssertionError("invalid PNG screenshot: expected a static PNG")
             image.verify()
+            # Pillow stops just before the first IEND's four-byte CRC. Only
+            # that checksum may remain, even if another IEND ends the file.
+            if stream.tell() != len(png) - 4 or not png.endswith(
+                b"\x00\x00\x00\x00IEND\xae\x42\x60\x82"
+            ):
+                raise AssertionError("invalid PNG: missing, damaged or nonfinal IEND")
         # verify() consumes the stream without decompressing the pixels.
         with Image.open(io.BytesIO(png), formats=("PNG",)) as image:
             return image.convert("RGBA")
