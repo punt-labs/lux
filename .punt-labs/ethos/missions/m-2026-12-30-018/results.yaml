@@ -1,0 +1,299 @@
+results:
+    - mission: m-2026-12-30-018
+      round: 1
+      created_at: "2026-12-31T01:23:30Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal.py
+          added: 17
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal_click_host.py
+          added: 25
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal_notice.py
+          added: 23
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/event_kinds.py
+          added: 1
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/remote_invocation.py
+          added: 10
+          removed: 3
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/path_interaction.py
+          added: 84
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/control.py
+          added: 3
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/folder_request.py
+          added: 49
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/session_requests.py
+          added: 35
+          removed: 1
+        - path: src/punt_lux/display/renderers/imgui/terminal.py
+          added: 17
+          removed: 1
+        - path: src/punt_lux/display/terminal/link_gesture.py
+          added: 33
+          removed: 12
+        - path: src/punt_lux/display/terminal/notice_line.py
+          added: 53
+          removed: 0
+        - path: src/punt_lux/display/terminal/overlay_row.py
+          added: 79
+          removed: 0
+        - path: src/punt_lux/display/terminal/pane_input.py
+          added: 13
+          removed: 3
+        - path: src/punt_lux/display/terminal/path_lead.py
+          added: 73
+          removed: 0
+        - path: src/punt_lux/display/terminal/path_mention.py
+          added: 62
+          removed: 0
+        - path: src/punt_lux/display/terminal/path_name.py
+          added: 123
+          removed: 0
+        - path: src/punt_lux/display/terminal/pause_line.py
+          added: 7
+          removed: 26
+        - path: src/punt_lux/display/terminal/presenter.py
+          added: 12
+          removed: 2
+        - path: src/punt_lux/display/terminal/remote.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/display/terminal/screen_glyphs.py
+          added: 154
+          removed: 0
+        - path: src/punt_lux/display/terminal/screen_link.py
+          added: 45
+          removed: 150
+        - path: src/punt_lux/display/terminal/screen_path.py
+          added: 88
+          removed: 0
+        - path: src/punt_lux/display/terminal/sentence_end.py
+          added: 35
+          removed: 0
+        - path: src/punt_lux/hub/click_queue.py
+          added: 88
+          removed: 0
+        - path: src/punt_lux/hub/element_built_ins.py
+          added: 31
+          removed: 0
+        - path: src/punt_lux/hub/hub_composition.py
+          added: 15
+          removed: 1
+        - path: src/punt_lux/hub/path_clicks.py
+          added: 91
+          removed: 0
+        - path: src/punt_lux/hub/subtree_installer.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/hub/terminal_notices.py
+          added: 107
+          removed: 0
+        - path: src/punt_lux/operations/terminal_paths.py
+          added: 148
+          removed: 0
+        - path: src/punt_lux/pty/control_dispatch.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/pty/relayed_request.py
+          added: 8
+          removed: 1
+        - path: src/punt_lux/pty/session.py
+          added: 8
+          removed: 0
+        - path: src/punt_lux/pty/session_roster.py
+          added: 7
+          removed: 0
+        - path: src/punt_lux/pty/working_folder.py
+          added: 104
+          removed: 0
+        - path: tests/display/terminal/test_link_gesture.py
+          added: 51
+          removed: 0
+        - path: tests/display/terminal/test_notice_line.py
+          added: 127
+          removed: 0
+        - path: tests/display/terminal/test_path_rule.py
+          added: 137
+          removed: 0
+        - path: tests/display/terminal/test_renderer_adapter.py
+          added: 36
+          removed: 0
+        - path: tests/e2e/test_terminal_path_click.py
+          added: 213
+          removed: 0
+        - path: tests/hub/test_click_queue.py
+          added: 84
+          removed: 0
+        - path: tests/hub/test_terminal_notices.py
+          added: 92
+          removed: 0
+        - path: tests/operations/test_terminal_paths.py
+          added: 143
+          removed: 0
+        - path: tests/pty/test_terminal_presenter.py
+          added: 18
+          removed: 1
+        - path: tests/pty/test_working_folder.py
+          added: 106
+          removed: 0
+        - path: tests/wire/model/test_event_payload.py
+          added: 12
+          removed: 0
+        - path: tests/wire/model/test_path_interaction.py
+          added: 46
+          removed: 0
+      evidence:
+        - name: 'behaviour tests as committed, integration tier included: 2840 passed (.tmp/passing.txt)'
+          status: pass
+        - name: each behaviour switched off fails a test (.tmp/mutation-a.txt, mutation-b.txt, mutation-e2e.txt)
+          status: pass
+        - name: ruff check, ruff format --check, mypy src/ tests/
+          status: pass
+        - name: check-oo, check-coupling, check-suppressions, check-comments, check-docstrings (.tmp/ratchets-after.txt)
+          status: pass
+        - name: demo stack screenshots Dark and Light, message at bottom and at top (.tmp/path-shots/)
+          status: pass
+      prose: |
+        Details, limits and rule deviations are in .tmp/report.md.
+    - mission: m-2026-12-30-018
+      round: 2
+      created_at: "2026-12-31T02:24:29Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/path_interaction.py
+          added: 10
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/stream/folder_reply.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/display/renderers/imgui/terminal.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/display/terminal/overlay_row.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/display/terminal/pane_input.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/terminal/path_lead.py
+          added: 52
+          removed: 38
+        - path: src/punt_lux/display/terminal/path_mention.py
+          added: 53
+          removed: 21
+        - path: src/punt_lux/display/terminal/path_name.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/display/terminal/path_position.py
+          added: 66
+          removed: 0
+        - path: src/punt_lux/display/terminal/remote.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/terminal/screen_glyphs.py
+          added: 58
+          removed: 1
+        - path: src/punt_lux/display/terminal/screen_path.py
+          added: 21
+          removed: 30
+        - path: src/punt_lux/display/terminal/sentence_end.py
+          added: 8
+          removed: 0
+        - path: src/punt_lux/hub/click_queue.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/hub/hub_composition.py
+          added: 5
+          removed: 7
+        - path: src/punt_lux/hub/luxd.py
+          added: 2
+          removed: 0
+        - path: src/punt_lux/hub/terminal_notices.py
+          added: 5
+          removed: 2
+        - path: src/punt_lux/operations/terminal_paths.py
+          added: 9
+          removed: 4
+        - path: src/punt_lux/pty/session.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/pty/session_roster.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/pty/working_folder.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/terminal/ffi_screen_cells.py
+          added: 5
+          removed: 0
+        - path: tests/display/terminal/test_ended_pause.py
+          added: 82
+          removed: 0
+        - path: tests/display/terminal/test_notice_line.py
+          added: 8
+          removed: 0
+        - path: tests/display/terminal/test_path_cost.py
+          added: 89
+          removed: 0
+        - path: tests/display/terminal/test_path_positions.py
+          added: 48
+          removed: 0
+        - path: tests/display/terminal/test_path_untrusted.py
+          added: 79
+          removed: 0
+        - path: tests/display/terminal/test_screen_glyphs.py
+          added: 43
+          removed: 0
+        - path: tests/e2e/test_terminal_path_click.py
+          added: 10
+          removed: 1
+        - path: tests/e2e/test_ttl_expiry_display.py
+          added: 2
+          removed: 1
+        - path: tests/hub/test_click_queue.py
+          added: 13
+          removed: 0
+        - path: tests/hub/test_hub_composition.py
+          added: 17
+          removed: 0
+        - path: tests/hub/test_terminal_notice_unowned.py
+          added: 39
+          removed: 0
+        - path: tests/hub/test_terminal_notices.py
+          added: 1
+          removed: 1
+        - path: tests/operations/test_terminal_paths.py
+          added: 13
+          removed: 8
+        - path: tests/pty/test_working_folder.py
+          added: 1
+          removed: 1
+      evidence:
+        - name: each rule fails before its fix (.tmp/r2-rule-fail.txt, r2-glyphs-fail.txt, r2-hub-fail.txt, r2-hub-fail2.txt, r2-hub-fail3.txt)
+          status: pass
+        - name: operations, hub, wire, e2e and test_protocol with integration tier, exit 0 (.tmp/r2-hub-e2e.txt)
+          status: pass
+        - name: ruff check, ruff format --check, mypy src/ tests/, pyright on changed code
+          status: pass
+        - name: check-oo, check-coupling, check-suppressions, check-comments, check-docstrings (.tmp/r2-gates2.txt)
+          status: pass
+        - name: demo stack screenshots Dark and Light from the committed code (.tmp/path-shots/)
+          status: pass
+        - name: 'frame timing against the base: 1000-char non-ASCII path with output arriving is 10 ms over (.tmp/bench.py)'
+          status: fail
+      prose: |
+        Commits 84cb8350 (items 1 to 3) and 7c0d4a2a (items 4 to 7).
+        The first run of all touched folders had one failure, in the expiry
+        end-to-end test, which took another test's frames as its own. The test now
+        waits for its own scene. The full set was not rerun after that two-line edit
+        and the commit; the expiry and click end-to-end tests were.

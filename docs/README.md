@@ -249,11 +249,10 @@ Terminals:
 
 ## Decision records
 
-- [../DESIGN.md](../DESIGN.md) — the ADR log (`DES-NNN`), appended in order.
+- [../DESIGN.md](../DESIGN.md) — the append-only ADR log (`DES-NNN`).
   Consult it before proposing a design.
-- [adr/README.md](./adr/README.md) — terminal decision records `0001`–`0005`,
-  `0007` and `0008`: engine, binding, row decode, input encoders, cell
-  geometry, independent owner, and the New terminal launcher.
+- [adr/README.md](./adr/README.md) — the complete index of terminal
+  decision records.
 
 ## Product
 

@@ -9,6 +9,7 @@ from pathlib import PurePath
 from typing import ClassVar
 
 from punt_lux.pty.name_text import NameText
+from punt_lux.pty.python_arguments import PythonArguments
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,11 +23,6 @@ class Invocation:
     _RENAMED: ClassVar[dict[str, str]] = {"tmux: client": "tmux"}
     # Node 24 on Linux reports its main thread's name as the process name.
     _MAIN_THREAD: ClassVar[str] = "MainThread"
-    # A python option cluster such as ``-Bm``: its first letter that takes a
-    # value, and whatever is attached to it.
-    _VALUED_LETTER: ClassVar[re.Pattern[str]] = re.compile(
-        r"-[^-cmWX]*([cmWX])(.*)", re.DOTALL
-    )
     # An option that takes program text on the command line: --eval,
     # --print, or a short cluster such as -pe.
     _JS_EVAL: ClassVar[re.Pattern[str]] = re.compile(
@@ -67,32 +63,18 @@ class Invocation:
         """The script or module an interpreter runs, else the process's name."""
         process = self._RENAMED.get(self.process, self.process)
         if self.is_interpreter:
-            rest = iter(self.arguments[1:])
-            found = self._python(rest) if self._is_python else self._javascript(rest)
+            rest = self.arguments[1:]
+            found = (
+                PythonArguments(rest).program
+                if self._is_python
+                else self._javascript(iter(rest))
+            )
             return NameText(found).name or NameText(process).name
         return NameText(process).name
 
     @property
     def _is_python(self) -> bool:
         return self.process.lower().startswith("python")
-
-    def _python(self, rest: Iterator[str]) -> str:
-        """Return the module or script stem among ``rest``; ``""`` when neither."""
-        for argument in rest:
-            if argument == "--":
-                return self._stem(next(rest, ""))
-            if argument == "-":
-                return ""
-            if argument == "--check-hash-based-pycs":
-                next(rest, "")
-            elif valued := self._VALUED_LETTER.fullmatch(argument):
-                letter, attached = valued.groups()
-                value = attached or next(rest, "")
-                if letter in "cm":
-                    return value if letter == "m" else ""
-            elif not argument.startswith("-"):
-                return self._stem(argument)
-        return ""
 
     def _javascript(self, rest: Iterator[str]) -> str:
         """Return the script stem among rest; "" when none is certain.

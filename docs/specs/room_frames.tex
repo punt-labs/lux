@@ -1,0 +1,175 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Lux Rooms: how a frame gives a participant a place}
+\author{Companion to Room access and distributed placement}
+\date{}
+\maketitle
+One terminal and two Files windows represent three client contexts.
+Any resident can create the representative child panel. Its Room is
+copied once at creation. Only the user can change that assignment.
+Minimizing this panel hides it while preserving its Room. Docking a
+writer's terminal withdraws its seat because the user can no longer
+observe that writer in the Room. Only minimizing the output panel
+leaves the writer observable and able to continue updating it.
+Closing a frame removes it. Independent children stay where they are.
+The terminal's seat determines its agent's Room. Closing the frame ends
+that membership. Its owner handles shutdown. Files and child seats describe
+only the clicked window's scope; the background process gains no seat.
+The Display persists the latest user choice in $saved$. The Hub enforces
+its live copy in $seat$. Closing the Display leaves that copy in effect.
+
+\begin{zed}
+  FRAME ::= terminal | filesA | filesB | child
+\end{zed}
+\begin{zed}
+  ROOM ::= blue | gold
+\end{zed}
+\begin{zed}
+  STATE ::= running | offline
+\end{zed}
+\begin{zed}
+  SOURCE ::= human | client
+\end{zed}
+\begin{schema}{Frames}
+  opened : \power FRAME \\
+  saved, seat : FRAME \pfun ROOM \\
+  maker : FRAME \\ minimized : 0 \upto 1 \\
+  hub : STATE \\
+  wrong : 0 \upto 1
+\where
+  \dom saved \subseteq opened \\
+  child \in opened \implies child \in \dom saved \\
+  minimized = 1 \implies child \in \dom saved
+\end{schema}
+\begin{schema}{Init}
+  Frames'
+\where
+  opened' = \emptyset \land saved' = \emptyset \\
+  maker' = terminal \land minimized' = 0 \\
+  seat' = \emptyset \land hub' = running \land wrong' = 0
+\end{schema}
+
+\section{Direct actions}
+The user's launch, placement, move or undock explicitly names a target
+Room. The event source is recorded by the Hub, never set by the caller.
+Replication and recovery carry the original user choice. The maker field
+is ignored while the child is closed. A panel cannot itself issue calls.
+The current view is never an input to an agent request. Filters on frame
+identity leave every other service instance and independent window alone.
+\begin{schema}{PlaceFrame}
+  \Delta Frames \\ f? : FRAME \\ r? : ROOM \\ source? : SOURCE
+\where
+  source? = human \land maker' = maker \\
+  minimized' = \IF f? = child \THEN 0 \ELSE minimized \\
+  (hub = running \lor f? \in opened) \land hub' = hub \\
+  (f? = child \implies child \in opened) \\
+  opened' = opened \cup \{f?\} \\
+  saved' = saved \oplus \{f? \mapsto r?\} \\
+  seat' = \IF hub = running \THEN saved' \ELSE \emptyset \\
+  wrong' = \IF source? = human \land (f? \mapsto r?) \in saved' \\
+  \quad~ \land (\{f?\} \ndres saved') = (\{f?\} \ndres saved) \\
+  \quad~ \THEN wrong \ELSE 1
+\end{schema}
+\begin{schema}{CreateChild}
+  \Delta Frames \\ parent? : FRAME
+\where
+  hub = running \land hub' = hub \\
+  parent? \in \dom seat \land child \notin opened \\
+  maker' = parent? \land minimized' = 0 \\
+  opened' = opened \cup \{child\} \\
+  saved' = saved \cup \{child \mapsto seat~parent?\} \\
+  seat' = saved' \\
+  wrong' = \IF saved'~child = saved~parent? \THEN wrong \ELSE 1
+\end{schema}
+\begin{schema}{Dock}
+  \Delta Frames \\ f? : FRAME \\ source? : SOURCE
+\where
+  source? = human \land maker' = maker \\
+  hub' = hub \land f? \in \dom saved \\
+  opened' = opened \\
+  minimized' = \IF f? = child \THEN 1 \ELSE minimized \\
+  saved' = \IF f? = child \THEN saved \ELSE \{f?\} \ndres saved \\
+  seat' = \IF hub = running \THEN saved' \ELSE \emptyset \\
+  wrong' = \IF source? = human \\
+  \quad~ \land (child \in opened \implies saved'~child = saved~child) \\
+  \quad~ \land (f? \neq child \implies f? \notin \dom saved') \\
+  \quad~ \THEN wrong \ELSE 1
+\end{schema}
+\begin{schema}{CloseFrame}
+  \Delta Frames \\ f? : FRAME
+\where
+  hub' = hub \land f? \in opened \\
+  maker' = maker \\
+  minimized' = \IF f? = child \THEN 0 \ELSE minimized \\
+  opened' = opened \setminus \{f?\} \\
+  saved' = \{f?\} \ndres saved \land seat' = \{f?\} \ndres seat \\
+  wrong' = \IF saved' = (\{f?\} \ndres saved) \THEN wrong \ELSE 1
+\end{schema}
+\section{Window owners}
+The update changes content outside this placement projection. The same
+test applies whether the panel is on screen or minimized. Leaving the Room
+stops updates until the owner returns. Only close bypasses the Room check.
+\begin{schema}{UpdateBoard}
+  \Xi Frames \\ caller? : FRAME
+\where
+  hub = running \land caller? = maker \land caller? \in \dom seat \\
+  (child \mapsto seat~caller?) \in saved
+\end{schema}
+An applet can maintain an existing window without user input. The caller
+is its owning helper. It cannot reopen a closed window or read another
+Room. A human close is forwarded to the owner even without a seat;
+CloseFrame records the resulting placement change. Offline close records
+the desired absence. On return reconcile that explicit close once with
+the owner of the same lifetime, never a replacement. This extends DES-166.
+Deduplication and shutdown follow the owner lifecycle (DES-109) outside
+this placement projection. Docking or losing a connection never ends a shell.
+\begin{schema}{Maintain}
+  \Xi Frames \\ f? : FRAME
+\where
+  hub = running \land f? \in opened \land f? \neq child
+\end{schema}
+\begin{schema}{RequestEnd}
+  \Xi Frames \\ f? : FRAME
+\where
+  f? \in opened
+\end{schema}
+\section{Restoration}
+Loss of the Hub clears live associations. Under DES-166, while offline
+the user can still move, dock, undock or close surviving frames. New
+launches wait for connectivity and require a new action. Recovery applies
+only the latest placement. It never launches a process or repeats a click.
+Restore minimized panels in their saved Room, still minimized. A Display
+restart reloads the saved arrangement without emitting a move.
+\begin{schema}{RestartDisplay}
+  \Xi Frames
+\end{schema}
+\begin{schema}{LoseHub}
+  \Delta Frames
+\where
+  hub = running \land hub' = offline \\
+  minimized' = minimized \land maker' = maker \\
+  opened' = opened \land saved' = saved \land seat' = \emptyset \\
+  wrong' = wrong
+\end{schema}
+\begin{schema}{Restore}
+  \Delta Frames
+\where
+  hub = offline \land hub' = running \\
+  minimized' = minimized \land maker' = maker \\
+  opened' = opened \land saved' = saved \land seat' = saved \\
+  wrong' = wrong
+\end{schema}
+\section{Checks}
+\begin{verbatim}
+probcli room_frames.tex -model_check -goal 'wrong=1 or
+  (hub=running & seat/=saved) or (hub=offline & seat/={})'
+\end{verbatim}
+An absent seat blocks BeginRequest in the access model. Changes to the
+Room of an existing context invoke Place or Unseat there, cancelling
+outstanding work. A child has its own placement after creation. A child
+window does not give its creator ongoing access from another Room.
+Frame reuse here assumes distinct lifetimes; stale process identities,
+disk failures and retries require integration tests.
+\end{document}

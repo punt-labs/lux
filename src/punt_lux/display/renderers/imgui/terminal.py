@@ -13,6 +13,8 @@ from typing import final
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.terminal.presenter import TerminalPresenter
 from punt_lux.wire.model.elements.terminal import TerminalElement
+from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
+from punt_lux.wire.model.path_interaction import PathClicked
 
 __all__ = ["ImGuiTerminalRenderer"]
 
@@ -24,4 +26,19 @@ class ImGuiTerminalRenderer(LeafRenderer[TerminalElement]):
     __slots__ = ()
 
     def _paint_widget(self) -> None:
-        TerminalPresenter.paint(self._elem)
+        # The path is program output, and a refused event would raise mid-frame.
+        if PathClicked.accepts(path := TerminalPresenter.paint(self._elem)):
+            self._open(path)
+
+    def _open(self, path: str) -> None:
+        """Announce a clicked path to the Hub whose frame is painting the terminal."""
+        scene = self._factory.popups.scene
+        self._elem.fire(
+            PathClicked(
+                scene_id=SceneId(scene.local),
+                element_id=ElementId(self._elem.id),
+                owner_id=ClientId("__display__"),
+                path=path,
+                hub_token=scene.hub.wire_token,
+            )
+        )

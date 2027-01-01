@@ -214,7 +214,7 @@ source roots.
 | Peripheral | Device-local replica: renders state, returns input | the Display; an audio peripheral later |
 | Resource daemon | Owns durable resources independently of clients and peripherals | luxd-pty (persistent shells); may run anywhere |
 | Spoke | Publishes UI or state and receives events through a Hub | MCP agents, the `lux` CLI, applets such as vox's music player, external projects |
-| Hub peering | Shares state between Hubs | reserved; see [Mesh](#mesh-reserved) |
+| Hub peering | Shares Room notes and presence, routes public reads | [Mesh](#mesh) |
 
 Processes share contracts and the public client SDK, never each other's
 internals. No daemon imports another daemon.
@@ -247,8 +247,10 @@ engine instead owns the top-level `punt_service` package.
 | `punt-lux` | Root `src/punt_lux`: product layers, Lux service policy | Exact synchronized client and service versions; full-product dependencies |
 | `punt-lux-client` | `packages/punt-lux-client/src/punt_lux/{kernel,wire,client,applets}` | Pydantic, websockets, punt-observe |
 | `punt-service` | `packages/punt-service/src/punt_service` | Standard library only |
+| `punt-lux-files` | `packages/punt-lux-files/src/punt_lux_files` | Synchronized client and service versions |
+| `punt-lux-test` | `packages/punt-lux-test/src/punt_lux_test` | Synchronized client version; optional workspace applet |
 
-All three use `uv_build` and one synchronized version. The entire small
+All five use `uv_build` and one synchronized version. The entire small
 kernel ships with the client: no regular package is split between wheels.
 Generic applet helpers contain no product application code. Lux's concrete
 specs, readiness, identities, uv-tool ownership and logging policy stay in
@@ -261,12 +263,12 @@ The following table names source layers, not PyPI distributions.
 |---|---|---|
 | lux-kernel | `punt_lux.kernel` | Primitives with no Lux dependencies: paths, logging and usage adapters, peer credentials, bounded socket writers and queues |
 | lux-wire | `punt_lux.wire` | Pure contracts: the UI model (elements, kinds, handlers), Hub-to-Display replica messages and codec, public request and result types, terminal stream frames; `facts/` and `mesh/` reserved |
-| lux-trust | `punt_lux.trust` | CA, enrollment, peer identity |
+| Runtime trust | `punt_lux.trust` | Loads endpoint trust, configures TLS, and verifies peer identity |
 | lux-service | `punt_lux.service` | Lux specs, readiness, migration ownership and logging policy, delegating generic supervisor lifecycle to `punt_service` |
 | lux-client | `punt_lux.client` | The spoke SDK: REST and listen legs, applet helpers |
 | lux-terminal | `punt_lux.terminal` | Headless VT behind libghostty and the shared output and snapshot policy; no daemon code |
 | lux-commands | `punt_lux.commands` | Shared command execution and output formatting over kernel and wire contracts; no Hub or client implementation imports |
-| lux-hub | `punt_lux.hub` | The Hub: authoritative store, handlers, links, operations and front doors; `mesh/` reserved |
+| lux-hub | `punt_lux.hub` | The Hub: authoritative store, handlers, links, operations, front doors and Room peering |
 | lux-display | `punt_lux.display` | The Display peripheral: window, replica, menus, ImGui renderers, terminal view |
 | lux-pty | `punt_lux.pty` | luxd-pty: sessions, processes, viewers, stream server |
 | lux-cli | `punt_lux.cli` | The `lux` command, built on the client SDK and service lifecycle |
@@ -373,17 +375,20 @@ and back, like any other UI state and interaction. A direct Display-to-luxd-pty
 socket is a latency baseline to measure the Hub path against, not the design.
 The path is always through the Hub that owns the terminal (DES-164).
 
-### Mesh (reserved)
+### Mesh
 
-Hubs will sometimes share state, for example a blackboard. The design reserves
-only the package slots; it specifies no peering protocol or conflict
-handling.
-
-- `wire/facts`: a log of tuples with a current-state query on top.
-- `wire/mesh` and `hub/mesh`: Hub peering messages and the Hub side of peering.
+The authenticated Display introduces consenting Hubs in one layout. They
+retain the roster and communicate directly even with the Display closed.
+See the [Room mesh contract](room-mesh.md) (DES-182). The reserved
+`wire/mesh` package is for peer messages; `hub/mesh` manages links,
+repair, presence and public frame reads.
+`wire/facts` remains reserved for an optional general log.
 
 ### Packaging and other repositories
 
+- `lux-trust` is a separately built Go executable under `lux-trust/`, not a
+  Python distribution or a daemon. It provisions local and remote trust for
+  the Python Hub and Display; see [crosshost.md](./crosshost.md).
 - vox stays in its own repository and consumes the shared Lux packages
   (wire, service, client) instead of carrying its own copies.
 
