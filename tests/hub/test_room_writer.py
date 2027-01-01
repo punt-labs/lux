@@ -20,6 +20,22 @@ from punt_lux.wire.model.scope import Scope
 from tests.rest._fakes import DEFAULT_CONNECTION, make_client
 
 
+@pytest.mark.parametrize(
+    ("host", "selector"), [("127.0.0.1", "-iTCP@127.0.0.1"), ("[::1]", "-iTCP@[::1]")]
+)
+def test_owner_requires_only_the_observed_family(
+    monkeypatch: pytest.MonkeyPatch, host: str, selector: str
+) -> None:
+    peer = WriterSocket(f"{host}:222->{host}:333")
+
+    def listing(args: tuple[str, ...], **_options: object) -> str:
+        assert [arg for arg in args if arg.startswith("-iTCP")] == [selector]
+        return f"p11\nn{peer.endpoint}"
+
+    monkeypatch.setattr(subprocess, "check_output", listing)
+    assert peer.owner() == 11
+
+
 def test_two_processes_holding_the_same_socket_are_ambiguous() -> None:
     peer = WriterSocket("127.0.0.1:222->127.0.0.1:333")
     with pytest.raises(ValueError):

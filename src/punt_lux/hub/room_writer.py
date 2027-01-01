@@ -47,14 +47,19 @@ class WriterSocket:
         """Require a single process holding the exact established socket."""
         # Request only process numbers and numeric loopback endpoints. No
         # caller-provided text or address is passed to the system utility.
+        # lsof can exit 1 if the other family has no matching connections.
+        listing = self._ipv6() if self.endpoint.startswith("[") else self._ipv4()
+        return self.unique_owner(listing)
+
+    @staticmethod
+    def _ipv4() -> str:
         if sys.platform == "darwin":
-            listing = subprocess.check_output(
+            return subprocess.check_output(
                 (
                     "/usr/sbin/lsof",
                     "-nP",
                     "-a",
                     "-iTCP@127.0.0.1",
-                    "-iTCP@[::1]",
                     "-sTCP:ESTABLISHED",
                     "-Fpn",
                 ),
@@ -62,13 +67,28 @@ class WriterSocket:
                 timeout=2,
                 stderr=subprocess.DEVNULL,
             )
-        else:
-            listing = subprocess.check_output(
+        return subprocess.check_output(
+            (
+                "/usr/bin/lsof",
+                "-nP",
+                "-a",
+                "-iTCP@127.0.0.1",
+                "-sTCP:ESTABLISHED",
+                "-Fpn",
+            ),
+            text=True,
+            timeout=2,
+            stderr=subprocess.DEVNULL,
+        )
+
+    @staticmethod
+    def _ipv6() -> str:
+        if sys.platform == "darwin":
+            return subprocess.check_output(
                 (
-                    "/usr/bin/lsof",
+                    "/usr/sbin/lsof",
                     "-nP",
                     "-a",
-                    "-iTCP@127.0.0.1",
                     "-iTCP@[::1]",
                     "-sTCP:ESTABLISHED",
                     "-Fpn",
@@ -77,7 +97,12 @@ class WriterSocket:
                 timeout=2,
                 stderr=subprocess.DEVNULL,
             )
-        return self.unique_owner(listing)
+        return subprocess.check_output(
+            ("/usr/bin/lsof", "-nP", "-a", "-iTCP@[::1]", "-sTCP:ESTABLISHED", "-Fpn"),
+            text=True,
+            timeout=2,
+            stderr=subprocess.DEVNULL,
+        )
 
     def unique_owner(self, listing: str) -> int:
         """Reject shared sockets, dead peers and reverse (server) entries."""

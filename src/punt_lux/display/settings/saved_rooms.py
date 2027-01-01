@@ -214,14 +214,16 @@ class SavedRooms:
             try:
                 on_disk = file.read()
                 if on_disk:
+                    if self._persisted and on_disk.get("layout_id") != self._layout_id:
+                        raise OSError(
+                            "layout identity changed on disk; reopen the Display"
+                        )
                     RoomsContent.from_dict(on_disk)
             except ValueError as exc:
                 self._unread = f"cannot read the layout file ({exc})"
                 on_disk = {}
         if self._unread:
             self._move_aside(file)
-        if self._persisted and on_disk.get("layout_id") != self._layout_id:
-            raise OSError("layout identity changed on disk; reopen the Display")
         if self._held.layout.ambiguous:
             raise OSError("two windows claim one saved placement")
         file.write(self._held.over(on_disk) | {"layout_id": self._layout_id})

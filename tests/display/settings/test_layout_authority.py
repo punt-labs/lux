@@ -5,13 +5,13 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+import pytest
+
 from punt_lux.display.settings.rooms_file import RoomsFile
 from tests.display.settings.test_saved_rooms import Clock, Errors, content, opened
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 
 def test_failed_save_withdraws_authority_until_the_latest_write(
@@ -35,6 +35,27 @@ def test_failed_save_withdraws_authority_until_the_latest_write(
     saved.hold(content(2))
     assert saved.layout_id == ident
     assert RoomsFile(path).read()["current"] == 2
+
+
+@pytest.mark.parametrize("corrupt", [False, True])
+def test_recover_saved_identity_after_file_loss(
+    tmp_path: Path, *, corrupt: bool
+) -> None:
+    path = tmp_path / "rooms.json"
+    saved = opened(path, Errors())
+    identity = saved.layout_id
+    assert identity
+    if corrupt:
+        path.write_text("{broken")
+    else:
+        path.unlink()
+    saved.hold(content(2))
+    saved.save_owed()
+    assert saved.layout_id == identity
+    assert RoomsFile(path).read()["current"] == 2
+    assert opened(path, Errors()).layout_id == identity
+    if corrupt:
+        assert any(p.read_text() == "{broken" for p in tmp_path.glob("*.unread*"))
 
 
 def test_different_saved_layout_is_not_overwritten(tmp_path: Path) -> None:

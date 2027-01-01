@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import MagicMock
 
 from punt_lux.client import (
@@ -16,6 +17,7 @@ from punt_lux.client import (
     SessionAccessor,
 )
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.operations.room_status import RoomStatus
 
 
 def _build_client() -> LuxClient:
@@ -35,6 +37,16 @@ def test_facade_exposes_all_shipped_accessors() -> None:
     assert isinstance(client.display, DisplayAccessor)
     assert isinstance(client.event, EventAccessor)
     assert isinstance(client.error, ErrorAccessor)
+
+
+def test_session_room_forwards_the_callers_scope() -> None:
+    transport = MagicMock()
+    client = LuxClient(transport, ClientIdentity(kind="cli", name="reader"))
+    status = RoomStatus(room_id="a" * 32, local=("reader",))
+    transport.room_status.return_value = status
+    assert asyncio.run(client.session.room()) is status
+    transport.room_status.assert_called_once_with(scope=client.scope)
+    assert transport.room_status.call_args.kwargs["scope"] is client.scope
 
 
 def test_accessors_are_cached_per_client() -> None:

@@ -74,13 +74,21 @@ class _Desk:
         self.tiles = TiledFrames(self.scenes, self.events.append, ContentFits())
         self.send("term", TerminalElement(id="t", session=_SESSION))
 
-    def send(self, name: str, element: Any = None, origin: str = "") -> Any:
+    def send(
+        self,
+        name: str,
+        element: Any = None,
+        origin: str = "",
+        *,
+        room: str | None = None,
+    ) -> Any:
         msg = SceneMessage(
             id=f"s-{name}",
             elements=[element or TextElement(id=f"t-{name}", content=name)],
             frame_id=name,
             frame_generation=FrameGeneration(boot="boot", serial=1),
             frame_origin=TerminalOrigin.parse(origin),
+            frame_room=room,
         )
         self.scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
         return self.render()
@@ -184,6 +192,21 @@ def test_an_update_never_moves_a_frame() -> None:
     desk.send("plain")
     desk.send("plain", origin=_SESSION)
     assert desk.room("plain") == 2
+
+
+def test_explicitly_unplaced_output_waits_in_dock_until_user_undocks() -> None:
+    desk = _Desk()
+    desk.go(2)
+    desk.send("report", origin="0a1b2c3d.99", room="")
+    frame = desk.scenes.frame("report", _HUB)
+    assert frame is not None and frame.is_docked
+    desk.go(3)
+    assert frame.is_docked
+    desk.tiles.undock_last()
+    desk.render()
+    restored = desk.scenes.frame("report", _HUB)
+    assert restored is not None and not restored.is_docked
+    assert desk.room("report") == 3
 
 
 def test_an_unknown_terminal_opens_in_the_room_on_screen() -> None:
