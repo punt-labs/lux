@@ -132,7 +132,7 @@ class RestCaller:
             session_identify_command.execute(ctx, declaration, scope=scope)
         )
         self._errors.respond(outcome)
-        return scope
+        return scope.from_click(request.headers.get("X-Lux-Launch", ""))
 
     def declared(self, request: Request) -> ClientIdentity:
         """Return the request's validated identity without recording a session.

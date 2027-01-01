@@ -76,13 +76,20 @@ class ScenePresentationRegistry:
         """
         held = next(
             (
-                entry.origin
+                entry
                 for scene_id, entry in self._presentations.items()
                 if entry.frame_id == presentation.frame_id and holds_roots(scene_id)
             ),
-            origin,
+            None,
         )
-        return replace(presentation, origin=held)
+        if held is None:
+            return replace(presentation, origin=origin)
+        return replace(
+            presentation,
+            origin=held.origin,
+            initial_room=held.initial_room,
+            launch_seat=held.launch_seat,
+        )
 
     def forget(self, scene_id: SceneId) -> None:
         """Drop a scene's presentation; a no-op if it was never recorded."""

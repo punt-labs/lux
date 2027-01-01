@@ -6,10 +6,26 @@ import time
 
 import pytest
 
+from punt_lux.hub import hub_display
 from tests.files.rig import files_rig
 from tests.live_luxd import until
 
 pytestmark = pytest.mark.integration
+
+
+def test_one_listener_keeps_two_launches_separate() -> None:
+    with files_rig() as rig:
+        rig.enable_another("docs")
+        rig.choose_entry(room="a" * 32)
+        rig.choose_entry("docs", room="b" * 32)
+        until(lambda: rig.scene_of("docs") is not None)
+        until(lambda: rig.scene_of("demo-repo") is not None)
+        first = rig.scene_of("demo-repo")
+        second = rig.scene_of("docs")
+        assert first and second
+        assert hub_display.frames.presentation_for(first).initial_room == "a" * 32
+        assert hub_display.frames.presentation_for(second).initial_room == "b" * 32
+        assert hub_display.frames.presentation_for(first).launch_seat
 
 
 def test_the_entry_shows_the_readme_and_its_link_shows_the_guide() -> None:

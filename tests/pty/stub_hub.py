@@ -10,6 +10,7 @@ from punt_lux.client.hub_client import CallbackHandler, ConnectHandler
 from punt_lux.client.request_server import RequestHandler
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.pty.menu_clients import TerminalClients
+from punt_lux.pty.session_launches import SessionLaunches
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.operations import (
@@ -118,6 +119,10 @@ class StubHub:
     def shows(self) -> list[str]:
         """Every scene id the Hub was asked to show, in order."""
         return self._shows
+
+    @property
+    def launches(self) -> SessionLaunches:
+        return SessionLaunches()
 
     @property
     def clients(self) -> TerminalClients:

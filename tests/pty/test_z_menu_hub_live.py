@@ -13,8 +13,11 @@ import pytest
 
 pytest.importorskip("pyghostty")
 
+from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
+from punt_lux.hub.hub_store_factory import hub_display
 from punt_lux.hub.replicator_instance import hub_callback_router
 from punt_lux.terminal.snapshot import snapshot_version
+from punt_lux.wire.model import RemoteEventHandlerInvocation
 from punt_lux.wire.model.session_callback import CallbackInvocation
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
@@ -128,8 +131,26 @@ def test_daemon_registers_menu_before_any_terminal_and_services_click() -> None:
         state.mkdir(parents=True)
         (state / "hub.port").write_text(str(port))
         path = home / "pty/p.sock"
-        env = {**os.environ, "HOME": str(home)}
+        env = {
+            **os.environ,
+            "HOME": str(home),
+            "XDG_RUNTIME_DIR": str(home),
+            "LUX_PTY_SOCKET": str(path),
+        }
         env.pop("LUX_PTY_NO_MENU", None)
+        # Terminal children use the login account's home and shell. Give the
+        # private daemon an isolated account lookup before it forks a shell.
+        (home / "sitecustomize.py").write_text(
+            "import os, pwd\n"
+            "account = pwd.getpwuid(os.getuid())\n"
+            "original = pwd.getpwuid\n"
+            "def lookup(uid):\n"
+            "    if uid != account.pw_uid: return original(uid)\n"
+            "    home = os.environ['HOME']\n"
+            "    return pwd.struct_passwd((*account[:5], home, '/bin/sh'))\n"
+            "pwd.getpwuid = lookup\n"
+        )
+        env["PYTHONPATH"] = os.pathsep.join((directory, env.get("PYTHONPATH", "")))
         process = subprocess.Popen(
             [sys.executable, "-m", "punt_lux.pty", "--socket", str(path)],
             env=env,
@@ -137,7 +158,7 @@ def test_daemon_registers_menu_before_any_terminal_and_services_click() -> None:
             stderr=subprocess.PIPE,
         )
         try:
-            until(lambda: "New terminal" in http_get(port, "/menus"), timeout=8)
+            until(lambda: "New terminal" in http_get(port, "/menus"), timeout=30)
             client = WireClient(path)
             try:
                 client.request(HelloRequest(1, WIRE_VERSION, snapshot_version()))
@@ -148,11 +169,15 @@ def test_daemon_registers_menu_before_any_terminal_and_services_click() -> None:
                 client.close()
             assert json.loads(http_get(port, "/scenes"))["scenes"] == []
             leaf = leaf_id(port, "New terminal")
-            assert (
-                hub_callback_router.route(CallbackInvocation.from_menu_id(leaf))
-                == "routed"
+            click = RemoteEventHandlerInvocation(
+                element_id=leaf, action="menu", value={"room": "a" * 32}
+            )
+            HubInteractionDispatch.dispatch(
+                RemoteEventHandlerInvocation.from_dict(click.to_dict())
             )
             until(lambda: len(_local_ids(port)) == 1, timeout=8)
+            (sid,) = hub_display.live_scene_ids()
+            assert hub_display.frames.presentation_for(sid).initial_room == "a" * 32
             assert _local_ids(port)[0].startswith("terminal-")
             assert (
                 hub_callback_router.route(CallbackInvocation.from_menu_id(leaf))

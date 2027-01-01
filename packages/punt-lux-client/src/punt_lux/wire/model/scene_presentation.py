@@ -74,7 +74,12 @@ class ScenePresentation:
     origin: TerminalOrigin = _NO_ORIGIN
     # This show asks the person to look. It is an event: sent once, never kept.
     worth_a_look: bool = False
-    launch_room: str = ""
+    initial_room: str | None = None
+    launch_seat: bool = False
+
+    def in_room(self, room: str | None, *, seat: bool) -> Self:
+        """Return the Hub's initial placement for this presentation."""
+        return replace(self, initial_room=room, launch_seat=seat)
 
     def scoped(self, owner: ConnectionId) -> Self:
         """Return this presentation with its frame id namespaced to `owner`."""
@@ -113,7 +118,8 @@ class ScenePresentation:
             frame_owner_facts=ownership.rows,
             frame_scope_label=ownership.scope_label,
             frame_origin=self.origin,
-            launch_room=self.launch_room,
+            frame_room=self.initial_room,
+            launch_seat=self.launch_seat,
             worth_a_look=self.worth_a_look,
         )
 

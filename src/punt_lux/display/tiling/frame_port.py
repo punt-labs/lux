@@ -33,8 +33,8 @@ class FramePort(Protocol):
         """Return whether ``frame``'s sender declared it floating."""
         ...
 
-    def launch_room(self, frame: HubScopedKey) -> str:
-        """Return the Room chosen at creation, empty when absent."""
+    def initial_room(self, frame: HubScopedKey) -> str | None:
+        """Return the Hub's creation-time assignment for an arriving window."""
         ...
 
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:

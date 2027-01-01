@@ -33,6 +33,7 @@ import websockets
 from punt_lux.client.end_server import END_SERVICE, EndServer
 from punt_lux.client.request_server import RequestHandler, RequestServer
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.client.window_launch import WindowLaunch
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.identity_headers import ClientHeaders
@@ -334,8 +335,9 @@ class LuxHubClient:
         """Route one server frame to its handler; a stray ready frame is ignored."""
         frame = ServerFrames.validate_json(raw)
         if isinstance(frame, CallbackFrame):
-            self._ends.clicked(frame.callback_id)
-            await self._await_maybe(self._on_callback(frame.callback_id))
+            with WindowLaunch(frame.launch).serving():
+                self._ends.clicked(frame.callback_id)
+                await self._await_maybe(self._on_callback(frame.callback_id))
         elif isinstance(frame, EventFrame):
             await self._await_maybe(self._on_event(frame.topic, frame.payload))
         elif isinstance(frame, RequestFrame):

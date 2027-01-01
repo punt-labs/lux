@@ -185,6 +185,29 @@ class TestMenuModelComposition:
 
         assert raised == ["notes-lux"]
 
+    def test_a_cached_command_reads_the_room_before_raising(self) -> None:
+        sent: list[RemoteEventHandlerInvocation] = []
+        room = ["a" * 32]
+
+        def visit(*_args: object) -> None:
+            room[0] = "c" * 32
+
+        manager = _manager(
+            emit_event=sent.append, click_room=lambda: room[0], on_raise_frame=visit
+        )
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "lux",
+                    [{"label": "Open", "id": "cb\x1fx\x1fopen", "frame_id": "files"}],
+                )
+            ]
+        )
+        manager.render_bar(FakeImGui(()))
+        room[0] = "b" * 32
+        manager.render_bar(FakeImGui(("Open",)))
+        assert sent[0].to_dict()["value"]["room"] == "b" * 32
+
 
 class TestTheDisplaysOwnItems:
     """Each built-in item does what its label says when it is clicked."""

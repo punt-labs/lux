@@ -29,9 +29,11 @@ from __future__ import annotations
 
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.hub.child_index import ChildIndex
+from punt_lux.hub.click_launches import ClickLaunches
 from punt_lux.hub.dismissal_walk import DismissalWalk
 from punt_lux.hub.element_index import (
     ElementIndex,
@@ -42,7 +44,6 @@ from punt_lux.hub.frame_lifecycle import FrameLifecycle
 from punt_lux.hub.hub_reads import HubReads
 from punt_lux.hub.indexed_scene_contents import IndexedSceneContents
 from punt_lux.hub.owner import Owner
-from punt_lux.hub.ownership_error import HubOwnershipError
 from punt_lux.hub.quarantine_registry import QuarantineRegistry
 from punt_lux.hub.root_registry import RootRegistry
 from punt_lux.hub.root_removal_router import RootRemovalRouter
@@ -77,10 +78,27 @@ if TYPE_CHECKING:
 
 __all__ = [
     "HubDisplay",
-    "HubOwnershipError",
     "UnknownElementError",
     "UnknownSceneError",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class StoreContext:
+    """Group the client door with its shared lock and ownership records."""
+
+    lock: StoreLock
+    owners: OwnerTracker
+    lifecycle: ClientLifecycle
+    clients: HubClientRegistry
+
+
+@dataclass(frozen=True, slots=True)
+class ShowSequence:
+    """Identify an owner's show or ordered refresh."""
+
+    request: ShowRequestId | None = None
+    push: PushNumber | None = None
 
 
 class HubDisplay:
@@ -101,6 +119,7 @@ class HubDisplay:
     _children: ChildIndex
     _dismissal: DismissalWalk
     _clients: HubClientRegistry
+    _launches: ClickLaunches
     _inboxes: OwnerInbox
     _frames: ScenePresentationRegistry
     _seam: WriteSeam
@@ -118,10 +137,7 @@ class HubDisplay:
 
     def __new__(
         cls,
-        lock: StoreLock,
-        owners: OwnerTracker,
-        lifecycle: ClientLifecycle,
-        clients: HubClientRegistry,
+        context: StoreContext,
         grace: GraceSetting,
         clock: Callable[[], float] = time.monotonic,
         *,
@@ -129,9 +145,9 @@ class HubDisplay:
     ) -> Self:
         self = super().__new__(cls)
         self._index = ElementIndex()
-        self._clients = clients
+        self._clients = context.clients
         self._inboxes = inboxes
-        self._owners = owners
+        self._owners = context.owners
         self._roots = RootRegistry()
         self._children = ChildIndex()
         self._dismissal = DismissalWalk(self._index, self._children)
@@ -149,7 +165,7 @@ class HubDisplay:
         # etc.) fires uniformly on every clear.
         self._eviction = SceneEviction(self._remover, self._lift_quarantine)
         contents = IndexedSceneContents(self._index, self._owners)
-        self._updates = SceneUpdates(clients, self._eviction, contents)
+        self._updates = SceneUpdates(self._clients, self._eviction, contents)
         root_removal = RootRemovalRouter(self._owners, self.apply)
         self._installer = SubtreeInstaller(
             self._index,
@@ -158,8 +174,8 @@ class HubDisplay:
             self._children,
             root_removal.route,
         )
-        self._lock = lock
-        self._lifecycle = lifecycle
+        self._lock = context.lock
+        self._lifecycle = context.lifecycle
         self._frame_lifecycle = FrameLifecycle(
             self._frames,
             self._updates,
@@ -174,6 +190,7 @@ class HubDisplay:
             inboxes.offer,
         )
         self._lifecycle.watch_owners(self._frame_lifecycle)
+        self._launches = ClickLaunches(self._clients, self._lock, clock)
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)
         self._reads = HubReads(self._index, self._owners, self._lock)
         return self
@@ -241,6 +258,11 @@ class HubDisplay:
                 raise UnknownElementError.of(scene_id, element_id)
             owner = self._owners.get(scene_id, element_id)
             return owner.connection_id if owner is not None else None
+
+    @property
+    def launches(self) -> ClickLaunches:
+        """Return this Hub's pending window requests."""
+        return self._launches
 
     @property
     def dismissal(self) -> DismissalWalk:
@@ -360,6 +382,15 @@ class HubDisplay:
                     AddElement(scene_id=scene_id, element=root, parent_id=None),
                 )
 
+    def _check_owner(self, scope: Scope, presentation: ScenePresentation) -> bool:
+        """Require an end channel and report whether it is an inbox."""
+        if presentation.ending.lifetime != "owned":
+            return False
+        if self._inboxes.holds(scope.connection_id):
+            return True
+        self._clients.require_listener(scope.connection_id)
+        return False
+
     def show_scene(
         self,
         scope: Scope,
@@ -368,8 +399,7 @@ class HubDisplay:
         presentation: ScenePresentation,
         *,
         ttl_seconds: float | None = None,
-        request: ShowRequestId | None = None,
-        push: PushNumber | None = None,
+        sequence: ShowSequence = ShowSequence(),
     ) -> FrameGeneration:
         """Replace a scene's roots and show it into its frame with a TTL.
 
@@ -398,13 +428,16 @@ class HubDisplay:
 
         def place() -> FrameGeneration:
             # An owner is told its frame ended in an inbox or on a leg.
-            owned = presentation.ending.lifetime == "owned"
-            told_by_inbox = owned and self._inboxes.holds(scope.connection_id)
-            if owned and not told_by_inbox:
-                self._clients.require_listener(scope.connection_id)
+            told_by_inbox = self._check_owner(scope, presentation)
             self._frame_lifecycle.require_consistent_ending(presentation)
-            admitted = self._frame_lifecycle.admit_push(presentation.frame_id, push)
-            framed = self._frame_lifecycle.framed_from(presentation, scope.origin)
+            initial = presentation.in_room(
+                self._launches.resolve(self, scope),
+                seat=self._launches.supplies_seat(scope, presentation.frame_id),
+            )
+            admitted = self._frame_lifecycle.admit_push(
+                presentation.frame_id, sequence.push
+            )
+            framed = self._frame_lifecycle.framed_from(initial, scope.origin)
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
             if not admitted:
                 return generation
@@ -418,7 +451,9 @@ class HubDisplay:
             return generation
 
         with self._lock.write():
-            return self._frame_lifecycle.recording(scope.connection_id, request, place)
+            return self._frame_lifecycle.recording(
+                scope.connection_id, sequence.request, place
+            )
 
     # -- apply -------------------------------------------------------------
 

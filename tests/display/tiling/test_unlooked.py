@@ -28,8 +28,8 @@ class _Port:
     def floats_by_default(self, frame: HubScopedKey) -> bool:
         return False
 
-    def launch_room(self, frame: HubScopedKey) -> str:
-        return ""
+    def initial_room(self, frame: HubScopedKey) -> None:
+        return None
 
     def origin_hosts(self, frame: HubScopedKey) -> tuple[HubScopedKey, ...]:
         return ()

@@ -117,6 +117,7 @@ class CallbackFrame(BaseModel):
 
     kind: Literal["callback"] = "callback"
     callback_id: str
+    launch: str = Field(default="", repr=False, exclude_if=lambda value: not value)
 
 
 # What a persistent client receives from the Hub, parsed to one shape by ``kind``.

@@ -117,10 +117,10 @@ def test_files_keeps_the_click_room_across_a_delayed_first_paint() -> None:
     desk.tiles.apply(MoveToRoom(3))
     desk.go(2)
     message = ScenePresentation(
-        frame_id="files", origin=TerminalOrigin(_SESSION), launch_room=blue
+        frame_id="files", origin=TerminalOrigin(_SESSION), initial_room=blue
     ).message("s-files", [TextElement(id="path", content="readme")])
     wire = message.to_dict()
-    assert wire["launch_room"] == blue
+    assert wire["frame_room"] == blue
     desk.scenes.handle_framed_scene(SceneMessage.from_dict(wire), owner_fd=1, hub=_HUB)
     desk.render()
     assert (desk.room("files"), desk.room("term"), desk.tiles.current_room) == (1, 3, 2)
@@ -137,7 +137,7 @@ def test_a_retired_launch_room_does_not_open_in_the_current_room() -> None:
     scene = SceneMessage(
         id="lost",
         frame_id="lost",
-        launch_room="f" * 32,
+        frame_room="f" * 32,
         elements=[TextElement(id="text", content="output")],
     )
     desk.scenes.handle_framed_scene(scene, owner_fd=1, hub=_HUB)

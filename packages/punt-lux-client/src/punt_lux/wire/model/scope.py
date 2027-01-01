@@ -37,6 +37,11 @@ class Scope:
     client_host: ClientHost = field(compare=False)
     provenance: Provenance = field(compare=False)
     origin: TerminalOrigin = field(compare=False, default_factory=TerminalOrigin.none)
+    launch: str = field(compare=False, repr=False, default="")
+
+    def from_click(self, launch: str) -> Self:
+        """Carry an opaque reference to a Hub-side click, never a destination."""
+        return replace(self, launch=launch)
 
     def __post_init__(self) -> None:
         if self.provenance not in get_args(Provenance):

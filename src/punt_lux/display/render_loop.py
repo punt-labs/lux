@@ -133,6 +133,7 @@ class RenderLoop:
             layout, self._settings.toggle_tile_names, self._smoothness
         )
         self._menus = MenuReplica(
+            click_room=lambda: self._tiles.current_room_id,
             emit_event=self._outbox.emit,
             on_raise_frame=self._tiles.raise_frame,
             own=OwnMenus(

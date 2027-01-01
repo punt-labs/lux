@@ -179,7 +179,7 @@ class HubInteractionDispatch:
             logger.info("malformed menu leaf id=%r; ignoring", msg.element_id)
             return
         landed = (
-            HubInteractionDispatch._answer_callback(leaf)
+            HubInteractionDispatch._answer_callback(leaf, msg.value)
             if leaf.kind == "callback"
             else HubInteractionDispatch._deliver_menu_item(leaf, msg.value)
         )
@@ -188,13 +188,14 @@ class HubInteractionDispatch:
             hub_replicator.mark_menus()
 
     @staticmethod
-    def _answer_callback(leaf: MenuLeaf) -> bool:
+    def _answer_callback(leaf: MenuLeaf, value: object) -> bool:
         """Answer a ``callback``-kind leaf; say whether it landed.
 
         The Hub's own Details command is answered here; every other callback routes
         to its owning live session's hold. A departed session or an unregistered
         callback is not ``routed`` and the caller re-pushes.
         """
+        from punt_lux.hub import hub_display
         from punt_lux.hub.details_instance import hub_client_details
         from punt_lux.hub.replicator_instance import hub_callback_router
         from punt_lux.wire.model.session_callback import CallbackInvocation
@@ -203,6 +204,9 @@ class HubInteractionDispatch:
         if invocation.is_details:
             hub_client_details.run(invocation.connection_id)
             return True
+        if isinstance(value, dict) and isinstance(room := value.get("room"), str):
+            key = hub_display.launches.issue(leaf.connection_id, room)
+            invocation = CallbackInvocation(leaf.connection_id, leaf.local_id, key)
         return hub_callback_router.route(invocation) == "routed"
 
     @staticmethod

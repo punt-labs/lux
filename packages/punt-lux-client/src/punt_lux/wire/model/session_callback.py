@@ -9,7 +9,7 @@ its parse live on ``CallbackInvocation`` so the encoding has one home.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Self, final
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -157,6 +157,7 @@ class CallbackInvocation:
 
     connection_id: ConnectionId
     callback_id: str
+    launch: str = field(default="", repr=False)
 
     @classmethod
     def details(cls, connection_id: ConnectionId) -> Self:

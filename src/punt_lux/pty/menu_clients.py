@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.client.facade import LuxClient
 from punt_lux.client.hub_client import CallbackHandler, ConnectHandler, LuxHubClient
+from punt_lux.pty.session_launches import SessionLaunches
 from punt_lux.wire.model.client_identity import ClientIdentity
 
 if TYPE_CHECKING:
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
 
 
 class TerminalClients:
+    _launches: SessionLaunches
     _identity: ClientIdentity
     _ends: EndServer
 
@@ -22,7 +24,13 @@ class TerminalClients:
         self = super().__new__(cls)
         self._identity = ClientIdentity.terminal_daemon(lease_ttl=30)
         self._ends = ends
+        self._launches = SessionLaunches()
         return self
+
+    @property
+    def launches(self) -> SessionLaunches:
+        """Return the pending clicks shared by this helper's menu and watcher."""
+        return self._launches
 
     def client(self) -> LuxClient:
         return LuxClient.for_identity(self._identity, ends=self._ends)

@@ -24,6 +24,7 @@ from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_reply import RestReply
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.client.show_inquiry import ShowInquiry
+from punt_lux.client.window_launch import WindowLaunch
 from punt_lux.wire.operations import (
     Cleared,
     OpError,
@@ -113,7 +114,9 @@ class _SceneRestOps:
         path = self._path(request.scene_id)
         if isinstance(path, OpError):
             return path
-        call = HttpCall.write(path, request, self._headers)
+        call = HttpCall.write(
+            path, request, WindowLaunch.current().headers(self._headers)
+        )
         try:
             return self._send(call)
         except HubUnavailableError as stall:
@@ -130,7 +133,8 @@ class _SceneRestOps:
         path = self._path(request.scene_id)
         if isinstance(path, OpError):
             return path
-        return self._send(HttpCall.write(f"{path}/table", request, self._headers))
+        headers = WindowLaunch.current().headers(self._headers)
+        return self._send(HttpCall.write(f"{path}/table", request, headers))
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope

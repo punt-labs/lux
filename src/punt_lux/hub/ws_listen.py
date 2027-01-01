@@ -417,7 +417,11 @@ class HubListenSession:
         ``take`` clears the hold, so each click is delivered once.
         """
         for invocation in self._router.take(self._conn):
-            self._outbound.put_nowait(CallbackFrame(callback_id=invocation.callback_id))
+            self._outbound.put_nowait(
+                CallbackFrame(
+                    callback_id=invocation.callback_id, launch=invocation.launch
+                )
+            )
 
     def _teardown(self) -> None:
         """Release what belongs to this session, by identity, and nothing else.

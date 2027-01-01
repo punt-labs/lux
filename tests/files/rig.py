@@ -201,9 +201,17 @@ class FilesRig:
     def has_entry(self) -> bool:
         return '"demo-repo"' in self.menus()
 
-    def choose_entry(self, label: str = "demo-repo") -> None:
+    def choose_entry(self, label: str = "demo-repo", *, room: str = "") -> None:
         until(lambda: f'"{label}"' in self.menus())
         leaf = leaf_id(self._port, label)
+        if room:
+            click = RemoteEventHandlerInvocation(
+                element_id=leaf, action="menu", value={"room": room}
+            )
+            HubInteractionDispatch.dispatch(
+                RemoteEventHandlerInvocation.from_dict(click.to_dict())
+            )
+            return
         assert (
             hub_callback_router.route(CallbackInvocation.from_menu_id(leaf)) == "routed"
         )
