@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from copy import deepcopy
 from unittest.mock import Mock, patch
@@ -45,13 +46,22 @@ def test_a_message_comes_down_by_itself() -> None:
 
 
 def test_a_newer_message_is_not_taken_down_by_the_older_ones_timer() -> None:
-    notices, display, _ = _rig(shown_s=0.2)
-    notices.say(_CLICK, "first")
-    time.sleep(0.12)
-    notices.say(_CLICK, "second")
-    time.sleep(0.12)
-    assert _written(display) == ["first", "second"]
-    notices.clear(_CLICK)
+    notices, display, _ = _rig()
+    older, newer = Mock(), Mock()
+    with patch("punt_lux.hub.terminal_notices.threading", wraps=threading) as threads:
+        threads.Timer.side_effect = [older, newer]
+        notices.say(_CLICK, "first")
+        _, expire_older, older_args = threads.Timer.call_args.args
+        notices.say(_CLICK, "second")
+        older.cancel.assert_called_once_with()
+
+        threads.current_thread.return_value = older
+        expire_older(*older_args)
+        assert _written(display) == ["first", "second"]
+
+        notices.clear(_CLICK)
+        newer.cancel.assert_called_once_with()
+        assert _written(display) == ["first", "second", ""]
 
 
 def test_clearing_with_nothing_up_writes_nothing() -> None:
