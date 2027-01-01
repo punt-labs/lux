@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 
 
 def _free_window() -> FreeWindow:
-    cap = FreeWindow.size_cap(SimpleNamespace(x=2000.0, y=1000.0))
-    return FreeWindow(cap, Rect(0.0, 0.0, 0.0, 0.0), ContentFits())
+    region = SimpleNamespace(x=2000.0, y=1000.0)
+    return FreeWindow.within(region, Rect(0.0, 0.0, 0.0, 0.0), ContentFits())
 
 
 def _frame(*elements: object) -> Frame:
