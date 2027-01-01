@@ -1,4 +1,4 @@
-module github.com/punt-labs/lux/lux-trust
+module github.com/punt-labs/lux/packages/lux-trust
 
 go 1.26.1
 

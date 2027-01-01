@@ -12,13 +12,14 @@ for publish order and partial-release recovery.
 
 `make go-lint go-test` checks the standalone Go module. `make go-lint` installs
 the pinned, checksum-verified linter if needed. `make go-test` writes
-`lux-trust/coverage.out` and prints statement coverage locally and in CI.
+`packages/lux-trust/coverage.out` and prints statement coverage locally and in CI.
 `make go-build` builds a local executable. The Go module uses its own output
 directory and does not change the wheel, sdist, or PyPI publish jobs.
 
 `make go-release-binaries GO_VERSION=X.Y.Z` builds the four raw executables in
-`lux-trust/dist/release/`: `lux-trust-darwin-arm64`, `lux-trust-darwin-amd64`,
-`lux-trust-linux-arm64` and `lux-trust-linux-amd64`, plus `checksums.txt`. The
+`packages/lux-trust/dist/release/`: `lux-trust-darwin-arm64`,
+`lux-trust-darwin-amd64`, `lux-trust-linux-arm64` and `lux-trust-linux-amd64`, plus
+`checksums.txt`. The
 separate **Lux Trust Release Candidate** workflow builds them once for the Lux
 `vX.Y.Z` tag and verifies the version and checksums on native runners. Manual
 dispatch of that workflow can test a candidate without running the PyPI release

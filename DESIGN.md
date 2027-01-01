@@ -13412,8 +13412,8 @@ right library by hand differs by platform.
 ([PL-2823](https://linear.app/punt-labs/issue/PL-2823)).
 
 **Decision.** Ship `lux-trust` as a standalone Go companion CLI
-(`lux-trust/go.mod`, `lux-trust/cmd/lux-trust`). With initial SSH or AWS Systems
-Manager (SSM) shell access to the Hub, the operator runs four offline enrollment
+(`packages/lux-trust/go.mod`, `packages/lux-trust/cmd/lux-trust`). With initial SSH
+or AWS Systems Manager (SSM) shell access to the Hub, the operator runs four offline enrollment
 steps: `init` on the Display, `request` on the Hub, `approve` on the Display, and
 `install` on the Hub. `version` reports the CLI build. Only the CSR and signed
 certificate bundle travel between machines; the private keys stay where they

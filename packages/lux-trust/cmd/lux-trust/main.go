@@ -13,7 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/punt-labs/lux/lux-trust/internal/enroll"
+	"github.com/punt-labs/lux/packages/lux-trust/internal/enroll"
 )
 
 var version string

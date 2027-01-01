@@ -22,7 +22,7 @@ from punt_lux.wire.model.machine_name import MachineName
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 from tests.wire.model.display_double import until
 
-_BINARY = Path(__file__).resolve().parents[2] / "lux-trust/dist/lux-trust"
+_BINARY = Path(__file__).resolve().parents[2] / "packages/lux-trust/dist/lux-trust"
 _LOOPBACK = "127.0.0.1"
 _PEERS = ("ca", "display", "hub")
 _NAME = "loopback-acceptance"

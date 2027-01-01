@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/punt-labs/lux/lux-trust/internal/enroll"
+	"github.com/punt-labs/lux/packages/lux-trust/internal/enroll"
 )
 
 type serviceRunner func(context.Context, string, ...string) error

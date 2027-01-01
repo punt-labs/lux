@@ -12,7 +12,7 @@ import (
 )
 
 func TestPythonInterop(t *testing.T) {
-	repo := filepath.Join("..", "..", "..")
+	repo := filepath.Join("..", "..", "..", "..")
 	_, err := os.Stat(filepath.Join(repo, "pyproject.toml"))
 	if errors.Is(err, os.ErrNotExist) {
 		t.Skip("Lux's Python project is not present")
