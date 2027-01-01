@@ -321,6 +321,10 @@ The same-host Hub-to-Display leg is a single mechanism doing two jobs at once: `
 
 **One direction only.** The Hub is, in both the same-host and cross-host cases, the connecting party — it dials the Display, never the reverse.
 
+The discovery and listener rules here apply to Hub-to-Display traffic.
+For [Room peering](room-mesh.md) the Display introduces consenting Hubs,
+each with its own private listener (DES-182).
+
 ### Threat Model
 
 **Adversary.** Lux’s cross-host case is a single user’s own multiple machines — a laptop, a desktop, a home server — not a multi-tenant service with mutually distrusting principals. The realistic adversary is someone or something on the network path who is *not* that user: another device on the same LAN or Wi-Fi, a compromised machine elsewhere on the network, or an opportunistic scanner. It is explicitly *not* a threat model against the user’s own other machines — if the user’s own laptop is compromised, no transport policy protects the Display from it, because the laptop already holds legitimate credentials. This is device-pairing for one person’s own hardware, closer to SSH `known_hosts` or a personal CA than to a public PKI or an OAuth tenant model.
@@ -414,10 +418,6 @@ This keeps the entire cross-host listener on the same single render thread as ev
 The wire protocol itself does not change. A Hub process’s own connection code differs only in which socket family and `ssl` wrapping it uses to reach the Display, not in what it sends once connected.
 
 ### Discovery and Connection Lifecycle
-
-The discovery and listener rules here apply to Hub-to-Display traffic.
-For [Room peering](room-mesh.md) the Display introduces consenting Hubs,
-each with its own private listener (DES-182).
 
 **Endpoint discovery is pragmatic, with no registry.** The Hub is the connecting party, and the instruction is not to over-engineer discovery. There is no Hub registry, no broadcast, no service-discovery protocol, and no rendezvous server. A remote Hub’s machine holds a small, per-user config file naming the Display’s `host:port` and the fingerprint of the trust anchor it should trust (“Trust Anchor Providers”) — the network equivalent of the Display’s socket path being one well-known filesystem location per user. Populating that file is part of enrollment (“Authentication and Enrollment”), a one-time, explicit, user-driven step, not a live discovery protocol. If the Display’s reachable address changes (a DHCP lease renews, a public IP rotates), the remote Hub’s config goes stale until updated, or until superseded by whatever stable-addressing mechanism the user already relies on (a static LAN reservation, a VPN mesh, dynamic DNS) — Lux does not attempt to solve address stability itself.
 
