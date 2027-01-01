@@ -211,7 +211,10 @@ A Room is a logical Display workspace, not a host, endpoint, or trust
 boundary. It can show local and remote terminals side by side. The Display
 owns Room names, layout and frame placement (DES-144 through DES-147,
 [ADR-0010](../../adr/0010-rooms-and-terminal-names.md)); the Hub does not
-track Rooms. Native Room sharing is a separate design.
+track Rooms in the current implementation. The separate
+[Room placement and access specification](../../specs/room_access.tex)
+defines the target behavior for client membership, window placement, and
+the shared blackboard; it does not describe shipped behavior.
 
 ## Design Constraints
 
