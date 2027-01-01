@@ -11,6 +11,7 @@ from imgui_bundle import ImVec2, imgui
 
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_painter import FramePainter
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.tiling.placement import Mode, Placement
@@ -122,8 +123,7 @@ def _paint(kind: _Kind, scroll: float) -> float:
         placements={
             HubScopedKey(frame.hub, "f1"): Placement(Mode.TILED, Rect(0, 0, 400, 300))
         },
-        max_size=(800.0, 600.0),
-        fits=ContentFits(),
+        free=FreeWindow((800.0, 600.0), Rect(0.0, 0.0, 0.0, 0.0), ContentFits()),
         frames=(),
         theme=LuxTheme.dark(),
     )

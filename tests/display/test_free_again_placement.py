@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 
 from punt_lux.display.frame_presentation import FramePresentation
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.geometry import Rect
@@ -84,6 +85,7 @@ def _content_fit_frame() -> Frame:
     stand_in = SimpleNamespace(
         hub=_HUB,
         frame_id="f1",
+        key=_KEY,
         cascade_index=0,
         scenes={},
         hints=SimpleNamespace(
@@ -95,10 +97,13 @@ def _content_fit_frame() -> Frame:
 
 def _placement(mode: Mode, fits: _NoFits | None = None) -> WindowPlacement:
     return WindowPlacement.for_pass(
-        SimpleNamespace(x=2000.0, y=1000.0),
+        free=FreeWindow.within(
+            SimpleNamespace(x=2000.0, y=1000.0),
+            Rect(0.0, 0.0, 0.0, 0.0),
+            cast("ContentFits", fits or _NoFits()),
+        ),
         placements={_KEY: Placement(mode, Rect(0, 0, 0, 0))},
         frames=(),
-        fits=cast("ContentFits", fits or _NoFits()),
     )
 
 

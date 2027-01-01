@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.float_geometry import FloatGeometry
+from punt_lux.display.float_stack import FloatStack
+from punt_lux.display.float_windows import FloatWindows
 from punt_lux.display.kept_layout import KeptLayout
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
 from punt_lux.display.tile_names import TileNames
-from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.tiling.tile_layout import TileLayout
 from punt_lux.display.window_placement import WindowPlacement
-from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from punt_lux.display.tiling.tile_action import LayoutAction
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.hub_id import HubId
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["TiledFrames"]
 
@@ -48,7 +49,9 @@ class TiledFrames:
     _driver: LayoutDriver
     _scenes: SceneReplica
     _fits: ContentFits
+    _float_windows: FloatWindows
     _floats: FloatGeometry
+    _stack: FloatStack
     _kept: KeptLayout
     _names: TileNames
     _tile_pending: bool
@@ -56,11 +59,13 @@ class TiledFrames:
         "_dock",
         "_driver",
         "_fits",
+        "_float_windows",
         "_floats",
         "_kept",
         "_layout",
         "_names",
         "_scenes",
+        "_stack",
         "_tile_pending",
     )
 
@@ -79,7 +84,9 @@ class TiledFrames:
         self._scenes = scenes
         self._fits = fits
         self._floats = FloatGeometry()
-        self._kept = KeptLayout(self._layout, self._floats, fits)
+        self._stack = FloatStack()
+        self._float_windows = FloatWindows(self._stack)
+        self._kept = KeptLayout(self._layout, self._floats, fits, self._stack)
         self._tile_pending = False
         self._dock = DockBar(scenes, self._layout.unlooked)
         return self
@@ -99,7 +106,7 @@ class TiledFrames:
     def dock_order(self, docked: Sequence[Frame]) -> list[Frame]:
         """Return the docked frames from left to right."""
         rank = self._layout.dock_rank
-        return sorted(docked, key=lambda f: rank(HubScopedKey(f.hub, f.frame_id)))
+        return sorted(docked, key=lambda f: rank(f.key))
 
     @property
     def is_tiling(self) -> bool:
@@ -122,8 +129,9 @@ class TiledFrames:
             self._scenes.raise_frame(docked[-1].frame_id, docked[-1].hub)
 
     def apply(self, action: LayoutAction) -> None:
-        """Do what ``action`` asks to the selected frame."""
-        self._layout.apply(action)
+        """Do what ``action`` asks; a float it puts in front takes that level."""
+        for frame in self._layout.apply(action):
+            self._stack.lift(frame)
 
     @property
     def editing(self) -> NameEditing:
@@ -156,8 +164,10 @@ class TiledFrames:
 
     def raise_frame(self, frame_id: str, hub: HubId) -> None:
         """Raise the frame a menu chose, and go to the Room that holds it."""
-        if self._scenes.raise_frame(frame_id, hub):
-            self._layout.visit(HubScopedKey(hub, frame_id))
+        if self._scenes.raise_frame(frame_id, hub) and (
+            chosen := self._scenes.frame(frame_id, hub)
+        ):
+            self._layout.visit(chosen.key)
 
     def is_unlooked(self, frame: HubScopedKey) -> bool:
         """Return whether ``frame`` carries a dot."""
@@ -182,6 +192,7 @@ class TiledFrames:
 
     def raised(self, frame: HubScopedKey) -> None:
         """Select ``frame``, which a menu or the Hub brought forward."""
+        self._stack.lift(frame)
         self._layout.select(frame)
 
     def begin_pass(
@@ -200,10 +211,9 @@ class TiledFrames:
         """
         # The viewport's work area is what the menu bar leaves.
         viewport = imgui.get_main_viewport()
-        region = viewport.work_size
         bounds = self._dock.area_above(viewport)
-        keys = [HubScopedKey(f.hub, f.frame_id) for f in frames]
-        docked = [HubScopedKey(f.hub, f.frame_id) for f in self._scenes.docked_frames()]
+        keys = [f.key for f in frames]
+        docked = [f.key for f in self._scenes.docked_frames()]
         closed = self._scenes.take_closed()
         self._floats.fit(bounds)
         self._fits.note_font(bounds.y)
@@ -214,6 +224,7 @@ class TiledFrames:
         for gone in closed:
             self._floats.forget(gone)
             self._fits.forget(gone)
+            self._stack.forget(gone)
         self._forget_departed(frames)
         if self._tile_pending:
             self._tile_pending = False
@@ -222,14 +233,15 @@ class TiledFrames:
             k: self._floats.decide(k, self._layout.placement(k)) for k in keys
         }
         # A window that appears takes ImGui focus, which would end an edit.
-        quiet = frozenset(keys) if self.editing.is_naming else frozenset[HubScopedKey]()
+        quiet: frozenset[HubScopedKey] = (
+            frozenset(keys) if self.editing.is_naming else frozenset()
+        )
         self._driver.note_typing(imgui)
         self._kept.hold(is_dragging=imgui.is_any_mouse_down())
         return WindowPlacement.for_pass(
-            region,
+            free=self._fits.free_window(viewport.work_size, bounds),
             placements=placements,
-            frames=self._shown(frames, placements),
-            fits=self._fits,
+            frames=frames,
             shows_names=shows_names,
             renaming=self.editing.terminal.frame,
             theme=theme,
@@ -238,19 +250,7 @@ class TiledFrames:
             typing=self._driver.typing_reach(imgui, panel_held=panel_held),
             revealed=quiet | self._layout.take_revealed(),
             unlooked=frozenset(self._layout.unlooked),
-            work_area=bounds,
         )
-
-    @staticmethod
-    def _shown(
-        frames: Sequence[Frame], placements: dict[HubScopedKey, Placement]
-    ) -> list[Frame]:
-        """Drop the frames a full-screen frame hides: they are not begun at all."""
-        return [
-            f
-            for f in frames
-            if placements[HubScopedKey(f.hub, f.frame_id)].mode is not Mode.HIDDEN
-        ]
 
     def _forget_departed(self, frames: Sequence[Frame]) -> None:
         """Forget what a frame that is gone left behind; a docked frame is not gone.
@@ -259,27 +259,27 @@ class TiledFrames:
         the Display remembers of its size outlives its time there.
         """
         held = [*frames, *self._scenes.docked_frames()]
-        keys = [HubScopedKey(f.hub, f.frame_id) for f in held]
+        keys = [f.key for f in held]
         self._floats.keep_only(keys)
         self._fits.keep_only(keys)
 
     def painted(self, frame: Frame, imgui: Any, *, is_open: bool) -> None:
         """Remember where a floating ``frame`` painted, for when it floats after a tile.
 
-        Call right after the frame's ``begin``; a tile's rect is the layout's, not
-        the frame's own, so it is not remembered.
+        Call right after the frame's ``begin``.
         """
-        key = HubScopedKey(frame.hub, frame.frame_id)
-        if self._layout.placement(key).mode in (Mode.FREE, Mode.FLOATING):
-            self._floats.remember_painted(key, imgui, is_open=is_open)
+        self._floats.remember_painted(frame.key, imgui, is_open=is_open)
 
     def paint_over(
         self, imgui: Any, addressing: AddressRendering, placement: WindowPlacement
     ) -> None:
-        """Paint what lies over the frames: the dock bar and a terminal's field.
+        """Stack the floats over the tiles, then paint the dock bar and name field.
 
-        A click on a tile's name is taken here too.
+        Call after all frames have begun. A click on a tile's name is taken here too.
         """
+        self._float_windows.raise_over_tiles(
+            imgui, placement, addressing.frame_window_label
+        )
         self._dock.render(imgui, addressing, self)
         is_clicked = self._names.render(imgui, addressing, placement)
         if is_clicked and not self.editing.is_naming:  # the field holds the keys
@@ -290,5 +290,10 @@ class TiledFrames:
         return self._names.under(imgui) is not None
 
     def select_under_pointer(self, frame: Frame, imgui: Any) -> None:
-        """Select the hovered frame on a click, or when the pointer moved onto it."""
+        """Select the hovered frame on a click, or when the pointer moved onto it.
+
+        A click also puts a float in front of those that are away.
+        """
+        if imgui.is_mouse_clicked(0):
+            self._stack.lift(frame.key)
         self._driver.select_under_pointer(frame, imgui)

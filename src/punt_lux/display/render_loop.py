@@ -355,9 +355,6 @@ class RenderLoop:
                 minimized_frames.append(frame.frame_id)
             elif result == "ended":
                 sm.departure.of_close(frame, self._outbox.emit)
-        placement.raise_floats(
-            imgui, placement.frames, self._addressing.frame_window_label
-        )
         for fid in minimized_frames:
             sm.minimize(fid)
         self._tiles.paint_over(imgui, self._addressing, placement)

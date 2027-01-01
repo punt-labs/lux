@@ -240,6 +240,7 @@
 
 ### Fixed
 
+- Floating windows keep their front-to-back order when the Display restarts.
 - The Lux window no longer closes and restarts when a floating window comes back
   after more than a minute out of sight, for example in another Room.
 - Double-clicking or dragging past the edge of a terminal that a program had made
