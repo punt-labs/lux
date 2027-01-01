@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from ipaddress import ip_address, ip_network
-from typing import Self, final
+from typing import Self, cast, final
 
-__all__ = ["MeshPeer", "MeshRoster"]
+__all__ = ["MeshFields", "MeshPeer", "MeshRoster"]
 
 _PRIVATE = tuple(
     map(
@@ -25,7 +25,30 @@ _PRIVATE = tuple(
 )
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
-_LIMIT = 128
+_LIMIT = 64
+
+
+@final
+class MeshFields:
+    """Check JSON containers at the boundary before inspecting their members."""
+
+    __slots__ = ()
+
+    @staticmethod
+    def mapping(raw: object, size: int) -> dict[str, object]:
+        """Require exactly the expected number of fields."""
+        if isinstance(raw, dict):
+            fields = cast("dict[str, object]", raw)
+            if len(fields) == size:
+                return fields
+        raise ValueError("invalid mesh object shape")
+
+    @staticmethod
+    def items(raw: object) -> list[object]:
+        """Require a JSON list and leave its entries for the owning codec."""
+        if not isinstance(raw, list):
+            raise ValueError("expected mesh list")
+        return cast("list[object]", raw)
 
 
 @final
@@ -39,12 +62,19 @@ class MeshPeer:
     port: int
 
     def __post_init__(self) -> None:
-        if not _ID.fullmatch(self.instance_id):
+        if not self.valid_store_id(self.instance_id):
             raise ValueError("invalid Hub instance ID")
         self._require_dns()
         self._require_private()
         if type(self.port) is not int or not 0 < self.port <= 65535:
             raise ValueError("invalid mesh port")
+
+    @staticmethod
+    def valid_store_id(value: object) -> bool:
+        """Require the exact lowercase hex encoding of a 16-byte store ID."""
+        return (
+            isinstance(value, str) and re.fullmatch("[0-9a-f]{32}", value) is not None
+        )
 
     def _require_dns(self) -> None:
         if (
@@ -75,15 +105,13 @@ class MeshPeer:
     @classmethod
     def from_dict(cls, raw: object) -> Self:
         """Decode a complete peer without implicit string or integer conversion."""
-        if not isinstance(raw, dict):
-            raise ValueError("expected peer object")
-        match raw:
+        match MeshFields.mapping(raw, 4):
             case {
                 "instance_id": str(node),
                 "hostname": str(name),
                 "host": str(host),
                 "port": int(port),
-            } if len(raw) == 4:
+            }:
                 return cls(node, name, host, port)
             case _:
                 raise ValueError("invalid mesh peer")
@@ -108,10 +136,12 @@ class MeshRoster:
         self._require_unique()
 
     def _require_unique(self) -> None:
-        if len(self.peers) > _LIMIT or len({p.instance_id for p in self.peers}) != len(
-            self.peers
-        ):
-            raise ValueError("oversized roster or duplicate Hub")
+        if len(self.peers) > _LIMIT:
+            raise ValueError("Room roster exceeds 64 Hubs")
+        if len({p.instance_id for p in self.peers}) != len(self.peers):
+            raise ValueError("duplicate Hub")
+        if len({(p.hostname, p.port) for p in self.peers}) != len(self.peers):
+            raise ValueError("Hubs on one host need distinct listening ports")
 
     def admit(self, peer: MeshPeer) -> Self:
         """Add or refresh an endpoint without allowing a host to take over an ID."""
@@ -150,9 +180,7 @@ class MeshRoster:
     @classmethod
     def from_dict(cls, raw: object) -> Self:
         """Validate every peer before accepting a new snapshot."""
-        if not isinstance(raw, dict) or len(raw) != 4:
-            raise ValueError("expected roster object")
-        return cls._decode(raw)
+        return cls._decode(MeshFields.mapping(raw, 4))
 
     @classmethod
     def _decode(cls, raw: dict[str, object]) -> Self:
@@ -161,8 +189,11 @@ class MeshRoster:
                 "version": int(1),
                 "layout_id": str(layout),
                 "revision": int(revision),
-                "peers": list(peers),
-            } if type(raw["version"]) is int and len(peers) <= _LIMIT:
+                "peers": values,
+            } if type(raw["version"]) is int:
+                peers = MeshFields.items(values)
+                if len(peers) > _LIMIT:
+                    raise ValueError("oversized mesh roster")
                 return cls(
                     layout, revision, tuple(MeshPeer.from_dict(p) for p in peers)
                 )

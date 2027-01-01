@@ -18,6 +18,7 @@ from punt_lux.display.connection.delivery_report import (
     InteractionOutcome,
 )
 from punt_lux.display.connection.loop_waker import LoopWaker
+from punt_lux.display.connection.mesh_introductions import MeshIntroductions
 from punt_lux.display.connection.new_clients import NewClients
 from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.display.connection.screenshot_encoder import ScreenshotEncoder
@@ -62,6 +63,7 @@ class ConnectionLoop:
     _waker: LoopWaker
     _terminal: TerminalLinks
     _screenshots: ScreenshotEncoder
+    _introductions: MeshIntroductions
     _mint: GenerationMint
     _clock: Callable[[], float]
     _record_error: ErrorRecorder
@@ -73,6 +75,7 @@ class ConnectionLoop:
         "_clock",
         "_handler",
         "_inbox",
+        "_introductions",
         "_is_stopping",
         "_mint",
         "_new_clients",
@@ -100,6 +103,7 @@ class ConnectionLoop:
         self._handler = handler
         self._inbox = inbox
         self._screenshots = ScreenshotEncoder(outbox.post, record_error)
+        self._introductions = MeshIntroductions(outbox)
         self._applier = OutboxApplier(
             outbox=outbox,
             inbox=inbox,
@@ -130,6 +134,7 @@ class ConnectionLoop:
         finally:
             self._terminal.close()
             self._screenshots.close()
+            self._introductions.close()
             self._close_all()
 
     def _pass(self) -> None:
@@ -253,6 +258,7 @@ class ConnectionLoop:
         decision = self._handler.handle(conn.generation, message)
         for stale in decision.ends:
             self._end_generation(stale, "preempted by a newer connection")
+        self._introductions.observe(conn, message, decision)
         self._post_all(decision.arrivals)
         for reply in decision.replies:
             self._send(conn, reply, now)
@@ -337,6 +343,7 @@ class ConnectionLoop:
         if self._by_generation.pop(conn.generation, None) is None:
             return
         logger.info("client connection %s ended: %s", conn.generation, reason)
+        self._introductions.departed(conn.generation)
         if unsent := conn.outcomes(is_closing=True):
             self._inbox.post(DeliveryReport(unsent))
         conn.close()

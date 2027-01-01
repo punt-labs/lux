@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
 from typing import Self, final
 
-from punt_lux.wire.mesh.roster import MeshRoster
+from punt_lux.hub.mesh.roster_file import RosterFile
+from punt_lux.wire.mesh.roster import MeshFields, MeshRoster
 
 __all__ = ["RosterCache"]
 
@@ -32,36 +32,46 @@ class RosterCache:
         self._authority = authority
         return self
 
-    def _path(self, layout_id: str) -> Path:
+    def _file(self, layout_id: str) -> RosterFile:
         key = json.dumps([self._authority, layout_id]).encode()
-        return self._directory / f"mesh-{hashlib.sha256(key).hexdigest()}.json"
+        return RosterFile(
+            self._directory / f"mesh-{hashlib.sha256(key).hexdigest()}.json"
+        )
 
-    def load(self, layout_id: str) -> MeshRoster | None:
-        """Read a whole snapshot, returning None only for an absent file."""
-        try:
-            raw = self._path(layout_id).read_text(encoding="utf-8")
-        except FileNotFoundError:
+    def load(self, layout_id: str, *, consent: int | None = None) -> MeshRoster | None:
+        """Read a whole snapshot, optionally requiring the active consent."""
+        raw = self._file(layout_id).read()
+        if raw is None:
             return None
-        roster = MeshRoster.from_dict(json.loads(raw))
+        fields = MeshFields.mapping(raw, 3)
+        if fields.get("authority") != self._authority:
+            raise ValueError("wrong cached authority")
+        if consent is not None and fields.get("consent") != consent:
+            return None
+        roster = MeshRoster.from_dict(fields.get("roster"))
         if roster.layout_id != layout_id:
             raise ValueError("wrong cached layout")
         return roster
 
-    def save(self, roster: MeshRoster) -> None:
+    def save(
+        self,
+        roster: MeshRoster,
+        *,
+        consent: int = 0,
+        active: Callable[[], bool] = lambda: True,
+    ) -> None:
         """Reject stale or conflicting snapshots and publish atomically."""
         with self._lock:
             prior = self.load(roster.layout_id)
-            if prior == roster:
+            if prior == roster and self.load(roster.layout_id, consent=consent):
                 return
-            if prior and prior.revision >= roster.revision:
+            if prior and prior != roster and prior.revision >= roster.revision:
                 raise ValueError("stale or conflicting mesh revision")
-            self._directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-            fd, name = tempfile.mkstemp(dir=self._directory)
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                    json.dump(roster.to_dict(), stream)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                Path(name).replace(self._path(roster.layout_id))
-            finally:
-                Path(name).unlink(missing_ok=True)
+            self._file(roster.layout_id).replace(
+                {
+                    "authority": self._authority,
+                    "consent": consent,
+                    "roster": roster.to_dict(),
+                },
+                active=active,
+            )

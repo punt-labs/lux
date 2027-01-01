@@ -6,10 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal, Self
 
-from punt_lux.wire.mesh.roster import MeshPeer, MeshRoster
+from punt_lux.wire.mesh.roster import MeshFields, MeshPeer, MeshRoster
 from punt_lux.wire.model.messages.lifecycle import PROTOCOL_VERSION
 
-__all__ = ["ConnectMessage", "MeshDeclaration", "MeshRosterMessage"]
+__all__ = ["ConnectMessage", "MeshDeclaration", "MeshRefused", "MeshRosterMessage"]
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],
@@ -23,23 +23,67 @@ class MeshDeclaration:
 
     action: Literal["join", "withdraw"]
     peer: MeshPeer
+    layout_id: str
+    generation: int
+
+    def __post_init__(self) -> None:
+        MeshRoster(self.layout_id, self.generation, ())
+        if self.generation == 0 or self.action not in ("join", "withdraw"):
+            raise ValueError("invalid consent")
 
     def to_dict(self) -> dict[str, object]:
         """Encode the mesh protocol version independently of the Display wire."""
-        return {"version": 1, "action": self.action, "peer": self.peer.to_dict()}
+        return {
+            "version": 1,
+            "action": self.action,
+            "peer": self.peer.to_dict(),
+            "layout_id": self.layout_id,
+            "generation": self.generation,
+        }
 
     @classmethod
     def from_dict(cls, raw: object) -> Self:
         """Reject unknown actions and incompatible mesh protocols."""
-        match raw:
+        match MeshFields.mapping(raw, 5):
             case {
                 "version": int(version),
-                "action": ("join" | "withdraw") as action,
+                "action": str(action),
                 "peer": peer,
+                "layout_id": str(layout),
+                "generation": int(generation),
             } if type(version) is int and version == 1:
-                return cls(action, MeshPeer.from_dict(peer))
+                if action == "join":
+                    return cls("join", MeshPeer.from_dict(peer), layout, generation)
+                if action == "withdraw":
+                    return cls("withdraw", MeshPeer.from_dict(peer), layout, generation)
+                raise ValueError("unknown mesh declaration")
             case _:
                 raise ValueError("invalid mesh declaration")
+
+
+@dataclass(frozen=True, slots=True)
+class MeshRefused:
+    """An introduction failed independently of scene admission."""
+
+    reason: Literal["identity", "registration", "busy"]
+    type: Literal["mesh_refused"] = "mesh_refused"
+
+    def to_dict(self) -> dict[str, object]:
+        """Return a bounded reason without disclosing another store's details."""
+        return {"type": self.type, "reason": self.reason}
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, object]) -> Self:
+        """Reject unrecognized reason codes."""
+        match raw.get("reason"):
+            case "identity":
+                return cls("identity")
+            case "registration":
+                return cls("registration")
+            case "busy":
+                return cls("busy")
+            case _:
+                raise ValueError("invalid mesh refusal")
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +169,9 @@ class ConnectMessage:
             kind=cls._require_kind(d),
             hub_id=cls._require_nonblank_str(d, "hub_id"),
             protocol=str(d.get("protocol", "")),
-            hub_instance_id=str(d.get("hub_instance_id", "")),
+            hub_instance_id=cls._require_nonblank_str(d, "hub_instance_id")
+            if "mesh" in d
+            else str(d.get("hub_instance_id", "")),
             mesh=MeshDeclaration.from_dict(d["mesh"]) if "mesh" in d else None,
         )
 
@@ -165,4 +211,7 @@ class ConnectMessage:
             MeshRosterMessage,
             MeshRosterMessage.to_dict,
             MeshRosterMessage.from_dict,
+        )
+        register(
+            "mesh_refused", MeshRefused, MeshRefused.to_dict, MeshRefused.from_dict
         )
