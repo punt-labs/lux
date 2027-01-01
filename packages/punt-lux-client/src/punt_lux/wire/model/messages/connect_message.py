@@ -6,14 +6,57 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal, Self
 
+from punt_lux.wire.mesh.roster import MeshPeer, MeshRoster
 from punt_lux.wire.model.messages.lifecycle import PROTOCOL_VERSION
 
-__all__ = ["ConnectMessage"]
+__all__ = ["ConnectMessage", "MeshDeclaration", "MeshRosterMessage"]
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],
     None,
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class MeshDeclaration:
+    """The explicit choice of one Hub; silence leaves its registration intact."""
+
+    action: Literal["join", "withdraw"]
+    peer: MeshPeer
+
+    def to_dict(self) -> dict[str, object]:
+        """Encode the mesh protocol version independently of the Display wire."""
+        return {"version": 1, "action": self.action, "peer": self.peer.to_dict()}
+
+    @classmethod
+    def from_dict(cls, raw: object) -> Self:
+        """Reject unknown actions and incompatible mesh protocols."""
+        match raw:
+            case {
+                "version": int(version),
+                "action": ("join" | "withdraw") as action,
+                "peer": peer,
+            } if type(version) is int and version == 1:
+                return cls(action, MeshPeer.from_dict(peer))
+            case _:
+                raise ValueError("invalid mesh declaration")
+
+
+@dataclass(frozen=True, slots=True)
+class MeshRosterMessage:
+    """A full introduction from the authenticated Display."""
+
+    roster: MeshRoster
+    type: Literal["mesh_roster"] = "mesh_roster"
+
+    def to_dict(self) -> dict[str, object]:
+        """Encode the complete roster."""
+        return {"type": self.type, "roster": self.roster.to_dict()}
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, object]) -> Self:
+        """Validate a replacement roster before routing."""
+        return cls(MeshRoster.from_dict(raw.get("roster")))
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +96,7 @@ class ConnectMessage:
     protocol: str = PROTOCOL_VERSION
     hub_instance_id: str = ""
     type: Literal["connect"] = "connect"
+    mesh: MeshDeclaration | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the wire dict."""
@@ -62,6 +106,7 @@ class ConnectMessage:
             "kind": self.kind,
             "hub_id": self.hub_id,
             "protocol": self.protocol,
+            **({"mesh": self.mesh.to_dict()} if self.mesh else {}),
             **(
                 {"hub_instance_id": self.hub_instance_id}
                 if self.hub_instance_id
@@ -81,6 +126,7 @@ class ConnectMessage:
             hub_id=cls._require_nonblank_str(d, "hub_id"),
             protocol=str(d.get("protocol", "")),
             hub_instance_id=str(d.get("hub_instance_id", "")),
+            mesh=MeshDeclaration.from_dict(d["mesh"]) if "mesh" in d else None,
         )
 
     @staticmethod
@@ -113,4 +159,10 @@ class ConnectMessage:
         """Register the connect codec into a MessageRegistry."""
         register(
             "connect", ConnectMessage, ConnectMessage.to_dict, ConnectMessage.from_dict
+        )
+        register(
+            "mesh_roster",
+            MeshRosterMessage,
+            MeshRosterMessage.to_dict,
+            MeshRosterMessage.from_dict,
         )
