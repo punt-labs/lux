@@ -45,13 +45,16 @@ fresh. The model checks equality, never numeric ordering or wraparound.
 \end{schema}
 \newpage
 \section*{Consent and session lifetime}
-Removal denotes learning an explicit withdrawal. Only a new introduction
-with fresh consent can readmit this peer. A split leaves the roster intact.
-Both events retire the round while retaining rows and conflict evidence.
+$roster$ records permission at this Hub. Remove applies a local opt-out
+immediately, even without the Display. A remote withdrawal has the same
+effect once learned. Delivery of that notice to other Hubs is outside this
+model. A split preserves permission. Both events cancel repair and retain
+committed notes. Only a trusted Display introduction with fresh consent
+can restore permission; the Display returning alone changes nothing.
 \begin{schema}{Remove}
   \Delta Mesh
 \where
-  roster = admitted \land display = present \\
+  roster = admitted \\
   roster' = removed \land phase' = down \\
   cut' = \emptyset \land confirmed' = \emptyset \\
   display' = display \land session' = session \land round' = round \\
@@ -63,7 +66,8 @@ Both events retire the round while retaining rows and conflict evidence.
   roster = removed \land display = present \land roster' = admitted \\
   phase' = phase \land cut' = cut \land confirmed' = confirmed \\
   display' = display \land session' = session \land round' = round \\
-  rows' = rows \land copies' = copies \land evidence' = evidence \land bad' = bad
+  rows' = rows \land copies' = copies \land evidence' = evidence \\
+  bad' = \IF display = present \THEN bad \ELSE 1
 \end{schema}
 \begin{schema}{Split}
   \Delta Mesh

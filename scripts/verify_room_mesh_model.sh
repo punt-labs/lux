@@ -34,6 +34,8 @@ damage() {
 damage reusedSession "s/session' = .*session = red .*red /session' = session /" 'bad=1'
 damage displayRevokes "/schema}{ToggleDisplay}/,/end{schema}/s/^  roster' = roster/  roster' = removed/" 'bad=1'
 damage removedDial '/schema}{Connect}/,/end{schema}/s/roster = admitted .*phase = down/phase = down/' 'roster=removed & phase/=down'
+damage delayedStop "/schema}{Remove}/,/end{schema}/s/phase' = down/phase' = \\\\IF display = absent \\\\THEN phase \\\\ELSE down/" 'roster=removed & display=absent & phase/=down'
+damage offlineAdmission '/schema}{Reintroduce}/,/end{schema}/s/display = present \\land //' 'bad=1'
 damage lateAck '/schema}{Acknowledge}/,/end{schema}/s/s? = session .*t? = round/t? = round/' 'bad=1'
 damage oldRound '/schema}{Acknowledge}/,/end{schema}/s/s? = session .*t? = round/s? = session/' 'bad=1'
 damage earlyAck '/^  d? .*notin cut /d' 'not((confirmed /\ cut) <: copies)'
@@ -77,7 +79,9 @@ trace() {
     while read -r step; do echo "$step."; ((count+=1)); done
   } > "$name.trace"
   "$PROBCLI" "$name.tex" -t > "$log" 2>&1 || fail "$name replay" "$log"
-  if grep -q safe_read "$log"; then fail "$name malformed" "$log"; fi
+  if grep -q safe_read "$log" || ! grep -Fxq "Starting trace check of length $((count+1))" "$log"; then
+    fail "$name malformed or truncated" "$log"
+  fi
   if [[ -n $refused ]]; then
     # ProB includes initialisation in the length but excludes it from the replay count.
     if ! grep -q 'trace_checking_fails' "$log" || ! grep -q "OPERATION:$refused," "$log" ||
@@ -91,6 +95,22 @@ trace() {
   fi
   echo "PASS: $name ${refused:+refused $refused}"
 }
+
+trace offlineWithdrawal <<'TRACE'
+'Append'(east)
+'Connect'
+'Commit'(east,blue,red)
+'ToggleDisplay'
+'Remove'
+'Append'(west)
+'ToggleDisplay'
+'Reintroduce'
+'Connect'
+'Acknowledge'(east,red,red)
+'Commit'(west,red,red)
+'Acknowledge'(west,red,red)
+'Finish'
+TRACE
 
 trace recovery <<'TRACE'
 'Append'(east)
@@ -122,37 +142,64 @@ trace recovery <<'TRACE'
 'Finish'
 TRACE
 
-trace withdrawn Connect <<'TRACE'
+# Require the identical steps to succeed with only the named defect.
+# A malformed final operation cannot serve as evidence of refusal.
+refuse() {
+  local name=$1 operation=$2 mutant=$3
+  cat > "$name.steps"
+  trace "$name" "$operation" < "$name.steps"
+  trace "${name}Damaged" '' "$mutant" < "$name.steps"
+}
+
+refuse withdrawn Connect removedDial <<'TRACE'
 'Connect'
 'Remove'
 'Connect'
 TRACE
-replacement() {
-  trace "$@" <<'TRACE'
+refuse offlineAck Acknowledge delayedStop <<'TRACE'
+'Connect'
+'ToggleDisplay'
+'Remove'
+'Acknowledge'(east,blue,red)
+TRACE
+refuse offlineDial Connect removedDial <<'TRACE'
+'ToggleDisplay'
+'Remove'
+'Connect'
+TRACE
+refuse offlineReadmit Reintroduce offlineAdmission <<'TRACE'
+'ToggleDisplay'
+'Remove'
+'Reintroduce'
+TRACE
+refuse returnedDisplay Connect removedDial <<'TRACE'
+'ToggleDisplay'
+'Remove'
+'ToggleDisplay'
+'Connect'
+TRACE
+refuse replaced Acknowledge lateAck <<'TRACE'
 'Connect'
 'Acknowledge'(east,blue,red)
 'Split'
 'Connect'
 'Acknowledge'(east,blue,red)
 TRACE
-}
-replacement replaced Acknowledge
-replacement unguarded '' lateAck
-trace repeated Acknowledge <<'TRACE'
+refuse repeated Acknowledge oldRound <<'TRACE'
 'Connect'
 'Acknowledge'(east,blue,red)
 'Append'(west)
 'Repeat'
 'Acknowledge'(east,blue,red)
 TRACE
-trace intervening Finish <<'TRACE'
+refuse intervening Finish staleCut <<'TRACE'
 'Connect'
 'Acknowledge'(east,blue,red)
 'Acknowledge'(west,blue,red)
 'Append'(east)
 'Finish'
 TRACE
-trace disputed Finish <<'TRACE'
+refuse disputed Finish ignoreConflict <<'TRACE'
 'Connect'
 'Acknowledge'(east,blue,red)
 'Acknowledge'(west,blue,red)
