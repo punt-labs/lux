@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.operations.ports import DirtyMarker
-    from punt_lux.operations.room_access import RoomAccess, RoomRequest
+    from punt_lux.operations.room_requests import RoomAccess, RoomRequest
     from punt_lux.operations.scene_deps import SceneOperationsDeps
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.patches import UpdateRequest

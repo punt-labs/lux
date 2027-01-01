@@ -1,4 +1,4 @@
-"""Bind operations to one uninterrupted stay in a Room."""
+"""Bind each operation to one uninterrupted stay in a Room."""
 
 from __future__ import annotations
 
@@ -49,9 +49,11 @@ class RoomAccess:
     store: HubDisplay
     source: RoomSource
 
-    def begin(self, scope: Scope) -> RoomRequest | OpError:
+    def begin(self, scope: Scope | None) -> RoomRequest | OpError:
         """Capture a fresh request identity and the caller's current stay."""
         with self.store.write_lock():
+            if scope is None:
+                return _DENIED
             room = self.source.room_for(scope)
             if not room:
                 return _DENIED
@@ -105,6 +107,11 @@ class RoomRequest:
     _revision: int
     request_id: UUID = field(default_factory=uuid4, init=False)
     _pending: bool = field(default=True, init=False)
+
+    @property
+    def visit(self) -> tuple[str, int]:
+        """Bind queued notifications to the stay that produced them."""
+        return self.room, self._revision
 
     def cancel(self, request_id: UUID) -> bool:
         """Retire only this request, ignoring duplicate or unrelated replies."""

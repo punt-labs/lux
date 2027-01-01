@@ -16,6 +16,7 @@ from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations import Operations
 from punt_lux.operations.ports import HubPorts
+from punt_lux.wire.operations import ClientList, SceneList
 
 if TYPE_CHECKING:
     import pytest
@@ -38,8 +39,12 @@ def test_both_surfaces_are_wired_over_the_one_process_store() -> None:
     first = HubComposition.operations()
     second = HubComposition.operations()
 
-    assert first.list_scenes().scenes == second.list_scenes().scenes
-    assert len(first.list_clients().clients) == len(hub_clients.live_sessions())
+    left, right = first.list_scenes(), second.list_scenes()
+    assert isinstance(left, SceneList) and isinstance(right, SceneList)
+    assert left.scenes == right.scenes
+    clients = first.list_clients()
+    assert isinstance(clients, ClientList)
+    assert len(clients.clients) == len(hub_clients.live_sessions())
 
 
 def test_binding_details_installs_a_renderer_the_dispatch_can_run(

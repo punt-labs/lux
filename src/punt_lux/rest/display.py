@@ -13,18 +13,16 @@ from punt_lux.commands import (
     ErrorOps,
     EventOps,
     PingOps,
-    ScreenshotOps,
     ThemeOps,
     WindowOps,
     display_get_theme as display_get_theme_command,
     display_info as display_info_command,
-    display_screenshot as display_screenshot_command,
     display_window_get as display_window_get_command,
     error_ls as error_ls_command,
     event_ls as event_ls_command,
     ping as ping_command,
 )
-from punt_lux.rest.identity import CallerIdentity, WritingIdentity
+from punt_lux.rest.identity import CallerIdentity, ReadingScope, WritingIdentity
 from punt_lux.wire.operations import (
     DisplayInfo,
     FrameStates,
@@ -100,20 +98,19 @@ class DisplayRoutes:
         result = asyncio.run(display_window_get_command.execute(ctx))
         return self._errors.respond(result)
 
-    def list_frames(self) -> FrameStates:
+    def list_frames(self, scope: ReadingScope) -> FrameStates:
         """List the display's frames and where each one is currently shown."""
-        return self._errors.respond(self._ops.list_frames())
+        return self._errors.respond(self._ops.list_frames(scope=scope))
 
-    def screenshot(self, identity: WritingIdentity) -> Screenshot:
+    def screenshot(self, identity: WritingIdentity, scope: ReadingScope) -> Screenshot:
         """Capture the next painted frame and return the picture itself.
 
         The picture shows everything on the screen, so the caller is resolved as
         a writer: an identity-less request is challenged before the display is
         asked.
         """
-        ctx: CommandCtx[ScreenshotOps] = CommandCtx(ops=self._ops, identity=identity)
-        result = asyncio.run(display_screenshot_command.execute(ctx))
-        return self._errors.respond(result)
+        del identity  # FastAPI validates the writer without registering a session.
+        return self._errors.respond(self._ops.screenshot(scope=scope))
 
     async def ping(
         self, identity: CallerIdentity, timeout: _PingTimeout = None

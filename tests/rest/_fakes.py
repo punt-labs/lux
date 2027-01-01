@@ -28,7 +28,7 @@ from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.operations import HubPorts, Operations
 from punt_lux.operations.display_reply import DisplayReply
 from punt_lux.operations.operations_deps import OperationsDeps
-from punt_lux.operations.room_access import RoomAccess
+from punt_lux.operations.room_requests import RoomAccess
 from punt_lux.operations.session_inbox import SessionInbox
 from punt_lux.rest import RestSurface
 from punt_lux.wire.model.client_identity import ClientIdentity

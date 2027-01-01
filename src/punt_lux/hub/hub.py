@@ -125,6 +125,8 @@ class Hub:
         connection_id: ConnectionId,
         topic: Topic,
         payload: Mapping[str, object],
+        *,
+        visit: tuple[str, int] | None = None,
     ) -> int:
         """Fan ``payload`` out to ``topic``'s subscribers in the caller's scope.
 
@@ -138,7 +140,7 @@ class Hub:
         logged and skipped; one bad subscriber must not abort fan-out to
         the remaining well-behaved subscribers.
         """
-        message = ObserverMessage(topic=topic, payload=payload)
+        message = ObserverMessage(topic=topic, payload=payload, visit=visit)
         subscribers = self._subscriptions.snapshot_subscribers(connection_id, topic)
         delivered = 0
         for handler in subscribers:

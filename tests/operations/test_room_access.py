@@ -14,10 +14,11 @@ from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.display_reply import DisplayReplied, DisplayReply
 from punt_lux.operations.display_state_proxy import DisplayStateProxy
-from punt_lux.operations.room_access import RoomAccess
+from punt_lux.operations.room_requests import RoomAccess
 from punt_lux.operations.scene_deps import SceneOperationsDeps
 from punt_lux.operations.scenes import SceneOperations
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations import (
@@ -134,6 +135,50 @@ def test_discard_display_reply_after_return() -> None:
     p = Placement()
     assert isinstance(p.ops.render(SHOW, scope=ALICE), SceneShown)
     assert isinstance(DisplayStateProxy(p, p.access).snapshot(ALICE), OpError)
+
+
+def test_departure_during_decode_cannot_install_after_return() -> None:
+    p = Placement()
+
+    def decoder(connection: ConnectionId) -> JsonElementFactory:
+        p.move("gold")
+        p.move("blue")
+        return hub_element_factory(connection)
+
+    ops = SceneOperations(SceneOperationsDeps(p.store, p, decoder, Hub()), p.access)
+    assert isinstance(ops.render(SHOW, scope=ALICE), OpError)
+    assert not p.store.all_scene_ids()
+    assert p.frames == {}
+    assert isinstance(p.ops.render(SHOW, scope=ALICE), SceneShown)
+
+
+def test_cancel_retires_only_one_pending_request() -> None:
+    p = Placement()
+    first = p.access.begin(ALICE)
+    second = p.access.begin(ALICE)
+    assert not isinstance(first, OpError) and not isinstance(second, OpError)
+    assert first.cancel(first.request_id)
+    assert not first.cancel(first.request_id)
+    assert isinstance(first.commit(first.request_id, lambda: "stale"), OpError)
+    assert second.commit(second.request_id, lambda: "active") == "active"
+
+
+def test_moved_panel_drops_cached_widget_and_active_tab() -> None:
+    class Moved(Placement):
+        def query(self, method: str, params: Mapping[str, object]) -> DisplayReply:
+            self.frames[PANEL] = "gold"
+            return DisplayReplied(
+                {
+                    "scenes": {PANEL: {"secret": 42}},
+                    "frames": [{"frame_id": PANEL, "active_tab": PANEL}],
+                }
+            )
+
+    p = Moved()
+    assert isinstance(p.ops.render(SHOW, scope=ALICE), SceneShown)
+    result = DisplayStateProxy(p, p.access).snapshot(ALICE)
+    assert not isinstance(result, OpError)
+    assert result.scenes == {} and result.frames == []
 
 
 def test_rest_move_return_and_owner_close() -> None:

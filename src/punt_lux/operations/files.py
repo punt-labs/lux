@@ -10,6 +10,7 @@ from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.files_results import FilesOpened
 
 if TYPE_CHECKING:
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.operations.services import ServiceOperations
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.files_requests import OpenFilesRequest
@@ -22,10 +23,14 @@ class FilesOperations:
     """Ask Files to open a path; the daemon decides what may be shown."""
 
     _services: ServiceOperations
-    __slots__ = ("_services",)
+    _rooms: RoomAccess | None
+    __slots__ = ("_rooms", "_services")
 
-    def __new__(cls, services: ServiceOperations) -> Self:
+    def __new__(
+        cls, services: ServiceOperations, rooms: RoomAccess | None = None
+    ) -> Self:
         self = super().__new__(cls)
+        self._rooms = rooms
         self._services = services
         return self
 
@@ -35,6 +40,13 @@ class FilesOperations:
         """Show what ``request`` names, or say why not."""
         if isinstance(request, OpError):
             return request
+        ticket = self._rooms.begin(scope) if self._rooms else None
+        if isinstance(ticket, OpError):
+            return ticket
+        result = self._open(request, scope)
+        return ticket.commit(ticket.request_id, lambda: result) if ticket else result
+
+    def _open(self, request: OpenFilesRequest, scope: Scope) -> FilesOpened | OpError:
         reply = self._services.relay(request.relayed(), scope=scope)
         if isinstance(reply, OpError):
             return self._advised(reply)

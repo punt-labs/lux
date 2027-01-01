@@ -42,6 +42,7 @@ from punt_lux.wire.operations import OpError, PublishRequest
 from punt_lux.wire.operations.pubsub import Received
 from punt_lux.wire.operations.pubsub_acks import Published, Subscribed, Unsubscribed
 from punt_lux.wire.operations.recv_wait import RecvWait
+from tests.operations.test_room_access import Placement
 from tests.stub_session_inbox import StubSessionInbox
 
 if TYPE_CHECKING:
@@ -112,6 +113,26 @@ def test_subscribe_publish_receive_roundtrip(scope: Scope) -> None:
     assert received.event.payload == {"id": "b1"}
 
     assert _receive(ops, scope).event is None
+
+
+def test_room_return_discards_queued_event_even_after_resubscribe(scope: Scope) -> None:
+    class Seats(Placement):
+        def revision_for(self, scope: Scope) -> int:
+            return self.serial
+
+    seats = Seats()
+    seats.seats[scope] = "blue"
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(), seats.access)
+    assert isinstance(ops.subscribe("saved", scope=scope), Subscribed)
+    ops.publish("saved", PublishRequest(payload={"old": True}), scope=scope)
+    del seats.seats[scope]
+    seats.serial += 1
+    seats.seats[scope] = "blue"
+    assert isinstance(ops.subscribe("saved", scope=scope), Subscribed)
+    assert _receive(ops, scope).event is None
+    ops.publish("saved", PublishRequest(payload={"fresh": True}), scope=scope)
+    event = _receive(ops, scope).event
+    assert event and event.payload == {"fresh": True}
 
 
 def test_publish_with_no_subscribers_delivers_zero(scope: Scope) -> None:

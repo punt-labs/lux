@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.frame_closed import FrameClosed
 from punt_lux.hub.inbox_closed_error import InboxClosedError
+from punt_lux.hub.menu_event import MENU_TOPIC
 from punt_lux.operations.reserved_topics import RESERVED_TOPICS
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.operations import OpError
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.hub import Hub
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.operations.ports import HubPorts
+    from punt_lux.operations.room_requests import RoomAccess, RoomRequest
     from punt_lux.operations.session_inbox import SessionInbox
     from punt_lux.wire.model.messages.observer import ObserverMessage
     from punt_lux.wire.model.scope import Scope
@@ -38,10 +40,18 @@ class PubSubOperations:
     _hub: Hub
     _lifecycle: ClientLifecycle
     _ports: HubPorts
-    __slots__ = ("_hub", "_lifecycle", "_ports")
+    _rooms: RoomAccess | None
+    __slots__ = ("_hub", "_lifecycle", "_ports", "_rooms")
 
-    def __new__(cls, hub: Hub, lifecycle: ClientLifecycle, ports: HubPorts) -> Self:
+    def __new__(
+        cls,
+        hub: Hub,
+        lifecycle: ClientLifecycle,
+        ports: HubPorts,
+        rooms: RoomAccess | None = None,
+    ) -> Self:
         self = super().__new__(cls)
+        self._rooms = rooms
         self._hub, self._lifecycle, self._ports = hub, lifecycle, ports
         return self
 
@@ -53,7 +63,17 @@ class PubSubOperations:
         """
         if RESERVED_TOPICS.covers(topic):
             return RESERVED_TOPICS.rejection(topic)
+        ticket = self._rooms.begin(scope) if self._rooms else None
+        if isinstance(ticket, OpError):
+            return ticket
         self._contact(scope)
+        if ticket:
+            return ticket.commit(
+                ticket.request_id, lambda: self._subscribe(scope, topic)
+            )
+        return self._subscribe(scope, topic)
+
+    def _subscribe(self, scope: Scope, topic: str) -> Subscribed:
         self._hub.subscribe(scope.connection_id, Topic(topic))
         return Subscribed(topic=topic)
 
@@ -80,8 +100,27 @@ class PubSubOperations:
         """
         if RESERVED_TOPICS.covers(topic):
             return RESERVED_TOPICS.rejection(topic)
+        ticket = self._rooms.begin(scope) if self._rooms else None
+        if isinstance(ticket, OpError):
+            return ticket
         self._contact(scope)
-        sent = self._hub.publish(scope.connection_id, Topic(topic), request.payload)
+        if ticket:
+            return ticket.commit(
+                ticket.request_id,
+                lambda: self._publish(scope, topic, request, ticket.visit),
+            )
+        return self._publish(scope, topic, request)
+
+    def _publish(
+        self,
+        scope: Scope,
+        topic: str,
+        request: PublishRequest,
+        visit: tuple[str, int] | None = None,
+    ) -> Published:
+        sent = self._hub.publish(
+            scope.connection_id, Topic(topic), request.payload, visit=visit
+        )
         return Published(delivered=sent)
 
     async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
@@ -103,6 +142,7 @@ class PubSubOperations:
         call returns ``not_found`` naming both recoveries (subscribe, call
         ``menu_set``), and so does a wait whose inbox closes under it.
         """
+        ticket = self._rooms.begin(scope) if self._rooms else None
         try:
             # Bind the inbox before the first await: a same-identity reconnect
             # during the lease renewal must not move this wait onto its inbox.
@@ -115,7 +155,21 @@ class PubSubOperations:
             message = await self._take_current(inbox, scope.connection_id, wait)
         except InboxClosedError:
             return self._session_ended("the session's inbox closed after recv bound it")
-        return Received(event=self._event(message))
+        return self._delivery(ticket, message)
+
+    def _delivery(
+        self, ticket: RoomRequest | OpError | None, message: ObserverMessage | None
+    ) -> Received | OpError:
+        if ticket is None or (
+            message and (FrameClosed.reads(message) or message.topic == MENU_TOPIC)
+        ):
+            return Received(event=self._event(message))
+        if isinstance(ticket, OpError):
+            return ticket
+        current = message if message and message.visit == ticket.visit else None
+        return ticket.commit(
+            ticket.request_id, lambda: Received(event=self._event(current))
+        )
 
     async def _take_current(
         self, inbox: SessionInbox, connection_id: ConnectionId, wait: RecvWait

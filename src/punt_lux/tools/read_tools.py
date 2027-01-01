@@ -19,9 +19,7 @@ from punt_lux.commands import (
     MenuOps,
     PingOps,
     SceneOps,
-    ScreenshotOps,
     SessionOps,
-    display_screenshot as display_screenshot_command,
     error_ls as error_ls_command,
     event_ls as event_ls_command,
     menu_ls as menu_ls_command,
@@ -120,7 +118,7 @@ def list_frames() -> FrameStates | OpError:
     (minimized; a docked frame keeps its content). It reads the live display and
     returns an error if the display is unavailable.
     """
-    return _core.OPERATIONS.list_frames()
+    return _core.OPERATIONS.list_frames(scope=_core.scope())
 
 
 @mcp.tool(name="display_screenshot")
@@ -131,10 +129,7 @@ def screenshot() -> ToolResult:
     the line says so. Raises a tool error if the display is not running, does not
     answer in time, cannot read its framebuffer, or another capture is waiting.
     """
-    ctx: CommandCtx[ScreenshotOps] = CommandCtx(
-        ops=_core.OPERATIONS, identity=_core._identity()
-    )
-    shot = asyncio.run(display_screenshot_command.execute(ctx))
+    shot = _core.OPERATIONS.screenshot(scope=_core.scope())
     if isinstance(shot, OpError):
         raise ToolError(render_screenshot_fault(shot).text)
     return ToolResult(

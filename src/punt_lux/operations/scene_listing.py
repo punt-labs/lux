@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.operations.frame_visibility_proxy import FrameVisibilityProxy
-    from punt_lux.operations.room_access import RoomAccess, RoomRequest
+    from punt_lux.operations.room_requests import RoomAccess, RoomRequest
     from punt_lux.wire.model.ids import SceneId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
     from punt_lux.wire.model.scope import Scope

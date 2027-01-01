@@ -140,7 +140,7 @@ class Operations:
         self._link = concerns.link
         self._services = concerns.services
         self._launchers = concerns.launchers
-        self._files = FilesOperations(concerns.services)
+        self._files = FilesOperations(concerns.services, concerns.rooms)
         return self
 
     @Timed("render")
@@ -208,18 +208,18 @@ class Operations:
         """Return the window's opacity, font scale, decoration, and idle rate."""
         return self._display.get_window_settings()
 
-    def screenshot(self) -> Screenshot | OpError:
+    def screenshot(self, *, scope: Scope | None = None) -> Screenshot | OpError:
         """Capture the display framebuffer and return the image path."""
-        return self._display.screenshot()
+        return self._display.screenshot(scope)
 
     def ping(self, wait: float | None = None) -> Pong | OpError:
         """Round-trip a ping bounded by ``wait`` seconds (``None`` uses the budget)."""
         return self._display.ping(wait)
 
     @Timed("frame_ls")
-    def list_frames(self) -> FrameStates | OpError:
+    def list_frames(self, *, scope: Scope | None = None) -> FrameStates | OpError:
         """List every frame the display holds and where it is showing each one."""
-        return self._display.list_frames()
+        return self._display.list_frames(scope)
 
     @Timed("remove_frame")
     def remove_frame(self, frame_id: str, *, scope: Scope) -> Ok | OpError:
@@ -250,9 +250,9 @@ class Operations:
         """List scenes visible to a transport caller."""
         return self._queries.scenes_for(scope, facts)
 
-    def list_clients(self) -> ClientList:
+    def list_clients(self) -> ClientList | OpError:
         """List the Hub's sessions and their scopes."""
-        return self._queries.list_clients()
+        return self._queries.global_read(self._queries.list_clients)
 
     def list_recent_events(self, count: int) -> RecentEvents | OpError:
         """Return the display's recent interactions, proxied."""
@@ -277,9 +277,9 @@ class Operations:
         """Replace the caller's Hub-owned menu bar; the replicator pushes it."""
         return self._menus.set_menu(request, scope=scope)
 
-    def list_menus(self) -> MenuList:
+    def list_menus(self) -> MenuList | OpError:
         """Return the Hub-authoritative menu bar, including the callback submenus."""
-        return self._menus.list_menus()
+        return self._queries.global_read(self._menus.list_menus)
 
     @Timed("register_callback")
     def register_callback(

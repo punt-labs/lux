@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.menu_registry import HubMenuRegistry
     from punt_lux.operations.display_link import ReplicatorLink
     from punt_lux.operations.ports import HubPorts
-    from punt_lux.operations.room_access import RoomAccess
+    from punt_lux.operations.room_requests import RoomAccess
 
 __all__ = ["OperationsDeps"]
 
@@ -81,10 +81,11 @@ class OperationsDeps:
         )
         services = ServiceOperations(self.lifecycle, self.clients)
         return OperationsConcerns(
+            rooms=self.rooms,
             scenes=scenes,
-            pubsub=PubSubOperations(self.hub, self.lifecycle, self.ports),
+            pubsub=PubSubOperations(self.hub, self.lifecycle, self.ports, self.rooms),
             config=DisplayModeOperations(),
-            display=DisplayControlOperations(self.ports.display_port),
+            display=DisplayControlOperations(self.ports.display_port, self.rooms),
             queries=queries,
             menus=MenuOperations(
                 MenuOperationsDeps(

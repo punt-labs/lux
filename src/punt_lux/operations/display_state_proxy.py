@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from pydantic_core import ErrorDetails
 
     from punt_lux.operations.display_port import DisplayPort
-    from punt_lux.operations.room_access import RoomAccess
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.wire.model.scope import Scope
 
 __all__ = ["DisplayStateProxy"]
@@ -112,11 +112,8 @@ class _CallerScope:
                 ``ValueError`` into a malformed-reply fault; a missing context is
                 the caller's bug and must fail loudly.
         """
-        context = (
-            cast("dict[str, object]", info.context)
-            if isinstance(info.context, dict)
-            else {}
-        )
+        raw: object = info.context
+        context = cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
         scope = context.get("scope")
         if scope is None:
             msg = "display_state validation context must carry the caller's scope"

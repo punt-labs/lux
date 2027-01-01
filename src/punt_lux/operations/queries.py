@@ -24,9 +24,11 @@ from punt_lux.wire.operations.query_inspection import (
 from punt_lux.wire.operations.query_scenes import SceneList
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.operations.display_port import DisplayPort
-    from punt_lux.operations.room_access import RoomAccess
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.wire.model import Element as WireElement
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
@@ -124,6 +126,12 @@ class QueryOperations:
         """List Hub sessions with each declared identity and age."""
         return self._clients.read()
 
+    def global_read[T](self, read: Callable[[], T]) -> T | OpError:
+        """Refuse unpartitioned Hub inventories on Room-scoped client APIs."""
+        if self._rooms is not None:
+            return OpError(code="rejected", reason="Global inventory unavailable")
+        return read()
+
     @staticmethod
     def local_id_of(scene_id: SceneId | str) -> str:
         """Return the caller's own label for a store key, composed or not."""
@@ -131,6 +139,10 @@ class QueryOperations:
 
     def list_recent_events(self, count: int) -> RecentEvents | OpError:
         """Return the display's recent interactions, proxied over one connection."""
+        if self._rooms is not None:
+            return OpError(
+                code="rejected", reason="Display events lack Room attribution"
+            )
         payload = self._port.query("list_recent_events", {"count": count}).resolve()
         if isinstance(payload, OpError):
             return payload
@@ -138,6 +150,10 @@ class QueryOperations:
 
     def list_errors(self, count: int) -> RecentErrors | OpError:
         """Return the display's recent errors, proxied over one connection."""
+        if self._rooms is not None:
+            return OpError(
+                code="rejected", reason="Display errors lack Room attribution"
+            )
         payload = self._port.query("list_errors", {"count": count}).resolve()
         if isinstance(payload, OpError):
             return payload

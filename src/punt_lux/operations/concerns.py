@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from punt_lux.operations.menus import MenuOperations
     from punt_lux.operations.pubsub import PubSubOperations
     from punt_lux.operations.queries import QueryOperations
+    from punt_lux.operations.room_requests import RoomAccess
     from punt_lux.operations.scenes import SceneOperations
     from punt_lux.operations.services import ServiceOperations
 
@@ -41,3 +42,4 @@ class OperationsConcerns:
     link: DisplayLinkOperations
     services: ServiceOperations
     launchers: LauncherOperations
+    rooms: RoomAccess | None = None
