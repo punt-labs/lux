@@ -185,3 +185,39 @@ def test_a_window_moved_to_another_room_lands_behind_the_selected_one(
 
     assert _order(display) == ["fb", "fa", "fc"]
     assert display.layout.selected == display.key("fc")
+
+
+def test_a_window_cleared_and_shown_again_at_once_keeps_a_level(
+    start: Callable[[], RealImguiPopups],
+) -> None:
+    display = start()
+    display.untile()
+    _show(display, _FRAMES)
+    _choose(display, *_FRAMES)
+    display.remove_scene("fa")
+    display.show_input("fa")  # before the next paint, so ImGui never lost it
+    display.frames(4)
+    shown = _order(display)
+
+    restarted = start()
+    restarted.untile()
+    _show(restarted, ("fb", "fc", "fa"))
+
+    assert _order(restarted) == shown
+
+
+def test_undocking_every_window_leaves_the_selected_one_in_front(
+    start: Callable[[], RealImguiPopups],
+) -> None:
+    display = start()
+    _floated(display)
+    _choose(display, "fa")
+    docked = [display.replica_frame(display.key(frame)) for frame in _FRAMES]
+    for frame in docked:
+        frame.minimize()
+    display.frames(4)
+    for frame in docked:
+        frame.restore()
+    display.frames(4)
+
+    assert display.key(_order(display)[-1]) == display.layout.selected

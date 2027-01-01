@@ -12057,7 +12057,8 @@ unit of [ADR-0010](docs/adr/0010-rooms-and-terminal-names.md).
 - Full screen is not saved.
 - Floating windows keep their front-to-back order the same way (2026-12-31,
   PL-2801). A returning window takes its old level and never rises above one the
-  person has clicked, or one that opened, since.
+  person has clicked, or one that opened, since. A docked window gives up its
+  level and comes back in front.
 
 ## DES-146: Rooms can be named
 

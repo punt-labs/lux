@@ -22,8 +22,8 @@ class FloatStack:
     A window on screen is where ImGui has it: a click raises it there, and the
     order kept follows. A window that returns takes the level kept for it, so it
     never covers one that was in front of it. A new one, or one the user picks,
-    goes in front. Only a closed window gives up its level, or one that becomes
-    a tile. Display-local: never sent to the Hub.
+    goes in front. A window gives up its level when it is closed or docked, or
+    becomes a tile. Display-local: never sent to the Hub.
     """
 
     _LIMIT: ClassVar[int] = 128  # levels kept; the backmost goes first
@@ -52,10 +52,11 @@ class FloatStack:
         self._settled = []
 
     def forget(self, frame: HubScopedKey) -> None:
-        """Give up the level of ``frame``: it was closed, or is a tile now."""
+        """Give up the level of ``frame``: it was closed or docked, or is a tile."""
         place = PlaceKey.of(frame)
         if place in self._order:
             self._order.remove(place)
+            self._settled = []  # still painted if shown again at once: a new level
 
     def lift(self, frame: HubScopedKey) -> None:
         """Put ``frame`` in front of every other: the user picked it.

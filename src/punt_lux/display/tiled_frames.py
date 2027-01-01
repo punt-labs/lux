@@ -224,7 +224,8 @@ class TiledFrames:
         for gone in closed:
             self._floats.forget(gone)
             self._fits.forget(gone)
-            self._stack.forget(gone)
+        for off_screen in (*closed, *docked):
+            self._stack.forget(off_screen)
         self._forget_departed(frames)
         if self._tile_pending:
             self._tile_pending = False
