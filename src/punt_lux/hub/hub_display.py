@@ -38,7 +38,7 @@ from punt_lux.hub.element_index import (
     UnknownElementError,
     UnknownSceneError,
 )
-from punt_lux.hub.frame_lifecycle import FrameLifecycle
+from punt_lux.hub.frame_lifecycle import FrameLifecycle, OwnerChannels
 from punt_lux.hub.hub_reads import HubReads
 from punt_lux.hub.indexed_scene_contents import IndexedSceneContents
 from punt_lux.hub.owner import Owner
@@ -167,11 +167,13 @@ class HubDisplay:
             grace,
             self._lock,
             contents,
-            lambda owner: (
-                (session := self._clients.session_of(owner)) is not None
-                and session.takes_end_requests
+            OwnerChannels(
+                lambda owner: (
+                    (session := self._clients.session_of(owner)) is not None
+                    and session.takes_end_requests
+                ),
+                inboxes.offer,
             ),
-            inboxes.offer,
         )
         self._lifecycle.watch_owners(self._frame_lifecycle)
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)

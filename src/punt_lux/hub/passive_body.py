@@ -60,6 +60,8 @@ class PassiveBody:
                 node["children"] = cls._children(node["children"], key, depth + 1)
             case "table":
                 cls._table(node["columns"], node["rows"])
+            case _:
+                raise ValueError("Unsupported passive report element")
         return dict(node, id=key)
 
     @classmethod

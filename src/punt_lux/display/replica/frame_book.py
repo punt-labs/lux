@@ -15,6 +15,7 @@ from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.scene_index import SceneIndex
 from punt_lux.display.replica.window_hints import NO_FLAGS
 from punt_lux.wire.model.identity import HubId, HubScopedKey, HubScopedStore
+from punt_lux.wire.model.publication_id import is_publication
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -140,7 +141,9 @@ class FrameBook:
             owner_fds={owner_fd},
             scenes={},
             scene_order=[],
-            visibility=FrameVisibility.ON_SCREEN,
+            visibility=FrameVisibility.DOCKED
+            if is_publication(frame_id)
+            else FrameVisibility.ON_SCREEN,
             cascade_index=self._next_cascade_index(),
             initial_size=msg.frame_size,
             flags=self._declared_flags(msg),

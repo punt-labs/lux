@@ -25,12 +25,12 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
 from punt_lux.hub.write_result import WriteRejected
 from punt_lux.operations.composition_boundary import CompositionBoundary
+from punt_lux.operations.reports import ReportOperations
 from punt_lux.operations.scene_clearing import SceneClearer
 from punt_lux.operations.scene_installer import SceneInstaller
 from punt_lux.operations.scene_submission import SceneSubmission
 from punt_lux.operations.wire_tree import WireTreeDecoder
-from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
-from punt_lux.wire.model.ids import SceneId, Topic
+from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.scene_results import Cleared, SceneShown
 
@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.operations.ports import DirtyMarker
     from punt_lux.operations.scene_deps import SceneOperationsDeps
+    from punt_lux.wire.model.ids import SceneId
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.patches import UpdateRequest
     from punt_lux.wire.operations.render import RenderRequest
@@ -75,6 +76,11 @@ class SceneOperations:
         self._installer = SceneInstaller(deps.display, deps.replicator)
         self._clearer = SceneClearer(deps.display, deps.replicator)
         return self
+
+    @property
+    def reports(self) -> ReportOperations:
+        """Return the report writer with no connection registration."""
+        return ReportOperations(self._display, self._decoder, self._replicator)
 
     def render(
         self, request: RenderRequest | OpError, *, scope: Scope
@@ -152,9 +158,7 @@ class SceneOperations:
         """
         if isinstance(request, OpError):
             return request
-        sid = CompositionBoundary.compose_or_reject(
-            lambda: SceneId(ConnectionScopedId.compose(scope.connection_id, scene_id))
-        )
+        sid = CompositionBoundary.scene(scope.connection_id, scene_id)
         if isinstance(sid, OpError):
             return sid
         record: QuarantineRecord | None

@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from punt_lux.operations.menus import MenuOperations
     from punt_lux.operations.pubsub import PubSubOperations
     from punt_lux.operations.queries import QueryOperations
+    from punt_lux.operations.reports import ReportOperations
     from punt_lux.operations.scenes import SceneOperations
     from punt_lux.operations.services import ServiceOperations
     from punt_lux.wire.model.client_identity import ClientIdentity
@@ -142,6 +143,15 @@ class Operations:
         self._launchers = concerns.launchers
         self._files = FilesOperations(concerns.services)
         return self
+
+    @property
+    def reports(self) -> ReportOperations:
+        """Access detached report submission and restoration."""
+        return self._scenes.reports
+
+    def publish_report(self, raw: object) -> dict[str, str]:
+        """Submit or refresh an inert report without registering a session."""
+        return self.reports.publish(raw)
 
     @Timed("render")
     def render(

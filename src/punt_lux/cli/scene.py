@@ -7,6 +7,7 @@ from typing import Annotated, cast
 
 import typer
 
+from punt_lux.cli import report
 from punt_lux.cli._shared import (
     AgentFlag,
     AsFlag,
@@ -81,19 +82,33 @@ def show(
 ) -> None:
     """Install or replace a scene. Body is a RenderRequest JSON object.
 
-    Set ``worth_a_look`` to true in it to dot the frame for the person.
+    Outside a Lux terminal, --from publishes an elements-only report to the dock.
+    Set LUX_REPORT_PROFILE per independent job. Daily jobs expire after 72 hours.
+    Within a terminal, set ``worth_a_look`` to request attention.
     """
     flags = OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet)
     identity = identity_from_flags(
         as_=as_, kind=kind, name=name, repo=repo, agent=agent
     )
     raw = read_json_payload(payload, from_file)
+    if from_file is not None and report.outside():
+        report.publish(scene_id, raw, fresh=False)
+        if not quiet:
+            typer.echo('{"kind":"ok"}' if json_out else "Report accepted")
+        return
     raw.setdefault("scene_id", scene_id)
     request = RenderRequest.parse(raw)
     if isinstance(request, OpError):
         _fail(request)
     ctx: Ctx[SceneOps] = Ctx(ops=connect_client(identity=identity), identity=identity)
     run(scene_show(ctx, request, scope=scope_for(identity)), flags)
+
+
+@scene_app.command("resubmit")
+def resubmit(scene_id: str, from_file: _FromFile) -> None:
+    """Start a fresh report after a closed or expired report was refused."""
+    report.publish(scene_id, read_json_payload(None, from_file), fresh=True)
+    typer.echo("Report accepted")
 
 
 @scene_app.command("update")

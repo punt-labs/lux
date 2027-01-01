@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Self, final
 
-from punt_lux.hub.frame_lifecycle import FrameLifecycle
+from punt_lux.hub.frame_lifecycle import FrameLifecycle, OwnerChannels
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
@@ -77,7 +77,7 @@ def _lifecycle(clock: FakeClock, remover: _Remover) -> FrameLifecycle:
         GraceSetting(GracePeriod.default()),
         StoreLock(),
         HeldScenes(),
-        lambda _owner: False,
+        OwnerChannels(lambda _owner: False, lambda _owner, _message: False),
     )
 
 

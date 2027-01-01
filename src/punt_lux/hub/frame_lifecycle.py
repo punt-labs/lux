@@ -24,6 +24,7 @@ down by a stale deadline: the re-show's ``set_deadline`` and the sweep's
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
 from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
@@ -35,6 +36,7 @@ from punt_lux.hub.show_records import ShowRecords
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.kept_frame import KeptFrame
+from punt_lux.wire.model.publication_id import is_publication
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -53,7 +55,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.terminal_origin import TerminalOrigin
     from punt_lux.wire.operations.show_outcome import ShowOutcome
 
-__all__ = ["FrameLifecycle", "SceneRootRemover"]
+__all__ = ["FrameLifecycle", "OwnerChannels", "SceneRootRemover"]
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +83,18 @@ class SceneRootRemover(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class OwnerChannels:
+    """The two delivery paths for live owners, unused by detached reports."""
+
+    listening: Callable[[ConnectionId], bool]
+    post: PostToOwner
+
+    def ends(self, generations: FrameGenerations) -> OwnerEnds:
+        """Bind end requests to the current showing of each frame."""
+        return OwnerEnds(generations, self.listening, self.post)
+
+
 @final
 class FrameLifecycle:
     """Own each scene's presentation, its TTL deadline, and its teardown, under lock."""
@@ -94,6 +108,7 @@ class FrameLifecycle:
     _lock: StoreLock
     _scenes: SceneContents
     _shows: ShowRecords
+    _revoke: Callable[[str], None]
     __slots__ = (
         "_expiry",
         "_frames",
@@ -102,6 +117,7 @@ class FrameLifecycle:
         "_lock",
         "_owner_ends",
         "_remover",
+        "_revoke",
         "_scenes",
         "_shows",
     )
@@ -114,8 +130,7 @@ class FrameLifecycle:
         grace: GraceSetting,
         lock: StoreLock,
         scenes: SceneContents,
-        owner_has_leg: Callable[[ConnectionId], bool],
-        post: PostToOwner = lambda _owner, _message: False,  # no inboxes
+        channels: OwnerChannels,
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames
@@ -123,11 +138,25 @@ class FrameLifecycle:
         self._expiry = FrameExpiry(clock)
         self._grace = OwnedFrameGrace(frames, FrameExpiry(clock), scenes, grace)
         self._generations = FrameGenerations()
-        self._owner_ends = OwnerEnds(self._generations, owner_has_leg, post)
+        self._owner_ends = channels.ends(self._generations)
         self._lock = lock
         self._scenes = scenes
         self._shows = ShowRecords(clock)
+        self._revoke = lambda _: None
         return self
+
+    def bind_revocation(self, revoke: Callable[[str], None]) -> None:
+        """Bind durable revocation before admitting detached reports."""
+        self._revoke = revoke
+
+    def renewable(self, frame_id: str) -> bool:
+        """Reject an elapsed monotonic deadline even before the sweep runs."""
+        with self._lock.read():
+            return (
+                self.has_content(frame_id)
+                and self._expiry.is_armed(frame_id)
+                and frame_id not in self._expiry.due_frames()
+            )
 
     def present(
         self,
@@ -207,6 +236,8 @@ class FrameLifecycle:
             Hub holds no such frame (``cause`` ``no_such_frame``) or the frame is
             not endable or its owner was already asked (``not_allowed``).
         """
+        if is_publication(frame_id):
+            return FrameEndRefused(frame_id, "Only the user may close reports", ())
         with self._lock.write():
             scenes = self._frames.scenes_in_frame(frame_id)
             verdict = self._judge_held(frame_id, scenes, ())
@@ -222,8 +253,7 @@ class FrameLifecycle:
         asked = self._owner_ends.decide(ending, frame_id, scenes)
         if asked is not None:
             return asked
-        self._disarm(frame_id)
-        return FrameEnded(frame_id, self._tear_down(frame_id))
+        return FrameEnded(frame_id, self.remove_frame(frame_id))
 
     def _judge_held(
         self, frame_id: str, scenes: list[SceneId], resend: tuple[SceneId, ...]
@@ -441,8 +471,9 @@ class FrameLifecycle:
         never swept again.
         """
         with self._lock.write():
+            torn = self._tear_down(frame_id)
             self._disarm(frame_id)
-            return self._tear_down(frame_id)
+            return torn
 
     def expire_due(self) -> frozenset[SceneId]:
         """Tear down every frame whose TTL has passed; return the scenes to repaint.
@@ -470,7 +501,7 @@ class FrameLifecycle:
         disarmed on the strength of a tear-down that did not happen.
         """
         try:
-            torn = self._tear_down(frame_id)
+            return self.remove_frame(frame_id)
         except ProgrammerError:
             raise
         except Exception:
@@ -479,8 +510,6 @@ class FrameLifecycle:
                 frame_id,
             )
             return frozenset()
-        self._disarm(frame_id)
-        return torn
 
     def owner_left(self, connection_id: ConnectionId) -> None:
         """Schedule removal of the owned frames ``connection_id`` created."""
@@ -547,6 +576,8 @@ class FrameLifecycle:
 
     def _tear_down(self, frame_id: str) -> frozenset[SceneId]:
         """Drop the roots of every scene in ``frame_id``; return the scenes. Locked."""
+        if is_publication(frame_id):
+            self._revoke(frame_id)
         scenes = self._frames.scenes_in_frame(frame_id)
         for scene_id in scenes:
             self._remover.drop_scene_roots(scene_id)
