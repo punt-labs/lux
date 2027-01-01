@@ -10,6 +10,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_presentation import FramePresentation
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
 from punt_lux.display.terminal.painter import CellGrid
@@ -111,8 +112,7 @@ def _settled_size(
     """Run real frames in which the terminal's grid fills ``grid`` (cols x rows)."""
     placement = WindowPlacement(
         placements={},
-        max_size=_MAX_SIZE,
-        fits=ContentFits(),
+        free=FreeWindow(_MAX_SIZE, Rect(0.0, 0.0, 0.0, 0.0), ContentFits()),
         frames=(),
     )
     size = (0.0, 0.0)
@@ -161,7 +161,9 @@ def test_a_floating_terminal_has_room_for_132_by_40_inside_its_border(
 ) -> None:
     frame = _terminal_frame()
     placement = WindowPlacement(
-        placements={}, max_size=(2000.0, 1400.0), fits=ContentFits(), frames=()
+        placements={},
+        free=FreeWindow((2000.0, 1400.0), Rect(0.0, 0.0, 0.0, 0.0), ContentFits()),
+        frames=(),
     )
     room, cell = imgui.ImVec2(0.0, 0.0), (0.0, 0.0)
     for _ in range(4):
@@ -232,8 +234,7 @@ def test_a_terminal_tile_floated_by_the_toggle_opens_at_132_by_40(
                 Mode.FREE_AGAIN, Rect(0.0, 0.0, 0.0, 0.0)
             )
         },
-        max_size=_MAX_SIZE,
-        fits=ContentFits(),
+        free=FreeWindow(_MAX_SIZE, Rect(0.0, 0.0, 0.0, 0.0), ContentFits()),
         frames=(),
     )
     size = (0.0, 0.0)

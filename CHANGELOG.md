@@ -263,6 +263,7 @@
   leaves the running Hub's port file alone, while your installed Hub, on port
   8430, always writes it. A second terminal service on its own socket is listed
   apart, as **Terminals (2)**, but its terminals open only under a Hub of its own.
+- Floating windows keep their front-to-back order when the Display restarts.
 - The Lux window no longer closes and restarts when a floating window comes back
   after more than a minute out of sight, for example in another Room.
 - Double-clicking or dragging past the edge of a terminal that a program had made

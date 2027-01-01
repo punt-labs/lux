@@ -1,0 +1,132 @@
+mission_id: m-2027-01-01-028
+status: closed
+type: implement
+created_at: "2027-01-01T01:21:17Z"
+updated_at: "2027-01-01T01:35:46Z"
+closed_at: "2027-01-01T01:35:46Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2027-01-01T01:21:17Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2801
+write_set:
+    - src/punt_lux/display/content_fits.py
+    - src/punt_lux/display/free_window.py
+    - src/punt_lux/display/float_geometry.py
+    - src/punt_lux/display/float_windows.py
+    - src/punt_lux/display/tiled_frames.py
+    - src/punt_lux/display/window_placement.py
+    - src/punt_lux/display/tiling/tile_layout.py
+    - tests/test_window_placement.py
+    - tests/test_frame_geometry_timing.py
+    - tests/test_free_window.py
+    - tests/render/test_float_fits_work_area.py
+    - tests/render/test_float_returns_after_unseen.py
+    - tests/display/tiling/test_rooms.py
+    - tests/display/test_terminal_frame_size.py
+    - tests/display/test_window_placement_names.py
+    - tests/display/test_frame_size_real_imgui.py
+    - tests/display/test_frame_title_width_real_imgui.py
+    - tests/display/test_scrolled_title_real_imgui.py
+    - tests/display/test_free_again_placement.py
+    - tests/display/test_frame_info_button.py
+    - tests/display/test_float_order.py
+success_criteria:
+    - WindowPlacement.for_pass takes fewer parameters because a ready FreeWindow replaces the three that build one
+    - No touched file goes over an import cap and check-coupling passes
+    - Moving a frame to the Room it is already in leaves the stacking alone, shown by a test that fails before
+    - Every test that passed before still passes, with no case removed
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PL-2801 follow-up. Worktree: <repo>/.claude/worktrees/window-order, branch fix/window-order.
+    cd there first; you start elsewhere. The accepted window order fix is there, uncommitted: read it with
+    git diff HEAD, and .tmp/report.md. Keep every behaviour it has, except item 2 below.
+
+    Four small changes, in this order.
+    1. WindowPlacement.for_pass takes 13 parameters. Three of them, region, work_area and fits, exist only
+       to build a FreeWindow, and _free_window builds it again on each call. Hold one ready FreeWindow
+       instead: the field and the parameter replace max_size, work_area and fits. BEFORE:
+       for_pass(region, fits=fits, work_area=bounds, ...). AFTER: for_pass(free=<a FreeWindow>, ...).
+       FreeWindow gets a named constructor that applies size_cap to the region. tiled_frames.py is at its
+       cap of 10 imports, so it may not gain one: find the honest owner for building the FreeWindow
+       (ContentFits, which it already holds, is one candidate) or stop and report with the numbers.
+       Update every test that builds a WindowPlacement; no test loses a case.
+    2. MoveToRoom to the Room the frame is already in does nothing to the stacking, as on main: _move
+       returns () there. Change the last assertion of
+       test_a_move_reports_the_frames_it_put_in_front_back_to_front first and save its failure.
+    3. Use Frame.key wherever the touched display files still build HubScopedKey(frame.hub, frame.frame_id)
+       or (f.hub, f.frame_id).
+    4. FloatGeometry.remember_painted: the docstring says what is skipped, a displaced frame, and that
+       decide must have run for the pass.
+
+    No picture changes, so no demo is needed; the leader runs it. Painting may not get slower.
+    THE LEADER COMMITS. Leave the ratchet files and CHANGELOG.md alone and do not commit: git add your files
+    and report. This replaces every line below about committing. Have item 1 staged within 30 minutes.
+    Do not run make update-oo or make update-coupling. Run check-oo and check-coupling and report the scores.
+    Run the tests that touch these files, then tests/display and tests/render once. Write your report to
+    .tmp/report4.md.
+
+    SAFETY. The operator's real Lux runs on this machine. Never touch ~/.punt-labs, ~/.claude, ~/.local,
+    real services, uv tools, install.sh, or make install/restart/reload. Never run opencode, pi or claude.
+    Any script outside pytest that starts a Hub must first set LUX_SOCKET and XDG_RUNTIME_DIR to a private
+    /tmp folder. Never print the environment: it holds secrets. No model checker, no uv lock.
+
+    RULES FOR THIS RUN.
+    - One short, plain command per Bash call: no &&, ||, ;, pipes, $() or bash -c. cd to the worktree
+      as its own call first. If a command is denied, do not redo it another way; report it.
+    - Run Python as TMPDIR=/tmp nice uv run --frozen --extra display ..., and make as
+      TMPDIR=/tmp nice make .... Never env, make -C, curl, wget. One test run at a time.
+    - Never git stash, reset, restore, checkout --, clean or rm. Commit locally; do not push.
+    - DESIGN.md, CLAUDE.md, README.md, CHANGELOG.md, docs/ and plugin/ are the leader's.
+    - Call the biff plan tool once before your first edit; the edit hook needs it.
+    - Comments say why, never issue numbers or history. Read .claude/rules/python-*.md. Classes own data and
+      behaviour: def show(entry: dict) becomes entry.show(); no str field with a comment listing values, use
+      Literal; every | None is justified on its line; constructors are __new__.
+    - A new score within the caps that rises because of new behaviour is not a stop: report it and keep
+      working, the leader blesses it. Over a cap: stop and report.
+    - Nothing on the per-frame render path may log, and Lux may not get slower.
+
+    STANDING CONTRACT.
+    **Goal.** Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
+    other than `make update-oo` / `make update-coupling`. Running
+    `rebaseline --file` (a bless) at all — it is the leader's act alone,
+    under DES-096/097. Restoring any file from git (`git show REV:path >
+    path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
+    switching branches. Pushing, or touching a PR. Calling MCP tools.
+    Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+    `make reload`, and `lux display ...` — they touch the operator's live
+    display.
+
+    **Look as you code.** When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene-id> <elements.json>|screenshot <abs.png>|stop`), show the scene an
+    agent would send — realistic data, no hand-set `frame_size` — and read
+    the screenshot after every change. Iterate until a user would find it
+    clean: no clipped text, no large empty space, no overlap, aligned and
+    readable. Only then run the gates. Report the final screenshot paths.
+
+    **On any ratchet regression: stop.** Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    **Evidence, not claims.** Save test output under .tmp/ and cite it. The leader runs the full gate, so do
+    not run make check yourself: run the touched tests, ruff and mypy. Every behaviour below has a test that
+    fails without it; record the failing line and the passing line in your result.

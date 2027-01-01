@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     import pytest
 
     from punt_lux.display.menus.frame_info_popup import FrameInfoPopup
+    from punt_lux.display.replica import Frame
     from punt_lux.display.tiled_frames import TiledFrames
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.element_abc import Element as AbcElement
@@ -357,6 +358,12 @@ class RealImguiPopups:
     def holds(self, key: HubScopedKey) -> bool:
         """Return whether the Display still holds the frame ``key`` names."""
         return self._server._scenes._book.frame(key.local, key.hub) is not None
+
+    def replica_frame(self, key: HubScopedKey) -> Frame:
+        """Return the replica's frame ``key`` names, for what a menu does to it."""
+        frame = self._server._scenes.frame(key.local, key.hub)
+        assert frame is not None
+        return frame
 
     def manifest(self, hub: HubId, frames: Sequence[str], live: set[HubId]) -> None:
         """Apply ``hub``'s manifest naming ``frames``' scenes, ``live`` Hubs up."""

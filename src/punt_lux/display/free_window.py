@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING, Any, ClassVar, final
+from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 from punt_lux.display.cascade_slot import CascadeSlot, WindowHold
 from punt_lux.display.frame_presentation import FramePresentation
@@ -46,6 +46,16 @@ class FreeWindow:
     # measures stretching widgets against the size the window has, so a window
     # that kept its old width fits to that width again unless it starts small.
     _SEED_SIZE: ClassVar[tuple[float, float]] = (1.0, 1.0)
+
+    @classmethod
+    def within(
+        cls,
+        region: Any,  # imgui.ImVec2 -- imgui_bundle ships no type stubs
+        work_area: Rect,
+        fits: ContentFits,
+    ) -> Self:
+        """Build the free window whose size is capped by the content ``region``."""
+        return cls(cls.size_cap(region), work_area, fits)
 
     @classmethod
     def size_cap(
