@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from punt_lux.display.content_fits import ContentFits
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.display.float_geometry import FloatGeometry
+    from punt_lux.display.float_stack import FloatStack
     from punt_lux.display.tiling.tile_layout import TileLayout
 
 __all__ = ["KeptLayout"]
@@ -20,7 +21,7 @@ __all__ = ["KeptLayout"]
 
 @final
 class KeptLayout:
-    """Restore the arrangement, the floating rects and hand sizes, and save them.
+    """Restore the arrangement, floating rects and levels and hand sizes; save them.
 
     Nothing is read or written until :meth:`start`.
     """
@@ -28,16 +29,22 @@ class KeptLayout:
     _layout: TileLayout
     _floats: FloatGeometry
     _fits: ContentFits
+    _stack: FloatStack
     _saved: SavedRooms
-    __slots__ = ("_fits", "_floats", "_layout", "_saved")
+    __slots__ = ("_fits", "_floats", "_layout", "_saved", "_stack")
 
     def __new__(
-        cls, layout: TileLayout, floats: FloatGeometry, fits: ContentFits
+        cls,
+        layout: TileLayout,
+        floats: FloatGeometry,
+        fits: ContentFits,
+        stack: FloatStack,
     ) -> Self:
         self = super().__new__(cls)
         self._layout = layout
         self._floats = floats
         self._fits = fits
+        self._stack = stack
         self._saved = SavedRooms()
         return self
 
@@ -57,6 +64,7 @@ class KeptLayout:
         self._layout.restore(content.layout)
         covered = content.covered
         self._floats.restore(content.windows, opening_anew=covered)
+        self._stack.restore(content.stacking)
         self._fits.restore(
             hand_sized=content.hand_sized - covered,
             floated=content.windows.keys() - covered,
@@ -80,4 +88,5 @@ class KeptLayout:
             self._floats.rects,
             self._fits.hand_sized,
             self._fits.outdated,
+            self._stack.order,
         )

@@ -309,22 +309,27 @@ class TileLayout:
             return self._rooms.current
         return self._rooms.beside(self._port.origin_hosts(frame))
 
-    def apply(self, action: LayoutAction) -> None:
-        """Do what ``action`` asks; ignore what cannot apply."""
+    def apply(self, action: LayoutAction) -> tuple[HubScopedKey, ...]:
+        """Do what ``action`` asks; ignore what cannot apply.
+
+        Returns:
+            The frames it put in front, back to front.
+        """
         self._user_acted()
         if isinstance(action, NameRoom):
             self._editing.open_room_field()
-            return
+            return ()
         if isinstance(action, RenameTerminal):
             self._editing.open_terminal_field(self.selected)
-            return
+            return ()
         self._editing.cancel_name()  # anything else asked for cancels the edit
+        if isinstance(action, MoveToRoom):
+            return self._move(action.number)
         if isinstance(action, SwitchRoom):
             self._switch(action.number)
-        elif isinstance(action, MoveToRoom):
-            self._move(action.number)
         else:
             self._apply_to_selected(action)
+        return ()
 
     @property
     def has_floating(self) -> bool:
@@ -397,11 +402,15 @@ class TileLayout:
         self._rooms.switch(number)
         self._focus_request = self.selected
 
-    def _move(self, number: int) -> None:
-        """Send the selected frame to Room ``number``, behind what it selects."""
+    def _move(self, number: int) -> tuple[HubScopedKey, ...]:
+        """Send the selected frame to Room ``number``, behind what it selects.
+
+        Returns:
+            The frame sent, then the one that Room selects in front of it.
+        """
         frame, source = self.selected, self._rooms.current
         if frame is None or number == source.number:
-            return
+            return ()
         target = self._rooms.room(number)
         source.area.release_selected(frame)
         if frame not in self._floats:
@@ -409,6 +418,8 @@ class TileLayout:
         self._ring.defer(frame)
         self._rooms.move(frame, target)
         self._focus_request = self.selected
+        front = self._selected_in(target)
+        return (frame,) if front is None else (frame, front)
 
     def _apply_to_selected(self, action: TileAction) -> None:
         frame = self.selected

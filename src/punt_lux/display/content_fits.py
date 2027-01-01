@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import Any, Self, final
+from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.frame_presentation import FramePresentation, SizedBy
+from punt_lux.display.free_window import FreeWindow
 from punt_lux.display.replica import Frame
 from punt_lux.display.replica.content_fit import ContentFit
 from punt_lux.display.tiling.place_key import PlaceKey
-from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from punt_lux.wire.model.geometry import Rect
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["ContentFits"]
 
@@ -93,6 +98,14 @@ class ContentFits:
         self._sized = set(floated)
         self._outdated = set(outdated)
 
+    def free_window(
+        self,
+        region: Any,  # imgui.ImVec2 -- imgui_bundle ships no type stubs
+        work_area: Rect,
+    ) -> FreeWindow:
+        """Return the free window of one pass, which follows content through these."""
+        return FreeWindow.within(region, work_area, self)
+
     def note_font(self, top: float) -> None:
         """Note the font of this pass; a new one outdates every fitted size.
 
@@ -113,7 +126,7 @@ class ContentFits:
 
     def is_hand_sized(self, frame: Frame) -> bool:
         """Return whether the size of ``frame`` is the user's own."""
-        return PlaceKey.of(HubScopedKey(frame.hub, frame.frame_id)) in self._hand_sized
+        return PlaceKey.of(frame.key) in self._hand_sized
 
     def is_outdated(self, frame: Frame) -> bool:
         """Return whether ``frame`` must open anew: its size suits something else.
@@ -121,7 +134,7 @@ class ContentFits:
         That is another font, or a picture where it now shows other content, or
         the reverse. A size the user set suits whatever the frame shows.
         """
-        place = PlaceKey.of(HubScopedKey(frame.hub, frame.frame_id))
+        place = PlaceKey.of(frame.key)
         sized_by = FramePresentation.sized_by(frame)
         if sized_by == "neither" or self.is_hand_sized(frame):
             return False
@@ -130,7 +143,7 @@ class ContentFits:
 
     def begin_again(self, frame: Frame) -> None:
         """Follow ``frame`` as one that opens for the first time this pass."""
-        key = HubScopedKey(frame.hub, frame.frame_id)
+        key = frame.key
         place = PlaceKey.of(key)
         self._outdated.discard(place)
         # Still a size of Lux's own: the font may change again on the next pass.
@@ -163,7 +176,7 @@ class ContentFits:
         sized_by = FramePresentation.sized_by(frame)
         if sized_by == "neither":
             return
-        key = HubScopedKey(frame.hub, frame.frame_id)
+        key = frame.key
         place = PlaceKey.of(key)
         self._sized_by[place] = sized_by
         if FramePresentation.is_content_fit(frame):
