@@ -34,7 +34,7 @@
   urlcolor=SectionBlue,
   citecolor=SectionBlue,
   pdfauthor={Punt Labs},
-  pdftitle={Lux with Rooms: A Workspace for Leading AI Coding Agents},
+  pdftitle={Introducing Lux: A Visual and Voice Workspace for AI Coding Agents},
   pdfsubject={Working Backwards PR/FAQ},
 }
 
@@ -65,7 +65,7 @@
 
 % ── Document version ─────────────────────────────────────────────────────────
 \newcommand{\prfaqversion}[2]{\def\theprfaqmajor{#1}\def\theprfaqminor{#2}}
-\prfaqversion{1}{4}
+\prfaqversion{1}{0}
 
 % ── Header/footer ────────────────────────────────────────────────────────────
 \usepackage{fancyhdr}
@@ -116,7 +116,7 @@
 
 \begin{center}
   {\LARGE\bfseries\color{SectionBlue}
-    Punt Labs Introduces Lux with Rooms} \\[0.8em]
+    Punt Labs Introduces Lux} \\[0.8em]
   {\large\color{AccentGray}
     See what your coding agents are doing, hear what matters, and answer
     the questions only you can decide.}
@@ -124,12 +124,12 @@
 
 \section*{Press Release}
 
-AUSTIN, TX. Punt Labs today introduces Lux with Rooms, a keyboard-first
-workspace for developers who run several AI coding agents. Lux gives each
-body of work a Room and brings the decisions that need a person into
-\textbf{Needs You}. The \textbf{Vox Rooms} audio experience speaks updates
-and questions aloud. Developers can answer by voice or keyboard and get
-back to work without hunting through terminals.
+AUSTIN, TX. Punt Labs today introduces Lux, a keyboard-first visual and
+voice workspace for developers who lead several AI coding agents. Lux
+brings agent terminals, live results, and the decisions that need your
+judgment into one workspace, even when the work runs on different
+machines. You can see how each task is going, hear when an agent needs
+you, and answer without hunting through terminals.
 
 \prsection{Problem}
 
@@ -141,29 +141,29 @@ easier to find, but you still have to read them all.
 
 \prsection{Solution}
 
-A Room puts the terminals, live results, and shared work for one task
-together. Tile a test report beside an agent, float a diff for a closer
-look, or move a frame to another Room without leaving the one you're in.
-Agents can share findings in the Room rather than asking you to pass
-messages between them.
+\textbf{Rooms} organize the workspace by task. A Room holds terminals and
+live, interactive views side by side. Tile a test report next to the
+terminal, open a diff for a closer look, or move a panel to another Room
+from the keyboard. Agents can share findings where the work happens.
 
-The top bar shows how many agents need you and marks the Rooms where
-they're waiting. Open the Needs You strip over your work to review
-questions and permission requests without rearranging your frames.
-When an agent finds two ways to fix a failing migration, read its
-recommendation, open the supporting write-up in the strip, and answer
-from the keyboard. With Vox Rooms, Lux can read the question aloud
-and listen briefly for your reply. Each Room has its own ambient audio.
+\textbf{Needs You} collects questions and permission requests from across
+Rooms. The top bar shows how many agents are waiting and where. If an agent
+finds two ways to fix a failing migration, open the request, read the
+supporting write-up, and answer from the keyboard. With \textbf{Vox Rooms}
+audio, Lux can speak updates or read the question aloud and listen briefly
+for your reply. Each Room can have its own ambient audio.
 
 The screen stays with you; the work runs on machines you choose.
 Run a build or an agent on your AWS compute and see its results and
 hear its questions in Lux. Launch your Lux Display from another desk
-to return to the same work without moving the running jobs.
+to return to the same work without moving the running jobs. Add optional
+\texttt{lux-*} tools when you need a specialized view, such as a single
+report for results from several test runners.
 
 \prsection{Getting Started}
 
 Install Lux from \href{https://github.com/punt-labs/lux}{GitHub}, open the
-Display, and bring two agent sessions into a Room. Ask one for a test report
+Lux window, and bring two agent sessions into a Room. Ask one for a test report
 and the other for a decision you need to make. Open Needs You to answer it,
 or turn on Vox Rooms audio to hear and answer it aloud. Lux is free and
 open source under the MIT license.
@@ -179,10 +179,11 @@ open source under the MIT license.
 \end{faqpair}
 
 \begin{faqpair}{What goes in a Room?}
-  Put the work for one task together: the agent terminals, the test report,
-  a diff, and the notes or results the agents share. Keep a different task
-  in another Room. Use a number key shortcut to switch, and move frames
-  when you want to rearrange the work.
+  A Room is a place for one task. For example, keep a bug fix in one Room
+  and a new feature in another. In each Room, keep agent terminals next to
+  test reports, code changes, and notes you can open without leaving the
+  work. Switch Rooms with a number key shortcut or move panels to
+  rearrange the work.
 \end{faqpair}
 
 \begin{faqpair}{How do I know which agent is waiting for me?}
@@ -196,8 +197,8 @@ open source under the MIT license.
 \end{faqpair}
 
 \begin{faqpair}{Do I have to use voice?}
-  No. You can always read and answer with the keyboard. With listening
-  on, Vox reads a question and opens the microphone briefly after it
+  No. You can always read and answer with the keyboard. With Vox Rooms
+  listening on, Lux reads a question and opens the microphone briefly after it
   finishes speaking, not while it speaks. Say your choice and Lux records
   it as text. Turn listening off and questions still appear on screen.
   You choose whether to hear spoken updates or ambient audio in a Room.
@@ -212,7 +213,7 @@ open source under the MIT license.
 \end{faqpair}
 
 \begin{faqpair}{What happens when I change desks?}
-  Launch the Lux Display where you are. Your Rooms and running work
+  Open the Lux window where you are. Your Rooms and running work
   are there when you reconnect to the machines doing the work. Closing
   the window doesn't end those sessions.
 \end{faqpair}
