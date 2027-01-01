@@ -17,7 +17,7 @@ from __future__ import annotations
 import io
 from typing import TYPE_CHECKING
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 if TYPE_CHECKING:
     from typing import Self
@@ -61,6 +61,30 @@ def _validated_color(label: str, color: object) -> RGB:
     return (color[0], color[1], color[2])
 
 
+def _exact_match_count(image: Image.Image, color: RGB) -> int:
+    """Count the pixels of *image* exactly equal to *color*.
+
+    Everything runs at C level: subtract a solid *color* image from
+    *image* with ``ImageChops.difference``, fold the three difference
+    channels together with ``ImageChops.lighter`` (the per-channel
+    maximum, applied twice over the three channels), and read histogram
+    bucket 0.  A pixel lands in bucket 0 exactly when all three
+    differences are 0 — when it equals *color* exactly; a near-miss
+    differs in at least one channel and never reaches bucket 0.
+
+    Parameters:
+        image: the decoded image, in RGB mode.
+        color: the exact RGB color to count.
+
+    Returns:
+        The number of pixels exactly equal to *color*.
+    """
+    difference = ImageChops.difference(image, Image.new("RGB", image.size, color))
+    red, green, blue = difference.split()
+    worst = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    return worst.histogram()[0]
+
+
 class RoomMarkers:
     """Helper for counting marker pixels in room display screenshots.
 
@@ -84,10 +108,6 @@ class RoomMarkers:
 
     _expected: RGB
     _foreign: RGB
-
-    # Images with at most this many distinct colors are counted from
-    # Pillow's C-level color histogram instead of a per-pixel Python loop.
-    _COLOR_HISTOGRAM_LIMIT = 4096
 
     def __new__(cls, expected: RGB, foreign: RGB) -> Self:
         """Create markers, refusing degenerate or invalid color pairs.
@@ -122,47 +142,6 @@ class RoomMarkers:
         """The RGB colour that must not appear anywhere in the image."""
         return self._foreign
 
-    def _count(self, rgb_img: Image.Image) -> tuple[int, int]:
-        """Count expected and foreign pixels in an already-RGB image.
-
-        Images with at most ``_COLOR_HISTOGRAM_LIMIT`` distinct colors are
-        counted from Pillow's C-level color histogram (``getcolors``);
-        higher-cardinality images fall back to an exact per-pixel loop so
-        the counts never depend on the histogram cap.
-
-        Parameters:
-            rgb_img: the decoded image, already converted to RGB.
-
-        Returns:
-            The ``(expected_count, foreign_count)`` pair.
-        """
-        histogram = rgb_img.getcolors(maxcolors=self._COLOR_HISTOGRAM_LIMIT)
-        if histogram is not None:
-            expected_count = 0
-            foreign_count = 0
-            for count, color in histogram:
-                if color == self._expected:
-                    expected_count = count
-                elif color == self._foreign:
-                    foreign_count = count
-            return expected_count, foreign_count
-
-        # Exact fallback for images with more distinct colors than the
-        # histogram cap: walk the raw RGB bytes three at a time.  ``tobytes``
-        # on an RGB image yields raw R,G,B bytes in row-major order, which
-        # avoids the deprecated ``Image.getdata`` API and keeps the loop
-        # fully typed.
-        raw = rgb_img.tobytes()
-        expected_count = 0
-        foreign_count = 0
-        for offset in range(0, len(raw), 3):
-            pixel = (raw[offset], raw[offset + 1], raw[offset + 2])
-            if pixel == self._expected:
-                expected_count += 1
-            elif pixel == self._foreign:
-                foreign_count += 1
-        return expected_count, foreign_count
-
     def assert_only_expected(self, png: bytes) -> None:
         """Decode *png* and assert ``expected > 0`` and ``foreign == 0``.
 
@@ -178,7 +157,8 @@ class RoomMarkers:
         with Image.open(io.BytesIO(png)) as img:
             # Work in RGB so we ignore alpha channel differences.
             rgb_img = img.convert("RGB")
-        expected_count, foreign_count = self._count(rgb_img)
+        expected_count = _exact_match_count(rgb_img, self._expected)
+        foreign_count = _exact_match_count(rgb_img, self._foreign)
 
         if expected_count == 0 or foreign_count > 0:
             raise AssertionError(f"expected={expected_count} foreign={foreign_count}")

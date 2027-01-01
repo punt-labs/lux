@@ -242,12 +242,11 @@ def _split_rows(
     return [[left] * half + [right] * half for _ in range(SPLIT_HEIGHT)]
 
 
-# Pixel-count/color-cardinality knobs for the counting tests.
-COLOR_CAP = 4096
-# 64x64 = 4096 pixels: exactly COLOR_CAP distinct colors.
-CAP_WIDTH = 64
-CAP_HEIGHT = 64
-# 65x64 = 4160 pixels: more than COLOR_CAP distinct colors.
+# Grid sizes for the color-cardinality tests.
+# 64x64 = 4096 pixels: exactly 4096 distinct colors.
+GRID_WIDTH = 64
+GRID_HEIGHT = 64
+# 65x64 = 4160 pixels: more than 4096 distinct colors.
 HIGH_WIDTH = 65
 HIGH_HEIGHT = 64
 
@@ -274,7 +273,7 @@ def _high_cardinality_rows(
     *with_foreign_corner* is true, the last pixel — decoded bottom-right,
     the end of the first raw row, since the buffer is bottom-row-first —
     is FOREIGN blue.  Every other pixel is a distinct fill color, so the
-    picture always holds more than COLOR_CAP distinct colors.
+    picture always holds more than 4096 distinct colors.
     """
     total = HIGH_WIDTH * HIGH_HEIGHT
     pixels: list[tuple[int, int, int]] = []
@@ -310,24 +309,24 @@ def test_scaled_half_contaminated_reports_scaling_error_first() -> None:
 
 
 def test_4096_color_capture_counts_marker_and_foreign() -> None:
-    """Exactly COLOR_CAP distinct colors; marker first, foreign last.
+    """Exactly 4096 distinct colors; marker first, foreign last.
 
     The first pixel is swapped to MARKER gold and the last to FOREIGN
-    blue, so the decoded picture holds exactly COLOR_CAP distinct colors
-    and the counts come out exactly expected=1 foreign=1.
+    blue, so the decoded picture holds exactly 4096 distinct colors and
+    the counts come out exactly expected=1 foreign=1.
     """
-    total = CAP_WIDTH * CAP_HEIGHT
+    total = GRID_WIDTH * GRID_HEIGHT
     pixels = bytearray(_distinct_pixels(total))
     # Swap two gradient colors for marker/foreign; distinct count unchanged.
     pixels[0:4] = bytes((*MARKER, 255))
     pixels[(total - 1) * 4 :] = bytes((*FOREIGN, 255))
-    frame = RawFrame(width=CAP_WIDTH, height=CAP_HEIGHT, pixels=bytes(pixels))
+    frame = RawFrame(width=GRID_WIDTH, height=GRID_HEIGHT, pixels=bytes(pixels))
     shot = frame.screenshot()
     with Image.open(io.BytesIO(shot.data)) as img:
         distinct = {
-            img.getpixel((x, y)) for x in range(CAP_WIDTH) for y in range(CAP_HEIGHT)
+            img.getpixel((x, y)) for x in range(GRID_WIDTH) for y in range(GRID_HEIGHT)
         }
-    assert len(distinct) == COLOR_CAP
+    assert len(distinct) == 4096
     with pytest.raises(AssertionError, match=r"expected=1 foreign=1"):
         MARKERS.assert_only_expected(shot.data)
 
@@ -337,8 +336,8 @@ def test_4160_color_capture_corner_marker_and_foreign_reports_counts() -> None:
 
     Both positions are verified in the decoded PNG — the bottom-right
     pixel is the end of the first raw row, since the buffer is
-    bottom-row-first — the picture holds more than COLOR_CAP distinct
-    colors, and the counts come out exactly expected=1 foreign=1.
+    bottom-row-first — the picture holds more than 4096 distinct colors,
+    and the counts come out exactly expected=1 foreign=1.
     """
     rows = _high_cardinality_rows(with_foreign_corner=True)
     frame = RawFrame(width=HIGH_WIDTH, height=HIGH_HEIGHT, pixels=_frame_bytes(rows))
@@ -349,7 +348,7 @@ def test_4160_color_capture_corner_marker_and_foreign_reports_counts() -> None:
         distinct = {
             img.getpixel((x, y)) for x in range(HIGH_WIDTH) for y in range(HIGH_HEIGHT)
         }
-    assert len(distinct) > COLOR_CAP
+    assert len(distinct) > 4096
     with pytest.raises(AssertionError, match=r"expected=1 foreign=1"):
         MARKERS.assert_only_expected(shot.data)
 
@@ -364,5 +363,5 @@ def test_4160_color_clean_capture_with_marker_passes() -> None:
         distinct = {
             img.getpixel((x, y)) for x in range(HIGH_WIDTH) for y in range(HIGH_HEIGHT)
         }
-    assert len(distinct) > COLOR_CAP
+    assert len(distinct) > 4096
     MARKERS.assert_only_expected(shot.data)
