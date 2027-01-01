@@ -3,7 +3,7 @@
 Companion to `docs/specs/hub_replicator.tex`. Derives the test partitions (Test
 Template Framework style) from the Z operation schemas, then maps them against
 the tests that cover them, exactly as `docs/specs/display_lifecycle_coverage.md` maps
-its spec to `tests/display/test_socket_server.py` and
+its spec to `tests/display/connection/test_socket_binder.py` and
 `tests/service/test_display_paths.py`. The worker, its dirty signal, and the
 store lock are covered by `tests/wire/model/test_hub_replicator.py`,
 `tests/wire/model/test_dirty_signal.py`, and

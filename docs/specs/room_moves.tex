@@ -1,0 +1,176 @@
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\begin{document}
+\title{Lux Rooms: placement and shared notes across two Hubs}
+\author{Optional stress case for Room access}
+\date{}
+\maketitle
+This stress case allows two writers for the same object. Ordinary moves
+go to one frame's Hub. This check does not require a replicated register
+for single-writer placements. For competing writes, use the state-based
+last-writer-wins register of Shapiro, Pregui\c ca,
+Baquero and Zawirski, \emph{A comprehensive study of Convergent and
+Commutative Replicated Data Types}, INRIA RR-7506, section 3.2.1,
+specification 8. Use Lamport's logical ordering (\emph{Time, Clocks,
+and the Ordering of Events in a Distributed System}, 1978).
+
+Each object has one placement. A move or docking writes a value with a
+unique timestamp (logical counter, stable Hub ID). A local write increments
+the largest counter observed for this object. Merge takes the larger pair
+in lexicographic order. Persist the counter and identity across restarts.
+Docking writes an explicit absence so an old move cannot undo it.
+
+\textbf{Trade-off.} No Hub waits for another. Merging in either order or
+repeating delivery yields the same answer. One concurrent intent loses:
+the winning move may have occurred earlier by wall time. A higher counter
+can favor a busier writer and equal counters favor the higher ID. A user
+who sees the result can supersede it with one ordinary move. The separate
+history keeps both moves. Independent blackboard entries have different
+identities and must never compete for this single value.
+
+\begin{zed}
+  PLACE ::= blue | gold | absent
+\end{zed}
+\begin{zed}
+  LINK ::= split | catchingUp | linked
+\end{zed}
+\begin{zed}
+  HUB ::= pembroke | okinos
+\end{zed}
+\begin{zed}
+  NOTE == HUB \cross PLACE
+\end{zed}
+The two Hubs hold stamps $p$ and $q$. Encode a pair as twice the counter
+plus 0 or 1. Zero is the initial absence. The history is a test observer,
+inaccessible to the Hubs. Bound each counter to two ticks. The value at
+a stamp is immutable. Each Hub reads only its local value.
+\begin{schema}{Moves}
+  p, q : 0 \upto 5 \\
+  history : (0 \upto 5) \pfun PLACE \\
+  link : LINK \\ repaired : 0 \upto 1 \\
+  leftLog, rightLog : \power NOTE \\
+  error : 0 \upto 1
+\where
+  p \in \dom history \land q \in \dom history
+\end{schema}
+\begin{schema}{Init}
+  Moves'
+\where
+  p' = 0 \land q' = 0 \land link' = linked \\
+  history' = \{0 \mapsto absent\} \land repaired' = 1 \\
+  leftLog' = \emptyset \land rightLog' = \emptyset \land error' = 0
+\end{schema}
+\begin{schema}{MoveP}
+  \Delta Moves \\ dest? : PLACE
+\where
+  repaired' = 0 \\
+  p < 4 \land p' = 2 * ((p \div 2) + 1) \\
+  history' = history \cup \{p' \mapsto dest?\} \\
+  q' = q \land link' = link \\
+  leftLog' = leftLog \land rightLog' = rightLog \land error' = error
+\end{schema}
+\begin{schema}{MoveQ}
+  \Delta Moves \\ dest? : PLACE
+\where
+  repaired' = 0 \\
+  q < 4 \land q' = 2 * ((q \div 2) + 1) + 1 \\
+  history' = history \cup \{q' \mapsto dest?\} \\
+  p' = p \land link' = link \\
+  leftLog' = leftLog \land rightLog' = rightLog \land error' = error
+\end{schema}
+\begin{schema}{Partition}
+  \Delta Moves
+\where
+  link \neq split \land link' = split \land repaired' = 0 \\
+  leftLog' = leftLog \land rightLog' = rightLog \land error' = error \\
+  p' = p \land q' = q \land history' = history
+\end{schema}
+\begin{schema}{Reconnect}
+  \Delta Moves
+\where
+  link = split \land link' = catchingUp \land repaired' = 0 \\
+  leftLog' = leftLog \land rightLog' = rightLog \land error' = error \\
+  p' = p \land q' = q \land history' = history
+\end{schema}
+Gossip may deliver any previously emitted stamp, including duplicates
+and delayed messages. A full exchange represents a completed round of
+repair without an intervening write. Reconnection alone implies no such
+exchange. Readers must see a warning during a split and while catching up.
+\begin{schema}{DeliverP}
+  \Delta Moves \\ stamp? : 0 \upto 5
+\where
+  link \neq split \land stamp? \in \dom history \\
+  leftLog' = leftLog \land rightLog' = rightLog \land error' = error \\
+  repaired' = repaired \\
+  p' = \IF stamp? > p \THEN stamp? \ELSE p \\
+  q' = q \land history' = history \land link' = link
+\end{schema}
+\begin{schema}{DeliverQ}
+  \Delta Moves \\ stamp? : 0 \upto 5
+\where
+  link \neq split \land stamp? \in \dom history \\
+  leftLog' = leftLog \land rightLog' = rightLog \land error' = error \\
+  repaired' = repaired \\
+  q' = \IF stamp? > q \THEN stamp? \ELSE q \\
+  p' = p \land history' = history \land link' = link
+\end{schema}
+\begin{schema}{Exchange}
+  \Delta Moves
+\where
+  repaired' = 1 \\
+  link \neq split \land link' = linked \land history' = history \\
+  leftLog' = leftLog \cup rightLog \land rightLog' = leftLog' \\
+  error' = \IF leftLog \subseteq leftLog' \land rightLog \subseteq rightLog'
+  \\ \quad~ \THEN error \ELSE 1 \\
+  p' = \IF q > p \THEN q \ELSE p \\
+  q' = \IF p > q \THEN p \ELSE q
+\end{schema}
+\section{Local membership during a split}
+Each stamp identifies the locally known placement of the same participant.
+Absent corresponds to no seat in the access model. Each Hub contributes
+one immutable note per Room, identified here by origin and Room. Production
+entries require unique IDs per post. This is the grow-only set of Shapiro
+et al., section 3.3.1: union tolerates retries but storage grows and it
+cannot model deletions. Independent notes survive conflicting moves.
+\begin{schema}{Post}
+  \Delta Moves \\ h? : HUB \\ r? : PLACE
+\where
+  r? \neq absent \\
+  r? = (\IF h? = pembroke \THEN history~p \ELSE history~q) \\
+  leftLog' = \IF h? = pembroke \\
+  \quad~ \THEN leftLog \cup \{h? \mapsto r?\} \ELSE leftLog \\
+  rightLog' = \IF h? = okinos \\
+  \quad~ \THEN rightLog \cup \{h? \mapsto r?\} \ELSE rightLog \\
+  error' = \IF (h? = pembroke \land r? = history~p) \\
+  \quad~ \lor (h? = okinos \land r? = history~q) \\
+  \quad~ \THEN error \ELSE 1 \\
+  repaired' = 0 \land link' = link \land history' = history \\
+  p' = p \land q' = q
+\end{schema}
+\begin{schema}{ReadBoard}
+  \Delta Moves \\ h? : HUB \\ r? : PLACE \\
+  notes! : \power NOTE \\ status! : LINK
+\where
+  r? \neq absent \land status! = link \\
+  r? = (\IF h? = pembroke \THEN history~p \ELSE history~q) \\
+  notes! = (\IF h? = pembroke \THEN leftLog \ELSE rightLog) \\
+  \quad~ \rres \{r?\} \\
+  error' = \IF status! = link \land \ran notes! \subseteq \{r?\} \\
+  \quad~ \THEN error \ELSE 1 \\
+  repaired' = repaired \land link' = link \land history' = history \\
+  leftLog' = leftLog \land rightLog' = rightLog \land p' = p \land q' = q
+\end{schema}
+\section{Verification}
+Search for loss of the greatest stamp at both replicas, including
+agreement on a stale placement. After a full exchange, the observer
+$repaired$ also checks agreement through any delayed deliveries until
+a new write or split. The model assumes eventual delivery
+for convergence. It does not prove delivery, detect failures, simulate
+restart or bound the time a reader can observe stale membership.
+\begin{verbatim}
+probcli room_moves.tex -p MAXINT 8 -model_check \
+  -goal 'max({p,q}) /= max(dom(history)) or error=1 or
+    (repaired=1 & (p/=q or leftLog/=rightLog))'
+\end{verbatim}
+\end{document}

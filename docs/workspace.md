@@ -1,10 +1,11 @@
-# Published workspace
+# Python workspace
 
-The root project is `punt-lux`; the other published members are
+The workspace contains five Python distributions, all built with `uv_build`.
+The four release targets are the root project `punt-lux`,
 `packages/punt-lux-client`, `packages/punt-service` and
-`packages/punt-lux-files` (the file browser). All use `uv_build`.
-`packages/punt-lux-test` is the optional `lux-test` applet. It has a separate
-wheel and is not installed by the normal Lux tool install.
+`packages/punt-lux-files` (the file browser).
+`packages/punt-lux-test` is the optional workspace-only `lux-test` applet.
+It has a separate wheel and is not installed by the normal Lux tool install.
 `uv sync --locked --extra display` installs all five editable distributions.
 `make build` builds all five wheels and source distributions
 (`uv build --all-packages`) and runs `twine check` on them. `punt_lux` is a
@@ -33,16 +34,17 @@ closed: synchronize, commit the mirrors, then resume `punt release run` with
 perform the five-manifest version change as one operation. Plugin, installer
 and changelog mirrors remain the shared Phase 2's responsibility.
 
-Release CI uploads artifacts for the four distributions it publishes.
-`punt-lux-test` can be built from the workspace but is not yet published by
-release CI.
-Each index publishes `punt-service`, `punt-lux-client`,
+Release CI uploads artifacts for the four release targets. It does not
+publish `punt-lux-test`.
+The workflow targets `punt-service`, `punt-lux-client`,
 `punt-lux-files` and `punt-lux` in that order, using `testpypi` on TestPyPI and
 `release` on PyPI. Each package needs its own Trusted Publisher on both indexes
 before its first release; without one its publish job fails.
 
 The PyPI service job waits for a TestPyPI install and import of `punt-service`.
 The client and Lux PyPI jobs wait for the full Lux TestPyPI smoke test.
+The Files PyPI job waits for the TestPyPI Files install smoke test and the
+client PyPI publish.
 To recover a partial release, fix the failure and select **Re-run failed jobs**
 on the original Actions run while its build artifacts are still available.
 Successful publish jobs are not rerun.
@@ -55,22 +57,25 @@ required to test the workspace locally.
 
 ## Ratchets
 
-Every ratchet target runs twice. The Lux scan joins `src/punt_lux` and
-`packages/punt-lux-client/src/punt_lux` with `--namespace punt_lux`. The
-`punt-service` distribution, which holds no Lux-specific code, is scanned
-separately with `--namespace punt_service`. Baseline and waiver keys are
-repository-relative paths, and the shared baseline files hold rows for both
-scans.
+The OO, coupling, and suppression checks each scan four source sets:
+
+- `punt_lux`: `src/punt_lux` and `packages/punt-lux-client/src/punt_lux`
+  share one namespace and are scanned together.
+- `punt_service`: `packages/punt-service/src/punt_service`.
+- `punt_lux_files`: `packages/punt-lux-files/src/punt_lux_files`.
+- `punt_lux_test`: `packages/punt-lux-test/src/punt_lux_test`.
+
+Baseline and waiver keys are repository-relative paths.
 
 `make check-oo` requires an improvement on the Lux scan, unless every touched
-file already meets every target. The `punt_service`
-scan runs with `--allow-no-improvement`: it rejects regressions but does not
+file already meets every target. The other three
+scans run with `--allow-no-improvement`: they reject regressions but do not
 demand an improvement.
 
 The suppression tool keeps one snapshot for the repository, not one per
-namespace. `make update-suppressions` writes the Lux snapshot and only checks
-`punt_service`, so it never overwrites that snapshot. Both checks compare live
-source at the Git base, not snapshot totals.
+namespace. `make update-suppressions` writes the Lux snapshot and checks the
+other three source sets without overwriting that snapshot. The suppression
+checks compare live source at the Git base, not snapshot totals.
 
 The development ratchet is pinned to the published `punt-oo-ratchet==0.19.0`
 release from PyPI.

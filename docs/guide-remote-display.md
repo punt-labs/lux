@@ -57,21 +57,22 @@ lux-trust accept --host 192.168.1.20 --ssh user@machine-b
 ```
 
 Use an SSH destination or alias that already works noninteractively. If
-`lux-trust` isn't on that user's remote command path, pass
+`lux-trust` isn't on that user's remote command path or in `~/.local/bin`, pass
 `--remote-bin /path/to/lux-trust`. Make sure B can reach A on the one-time
 enrollment port (`18444` by default) and on the Display TLS port.
 
 For a clean host with SSH already working, install and pair from A in one command:
 
 ```bash
-lux-trust accept --host 192.168.1.20 --ssh user@machine-b --install
+lux-trust accept --host 192.168.1.20 --ssh user@machine-b --install --installer /path/to/matching-install.sh
 ```
 
-This runs the installer from the matching Lux release tag, without a remote
-Display or agent plugins. It reuses an existing `lux-trust`; if only `lux` is
-installed, upgrade explicitly before pairing. For development builds, pass
-`--installer` with a trusted, matching script (an HTTPS URL or a file on A).
-The script runs on B with the SSH user's permissions.
+For development builds, `--installer` must name a trusted, matching script
+(an HTTPS URL or a file on A). On a released build, omit it to use the
+installer from the matching release tag. The script runs on B with the SSH
+user's permissions, without installing a Display or agent plugins. It reuses
+an existing `lux-trust`; if only `lux` is installed, upgrade explicitly before
+pairing.
 
 Approve the Hub name and fingerprint once on A. The CA key stays on A and the
 Hub generates its own key on B. The system SSH client (`/usr/bin/ssh`) runs the
@@ -157,14 +158,15 @@ Then run `lux display restart`. These settings stay through a Lux upgrade.
 lines, with A's address again as the host, and `hub.pem` and `hub.key` as the
 certificate and key. Then run `lux hub restart`.
 
-B's windows now open on A, and `lux display link` on B says `connected`. If either
+B's windows now open on A, and `lux display link` on B reports
+`connected_idle` or `connected_active`. If either
 machine goes away without warning, the other notices within about 35 seconds and
-the link comes back by itself. A shorter pause in the network, such as weak Wi-Fi,
-only delays what is on its way.
+the link comes back by itself. A shorter pause, such as weak Wi-Fi, can delay
+updates without breaking the link. Clicks held during the pause can expire.
 
-On macOS the installed services have no place for these settings yet. Pass the same
-values to `lux display serve` or `luxd-hub` as environment variables, or use the
-tunnel.
+On macOS, the installed services read trust set up through enrollment. For
+manual certificates, pass the same values to `lux display serve` or `luxd-hub`
+as environment variables, or use the tunnel.
 
 **If it does not connect,** read `~/.punt-labs/lux/logs/lux.log` on both machines:
 
