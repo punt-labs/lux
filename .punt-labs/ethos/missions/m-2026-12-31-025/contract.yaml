@@ -1,0 +1,33 @@
+mission_id: m-2026-12-31-025
+status: closed
+type: implement
+created_at: "2026-12-31T23:04:33Z"
+updated_at: "2026-12-31T23:21:13Z"
+closed_at: "2026-12-31T23:21:13Z"
+leader: claude
+worker: pi
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-31T23:04:33Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2911
+write_set:
+    - tests/display/connection/test_room_marker_capture.py
+success_criteria:
+    - Verify exact counts on actual RawFrame encoded PNGs with one corner foreign pixel. Test both positive and negative outcomes, check dimensions and orientation.
+    - Run pytest, mypy, pyright and Ruff. Report branch and SHA.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 30
+current_round: 1
+round_decisions:
+    version: 1
+    entries:
+        - id: 0dd8304e1cddb86af190661558ed477b
+          round: 1
+          created_at: "2026-12-31T23:21:11Z"
+          author: opencode
+          recommendation: stop
+context: Only test code. First commit within 30 minutes. Assigned to pi:tty116 on Okinos via Biff, isolated new branch based on the verified RoomMarkers fix. Use actual RawFrame.screenshot with opaque RGBA. No Display, no mocks, no live services.
