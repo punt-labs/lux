@@ -36,13 +36,15 @@ logger = logging.getLogger(__name__)
 class _Directory:
     """One serialized writer; only committed snapshots go to the outbox."""
 
-    __slots__ = ("_outbox", "_rooms")
+    __slots__ = ("_outbox", "_owners", "_rooms")
+    _owners: dict[str, ClientGeneration]
     _rooms: RoomsFile
     _outbox: Outbox
 
     def __new__(cls, outbox: Outbox) -> Self:
         self = super().__new__(cls)
         self._rooms = RoomsFile.at_home()
+        self._owners = {}
         self._outbox = outbox
         return self
 
@@ -61,14 +63,31 @@ class _Directory:
         if layout != declaration.layout_id:
             raise ValueError("wrong Display layout")
         membership = MeshMembership(self._rooms.path.parent, declaration.layout_id)
+        self._retain_owners(listeners)
+        node = declaration.peer.instance_id
+        if node in self._owners and self._owners[node] != generation:
+            raise ValueError("store already represented by a live Hub")
         old = membership.revision
         roster = membership.apply(declaration)
+        if declaration.action == "join":
+            self._owners[node] = generation
         message = MeshRosterMessage(roster)
-        for target, recipient in listeners.items():
-            if not membership.consents(recipient):
+        for target in self._owners.values():
+            if not membership.consents(listeners[target]):
                 continue
             if roster.revision != old or target == generation:
                 self._outbox.post(Reply(target, message))
+
+    def _retain_owners(
+        self, listeners: dict[ClientGeneration, MeshDeclaration]
+    ) -> None:
+        """Release disconnected generations without removing their durable entries."""
+        self._owners = {
+            node: generation
+            for node, generation in self._owners.items()
+            if generation in listeners
+            and listeners[generation].peer.instance_id == node
+        }
 
 
 @final

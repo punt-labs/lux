@@ -94,6 +94,45 @@ def _declare(sock: socket.socket, peer: MeshPeer, seq: int = 1) -> None:
 
 
 @pytest.mark.integration
+def test_second_live_process_cannot_claim_same_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    RoomsFile.at_home().write({"layout_id": "workspace"})
+    material = MtlsMaterial(tmp_path)
+    listener = LoopbackListener.serving(material.server_context())
+    peer = MeshPeer("a" * 32, "shared.example", "127.0.0.1", 8444)
+    with (
+        ServedDisplay(PeerHandler.standard(DisplayLog()), cross_host=listener),
+        ExitStack() as clients,
+    ):
+        context = material.trusted_client_context(peer.hostname)
+        context.check_hostname = True
+        for pid in (42, 43):
+            raw = socket.create_connection(("127.0.0.1", listener.port), timeout=4)
+            sock = clients.enter_context(
+                context.wrap_socket(raw, server_hostname="display.example.com")
+            )
+            assert isinstance(_read(sock), ReadyMessage)
+            send_message(
+                sock,
+                ConnectMessage(
+                    "hub",
+                    "hub",
+                    HubId(peer.hostname, pid).wire_token,
+                    hub_instance_id=peer.instance_id,
+                    mesh=MeshDeclaration("join", peer, "workspace", 1),
+                ),
+                1,
+            )
+            assert _read(sock) == AcceptedMessage(seq=1)
+            if pid == 42:
+                assert isinstance(_read(sock), MeshRosterMessage)
+            else:
+                assert _read(sock) == MeshRefused("registration")
+
+
+@pytest.mark.integration
 def test_three_tls_hubs_absence_restart_and_withdrawal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
