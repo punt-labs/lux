@@ -8,6 +8,7 @@ import pytest
 
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.replica import PopupLedger, SceneReplica
+from punt_lux.display.settings.rooms_content import RoomsContent
 from punt_lux.display.settings.rooms_file import RoomsFile
 from punt_lux.display.theme.lux_theme import LuxTheme
 from punt_lux.display.tiled_frames import TiledFrames
@@ -104,6 +105,33 @@ class _Display:
             )
             assert accepted == bool(placement.layout_id)
         self.events.clear()
+
+
+def test_first_paint_confirms_inherited_room_before_notifying_hub(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "rooms.json"
+    desk = _Display(path)
+    one = desk.layout.rooms.current.id
+    desk.show(_PANEL, room=one)
+    assert desk.events[0].value["room"] == one
+    assert desk.events[0].value["layout_id"] == RoomsFile(path).read()["layout_id"]
+    saved = RoomsContent.from_dict(RoomsFile(path).read())
+    assert any(p.place.frame == _PANEL and p.room == one for p in saved.layout.places)
+
+
+def test_failed_first_paint_save_withholds_room(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk = _Display(tmp_path / "rooms.json")
+
+    def fail(_file: RoomsFile, _data: object) -> None:
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(RoomsFile, "write", fail)
+    desk.show(_PANEL, room=desk.layout.rooms.current.id)
+    assert not desk.events[0].value["layout_id"]
+    assert desk.errors
 
 
 def test_late_blank_cannot_remove_a_reopened_frame(tmp_path: Path) -> None:

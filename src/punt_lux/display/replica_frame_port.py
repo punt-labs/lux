@@ -45,13 +45,14 @@ class ReplicaFramePort(FramePort):
         cls,
         scenes: SceneReplica,
         emit: Callable[[RemoteEventHandlerInvocation], None],
+        save_arrival: Callable[[], None],
     ) -> Self:
         """Build a port over ``scenes``; ``emit`` queues an event for the Hub."""
         self = super().__new__(cls)
         self._scenes = scenes
         self._emit = emit
         self._acceptance = KeyboardAcceptance()
-        self._updates = RoomUpdates(scenes, emit)
+        self._updates = RoomUpdates(scenes, emit, save_arrival)
         return self
 
     def layout(self, tiling: Choice[bool] | None) -> TileLayout:

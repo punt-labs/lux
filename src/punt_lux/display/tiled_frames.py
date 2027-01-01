@@ -82,7 +82,7 @@ class TiledFrames:
     ) -> Self:
         """Build the layout over ``scenes``; ``emit`` queues a frame end for the Hub."""
         self = super().__new__(cls)
-        self._layout = ReplicaFramePort(scenes, emit).layout(tiling)
+        self._layout = ReplicaFramePort(scenes, emit, self._save_arrival).layout(tiling)
         self._driver = LayoutDriver(self._layout)
         self._names = TileNames(self._layout)
         self._scenes = scenes
@@ -94,6 +94,9 @@ class TiledFrames:
         self._tile_pending = False
         self._dock = DockBar(scenes, self._layout.unlooked)
         return self
+
+    def _save_arrival(self) -> None:
+        self._kept.save_arrival()
 
     def room_projection(self, ptys: RemotePools, splits: SplitPositions) -> RoomCapture:
         """Build the read-only view of this layout used at swap time."""

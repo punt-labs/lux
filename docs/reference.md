@@ -187,6 +187,13 @@ installer sets up the Hub and Display and also manages the Files service. Each s
 registered with launchd on macOS or systemd on Linux, starts at login, and
 restarts after a crash.
 
+**Restore Room databases offline.** Run `lux hub stop` and confirm the Hub
+is stopped with `lux hub status` before replacing `room-board.db` or
+`publications.db`. Use a consistent SQLite backup. Keep the Hub state directory
+under your account's control (mode `0700`) and use regular files (mode `0600`).
+Run `lux hub start` after the restore. Replacing live database files can lose
+writes or invalidate SQLite locks.
+
 <details>
 <summary>Background service (lux hub)</summary>
 
