@@ -12,7 +12,11 @@ from punt_lux.wire.stream.launcher_changes import (
 )
 from punt_lux.wire.stream.launcher_requests import LauncherListRequest
 from punt_lux.wire.stream.new_request import NewRequest
-from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
+from punt_lux.wire.stream.session_requests import (
+    FolderRequest,
+    KillRequest,
+    ListRequest,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -22,6 +26,7 @@ if TYPE_CHECKING:
     type _Request = (
         ListRequest
         | KillRequest
+        | FolderRequest
         | LauncherListRequest
         | LauncherAddRequest
         | LauncherRemoveRequest
@@ -44,6 +49,7 @@ class RelayedRequest:
         "new": frozenset({"label", "launcher", "token", "cols", "rows"}),
         "ls": frozenset(),
         "kill": frozenset({"session"}),
+        "folder": frozenset({"session"}),
         "launcher_ls": frozenset(),
         "launcher_add": frozenset({"name", "command", "cwd"}),
         "launcher_remove": frozenset({"name"}),
@@ -51,6 +57,7 @@ class RelayedRequest:
     _REQUESTS: ClassVar[dict[str, type[_Request]]] = {
         "ls": ListRequest,
         "kill": KillRequest,
+        "folder": FolderRequest,
         "launcher_ls": LauncherListRequest,
         "launcher_add": LauncherAddRequest,
         "launcher_remove": LauncherRemoveRequest,

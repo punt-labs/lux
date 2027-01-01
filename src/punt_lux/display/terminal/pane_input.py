@@ -8,6 +8,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.terminal.input_hold import InputHold
 from punt_lux.display.terminal.input_pauses import HubInputPauses
+from punt_lux.display.terminal.notice_line import NoticeLine
 from punt_lux.display.terminal.terminal_journal import TerminalJournal
 
 if TYPE_CHECKING:
@@ -114,10 +115,24 @@ class PaneInput:
         """Note keys or a paste read from the user, sent or not."""
         self._pause.typed_at()
 
-    def paint_ready(self, paint_screen: Callable[[Overlay], bool]) -> None:
+    def overlay(self, notice: str) -> Overlay:
+        """Return what is painted over this pane's screen.
+
+        That is its pause line while paused, and ``notice`` while there is one.
+        """
+        return NoticeLine(notice).over(self._paint_pause, lambda: self._pause.is_held)
+
+    @staticmethod
+    def ended_overlay(notice: str) -> Overlay:
+        """Return what is painted over an ended terminal, which pauses nothing."""
+        return NoticeLine(notice).over(lambda _screen, _grid: None, lambda: False)
+
+    def paint_ready(
+        self, paint_screen: Callable[[Overlay], bool], notice: str = ""
+    ) -> None:
         """Paint a ready pane; ``paint_screen`` returns whether it read keys.
 
-        It is given what a pause paints over the screen.
+        It is given what this pane paints over the screen.
 
         Keys read on the first ready frame, or the one after, were typed before
         that frame reached the screen. The chord is taken only while this terminal
@@ -129,7 +144,7 @@ class PaneInput:
         self._is_gated = frame <= self._ready_frame + 1
         if self._is_gated:
             self._pauses.keys.unavailable()
-        if paint_screen(self._paint_pause) and not self._is_gated:
+        if paint_screen(self.overlay(notice)) and not self._is_gated:
             self._offer_resume()
             self._pauses.keys.took()
 

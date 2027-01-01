@@ -47,6 +47,7 @@ class _Library(Protocol):
     GHOSTTY_CELL_WIDE_WIDE: int
     GHOSTTY_CELL_WIDE_SPACER_TAIL: int
     GHOSTTY_CELL_WIDE_SPACER_HEAD: int
+    GHOSTTY_ROW_DATA_HYPERLINK: int
     GHOSTTY_ROW_DATA_WRAP: int
     GHOSTTY_ROW_DATA_WRAP_CONTINUATION: int
 
@@ -136,6 +137,10 @@ class ScreenCells:
     def wraps(self, row: int) -> bool:
         """Return whether the row runs on into the next."""
         return self._row_flag(row, self._library.GHOSTTY_ROW_DATA_WRAP)
+
+    def has_links(self, row: int) -> bool:
+        """Return whether any cell of the row may carry an OSC 8 link."""
+        return self._row_flag(row, self._library.GHOSTTY_ROW_DATA_HYPERLINK)
 
     def continues(self, row: int) -> bool:
         """Return whether the row carries on from the one above."""
