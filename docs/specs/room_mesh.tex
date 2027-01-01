@@ -14,19 +14,20 @@ order. Only $complete$ means Connected for this pair.
   TAG ::= red | blue \\
   DISPLAY ::= present | absent \\
   ROSTER ::= admitted | removed \\
-  PHASE ::= down | comparing | complete \\
+  PHASE ::= down | interrupted | comparing | complete \\
+  ENV ::= active | frozen \\
   EVIDENCE ::= clear | conflict
 \end{zed}
 \begin{schema}{Mesh}
   display : DISPLAY \\ roster : ROSTER \\ phase : PHASE \\
   session, round : TAG \\
   rows, cut, copies, confirmed : \power SIDE \\
-  evidence : EVIDENCE \\ bad : 0 \upto 1
+  evidence : EVIDENCE \\ env : ENV \\ bad : 0 \upto 1
 \end{schema}
 \begin{schema}{Init}
   Mesh'
 \where
-  display' = present \land roster' = admitted \land phase' = down \\
+  display' = present \land roster' = admitted \land phase' = down \land env' = active \\
   session' = red \land round' = red \land evidence' = clear \land bad' = 0 \\
   rows' = \emptyset \land cut' = \emptyset \land copies' = \emptyset \land confirmed' = \emptyset
 \end{schema}
@@ -38,6 +39,7 @@ fresh. The model checks equality, never numeric ordering or wraparound.
   \Delta Mesh
 \where
   display' = \IF display = present \THEN absent \ELSE present \\
+  env = active \land env' = env \\
   roster' = roster \land phase' = phase \\
   session' = session \land round' = round \land confirmed' = confirmed \\
   rows' = rows \land cut' = cut \land copies' = copies \land evidence' = evidence \\
@@ -54,16 +56,18 @@ can restore permission; the Display returning alone changes nothing.
 \begin{schema}{Remove}
   \Delta Mesh
 \where
-  roster = admitted \\
+  roster = admitted \land env = active \land env' = env \\
   roster' = removed \land phase' = down \\
   cut' = \emptyset \land confirmed' = \emptyset \\
   display' = display \land session' = session \land round' = round \\
-  rows' = rows \land copies' = copies \land evidence' = evidence \land bad' = bad
+  rows' = rows \land copies' = copies \land evidence' = evidence \\
+  bad' = \IF rows \subseteq rows' \land copies \subseteq copies' \THEN bad \ELSE 1
 \end{schema}
 \begin{schema}{Reintroduce}
   \Delta Mesh
 \where
   roster = removed \land display = present \land roster' = admitted \\
+  env = active \land env' = env \\
   phase' = phase \land cut' = cut \land confirmed' = confirmed \\
   display' = display \land session' = session \land round' = round \\
   rows' = rows \land copies' = copies \land evidence' = evidence \\
@@ -72,21 +76,24 @@ can restore permission; the Display returning alone changes nothing.
 \begin{schema}{Split}
   \Delta Mesh
 \where
-  phase \neq down \land phase' = down \land roster' = roster \\
+  phase \in \{comparing,complete\} \land phase' = interrupted \land roster' = roster \\
+  env = active \land env' = env \\
   cut' = \emptyset \land confirmed' = \emptyset \\
   display' = display \land session' = session \land round' = round \\
-  rows' = rows \land copies' = copies \land evidence' = evidence \land bad' = bad
+  rows' = rows \land copies' = copies \land evidence' = evidence \\
+  bad' = \IF rows \subseteq rows' \land copies \subseteq copies' \THEN bad \ELSE 1
 \end{schema}
 \begin{schema}{Connect}
   \Delta Mesh
 \where
-  roster = admitted \land phase = down \\
+  roster = admitted \land phase \in \{down,interrupted\} \\
+  env' = env \\
   session' = \IF session = red \THEN blue \ELSE red \\
   round' = red \\
   phase' = comparing \land cut' = rows \land confirmed' = \emptyset \\
   display' = display \land roster' = roster \land evidence' = evidence \\
   rows' = rows \land copies' = copies \\
-  bad' = \IF session' \neq session \land phase = down \THEN bad \ELSE 1
+  bad' = \IF session' \neq session \THEN bad \ELSE 1
 \end{schema}
 \newpage
 \section*{Repair and confirmation}
@@ -98,6 +105,7 @@ receipt of a matching inventory confirmation after that commit.
   \Delta Mesh \\ d? : SIDE
 \where
   d? \notin rows \land rows' = rows \cup \{d?\} \\
+  env = active \land env' = env \\
   phase' = \IF phase = complete \THEN comparing \ELSE phase \\
   cut' = \IF phase = complete \THEN rows' \ELSE cut \\
   round' = \IF phase = complete \THEN (\IF round = red \THEN blue \ELSE red) \ELSE round \\
@@ -109,6 +117,7 @@ receipt of a matching inventory confirmation after that commit.
   \Delta Mesh \\ d? : SIDE \\ s?, t? : TAG
 \where
   phase = comparing \land evidence = clear \land d? \in cut \setminus copies \\
+  env' = env \\
   s? = session \land t? = round \\
   copies' = copies \cup \{d?\} \land confirmed' = confirmed \\
   rows' = rows \land cut' = cut \land phase' = phase \land evidence' = evidence \\
@@ -119,6 +128,7 @@ receipt of a matching inventory confirmation after that commit.
   \Delta Mesh \\ d? : SIDE \\ s?, t? : TAG
 \where
   phase = comparing \land d? \notin confirmed \\
+  env' = env \\
   s? = session \land t? = round \\
   d? \notin cut \setminus copies \\
   confirmed' = confirmed \cup \{d?\} \land copies' = copies \\
@@ -136,6 +146,7 @@ the link so both sides compare again before reporting success.
   \Delta Mesh
 \where
   phase = comparing \land evidence = clear \land evidence' = conflict \\
+  env = active \land env' = env \\
   phase' = phase \land confirmed' = confirmed \land rows' = rows \land copies' = copies \\
   display' = display \land roster' = roster \land cut' = cut \\
   session' = session \land round' = round \land bad' = bad
@@ -144,6 +155,7 @@ the link so both sides compare again before reporting success.
   \Delta Mesh
 \where
   evidence = conflict \land evidence' = clear \land phase' = down \\
+  env' = env \\
   confirmed' = \emptyset \land cut' = \emptyset \land rows' = rows \land copies' = copies \\
   display' = display \land roster' = roster \\
   session' = session \land round' = round \land bad' = bad
@@ -152,6 +164,7 @@ the link so both sides compare again before reporting success.
   \Delta Mesh
 \where
   phase = comparing \land cut \neq rows \land evidence = clear \\
+  env' = env \\
   round' = \IF round = red \THEN blue \ELSE red \\
   cut' = rows \land confirmed' = \emptyset \\
   phase' = phase \land rows' = rows \land copies' = copies \land evidence' = evidence \\
@@ -161,6 +174,7 @@ the link so both sides compare again before reporting success.
   \Delta Mesh
 \where
   phase = comparing \land phase' = complete \\
+  env' = active \\
   confirmed = SIDE \\
   cut = rows \\
   evidence = clear \\
@@ -168,4 +182,36 @@ the link so both sides compare again before reporting success.
   display' = display \land roster' = roster \land evidence' = evidence \\
   session' = session \land round' = round \land bad' = bad
 \end{schema}
+\newpage
+\section*{Deadlock check during repair}
+Freeze is a verification step available at every comparison, including
+after an append or a conflict. It suspends outside events until Finish.
+Repeat can start a fresh round. Restore can resolve a conflict, after
+which Connect must start another comparison. The check assumes that
+administrative restoration is available. It gives no time bound.
+\begin{schema}{Freeze}
+  \Delta Mesh
+\where
+  phase = comparing \land env = active \land env' = frozen \\
+  phase' = phase \land display' = display \land roster' = roster \land evidence' = evidence \\
+  rows' = rows \land copies' = copies \land cut' = cut \land confirmed' = confirmed \\
+  session' = session \land round' = round \land bad' = bad
+\end{schema}
+\section*{What the counterexamples must show}
+Run \verb|scripts/verify_room_mesh_model.sh| from the repository root.
+The verifier checks all operations, including Freeze, in the same state
+space. It also checks deliberately damaged copies of the model.
+\begin{itemize}
+  \item After Split the pair is $interrupted$. A damaged Connect reuses
+  the old identifier only in that phase. The first connection must succeed
+  before the verifier can observe reuse on reconnection.
+  \item Remove and Split compare each durable set before and after the
+  operation. Losing a replica at withdrawal or an original row at a split
+  sets $bad$ even when both inventories would otherwise look consistent.
+  \item A damaged Finish accepts exactly one confirmation. The verifier
+  requires a completed round with one direction still unconfirmed.
+  \item Freeze after an intervening write must allow Repeat. Freeze after
+  a conflict must allow Restore. Removing either operation, or removing
+  Finish, must cause a deadlock.
+\end{itemize}
 \end{document}

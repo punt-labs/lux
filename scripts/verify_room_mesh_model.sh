@@ -19,7 +19,8 @@ fuzz -t mesh.tex > mesh.types
 # can confirm while a row from its snapshot is still missing.
 unsafe='bad=1 or not(copies <: rows) or not(cut <: rows)
  or (roster=removed & phase/=down)
- or (phase=down & (confirmed/={} or cut/={}))
+ or (phase:{down,interrupted} & (confirmed/={} or cut/={}))
+ or (env=frozen & (phase=complete or roster=removed))
  or not((confirmed /\ cut) <: copies)
  or (phase=complete & (confirmed/=SIDE or rows/=cut or copies/=rows or evidence/=clear))'
 
@@ -31,27 +32,50 @@ damage() {
   check_model 4 "$LOG_DIR/$name.tex" "$name" found "$goal"
 }
 
+# Match ordered steps in ProB's counterexample, ignoring state annotations.
+witness() {
+  local log=$1.log
+  shift
+  awk -v steps="$*" '
+    BEGIN { n=split(steps, expected, " "); i=1 }
+    /^ *[0-9]+: / {
+      op=$2
+      if (expected[i] !~ /\(/) sub(/\(.*/, "", op)
+      if (op == expected[i]) i++
+    }
+    END { exit i <= n }
+  ' "$log" || fail "missing witness: $*" "$log"
+}
+
 # Bound each witness to withdrawal (2) followed by a stale join (1).
 # Check both the Display's registration and the receiving Hub's cache.
 cp "$ROOT/docs/specs/room_roster.tex" roster.tex
 fuzz -t roster.tex > roster.types
 damage staleRegistration 's/v? > accepted/v? > 0/' 'bad=1 & choice=2 & accepted=1' roster
-damage staleIntroduction 's/v? > cached/v? > 0/' 'bad=1 & choice=2 & cached=1' roster
-PROB_EXTRA=(-goal 'bad=1 or cached>accepted or accepted>choice')
+damage staleIntroduction 's/v? > cached/v? > 0/' 'bad=1 & choice=2 & cached=1 & issued={1,2}' roster
+witness staleIntroduction 'Register(1)' 'Register(2)' 'Introduce(2)' 'Introduce(1)'
+damage unissued 's/v? \\in issued/v? \\leq accepted/' 'choice=2 & issued={2} & cached=1' roster
+PROB_EXTRA=(-goal 'bad=1 or cached>accepted or accepted>choice or (cached/=0 & cached/:issued)')
 check_model 4 "$LOG_DIR/roster.tex" roster-safety-and-deadlock 'not found'
 grep -q 'ALL OPERATIONS COVERED' roster-safety-and-deadlock.log || fail 'roster coverage' roster-safety-and-deadlock.log
 PROB_EXTRA=()
 
-damage reusedSession "s/session' = .*session = red .*red /session' = session /" 'bad=1'
+damage reusedSession "/schema}{Connect}/,/end{schema}/s/session' = /session' = \\\\IF phase = interrupted \\\\THEN session \\\\ELSE /" 'bad=1'
+witness reusedSession Connect Split Connect
+damage withdrawalLoss "/schema}{Remove}/,/end{schema}/s/copies' = copies/copies' = \\\\emptyset/" 'bad=1'
+witness withdrawalLoss Commit Remove
+damage splitLoss "/schema}{Split}/,/end{schema}/s/rows' = rows/rows' = \\\\emptyset/" 'bad=1'
+witness splitLoss Append Split
 damage displayRevokes "/schema}{ToggleDisplay}/,/end{schema}/s/^  roster' = roster/  roster' = removed/" 'bad=1'
-damage removedDial '/schema}{Connect}/,/end{schema}/s/roster = admitted .*phase = down/phase = down/' 'roster=removed & phase/=down'
+damage removedDial '/schema}{Connect}/,/end{schema}/s/roster = admitted \\land //' 'roster=removed & phase/=down'
 damage delayedStop "/schema}{Remove}/,/end{schema}/s/phase' = down/phase' = \\\\IF display = absent \\\\THEN phase \\\\ELSE down/" 'roster=removed & display=absent & phase/=down'
 damage offlineAdmission '/schema}{Reintroduce}/,/end{schema}/s/display = present \\land //' 'bad=1'
 damage lateAck '/schema}{Acknowledge}/,/end{schema}/s/s? = session .*t? = round/t? = round/' 'bad=1'
 damage oldRound '/schema}{Acknowledge}/,/end{schema}/s/s? = session .*t? = round/s? = session/' 'bad=1'
 damage earlyAck '/^  d? .*notin cut /d' 'not((confirmed /\ cut) <: copies)'
 damage staleCut '/^  cut = rows /d' 'phase=complete & rows/=cut'
-damage oneWay '/^  confirmed = SIDE /d' 'phase=complete & confirmed/=SIDE'
+damage oneWay 's/^  confirmed = SIDE /  \\# confirmed = 1 /' 'phase=complete & card(confirmed)=1'
+witness oneWay Acknowledge Finish
 damage ignoreConflict '/^  evidence = clear /d' 'phase=complete & evidence=conflict'
 
 # The fifth check_model argument disables deadlock detection. Pass the
@@ -60,26 +84,22 @@ PROB_EXTRA=(-goal "$unsafe")
 check_model 4 "$LOG_DIR/mesh.tex" safety-and-deadlock 'not found'
 grep -q 'ALL OPERATIONS COVERED' safety-and-deadlock.log || fail coverage safety-and-deadlock.log
 
-# Also check for a stuck repair when no more environmental events arrive.
-# Keep Restore for conflicts and allow external events after completion.
-awk '
-  /schema}\{(ToggleDisplay|Split|Remove|DetectConflict|Append)}/ { guard=1 }
-  { print }
-  guard && /^\\where/ { print "  phase \\neq comparing \\\\"; guard=0; count++ }
-  END { if (count != 5) exit 1 }
-' mesh.tex > quiet.tex
-fuzz -t quiet.tex > quiet.types
-check_model 4 "$LOG_DIR/quiet.tex" quiet-deadlock 'not found'
-
-# Without Finish, a quiet, fully confirmed pair must deadlock. Require
-# ProB's actual deadlock report, not just a failed process or missing goal.
-sed '/schema}{Finish}/,/end{schema}/d' quiet.tex > stuck.tex
-fuzz -t stuck.tex > stuck.types
-"$PROBCLI" stuck.tex -model_check -p MAXINT 4 > stuck.log 2>&1 || fail 'stuck ProB' stuck.log
-if ! grep -Ei 'deadlock (found|in state)|found deadlock|! *deadlock' stuck.log || [[ $(prob_error_count stuck.log) != 1 ]]; then
-  fail 'expected deadlock without Finish' stuck.log
-fi
-echo 'PASS: deadlock without Finish'
+# Freeze can follow a write or conflict. Removing each way out must now
+# strand a repair, even though the environment can always act before Freeze.
+deadlock() {
+  local name=without$1
+  sed "/schema}{$1}/,/end{schema}/d" mesh.tex > "$name.tex"
+  fuzz -t "$name.tex" > "$name.types"
+  "$PROBCLI" "$name.tex" -model_check -p MAXINT 4 > "$name.log" 2>&1 || fail "$name ProB" "$name.log"
+  if ! grep -q '^! deadlock' "$name.log" || [[ $(prob_error_count "$name.log") != 1 ]]; then
+    fail "expected deadlock without $1" "$name.log"
+  fi
+  witness "$name" "$2" Freeze
+  echo "PASS: deadlock without $1"
+}
+deadlock Finish Connect
+deadlock Repeat Append
+deadlock Restore DetectConflict
 
 trace() {
   local name=$1 refused=${2:-} log="$1.trace.log" step count=0
@@ -106,6 +126,27 @@ trace() {
   fi
   echo "PASS: $name ${refused:+refused $refused}"
 }
+
+trace interruptedWrite <<'TRACE'
+'Connect'
+'Append'(east)
+'Freeze'
+'Repeat'
+'Commit'(east,blue,blue)
+'Acknowledge'(east,blue,blue)
+'Acknowledge'(west,blue,blue)
+'Finish'
+TRACE
+trace interruptedConflict <<'TRACE'
+'Connect'
+'DetectConflict'
+'Freeze'
+'Restore'
+'Connect'
+'Acknowledge'(east,red,red)
+'Acknowledge'(west,red,red)
+'Finish'
+TRACE
 
 trace offlineWithdrawal <<'TRACE'
 'Append'(east)
