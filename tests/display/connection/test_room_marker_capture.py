@@ -215,6 +215,29 @@ def _split_rows(
     return [[left] * half + [right] * half for _ in range(SPLIT_HEIGHT)]
 
 
+# Pixel-count/color-cardinality knobs for the counting fast path.
+COLOR_CAP = 4096
+# 64x64 = 4096 pixels: exactly at the histogram fast-path cap.
+CAP_WIDTH = 64
+CAP_HEIGHT = 64
+# 65x64 = 4160 pixels: above the cap, forcing the exact fallback loop.
+FALLBACK_WIDTH = 65
+FALLBACK_HEIGHT = 64
+
+
+def _distinct_pixels(count: int) -> bytes:
+    """Pack *count* opaque RGBA pixels of distinct colors.
+
+    Pixel *i* gets color ``(i % 256, i // 256, 0)``, distinct for every
+    ``i`` below 65536, so callers control the image's color cardinality
+    exactly.
+    """
+    out = bytearray()
+    for i in range(count):
+        out += bytes((i % 256, i // 256, 0, 255))
+    return bytes(out)
+
+
 def test_scaled_half_contaminated_reports_scaling_error_first() -> None:
     """Half gold/half blue contamination survives scaling; refuse on size first.
 
@@ -234,3 +257,43 @@ def test_scaled_half_contaminated_reports_scaling_error_first() -> None:
     assert (*FOREIGN, 255) in colors
     with pytest.raises(AssertionError, match="scaled"):
         MARKERS.assert_native(shot)
+
+
+def test_at_color_cap_histogram_counts_marker_and_foreign() -> None:
+    """Exactly 4096 distinct colors stay on the histogram fast path.
+
+    64x64 = 4096 pixels of distinct colors; the first becomes the gold
+    marker and the last foreign blue, so the fast path must still report
+    expected=1 foreign=1 exactly.
+    """
+    total = CAP_WIDTH * CAP_HEIGHT
+    pixels = bytearray(_distinct_pixels(total))
+    # Swap two gradient colors for marker/foreign; cardinality stays at the cap.
+    pixels[0:4] = bytes((*MARKER, 255))
+    pixels[(total - 1) * 4 :] = bytes((*FOREIGN, 255))
+    frame = RawFrame(width=CAP_WIDTH, height=CAP_HEIGHT, pixels=bytes(pixels))
+    shot = frame.screenshot()
+    # Prove the fast path was available: the decoded image fits the cap.
+    with Image.open(io.BytesIO(shot.data)) as img:
+        assert img.convert("RGB").getcolors(maxcolors=COLOR_CAP) is not None
+    with pytest.raises(AssertionError, match=r"expected=1 foreign=1"):
+        MARKERS.assert_only_expected(shot.data)
+
+
+def test_over_color_cap_fallback_counts_final_foreign_pixel() -> None:
+    """A >4096-distinct-color image uses the exact fallback loop.
+
+    4160 pixels of distinct colors with the final pixel foreign blue:
+    the histogram declines (over its 4096 cap), and the exact fallback
+    still counts the single foreign pixel in the final position.
+    """
+    total = FALLBACK_WIDTH * FALLBACK_HEIGHT
+    pixels = bytearray(_distinct_pixels(total - 1))
+    pixels += bytes((*FOREIGN, 255))  # the final pixel is foreign
+    frame = RawFrame(width=FALLBACK_WIDTH, height=FALLBACK_HEIGHT, pixels=bytes(pixels))
+    shot = frame.screenshot()
+    # Prove the fallback was required: the decoded image exceeds the cap.
+    with Image.open(io.BytesIO(shot.data)) as img:
+        assert img.convert("RGB").getcolors(maxcolors=COLOR_CAP) is None
+    with pytest.raises(AssertionError, match=r"expected=0 foreign=1"):
+        MARKERS.assert_only_expected(shot.data)
