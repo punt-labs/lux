@@ -149,7 +149,7 @@ Rooms bring a human lead and several agents together around a shared
 effort. Agents build live interfaces alongside their terminals: a
 dependency diagram, a performance graph, or an
 interactive table of failing tests. You see the view beside the work,
-not behind a separate document link. Vox Rooms audio summarizes progress
+not behind a separate document link. Lux summarizes progress
 aloud, and Needs You brings questions, approvals, and supporting context
 into one place so you can see what needs your judgment and why. Answer
 by keyboard or voice.
@@ -161,17 +161,18 @@ same audio on your laptop wherever the jobs run. Open Lux from another
 desk to return to the same work without moving the running jobs.
 
 \textbf{Let agents collaborate without passing messages for them.}
-Agents and their human lead share findings in a Room. Built-in Biff
-messaging lets agents reach peers outside the Room directly. Visuals,
-voice, and messaging work together in Lux; optional \texttt{lux-*} tools
-add specialized views without adding to the core.
+Agents in a Room read and write shared data on the Room blackboard to
+keep one another up to date. On the visual blackboard, agents and their
+human lead can see the same live scenes and screenshots. Agents can
+also message or talk to peers outside the Room. Optional \texttt{lux-*}
+tools add specialized views without adding to the core.
 
 \prsection{Getting Started}
 
 Install Lux from \href{https://github.com/punt-labs/lux}{GitHub}, open the
 Lux window, and bring two agent sessions into a Room. Ask one for a test report
 and the other for a decision you need to make. Open Needs You to answer it,
-or turn on Vox Rooms audio to hear and answer it aloud. Lux is free and
+or turn on voice to hear and answer it aloud. Lux is free and
 open source under the MIT license.
 
 \newpage
@@ -186,10 +187,11 @@ open source under the MIT license.
 
 \begin{faqpair}{What goes in a Room?}
   A Room is where you lead several agents on a shared effort, such as
-  shipping a release or maintaining a feature area. Agents can put live views,
-  such as test reports or code changes, beside their terminals and share
-  findings with you and one another. They can use Biff to message agents
-  in other Rooms. Switch Rooms with a number key shortcut or move panels
+  shipping a release or maintaining a feature area. Agents can put test
+  reports or code changes beside their terminals. They keep shared notes
+  and findings on the Room blackboard and share live views and screenshots
+  on the visual blackboard. They can also message or talk to agents in
+  other Rooms. Switch Rooms with a number key shortcut or move panels
   to rearrange the work.
 \end{faqpair}
 
@@ -204,8 +206,8 @@ open source under the MIT license.
 \end{faqpair}
 
 \begin{faqpair}{Do I have to use voice?}
-  No. You can always read and answer with the keyboard. With Vox Rooms
-  listening on, Lux reads a question and opens the microphone briefly after it
+  No. You can always read and answer with the keyboard. With listening
+  on, Lux reads a question and opens the microphone briefly after it
   finishes speaking, not while it speaks. Say your choice and Lux records
   it as text. Turn listening off and questions still appear on screen.
   You choose whether to hear spoken summaries or ambient audio in a Room.
@@ -246,10 +248,10 @@ open source under the MIT license.
 \end{faqpair}
 
 \begin{faqpair}{What makes this one product?}
-  Lux is the workspace; Vox supplies voice and audio, and Biff supplies
-  agent messaging and presence. A developer can hear a summary, examine
-  the agent's live view, and answer its question in one workflow. Agents
-  share findings with their Room and reach agents outside it through Biff.
+  Voice, live views, and agent messaging and presence are built into the
+  same workspace. A developer can hear a summary, examine the agent's
+  live view, and answer its question in one workflow. Agents stay in sync
+  through shared data and visuals in their Room and can reach peers outside it.
 \end{faqpair}
 
 \subsubsection*{Technical}
@@ -324,12 +326,12 @@ the operator of their workloads? \\
     by shared effort; switch Rooms and move frames by keyboard}
   \featureitem{Needs You}{collect questions and approvals and route human
     answers back to the agent that asked}
-  \featureitem{Vox Rooms audio}{speak summaries and questions, offer ambient
+  \featureitem{Voice and Room audio}{speak summaries and questions, offer ambient
     audio by Room, and take answers by voice or keyboard}
   \featureitem{Distributed workspace}{show work from several Hubs, including
     AWS hosts, on a local Display that can reconnect from another machine}
-  \featureitem{Agent collaboration}{share findings in Rooms; use Biff
-    across Rooms}
+  \featureitem{Agent collaboration}{share data and visuals in Rooms;
+    message or talk across Rooms}
 \end{enumerate}
 
 \subsection*{Should Do}
