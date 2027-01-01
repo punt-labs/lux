@@ -47,17 +47,17 @@ def _stack(kept: str) -> FloatStack:
 
 def test_a_returning_window_takes_its_level_among_those_on_screen() -> None:
     stack = _stack("abc")
-    stack.settle(_places("ac"))
+    stack.restack(_places("ac"))
 
     # ImGui puts the window that returned in front.
-    assert _names(stack.settle(_places("acb"))) == "abc"
+    assert _names(stack.restack(_places("acb"))) == "abc"
 
 
 def test_a_window_raised_on_screen_passes_the_ones_that_are_away() -> None:
     stack = _stack("abxc")
-    stack.settle(_places("abc"))
+    stack.restack(_places("abc"))
 
-    stack.settle(_places("bca"))
+    stack.restack(_places("bca"))
 
     assert _names(stack.order) == "bxca"
 
@@ -65,26 +65,26 @@ def test_a_window_raised_on_screen_passes_the_ones_that_are_away() -> None:
 def test_a_new_window_goes_in_front_of_those_away() -> None:
     stack = _stack("ab")
 
-    stack.settle(_places("an"))
+    stack.restack(_places("an"))
 
     assert _names(stack.order) == "abn"
 
 
 def test_a_window_with_no_level_stays_behind_the_one_it_is_seen_behind() -> None:
     stack = _stack("ab")
-    stack.settle(_places("ab"))
+    stack.restack(_places("ab"))
 
-    stack.settle(_places("nab"))
+    stack.restack(_places("nab"))
 
     assert _names(stack.order) == "nab"
 
 
 def test_a_window_picked_while_away_returns_in_front() -> None:
     stack = _stack("abc")
-    stack.settle(_places("bc"))
+    stack.restack(_places("bc"))
     stack.lift(_frame("a"))
 
-    assert _names(stack.settle(_places("bca"))) == "bca"
+    assert _names(stack.restack(_places("bca"))) == "bca"
 
 
 def test_lifting_a_window_with_no_level_keeps_nothing() -> None:
@@ -107,7 +107,7 @@ def test_the_backmost_levels_go_first_beyond_the_limit() -> None:
     stack = FloatStack()
     places = [PlaceKey.of(_frame(f"f{n:03}")) for n in range(130)]
 
-    stack.settle(places)
+    stack.restack(places)
 
     assert stack.order == tuple(places[2:])
 

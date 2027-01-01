@@ -71,7 +71,7 @@ class FloatStack:
             self._standing -= {place}
             self._settled = []
 
-    def settle(self, painted: Sequence[PlaceKey]) -> list[PlaceKey]:
+    def restack(self, painted: Sequence[PlaceKey]) -> list[PlaceKey]:
         """Take in this pass's windows, back to front; return the order they want."""
         if painted == self._settled:
             return self._settled  # every pass but the few that change something

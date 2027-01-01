@@ -76,7 +76,7 @@ class FloatWindows:
         """
         windows = {PlaceKey.of(key): window for _, key, window in floats}
         found = list(windows)
-        wanted = self._stack.settle(found)
+        wanted = self._stack.restack(found)
         if wanted == found:
             return False
         self._apply(imgui, [windows[p] for p in wanted], windows[found[-1]])
