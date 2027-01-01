@@ -261,3 +261,30 @@ def test_enroll_remote_hub_live_and_reconnect_after_restart(
             settings = _settings(monkeypatch, directory, "hub")
             assert (settings.host, settings.port) == (address, port)
             _connect(restarted, listener, settings, hostname, address)
+
+
+def test_pairing_leaves_an_unenrolled_display_machine_on_its_local_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not _BINARY.exists():
+        pytest.skip("run make go-build to exercise pairing without loopback trust")
+    port = _shared_port()
+    for name in os.environ.copy():
+        if name.startswith("LUX_DISPLAY_TLS_"):
+            monkeypatch.delenv(name)
+    host_a_dir, host_b_dir = tmp_path / "host-a", tmp_path / "host-b"
+    _trust("init", "--dir", str(host_a_dir), "--host", _REMOTE)
+
+    _enroll(host_a_dir, host_b_dir, port)
+
+    assert not (host_a_dir / "loopback.json").exists()
+    assert not (host_a_dir / "hub.key").exists()
+    monkeypatch.setenv("LUX_TRUST_DIR", str(host_a_dir))
+    parser = argparse.ArgumentParser()
+    DisplayTlsSettings.add_arguments(parser)
+    assert DisplayTlsSettings.from_args(parser.parse_args([]), role="hub") is None
+
+    with ExitStack() as live:
+        listener = _display(live, monkeypatch, host_a_dir)
+        settings = _settings(monkeypatch, host_b_dir, "hub")
+        _connect(live, listener, settings, _REMOTE_HUB, _REMOTE)

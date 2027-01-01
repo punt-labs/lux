@@ -263,6 +263,9 @@
 
 ### Fixed
 
+- Pairing another machine with `lux-trust accept` no longer stops the Display
+  machine's own Hub from starting. A Hub that was never paired keeps its local
+  connection to the Display; a paired Hub with a missing key still reports it.
 - Starting or stopping a second terminal service or a second Hub under your
   account no longer closes your terminal windows. A second Hub on another port
   leaves the running Hub's port file alone, while your installed Hub, on port

@@ -13687,7 +13687,9 @@ provisions loopback mTLS on first install with `lux-trust local`.
 settings first; without those it can load saved enrollment for the daemon's
 role. The legacy Unix path remains for setups without direct TLS configuration.
 An enrolled Hub does not switch to a local socket when its configured Display
-is unreachable.
+is unreachable. The Display's machine, paired without loopback enrollment,
+holds `display.key` and no `hub.key`; its Hub was never enrolled and uses the
+local socket, because `display.json` there is the Display's listening address.
 
 **Published compatibility.** The pinned published installer documented in
 the [LAN setup guide](docs/setup-lan-ssh.md) still supports SSH forwarding of
