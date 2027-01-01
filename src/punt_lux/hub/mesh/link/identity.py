@@ -76,7 +76,7 @@ class Peer:
             raise ValueError("private numeric address required")
         if type(self.port) is not int or not 0 < self.port < 65536:
             raise ValueError("invalid mesh port")
-        if not re.fullmatch("[A-Za-z0-9_-]{1,128}", self.instance_id):
+        if not re.fullmatch("[0-9a-f]{32}", self.instance_id):
             raise ValueError("invalid store ID")
         self._validate_name()
 

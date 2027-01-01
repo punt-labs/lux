@@ -34,11 +34,18 @@ class Admission:
             or not 0 <= revision < 2**63
         ):
             raise ValueError("invalid Room roster")
-        if len(peers) > 64 or len({p.instance_id for p in peers}) != len(peers):
+        return type(self)(self.local, layout_id, revision, self._pins(peers))
+
+    @staticmethod
+    def _pins(peers: Sequence[Introduction]) -> tuple[Peer, ...]:
+        if len(peers) > 64:
+            raise ValueError("oversized Room roster")
+        pins = tuple(Peer.pin(p) for p in peers)
+        if len({p.instance_id for p in pins}) != len(pins):
             raise ValueError("invalid roster size or duplicate store")
-        return type(self)(
-            self.local, layout_id, revision, tuple(Peer.pin(p) for p in peers)
-        )
+        if len({(p.hostname, p.port) for p in pins}) != len(pins):
+            raise ValueError("duplicate Room listener")
+        return pins
 
     def _hello(self, target: Peer) -> RoomHello:
         return RoomHello(
@@ -70,7 +77,6 @@ class Admission:
             expiry = channel.verify(peer)
             own = self._hello(peer)
             await channel.write(own.encode())
-            nonce = remote.nonce + own.nonce
         else:
             expiry = channel.verify(target)
             own = self._hello(target)
@@ -79,8 +85,13 @@ class Admission:
             peer = self._identify(remote)
             if peer != target or peer.instance_id <= self.local.instance_id:
                 raise ValueError("unexpected Room listener")
-            nonce = own.nonce + remote.nonce
-        return RoomSession(self.local, peer, remote, nonce, channel, expiry)
+        return RoomSession(self.local, peer, remote, own, channel, expiry)
+
+    def inbound_limit(self) -> int:
+        """Reserve one of four handshake slots if this store has a dial duty."""
+        if any(peer.instance_id > self.local.instance_id for peer in self.peers):
+            return 3
+        return 4
 
     @staticmethod
     async def confirm(channel: Channel, session: RoomSession) -> None:

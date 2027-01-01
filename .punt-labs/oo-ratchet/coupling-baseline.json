@@ -9040,8 +9040,8 @@
     "efferent_coupling": 4.0,
     "public_names": 4.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.019,
-    "avg_lcom": 0.019
+    "max_lcom": 0.075,
+    "avg_lcom": 0.075
   },
   "src/punt_lux/hub/mesh/link/admission.py": {
     "efferent_coupling": 4.0,

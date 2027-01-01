@@ -22,7 +22,7 @@ class RoomSession:
     local: Peer
     peer: Peer
     hello: RoomHello
-    session_id: str
+    local_hello: RoomHello
     _channel: Channel
     _expiry: float
     _retired: asyncio.Event = field(default_factory=asyncio.Event, init=False)
@@ -30,6 +30,13 @@ class RoomSession:
     _inbox: asyncio.Queue[bytes] = field(
         default_factory=lambda: asyncio.Queue(1), init=False
     )
+
+    @property
+    def session_id(self) -> str:
+        """Return both fresh nonces in dialer-first order on both ends."""
+        if self.outbound:
+            return self.local_hello.nonce + self.hello.nonce
+        return self.hello.nonce + self.local_hello.nonce
 
     @property
     def outbound(self) -> bool:

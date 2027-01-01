@@ -32,6 +32,7 @@ class RoomMesh:
     _tasks: set[asyncio.Task[None]]
     _workers: dict[asyncio.Task[None], Peer]
     _slots: asyncio.Semaphore
+    _inbound: int
     _closed: bool
 
     def __new__(
@@ -49,6 +50,7 @@ class RoomMesh:
         self._tasks = set()
         self._workers = {}
         self._slots = asyncio.Semaphore(4)
+        self._inbound = 0
         self._closed = False
         return self
 
@@ -161,9 +163,10 @@ class RoomMesh:
         task.add_done_callback(release)
 
     async def _accept(self, sock: socket.socket) -> None:
-        if self._slots.locked():
+        if self._slots.locked() or self._inbound >= self._roster.inbound_limit():
             return
         await self._slots.acquire()
+        self._inbound += 1
         try:
             await self._run(sock, None)
         except _FAILURES as exc:
@@ -194,8 +197,21 @@ class RoomMesh:
                     cleanup.callback(self._release, session)
                     await roster.confirm(channel, session)
             finally:
+                if target is None:
+                    self._inbound -= 1
                 self._slots.release()
-            await session.serve(self._handler)
+            await session.serve(self._dispatch)
+
+    async def _dispatch(self, session: RoomSession) -> None:
+        try:
+            await self._handler(session)
+        except _FAILURES:
+            raise
+        except Exception as exc:
+            _log.error(
+                "Room application failed (%s); retiring session", type(exc).__name__
+            )
+            raise ConnectionError("Room application failed") from exc
 
     def _reserve(self, roster: Admission, session: RoomSession) -> None:
         if roster is not self._roster or self._closed or session.peer in self._sessions:

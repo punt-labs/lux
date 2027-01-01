@@ -21,7 +21,7 @@ def _node(
 ) -> tuple[Peer, MeshCredentials]:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        peer = Peer(name, name + ".example", *probe.getsockname())
+        peer = Peer(name * 32, name + ".example", *probe.getsockname())
     key, leaf = ca.issue_leaf(peer.hostname)
     paths = MeshCredentials(root / "ca", root / name, root / (name + ".key"))
     key.save(paths.key)
@@ -49,10 +49,15 @@ def test_three_hubs(tmp_path: Path) -> None:
                 hub.update("layout", 1, peers)
             sessions = dict([await received.get() for _ in range(6)])
             assert {(s.local.instance_id, s.peer.instance_id) for s in sessions} == {
-                (a, b) for a in "abc" for b in "abc" if a != b
+                (a * 32, b * 32) for a in "abc" for b in "abc" if a != b
             }
             for session, body in sessions.items():
                 assert body == session.peer.instance_id.encode()
+                assert session.local_hello == next(
+                    other.hello
+                    for other in sessions
+                    if other is not session and other.session_id == session.session_id
+                )
                 assert session.outbound == (
                     session.local.instance_id < session.peer.instance_id
                 )
@@ -75,7 +80,7 @@ def test_three_hubs(tmp_path: Path) -> None:
 
 
 def test_private_only() -> None:
-    local = Peer("one", "one.example", "127.0.0.1", 1234)
+    local = Peer("a" * 32, "one.example", "127.0.0.1", 1234)
     for host in (socket.inet_ntoa(bytes(4)), "::", "8.8.8.8", "localhost", "224.0.0.1"):
         with pytest.raises(ValueError):
             replace(local, host=host)
@@ -107,7 +112,8 @@ def test_opt_out_and_roster_bounds(tmp_path: Path) -> None:
 
 
 @pytest.mark.integration
-def test_withdraw_during_hello(tmp_path: Path) -> None:
+@pytest.mark.parametrize("capacity", [3, 4])
+def test_withdraw_during_hello(tmp_path: Path, capacity: int) -> None:
     ca = CertificateAuthority.create()
     (tmp_path / "ca").write_bytes(ca.certificate_pem())
     a, client = _node(tmp_path, ca, "a")
@@ -119,23 +125,26 @@ def test_withdraw_during_hello(tmp_path: Path) -> None:
 
     async def run() -> None:
         hub = RoomMesh(b, server, hold)
-        hub.update("layout", 1, [a, b])
+        peers = [a, b]
+        if capacity == 3:
+            peers.append(_node(tmp_path, ca, "c")[0])
+        hub.update("layout", 1, peers)
         await asyncio.sleep(0)
         context, _ = client.load(a, outbound=True)
         sockets: list[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = []
         try:
-            for _index in range(4):
+            for _index in range(capacity):
                 pair = await asyncio.open_connection(
                     b.host, b.port, ssl=context, server_hostname=b.hostname
                 )
                 sockets.append(pair)
             extra, writer = await asyncio.open_connection(b.host, b.port)
             try:
-                assert await extra.read(1) == b""
+                assert await asyncio.wait_for(extra.read(1), 2) == b""
             finally:
                 writer.close()
                 await writer.wait_closed()
-            # A complete withdrawal closes all four in-flight greetings immediately.
+            # Withdrawal closes all in-flight greetings immediately.
             hub.update("layout", 2, [])
             for reader, _writer in sockets:
                 assert await reader.read(1) == b""
@@ -179,7 +188,7 @@ def test_wrong_peer(tmp_path: Path) -> None:
         hub.update("layout", 1, [a, b])
         await asyncio.sleep(0)
         try:
-            hello = RoomHello("layout", a.hostname, "a", "b", 1)
+            hello = RoomHello("layout", a.hostname, a.instance_id, b.instance_id, 1)
             context, _ = client.load(a, outbound=True)
             await probe(context, replace(hello, layout_id="foreign"))
             await probe(context, replace(hello, target="other"))
@@ -220,11 +229,12 @@ def test_pair_duplicate_expiry_and_rotation(
                 b.host, b.port, ssl=context, server_hostname=b.hostname
             )
             try:
-                hello = RoomHello("layout", a.hostname, "a", "b", 1)
+                hello = RoomHello("layout", a.hostname, a.instance_id, b.instance_id, 1)
                 writer.write(RoomFrame(hello.encode()).encode())
                 size = RoomFrame.length(await reader.readexactly(4))
                 assert (
-                    RoomHello.decode(await reader.readexactly(size)).instance_id == "b"
+                    RoomHello.decode(await reader.readexactly(size)).instance_id
+                    == b.instance_id
                 )
                 assert await reader.read(1) == b""
             finally:
