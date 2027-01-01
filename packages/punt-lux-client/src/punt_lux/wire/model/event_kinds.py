@@ -27,4 +27,5 @@ type EventKind = Literal[
     "link_clicked",
     "wikilink_clicked",
     "heading_clicked",
+    "path_clicked",
 ]

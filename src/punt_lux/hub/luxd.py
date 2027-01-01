@@ -22,6 +22,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from punt_lux.hub.cross_host_link import CrossHostEndpoint
 from punt_lux.hub.hub_command import run_hub_command
+from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.hub.loopback_guard import LoopbackGuard
 from punt_lux.hub.mcp_transport import McpHttpTransport
 from punt_lux.hub.transport_policy import LoopbackTransportPolicy
@@ -77,6 +78,7 @@ def build_app(
     app.add_api_route("/health", _health_route, methods=["GET"])
     transport.mount(app)
     RestSurface.for_hub().mount(app)
+    HubComposition.bind_path_opener()
     HubListenTransport.for_hub().mount(app)
     WakeTransport.for_hub(transport.serves).mount(app)
     return app
