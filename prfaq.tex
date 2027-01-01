@@ -118,47 +118,52 @@
   {\LARGE\bfseries\color{SectionBlue}
     Punt Labs Introduces Lux} \\[0.8em]
   {\large\color{AccentGray}
-    See what your coding agents are doing, hear what matters, and answer
-    the questions only you can decide.}
+    Follow your coding agents with live views and spoken summaries,
+    without reading every terminal.}
 \end{center}
 
 \section*{Press Release}
 
-SEATTLE, WA. Punt Labs today introduces Lux, a keyboard-first visual and
-voice workspace for developers who lead several AI coding agents. Lux
-brings agent terminals, live results, and the decisions that need your
-judgment into one workspace, even when the work runs on different
-machines. You can see how each task is going, hear when an agent needs
-you, and answer without hunting through terminals.
+SEATTLE, WA. Punt Labs today introduces Lux, a keyboard-first software
+engineering workspace built for developers who lead several AI coding
+agents. Lux groups terminals by task, puts live views that agents create
+beside their terminals, and speaks short summaries. Developers can see
+what changed, hear what matters, and answer questions without keeping
+every agent's text output in their head.
 
 \prsection{Problem}
 
-One agent asks for approval in a terminal. Another leaves test results in
-a different window. A third runs on a remote machine. To find out what
-needs a decision, you switch windows and read scrollback while the agent
-that asked waits. Putting all the terminals on one screen makes them
-easier to find, but you still have to read them all.
+One agent asks for approval, another finishes a test run, and a third
+needs a finding from the first. You piece the story together from terminal
+history and relay messages yourself. Meanwhile, builds and tests compete
+for the same laptop's resources. Grouping terminals makes them easier to
+find, but it doesn't make the output easier to absorb or give the jobs
+more room to run.
 
 \prsection{Solution}
 
-\textbf{Rooms} organize the workspace by task. A Room holds terminals and
-live, interactive views side by side. Tile a test report next to the
-terminal, open a diff for a closer look, or move a panel to another Room
-from the keyboard. Agents can share findings where the work happens.
+\textbf{Rooms} organize terminals and live views by task. Agents build
+their own views for the work: a dependency diagram, a performance graph,
+or an interactive table of failing tests. The view sits beside the
+terminal that produced it, not behind a separate document link.
+\textbf{Vox Rooms} audio can summarize progress aloud, so you don't have
+to read the whole log. Each Room can have its own ambient audio.
 
 \textbf{Needs You} collects questions and permission requests from across
-Rooms. The top bar shows how many agents are waiting and where. If an agent
-finds two ways to fix a failing migration, open the request, read the
-supporting write-up, and answer from the keyboard. With \textbf{Vox Rooms}
-audio, Lux can speak updates or read the question aloud and listen briefly
-for your reply. Each Room can have its own ambient audio.
+Rooms. The top bar shows how many agents are waiting and where. Open a
+request, read the supporting write-up, and answer by keyboard, or have
+Lux read the question aloud and listen briefly for your reply.
 
-The screen stays with you; the work runs on machines you choose.
-Run a build or an agent on your AWS compute and see its results and
-hear its questions in Lux. Launch your Lux Display from another desk
-to return to the same work without moving the running jobs. Add optional
-\texttt{lux-*} tools when you need a specialized view, such as a single
-report for results from several test runners.
+Run concurrent builds, tests, and agents on a workstation or AWS instead
+of replacing your laptop. Lux draws the same live views and plays the
+same audio on your laptop wherever the jobs run. Open Lux from another
+desk to return to the work without moving the running jobs.
+
+Agents and their human lead share findings in a Room. With Biff messaging
+built into Lux, an agent can also ask an agent in another Room for help
+without the human relaying the message. Rooms, voice, and messaging are
+all part of one Lux workspace. Optional \texttt{lux-*} tools add specialized
+views, such as one report for results from several test runners.
 
 \prsection{Getting Started}
 
@@ -180,10 +185,11 @@ open source under the MIT license.
 
 \begin{faqpair}{What goes in a Room?}
   A Room is a place for one task. For example, keep a bug fix in one Room
-  and a new feature in another. In each Room, keep agent terminals next to
-  test reports, code changes, and notes you can open without leaving the
-  work. Switch Rooms with a number key shortcut or move panels to
-  rearrange the work.
+  and a new feature in another. In each Room, agents can put live views,
+  such as test reports or code changes, beside their terminals and share
+  findings with you and one another. They can use Biff to message agents
+  in other Rooms. Switch Rooms with a number key shortcut or move panels
+  to rearrange the work.
 \end{faqpair}
 
 \begin{faqpair}{How do I know which agent is waiting for me?}
@@ -201,15 +207,14 @@ open source under the MIT license.
   listening on, Lux reads a question and opens the microphone briefly after it
   finishes speaking, not while it speaks. Say your choice and Lux records
   it as text. Turn listening off and questions still appear on screen.
-  You choose whether to hear spoken updates or ambient audio in a Room.
+  You choose whether to hear spoken summaries or ambient audio in a Room.
 \end{faqpair}
 
 \begin{faqpair}{Can I use another machine for the work?}
-  Yes. Keep the Lux window on your laptop while a build runs on your
-  workstation or an agent works on your AWS compute. The machines you
-  connect send the work you see and hear to Lux. You choose which
-  machines do the work; Lux doesn't require you to move it to a
-  Punt Labs service.
+  Yes. Run builds, tests, and agents on a workstation or AWS and keep
+  the same interactive views and audio in the Lux window on your laptop.
+  You choose which machines do the work; you don't need a Punt Labs
+  service.
 \end{faqpair}
 
 \begin{faqpair}{What happens when I change desks?}
@@ -229,9 +234,9 @@ open source under the MIT license.
 \subsubsection*{Value \& Market}
 
 \begin{faqpair}{Why Lux instead of a terminal multiplexer or an agent dashboard?}
-  A multiplexer groups shells. Lux also arranges live visual output and
-  interactive panels alongside them and gives developers one place to
-  answer work blocked on their judgment. Unlike an agent dashboard tied
+  A multiplexer groups shells. Lux also puts live views built by agents
+  next to their terminals, speaks progress summaries, and gives developers
+  one place to answer questions. Unlike an agent dashboard tied
   to a hosted runtime, Lux is a workspace for agents running on the
   developer's own mix of machines. Lux shares Superlogical Rex's goal of
   making remote work feel local. Its numbered Rooms, fluid frames, and
@@ -241,9 +246,9 @@ open source under the MIT license.
 
 \begin{faqpair}{What makes this one product?}
   Lux is the workspace; Vox supplies voice and audio, and Biff supplies
-  agent messaging and presence. They work together around the same Rooms
-  and decisions. From the developer's point of view, hearing a question,
-  opening the work behind it, and answering it is one Lux workflow.
+  agent messaging and presence. A developer can hear a summary, examine
+  the agent's live view, and answer its question in one workflow. Agents
+  share findings with their Room and reach agents outside it through Biff.
 \end{faqpair}
 
 \subsubsection*{Technical}
@@ -272,12 +277,11 @@ open source under the MIT license.
 \subsubsection*{Business}
 
 \begin{faqpair}{How do we measure whether Lux helps?}
-  Measure how long a request waits for an answer and how often developers
-  have to search terminal history before deciding. Follow whether
-  developers running several agents still use Rooms and Needs You after
-  a week. Measure the time from first launch to first answered request
-  separately so onboarding friction doesn't hide the daily workflow's
-  value.
+  Measure how often developers go back to terminal history after seeing
+  a live view or hearing a summary, and how long questions wait for an
+  answer. Check whether teams run more concurrent jobs without giving up
+  views or audio, and whether agents can hand work across Rooms without
+  a developer passing the message.
 \end{faqpair}
 
 \begin{faqpair}{What is the business model?}
@@ -295,8 +299,8 @@ open source under the MIT license.
 \toprule
 \textbf{Risk} & \textbf{What we test} \\
 \midrule
-Value & In a week of multi-agent work, do developers reach for Needs You
-instead of checking terminals, and do agents spend less time waiting? \\
+Value & Do spoken summaries, live views, and Needs You help developers
+follow work and make decisions with fewer trips through terminal history? \\
 Usability & Can a new user organize two sessions, find a request from
 another Room, and answer it without learning the internals? Can they
 switch from voice to keyboard without losing the request? \\
@@ -315,16 +319,16 @@ the operator of their workloads? \\
 \subsection*{Must Do}
 
 \begin{enumerate}[nosep,leftmargin=2.5em]
-  \featureitem{Rooms and fluid frames}{put terminals and interactive views
-    together by task; switch Rooms and move frames by keyboard}
+  \featureitem{Rooms and fluid frames}{put terminals and agent-built
+    interactive views together by task; switch Rooms and move frames by keyboard}
   \featureitem{Needs You}{collect questions and approvals and route human
     answers back to the agent that asked}
-  \featureitem{Vox Rooms audio}{speak updates and questions, offer ambient
+  \featureitem{Vox Rooms audio}{speak summaries and questions, offer ambient
     audio by Room, and take answers by voice or keyboard}
   \featureitem{Distributed workspace}{show work from several Hubs, including
     AWS hosts, on a local Display that can reconnect from another machine}
-  \featureitem{In-Room collaboration}{let agents share findings and keep
-    progress with the work}
+  \featureitem{Agent collaboration}{share findings in Rooms; use Biff
+    across Rooms}
 \end{enumerate}
 
 \subsection*{Should Do}
