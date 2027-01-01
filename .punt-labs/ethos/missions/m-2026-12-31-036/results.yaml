@@ -1,0 +1,121 @@
+results:
+    - mission: m-2026-12-31-036
+      round: 1
+      created_at: "2027-01-01T01:08:00Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: .tmp/rooms-board/.punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 17
+          removed: 0
+        - path: .tmp/rooms-board/.punt-labs/oo-ratchet/coupling-baseline.json
+          added: 71
+          removed: 15
+        - path: .tmp/rooms-board/.punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 28
+          removed: 0
+        - path: .tmp/rooms-board/.punt-labs/oo-ratchet/oo-baseline.json
+          added: 92
+          removed: 12
+        - path: .tmp/rooms-board/packages/punt-lux-client/src/punt_lux/client/__init__.py
+          added: 4
+          removed: 2
+        - path: .tmp/rooms-board/packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 18
+          removed: 24
+        - path: .tmp/rooms-board/packages/punt-lux-client/src/punt_lux/client/board.py
+          added: 36
+          removed: 0
+        - path: .tmp/rooms-board/packages/punt-lux-client/src/punt_lux/client/facade.py
+          added: 8
+          removed: 3
+        - path: .tmp/rooms-board/packages/punt-lux-client/src/punt_lux/client/rest_loopback.py
+          added: 13
+          removed: 1
+        - path: .tmp/rooms-board/packages/punt-lux-client/src/punt_lux/wire/operations/board.py
+          added: 60
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/cli/board.py
+          added: 56
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/cli/registry.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/hub/room_board.py
+          added: 168
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/operations/board.py
+          added: 107
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/operations/concerns.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/operations/facade.py
+          added: 9
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/operations/operations_deps.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/operations/ports.py
+          added: 7
+          removed: 1
+        - path: .tmp/rooms-board/src/punt_lux/rest/board.py
+          added: 47
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/rest/display_routers.py
+          added: 33
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/rest/routers.py
+          added: 4
+          removed: 8
+        - path: .tmp/rooms-board/src/punt_lux/tools/__init__.py
+          added: 3
+          removed: 0
+        - path: .tmp/rooms-board/src/punt_lux/tools/board_tools.py
+          added: 39
+          removed: 0
+        - path: .tmp/rooms-board/tests/characterization/build_corpus.py
+          added: 12
+          removed: 0
+        - path: .tmp/rooms-board/tests/characterization/snapshots/board-append-unplaced.json
+          added: 18
+          removed: 0
+        - path: .tmp/rooms-board/tests/characterization/snapshots/board-read-unplaced.json
+          added: 9
+          removed: 0
+        - path: .tmp/rooms-board/tests/cli/test_board.py
+          added: 13
+          removed: 0
+        - path: .tmp/rooms-board/tests/client/test_board.py
+          added: 36
+          removed: 0
+        - path: .tmp/rooms-board/tests/hub/test_board_doors.py
+          added: 141
+          removed: 0
+        - path: .tmp/rooms-board/tests/hub/test_mcp_transport.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-board/tests/hub/test_room_board.py
+          added: 117
+          removed: 0
+        - path: .tmp/rooms-board/tests/operations/test_board_access.py
+          added: 76
+          removed: 0
+        - path: .tmp/rooms-board/tests/operations/test_concerns.py
+          added: 3
+          removed: 0
+        - path: .tmp/rooms-board/tests/operations/test_facade_services.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-board/tests/wire/operations/test_board.py
+          added: 22
+          removed: 0
+      evidence:
+        - name: 102 focused tests, including isolated loopback MCP, REST, Python, installed CLI and snapshot parity; isolated identity loss and recovery proof
+          status: pass
+        - name: 'Focused pyright: zero errors or warnings'
+          status: pass
+        - name: Room model safety checks and fidelity mutants
+          status: pass
+      prose: Tested with an injected trusted local placement provider. The production provider belongs to the companion integration. Without it access is denied. Parent owns full gates. HEAD 574fd6ce72190ec7a220d4e7d3d405bd24dee580

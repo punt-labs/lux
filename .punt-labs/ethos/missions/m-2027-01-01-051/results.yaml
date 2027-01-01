@@ -1,0 +1,17 @@
+results:
+    - mission: m-2027-01-01-051
+      round: 1
+      created_at: "2027-01-01T03:39:25Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.98
+      files_changed:
+        - path: .tmp/rooms-board-network/tests/hub/mesh/test_board_network.py
+          added: 112
+          removed: 0
+      evidence:
+        - name: Without wiring all three matched registrations and reached two links each but retained only their own seed; with private BoardSync wiring the production network and original fixture tests passed in 45.05s
+          status: pass
+        - name: Focused Ruff, mypy, Pyright and git apply --check passed
+          status: pass
+      prose: Delivery is the test-only combined.patch requested by the parent. No production wiring is included.

@@ -1,0 +1,27 @@
+mission_id: m-2026-12-31-036
+status: closed
+type: implement
+created_at: "2026-12-31T23:45:15Z"
+updated_at: "2027-01-01T16:56:15Z"
+closed_at: "2027-01-01T16:56:15Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-31T23:45:15Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2886
+write_set:
+    - .tmp/rooms-board/
+success_criteria:
+    - Durable append/read for trusted local Room seat through REST MCP CLI Python, first commit within 30 minutes, isolated tests and gates
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Python only. PY-OO-5 data owns behavior (row.to_dict instead of serialize(row)), structural protocols, PY-IC-1 composition, Literal kinds, reduce optional fields. No delegation or live services.

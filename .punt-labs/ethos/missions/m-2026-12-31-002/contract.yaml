@@ -1,0 +1,30 @@
+mission_id: m-2026-12-31-002
+status: escalated
+type: implement
+created_at: "2026-12-31T23:45:56Z"
+updated_at: "2027-01-01T16:56:23Z"
+closed_at: "2027-01-01T16:56:23Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-31T23:45:56Z"
+    hash: 3bcbf001fd081c9202a4057ea1d60c2ca189f44c6f9caf3213586eadb2a8d75b
+inputs:
+    ticket: PL-2884
+write_set:
+    - .tmp/rooms-launch/src/punt_lux
+    - .tmp/rooms-launch/packages
+    - .tmp/rooms-launch/tests
+    - .tmp/rooms-launch/.punt-labs/oo-ratchet
+success_criteria:
+    - Capture Room at terminal or menu click and preserve it through delayed creation. Preserve assignments on refresh.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'PY-OO-5 classes own data and behavior: replace to_dict(value) with value.to_dict(). Runtime-checkable Protocol families, PY-IC-1 composition, Literal for choices, reduce Optional. Python only, private tests, no delegation. First commit within 30 minutes.'

@@ -1,0 +1,33 @@
+mission_id: m-2027-01-01-030
+status: closed
+type: implement
+created_at: "2027-01-01T01:28:04Z"
+updated_at: "2027-01-01T16:56:16Z"
+closed_at: "2027-01-01T16:56:16Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2027-01-01T01:28:04Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2896
+write_set:
+    - .tmp/rooms-frame-integration/src
+    - .tmp/rooms-frame-integration/tests
+    - .tmp/rooms-frame-integration/packages
+    - .tmp/rooms-frame-integration/.punt-labs/oo-ratchet
+    - .tmp/rooms-frame-integration/docs
+    - .tmp/rooms-frame-integration/README.md
+    - .tmp/rooms-frame-integration/CHANGELOG.md
+success_criteria:
+    - First commit within 30 minutes. Integrate production Room frame reads and Display attribution, isolated tests and visual verification. Local commits only.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'PL-2896 PL-2897 on PL-2881. PY-OO-5 behavior on values, protocol families, PY-IC-1 composition, Literal instead of commented str, avoid nullable states. Example: rooms.snapshot(scope) instead of collect(rooms,scope).'

@@ -1,0 +1,32 @@
+mission_id: m-2027-01-01-046
+status: closed
+type: implement
+created_at: "2027-01-01T02:48:22Z"
+updated_at: "2027-01-01T03:03:02Z"
+closed_at: "2027-01-01T03:03:02Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2027-01-01T02:48:22Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2896
+write_set:
+    - src/punt_lux/hub/mesh/dispatch.py
+    - tests/hub/mesh/test_dispatch.py
+success_criteria:
+    - First commit within 30 minutes. DES-182 independent bounded read-only transport, cancellation, overflow and real multiplexed pair. PY-OO-5, composition, Protocol, Literal, __new__.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 60
+current_round: 1
+round_decisions:
+    version: 1
+    entries:
+        - id: c17bdbd82f6cb3c5576e8a7a2b17780c
+          round: 1
+          created_at: "2027-01-01T03:02:58Z"
+          author: rmh
+          recommendation: stop

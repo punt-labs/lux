@@ -1,0 +1,141 @@
+results:
+    - mission: m-2026-12-31-038
+      round: 1
+      created_at: "2027-01-01T00:59:40Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/rooms-inspect/.punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 29
+          removed: 0
+        - path: .tmp/rooms-inspect/.punt-labs/oo-ratchet/oo-baseline.json
+          added: 97
+          removed: 27
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/client/_rest_scenes.py
+          added: 11
+          removed: 0
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 12
+          removed: 5
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/client/_sync_ops.py
+          added: 2
+          removed: 2
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/client/frame.py
+          added: 16
+          removed: 3
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/kernel/usage.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/wire/model/frame_provenance.py
+          added: 41
+          removed: 0
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/wire/model/messages/scene.py
+          added: 2
+          removed: 0
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py
+          added: 7
+          removed: 0
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/wire/model/scene_presentation.py
+          added: 3
+          removed: 0
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/wire/operations/room_frames.py
+          added: 73
+          removed: 0
+        - path: .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux/wire/ops/frame.py
+          added: 21
+          removed: 1
+        - path: .tmp/rooms-inspect/src/punt_lux/cli/frame.py
+          added: 37
+          removed: 1
+        - path: .tmp/rooms-inspect/src/punt_lux/commands/frame_reads.py
+          added: 47
+          removed: 0
+        - path: .tmp/rooms-inspect/src/punt_lux/hub/frame_close_policy.py
+          added: 117
+          removed: 0
+        - path: .tmp/rooms-inspect/src/punt_lux/hub/frame_lifecycle.py
+          added: 41
+          removed: 87
+        - path: .tmp/rooms-inspect/src/punt_lux/hub/hub_display.py
+          added: 15
+          removed: 10
+        - path: .tmp/rooms-inspect/src/punt_lux/hub/scene_presentation.py
+          added: 28
+          removed: 23
+        - path: .tmp/rooms-inspect/src/punt_lux/operations/facade.py
+          added: 11
+          removed: 4
+        - path: .tmp/rooms-inspect/src/punt_lux/operations/operations_deps.py
+          added: 3
+          removed: 1
+        - path: .tmp/rooms-inspect/src/punt_lux/operations/ports.py
+          added: 3
+          removed: 0
+        - path: .tmp/rooms-inspect/src/punt_lux/operations/public_scene.py
+          added: 164
+          removed: 0
+        - path: .tmp/rooms-inspect/src/punt_lux/operations/queries.py
+          added: 19
+          removed: 5
+        - path: .tmp/rooms-inspect/src/punt_lux/operations/room_access.py
+          added: 68
+          removed: 0
+        - path: .tmp/rooms-inspect/src/punt_lux/operations/room_reads.py
+          added: 95
+          removed: 0
+        - path: .tmp/rooms-inspect/src/punt_lux/rest/display.py
+          added: 0
+          removed: 6
+        - path: .tmp/rooms-inspect/src/punt_lux/rest/frame.py
+          added: 19
+          removed: 0
+        - path: .tmp/rooms-inspect/src/punt_lux/tools/frame_tools.py
+          added: 16
+          removed: 2
+        - path: .tmp/rooms-inspect/src/punt_lux/tools/read_tools.py
+          added: 0
+          removed: 11
+        - path: .tmp/rooms-inspect/tests/client/test_frame_accessor.py
+          added: 6
+          removed: 0
+        - path: .tmp/rooms-inspect/tests/client/test_room_clients.py
+          added: 94
+          removed: 0
+        - path: .tmp/rooms-inspect/tests/hub/test_mcp_transport.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-inspect/tests/operations/test_public_scene.py
+          added: 240
+          removed: 0
+        - path: .tmp/rooms-inspect/tests/operations/test_room_reads.py
+          added: 94
+          removed: 0
+        - path: .tmp/rooms-inspect/tests/rest/_fakes.py
+          added: 5
+          removed: 1
+        - path: .tmp/rooms-inspect/tests/rest/test_display_routes.py
+          added: 5
+          removed: 15
+        - path: .tmp/rooms-inspect/tests/wire/model/test_expiry_sweep.py
+          added: 0
+          removed: 2
+        - path: .tmp/rooms-inspect/tests/wire/model/test_frame_lifecycle.py
+          added: 0
+          removed: 2
+        - path: .tmp/rooms-inspect/tests/wire/model/test_frame_provenance.py
+          added: 34
+          removed: 0
+        - path: .tmp/rooms-inspect/tests/wire/operations/test_room_frames.py
+          added: 32
+          removed: 0
+      evidence:
+        - name: 99 focused tests passed including installed CLI, Python client, MCP, REST, stale expiry, source recovery and nested redaction
+          status: pass
+        - name: Mypy and Pyright on 39 changed Python files
+          status: pass
+        - name: ProB room_inspection and room_requests, 300 and 39 states, no counterexample
+          status: pass
+      open_questions:
+        - Integrate the trusted local placement snapshot and passive publisher record when the dependent branches land. The leader owns full gates.
+      prose: Local Room reads, provenance and adapters at 35b1c232efa1f2d79e4e7536af5a30e81f8c32dc. Production denies until placement is bound. No live service changes.

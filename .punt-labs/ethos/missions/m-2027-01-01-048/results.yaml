@@ -1,0 +1,90 @@
+results:
+    - mission: m-2027-01-01-048
+      round: 1
+      created_at: "2027-01-01T03:34:22Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.94
+      files_changed:
+        - path: .tmp/rooms-presence-live/packages/punt-lux-client/src/punt_lux/wire/operations/room_status.py
+          added: 12
+          removed: 3
+        - path: .tmp/rooms-presence-live/src/punt_lux/commands/room_status.py
+          added: 2
+          removed: 1
+        - path: .tmp/rooms-presence-live/src/punt_lux/hub/luxd.py
+          added: 14
+          removed: 4
+        - path: .tmp/rooms-presence-live/src/punt_lux/hub/mesh/dispatch.py
+          added: 32
+          removed: 2
+        - path: .tmp/rooms-presence-live/src/punt_lux/hub/mesh/link/session.py
+          added: 5
+          removed: 0
+        - path: .tmp/rooms-presence-live/src/punt_lux/hub/mesh/live_presence.py
+          added: 63
+          removed: 0
+        - path: .tmp/rooms-presence-live/src/punt_lux/hub/mesh/presence.py
+          added: 6
+          removed: 0
+        - path: .tmp/rooms-presence-live/src/punt_lux/hub/outside_clients.py
+          added: 0
+          removed: 12
+        - path: .tmp/rooms-presence-live/src/punt_lux/hub/room_participants.py
+          added: 84
+          removed: 0
+        - path: .tmp/rooms-presence-live/src/punt_lux/hub/room_placement.py
+          added: 74
+          removed: 22
+        - path: .tmp/rooms-presence-live/src/punt_lux/rest/scenes.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-presence-live/src/punt_lux/tools/read_tools.py
+          added: 1
+          removed: 1
+        - path: .tmp/rooms-presence-live/tests/cli/test_session_event_error.py
+          added: 7
+          removed: 2
+        - path: .tmp/rooms-presence-live/tests/hub/mesh/test_live_presence.py
+          added: 226
+          removed: 0
+        - path: .tmp/rooms-presence-live/tests/hub/mesh/test_presence_processes.py
+          added: 149
+          removed: 0
+        - path: .tmp/rooms-presence-live/tests/hub/mesh/test_presence_wake.py
+          added: 58
+          removed: 0
+        - path: .tmp/rooms-presence-live/tests/hub/mesh/test_production.py
+          added: 3
+          removed: 3
+        - path: .tmp/rooms-presence-live/tests/hub/test_mcp_transport.py
+          added: 12
+          removed: 4
+        - path: .tmp/rooms-presence-live/tests/hub/test_outside_clients.py
+          added: 10
+          removed: 2
+        - path: .tmp/rooms-presence-live/tests/hub/test_room_participants.py
+          added: 38
+          removed: 0
+        - path: .tmp/rooms-presence-live/tests/hub/test_room_placement.py
+          added: 12
+          removed: 3
+        - path: .tmp/rooms-presence-live/tests/hub/test_room_writer_transport.py
+          added: 5
+          removed: 43
+        - path: .tmp/rooms-presence-live/tests/operations/test_reports.py
+          added: 1
+          removed: 0
+        - path: .tmp/rooms-presence-live/tests/operations/test_room_status.py
+          added: 5
+          removed: 1
+      evidence:
+        - name: 'Binary delta replayed in private index: b673e72c0e765f7b37e70b717d807542f193b2b0 to 47a8c80d03aef06310bc0657d9e957a3eb3c35b0; shared staged index unchanged. SHA-256 d2c072a04c0fba169bca04f667a6957d37e8e9b0fb7a87196ad9ea5f6d72d156'
+          status: pass
+        - name: Two real private TLS Hubs and PTYs received placements through Display IPC. Local and remote roster, changes, unrelated Room, docking, undock, opt-out and label isolation passed over REST.
+          status: pass
+        - name: 'Private TLS pair on independent Hub stores: move, panel minimization, withdrawal, offline, stale layout, token rotation, expiry and no remote authority. Loop thread wake and detach tests passed.'
+          status: pass
+        - name: Focused Ruff, mypy and Pyright passed. No live endpoints, deployment, commit or push.
+          status: pass
+      prose: Incremental patch delivered before 30 minutes per instruction. Current worktree .tmp/rooms-presence-live/.tmp/combined.patch is the final delta. Parent owns the combined baseline and full checks.

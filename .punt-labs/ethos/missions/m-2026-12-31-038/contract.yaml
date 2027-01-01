@@ -1,0 +1,30 @@
+mission_id: m-2026-12-31-038
+status: closed
+type: implement
+created_at: "2026-12-31T23:45:28Z"
+updated_at: "2027-01-01T16:56:15Z"
+closed_at: "2027-01-01T16:56:15Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-31T23:45:28Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2896
+write_set:
+    - .tmp/rooms-inspect/src/punt_lux
+    - .tmp/rooms-inspect/packages/punt-lux-client/src/punt_lux
+    - .tmp/rooms-inspect/tests
+    - .tmp/rooms-inspect/.punt-labs/oo-ratchet
+success_criteria:
+    - First commit within 30 minutes. Safe local Room frame reads with provenance, all Python adapters, isolated tests and gates.
+budget:
+    rounds: 2
+    reflection_after_each: true
+    minutes: 120
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Isolated worktree feat/rooms-inspect. Python only. PY-OO-5 behavior on values, protocol families, PY-IC-1 composition, Literal instead of commented str, avoid nullable states. Example: origin.to_dict() instead of encode(origin).'
