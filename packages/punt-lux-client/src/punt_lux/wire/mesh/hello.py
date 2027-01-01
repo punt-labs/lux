@@ -6,7 +6,7 @@ import json
 import re
 import secrets
 from dataclasses import dataclass, field
-from typing import ClassVar, Self, final
+from typing import ClassVar, Self, cast, final
 
 
 @final
@@ -89,7 +89,7 @@ class RoomHello:
             raise ValueError("nested Room hello") from exc
         if not isinstance(data, dict):
             raise ValueError("expected Room hello object")
-        result = cls.from_dict(data)
+        result = cls.from_dict(cast("dict[str, object]", data))
         if result.encode() != payload:
             raise ValueError("noncanonical Room hello")
         return result
