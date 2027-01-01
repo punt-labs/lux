@@ -302,9 +302,10 @@ dispatch mechanisms do not depend on the transport or on co-location:
 
 #### Finding the Display
 
-There is no Hub registry, discovery protocol or broadcast. The Hub uses
-the Display endpoint configured at enrollment, or the well-known Unix
-socket when unconfigured. See “Cross-Host Transport and Trust”.
+Hubs do not discover the Display through a registry or broadcast. A Hub
+uses the Display endpoint configured at enrollment, or the well-known Unix
+socket when unconfigured. This is separate from Display-mediated
+[Room peer discovery](room-mesh.md). See “Cross-Host Transport and Trust”.
 
 ### Governing Invariant
 
@@ -446,8 +447,7 @@ The wire protocol itself does not change. A Hub process’s own connection code 
 
 ### Discovery and Connection Lifecycle
 
-**Endpoint discovery is pragmatic, with no registry.** There is no Hub
-registry, broadcast, service discovery, or rendezvous server. Enrollment
+**Finding the Display does not require service discovery.** Enrollment
 records the Display's `host:port` and trust settings on the Hub host. The
 address is loopback on one host and a reachable private address across
 hosts. If a remote Display address changes, update the Hub's configuration

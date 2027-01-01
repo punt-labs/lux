@@ -217,7 +217,9 @@ owns Room names, layout and frame placement (DES-144 through DES-147,
 track Rooms in the current implementation. The separate
 [Room placement and access specification](../../specs/room_access.tex)
 defines the target behavior for client membership, window placement, and
-the shared blackboard; it does not describe shipped behavior.
+the shared blackboard. The [Room mesh design](room-mesh.md) defines how
+consenting Hubs discover and communicate with peers. Neither describes
+shipped Room sharing.
 
 ## Design Constraints
 
