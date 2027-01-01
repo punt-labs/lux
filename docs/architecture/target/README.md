@@ -7,6 +7,7 @@ conflict with any other document, [target.md](./target.md) wins.
 - [topology.md](./topology.md): process roles, replication, deployment
 - [crosshost.md](./crosshost.md): multi-Hub addressing and cross-host
   transport and trust
+- [room-mesh.md](./room-mesh.md): direct Room sharing and discovery (DES-182)
 - [ui-model.md](./ui-model.md): authoritative UI object model
 - [element-contract.md](./element-contract.md): normative Element contract
 - [introspection-api.md](./introspection-api.md): verification and control
