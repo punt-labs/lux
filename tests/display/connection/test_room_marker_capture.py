@@ -9,12 +9,13 @@ mocks and no real Display are involved.
 from __future__ import annotations
 
 import io
+from typing import cast
 
 import pytest
 from PIL import Image
 
 from punt_lux.display.connection.raw_frame import RawFrame
-from tests.display.connection.room_markers import BLUE_MARKER, RoomMarkers
+from tests.display.connection.room_markers import BLUE_MARKER, RGB, RoomMarkers
 
 WIDTH = 4
 HEIGHT = 3
@@ -27,6 +28,32 @@ NEAR_MISS_MARKER = (254, 215, 0)  # one red step off MARKER
 NEAR_MISS_FOREIGN = (0, 1, 255)  # one green step off FOREIGN
 
 MARKERS = RoomMarkers(expected=MARKER, foreign=FOREIGN)
+
+
+def test_foreign_given_as_list_is_refused_at_construction() -> None:
+    """A list is not a tuple: pixel-equal contents do not make it one.
+
+    On a contaminated PNG this silently passed — a decoded tuple pixel
+    never equals a list, so the foreign branch never counted.
+    """
+    with pytest.raises(ValueError, match="tuple of three ints"):
+        RoomMarkers(expected=MARKER, foreign=cast("RGB", [0, 0, 255]))
+
+
+def test_float_component_is_refused_at_construction() -> None:
+    """A float component is refused even when numerically close.
+
+    (0, 0, 254.5) never equals the decoded (0, 0, 255) pixel, so a
+    contaminated PNG silently passed.
+    """
+    with pytest.raises(ValueError, match="tuple of three ints"):
+        RoomMarkers(expected=MARKER, foreign=cast("RGB", (0, 0, 254.5)))
+
+
+def test_bool_components_are_refused_at_construction() -> None:
+    """bool subclasses int, but True/False are not pixel values."""
+    with pytest.raises(ValueError, match="tuple of three ints"):
+        RoomMarkers(expected=MARKER, foreign=cast("RGB", (False, 0, 255)))
 
 
 def _frame_bytes(rows: list[list[tuple[int, int, int]]]) -> bytes:
@@ -215,14 +242,14 @@ def _split_rows(
     return [[left] * half + [right] * half for _ in range(SPLIT_HEIGHT)]
 
 
-# Pixel-count/color-cardinality knobs for the counting fast path.
+# Pixel-count/color-cardinality knobs for the counting tests.
 COLOR_CAP = 4096
-# 64x64 = 4096 pixels: exactly at the histogram fast-path cap.
+# 64x64 = 4096 pixels: exactly COLOR_CAP distinct colors.
 CAP_WIDTH = 64
 CAP_HEIGHT = 64
-# 65x64 = 4160 pixels: above the cap, forcing the exact fallback loop.
-FALLBACK_WIDTH = 65
-FALLBACK_HEIGHT = 64
+# 65x64 = 4160 pixels: more than COLOR_CAP distinct colors.
+HIGH_WIDTH = 65
+HIGH_HEIGHT = 64
 
 
 def _distinct_pixels(count: int) -> bytes:
@@ -236,6 +263,29 @@ def _distinct_pixels(count: int) -> bytes:
     for i in range(count):
         out += bytes((i % 256, i // 256, 0, 255))
     return bytes(out)
+
+
+def _high_cardinality_rows(
+    with_foreign_corner: bool,
+) -> list[list[tuple[int, int, int]]]:
+    """Build display rows of HIGH_WIDTH x HIGH_HEIGHT distinct-color pixels.
+
+    Pixel 0 — decoded top-left — is MARKER gold.  When
+    *with_foreign_corner* is true, the last pixel — decoded bottom-right,
+    the end of the first raw row, since the buffer is bottom-row-first —
+    is FOREIGN blue.  Every other pixel is a distinct fill color, so the
+    picture always holds more than COLOR_CAP distinct colors.
+    """
+    total = HIGH_WIDTH * HIGH_HEIGHT
+    pixels: list[tuple[int, int, int]] = []
+    for index in range(total):
+        if index == 0:
+            pixels.append(MARKER)
+        elif with_foreign_corner and index == total - 1:
+            pixels.append(FOREIGN)
+        else:
+            pixels.append((index % 256, index // 256, 0))
+    return [pixels[start : start + HIGH_WIDTH] for start in range(0, total, HIGH_WIDTH)]
 
 
 def test_scaled_half_contaminated_reports_scaling_error_first() -> None:
@@ -259,41 +309,60 @@ def test_scaled_half_contaminated_reports_scaling_error_first() -> None:
         MARKERS.assert_native(shot)
 
 
-def test_at_color_cap_histogram_counts_marker_and_foreign() -> None:
-    """Exactly 4096 distinct colors stay on the histogram fast path.
+def test_4096_color_capture_counts_marker_and_foreign() -> None:
+    """Exactly COLOR_CAP distinct colors; marker first, foreign last.
 
-    64x64 = 4096 pixels of distinct colors; the first becomes the gold
-    marker and the last foreign blue, so the fast path must still report
-    expected=1 foreign=1 exactly.
+    The first pixel is swapped to MARKER gold and the last to FOREIGN
+    blue, so the decoded picture holds exactly COLOR_CAP distinct colors
+    and the counts come out exactly expected=1 foreign=1.
     """
     total = CAP_WIDTH * CAP_HEIGHT
     pixels = bytearray(_distinct_pixels(total))
-    # Swap two gradient colors for marker/foreign; cardinality stays at the cap.
+    # Swap two gradient colors for marker/foreign; distinct count unchanged.
     pixels[0:4] = bytes((*MARKER, 255))
     pixels[(total - 1) * 4 :] = bytes((*FOREIGN, 255))
     frame = RawFrame(width=CAP_WIDTH, height=CAP_HEIGHT, pixels=bytes(pixels))
     shot = frame.screenshot()
-    # Prove the fast path was available: the decoded image fits the cap.
     with Image.open(io.BytesIO(shot.data)) as img:
-        assert img.convert("RGB").getcolors(maxcolors=COLOR_CAP) is not None
+        distinct = {
+            img.getpixel((x, y)) for x in range(CAP_WIDTH) for y in range(CAP_HEIGHT)
+        }
+    assert len(distinct) == COLOR_CAP
     with pytest.raises(AssertionError, match=r"expected=1 foreign=1"):
         MARKERS.assert_only_expected(shot.data)
 
 
-def test_over_color_cap_fallback_counts_final_foreign_pixel() -> None:
-    """A >4096-distinct-color image uses the exact fallback loop.
+def test_4160_color_capture_corner_marker_and_foreign_reports_counts() -> None:
+    """4160 distinct colors: gold decoded top-left, blue decoded bottom-right.
 
-    4160 pixels of distinct colors with the final pixel foreign blue:
-    the histogram declines (over its 4096 cap), and the exact fallback
-    still counts the single foreign pixel in the final position.
+    Both positions are verified in the decoded PNG — the bottom-right
+    pixel is the end of the first raw row, since the buffer is
+    bottom-row-first — the picture holds more than COLOR_CAP distinct
+    colors, and the counts come out exactly expected=1 foreign=1.
     """
-    total = FALLBACK_WIDTH * FALLBACK_HEIGHT
-    pixels = bytearray(_distinct_pixels(total - 1))
-    pixels += bytes((*FOREIGN, 255))  # the final pixel is foreign
-    frame = RawFrame(width=FALLBACK_WIDTH, height=FALLBACK_HEIGHT, pixels=bytes(pixels))
+    rows = _high_cardinality_rows(with_foreign_corner=True)
+    frame = RawFrame(width=HIGH_WIDTH, height=HIGH_HEIGHT, pixels=_frame_bytes(rows))
     shot = frame.screenshot()
-    # Prove the fallback was required: the decoded image exceeds the cap.
     with Image.open(io.BytesIO(shot.data)) as img:
-        assert img.convert("RGB").getcolors(maxcolors=COLOR_CAP) is None
-    with pytest.raises(AssertionError, match=r"expected=0 foreign=1"):
+        assert _pixel(img, 0, 0) == (*MARKER, 255)
+        assert _pixel(img, HIGH_WIDTH - 1, HIGH_HEIGHT - 1) == (*FOREIGN, 255)
+        distinct = {
+            img.getpixel((x, y)) for x in range(HIGH_WIDTH) for y in range(HIGH_HEIGHT)
+        }
+    assert len(distinct) > COLOR_CAP
+    with pytest.raises(AssertionError, match=r"expected=1 foreign=1"):
         MARKERS.assert_only_expected(shot.data)
+
+
+def test_4160_color_clean_capture_with_marker_passes() -> None:
+    """4160 distinct colors, gold decoded top-left, no blue anywhere: passes."""
+    rows = _high_cardinality_rows(with_foreign_corner=False)
+    frame = RawFrame(width=HIGH_WIDTH, height=HIGH_HEIGHT, pixels=_frame_bytes(rows))
+    shot = frame.screenshot()
+    with Image.open(io.BytesIO(shot.data)) as img:
+        assert _pixel(img, 0, 0) == (*MARKER, 255)
+        distinct = {
+            img.getpixel((x, y)) for x in range(HIGH_WIDTH) for y in range(HIGH_HEIGHT)
+        }
+    assert len(distinct) > COLOR_CAP
+    MARKERS.assert_only_expected(shot.data)

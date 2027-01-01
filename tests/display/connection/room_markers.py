@@ -27,6 +27,40 @@ if TYPE_CHECKING:
 RGB = tuple[int, int, int]
 
 
+def _validated_color(label: str, color: object) -> RGB:
+    """Validate *color* as a pixel color and return it as :data:`RGB`.
+
+    The parameter is deliberately typed ``object``: this helper is the
+    boundary where untrusted values are checked, so the checks run against
+    the real runtime types rather than an annotation callers may violate
+    with :func:`typing.cast`.
+
+    Parameters:
+        label: the parameter name used in error messages.
+        color: the candidate pixel color.
+
+    Returns:
+        *color* as a tuple of exactly three ints, each in 0..255.
+
+    Raises:
+        ValueError: when *color* is not a tuple of exactly three ints in
+            0..255.  ``bool`` components are rejected even though ``bool``
+            subclasses ``int``: ``True``/``False`` are not pixel values.
+    """
+    if not isinstance(color, tuple) or len(color) != 3:
+        msg = f"{label} must be a tuple of three ints in 0..255, got {color!r}"
+        raise ValueError(msg)
+    for component in color:
+        if (
+            isinstance(component, bool)
+            or not isinstance(component, int)
+            or not 0 <= component <= 255
+        ):
+            msg = f"{label} must be a tuple of three ints in 0..255, got {color!r}"
+            raise ValueError(msg)
+    return (color[0], color[1], color[2])
+
+
 class RoomMarkers:
     """Helper for counting marker pixels in room display screenshots.
 
@@ -56,28 +90,26 @@ class RoomMarkers:
     _COLOR_HISTOGRAM_LIMIT = 4096
 
     def __new__(cls, expected: RGB, foreign: RGB) -> Self:
-        """Create markers, refusing degenerate or out-of-range pairs.
+        """Create markers, refusing degenerate or invalid color pairs.
 
         Parameters:
             expected: the RGB colour of the marker we expect to find.
             foreign: the RGB colour that must not appear anywhere.
 
         Raises:
-            ValueError: when a colour is not three ints in 0..255, or when
-                ``expected`` and ``foreign`` are equal — an identical pair
-                would make the foreign branch of the count unreachable and
-                silently pass.
+            ValueError: when a colour is not a tuple of exactly three ints
+                in 0..255 (bools included), or when ``expected`` and
+                ``foreign`` are equal — an identical pair would make the
+                foreign branch of the count unreachable and silently pass.
         """
-        for label, color in (("expected", expected), ("foreign", foreign)):
-            if len(color) != 3 or any(not 0 <= component <= 255 for component in color):
-                msg = f"{label} must be three ints in 0..255, got {color!r}"
-                raise ValueError(msg)
-        if expected == foreign:
-            msg = f"expected and foreign must differ, both are {expected!r}"
+        expected_color = _validated_color("expected", expected)
+        foreign_color = _validated_color("foreign", foreign)
+        if expected_color == foreign_color:
+            msg = f"expected and foreign must differ, both are {expected_color!r}"
             raise ValueError(msg)
         self = super().__new__(cls)
-        self._expected = expected
-        self._foreign = foreign
+        self._expected = expected_color
+        self._foreign = foreign_color
         return self
 
     @property
