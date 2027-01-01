@@ -49,6 +49,7 @@ __all__ = ["END_SERVICE", "EndHandler", "EndServer"]
 
 # The service name the Hub addresses an owner's end request to.
 END_SERVICE = "frame"
+_HANDSHAKE_SHOW_WAIT = 2.0
 
 logger = logging.getLogger(__name__)
 
@@ -309,13 +310,9 @@ class EndServer:
             raise RequestRefusedError.coded(
                 "not_found", "this client has no end handler", retryable=False
             )
-        try:
-            replaced = await self._frames.replaced(frame_id, generation)
-        except TimeoutError as exc:
-            raise RequestRefusedError.coded(
-                "fault", "frame show still pending", retryable=True
-            ) from exc
-        if replaced:
+        # A refused live relay is never redelivered. Keep later clicks behind
+        # it until the REST worker finishes or the listener disconnects.
+        if await self._frames.replaced(frame_id, generation):
             self._leg.starting_handler()
             return {}
         # Async handlers enter before the next loop turn. A synchronous handler
@@ -345,12 +342,13 @@ class EndServer:
         handler already ran in this process, is acknowledged without running the
         handler again. With no
         handler, or when the handler raises, nothing is acknowledged and the Hub
-        lists the end again on the next handshake. Returns False only when a handler
-        raised: that is a failure the owner retries. A client with no handler warns
+        lists the end again on the next handshake. Retry when a handler raises
+        or a show is still pending. A client with no handler warns
         and leaves the end owed, but is not failing, so it still connects.
         """
         try:
-            replaced = await self._frames.replaced(frame_id, generation)
+            async with asyncio.timeout(_HANDSHAKE_SHOW_WAIT):
+                replaced = await self._frames.replaced(frame_id, generation)
         except TimeoutError:
             logger.warning("Frame show still pending; leaving the end owed")
             return False

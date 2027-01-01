@@ -7,7 +7,6 @@ import asyncio
 import pytest
 
 from punt_lux.client.end_server import EndServer
-from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.wire.model.frame_generation import FrameGeneration
 
 
@@ -85,18 +84,22 @@ def test_duplicate_owed_end_does_not_wait_for_another_show() -> None:
     assert (ran, len(connection.sent)) == (["board"], 2)
 
 
-def test_unresolved_show_keeps_end_retryable(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_only_handshake_ends_can_retry_a_pending_show(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     ran: list[str] = []
     server, connection = _server(ran)
-    monkeypatch.setattr("punt_lux.client.owned_frames._SHOW_WAIT", 0.01, raising=False)
+    monkeypatch.setattr("punt_lux.client.end_server._HANDSHAKE_SHOW_WAIT", 0.01)
 
     async def reconnect() -> None:
         with server._frames.showing("board"):
-            assert not await server.handle("board", _GEN)
             payload = {"frame_id": "board", "generation": _GEN.model_dump()}
-            with pytest.raises(RequestRefusedError, match="pending"):
-                await server.serve_request("frame", "end", payload)
+            relay = asyncio.create_task(server.serve_request("frame", "end", payload))
+            await asyncio.sleep(0)
+            assert not await server.handle("board", _GEN)
             assert not connection.sent and not ran
+        assert await relay == {}
+        assert ran == ["board"]
         assert await server.handle("board", _GEN)
 
     asyncio.run(asyncio.wait_for(reconnect(), 1))

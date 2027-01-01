@@ -28,8 +28,6 @@ if TYPE_CHECKING:
 
 __all__ = ["OwnedFrames"]
 
-_SHOW_WAIT = 2.0
-
 
 @final
 class OwnedFrames:
@@ -149,17 +147,16 @@ class OwnedFrames:
         The owner holds a later showing of ``frame_id``'s boot, or ended this one
         earlier in this process.
         """
-        async with asyncio.timeout(_SHOW_WAIT):
-            while True:
-                with self._lock:
-                    held = self._held.get(frame_id)
-                    if held is not None and held.supersedes(generation):
-                        self._ended.add((frame_id, generation))
-                    if (frame_id, generation) in self._ended:
-                        return True
-                    pending = self._pending.get(frame_id)
-                    if not pending:
-                        return False
-                    done = next(iter(pending))
-                # A cancelled listener must not cancel the REST worker's completion.
-                await asyncio.shield(asyncio.wrap_future(done))
+        while True:
+            with self._lock:
+                held = self._held.get(frame_id)
+                if held is not None and held.supersedes(generation):
+                    self._ended.add((frame_id, generation))
+                if (frame_id, generation) in self._ended:
+                    return True
+                pending = self._pending.get(frame_id)
+                if not pending:
+                    return False
+                done = next(iter(pending))
+            # A cancelled listener must not cancel the REST worker's completion.
+            await asyncio.shield(asyncio.wrap_future(done))
