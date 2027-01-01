@@ -110,7 +110,7 @@ class BoardSync:
             endpoint.conflict()
             raise
         finally:
-            link.close()
+            link.stop_board_stream()
             await asyncio.to_thread(endpoint.disconnect)
 
 

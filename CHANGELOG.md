@@ -211,6 +211,8 @@
 
 ### Changed
 
+- Lux and its Python client require Pydantic 2.12 or later in the 2.x series
+  to omit empty optional fields from Room messages.
 - Find model verification scripts under `scripts/models/` and font preparation
   scripts under `scripts/fonts/`. The bundled fonts are unchanged.
 - Move the standalone Go module for `lux-trust` to `packages/lux-trust`

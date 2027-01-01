@@ -1675,7 +1675,7 @@ requires-dist = [
     { name = "punt-lux-client", editable = "packages/punt-lux-client" },
     { name = "punt-observe", specifier = "==0.1.1" },
     { name = "punt-service", editable = "packages/punt-service" },
-    { name = "pydantic", specifier = ">=2.0.0,<3" },
+    { name = "pydantic", specifier = ">=2.12.0,<3" },
     { name = "pyghostty", marker = "extra == 'display'", specifier = "==0.1.4" },
     { name = "pyghostty", marker = "extra == 'terminal'", specifier = "==0.1.4" },
     { name = "pyobjc-framework-cocoa", marker = "sys_platform == 'darwin' and extra == 'display'", specifier = ">=10.0" },
@@ -1730,7 +1730,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "punt-observe", specifier = "==0.1.1" },
-    { name = "pydantic", specifier = ">=2.0.0,<3" },
+    { name = "pydantic", specifier = ">=2.12.0,<3" },
     { name = "rfc8785", specifier = ">=0.1.4,<1" },
     { name = "websockets", specifier = ">=16.0,<18" },
 ]

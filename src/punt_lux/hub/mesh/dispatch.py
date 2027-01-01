@@ -150,8 +150,8 @@ class BoardLink:
         """Check immediately before releasing data or committing received rows."""
         return self._window.current(self.session)
 
-    def close(self) -> None:
-        """Reject further board work before waiting for outstanding commits."""
+    def stop_board_stream(self) -> None:
+        """Reject board work without closing the shared transport."""
         self._window.close()
 
     async def send(self, payload: bytes) -> None:
