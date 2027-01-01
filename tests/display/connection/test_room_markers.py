@@ -44,21 +44,21 @@ class TestRoomMarkers:
         """Neutral-only image fails with both counts zero."""
         markers = RoomMarkers(expected=GOLD, foreign=BLUE)
         png = _png_2x2(mode, [NEUTRAL] * 4)
-        with pytest.raises(AssertionError, match="expected=0 foreign=0"):
+        with pytest.raises(AssertionError, match=r"^expected=0 foreign=0$"):
             markers.assert_only_expected(png)
 
     def test_foreign_only_fails(self, mode: str) -> None:
         """Foreign-only image fails with expected=0 and foreign=4."""
         markers = RoomMarkers(expected=GOLD, foreign=BLUE)
         png = _png_2x2(mode, [BLUE] * 4)
-        with pytest.raises(AssertionError, match="expected=0 foreign=4"):
+        with pytest.raises(AssertionError, match=r"^expected=0 foreign=4$"):
             markers.assert_only_expected(png)
 
     def test_one_foreign_in_final_corner_fails(self, mode: str) -> None:
         """Three gold plus one foreign in the final corner fails."""
         markers = RoomMarkers(expected=GOLD, foreign=BLUE)
         png = _png_2x2(mode, [GOLD, GOLD, GOLD, BLUE])
-        with pytest.raises(AssertionError, match="expected=3 foreign=1"):
+        with pytest.raises(AssertionError, match=r"^expected=3 foreign=1$"):
             markers.assert_only_expected(png)
 
 
@@ -78,13 +78,13 @@ class TestMarkersConvenienceFunctions:
     def test_gold_marker_foreign_blue_fails(self) -> None:
         """GOLD_MARKER rejects a blue-only PNG."""
         png = _png_2x2("RGB", [BLUE] * 4)
-        with pytest.raises(AssertionError, match="expected=0 foreign=4"):
+        with pytest.raises(AssertionError, match=r"^expected=0 foreign=4$"):
             GOLD_MARKER.assert_only_expected(png)
 
     def test_blue_marker_foreign_gold_fails(self) -> None:
         """BLUE_MARKER rejects a gold-only PNG."""
         png = _png_2x2("RGB", [GOLD] * 4)
-        with pytest.raises(AssertionError, match="expected=0 foreign=4"):
+        with pytest.raises(AssertionError, match=r"^expected=0 foreign=4$"):
             BLUE_MARKER.assert_only_expected(png)
 
 

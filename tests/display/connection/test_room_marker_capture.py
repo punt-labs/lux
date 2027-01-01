@@ -135,7 +135,7 @@ def test_single_foreign_pixel_in_decoded_bottom_right_corner_fails() -> None:
     with Image.open(io.BytesIO(shot.data)) as img:
         assert _pixel(img, WIDTH - 1, HEIGHT - 1) == (*FOREIGN, 255)
         assert _pixel(img, 2, 1) == (*MARKER, 255)
-    with pytest.raises(AssertionError, match="expected=1 foreign=1"):
+    with pytest.raises(AssertionError, match=r"^expected=1 foreign=1$"):
         MARKERS.assert_only_expected(shot.data)
 
 
@@ -145,7 +145,7 @@ def test_near_miss_pixels_are_not_counted() -> None:
     rows[0][0] = NEUTRAL
     rows[HEIGHT - 1][WIDTH - 1] = NEAR_MISS_FOREIGN
     frame = RawFrame(width=WIDTH, height=HEIGHT, pixels=_frame_bytes(rows))
-    with pytest.raises(AssertionError, match="expected=0 foreign=0"):
+    with pytest.raises(AssertionError, match=r"^expected=0 foreign=0$"):
         MARKERS.assert_only_expected(frame.screenshot().data)
 
 
@@ -186,7 +186,7 @@ def test_assert_native_contaminated_fails_with_exact_counts() -> None:
     """One gold pixel on a native blue screen fails with exact counts."""
     frame = _native_frame(one_gold_corner=True)
     expected = NATIVE_WIDTH * NATIVE_HEIGHT - 1
-    with pytest.raises(AssertionError, match=f"expected={expected} foreign=1"):
+    with pytest.raises(AssertionError, match=rf"^expected={expected} foreign=1$"):
         BLUE_MARKER.assert_native(frame.screenshot())
 
 
@@ -327,7 +327,7 @@ def test_4096_color_capture_counts_marker_and_foreign() -> None:
             img.getpixel((x, y)) for x in range(GRID_WIDTH) for y in range(GRID_HEIGHT)
         }
     assert len(distinct) == 4096
-    with pytest.raises(AssertionError, match=r"expected=1 foreign=1"):
+    with pytest.raises(AssertionError, match=r"^expected=1 foreign=1$"):
         MARKERS.assert_only_expected(shot.data)
 
 
@@ -349,7 +349,7 @@ def test_4160_color_capture_corner_marker_and_foreign_reports_counts() -> None:
             img.getpixel((x, y)) for x in range(HIGH_WIDTH) for y in range(HIGH_HEIGHT)
         }
     assert len(distinct) > 4096
-    with pytest.raises(AssertionError, match=r"expected=1 foreign=1"):
+    with pytest.raises(AssertionError, match=r"^expected=1 foreign=1$"):
         MARKERS.assert_only_expected(shot.data)
 
 
