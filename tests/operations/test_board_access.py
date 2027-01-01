@@ -36,8 +36,8 @@ def test_access_follows_the_writer(tmp_path: Path) -> None:
     post = BoardPost(request_id="failure", kind="failure", payload={"test": "x"})
     assert isinstance(ops.read(scope=alice), OpError)
     assert isinstance(ops.append(post, scope=alice), OpError)
-    seats.live[alice] = BoardSeat("blue", "process-1")
-    seats.live[bob] = BoardSeat("blue", "process-2")
+    seats.live[alice] = BoardSeat("blue", "process-1", "layout")
+    seats.live[bob] = BoardSeat("blue", "process-2", "layout")
     foreign = Scope.observed(alice.connection_id, ClientHost("192.0.2.1"))
     for invalid in [foreign, Scope.on_behalf_of(alice.connection_id)]:
         assert isinstance(ops.read(scope=invalid), OpError)
@@ -48,7 +48,7 @@ def test_access_follows_the_writer(tmp_path: Path) -> None:
     assert receipt.rows[0].author == "process-1"
     assert ops.read(scope=bob) == receipt
     assert isinstance(ops.append(post, scope=bob), OpError)
-    seats.live[alice] = BoardSeat("gold", "process-1")
+    seats.live[alice] = BoardSeat("gold", "process-1", "layout")
     assert ops.read(scope=alice) == LocalBoard(room_id="gold", rows=())
     assert isinstance(ops.append(post, scope=alice), OpError)
     assert isinstance(
@@ -59,14 +59,14 @@ def test_access_follows_the_writer(tmp_path: Path) -> None:
     seats.live.clear()
     assert isinstance(ops.read(scope=alice), OpError)
     assert isinstance(ops.append(post, scope=bob), OpError)
-    seats.live[bob] = BoardSeat("blue", "process-3")
+    seats.live[bob] = BoardSeat("blue", "process-3", "layout")
     assert ops.read(scope=bob) == receipt
 
 
 def test_storage_failure(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     seats = Seats()
     alice = Scope.observed(ConnectionId("alice"), ClientHost("127.0.0.1"))
-    seats.live[alice] = BoardSeat("blue", "alice")
+    seats.live[alice] = BoardSeat("blue", "alice", "layout")
     path = tmp_path / "board.db"
     path.write_text("not a database")
     ops = BoardOperations(RoomBoard(path), seats)

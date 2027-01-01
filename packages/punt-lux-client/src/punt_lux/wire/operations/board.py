@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
@@ -26,30 +25,26 @@ class BoardPost(BaseModel):
             raise ValueError("corrections and proposed fixes require parent_id")
         return self
 
-    def canonical(self) -> str:
-        """Compare retry contents independent of JSON key order."""
-        return json.dumps(self.model_dump(), sort_keys=True, allow_nan=False)
-
 
 class BoardRow(BaseModel):
     """Record a committed fact with its process owner and durable origin."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
-    room_id: str
-    author: str
-    hub_id: str
-    sequence: int
-    time_ns: int
+    layout_id: str = Field(min_length=1)
+    room_id: str = Field(min_length=1)
+    author: str = Field(min_length=1)
+    hub_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    sequence: int = Field(strict=True, ge=1, le=2**53 - 1)
+    time_us: int = Field(strict=True, ge=0, le=2**53 - 1)
     entry_id: str
     post: BoardPost
 
-    def matches(self, room_id: str, author: str, post: BoardPost) -> bool:
-        """Recognize an exact replay by the original process in the same Room."""
-        return (self.room_id, self.author, self.post.canonical()) == (
-            room_id,
-            author,
-            post.canonical(),
-        )
+    @model_validator(mode="after")
+    def validate_id(self) -> Self:
+        """Reject an ID inconsistent with the immutable origin and sequence."""
+        if self.entry_id != f"{self.hub_id}:{self.sequence:019d}":
+            raise ValueError("entry ID does not match origin and sequence")
+        return self
 
 
 class LocalBoard(BaseModel):

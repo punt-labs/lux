@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from ipaddress import ip_address
 from typing import TYPE_CHECKING, Protocol, Self, final
 
-from punt_lux.hub.room_board import BoardConflictError, RoomBoard
+from punt_lux.hub.room_board import BoardConflictError, InvalidBoardRowError, RoomBoard
 from punt_lux.kernel.hub_paths import HubPaths
 from punt_lux.wire.operations.board import LocalBoard
 from punt_lux.wire.operations.common import OpError
@@ -86,11 +86,18 @@ class BoardOperations:
             return denied
         try:
             with self.access.hold(scope) as seat:
-                if not seat or not seat.room_id or not seat.author:
+                if (
+                    not seat
+                    or not seat.layout_id
+                    or not seat.room_id
+                    or not seat.author
+                ):
                     return denied
                 return LocalBoard(room_id=seat.room_id, rows=action(seat))
         except BoardConflictError as exc:
             return OpError(code="rejected", reason=str(exc))
+        except InvalidBoardRowError as exc:
+            return OpError(code="invalid_request", reason=str(exc))
         except (OSError, sqlite3.Error, ValueError) as exc:
             # Paths, validation errors and row contents must stay private.
             logger.error("Local board storage failed (%s)", type(exc).__name__)

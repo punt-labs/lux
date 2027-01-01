@@ -184,7 +184,7 @@
     "max_params": 0.0,
     "max_complexity": 0.0,
     "complexity_excess": 0.0,
-    "module_size": 28.0,
+    "module_size": 30.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -3941,10 +3941,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/operations/board.py": {
     "encapsulation_ratio": 1.0,
-    "max_params": 3.0,
+    "max_params": 0.0,
     "max_complexity": 3.0,
     "complexity_excess": 0.0,
-    "module_size": 40.0,
+    "module_size": 37.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13374,7 +13374,7 @@
     "max_params": 3.0,
     "max_complexity": 5.0,
     "complexity_excess": 0.0,
-    "module_size": 91.0,
+    "module_size": 131.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -13952,9 +13952,9 @@
   "src/punt_lux/operations/board.py": {
     "encapsulation_ratio": 1.0,
     "max_params": 2.0,
-    "max_complexity": 7.0,
-    "complexity_excess": 2.0,
-    "module_size": 68.0,
+    "max_complexity": 9.0,
+    "complexity_excess": 4.0,
+    "module_size": 75.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

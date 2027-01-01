@@ -7,14 +7,41 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+import rfc8785
 
+from punt_lux.hub.hub_instance import HubInstance
 from punt_lux.hub.room_board import BoardConflictError, BoardSeat, RoomBoard
 from punt_lux.wire.operations.board import BoardPost
 
-ALICE = BoardSeat("blue", "alice:100")
-BOB = BoardSeat("blue", "bob:200")
-GOLD = BoardSeat("gold", "alice:100")
+ALICE = BoardSeat("blue", "alice:100", "first")
+BOB = BoardSeat("blue", "bob:200", "first")
+GOLD = BoardSeat("gold", "alice:100", "first")
 FAILURE = BoardPost(request_id="r1", kind="failure", payload={"tests": ["x"]})
+
+
+def test_headless_origin_and_canonical_row(tmp_path: Path) -> None:
+    board = RoomBoard(tmp_path / "board.db")
+    row = board.append(ALICE, FAILURE)
+    assert row.hub_id == HubInstance(tmp_path).instance_id()
+    assert rfc8785.dumps(row.model_dump())
+    other = BoardSeat("blue", "alice:100", layout_id="second")
+    assert board.read(other) == ()
+    assert board.append(other, FAILURE).sequence == 2
+    assert board.read(ALICE) == (row,)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [2**53, -(2**53), "x" * (4 * 1024 * 1024)],
+    ids=["above", "below", "oversize"],
+)
+def test_reject_nonportable_row(tmp_path: Path, value: int | str) -> None:
+    board = RoomBoard(tmp_path / "board.db")
+    invalid = BoardPost(request_id="bad", kind="note", payload={"nested": [value]})
+    with pytest.raises(ValueError):
+        board.append(ALICE, invalid)
+    assert board.read(ALICE) == ()
+    assert board.append(ALICE, FAILURE).sequence == 1
 
 
 def test_acknowledgement_survives_abrupt_exit(tmp_path: Path) -> None:
@@ -29,7 +56,7 @@ from pathlib import Path
 from punt_lux.hub.room_board import BoardSeat, RoomBoard
 from punt_lux.wire.operations.board import BoardPost
 post = BoardPost(request_id='r1', kind='failure', payload={'tests':['x']})
-row = RoomBoard(Path(sys.argv[1])).append(BoardSeat('blue','alice:100'), post)
+row = RoomBoard(Path(sys.argv[1])).append(BoardSeat('blue','alice:100','first'), post)
 print(row.entry_id, flush=True)
 os._exit(17)
 """,

@@ -99,20 +99,20 @@ def test_headless_board(monkeypatch: pytest.MonkeyPatch) -> None:
         url = f"http://127.0.0.1:{port}"
         client = LuxClient.connect()
         assert isinstance(asyncio.run(client.board.read()), OpError)
-        placement.current = BoardSeat("blue", "python-process")
+        placement.current = BoardSeat("blue", "python-process", "layout")
         first = BoardPost(request_id="first", kind="failure", payload={"test": "x"})
         ack = asyncio.run(client.board.append(first))
         assert isinstance(ack, LocalBoard)
         assert ack == asyncio.run(client.board.read())
         assert ack.rows[0].author == "python-process"
-        placement.current = BoardSeat("blue", "agent-process")
+        placement.current = BoardSeat("blue", "agent-process", "layout")
         shared = anyio.run(_mcp, url, ack.rows[0].entry_id)
         assert [row.author for row in shared.rows] == [
             "python-process",
             "agent-process",
         ]
         assert shared.rows[1].post.parent_id == ack.rows[0].entry_id
-        placement.current = BoardSeat("blue", "cli-process")
+        placement.current = BoardSeat("blue", "cli-process", "layout")
         assert _cli("read") == shared
         note = BoardPost(request_id="cli", kind="note", payload={"status": "tested"})
         assert _cli("append", note.model_dump_json()).rows[0].author == "cli-process"
@@ -134,7 +134,7 @@ def test_headless_board(monkeypatch: pytest.MonkeyPatch) -> None:
             placement.current = None
             assert http.get("/board").status_code == 409
             assert http.post("/board", json=note.model_dump()).status_code == 409
-        placement.current = BoardSeat("blue", "python-process")
+        placement.current = BoardSeat("blue", "python-process", "layout")
         final = asyncio.run(client.board.read())
         assert isinstance(final, LocalBoard) and len(final.rows) == 3
         assert final.rows[:2] == shared.rows

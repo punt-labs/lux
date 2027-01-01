@@ -7,7 +7,8 @@ from punt_lux.wire.operations.board import BoardPost
 
 
 @pytest.mark.parametrize(
-    "key", ["author", "room_id", "entry_id", "sequence", "hub_id", "time_ns"]
+    "key",
+    ["author", "room_id", "layout_id", "entry_id", "sequence", "hub_id", "time_us"],
 )
 def test_no_forged_metadata(key: str) -> None:
     post = BoardPost(request_id="r", kind="note", payload={})
