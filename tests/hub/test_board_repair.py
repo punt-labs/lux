@@ -77,6 +77,53 @@ def endpoint(local: RoomBoard, peer: RoomBoard) -> BoardEndpoint:
     return BoardEndpoint(BoardReplica(local, "layout", peer.instance_id(), nullcontext))
 
 
+def test_local_append_follows_a_fast_peer_after_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = RoomBoard(tmp_path / "a" / "board.db")
+    b = RoomBoard(tmp_path / "b" / "board.db")
+    monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 9000)
+    first = a.append(ALICE, FAILURE)
+    assert BoardRepair(endpoint(a, b), endpoint(b, a)).run() == 1
+    monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 1000)
+    local = RoomBoard(b.path).append(BOB, FAILURE)
+    assert b.page(BOB, first.entry_id).rows == (local,)
+
+
+def test_fast_peer_does_not_advance_unrelated_room_clocks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = RoomBoard(tmp_path / "a" / "board.db")
+    b = RoomBoard(tmp_path / "b" / "board.db")
+    monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 9000)
+    a.append(ALICE, FAILURE)
+    assert BoardRepair(endpoint(a, b), endpoint(b, a)).run() == 1
+    monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 1000)
+    b.append(BOB, FAILURE)
+    for seat in (replace(BOB, room_id="other"), replace(BOB, layout_id="other")):
+        post = FAILURE.model_copy(update={"request_id": "other"})
+        assert b.append(seat, post).time_us == 1
+
+
+def test_older_replica_invalidates_a_continuation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = RoomBoard(tmp_path / "a" / "board.db")
+    b = RoomBoard(tmp_path / "b" / "board.db")
+    monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 1000)
+    old = a.append(ALICE, FAILURE)
+    monkeypatch.setattr("punt_lux.hub.room_board.time.time_ns", lambda: 9000)
+    for n in range(129):
+        b.append(BOB, FAILURE.model_copy(update={"request_id": str(n)}))
+    cursor = b.page(BOB).next_after
+    assert cursor
+    scope = InventoryScope("layout", "ci-triage", old.hub_id, "round")
+    assert endpoint(b, a).ingest(RowTransfer.from_row(scope, old))
+    with pytest.raises(BoardConflictError, match="restart"):
+        b.page(BOB, cursor)
+    assert b.page(BOB).rows[0] == old
+
+
 def test_sparse_heal_and_restart(tmp_path: Path) -> None:
     a = RoomBoard(tmp_path / "a" / "board.db")
     b = RoomBoard(tmp_path / "b" / "board.db")
@@ -107,7 +154,9 @@ def test_sparse_heal_and_restart(tmp_path: Path) -> None:
     assert pair.run() == 0
     assert a.read(ALICE) == b.read(BOB)
     start = a.page(ALICE)
-    assert len(start.rows) == 128 and start.next_after == start.rows[-1].entry_id
+    assert (
+        len(start.rows) == 128 and start.next_after == f"{start.rows[-1].entry_id}/128"
+    )
     rest = a.page(ALICE, start.next_after)
     assert len(rest.rows) == 3 and rest.next_after is None
     assert rest == b.page(BOB, start.next_after)

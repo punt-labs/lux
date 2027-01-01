@@ -215,7 +215,7 @@ class MeshAdmin:
     async def _withdraw(self, request: object) -> str:
         self._feedback.pause()
         if self._runtime is not None:
-            await self._runtime.suspend()
+            self._runtime.stop_traffic()
         response = await asyncio.to_thread(self._control.execute, request)
         self._feedback.changed()
         if self._runtime is not None and self._cleanup is not None:

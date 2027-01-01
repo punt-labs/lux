@@ -3,22 +3,30 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
+from unittest.mock import MagicMock, Mock
 
+from punt_lux.hub.board_snapshot import BoardEndpoint
 from punt_lux.hub.board_sync import BoardSync
-from punt_lux.hub.mesh.dispatch import MeshDispatch
+from punt_lux.hub.mesh.dispatch import BoardLink, MeshDispatch, _Window
+from punt_lux.hub.mesh.link import RoomSession
+from punt_lux.hub.private_database import PrivateDatabase
 from punt_lux.hub.room_board import RoomBoard
 from punt_lux.wire.mesh.hello import RoomHello
 from punt_lux.wire.operations.board import BoardPost
 from tests.hub.test_board_replica import ALICE, BOB, FAILURE
 
 if TYPE_CHECKING:
-    from punt_lux.hub.mesh.link import RoomSession
+    import pytest
 
 
 class Loop:
+    commit_lock = threading.Lock()
+
     def __init__(
         self,
         own: str,
@@ -68,6 +76,70 @@ async def exchange(a: RoomBoard, b: RoomBoard) -> None:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def test_authenticated_session_stays_pinned_through_replica_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = RoomBoard(tmp_path / "a" / "board.db")
+    b = RoomBoard(tmp_path / "b" / "board.db")
+    a.append(ALICE, FAILURE)
+    held: list[bool] = []
+    original = PrivateDatabase.connect
+
+    def traced(path: Path) -> sqlite3.Connection:
+        db = original(path)
+        writing = False
+
+        def observe(sql: str) -> None:
+            nonlocal writing
+            if sql.startswith("INSERT INTO replicas"):
+                writing = True
+            if writing and sql == "COMMIT":
+                held.append(Loop.commit_lock.locked())
+                writing = False
+
+        db.set_trace_callback(observe)
+        return db
+
+    monkeypatch.setattr(PrivateDatabase, "connect", staticmethod(traced))
+    asyncio.run(exchange(a, b))
+    assert held == [True]
+
+
+def test_retire_never_waits_for_a_database_lock_on_the_event_loop() -> None:
+    session = RoomSession(Mock(), Mock(), Mock(), Mock(), Mock(), float("inf"))
+    lock = MagicMock(spec=threading.Lock)
+    object.__setattr__(session, "commit_lock", lock)
+    session.retire()
+    lock.__enter__.assert_not_called()
+    lock.acquire.assert_not_called()
+    assert session.retired
+
+
+def test_cancel_closes_board_before_disconnect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    board = RoomBoard(tmp_path / "a" / "board.db")
+    status: list[bool] = []
+
+    async def cancel() -> None:
+        session = Loop(board.instance_id(), "b" * 32, asyncio.Queue(), asyncio.Queue())
+        link = BoardLink(
+            cast("RoomSession", session), _Window(b"B", asyncio.Lock(), asyncio.Queue())
+        )
+
+        def observe(_endpoint: BoardEndpoint) -> None:
+            status.append(link.current())
+
+        monkeypatch.setattr(BoardEndpoint, "disconnect", observe)
+        task = asyncio.create_task(BoardSync(board)(link))
+        await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(cancel())
+    assert status == [False]
 
 
 def test_callback_pair(tmp_path: Path) -> None:

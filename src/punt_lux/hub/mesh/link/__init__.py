@@ -109,10 +109,14 @@ class RoomMesh:
             task.cancel()
         self._workers.clear()
 
-    async def close(self) -> None:
-        """Permanently withdraw consent and join pending work."""
+    def revoke(self) -> None:
+        """Stop traffic immediately, before awaiting any worker cleanup."""
         self._closed = True
         self._stop()
+
+    async def close(self) -> None:
+        """Permanently withdraw consent and join pending work."""
+        self.revoke()
         await asyncio.gather(*self._tasks, return_exceptions=True)
 
     def _spawn(

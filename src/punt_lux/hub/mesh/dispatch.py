@@ -150,6 +150,10 @@ class BoardLink:
         """Check immediately before releasing data or committing received rows."""
         return self._window.current(self.session)
 
+    def close(self) -> None:
+        """Reject further board work before waiting for outstanding commits."""
+        self._window.close()
+
     async def send(self, payload: bytes) -> None:
         """Write a board frame without accumulating waiting producers."""
         await self._window.send(self.session, payload)
@@ -259,7 +263,10 @@ class _Exchange:
             self._peer.disconnect()
 
     async def _serve_board(self, handler: BoardHandler) -> None:
-        await handler(BoardLink(self._session, self._board))
+        try:
+            await handler(BoardLink(self._session, self._board))
+        finally:
+            self._board.close()
         raise ConnectionError("board handler ended")
 
     async def _serve_reads(self, handler: ReadHandler) -> None:

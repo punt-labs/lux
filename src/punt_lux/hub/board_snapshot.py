@@ -57,6 +57,10 @@ class BoardEndpoint:
 
     def disconnect(self) -> None:
         """Mark this session offline without touching a successor."""
+        # A cancelled worker may still be inside SQLite. Drain only an already
+        # admitted commit, releasing the lock before any new database work.
+        with self.link.commit_lock:
+            pass
         self._session.mark("Disconnected — updates may be missing")
 
     def complete(self) -> None:

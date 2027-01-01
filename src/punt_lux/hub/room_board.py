@@ -101,7 +101,7 @@ class BoardPage:
     next_after: str | None = None
 
     @classmethod
-    def collect(cls, cursor: sqlite3.Cursor) -> BoardPage:
+    def collect(cls, cursor: sqlite3.Cursor, seen: int = 0) -> BoardPage:
         """Return a continuation only if another row exists."""
         rows: list[BoardRow] = []
         remaining = 4 * 1024 * 1024
@@ -109,7 +109,7 @@ class BoardPage:
             if len(body) > 4 * 1024 * 1024:
                 raise ValueError("incompatible stored row")
             if len(rows) == 128 or len(body) > remaining:
-                return cls(tuple(rows), rows[-1].entry_id)
+                return cls(tuple(rows), f"{rows[-1].entry_id}/{seen + len(rows)}")
             rows.append(BoardRow.model_validate_json(body))
             remaining -= len(body)
         return cls(tuple(rows))
@@ -176,24 +176,45 @@ class RoomBoard:
     def page(self, seat: BoardSeat, after: str | None = None) -> BoardPage:
         """Resolve a cursor only inside the writer's current layout and Room."""
         with self.connection() as db:
-            last = -1
-            if after is not None:
-                found = db.execute(
-                    "SELECT time_us FROM history WHERE layout_id=? "
-                    "AND room_id=? AND entry_id=?",
-                    (seat.layout_id, seat.room_id, after),
-                ).fetchone()
-                if not found:
-                    raise InvalidBoardRowError("unknown board cursor")
-                last = found[0]
+            db.execute("BEGIN")
+            last, entry, seen = self._cursor(db, seat, after)
             return BoardPage.collect(
                 db.execute(
                     "SELECT body FROM history WHERE layout_id=? AND room_id=? "
                     "AND (time_us,entry_id) > (?,?) "
                     "ORDER BY time_us,entry_id LIMIT 129",
-                    (seat.layout_id, seat.room_id, last, after or ""),
-                )
+                    (seat.layout_id, seat.room_id, last, entry),
+                ),
+                seen,
             )
+
+    @staticmethod
+    def _cursor(
+        db: sqlite3.Connection, seat: BoardSeat, after: str | None
+    ) -> tuple[int, str, int]:
+        if after is None:
+            return -1, "", 0
+        entry, marker, count = after.partition("/")
+        room = (seat.layout_id, seat.room_id)
+        found = db.execute(
+            "SELECT time_us FROM history WHERE layout_id=? "
+            "AND room_id=? AND entry_id=?",
+            (*room, entry),
+        ).fetchone()
+        if not found:
+            raise InvalidBoardRowError("unknown board cursor")
+        # Rows are immutable and never deleted. A growing prefix means repair
+        # inserted history behind this reader. A bare ID remains a seek key.
+        seen = db.execute(
+            "SELECT count(*) FROM history WHERE layout_id=? AND room_id=? "
+            "AND (time_us,entry_id) <= (?,?)",
+            (*room, found[0], entry),
+        ).fetchone()[0]
+        if marker and count != str(seen):
+            raise BoardConflictError(
+                "earlier board entries arrived; restart pagination"
+            )
+        return found[0], entry, seen
 
     def instance_id(self) -> str:
         """Resolve the persistent local identity even before the first append."""
@@ -202,23 +223,36 @@ class RoomBoard:
             raise OSError("Hub identity unavailable")
         return hub
 
-    def _origin(self, db: sqlite3.Connection) -> tuple[str, int, int]:
+    def _origin(self, db: sqlite3.Connection) -> tuple[str, int]:
         hub = self.instance_id()
         if db.execute("SELECT 1 FROM origin_fault WHERE hub_id=?", (hub,)).fetchone():
             raise BoardConflictError("missing history; restore the original store")
         last = db.execute(
-            "SELECT hub_id, sequence, time_us FROM entries "
-            "ORDER BY sequence DESC LIMIT 1"
+            "SELECT hub_id, sequence FROM entries ORDER BY sequence DESC LIMIT 1"
         ).fetchone()
         if not hub or (last and last[0] != hub):
             raise OSError("Hub identity unavailable or changed")
-        return (hub, last[1], last[2]) if last else (hub, 0, 0)
+        return hub, last[1] if last else 0
+
+    @staticmethod
+    def _floor(db: sqlite3.Connection, seat: BoardSeat) -> int:
+        # Local ties use the padded sequence. A peer can sort after us at
+        # equal time, so advance past its last timestamp in this Room only.
+        local, peer = db.execute(
+            "SELECT (SELECT max(time_us) FROM entries "
+            "WHERE layout_id=?1 AND room_id=?2), "
+            "(SELECT max(time_us) FROM replicas "
+            "WHERE layout_id=?1 AND room_id=?2)",
+            (seat.layout_id, seat.room_id),
+        ).fetchone()
+        peer_floor = 0 if peer is None else min(int(peer) + 1, 2**53 - 1)
+        return max(int(local or 0), peer_floor)
 
     def append(self, seat: BoardSeat, post: BoardPost) -> BoardRow:
         """Serialize retries, parent validation and ID allocation in one transaction."""
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            hub, sequence, floor_us = self._origin(db)
+            hub, sequence = self._origin(db)
             previous = db.execute(
                 "SELECT body FROM entries WHERE layout_id=? AND request_id=?",
                 (seat.layout_id, post.request_id),
@@ -234,8 +268,7 @@ class RoomBoard:
                 ).fetchone()
             ):
                 raise BoardConflictError("parent unavailable in this Room")
-            # At equal times the zero-padded sequence orders this Hub's rows.
-            row = seat.issue(hub, sequence + 1, post, floor_us=floor_us)
+            row = seat.issue(hub, sequence + 1, post, floor_us=self._floor(db, seat))
             body = CanonicalRow.encode(row)
             db.execute(
                 "INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

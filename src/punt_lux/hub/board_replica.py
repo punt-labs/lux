@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Self, final
 
@@ -51,14 +52,17 @@ class RowTransfer:
 class BoardReplica:
     """Bind one store to an authenticated peer and its session generation.
 
-    The link supplies hold: it must reject retired sessions and pin current
-    trust, consent and layout across the transaction, including its commit.
+    Check current trust, consent and layout under the same lock used to
+    retire the session. Never hold that lock while waiting for SQLite writers.
     """
 
     board: RoomBoard
     layout_id: str
     peer_id: str
     hold: Callable[[], AbstractContextManager[object]]
+    commit_lock: threading.Lock = field(
+        default_factory=threading.Lock, repr=False, compare=False
+    )
     _local: str = field(init=False)
 
     def __post_init__(self) -> None:
@@ -132,6 +136,6 @@ class BoardReplica:
                 ),
             )
             # The session may have retired during validation or SQLite contention.
-            with self.hold():
+            with self.commit_lock, self.hold():
                 db.commit()
             return True

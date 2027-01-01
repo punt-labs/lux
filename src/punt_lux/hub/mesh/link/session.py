@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -25,6 +26,9 @@ class RoomSession:
     local_hello: RoomHello
     _channel: Channel
     _expiry: float
+    commit_lock: threading.Lock = field(
+        default_factory=threading.Lock, init=False, repr=False
+    )
     _retired: asyncio.Event = field(default_factory=asyncio.Event, init=False)
     _sending: asyncio.Lock = field(default_factory=asyncio.Lock, init=False)
     _inbox: asyncio.Queue[bytes] = field(
@@ -89,6 +93,8 @@ class RoomSession:
 
     def retire(self) -> None:
         """Invalidate the capability before transport and handler teardown."""
+        # Deny new work synchronously. The board handler drains any admitted
+        # commit off the event loop before completing session teardown.
         self._retired.set()
         self._inbox.shutdown(immediate=True)
         self._channel.abort()

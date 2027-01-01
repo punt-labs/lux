@@ -99,7 +99,9 @@ class BoardSync:
                 raise ConnectionError("retired board link")
             return nullcontext()
 
-        replica = BoardReplica(self.store, local.layout_id, remote.instance_id, hold)
+        replica = BoardReplica(
+            self.store, local.layout_id, remote.instance_id, hold, session.commit_lock
+        )
         endpoint = BoardEndpoint(replica)
         exchange = _Stream(link, endpoint)
         try:
@@ -108,7 +110,8 @@ class BoardSync:
             endpoint.conflict()
             raise
         finally:
-            endpoint.disconnect()
+            link.close()
+            await asyncio.to_thread(endpoint.disconnect)
 
 
 @final

@@ -157,6 +157,14 @@ The PNG shows Room 2. Switching the visible Room leaves the assignment intact.
 
 ![The client receives its own Room 2 without the Verification panel](assets/rooms-caller-capture.png)
 
+### Read the Room blackboard
+
+Pass `next_after` unchanged as `after` to continue reading in timestamp and
+entry ID order. If synchronization adds earlier entries to a page you have
+already read, the Hub asks you to restart pagination. Read from the beginning
+and use entry IDs to recognize rows you have already processed. A bare entry
+ID still selects rows after that entry, without checking for earlier arrivals.
+
 ## Clean Up
 
 | Slash | Shell | What it does |

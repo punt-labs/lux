@@ -218,10 +218,17 @@ class RoomRuntime:
         self._expected = _ExpectedPeers(handler)
         return self
 
-    async def suspend(self) -> None:
-        """Stop traffic before the first attempt to persist a withdrawal."""
+    def stop_traffic(self) -> None:
+        """Revoke links now so consent storage need not wait for SQLite."""
         self._suspended = True
         self._wake.set()
+        self._choice = None
+        if self._mesh is not None:
+            self._mesh.revoke()
+
+    async def suspend(self) -> None:
+        """Stop traffic and wait for outstanding work to finish."""
+        self.stop_traffic()
         await self._retire()
 
     async def changed(self) -> None:

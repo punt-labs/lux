@@ -95,6 +95,35 @@ def withdrawals(monkeypatch: pytest.MonkeyPatch) -> list[Timer]:
     return timers
 
 
+def test_withdrawal_is_saved_before_waiting_for_board_workers(
+    control_socket: Path, offline_admin: MeshAdmin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ready = asyncio.Event()
+    observed: list[tuple[bool, str]] = []
+    close = RoomMesh.close
+
+    async def listen(mesh: RoomMesh) -> None:
+        ready.set()
+        await asyncio.Event().wait()
+
+    async def drain(mesh: RoomMesh) -> None:
+        choice = RosterHandoff(control_socket.parent, "display").choice
+        assert choice is not None
+        observed.append((mesh._closed, choice.action))
+        await close(mesh)
+
+    monkeypatch.setattr(RoomMesh, "_listen", listen)
+    monkeypatch.setattr(RoomMesh, "close", drain)
+
+    async def exercise() -> None:
+        async with offline_admin.running():
+            await asyncio.wait_for(ready.wait(), 5)
+            await _ask(control_socket, "off")
+
+    asyncio.run(exercise())
+    assert observed == [(True, "withdraw")]
+
+
 def test_off_waits_for_original_identity(
     control_socket: Path,
     offline_admin: MeshAdmin,
