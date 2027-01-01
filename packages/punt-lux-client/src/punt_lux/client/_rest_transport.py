@@ -31,7 +31,6 @@ from punt_lux.client.rest_loopback import LoopbackTransport
 from punt_lux.client.rest_reply import RestReply
 from punt_lux.client.rest_transport import HttpTransport, HubUnavailableError
 from punt_lux.kernel.hub_paths import HubPaths
-from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.identity_headers import ClientHeaders
 from punt_lux.wire.operations import (
     ClientList,
@@ -53,11 +52,13 @@ from punt_lux.wire.operations.callbacks import (
     UnregisterCallbackRequest,
 )
 from punt_lux.wire.operations.frame_end import FrameEndResult
+from punt_lux.wire.operations.room_status import RoomStatus
 
 if TYPE_CHECKING:
     from punt_lux.client.end_server import EndServer
     from punt_lux.client.hub_client import CallbackHandler, ConnectHandler, EventHandler
     from punt_lux.client.request_server import RequestHandler
+    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.terminal_origin import TerminalOrigin
     from punt_lux.wire.operations import (
         Cleared,
@@ -329,6 +330,12 @@ class _RestTransport:
         """Return the caller's own scene tree through ``GET /scenes/{scene_id}``."""
         return self._scenes.inspect_scene(scene_id, scope=scope, facts=facts)
 
+    def room_status(self, *, scope: Scope) -> RoomStatus | OpError:
+        """Read the requesting terminal's membership through the Hub."""
+        del scope
+        call = HttpCall.read("/room", self._headers)
+        return RestReply(self._transport.request(call)).read(RoomStatus)
+
     def list_clients(self) -> ClientList | OpError:
         """List the Hub's sessions and their scopes through ``GET /clients``.
 
@@ -432,7 +439,7 @@ class _RestTransport:
         against the client's own identity.
         """
         del scope  # unused: REST composes scope from headers on every request
-        parsed = ClientIdentity.model_validate(
+        parsed = type(self._identity).model_validate(
             {**declaration, "kind": declaration.get("kind", self._identity.kind)}
         )
         mismatch = OpError(

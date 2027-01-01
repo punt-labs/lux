@@ -150,6 +150,7 @@ def test_a_click_while_the_screen_shrinks_lands(screen: _Screen) -> None:
     screen.popups.frames(4)
 
     assert [event.element_id for event in screen.popups.queued] == ["cb"]
+    assert [event.element_id for event in screen.popups.placements] == ["tall"]
 
 
 @pytest.mark.parametrize("flags", _SIZINGS)

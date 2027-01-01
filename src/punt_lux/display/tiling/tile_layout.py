@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.display.tiling.floating_frames import FloatingFrames
 from punt_lux.display.tiling.focus_ring import FocusRing
 from punt_lux.display.tiling.frame_modes import FrameModes
+from punt_lux.display.tiling.frame_port import PlacementSink
 from punt_lux.display.tiling.name_editing import NameEditing
 from punt_lux.display.tiling.neighbour_steps import NeighbourSteps
-from punt_lux.display.tiling.place_key import PlaceKey
 from punt_lux.display.tiling.place_memory import PlaceMemory
 from punt_lux.display.tiling.placement import Placement
 from punt_lux.display.tiling.rooms import Rooms
@@ -40,7 +40,7 @@ __all__ = ["TileLayout"]
 class TileLayout:
     """Compose the Rooms and one ring; the only object that applies an action.
 
-    Layout is the Display user's arrangement: it never reaches the Hub. Frames
+    Only assignments and visibility go to the owning Hub. Frames
     keep their tiles while tiling is off, so turning it on restores
     the arrangement. Selection, full screen and typing are the current Room's:
     the selected frame of a Room is its most recent one in the ring.
@@ -165,6 +165,10 @@ class TileLayout:
         """Return the arrangement as the layout file keeps it."""
         return self._memory.snapshot()
 
+    def assigned(self, frame: HubScopedKey) -> str:
+        """Return the durable placement independently of the visible Room."""
+        return self._memory.assigned(frame)
+
     def restore(self, saved: LayoutSnapshot) -> None:
         """Take a saved arrangement; each frame returns to its place."""
         self._memory.restore(saved)
@@ -272,6 +276,8 @@ class TileLayout:
         redocked = self._place(on_screen, was_docked, heirs)
         self._floats.keep_shelved({*docked, *redocked})
         self._ring.inherit(before, successions)
+        if isinstance(self._port, PlacementSink):
+            self._port.reconcile(self._memory)
 
     def _place(
         self,
@@ -287,6 +293,10 @@ class TileLayout:
             if not self._memory.holds(frame):
                 undocked = frame in was_docked
                 room = self._room_for(frame, undocked=undocked)
+                if room is None:
+                    self._port.dock(frame)
+                    redocked.append(frame)
+                    continue
                 self._arrive(frame, room, chosen=undocked or frame in heirs)
             elif self._return(frame):
                 redocked.append(frame)
@@ -296,6 +306,7 @@ class TileLayout:
         """Take a frame off its tile, keeping the place it returns to."""
         self._editing.terminal.forget(gone)
         if docked:
+            self._memory.minimize(gone)
             self._floats.shelve(gone)
         else:
             room = self._rooms.holding(gone)
@@ -303,10 +314,15 @@ class TileLayout:
             self._memory.lose(gone, was_selected=was_selected)
         self._forget(gone)
 
-    def _room_for(self, frame: HubScopedKey, *, undocked: bool) -> Room:
+    def _room_for(self, frame: HubScopedKey, *, undocked: bool) -> Room | None:
         """Return the Room an arriving ``frame`` with no kept place joins."""
         if undocked:  # the user's act: it opens where the user is
+            self._memory.moved(frame)
             return self._rooms.current
+        if isinstance(self._port, PlacementSink):
+            ident = self._port.initial_room(frame)
+            if ident is not None:
+                return next((r for r in self._rooms.all() if r.id == ident), None)
         return self._rooms.beside(self._port.origin_hosts(frame))
 
     def apply(self, action: LayoutAction) -> tuple[HubScopedKey, ...]:
@@ -417,6 +433,7 @@ class TileLayout:
             target.area.insert(frame, self._ring.history)
         self._ring.defer(frame)
         self._rooms.move(frame, target)
+        self._memory.moved(frame)
         self._focus_request = self.selected
         front = self._selected_in(target)
         return (frame,) if front is None else (frame, front)
@@ -501,7 +518,7 @@ class TileLayout:
         if frame in self._rooms:
             self._forget(frame)
         self.unlooked.looked(frame)
-        self._memory.forget(PlaceKey.of(frame))
+        self._memory.forget(frame)
 
     def _forget(self, frame: HubScopedKey) -> None:
         room = self._rooms.holding(frame)
@@ -523,6 +540,7 @@ class TileLayout:
         self._dock(frame)
 
     def _dock(self, frame: HubScopedKey) -> None:
+        self._memory.minimize(frame)
         self._port.dock(frame)
         self._floats.shelve(frame)
         self._forget(frame)

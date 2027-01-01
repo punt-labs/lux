@@ -10,7 +10,7 @@ from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.messages.scene_notice import SceneNotice, SceneRemoved
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
 
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.hub.scene_contents import SceneContents
@@ -33,7 +33,8 @@ class _SceneListener(CallbackListener, Protocol):
 class SceneUpdates:
     """A replacement removes old roots first. Publish only the final membership."""
 
-    __slots__ = ("_clients", "_contents", "_eviction", "_replacing")
+    __slots__ = ("_clients", "_contents", "_empty", "_eviction", "_replacing")
+    _empty: Callable[[SceneId], None]
     _contents: SceneContents
     _eviction: SceneEviction
     _clients: HubClientRegistry
@@ -50,7 +51,12 @@ class SceneUpdates:
         self._contents = contents
         self._eviction = eviction
         self._replacing = set()
+        self._empty = lambda _scene: None
         return self
+
+    def when_empty(self, notify: Callable[[SceneId], None]) -> None:
+        """Run a store callback on final removal, independent of any listener."""
+        self._empty = notify
 
     @contextmanager
     def replacing(self, scene_id: SceneId, title: str) -> Generator[None]:
@@ -80,6 +86,8 @@ class SceneUpdates:
 
     def _send(self, scene_id: SceneId, title: str) -> None:
         """Only connection-scoped scene IDs have a remote recipient."""
+        if not self._contents.holds_roots(scene_id):
+            self._empty(scene_id)
         try:
             owner = ConnectionScopedId.from_composed(scene_id)
         except ValueError:

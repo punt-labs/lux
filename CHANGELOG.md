@@ -5,6 +5,15 @@
 ### Added
 
 - Document the target for direct Room sharing between Hubs (DES-182).
+- Check your Room and local participants with `lux session room`, MCP
+  `room_status`, REST `GET /room`, or `await client.session.room()`.
+  The Display saves a permanent layout ID alongside Room assignments.
+  Docking a writer withdraws its membership. A minimized output panel
+  keeps its Room. A terminal closed offline ends on reconnect only if the
+  original shell returns. The Hub checks the writer's process lifetime
+  and rejects unconfirmed or conflicting placement records.
+- Hub/Display protocol **0.21** requires matching Hub and Display builds
+  across hosts. Unreleased; no deployment or release is included.
 - Add `--install` to `lux-trust accept --ssh` to install Lux on a clean
   SSH-ready host before pairing. Existing Lux installs are not upgraded.
 - Pair a remote Hub from the Display with `lux-trust accept --ssh`: no
@@ -28,7 +37,7 @@
 - Open a file at a line: `lux-files open src/app.py:12`, or an agent's
   `files_open` with the same path. The line is brought into view and marked. A
   markdown document opens at the heading on or above the line. Update the Hub
-  and Display together for protocol 0.20.
+  and Display together for protocol 0.21.
 - When the Lux window stops painting for more than two seconds,
   `~/.punt-labs/lux/logs/lux.log` now says so as soon as it resumes: how long it
   stopped, how much of that time went on Lux's own work, on waiting for a

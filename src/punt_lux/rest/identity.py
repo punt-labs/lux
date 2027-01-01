@@ -124,9 +124,14 @@ class RestCaller:
         REST and listens over the WebSocket resolves to one connection on both.
         """
         declaration = self._declaration(request)
-        scope = Scope.observed(
-            ConnectionSeed(declaration).connection_id, ClientHost.of_connection(request)
-        ).from_terminal(TerminalOrigin.from_headers(request.headers))
+        scope = (
+            Scope.observed(
+                ConnectionSeed(declaration).connection_id,
+                ClientHost.of_connection(request),
+            )
+            .from_terminal(TerminalOrigin.from_headers(request.headers))
+            .from_socket(request.scope)
+        )
         ctx: CommandCtx[SessionOps] = CommandCtx(ops=self._ops, identity=ANONYMOUS_REST)
         outcome: Identified | OpError = asyncio.run(
             session_identify_command.execute(ctx, declaration, scope=scope)

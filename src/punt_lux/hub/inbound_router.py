@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import queue
+from dataclasses import replace
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.reply_sink import REPLY_TYPES
@@ -69,6 +70,8 @@ class InboundRouter:
         holding those may do. :meth:`run_held` runs it afterwards.
         """
         if isinstance(msg, RemoteEventHandlerInvocation):
+            if msg.action == "room_placement":
+                msg = replace(msg, received_on=generation.connection_id)
             if inline:
                 self._held.put(msg)
             else:

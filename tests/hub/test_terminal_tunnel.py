@@ -453,12 +453,70 @@ def quick_redials(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("quick_redials")
+@pytest.mark.parametrize("duration", [None, 0.4], ids=["display-down", "lasting-link"])
+def test_retry_schedule_resets_after_failure_or_lasting_link(
+    duration: float | None,
+) -> None:
+    pace = terminal_tunnel._RedialPace()
+    delays = [pace.after(pace.unused(0.0)) for _ in range(7)]
+    assert delays == [0.02, 0.04, 0.08, 0.16, 0.32, 0.64, 0.64]
+    if duration is None:
+        assert pace.after("failed") == 0.02
+    else:
+        assert pace.after(pace.unused(duration)) == 0.01
+    assert pace.after(pace.unused(0.0)) == 0.02
+
+
+@pytest.mark.usefixtures("quick_redials")
+@pytest.mark.parametrize("ending", [None, 0.4], ids=["display-down", "lasting-link"])
+def test_redial_loop_requests_the_reset_delay(
+    monkeypatch: pytest.MonkeyPatch, ending: float | None
+) -> None:
+    # Keep real socket handshakes and EOF. Supply elapsed times independently
+    # of the host scheduler and record the waits the serving loop requests.
+    waits: list[float] = []
+    unused = terminal_tunnel._RedialPace.unused
+    durations = iter([0.0] * 6 + ([] if ending is None else [ending]) + [0.0])
+
+    def classify(_elapsed: float) -> terminal_tunnel._Ending:
+        return unused(next(durations))
+
+    async def record(delay: float) -> None:
+        waits.append(delay)
+        if len(waits) == 8:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(terminal_tunnel._RedialPace, "unused", staticmethod(classify))
+    monkeypatch.setattr(asyncio, "sleep", record)
+    display = _Scripted(*([0.0] * 6), None if ending is None else 0.0, 0.0)
+    tunnel = TerminalTunnel(display, Path("unused"))
+
+    async def run() -> None:
+        await asyncio.wait_for(tunnel._serve(), timeout=15)
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(run())
+    assert waits == [
+        0.02,
+        0.04,
+        0.08,
+        0.16,
+        0.32,
+        0.64,
+        0.02 if ending is None else 0.01,
+        0.02,
+    ]
+
+
+@pytest.mark.slow
+@pytest.mark.usefixtures("quick_redials")
 def test_a_run_of_quiet_closes_is_redialled_ever_more_slowly() -> None:
     gaps = _Scripted(0.0).gaps_over(7)
 
     assert gaps[-1] >= 0.6
 
 
+@pytest.mark.slow
 @pytest.mark.usefixtures("quick_redials")
 @pytest.mark.parametrize("ending", [None, 0.4], ids=["display-down", "lasting-link"])
 def test_a_failure_or_a_lasting_link_ends_the_slow_redials(

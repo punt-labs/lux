@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.replica.lost_scenes import LostScenes
+from punt_lux.display.replica.offline_ends import OfflineEnds
 from punt_lux.display.replica.purge_sweep import PurgeSweep
 from punt_lux.display.replica.scene_eviction import SceneEviction
 
@@ -34,7 +35,8 @@ class SceneDeparture:
     _eviction: SceneEviction
     _sweep: PurgeSweep
     _lost: LostScenes
-    __slots__ = ("_book", "_eviction", "_lost", "_sweep")
+    _ends: OfflineEnds
+    __slots__ = ("_book", "_ends", "_eviction", "_lost", "_sweep")
 
     def __new__(
         cls, book: FrameBook, owner_facts: OwnerFactsStore, disposer: FrameDisposer
@@ -44,10 +46,17 @@ class SceneDeparture:
         self._eviction = SceneEviction(book, owner_facts, disposer)
         self._sweep = PurgeSweep(book, self)
         self._lost = LostScenes()
+        self._ends = OfflineEnds()
         return self
+
+    @property
+    def ends(self) -> OfflineEnds:
+        """Return the close requests that outlive a Hub connection."""
+        return self._ends
 
     def of_empty_push(self, key: HubScopedKey, msg: SceneMessage) -> None:
         """Drop the scene an empty push named; its frame takes the push's word."""
+        self._ends.removed(key, msg)
         self._eviction.from_holder(key, msg.frame_owner_facts, msg.frame_scope_label)
 
     def from_other_frame(self, frame: Frame, key: HubScopedKey) -> None:
@@ -73,6 +82,7 @@ class SceneDeparture:
         if not self._lost.any_in(frame):
             emit(frame.end_request())
             return
+        self._ends.close(frame)
         for scene_id in list(frame.scene_order):
             self.of_dismissal(frame, scene_id)
 
