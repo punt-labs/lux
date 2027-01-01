@@ -1,0 +1,40 @@
+results:
+    - mission: m-2026-12-23-017
+      round: 1
+      created_at: "2026-12-27T15:32:13Z"
+      author: opencode
+      verdict: pass
+      confidence: 1
+      files_changed:
+        - path: plugins/opencode/README.md
+          added: 6
+          removed: 2
+        - path: plugins/opencode/src/hub.ts
+          added: 2
+          removed: 0
+        - path: plugins/opencode/src/listener.ts
+          added: 16
+          removed: 5
+        - path: plugins/opencode/src/scene-index.ts
+          added: 39
+          removed: 1
+        - path: plugins/opencode/src/sessions.ts
+          added: 6
+          removed: 1
+        - path: plugins/opencode/test/host/inspection.mjs
+          added: 1
+          removed: 1
+        - path: plugins/opencode/test/host/readiness.mjs
+          added: 34
+          removed: 0
+        - path: plugins/opencode/test/listener.test.ts
+          added: 29
+          removed: 3
+        - path: plugins/opencode/test/session-edges.test.ts
+          added: 85
+          removed: 0
+      evidence:
+        - name: 'PR #767 merged as 72f8519a. Owner-specific sidebar updates on Display close without wake or consuming input.'
+          status: pass
+        - name: 'OpenCode session-edges, listener and scene-index tests rerun: 28 passed including same-name peer, late response, close and re-show.'
+          status: pass
