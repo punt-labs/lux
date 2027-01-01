@@ -12949,6 +12949,16 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_lux/hub/mesh/link/runtime.py": {
+    "encapsulation_ratio": 1.0,
+    "max_params": 3.0,
+    "max_complexity": 9.0,
+    "complexity_excess": 4.0,
+    "module_size": 95.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/hub/mesh/link/session.py": {
     "encapsulation_ratio": 1.0,
     "max_params": 1.0,
